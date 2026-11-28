@@ -294,10 +294,17 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
      * The guest account landing is now deleted outright, and signing out goes to Home rather than to
      * it (see `AccountViewModel.signOut`). Nothing routes a guest to the Account tab any more, so its
      * guest branch only leaves. `GatedTab` survives for Orders on the same last-resort footing.
+     *
+     * ⚠ It reads the session WHEN TAPPED, never the composition's `signedIn`, and the tab bars get a lambda,
+     * never `::selectTabOrAskToSignIn`. A reference to a local function keeps the values it captured as
+     * fields, but its `equals()` ignores them, so Compose saw the reference made while signed in as "unchanged"
+     * from the one made as a guest and the bar kept the guest copy: after signing in, every tap on Orders
+     * or Account asked to sign in again until the app was restarted.
      */
     fun selectTabOrAskToSignIn(tab: CustomerNavKey) {
         val gated = tab == CustomerNavKey.Orders || tab == CustomerNavKey.Account
-        if (gated && !signedIn) requireSignIn(returnTo = tab) else navState.tapTab(tab)
+        val signedInNow = container.session.state.value is SessionState.Authenticated
+        if (gated && !signedInNow) requireSignIn(returnTo = tab) else navState.tapTab(tab)
     }
 
     BackHandler(enabled = navState.canGoBack || navState.activeTab != CustomerNavKey.Home) {
@@ -326,7 +333,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
             )
         },
         selectedTab = navState.activeTab,
-        onSelectTab = ::selectTabOrAskToSignIn,
+        onSelectTab = { selectTabOrAskToSignIn(it) },
         showNavigation = navState.showBottomBar,
         // The storefront tab bar: five generous tabs, the cart's count on Cart.
         bottomBar = {
@@ -335,7 +342,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 selected = navState.activeTab,
                 cartCount = cart.itemCount,
                 label = ::tabLabel,
-                onSelect = ::selectTabOrAskToSignIn,
+                onSelect = { selectTabOrAskToSignIn(it) },
             )
         },
     ) {

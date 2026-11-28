@@ -363,10 +363,16 @@ export const stripeGateway: PaymentGateway = {
 
   async createCustomerSession(providerCustomerId) {
     // Shows kept cards, renders the save checkbox and lets the provider record what was ticked.
-    const s = await (await stripe()).customerSessions.create({
+    //
+    // ⚠ `mobile_payment_element`, NOT `payment_element`. Only the customer app asks for a session (the website keeps
+    // cards through its own list and `setup_future_usage` at confirmation), and the Android/iOS element reads ONLY the
+    // mobile component. With the web one the app paid fine but showed no kept cards and no save box - so every card
+    // was typed again. The component arrived in API version 2025-10-29.clover, after the pinned one, so this one
+    // request names that version; the rest of the adapter stays pinned. The sdk's types predate it, hence the cast.
+    const params = {
       customer: providerCustomerId,
       components: {
-        payment_element: {
+        mobile_payment_element: {
           enabled: true,
           features: {
             payment_method_redisplay: "enabled",
@@ -375,7 +381,8 @@ export const stripeGateway: PaymentGateway = {
           },
         },
       },
-    });
+    } as unknown as Stripe.CustomerSessionCreateParams;
+    const s = await (await stripe()).customerSessions.create(params, { apiVersion: MOBILE_CUSTOMER_SESSION_API_VERSION });
     return { clientSecret: s.client_secret };
   },
 
