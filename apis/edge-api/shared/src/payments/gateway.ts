@@ -164,6 +164,9 @@ export interface PaymentGateway {
 /** Pinned API version, so the shapes this adapter was proven against do not change. */
 export const STRIPE_API_VERSION = "2025-08-27.basil";
 
+/** The first API version with the customer session's `mobile_payment_element` component (`createCustomerSession`). */
+export const MOBILE_CUSTOMER_SESSION_API_VERSION = "2025-10-29.clover";
+
 function requiredEnv(name: string): string {
   const v = process.env[name];
   if (!v) throw new Error(`payments: required environment variable ${name} is not set`);

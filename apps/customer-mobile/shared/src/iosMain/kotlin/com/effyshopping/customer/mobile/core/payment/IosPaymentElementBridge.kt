@@ -29,6 +29,12 @@ interface IosPaymentElementBridge {
         amountMinor: Long,
         currency: String,
         billing: BridgeBillingDetails?,
+        /**
+         * The shopper's provider customer and the session that shows their kept cards and the save box. Both or
+         * neither (`PaymentElementConfig`); without them the element offers no kept card and keeps none.
+         */
+        customerId: String?,
+        customerSessionSecret: String?,
         onReady: (BridgeElementReady) -> Unit,
         onChange: (BridgeElementSelection) -> Unit,
     )

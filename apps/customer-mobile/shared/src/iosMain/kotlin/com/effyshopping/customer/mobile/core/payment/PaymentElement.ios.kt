@@ -68,6 +68,8 @@ private class IosPaymentElementHandle(
                     country = it.country,
                 )
             },
+            customerId = config.customerId,
+            customerSessionSecret = config.customerSessionSecret,
             onReady = { ready ->
                 view = ready.view
                 heightPoints = ready.heightPoints

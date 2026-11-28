@@ -1,6 +1,8 @@
 import Foundation
 import Shared
-import StripePaymentSheet
+// ⚠ The SPI import is what makes `CustomerConfiguration(id:customerSessionClientSecret:)` visible: Stripe iOS 24.x still
+// marks it `@_spi(CustomerSessionBetaAccess)`, though the server half is generally available (API 2025-10-29.clover).
+@_spi(CustomerSessionBetaAccess) import StripePaymentSheet
 import UIKit
 
 /// The iOS in-app payment element bridge (051 T050).
@@ -33,6 +35,8 @@ final class SwiftPaymentElementBridge: NSObject, IosPaymentElementBridge {
         amountMinor: Int64,
         currency: String,
         billing: BridgeBillingDetails?,
+        customerId: String?,
+        customerSessionSecret: String?,
         onReady: @escaping (BridgeElementReady) -> Void,
         onChange: @escaping (BridgeElementSelection) -> Void
     ) {
@@ -76,6 +80,17 @@ final class SwiftPaymentElementBridge: NSObject, IosPaymentElementBridge {
                     state: billing.state
                 )
                 configuration.defaultBillingDetails = details
+            }
+
+            // The shopper's kept cards and the save box, as on Android. The session's `payment_method_save` renders
+            // the box and records what was ticked, so the intent carries no `setup_future_usage`. Both halves or
+            // neither: a secret without its customer cannot be attached. Until this was passed, the iPhone never
+            // showed a kept card and never kept one.
+            if let customerId, let customerSessionSecret {
+                configuration.customer = PaymentSheet.CustomerConfiguration(
+                    id: customerId,
+                    customerSessionClientSecret: customerSessionSecret
+                )
             }
 
             // ⚠ Effy draws the mandate text itself, beside its own pay button. Turning this off WITHOUT
