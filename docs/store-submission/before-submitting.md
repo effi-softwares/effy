@@ -59,6 +59,42 @@ Built 2026-11-29. Deploy steps: [quickstart](../../specs/122-account-deletion-st
 
 ## The driver app
 
-- [ ] `[CODE]` **A way for a reviewer to sign in.** Drivers have email codes only, so it would be rejected today (runbook 0.5).
-- [ ] `[CODE]` A privacy manifest for iPhone (it has none).
-- [ ] `[OP]` Store forms say accounts **can't be created in the app**, so account deletion does not apply.
+Reviewed 2026-11-29 (code, the built APK, both stores' rules). Given only to chosen people: **unlisted** on the App Store, a **closed
+track** on Play. Both are still reviewed by the stores.
+
+**Would be rejected today**
+- [ ] `[CODE]` `[DECIDE]` **A way for a reviewer to sign in.** Drivers have emailed codes only. Play wants sign-in details that are reusable and
+      bypass a one-time code; Apple wants a working demo account. One review-only driver with a fixed code, off between
+      reviews (runbook 0.5). ⚠ Needs a constitution amendment: Principle IV says internal sign-in codes are single-use.
+- [ ] `[CODE]` **Sample work for that account**: a run, parcels and a delivery that are open whenever the reviewer looks, and never a real
+      customer. Today the account would see an empty Today screen, or a run that hasn't opened.
+- [ ] `[CODE]` **A privacy policy link inside the app.** Both stores require one in every app; there is none. The sign-in screen and Account.
+- [ ] `[LAW]` **A driver privacy notice.** The privacy policy covers customers only. It must say what is held about a driver (name, work email,
+      phone, emergency contact, licence, runs, photos taken, device, analytics), why, for how long, and how to ask.
+- [ ] `[CODE]` **An iPhone privacy manifest** (`PrivacyInfo.xcprivacy`). The customer app has one; this has none.
+
+**Likely to be questioned**
+- [ ] `[CODE]` **The camera reason is incomplete.** iPhone and the first-run screen say "photograph proof of delivery"; the app also scans labels.
+- [ ] `[OP]` **Help says "Not set up yet - ask your manager"** three times: set `DISPATCH_PHONE`, `HUB_DESK_PHONE`, `HANDBOOK_URL`, or `[CODE]` hide
+      the empty rows. A reviewer reads them as unfinished.
+- [ ] `[DECIDE]` **iPad.** The target allows it, so Apple tests on one and wants iPad screenshots. Recommended: iPhone only, portrait.
+- [ ] `[CODE]` `ITSAppUsesNonExemptEncryption = false` in `Info.plist`, or Apple asks at every upload.
+- [ ] `[CODE]` **Account deletion: not required, explained anyway.** No account can be made in the app (it says so on the sign-in screen), so
+      Apple 5.1.1(v) and Google's rule don't apply. Google's page doesn't mention accounts made by an employer, so an Account row
+      "Your account and data" (made by Effy, how to ask for it to be removed) answers the question before it is asked.
+
+**Build and forms**
+- [ ] `[CODE]` Production bundle id and team, push entitlement on (after the paid Apple account), crash symbols, AABs, prod config (runbook 0.2–3.1).
+- [ ] `[CODE]` Data safety and App Privacy answers for the driver app. Account deletion: "accounts can't be created in the app".
+- [ ] `[OP]` Store listing for each store: name, icon, description, screenshots, support address.
+- [ ] `[OP]` Apple's **unlisted request** after submitting and before release; say in the review notes that it is for Effy's employed drivers.
+      Never submit it as a private "custom app" first: developers report it can't be changed to unlisted.
+- [ ] `[OP]` Play: closed track with the drivers' **Google account** emails (their work email only if it is one).
+
+**Not a store rule, still needed**
+- [ ] `[DECIDE]` `[CODE]` **What happens to a driver's data when they leave.** Offboarding only switches sign-in off: phone, emergency contact and
+      licence stay for ever, and nothing can erase them. Decide how long, then build it.
+- [ ] `[DECIDE]` Usage analytics are **on** for drivers unless they turn them off. Fine if the notice says so.
+
+**Already fine**: no public sign-up · camera and notifications only, asked with reasons first · no location · Android 16 KB pages (checked in the
+1.0.2+5 APK) · target API 36 · icons without transparency · in-app update check · crash reporting.
