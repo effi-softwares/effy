@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
+import com.effyshopping.customer.mobile.core.platform.rememberOpenNotificationSettings
 import com.effyshopping.customer.mobile.core.platform.rememberTurnOnNotifications
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
@@ -56,6 +57,7 @@ import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_bell_off
 import com.effyshopping.customer.mobile.resources.lucide_check
 import com.effyshopping.customer.mobile.resources.lucide_lock
+import com.effyshopping.customer.mobile.resources.lucide_volume_2
 import com.effyshopping.mobile.design.EffySpacing
 import org.jetbrains.compose.resources.painterResource
 
@@ -73,6 +75,7 @@ fun NotificationSettingsScreen(container: AppContainer, snackbar: SnackbarHostSt
     val vm = viewModel { NotificationSettingsViewModel(repo = container.notificationPreferences, track = container.analyticsDriver::capture) }
     val state by vm.state.collectAsStateWithLifecycle()
     val turnOn = rememberTurnOnNotifications()
+    val phoneSettings = rememberOpenNotificationSettings()
     var open by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(state.message) {
@@ -100,6 +103,15 @@ fun NotificationSettingsScreen(container: AppContainer, snackbar: SnackbarHostSt
                     )
                 }
                 FixedRow()
+                // How they arrive - sound, banners, the lock screen - is the phone's. Off says so at the top instead.
+                if (turnOn == null) {
+                    EffyNavRow(
+                        "Sound and banners",
+                        onClick = phoneSettings,
+                        leading = { EffyRowIcon(Res.drawable.lucide_volume_2) },
+                        supporting = "In your phone's settings",
+                    )
+                }
                 if (email != null) {
                     Text(
                         "Email goes to $email.",

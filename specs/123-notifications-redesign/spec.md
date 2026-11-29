@@ -125,7 +125,7 @@ words, and tapping it opens the stated place.
 
 ### User Story 4 - The driver's notification settings (Priority: P2)
 
-A driver opens settings from the inbox icon or from Account. The top says "You'll hear about new work - On". They tap "Send a
+A driver opens Notification settings from the inbox icon or from Account. It holds only what they can see or change. The top says "You'll hear about new work - On". They tap "Send a
 test notification" and their phone buzzes.
 
 **Why this priority**: it removes doubt, but the work reaches them without it.
@@ -141,7 +141,8 @@ button fixes it.
    and it can be sent again after one minute.
 3. **Given** no phone of theirs is registered, **Then** the page says so and what to do, and nothing is sent.
 4. **Given** a test, **Then** it leaves the inbox by itself within fifteen minutes.
-5. **Given** the page, **Then** it lists Work, Important and From Effy as always on, each with what it holds and why.
+5. **Given** the page, **Then** one line says Work, From Effy and important messages always reach them and can't be turned
+   off - no list, since there is nothing to choose.
 6. **Given** Account, **Then** one Notifications row opens this page, and the long list that was there is gone.
 
 ### Edge Cases

@@ -20,8 +20,9 @@ row was refused).
   driver). New types: `run_open`, `run_overdue` (093's overdue rule, `RUNS_GONE_OVERDUE`), `run_go_ahead`, `delivery_report_closed`,
   `package_hold_settled`, `vehicle_cleared`, `vehicle_changed`, `duty_ended`, `returns_due` (`TO_RETURN_SQL`, 30 min after the last
   drop), `driver_test`. Inactive drivers are told nothing. "Areas changed" left out (operator).
-- **Driver app**: tabs All / Unread / Work / From Effy (`category` may be a comma list), header icons, a settings page (from the inbox
-  and Account; Account lost its category list) with a test: `POST /driver/v1/notifications/test` (shared gateway 190/300; once a
+- **Driver app**: tabs All / Unread / Work / From Effy (`category` may be a comma list), header icons, a Notification settings page
+  (from the inbox and Account; Account lost its category list) holding only on/off + Turn on, the phone's sound and vibration, and a
+  test (its result says what to do if it doesn't arrive); the always-on kinds are one line, not a list. The test: `POST /driver/v1/notifications/test` (shared gateway 190/300; once a
   minute, 409 `no_phone`, 429 `test_too_soon`, expires in 15 min).
 - **Fixed**: the app's "You won't get  from Effy any more" (missing word).
 - **Migration** `20261201090000_driver_notifications.sql` (CHECK only). Verified: shared, fleet, driver container suites on local

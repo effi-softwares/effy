@@ -7,5 +7,5 @@ import platform.UIKit.UIApplicationOpenNotificationSettingsURLString
 
 @Composable
 actual fun rememberOpenNotificationSettings(channel: String?): () -> Unit = {
-    NSURL(string = UIApplicationOpenNotificationSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it) }
+    openOnIos(NSURL(string = UIApplicationOpenNotificationSettingsURLString))
 }

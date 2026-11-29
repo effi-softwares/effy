@@ -31,7 +31,7 @@ actual fun rememberTurnOnNotifications(): (() -> Unit)? {
     if (!denied) return null
     return {
         // This app's notification settings (iOS 16+; the app targets 18).
-        NSURL(string = UIApplicationOpenNotificationSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it) }
+        openOnIos(NSURL(string = UIApplicationOpenNotificationSettingsURLString))
     }
 }
 
