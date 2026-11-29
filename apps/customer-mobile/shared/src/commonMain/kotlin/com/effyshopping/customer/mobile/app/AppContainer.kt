@@ -168,6 +168,7 @@ class AppContainer(
             AppConfig.edgeApiBaseUrl,
             sessionProvider = { authDriver.currentSession() },
             debug = debugLogging,
+            onForbidden = { appScope.launch { session.recheck() } },
         )
     }
 
@@ -431,6 +432,8 @@ class AppContainer(
         SessionManager(
             authDriver = authDriver,
             getCustomer = getCustomer,
+            readClosure = { previewAccountClosure() },
+            restoreClosure = { restoreAccount() },
             scope = appScope,
             // Both merges run on sign-in. The saved merge is idempotent, so it is safe on every
             // sign-in including a repeat on a device that already merged.

@@ -132,6 +132,11 @@ export interface PaymentGateway {
    * the attempt, so "too late, it was paid" is not an error.
    */
   cancelPaymentIntent(intentId: string): Promise<IntentStatus>;
+  /**
+   * Whether the money is already moving (processing, authorised or paid), read only. 122: asked before a deletion code
+   * is spent; `IntentStatus` folds "processing" into "requires_payment", so it can't answer this.
+   */
+  paymentInFlight(intentId: string): Promise<boolean>;
   /** Verifies the signature over the raw body. */
   constructWebhookEvent(rawBody: string | Buffer, signatureHeader: string): Promise<WebhookEvent>;
 
@@ -294,6 +299,11 @@ export const stripeGateway: PaymentGateway = {
       if (err instanceof Stripe.errors.StripeInvalidRequestError) return toIntent(await sdk.paymentIntents.retrieve(intentId)).status;
       throw err;
     }
+  },
+
+  async paymentInFlight(intentId) {
+    const pi = await (await stripe()).paymentIntents.retrieve(intentId);
+    return pi.status === "processing" || pi.status === "requires_capture" || pi.status === "succeeded";
   },
 
   async constructWebhookEvent(rawBody, signatureHeader) {

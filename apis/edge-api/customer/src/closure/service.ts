@@ -1,13 +1,19 @@
-import type {
-  ClosureBlockerDTO,
-  ClosurePreviewDTO,
-  ClosureResultDTO,
+import {
+  ERASED_ITEMS,
+  KEPT_ITEMS,
+  melbourneDate,
+  type ActiveClosureDTO,
+  type ClosureBlockerDTO,
+  type ClosurePreviewDTO,
+  type ClosureResultDTO,
 } from "@effy/shared-types"
 
-import { abandonOrder, stripeGateway, type AbandonDeps } from "@effy/edge-shared/payments"
+import { emitMetric, HOUSEKEEPING_METRIC_NAMESPACE, logger } from "@effy/edge-shared"
+import { abandonOrder, stripeGateway, type AbandonDeps, type PaymentGateway } from "@effy/edge-shared/payments"
 
 import { findByCognitoSub } from "../customer/repo"
 import * as cognito from "../password/cognito"
+import { sendAccountClosed, sendAccountRestored } from "./emails"
 import {
   closeAccount,
   findBlockingOrders,
@@ -17,8 +23,8 @@ import {
   restoreAccount,
   GRACE_PERIOD_DAYS,
   type BlockingOrderRow,
+  type ClosureRequestRow,
 } from "./repo"
-import { RETAINED } from "./retained"
 
 /**
  * A barred customer may still close their account (barring protects the platform, it does not hold
@@ -69,7 +75,35 @@ export class CustomerRecordMissingError extends Error {
   }
 }
 
-/** Only a paid order on its way blocks (113): it clears itself by `clearsAt`. */
+/** 122: restoring is refused because the account is barred. */
+export class ClosureNotRestorableError extends Error {
+  constructor() {
+    super("a barred account can't be restored")
+    this.name = "ClosureNotRestorableError"
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Calendar days from one Effy date to another. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
+}
+
+/** Every date a customer sees is a day on Effy's clock, worked out here (R14). */
+export function toActiveDTO(live: ClosureRequestRow, status: string, now: Date): ActiveClosureDTO {
+  const eraseOn = melbourneDate(live.erase_after)
+  const past = live.erase_after.getTime() <= now.getTime()
+  return {
+    closedOn: melbourneDate(live.requested_at),
+    eraseOn,
+    daysLeft: Math.max(0, daysBetween(melbourneDate(now), eraseOn)),
+    past,
+    canRestore: !past && status === "active",
+  }
+}
+
+/** Only a paid order on its way blocks (113): it clears itself by `clearsOn`. */
 function toBlockerDTO(row: BlockingOrderRow): ClosureBlockerDTO {
   return {
     kind: "order_in_transit",
@@ -79,7 +113,7 @@ function toBlockerDTO(row: BlockingOrderRow): ClosureBlockerDTO {
     href: `/orders/${row.id}`,
     target: { kind: "order", id: row.id },
 
-    clearsAt: row.clears_at.toISOString(),
+    clearsOn: melbourneDate(row.clears_at),
   }
 }
 
@@ -99,8 +133,26 @@ export async function abandonUnpaidOrders(
   }
 }
 
-/** Everything the customer must see before any irreversible step. Side-effect free. */
-export async function previewClosure(cognitoSub: string): Promise<ClosurePreviewDTO> {
+/**
+ * 122 FR-008: is a payment for an unpaid checkout already going through? Asked before the code is spent, and read only:
+ * nothing is cancelled for someone who hasn't proved who they are. A provider that can't be asked counts as "yes".
+ */
+export async function assertNoPaymentGoingThrough(
+  customerId: string,
+  gateway: Pick<PaymentGateway, "paymentInFlight"> = stripeGateway,
+): Promise<void> {
+  for (const o of await findUnpaidOrders(customerId)) {
+    if (!o.intent) continue
+    const inFlight = await gateway.paymentInFlight(o.intent).catch(() => true)
+    if (inFlight) throw new PaymentInProgressError(o.order_number)
+  }
+}
+
+/**
+ * Everything the customer must see before any irreversible step; and (122, R1) why an account was refused: it answers
+ * open, closing and barred customers. Side-effect free.
+ */
+export async function previewClosure(cognitoSub: string, now: Date = new Date()): Promise<ClosurePreviewDTO> {
   const customer = await findByCognitoSub(cognitoSub)
   if (!customer) throw new CustomerRecordMissingError()
 
@@ -111,20 +163,14 @@ export async function previewClosure(cognitoSub: string): Promise<ClosurePreview
     findPointsHeld(customer.id).catch(() => null),
   ])
 
-  const eraseAfterIfRequestedNow = new Date(
-    Date.now() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000,
-  ).toISOString()
-
   return {
     blockers: orders.map(toBlockerDTO),
-    retained: RETAINED,
-    eraseAfterIfRequestedNow,
-    activeRequest: live
-      ? {
-          requestedAt: live.requested_at.toISOString(),
-          eraseAfter: live.erase_after.toISOString(),
-        }
-      : null,
+    erased: ERASED_ITEMS.map((i) => ({ ...i })),
+    retained: KEPT_ITEMS.map((i) => ({ ...i })),
+    closesOn: melbourneDate(now),
+    eraseOn: melbourneDate(new Date(now.getTime() + GRACE_PERIOD_DAYS * DAY_MS)),
+    activeRequest: live ? toActiveDTO(live, customer.status, now) : null,
+    givenName: customer.given_name,
     ...(points && points.points > 0
       ? { pointsHeld: points.points, pointsValueAmount: (points.valueCents / 100).toFixed(2) }
       : {}),
@@ -147,7 +193,7 @@ export async function sendClosureChallenge(
   const orders = await findBlockingOrders(customer.id)
   if (orders.length > 0) throw new ClosureBlockedError(orders.map(toBlockerDTO))
 
-  const destination = await cognito.sendEmailVerificationCode(accessToken)
+  const destination = await cognito.sendEmailVerificationCode(accessToken, "account-deletion")
   return { maskedDestination: destination ?? mask(customer.email) }
 }
 
@@ -165,22 +211,36 @@ export async function requestClosure(
   const orders = await findBlockingOrders(customer.id)
   if (orders.length > 0) throw new ClosureBlockedError(orders.map(toBlockerDTO))
 
+  // Before the code is spent (122); abandonUnpaidOrders below still has the last word.
+  await assertNoPaymentGoingThrough(customer.id)
+
   // Throws CodeMismatchException / ExpiredCodeException (400 in the handler).
   await cognito.verifyEmailCode(accessToken, code)
 
   // 113: unpaid checkouts close with the account. A payment going through refuses closure (nothing is closed).
   await abandonUnpaidOrders(customer.id)
 
-  const { eraseAfter } = await closeAccount({
+  const { requestedAt, eraseAfter } = await closeAccount({
     customerId: customer.id,
     cognitoSub,
     verificationMethod: "email_code",
   })
+  emitMetric(HOUSEKEEPING_METRIC_NAMESPACE, "AccountClosed")
 
-  // Every session ends, including this one. Token-authorized, so no new IAM.
-  await cognito.globalSignOut(accessToken)
+  // ⚠ The account IS closed from here on: nothing below may report otherwise (122 FR-009). A session that outlives this
+  // reaches only the restore screen, since every service refuses a closing customer on each request.
+  try {
+    await cognito.globalSignOut(accessToken)
+  } catch (err) {
+    logger.error({ err: (err as Error)?.name, sub: cognitoSub }, "closure: sign-out everywhere failed")
+    emitMetric(HOUSEKEEPING_METRIC_NAMESPACE, "ClosureSignOutFailed")
+  }
 
-  return { eraseAfter: eraseAfter.toISOString(), allSessionsRevoked: true }
+  const closedOn = melbourneDate(requestedAt)
+  const eraseOn = melbourneDate(eraseAfter)
+  await sendAccountClosed(customer.email, closedOn, eraseOn)
+
+  return { closedOn, eraseOn, maskedDestination: mask(customer.email) }
 }
 
 /** `janith@example.com` → `j•••@example.com`. */
@@ -200,8 +260,12 @@ export async function restoreClosure(cognitoSub: string): Promise<{ restoredAt: 
     // 113 FR-009: a live request past its date is final, not "nothing to restore".
     const live = await findLiveRequest(customer.id)
     if (live && live.erase_after.getTime() <= Date.now()) throw new ClosureFinalError(live.erase_after)
+    if (live && customer.status !== "active") throw new ClosureNotRestorableError()
     throw new NoLiveClosureRequestError()
   }
+  emitMetric(HOUSEKEEPING_METRIC_NAMESPACE, "AccountRestored")
 
-  return { restoredAt: new Date().toISOString() }
+  const restoredAt = new Date()
+  await sendAccountRestored(customer.email, melbourneDate(restoredAt))
+  return { restoredAt: restoredAt.toISOString() }
 }

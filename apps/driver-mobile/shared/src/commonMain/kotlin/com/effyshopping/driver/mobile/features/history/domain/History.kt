@@ -21,7 +21,8 @@ data class HistoryDay(val date: String, val runs: List<HistoryRunRow>, val drops
 data class History(val days: List<HistoryDay>)
 
 data class TimelineEntry(val status: String, val at: String)
-data class ProofRecord(val method: String, val mediaUrl: String?, val note: String?, val capturedAt: String)
+/** [mediaRemoved]: the photo went with the customer's account (122). */
+data class ProofRecord(val method: String, val mediaUrl: String?, val note: String?, val capturedAt: String, val mediaRemoved: Boolean = false)
 /** One stop of a finished run. [kind] is `shop` | `drop` | `hub`; [proofMethod] as the wire says it. */
 data class HistoryStopRow(
     val stopId: String,

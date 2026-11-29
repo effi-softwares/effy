@@ -4,20 +4,21 @@ import { startSessionAction } from "./session-actions"
 
 /**
  * Hands the tokens Cognito just issued to the server and keeps none: the browser's copy is removed before
- * the action is called. `true` means the server has the session; the screens navigate only then.
+ * the action is called. Not null means the server has the session; the screens navigate only then, to `goTo` when the
+ * account can't be used (122) and otherwise where they were going.
  */
 const PREFIX = "CognitoIdentityServiceProvider."
 
-export async function handOverSession(): Promise<boolean> {
+export async function handOverSession(): Promise<{ goTo: string | null } | null> {
   const stored = takeStoredTokens()
-  if (!stored) return false
+  if (!stored) return null
   try {
-    const result = await startSessionAction(stored)
+    const { result, goTo } = await startSessionAction(stored)
     if (result !== "started") console.warn(`[auth] session hand-over ${result}`)
-    return result === "started"
+    return result === "started" ? { goTo } : null
   } catch {
     console.warn("[auth] session hand-over failed: network")
-    return false
+    return null
   }
 }
 

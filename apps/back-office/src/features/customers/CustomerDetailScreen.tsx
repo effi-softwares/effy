@@ -110,7 +110,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
       {/* 113: a deletion in progress, and a registration that matches a barred, erased account. Staff can't restore or erase. */}
       {c.closingEraseAfter ? (
         <Callout tone="muted" title={`Being deleted: erased on ${eraseDate.format(new Date(c.closingEraseAfter))}`}>
-          Signing in before then restores the account.
+          They can sign in before then and choose to restore it.
         </Callout>
       ) : null}
       {c.matchesErasedBarredOn ? (

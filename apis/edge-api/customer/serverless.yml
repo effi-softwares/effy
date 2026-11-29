@@ -57,6 +57,8 @@ provider:
     RECEIPT_RESEND_MAX_PER_WINDOW: ${param:receiptResendMaxPerWindow}
     # Newsletter: every key the service reads (newsletter/config.contract.test.ts checks). The confirm
     # base URL is the storefront page, which calls the confirm route server-side.
+    # The storefront, for links in emails (122: the closing email's Restore).
+    WEB_SITE_URL: ${ssm:/effy/${sls:stage}/web/site_url, 'http://localhost:3000'}
     NEWSLETTER_CONFIRM_BASE_URL: ${ssm:/effy/${sls:stage}/web/site_url, 'http://localhost:3000'}/newsletter/confirm
     NEWSLETTER_TOKEN_TTL_HOURS: "24"
     NEWSLETTER_RESEND_COOLDOWN_MINUTES: "60"
@@ -102,11 +104,30 @@ provider:
           Resource:
             - ${ssm:/effy/${sls:stage}/stripe/secret_key_arn}
             - ${ssm:/effy/${sls:stage}/customer/erasure_fingerprint_key_arn}
+            # 122: deletes an erased customer's analytics.
+            - ${ssm:/effy/${sls:stage}/telemetry/posthog_private_key_arn}
 
-        # 113: an erased customer's courier labels (they carry the name and street). That prefix only.
+        # 113, 122: an erased customer's courier labels and old delivery photos, every stored version (the bucket is
+        # versioned). Those two prefixes only.
         - Effect: Allow
-          Action: s3:DeleteObject
-          Resource: arn:aws:s3:::effy-${sls:stage}-product-media/courier-label/*
+          Action:
+            - s3:DeleteObject
+            - s3:DeleteObjectVersion
+          Resource:
+            - arn:aws:s3:::effy-${sls:stage}-product-media/courier-label/*
+            - arn:aws:s3:::effy-${sls:stage}-product-media/proof/*
+        - Effect: Allow
+          Action: s3:ListBucketVersions
+          Resource: arn:aws:s3:::effy-${sls:stage}-product-media
+          Condition:
+            StringLike:
+              s3:prefix:
+                - courier-label/*
+                - proof/*
+        # 122: the list of erased accounts (ids only). Write only.
+        - Effect: Allow
+          Action: s3:PutObject
+          Resource: arn:aws:s3:::${ssm:/effy/${sls:stage}/customer/erasure_ledger_bucket}/*
   layers:
     - ${param:secretsExtensionArn}
   # No provider.vpc (dev only).
@@ -541,6 +562,11 @@ functions:
       STRIPE_SECRET_KEY_ARN: ${ssm:/effy/${sls:stage}/stripe/secret_key_arn}
       ERASURE_FINGERPRINT_KEY_ARN: ${ssm:/effy/${sls:stage}/customer/erasure_fingerprint_key_arn}
       S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
+      ERASURE_LEDGER_BUCKET: ${ssm:/effy/${sls:stage}/customer/erasure_ledger_bucket}
+      # `none` = not configured: waiting deletions stay waiting (122).
+      POSTHOG_API_HOST: ${ssm:/effy/${sls:stage}/telemetry/posthog_api_host}
+      POSTHOG_PROJECT_ID: ${ssm:/effy/${sls:stage}/telemetry/posthog_project_id}
+      POSTHOG_PRIVATE_KEY_ARN: ${ssm:/effy/${sls:stage}/telemetry/posthog_private_key_arn}
     events:
       - schedule:
           rate: rate(1 hour)

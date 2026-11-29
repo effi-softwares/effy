@@ -24,12 +24,19 @@ function c(): CognitoIdentityProviderClient {
 /**
  * Grants nothing. An attribute-verification code is a different kind from a sign-in code, so neither
  * replays as the other, and Cognito owns expiry, single use and rate limiting.
+ *
+ * `purpose` only chooses the email's words: it travels as ClientMetadata to the CustomMessage trigger (122), and
+ * Cognito neither stores nor checks it.
  */
-export async function sendEmailVerificationCode(accessToken: string): Promise<string | undefined> {
+export async function sendEmailVerificationCode(
+  accessToken: string,
+  purpose?: "account-deletion",
+): Promise<string | undefined> {
   const res = await c().send(
     new GetUserAttributeVerificationCodeCommand({
       AccessToken: accessToken,
       AttributeName: "email",
+      ...(purpose ? { ClientMetadata: { purpose } } : {}),
     }),
   )
   // The masked destination Cognito chose. Never the full address.

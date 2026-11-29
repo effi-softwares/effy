@@ -62,6 +62,83 @@ resource "aws_ssm_parameter" "erasure_fingerprint_key_arn" {
   tier  = "Standard"
 }
 
+# 122 - deleting an erased customer's analytics. The private key is a shell for the same reason as the fingerprint key;
+# the operator makes a PostHog personal API key with the `person:write` scope only, and seeds it:
+#
+#   aws secretsmanager put-secret-value --profile ef --region ap-southeast-2 \
+#     --secret-id effy-dev-posthog-private-key --secret-string '{"key":"phx_…"}'
+#
+# `posthog_project_id` empty = skipped: nothing is sent, and waiting deletions stay waiting (shown on Clean-ups).
+resource "aws_secretsmanager_secret" "posthog_private_key" {
+  name        = "${module.shared.name_prefix}-posthog-private-key"
+  description = "122 - deletes an erased customer's analytics at PostHog (person:write). Seeded by the operator, never by Terraform. Read only by the customer service."
+
+  # Dev convenience only: lets `make destroy ENV=dev` actually reclaim the name.
+  recovery_window_in_days = 0
+}
+
+resource "aws_ssm_parameter" "posthog_private_key_arn" {
+  name  = "/effy/${var.env}/telemetry/posthog_private_key_arn"
+  type  = "String"
+  value = aws_secretsmanager_secret.posthog_private_key.arn
+  tier  = "Standard"
+}
+
+# SSM refuses an empty value: "none" means "not configured".
+resource "aws_ssm_parameter" "posthog_project_id" {
+  name  = "/effy/${var.env}/telemetry/posthog_project_id"
+  type  = "String"
+  value = var.posthog_project_id != "" ? var.posthog_project_id : "none"
+  tier  = "Standard"
+}
+
+# The private API's host is the ingest host without its `i.` (https://us.i.posthog.com → https://us.posthog.com).
+resource "aws_ssm_parameter" "posthog_api_host" {
+  name  = "/effy/${var.env}/telemetry/posthog_api_host"
+  type  = "String"
+  value = var.posthog_host != "" ? replace(var.posthog_host, ".i.posthog.com", ".posthog.com") : "none"
+  tier  = "Standard"
+}
+
+# 122 - an email about closing, restoring or erasing an account could not be sent.
+resource "aws_cloudwatch_metric_alarm" "closure_email_failed" {
+  alarm_name          = "${module.shared.name_prefix}-closure-email-failed"
+  alarm_description   = "An email telling a customer their account was closed, restored or erased could not be sent. Nothing is retried. Logs: the customer service's closure functions and accountErasure."
+  namespace           = local.housekeeping_namespace
+  metric_name         = "ClosureEmailFailed"
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+
+  tags = {
+    Slice = "122-account-deletion-store-ready"
+  }
+}
+
+# 122 - an erased customer's analytics still not accepted for deletion after a day of hourly tries.
+resource "aws_cloudwatch_metric_alarm" "analytics_deletion_pending" {
+  alarm_name          = "${module.shared.name_prefix}-analytics-deletion-pending"
+  alarm_description   = "An erased customer's analytics has waited a day to be deleted at PostHog. Check the private key, the project id and back-office › Settings › Clean-ups (Account erasure)."
+  namespace           = local.housekeeping_namespace
+  metric_name         = "AnalyticsDeletionPending"
+  statistic           = "Minimum"
+  period              = 3600
+  evaluation_periods  = 24
+  datapoints_to_alarm = 24
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+
+  tags = {
+    Slice = "122-account-deletion-store-ready"
+  }
+}
+
 # A clean-up that has stopped running: no `HousekeepingRan` for its job across the bound. A failed run emits
 # `HousekeepingFailed` instead, so it counts as not run here too (and pages through the error alarm as well).
 resource "aws_cloudwatch_metric_alarm" "housekeeping_stale" {

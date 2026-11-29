@@ -29,13 +29,25 @@ test.describe("the public deletion resource (FR-050 / FR-050a)", () => {
   test("features the deletion path prominently, not buried in prose", async ({ page }) => {
     await page.goto("/delete-account")
     // A visible, reachable route to actually start the deletion - "relevant in scope".
-    await expect(page.getByRole("link", { name: /delete my effy account/i })).toBeVisible()
+    const start = page.getByRole("link", { name: "Sign in to delete" })
+    await expect(start).toBeVisible()
+    await expect(start).toHaveAttribute("href", "/account/privacy/delete")
+    await expect(page.getByRole("link", { name: /can't sign in/i })).toHaveAttribute("href", /^mailto:hello@/)
   })
 
-  test("says what is kept after deletion, and why", async ({ page }) => {
+  test("starting it signed out asks for a sign-in and keeps the destination", async ({ page }) => {
+    await page.goto("/account/privacy/delete")
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount%2Fprivacy%2Fdelete/)
+  })
+
+  test("says what happens when, what is erased, and what is kept with why and for how long", async ({ page }) => {
     await page.goto("/delete-account")
     const body = await page.locator("body").innerText()
-    expect(body).toMatch(/tax and accounting/i)
+    for (const words of ["Straight away", "For 30 days", "After 30 days", "Erased for good", "Saved cards", "Tax rules require it", "Up to 6 months"]) {
+      expect(body).toContain(words)
+    }
+    // Nothing personal goes straight away: the account closes, and the data goes after the 30 days.
+    expect(body).not.toContain("Deleted straight away")
   })
 
   /**
@@ -46,10 +58,17 @@ test.describe("the public deletion resource (FR-050 / FR-050a)", () => {
   test("never offers to deactivate, freeze or pause instead", async ({ page }) => {
     await page.goto("/delete-account")
     const body = (await page.locator("body").innerText()).toLowerCase()
-    for (const word of ["deactivate", "freeze", "pause your account"]) {
+    for (const word of ["deactivat", "freeze", "pause your account"]) {
       expect(body, `the deletion page must not offer to ${word}`).not.toContain(word)
     }
     expect(body).toContain("delete")
+  })
+})
+
+test.describe("the closed page", () => {
+  test("can't be opened without having just closed an account", async ({ page }) => {
+    await page.goto("/account-closed")
+    await expect(page).toHaveURL(/\/$/)
   })
 })
 

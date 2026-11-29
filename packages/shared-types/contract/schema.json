@@ -2,6 +2,38 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "ActiveClosureDTO": {
+      "additionalProperties": false,
+      "description": "A closure already asked for. All dates are YYYY-MM-DD on Effy's clock.",
+      "properties": {
+        "canRestore": {
+          "description": "False once past, or for a barred account.",
+          "type": "boolean"
+        },
+        "closedOn": {
+          "type": "string"
+        },
+        "daysLeft": {
+          "$ref": "#/definitions/WireInt",
+          "description": "Calendar days from today to `eraseOn`; 0 on the last day."
+        },
+        "eraseOn": {
+          "type": "string"
+        },
+        "past": {
+          "description": "The date the customer was told has passed: erased, or about to be.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "closedOn",
+        "eraseOn",
+        "daysLeft",
+        "past",
+        "canRestore"
+      ],
+      "type": "object"
+    },
     "ChangePasswordDTO": {
       "additionalProperties": false,
       "description": "Changing an existing password; Cognito verifies `currentPassword`.",
@@ -27,8 +59,8 @@
     "ClosureBlockerDTO": {
       "additionalProperties": false,
       "properties": {
-        "clearsAt": {
-          "description": "Never null.",
+        "clearsOn": {
+          "description": "The latest day it can still block (YYYY-MM-DD, Effy's clock). Never null.",
           "type": "string"
         },
         "href": {
@@ -66,7 +98,7 @@
         "reference",
         "href",
         "target",
-        "clearsAt"
+        "clearsOn"
       ],
       "type": "object"
     },
@@ -90,25 +122,12 @@
     },
     "ClosurePreviewDTO": {
       "additionalProperties": false,
-      "description": "Everything the customer sees before any irreversible step. Side-effect free.",
+      "description": "Everything the customer sees before any irreversible step, and (122) what a refused sign-in reads to learn why: it answers open, closing and barred customers. Side-effect free.",
       "properties": {
         "activeRequest": {
           "anyOf": [
             {
-              "additionalProperties": false,
-              "properties": {
-                "eraseAfter": {
-                  "type": "string"
-                },
-                "requestedAt": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "requestedAt",
-                "eraseAfter"
-              ],
-              "type": "object"
+              "$ref": "#/definitions/ActiveClosureDTO"
             },
             {
               "type": "null"
@@ -123,9 +142,25 @@
           },
           "type": "array"
         },
-        "eraseAfterIfRequestedNow": {
-          "description": "Advisory until a request actually exists.",
+        "closesOn": {
+          "description": "Today, and the date it would be erased on if asked for now (YYYY-MM-DD).",
           "type": "string"
+        },
+        "eraseOn": {
+          "type": "string"
+        },
+        "erased": {
+          "items": {
+            "$ref": "#/definitions/ErasedItemDTO"
+          },
+          "type": "array"
+        },
+        "givenName": {
+          "description": "For \"Welcome back, …\".",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "pointsHeld": {
           "$ref": "#/definitions/WireInt",
@@ -136,16 +171,19 @@
         },
         "retained": {
           "items": {
-            "$ref": "#/definitions/RetainedCategoryDTO"
+            "$ref": "#/definitions/RetainedItemDTO"
           },
           "type": "array"
         }
       },
       "required": [
         "blockers",
+        "erased",
         "retained",
-        "eraseAfterIfRequestedNow",
-        "activeRequest"
+        "closesOn",
+        "eraseOn",
+        "activeRequest",
+        "givenName"
       ],
       "type": "object"
     },
@@ -178,18 +216,21 @@
     "ClosureResultDTO": {
       "additionalProperties": false,
       "properties": {
-        "allSessionsRevoked": {
-          "const": true,
-          "type": "boolean"
+        "closedOn": {
+          "type": "string"
         },
-        "eraseAfter": {
-          "description": "The date the customer is now owed.",
+        "eraseOn": {
+          "description": "The date the customer is now owed (YYYY-MM-DD).",
+          "type": "string"
+        },
+        "maskedDestination": {
           "type": "string"
         }
       },
       "required": [
-        "eraseAfter",
-        "allSessionsRevoked"
+        "closedOn",
+        "eraseOn",
+        "maskedDestination"
       ],
       "type": "object"
     },
@@ -396,6 +437,23 @@
         "complained"
       ],
       "type": "string"
+    },
+    "ErasedItemDTO": {
+      "additionalProperties": false,
+      "description": "Something erased (`ERASED_ITEMS`), and something kept with the reason (`KEPT_ITEMS`): account-deletion.ts.",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label"
+      ],
+      "type": "object"
     },
     "InboxArchiveDTO": {
       "additionalProperties": false,
@@ -1022,19 +1080,22 @@
       ],
       "type": "object"
     },
-    "RetainedCategoryDTO": {
+    "RetainedItemDTO": {
       "additionalProperties": false,
-      "description": "A category of data kept after erasure, and why, carried as data so every surface states the same true reason.",
       "properties": {
-        "category": {
+        "key": {
           "type": "string"
         },
         "reason": {
           "type": "string"
+        },
+        "title": {
+          "type": "string"
         }
       },
       "required": [
-        "category",
+        "key",
+        "title",
         "reason"
       ],
       "type": "object"
@@ -1100,6 +1161,9 @@
   },
   "description": "Codegen entry only. Every field forces a type into the schema.",
   "properties": {
+    "activeClosure": {
+      "$ref": "#/definitions/ActiveClosureDTO"
+    },
     "changePassword": {
       "$ref": "#/definitions/ChangePasswordDTO"
     },
@@ -1135,6 +1199,9 @@
     },
     "customerPoints": {
       "$ref": "#/definitions/CustomerPointsDTO"
+    },
+    "erasedItem": {
+      "$ref": "#/definitions/ErasedItemDTO"
     },
     "inboxArchive": {
       "$ref": "#/definitions/InboxArchiveDTO"
@@ -1190,8 +1257,8 @@
     "resetConfirm": {
       "$ref": "#/definitions/ResetConfirmDTO"
     },
-    "retainedCategory": {
-      "$ref": "#/definitions/RetainedCategoryDTO"
+    "retainedItem": {
+      "$ref": "#/definitions/RetainedItemDTO"
     },
     "setPassword": {
       "$ref": "#/definitions/SetPasswordDTO"
@@ -1226,7 +1293,9 @@
     "passwordWriteResult",
     "closureBlockerKind",
     "closureBlocker",
-    "retainedCategory",
+    "erasedItem",
+    "retainedItem",
+    "activeClosure",
     "closurePreview",
     "closureChallengeResult",
     "closureRequest",

@@ -18,7 +18,9 @@ import type {
   PasswordWriteResultDTO,
   ClosureBlockerKind,
   ClosureBlockerDTO,
-  RetainedCategoryDTO,
+  ErasedItemDTO,
+  RetainedItemDTO,
+  ActiveClosureDTO,
   ClosurePreviewDTO,
   ClosureChallengeResultDTO,
   ClosureRequestDTO,
@@ -46,7 +48,9 @@ export type {
   PasswordWriteResultDTO,
   ClosureBlockerKind,
   ClosureBlockerDTO,
-  RetainedCategoryDTO,
+  ErasedItemDTO,
+  RetainedItemDTO,
+  ActiveClosureDTO,
   ClosurePreviewDTO,
   ClosureChallengeResultDTO,
   ClosureRequestDTO,
@@ -86,7 +90,9 @@ export interface CustomerContract {
   // Account closure. Every new type needs a field here, or it is never generated.
   closureBlockerKind: ClosureBlockerKind;
   closureBlocker: ClosureBlockerDTO;
-  retainedCategory: RetainedCategoryDTO;
+  erasedItem: ErasedItemDTO;
+  retainedItem: RetainedItemDTO;
+  activeClosure: ActiveClosureDTO;
   closurePreview: ClosurePreviewDTO;
   closureChallengeResult: ClosureChallengeResultDTO;
   closureRequest: ClosureRequestDTO;

@@ -1,3 +1,4 @@
+import { DELETION_GRACE_DAYS } from "@effy/shared-types"
 import { pooled, query, withTransaction } from "@effy/edge-shared"
 import { balanceSummary } from "@effy/edge-shared/points"
 
@@ -53,9 +54,18 @@ export async function findBlockingOrders(customerId: string): Promise<BlockingOr
 }
 
 /** 113: the customer's checkouts still awaiting payment, closed (abandoned) when they close the account. */
-export async function findUnpaidOrders(customerId: string): Promise<{ id: string; order_number: string }[]> {
-  const res = await query<{ id: string; order_number: string }>(
-    `SELECT o.id::text AS id, o.order_number FROM public."order" o
+export interface UnpaidOrderRow {
+  id: string
+  order_number: string
+  /** The provider's payment, when checkout got that far. */
+  intent: string | null
+}
+
+export async function findUnpaidOrders(customerId: string): Promise<UnpaidOrderRow[]> {
+  const res = await query<UnpaidOrderRow>(
+    `SELECT o.id::text AS id, o.order_number,
+            (SELECT p.stripe_payment_intent_id FROM public.payment p WHERE p.order_id = o.id) AS intent
+       FROM public."order" o
       WHERE o.customer_id = $1 AND o.status = 'pending_payment'
       ORDER BY o.created_at`,
     [customerId],
@@ -64,7 +74,7 @@ export async function findUnpaidOrders(customerId: string): Promise<{ id: string
 }
 
 /** How long a closed account can be recovered; not the order-block window. */
-export const GRACE_PERIOD_DAYS = 30
+export const GRACE_PERIOD_DAYS = DELETION_GRACE_DAYS
 
 export interface ClosureRequestRow {
   id: string
@@ -97,13 +107,13 @@ export async function closeAccount(input: {
   customerId: string
   cognitoSub: string
   verificationMethod: "email_code"
-}): Promise<{ customer: CustomerRow; eraseAfter: Date }> {
+}): Promise<{ customer: CustomerRow; requestedAt: Date; eraseAfter: Date }> {
   return withTransaction(async (tx) => {
-    const req = await tx.query<{ erase_after: Date }>(
+    const req = await tx.query<{ requested_at: Date; erase_after: Date }>(
       `INSERT INTO public.customer_closure_request
             (customer_id, erase_after, verification_method)
        VALUES ($1, now() + ($2 || ' days')::interval, $3)
-       RETURNING erase_after`,
+       RETURNING requested_at, erase_after`,
       [input.customerId, String(GRACE_PERIOD_DAYS), input.verificationMethod],
     )
 
@@ -120,13 +130,14 @@ export async function closeAccount(input: {
     // themselves go when the account is erased (the notifications purge, after `erase_after`).
     await tx.query(`DELETE FROM public.device_token WHERE subject_sub = $1 AND audience = 'customer'`, [input.cognitoSub])
 
-    return { customer: cust.rows[0]!, eraseAfter: req.rows[0]!.erase_after }
+    return { customer: cust.rows[0]!, requestedAt: req.rows[0]!.requested_at, eraseAfter: req.rows[0]!.erase_after }
   })
 }
 
 /**
  * The only way out of the window, and an explicit call: signing in shows the choice but never makes
  * it, or anyone holding the token could un-delete the account. null when there was nothing to cancel.
+ * A barred account can't be restored (122): its owner may delete it, and that is all.
  */
 export async function restoreAccount(input: {
   customerId: string
@@ -142,6 +153,7 @@ export async function restoreAccount(input: {
           AND cancelled_at IS NULL
           -- 113 FR-009: past the date the customer was told, it can't be undone, even before erasure runs.
           AND erase_after > now()
+          AND EXISTS (SELECT 1 FROM public.customer c WHERE c.id = $1 AND c.status = 'active')
         RETURNING id`,
       [input.customerId],
     )

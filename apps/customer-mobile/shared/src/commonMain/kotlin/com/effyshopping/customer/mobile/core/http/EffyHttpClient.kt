@@ -11,6 +11,7 @@ import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.request.header
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
@@ -29,8 +30,10 @@ internal val effyJson = Json {
  * produce a token right now throws from here: the request fails as a network failure rather than going out
  * anonymously and coming back a 401 that says something untrue about who is signed in.
  */
-private fun effyAuth(sessionProvider: suspend () -> Session?) =
+private fun effyAuth(sessionProvider: suspend () -> Session?, onForbidden: () -> Unit) =
     createClientPlugin("EffyAuth") {
+        // 122: the platform refuses this account (being deleted, or barred). Whoever made the call still gets its error.
+        onResponse { response -> if (response.status == HttpStatusCode.Forbidden) onForbidden() }
         onRequest { request, _ ->
             val session = sessionProvider() ?: return@onRequest
             authHeadersFor(session).forEach { (name, value) -> request.header(name, value) }
@@ -57,6 +60,7 @@ fun createHttpClient(
     baseUrl: String,
     sessionProvider: suspend () -> Session?,
     debug: Boolean = false,
+    onForbidden: () -> Unit = {},
 ): HttpClient = HttpClient(httpEngine()) {
     expectSuccess = false // we map non-2xx to AppError ourselves (see HttpErrors.kt)
 
@@ -72,7 +76,7 @@ fun createHttpClient(
         connectTimeoutMillis = 10_000
     }
 
-    install(effyAuth(sessionProvider))
+    install(effyAuth(sessionProvider, onForbidden))
 
     defaultRequest {
         url(baseUrl.ensureTrailingSlash())

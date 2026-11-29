@@ -38,3 +38,12 @@ export function recordView(id: string): string[] {
   }
   return next
 }
+
+/** Forget the list (122: the account's browser after it is deleted). */
+export function clearRecentlyViewed(): void {
+  try {
+    window.localStorage.removeItem(KEY)
+  } catch {
+    // storage disabled: there is nothing to forget.
+  }
+}

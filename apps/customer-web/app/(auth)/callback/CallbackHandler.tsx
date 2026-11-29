@@ -43,11 +43,17 @@ export function CallbackHandler() {
       }
 
       async function completeSignIn() {
-        if (!(await handOverSession())) {
+        const handed = await handOverSession()
+        if (!handed) {
           setError(HAND_OVER_FAILED)
           return
         }
         capture({ name: "sign_in_completed", props: { route: "google" } })
+        // 122: an account that can't be used goes to the page that says why; it has no cart to join.
+        if (handed.goTo) {
+          router.replace(handed.goTo)
+          return
+        }
         capture({ name: "account_linked", props: { provider: "google" } })
         // The federated route needs the same cart merge as the native ones.
         void mergeCartAfterSignIn()

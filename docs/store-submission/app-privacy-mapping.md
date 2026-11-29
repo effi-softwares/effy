@@ -1,7 +1,7 @@
 # Apple App Privacy Details - Mapping (customer-mobile, iOS)
 
 **Purpose**: fill the App Store Connect *App Privacy* questionnaire so the labels match the
-[Privacy Policy](../../packages/legal-content/src/documents/privacy-policy/v1.md). Derived from the
+[Privacy Policy](../../packages/legal-content/src/documents/privacy-policy/v3.md). Derived from the
 single inventory in `packages/legal-content/src/inventory.ts` (feature 045). Keep this, the
 [Google Data safety mapping](./data-safety-mapping.md) and the Privacy Policy mutually consistent
 (SC-004): a change to one is a change to all three.

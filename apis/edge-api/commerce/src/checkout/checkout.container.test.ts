@@ -57,6 +57,7 @@ function fakeGateway() {
   const byId = new Map<string, PaymentIntent & { amount: number }>();
   const events = new Map<string, WebhookEvent>();
   const gw: PaymentGateway = {
+    paymentInFlight: async () => false,
     async createPaymentIntent(input) {
       const had = byKey.get(input.idempotencyKey);
       if (had) return had;

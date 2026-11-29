@@ -1,7 +1,15 @@
 // Direct-to-S3 presigned upload and read for every service that stores images. Bytes never pass
 // through Lambda: a presigned PUT for upload, short-lived presigned GETs for reads. The key prefix is a
 // parameter, and validation throws `MediaValidationError` for each caller to map.
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectVersionsCommand,
+  PutObjectCommand,
+  S3Client,
+  type DeleteObjectsCommandOutput,
+  type ListObjectVersionsCommandOutput,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export const ALLOWED_IMAGE_CONTENT_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -120,11 +128,34 @@ export async function readObjectPrefix(storageKey: string, bytes: number): Promi
 }
 
 /**
- * 113: removes one stored object (an erased customer's courier label). Deleting a key that is already gone succeeds,
- * so a retried erasure never fails here. IAM limits each caller to its own prefix.
+ * 122: removes a stored object for good - every version of exactly this key, and every delete marker. The bucket is
+ * versioned, so a plain delete only hides the current copy and the file stays readable to anyone who lists versions
+ * (113's labels were "deleted" that way). A key that is already gone succeeds, so a retried erasure never fails here.
+ * IAM limits each caller to its own prefixes.
  */
-export async function deleteMediaObject(storageKey: string): Promise<void> {
-  await client().send(new DeleteObjectCommand({ Bucket: bucket(), Key: storageKey }));
+export async function deleteMediaVersions(storageKey: string, s3: Pick<S3Client, "send"> = client()): Promise<void> {
+  if (!storageKey) throw new Error("media: refusing to delete an empty key");
+  const Bucket = bucket();
+  let KeyMarker: string | undefined;
+  let VersionIdMarker: string | undefined;
+  do {
+    const page = (await s3.send(
+      new ListObjectVersionsCommand({ Bucket, Prefix: storageKey, KeyMarker, VersionIdMarker }),
+    )) as ListObjectVersionsCommandOutput;
+    // `Prefix` also matches longer keys: only this one is deleted.
+    const own = [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])].filter((v) => v.Key === storageKey && v.VersionId);
+    if (own.length > 0) {
+      const out = (await s3.send(
+        new DeleteObjectsCommand({
+          Bucket,
+          Delete: { Quiet: true, Objects: own.map((v) => ({ Key: storageKey, VersionId: v.VersionId })) },
+        }),
+      )) as DeleteObjectsCommandOutput;
+      if ((out.Errors ?? []).length > 0) throw new Error(`media: ${out.Errors!.length} version(s) could not be deleted`);
+    }
+    KeyMarker = page.IsTruncated ? page.NextKeyMarker : undefined;
+    VersionIdMarker = page.IsTruncated ? page.NextVersionIdMarker : undefined;
+  } while (KeyMarker);
 }
 
 /** For list and detail responses. */

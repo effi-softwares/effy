@@ -31,6 +31,17 @@ export function sessionCookieOptions() {
   }
 }
 
+/**
+ * 122: what the "Your account is closed" page says, for ten minutes after closing. A cookie, not the address: a masked
+ * email in a URL reaches logs and history.
+ */
+export const CLOSED_COOKIE = "effy_closed"
+export const CLOSED_COOKIE_PATH = "/account-closed"
+
+export function closedCookieOptions() {
+  return { ...sessionCookieOptions(), path: CLOSED_COOKIE_PATH, maxAge: 600 }
+}
+
 /** A token's expiry in epoch seconds, read without verifying it: used only to decide whether to refresh (`getSession` verifies). */
 export function jwtExpiry(token: string | undefined): number | null {
   const payload = token?.split(".")[1]

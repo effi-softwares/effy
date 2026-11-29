@@ -42,7 +42,7 @@ function PrivacySkeleton() {
         <section className="rounded-lg border bg-card p-6 shadow-xs">
           <h2 className="text-lg font-medium">Delete account</h2>
           <BoneLines count={3} className="mt-3" />
-          <Bone kind="control" className="mt-4 w-40" />
+          <Bone kind="control" className="mt-4 w-44" />
         </section>
       </div>
     </Loading>

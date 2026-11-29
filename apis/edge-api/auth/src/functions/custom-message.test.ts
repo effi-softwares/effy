@@ -82,6 +82,28 @@ describe("CustomMessage interceptor — branding", () => {
   });
 });
 
+describe("CustomMessage interceptor — the account deletion code (122)", () => {
+  const withPurpose = (trigger: string, purpose: string, pool = CUSTOMER_POOL) => {
+    const event = makeEvent(trigger, pool);
+    return { ...event, request: { ...event.request, clientMetadata: { purpose } } } as CustomMessageEvent;
+  };
+
+  it("says it deletes the account", async () => {
+    const out = await handler(withPurpose("CustomMessage_VerifyUserAttribute", "account-deletion"));
+    expect(out.response.emailSubject).toBe("Your code to delete your Effy account");
+    expect(out.response.emailMessage).toContain("{####}");
+  });
+
+  it("an unknown purpose, another trigger or another pool changes nothing", async () => {
+    const unknown = await handler(withPurpose("CustomMessage_VerifyUserAttribute", "something-else"));
+    expect(unknown.response.emailSubject).toBe("Verify your email for Effy");
+    const reset = await handler(withPurpose("CustomMessage_ForgotPassword", "account-deletion"));
+    expect(reset.response.emailSubject).toBe("Reset your Effy password");
+    const shop = await handler(withPurpose("CustomMessage_VerifyUserAttribute", "account-deletion", SHOP_POOL));
+    expect(shop.response.emailSubject).not.toContain("delete");
+  });
+});
+
 describe("CustomMessage interceptor — the fail-safe (never throws, returns unmodified)", () => {
   it("passes through an unmapped trigger (e.g. AdminCreateUser) unmodified", async () => {
     const out = await handler(makeEvent("CustomMessage_AdminCreateUser"));

@@ -6,6 +6,7 @@ import { CircleHelp, CreditCard, Heart, Lock, MapPin, Pencil, ShieldCheck, Tag }
 import { DELIVERY_TYPE_WORDS, type PaymentMethodDTO, OPERATING_TZ } from "@effy/shared-types"
 
 import { CoverageNote } from "@/app/(account)/addresses/_components/CoverageNote"
+import { RestoredNotice } from "@/components/account-deletion/RestoredNotice"
 import { btnClass } from "@/components/storefront/actions"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 }
 
 /** Account overview. An old `?tab=` link is redirected to that section's page. */
-export default function AccountPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default function AccountPage({ searchParams }: { searchParams: Promise<{ tab?: string; restored?: string }> }) {
   return (
     <>
       <Breadcrumb items={[{ label: "Account", href: "/account" }, { label: "Overview" }]} className="mb-6" />
@@ -45,8 +46,9 @@ function day(iso: string | null | undefined, fmt: Intl.DateTimeFormat): string |
 }
 
 /** Every tile fails alone: five independent reads; a failed one says nothing and touches no other. */
-async function Overview({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const tab = parseTab((await searchParams).tab)
+async function Overview({ searchParams }: { searchParams: Promise<{ tab?: string; restored?: string }> }) {
+  const { tab: tabParam, restored } = await searchParams
+  const tab = parseTab(tabParam)
   if (tab) redirect(tabHref(tab))
 
   const customer = await requireCustomer("/account")
@@ -74,6 +76,8 @@ async function Overview({ searchParams }: { searchParams: Promise<{ tab?: string
 
   return (
     <div className="space-y-6">
+      {/* 122: the way back from deleting (board 6's words). */}
+      {restored === "1" && <RestoredNotice />}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">

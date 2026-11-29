@@ -1,0 +1,26 @@
+<mj-table role="presentation" cellpadding="0" cellspacing="0" width="100%" css-class="e-ink" padding="20px 0 0 0">
+  <tr>
+    <td class="e-ink" width="28" valign="top" style="width:28px;padding:0;color:%ink%;font-size:16px;line-height:20px;mso-line-height-rule:exactly;">&#10003;</td>
+    <td style="padding:0 0 14px 0;">
+      <div class="e-muted" style="color:%mutedInk%;font-size:14px;line-height:20px;mso-line-height-rule:exactly;">{{closedOn}}</div>
+      <div class="e-ink" style="color:%ink%;font-size:16px;line-height:24px;mso-line-height-rule:exactly;font-weight:600;">Your account closed</div>
+      <div class="e-muted" style="color:%mutedInk%;font-size:14px;line-height:20px;mso-line-height-rule:exactly;">You&rsquo;re signed out everywhere.</div>
+    </td>
+  </tr>
+  <tr>
+    <td class="e-ink" width="28" valign="top" style="width:28px;padding:0;color:%ink%;font-size:16px;line-height:20px;mso-line-height-rule:exactly;">&#9679;</td>
+    <td style="padding:0 0 14px 0;">
+      <div class="e-muted" style="color:%mutedInk%;font-size:14px;line-height:20px;mso-line-height-rule:exactly;">Until {{eraseOn}}</div>
+      <div class="e-ink" style="color:%ink%;font-size:16px;line-height:24px;mso-line-height-rule:exactly;font-weight:600;">You can change your mind</div>
+      <div class="e-muted" style="color:%mutedInk%;font-size:14px;line-height:20px;mso-line-height-rule:exactly;">Sign in to restore everything.</div>
+    </td>
+  </tr>
+  <tr>
+    <td class="e-ink" width="28" valign="top" style="width:28px;padding:0;color:%ink%;font-size:16px;line-height:20px;mso-line-height-rule:exactly;">&#9675;</td>
+    <td style="padding:0;">
+      <div class="e-muted" style="color:%mutedInk%;font-size:14px;line-height:20px;mso-line-height-rule:exactly;">{{eraseOn}}</div>
+      <div class="e-ink" style="color:%ink%;font-size:16px;line-height:24px;mso-line-height-rule:exactly;font-weight:600;">Erased for good</div>
+      <div class="e-muted" style="color:%mutedInk%;font-size:14px;line-height:20px;mso-line-height-rule:exactly;">This can&rsquo;t be undone.</div>
+    </td>
+  </tr>
+</mj-table>

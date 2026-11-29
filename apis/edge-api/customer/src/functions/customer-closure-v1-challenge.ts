@@ -1,7 +1,7 @@
 import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda"
 
 import type { AuthedEvent } from "@effy/edge-shared"
-import { json, preamble, problem, ProblemType, unavailable } from "@effy/edge-shared"
+import { json, preamble, problem, ProblemType, refused, unavailable } from "@effy/edge-shared"
 
 import {
   ClosureAlreadyRequestedError,
@@ -44,17 +44,11 @@ export const handler = async (
     return json(202, result, scope)
   } catch (err) {
     if (err instanceof ClosureBlockedError) {
-      // With the blockers, which the client re-renders.
-      return json(409, { blockers: err.blockers }, scope)
+      // The client reads the preview again and shows the order (122 R13).
+      return refused(scope, 409, "closure_blocked", "an order is on its way")
     }
     if (err instanceof ClosureAlreadyRequestedError) {
-      return problem(
-        409,
-        ProblemType.ValidationFailed,
-        "Already requested",
-        "this account is already scheduled for deletion",
-        scope,
-      )
+      return refused(scope, 409, "closure_requested", "this account is already scheduled for deletion")
     }
     if (err instanceof CustomerRecordMissingError) {
       return problem(

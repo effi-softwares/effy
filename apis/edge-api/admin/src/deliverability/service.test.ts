@@ -107,6 +107,14 @@ describe("parseOutcome", () => {
     expect(e!.templateId).toBe("auth-sign-in-code")
   })
 
+  it("⚠ 122: the last email of an erased account leaves no trace, whatever happened to it", () => {
+    const mail = { ...BOUNCE.mail, tags: { "effy-template": ["account-erased"] }, destination: ["person@example.com"] }
+    expect(parseOutcome({ ...BOUNCE, mail })).toEqual([])
+    expect(parseOutcome({ eventType: "Delivery", mail, delivery: { recipients: ["person@example.com"] } })).toEqual([])
+    expect(parseOutcome({ eventType: "Complaint", mail, complaint: { complainedRecipients: [{ emailAddress: "person@example.com" }] } })).toEqual([])
+    expect(parseOutcome({ eventType: "Reject", mail, reject: { reason: "x" } })).toEqual([])
+  })
+
   it("⚠ 038: a message with no tag attributes to NULL, never throws (Cognito sends cannot be tagged)", () => {
     const [e] = parseOutcome({ ...BOUNCE, mail: { ...BOUNCE.mail, tags: {} } })
     expect(e!.templateId).toBeNull()

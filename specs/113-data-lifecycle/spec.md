@@ -292,7 +292,8 @@ the database. Make a run fail: the page shows the failure and the alarm fires.
     are kept.
   - An order still on its way at erasure keeps its address until it is finished; the next erasure run after that removes
     it.
-  - Delivery proof (photo or signature, and when it was taken) is kept as part of the delivery record.
+  - Delivery proof (photo or signature, and when it was taken) is kept as part of the delivery record. *(Amended by 122
+    FR-020: the photo or signature goes 180 days after the delivery.)*
 - **FR-014**: A tax invoice Effy issued at the customer's request MUST be kept exactly as issued, because the law
   requires it.
 - **FR-015**: After erasure, no back-office search, page, list, activity log, export or report may show the customer's
@@ -395,9 +396,9 @@ The words below are the source for back-office's tour tests (107 rule).
   kept as today.
 - **Postcode and suburb stay on retained orders** for delivery and tax reporting. On their own they don't identify a
   person.
-- **No email is sent at erasure.** The customer was told the date when they deleted the account, and an email would go to
+- **No email is sent at erasure.** *(Replaced by 122 FR-015: one last email, no trace kept.)* The customer was told the date when they deleted the account, and an email would go to
   an address that is being erased.
-- **Product analytics and crash reports** hold only the sign-in id, which no longer belongs to anyone after erasure.
+- **Product analytics and crash reports** *(analytics replaced by 122 FR-019: deleted at the provider)* hold only the sign-in id, which no longer belongs to anyone after erasure.
   Nothing is sent to those services.
 - **Only customer accounts** are erased by this spec. Driver, shop staff and back-office accounts are removed by staff
   through their existing tools.

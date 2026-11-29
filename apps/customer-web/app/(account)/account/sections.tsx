@@ -1,15 +1,16 @@
 import Link from "next/link"
+import { Trash2 } from "lucide-react"
 import { allDocuments } from "@effy/legal-content"
-import type { AddressDTO, PaymentMethodDTO } from "@effy/shared-types"
+import { DELETION_GRACE_DAYS, DELETION_ORDER_RULE, type AddressDTO, type PaymentMethodDTO } from "@effy/shared-types"
 
 import { AddressList } from "@/app/(account)/addresses/_components/AddressList"
+import { ActionLink } from "@/components/storefront/actions"
 import { edgeApi, uncached } from "@/lib/api/edge"
 import { getSession } from "@/lib/dal"
 
 import { PasswordCard } from "./PasswordCard"
 import { PaymentMethodList } from "./PaymentMethodList"
 import { SessionCard } from "./SessionCard"
-import { DeleteAccountFlow } from "./privacy/DeleteAccountFlow"
 
 /* The account area's sections, each rendered by its own page; `/account?tab=x` is redirected by the Overview. */
 
@@ -118,19 +119,17 @@ export function PrivacySection() {
           Delete account
         </h2>
 
-        {/* The explanation from the public /delete-account page, shown where a signed-in customer deletes. */}
+        {/* A summary only: what is erased and kept, with the dates, is on the page it leads to. */}
         <p className="mt-2 text-sm text-muted-foreground">
-          Deleting removes your account, your saved items, your saved addresses and your personal
-          details. We keep completed orders and payment records, because tax and accounting rules
-          require it, and fraud and security signals that protect other customers - as set out in our{" "}
-          <Link href="/legal/privacy-policy" className="underline">
-            privacy policy
-          </Link>
-          . If you have an order in progress, you&rsquo;ll be asked to wait until it&rsquo;s complete.
+          Your account closes straight away and is erased after {DELETION_GRACE_DAYS} days. Until then you can change your
+          mind by signing in. {DELETION_ORDER_RULE}
         </p>
 
         <div className="mt-4">
-          <DeleteAccountFlow />
+          <ActionLink href="/account/privacy/delete" variant="outline" data-testid="delete-account">
+            <Trash2 aria-hidden="true" />
+            Delete account
+          </ActionLink>
         </div>
       </section>
     </div>

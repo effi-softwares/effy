@@ -3,6 +3,8 @@ package com.effyshopping.customer.mobile.core.session
 import com.effyshopping.customer.mobile.core.auth.AuthDriver
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
+import com.effyshopping.customer.mobile.features.account.domain.ClosedAccount
+import com.effyshopping.customer.mobile.features.account.domain.ClosurePreview
 import com.effyshopping.customer.mobile.features.account.domain.Customer
 import com.effyshopping.customer.mobile.features.account.domain.GetCustomer
 import kotlinx.coroutines.CoroutineScope
@@ -20,12 +22,19 @@ import kotlinx.coroutines.sync.Mutex
  * real transition, not a swallowed error.
  *
  * ⚠ ONLY THE PLATFORM ENDS A SESSION. Guest means the driver said there is no session, or a 401 survived
- * a forced token refresh; Barred means a 403. Every other failure to read the record is [SessionState.Unreachable]:
+ * a forced token refresh. Every other failure to read the record is [SessionState.Unreachable]:
  * an outage or a bad connection must never look like being signed out.
+ *
+ * ⚠ A 403 IS NOT A SIGN-OUT (122). The platform's refusal is one uniform answer, so [readClosure] says which it was: an
+ * account being deleted ([SessionState.Closing], with a way back) or a barred one. The session is kept for both - one
+ * takes a token to restore, the other to delete. If that can't be read, it is [SessionState.Unreachable].
  */
 class SessionManager(
     private val authDriver: AuthDriver,
     private val getCustomer: GetCustomer,
+    /** Why a refused account was refused. Answers closing and barred customers too. */
+    private val readClosure: suspend () -> ClosurePreview,
+    private val restoreClosure: suspend () -> Unit,
     scope: CoroutineScope,
     /**
      * Fired once per Guest/Restoring → Authenticated transition. The cart uses it to merge the
@@ -46,13 +55,17 @@ class SessionManager(
     /** Coming back to the app and tapping Try again can land together; one read of the record is enough. */
     private val retrying = Mutex()
 
+    /** Several calls refused at once need one look at why. */
+    private val rechecking = Mutex()
+
     init {
         scope.launch {
-            authDriver.sessionChanges.collect { bootstrap() }
+            // Signing out after closing the account is our own doing: the screen that says so must stay.
+            authDriver.sessionChanges.collect { if (_state.value !is SessionState.Closed) bootstrap() }
         }
     }
 
-    /** On launch (and on an unexpected drop): decide Restoring → Guest / Authenticated / Barred. */
+    /** On launch (and on an unexpected drop): decide Restoring → Guest / Authenticated / refused. */
     suspend fun bootstrap() {
         val wasSignedIn = _state.value is SessionState.Authenticated
         _state.value = SessionState.Restoring
@@ -96,20 +109,55 @@ class SessionManager(
         _state.value = if (customer.isBarred) SessionState.Barred else SessionState.Authenticated(customer)
     }
 
-    /** A control refused with 403 mid-session - the record now bars this customer. */
     /**
-     * The record says this account is being deleted.
-     *
-     * Set from the same 403 that raises [setBarred] - the backend deliberately does not disclose
-     * which condition applied, so the client cannot tell them apart from the refusal alone. It is set
-     * when the closure preview confirms a live request, which is the one place the truth is available.
+     * A signed-in call was refused (403): read the record again, which shows an account being deleted or barred if that is
+     * why. Does nothing when already refused, or when the record is fine.
      */
-    fun setClosing() {
-        _state.value = SessionState.Closing
+    override suspend fun recheck() {
+        if (_state.value !is SessionState.Authenticated || !rechecking.tryLock()) return
+        try {
+            loadRecord(seedPassword = false)
+        } finally {
+            rechecking.unlock()
+        }
     }
 
-    override fun setBarred() {
-        _state.value = SessionState.Barred
+    /** Read a refused account's closure again (the restore date may have passed while the screen was open). */
+    suspend fun rereadClosure() = settleRefused()
+
+    /**
+     * Bring back an account being deleted. Throws what the platform said when it refuses. The record is read before
+     * anything is shown, so the app opens on the live account.
+     */
+    suspend fun restore() {
+        restoreClosure()
+        val customer = try {
+            getCustomer(false)
+        } catch (e: AppException) {
+            // Restored; only the read failed. Its own retries and states take it from here.
+            loadRecord(seedPassword = false)
+            return
+        }
+        _state.value = SessionState.Restored(customer)
+    }
+
+    /** "Start shopping" on the restored screen: a sign-in as far as the rest of the app is concerned. */
+    suspend fun finishRestored() {
+        val restored = _state.value as? SessionState.Restored ?: return
+        _state.value = SessionState.Authenticated(restored.customer)
+        runCatching { onAuthenticated() }
+    }
+
+    /** The account was closed on this device: say so first, then sign out and forget it here. */
+    suspend fun setClosed(account: ClosedAccount) {
+        _state.value = SessionState.Closed(account)
+        runCatching { authDriver.signOut() }
+        runCatching { onSignedOut() }
+    }
+
+    /** "Back to shopping" on the closed screen. */
+    fun finishClosed() {
+        if (_state.value is SessionState.Closed) _state.value = SessionState.Guest
     }
 
     /** Local sign-out (this device). Purges the driver's tokens and returns to Guest. */
@@ -138,10 +186,8 @@ class SessionManager(
             } catch (e: AppException) {
                 val error = e.error
                 when {
-                    // Barred mid-session: refuse, destroy the local session, say why via Barred.
                     error == AppError.Forbidden -> {
-                        runCatching { authDriver.signOut() }
-                        _state.value = SessionState.Barred
+                        settleRefused()
                         return
                     }
                     // One refusal is not the end of a session: the token may simply be stale. Renew it
@@ -177,6 +223,42 @@ class SessionManager(
                 }
             }
         }
+    }
+
+    /** The platform refuses this account: find out why, and keep the session (122, research R1). */
+    private suspend fun settleRefused() {
+        val wasAuthenticated = _state.value is SessionState.Authenticated
+        val preview = try {
+            readClosure()
+        } catch (e: AppException) {
+            when (e.error) {
+                AppError.Unauthenticated -> signOutLocally()
+                // No record to read a closure from: refused, and nothing more is known.
+                AppError.Forbidden -> refuse(SessionState.Barred, wasAuthenticated)
+                else -> settleUnreachable()
+            }
+            return
+        }
+        val request = preview.activeRequest
+        val refused = if (request == null) {
+            SessionState.Barred
+        } else {
+            SessionState.Closing(
+                givenName = preview.givenName,
+                eraseOn = request.eraseOn,
+                closesOn = preview.closesOn,
+                daysLeft = request.daysLeft,
+                past = request.past,
+                canRestore = request.canRestore,
+            )
+        }
+        refuse(refused, wasAuthenticated)
+    }
+
+    private fun refuse(refused: SessionState, wasAuthenticated: Boolean) {
+        _state.value = refused
+        // The account's cart and saved items must not stay readable on the device; the session itself is kept.
+        if (wasAuthenticated) runCatching { onSignedOut() }
     }
 
     /**

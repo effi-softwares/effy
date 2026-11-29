@@ -151,4 +151,12 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
     // 115 - offers and news by email. Category and answer only.
     class MarketingEmailToggled(category: String, enabled: Boolean) :
         AnalyticsEvent("marketing_email_toggled", mapOf("category" to category, "on" to enabled.toString(), "surface" to "app"))
+
+    // 122 - deleting an account and coming back. No ids, no address. The same names as customer-web's.
+    data object AccountDeletionStarted : AnalyticsEvent("account_deletion_started", mapOf("surface" to "app"))
+    class AccountDeletionCodeSent(resend: Boolean) :
+        AnalyticsEvent("account_deletion_code_sent", mapOf("surface" to "app", "trigger" to if (resend) "resend" else "first"))
+    data object AccountDeleted : AnalyticsEvent("account_deleted", mapOf("surface" to "app"))
+    data object AccountRestoreShown : AnalyticsEvent("account_restore_shown", mapOf("surface" to "app"))
+    data object AccountRestored : AnalyticsEvent("account_restored", mapOf("surface" to "app"))
 }

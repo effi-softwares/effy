@@ -22,6 +22,7 @@ export interface DueClosure {
   phone: string | null
   barred: boolean
   providerCustomerId: string | null
+  eraseAfter: Date
 }
 
 /** Due closures, oldest date first, each locked for this run (a concurrent run skips it). */
@@ -34,9 +35,10 @@ export async function claimDue(tx: Queryable, limit: number): Promise<DueClosure
     phone: string | null
     status: string
     stripe_customer_id: string | null
+    erase_after: Date
   }>(
     `SELECT r.id::text AS request_id, c.id::text AS customer_id, c.cognito_sub AS sub, c.email::text AS email, c.phone,
-            c.status, c.stripe_customer_id
+            c.status, c.stripe_customer_id, r.erase_after
        FROM public.customer_closure_request r
        JOIN public.customer c ON c.id = r.customer_id
       WHERE r.cancelled_at IS NULL AND r.erased_at IS NULL AND r.erase_after <= now()
@@ -54,6 +56,7 @@ export async function claimDue(tx: Queryable, limit: number): Promise<DueClosure
     phone: x.phone,
     barred: x.status === "barred",
     providerCustomerId: x.stripe_customer_id,
+    eraseAfter: x.erase_after,
   }))
 }
 
@@ -120,6 +123,8 @@ export interface ErasureOutcome {
   pointsForfeited: number
   /** Courier label files to delete from the media bucket once this commits. */
   labelKeys: string[]
+  /** 122: this erasure owes the customer the last email (stamped here, so it is sent at most once). */
+  notify: boolean
 }
 
 /** Erases one claimed customer, inside the caller's transaction. */
@@ -204,10 +209,18 @@ export async function eraseCustomer(
     [c.customerId, now],
   )
 
-  // 6. The record that the deletion was carried out (FR-018).
+  // 6. The record that the deletion was carried out (FR-018), and that the last email is owed (122 FR-015): stamped
+  // before it is sent. Already stamped (a re-applied erasure after a restored backup) = no second email.
+  const stamped = await tx.query(
+    `UPDATE public.customer_closure_request SET completion_email_at = $2 WHERE id = $1 AND completion_email_at IS NULL`,
+    [c.requestId, now],
+  )
   await tx.query(`UPDATE public.customer_closure_request SET erased_at = $2, updated_at = now() WHERE id = $1`, [c.requestId, now])
 
-  return { pointsForfeited, labelKeys: scrubbed.labelKeys }
+  // 7. Their analytics, deleted at the provider by the same run or a later one (122 FR-019).
+  await tx.query(`INSERT INTO public.analytics_deletion (customer_id) VALUES ($1) ON CONFLICT (customer_id) DO NOTHING`, [c.customerId])
+
+  return { pointsForfeited, labelKeys: scrubbed.labelKeys, notify: (stamped.rowCount ?? 0) > 0 }
 }
 
 /** Erased customers' orders that were on their way at erasure and have since finished: the same scrub (FR-013). */

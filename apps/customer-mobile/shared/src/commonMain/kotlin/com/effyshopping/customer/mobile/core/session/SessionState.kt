@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.core.session
 
+import com.effyshopping.customer.mobile.features.account.domain.ClosedAccount
 import com.effyshopping.customer.mobile.features.account.domain.Customer
 
 /**
@@ -19,18 +20,33 @@ sealed interface SessionState {
      */
     data object Unreachable : SessionState
 
-    /** Signed in with a valid credential, but the platform record refuses access. Offers only sign-out. */
+    /**
+     * Signed in with a valid credential, but the platform record refuses access. The session is kept: its owner may
+     * still delete the account (122), and that takes a token. Contact us, delete, sign out - and nothing else.
+     */
     data object Barred : SessionState
 
     /**
-     * The customer asked to be deleted and the grace window is running.
+     * The customer asked to be deleted and the window is running, or has just ended ([past]).
      *
-     * A distinct state from [Barred], and the distinction is the whole point: barred is a sanction
-     * the platform imposed and offers the customer nothing but sign-out; closing is the customer's own
-     * decision and must offer them a way back. Collapsing the two would strand someone who changed
-     * their mind inside a screen that only says "contact support".
+     * A distinct state from [Barred]: barred is a sanction the platform imposed; closing is the customer's own decision
+     * and offers them a way back. The session is kept, because restoring takes a token.
      */
-    data object Closing : SessionState
+    data class Closing(
+        val givenName: String?,
+        /** `YYYY-MM-DD` on Effy's clock, as [closesOn] (the reference for saying the year) is. */
+        val eraseOn: String,
+        val closesOn: String,
+        val daysLeft: Int,
+        val past: Boolean,
+        val canRestore: Boolean,
+    ) : SessionState
+
+    /** The account has just been closed on this device. Signed out; stays until "Back to shopping". */
+    data class Closed(val account: ClosedAccount) : SessionState
+
+    /** The account has just been restored on this device. Stays until "Start shopping". */
+    data class Restored(val customer: Customer) : SessionState
 }
 
 /**
@@ -42,7 +58,8 @@ sealed interface SessionState {
  * entire auth stack - and a test that is expensive to write is a test that does not get written.
  */
 interface SessionWriter {
-    fun setAuthenticated(customer: com.effyshopping.customer.mobile.features.account.domain.Customer)
+    fun setAuthenticated(customer: Customer)
 
-    fun setBarred()
+    /** A call was refused (403): ask the platform why, and show that. */
+    suspend fun recheck()
 }

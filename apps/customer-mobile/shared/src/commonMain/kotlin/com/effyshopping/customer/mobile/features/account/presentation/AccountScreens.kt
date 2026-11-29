@@ -99,6 +99,7 @@ import com.effyshopping.customer.mobile.features.account.domain.Customer
 import com.effyshopping.customer.mobile.features.account.domain.RequestPasswordChallenge
 import com.effyshopping.customer.mobile.features.account.domain.SetPassword
 import com.effyshopping.customer.mobile.features.account.domain.SignOutEverywhere
+import com.effyshopping.customer.mobile.features.account.presentation.deletion.DeletionFlow
 import com.effyshopping.customer.mobile.features.auth.presentation.PASSWORD_MIN_LENGTH
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyField
@@ -234,7 +235,7 @@ class AccountViewModel(
                 block()
             } catch (e: AppException) {
                 _state.value = _state.value.copy(error = message(e.error))
-                if (e.error == AppError.Forbidden) session.setBarred()
+                if (e.error == AppError.Forbidden) session.recheck()
             } finally {
                 _state.value = _state.value.copy(loading = false)
             }
@@ -279,7 +280,11 @@ fun AccountRoutes(container: AppContainer, route: CustomerNavKey, session: Sessi
         CustomerNavKey.MyDetails -> PersonalDetailsScreen(container, customer)
         CustomerNavKey.Security -> SecurityScreen(container, vm, customer)
         CustomerNavKey.Privacy -> PrivacyScreen(container)
-        CustomerNavKey.DeleteAccount -> DeleteAccountScreen(container)
+        CustomerNavKey.DeleteAccount -> DeletionFlow(
+            container,
+            onExit = { container.navigator.pop() },
+            onViewOrder = { orderId -> container.navigator.push(CustomerNavKey.OrderDetail(orderId)) },
+        )
         // `setFirst` now travels ON the route rather than as two separate routes - a data class the
         // compiler checks, instead of two objects that had to be kept in step with the screen.
         // Two journeys, chosen only by the platform-owned `hasPassword`, never by how the
@@ -564,8 +569,7 @@ private fun PrivacyScreen(container: AppContainer) {
             verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
         ) {
             Text(
-                "We keep your orders and payment records after you leave, because tax and " +
-                    "accounting rules require it. Everything else goes with your account.",
+                "See how we use your data, and what happens to it if you delete your account.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

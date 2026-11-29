@@ -1,11 +1,12 @@
 package com.effyshopping.customer.mobile.app
 
-import com.effyshopping.customer.mobile.core.error.AppError
-import com.effyshopping.customer.mobile.core.error.AppException
+import com.effyshopping.customer.mobile.features.account.presentation.closing.BarredScreen
+import com.effyshopping.customer.mobile.features.account.presentation.closing.ClosedScreen
+import com.effyshopping.customer.mobile.features.account.presentation.closing.ClosingScreen
+import com.effyshopping.customer.mobile.features.account.presentation.closing.RestoredScreen
 import com.effyshopping.customer.mobile.core.platform.phoneInDarkMode
 import com.effyshopping.customer.mobile.core.platform.StatusBarIcons
 import androidx.compose.ui.unit.sp
-import com.effyshopping.customer.mobile.resources.lucide_lock
 import com.effyshopping.customer.mobile.resources.lucide_wifi_off
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
@@ -71,7 +72,7 @@ import com.effyshopping.mobile.kit.update.GateState
 
 /**
  * The app root. A top-level **session gate** picks the graph: `Restoring` splash, `Unreachable` (signed in,
- * record unreadable), a `Barred` refusal, or - for both a guest and a signed-in customer - the guest-first [CustomerShell] (adaptive
+ * record unreadable), an account that can't be used or has just been closed, or - for both a guest and a signed-in customer - the guest-first [CustomerShell] (adaptive
  * bottom bar / navigation rail over Home · Search · Orders · Account). `Restoring` is its own screen so
  * the guest home never flickers in before a signed-in session resolves.
  */
@@ -160,71 +161,12 @@ fun App(container: AppContainer) {
 
                 SessionState.Unreachable -> Inset { UnreachableScreen(container) }
 
-                SessionState.Barred -> Inset { CenteredMessage {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        EffyIconChip(Res.drawable.lucide_lock)
-                        Text("This account can't be used", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
-                        Text(
-                            "Please contact support if you think this is a mistake.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        EffyGhostButton("Sign out", onClick = { scope.launch { container.session.signOutLocally() } }, modifier = Modifier.padding(top = 16.dp))
-                    }
-                } }
-
-                // The way back, and the only exception to "a closing account is
-                // refused everywhere".
-                //
-                // Restore is an explicit act, never inferred from signing in: the refusal and the
-                // restore run through the same identity lookup, so an implicit restore would have the
-                // gate refuse the very request meant to undo the deletion - and anyone holding this
-                // customer's token would silently un-delete their account merely by opening the app.
-                // Signing in surfaces the choice; this screen makes it.
-                SessionState.Closing -> Inset { CenteredMessage {
-                    var working by remember { mutableStateOf(false) }
-                    // 113: null, or what to say - the server's refusal words when the deletion date has passed.
-                    var failed by remember { mutableStateOf<String?>(null) }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "Your account is scheduled for deletion",
-                            style = MaterialTheme.typography.titleLarge,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            "You can still change your mind. Restoring brings back your account, " +
-                                "your saved items and your addresses.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        failed?.let { EffyInlineError(it, modifier = Modifier.padding(top = 8.dp)) }
-                        EffyPrimaryButton(
-                            label = "Restore my account",
-                            enabled = !working,
-                            onClick = {
-                                working = true
-                                failed = null
-                                scope.launch {
-                                    val outcome = runCatching { container.restoreAccount.invoke() }
-                                    val ok = outcome.isSuccess
-                                    if (ok) {
-                                        // Re-read the record so the shell renders the live account
-                                        // rather than a stale local guess.
-                                        runCatching { container.session.refreshRecord() }
-                                    } else {
-                                        failed = ((outcome.exceptionOrNull() as? AppException)?.error as? AppError.Validation)?.message
-                                            ?: "We couldn't restore it just now. Please try again."
-                                    }
-                                    working = false
-                                }
-                            },
-                            modifier = Modifier.padding(top = 16.dp),
-                        )
-                        EffyGhostButton("Sign out", onClick = { scope.launch { container.session.signOutLocally() } }, modifier = Modifier.padding(top = 8.dp))
-                    }
-                } }
+                // 122: an account that can't be used, or has just been closed or restored. In front of the shell, because
+                // they outlive the tab that led to them; each keeps the session it needs (SessionManager).
+                SessionState.Barred -> Inset { BarredScreen(container) }
+                is SessionState.Closing -> Inset { ClosingScreen(container, s) }
+                is SessionState.Closed -> Inset { ClosedScreen(container, s) }
+                is SessionState.Restored -> Inset { RestoredScreen(container) }
 
                 // Guest and Authenticated both render the tab shell - the customer app is guest-first;
                 // only gated tabs/actions defer to sign-in.

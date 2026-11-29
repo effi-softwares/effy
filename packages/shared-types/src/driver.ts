@@ -680,6 +680,8 @@ export interface HistoryDetailDTO {
   proof: {
     method: ProofMethod;
     mediaUrl: string | null;
+    /** The file was deleted with the customer's account (122); how and when it was delivered stays. */
+    mediaRemoved: boolean;
     note: string | null;
     capturedAt: string;
   } | null;

@@ -65,7 +65,7 @@ private fun HistoryDTO.toDomain() = History(
 
 private fun HistoryDetailDTO.toDomain() = HistoryDetail(
     timeline = timeline.map { TimelineEntry(it.status, it.at) },
-    proof = proof?.let { ProofRecord(it.method.value, it.mediaURL, it.note, it.capturedAt) },
+    proof = proof?.let { ProofRecord(it.method.value, it.mediaURL, it.note, it.capturedAt, it.mediaRemoved) },
     addressFull = addressFull,
     stops = stops.orEmpty().map {
         HistoryStopRow(it.stopID, it.sequence.toInt(), it.kind.value, it.title, it.status.value == "done", it.completedAt, it.proofMethod?.value, it.failureReason?.value)

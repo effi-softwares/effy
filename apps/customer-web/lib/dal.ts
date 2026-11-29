@@ -4,7 +4,7 @@ import { cache } from "react"
 import { redirect } from "next/navigation"
 import type { CustomerDTO } from "@effy/shared-types"
 
-import { edgeApi, perCustomer } from "@/lib/api/edge"
+import { accountState, refusedPath } from "@/lib/account-state"
 import { getSession } from "@/lib/session"
 
 /**
@@ -44,8 +44,8 @@ export { getSession, type Session } from "@/lib/session"
  * The customer, as the platform sees them - or a redirect to sign-in.
  *
  * This does not trust the token beyond identity. It calls the backend, which upserts the record
- * and enforces `status`. A barred customer gets a 403 here and is signed out of the experience,
- * holding a credential that is, technically, impeccable.
+ * and enforces `status`. A refused customer is sent to the page that says why (122): an account being
+ * deleted can be restored, a barred one can be deleted, and an outage is neither.
  *
  * `next` carries their destination so authenticating does not cost them their place.
  */
@@ -56,13 +56,8 @@ export const requireCustomer = cache(
       redirect(`/sign-in?next=${encodeURIComponent(intendedPath)}`)
     }
 
-    try {
-      return await edgeApi(session).get<CustomerDTO>("/customer/v1/me", perCustomer)
-    } catch {
-      // A 403 (barred) or an unreachable backend both land here. We do not distinguish them to the
-      // customer: telling someone "your account is barred" is an information leak they cannot act
-      // on, and telling them "we're broken" when they are barred would be a lie.
-      redirect("/account/unavailable")
-    }
+    const state = await accountState(session)
+    if (state.kind === "open") return state.customer
+    redirect(refusedPath(state.kind))
   },
 )

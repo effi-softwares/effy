@@ -11,6 +11,31 @@ import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
+ * A closure already asked for. All dates are YYYY-MM-DD on Effy's clock.
+ */
+@Serializable
+data class ActiveClosureDTO (
+    /**
+     * False once past, or for a barred account.
+     */
+    val canRestore: Boolean,
+
+    val closedOn: String,
+
+    /**
+     * Calendar days from today to `eraseOn`; 0 on the last day.
+     */
+    val daysLeft: Long,
+
+    val eraseOn: String,
+
+    /**
+     * The date the customer was told has passed: erased, or about to be.
+     */
+    val past: Boolean
+)
+
+/**
  * Changing an existing password; Cognito verifies `currentPassword`.
  */
 @Serializable
@@ -28,9 +53,9 @@ enum class ChangePasswordMode(val value: String) {
 @Serializable
 data class ClosureBlockerDTO (
     /**
-     * Never null.
+     * The latest day it can still block (YYYY-MM-DD, Effy's clock). Never null.
      */
-    val clearsAt: String,
+    val clearsOn: String,
 
     /**
      * Where the customer goes to act on it (web).
@@ -82,14 +107,16 @@ data class ClosureChallengeResultDTO (
 )
 
 /**
- * Everything the customer sees before any irreversible step. Side-effect free.
+ * Everything the customer sees before any irreversible step, and (122) what a refused
+ * sign-in reads to learn why: it answers open, closing and barred customers. Side-effect
+ * free.
  */
 @Serializable
 data class ClosurePreviewDTO (
     /**
      * Present only when a request is already live.
      */
-    val activeRequest: ActiveRequest? = null,
+    val activeRequest: ActiveClosureDTO? = null,
 
     /**
      * Empty: closure may proceed.
@@ -97,9 +124,17 @@ data class ClosurePreviewDTO (
     val blockers: List<ClosureBlockerDTO>,
 
     /**
-     * Advisory until a request actually exists.
+     * Today, and the date it would be erased on if asked for now (YYYY-MM-DD).
      */
-    val eraseAfterIfRequestedNow: String,
+    val closesOn: String,
+
+    val erased: List<ErasedItemDTO>,
+    val eraseOn: String,
+
+    /**
+     * For "Welcome back, …".
+     */
+    val givenName: String? = null,
 
     /**
      * The points lost when closure becomes final, and their value, told before confirming.
@@ -107,23 +142,24 @@ data class ClosurePreviewDTO (
     val pointsHeld: Long? = null,
 
     val pointsValueAmount: String? = null,
-    val retained: List<RetainedCategoryDTO>
-)
-
-@Serializable
-data class ActiveRequest (
-    val eraseAfter: String,
-    val requestedAt: String
+    val retained: List<RetainedItemDTO>
 )
 
 /**
- * A category of data kept after erasure, and why, carried as data so every surface states
- * the same true reason.
+ * Something erased (`ERASED_ITEMS`), and something kept with the reason (`KEPT_ITEMS`):
+ * account-deletion.ts.
  */
 @Serializable
-data class RetainedCategoryDTO (
-    val category: String,
-    val reason: String
+data class ErasedItemDTO (
+    val key: String,
+    val label: String
+)
+
+@Serializable
+data class RetainedItemDTO (
+    val key: String,
+    val reason: String,
+    val title: String
 )
 
 /**
@@ -146,12 +182,14 @@ data class ClosureRestoreResultDTO (
 
 @Serializable
 data class ClosureResultDTO (
-    val allSessionsRevoked: Boolean,
+    val closedOn: String,
 
     /**
-     * The date the customer is now owed.
+     * The date the customer is now owed (YYYY-MM-DD).
      */
-    val eraseAfter: String
+    val eraseOn: String,
+
+    val maskedDestination: String
 )
 
 /**

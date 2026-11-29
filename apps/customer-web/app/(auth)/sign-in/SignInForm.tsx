@@ -101,11 +101,17 @@ export function SignInForm() {
   /** Cognito said yes: hand the server the session, and leave only on `true`. */
   const done = useCallback(
     async (route: "password" | "otp"): Promise<boolean> => {
-      if (!(await handOverSession())) {
+      const handed = await handOverSession()
+      if (!handed) {
         setError(HAND_OVER_FAILED)
         return false
       }
       capture({ name: "sign_in_completed", props: { route } })
+      // 122: an account that can't be used goes to the page that says why; it has no cart to join.
+      if (handed.goTo) {
+        router.replace(handed.goTo)
+        return true
+      }
       // Fold this browser's cart into the account cart (union with maximum quantity). Not awaited; the cart page reconciles anyway.
       void mergeCartAfterSignIn()
       // And the saved list.

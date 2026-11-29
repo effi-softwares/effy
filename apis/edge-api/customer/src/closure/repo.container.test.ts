@@ -253,4 +253,17 @@ describe.skipIf(!RUN)("closeAccount - 109: no push reaches a closing account", (
     const row = await pool.query<{ closure_state: string }>(`SELECT closure_state FROM public.customer WHERE id = $1`, [after.rows[0]!.id])
     expect(row.rows[0]!.closure_state).toBe("closing")
   })
+
+  it("122: a barred account can be closed but not restored", async () => {
+    const c = await pool.query<{ id: string }>(
+      `INSERT INTO public.customer (cognito_sub, email, status) VALUES ('barred-1', 'barred-1@example.test', 'barred') RETURNING id`,
+    )
+    const id = c.rows[0]!.id
+    await closeAccount({ customerId: id, cognitoSub: "barred-1", verificationMethod: "email_code" })
+    expect(await restoreAccount({ customerId: id, cognitoSub: "barred-1" })).toBeNull()
+    const row = await pool.query<{ live: boolean; closure_state: string }>(
+      `SELECT c.closure_state, EXISTS (SELECT 1 FROM public.customer_closure_request r WHERE r.customer_id = c.id AND r.cancelled_at IS NULL) AS live
+         FROM public.customer c WHERE c.id = $1`, [id])
+    expect(row.rows[0]).toEqual({ closure_state: "closing", live: true })
+  })
 })

@@ -1,5 +1,5 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql"
-import { transactorFor, type Transactor } from "@effy/edge-shared"
+import { transactorFor, type ErasureLedgerEntry, type Transactor } from "@effy/edge-shared"
 import { credit } from "@effy/edge-shared/points"
 import { migrationSql } from "@effy/edge-shared/testing"
 import { Pool } from "pg"
@@ -234,12 +234,25 @@ async function placesNaming(marks: Marks): Promise<string[]> {
 }
 
 function fakes(over: Partial<ErasureDeps> = {}) {
-  const calls = { provider: [] as string[], signIn: [] as string[], labels: [] as string[] }
+  const calls = {
+    /** Every outside step, in order. */
+    order: [] as string[],
+    ledger: [] as ErasureLedgerEntry[],
+    provider: [] as string[],
+    signIn: [] as string[],
+    labels: [] as string[],
+    emails: [] as [string, string][],
+    analytics: [] as string[][],
+  }
   const deps: ErasureDeps = {
     transact,
-    deleteProviderCustomer: async (c) => void calls.provider.push(c),
-    deleteSignIn: async (s) => void calls.signIn.push(s),
-    deleteLabel: async (k) => void calls.labels.push(k),
+    q: pool,
+    writeLedger: async (e) => void (calls.order.push("ledger"), calls.ledger.push(e)),
+    deleteProviderCustomer: async (c) => void (calls.order.push("provider"), calls.provider.push(c)),
+    deleteSignIn: async (s) => void (calls.order.push("sign-in"), calls.signIn.push(s)),
+    deleteFile: async (k) => void calls.labels.push(k),
+    analyticsDeleter: async () => async (ids) => void calls.analytics.push(ids),
+    sendErased: async (to, on) => void (calls.order.push("email"), calls.emails.push([to, on])),
     fingerprintKey: async () => KEY,
     ...over,
   }
@@ -411,5 +424,133 @@ describe.skipIf(!RUN)("113 - account erasure against real PostgreSQL", () => {
     expect(has("email", barred.marks.email)).toBe(true)
     expect(has("phone", barred.marks.phone)).toBe(true)
     expect(has("email", open.marks.email)).toBe(false)
+  })
+
+  it("122: the list first, then the provider and the sign-in, then one email after the commit", async () => {
+    const c = await seedCustomer()
+    const { deps, calls } = fakes({ now: () => new Date("2026-12-29T14:30:00Z") })
+    await runErasure(deps)
+    expect(calls.order).toEqual(["ledger", "provider", "sign-in", "email"])
+    expect(calls.ledger[0]).toMatchObject({ customerId: c.customerId, closureId: c.requestId })
+    // 1:30am on the 30th in Melbourne.
+    expect(calls.emails).toEqual([[c.marks.email, "2026-12-30"]])
+    // Nothing anywhere remembers the address the email went to (FR-015).
+    expect(await placesNaming({ ...c.marks, name: "no-such-name", street: "no-such-street", phone: "no-such-phone" })).toEqual(["tax_document.snapshot"])
+
+    const again = fakes()
+    await runErasure(again.deps)
+    expect(again.calls.emails).toEqual([])
+  })
+
+  it("122: no ledger entry, no erasure - and a failed email leaves the account erased", async () => {
+    const c = await seedCustomer()
+    const noLedger = fakes({ writeLedger: async () => { throw new Error("s3") } })
+    const first = await runErasure(noLedger.deps)
+    expect(first.counts).toMatchObject({ erased: 0, retried: 1 })
+    expect(first.problems).toContain("ledger: Error")
+    expect(noLedger.calls.provider).toEqual([])
+
+    await runErasure(fakes().deps)
+    expect(await one(`SELECT closure_state, (SELECT completion_email_at IS NOT NULL FROM public.customer_closure_request WHERE id = $2) AS told FROM public.customer WHERE id = $1`, [c.customerId, c.requestId]))
+      .toEqual({ closure_state: "erased", told: true })
+  })
+
+  it("122: an erasure applied again after a restored backup sends no second email", async () => {
+    const c = await seedCustomer()
+    await pool.query(`UPDATE public.customer_closure_request SET completion_email_at = now() WHERE id = $1`, [c.requestId])
+    const { deps, calls } = fakes()
+    const out = await runErasure(deps)
+    expect(out.counts.erased).toBe(1)
+    expect(calls.emails).toEqual([])
+  })
+
+  it("122: a transaction that fails sends nothing, and owes nothing", async () => {
+    const c = await seedCustomer()
+    let n = 0
+    const { deps, calls } = fakes({
+      // The first call claims; the second is the account's own transaction.
+      transact: (fn) => (++n === 2 ? Promise.reject(new Error("db")) : transact(fn)),
+    })
+    const out = await runErasure(deps)
+    expect(out.counts).toMatchObject({ erased: 0, retried: 1 })
+    expect(calls.emails).toEqual([])
+    expect(await one(`SELECT completion_email_at FROM public.customer_closure_request WHERE id = $1`, [c.requestId])).toEqual({ completion_email_at: null })
+    await runErasure(fakes().deps)
+  })
+
+  describe("122: delivery photos", () => {
+    async function proof(orderId: string, daysAgo: number, method = "photo") {
+      const n = ++seq
+      const driverId = await id(
+        `INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ($1, 'Ada', ($1 || '@example.test')::citext) RETURNING id::text AS id`, [`drv-${n}`])
+      const waveId = await id(`INSERT INTO public.dispatch_wave (kind, planned_for, trigger) VALUES ('delivery', now(), 'schedule') RETURNING id::text AS id`)
+      const roundId = await id(
+        `INSERT INTO public.driver_round (wave_id, driver_id, kind, deadline_at) VALUES ($1, $2, 'delivery', now()) RETURNING id::text AS id`, [waveId, driverId])
+      const stopId = await id(
+        `INSERT INTO public.round_stop (round_id, kind, order_id, status) VALUES ($1, 'customer_drop', $2, 'done') RETURNING id::text AS id`, [roundId, orderId])
+      return id(
+        `INSERT INTO public.delivery_proof (stop_id, method, media_key, captured_by_driver_id, captured_at, change_id)
+         VALUES ($1, $2, $3, $4, now() - make_interval(days => $5), gen_random_uuid()) RETURNING id::text AS id`,
+        [stopId, method, method === "contactless" ? null : `proof/${driverId}/${n}.jpg`, driverId, daysAgo])
+    }
+    const media = (proofId: string) => one<{ media_key: string | null; removed: boolean }>(
+      `SELECT media_key, media_removed_at IS NOT NULL AS removed FROM public.delivery_proof WHERE id = $1`, [proofId])
+
+    it("go 180 days after the delivery, for erased customers only; a file that can't be deleted keeps its key", async () => {
+      const gone = await seedCustomer()
+      const old = await proof(gone.paidOrderId, 181)
+      const recent = await proof(gone.abandonedOrderId, 179)
+      const open = await seedCustomer({ due: false })
+      const kept = await proof(open.paidOrderId, 400)
+      const contactless = await proof(open.abandonedOrderId, 400, "contactless")
+
+      const failing = fakes({ deleteFile: async (k) => { if (k.startsWith("proof/")) throw new Error("s3") } })
+      const first = await runErasure(failing.deps)
+      expect(first.counts.photosRemoved).toBe(0)
+      expect(first.problems).toContain("photo: Error")
+      expect((await media(old)).media_key).toMatch(/^proof\//)
+
+      const { deps, calls } = fakes()
+      const second = await runErasure(deps)
+      expect(second.counts.photosRemoved).toBe(1)
+      expect(calls.labels.filter((k) => k.startsWith("proof/"))).toHaveLength(1)
+      expect(await media(old)).toEqual({ media_key: null, removed: true })
+      for (const p of [recent, kept]) expect((await media(p)).media_key).toMatch(/^proof\//)
+      expect(await media(contactless)).toEqual({ media_key: null, removed: false })
+    })
+  })
+
+  describe("122: analytics", () => {
+    it("asks for the customer id and the sign-in id, once, when the provider accepts", async () => {
+      await runErasure(fakes().deps)
+      const c = await seedCustomer()
+      const { deps, calls } = fakes()
+      const out = await runErasure(deps)
+      expect(calls.analytics).toEqual([[c.customerId, c.sub]])
+      expect(out.counts).toMatchObject({ analyticsRequested: 1, analyticsPending: 0 })
+      const again = fakes()
+      await runErasure(again.deps)
+      expect(again.calls.analytics).toEqual([])
+    })
+
+    it("a refusal never holds up erasure and is tried again", async () => {
+      const c = await seedCustomer()
+      const refused = fakes({ analyticsDeleter: async () => async () => { throw new Error("503") } })
+      const first = await runErasure(refused.deps)
+      expect(first.counts).toMatchObject({ erased: 1, analyticsRequested: 0, analyticsPending: 1 })
+      expect(first.problems).toContain("analytics: Error")
+      expect(await one(`SELECT attempts FROM public.analytics_deletion WHERE customer_id = $1`, [c.customerId])).toEqual({ attempts: 1 })
+      expect((await runErasure(fakes().deps)).counts).toMatchObject({ analyticsRequested: 1, analyticsPending: 0 })
+    })
+
+    it("not configured: it waits, quietly; an unseeded key is said", async () => {
+      await seedCustomer()
+      const quiet = await runErasure(fakes({ analyticsDeleter: async () => null }).deps)
+      expect(quiet.counts.analyticsPending).toBe(1)
+      expect(quiet.problems).toEqual([])
+      const said = await runErasure(fakes({ analyticsDeleter: async () => { throw new Error("unseeded") } }).deps)
+      expect(said.problems).toEqual(["analytics: Error"])
+      await runErasure(fakes().deps)
+    })
   })
 })

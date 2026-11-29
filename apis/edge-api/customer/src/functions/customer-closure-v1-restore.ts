@@ -1,10 +1,12 @@
 import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda"
 
 import type { AuthedEvent } from "@effy/edge-shared"
+import { melbourneDate } from "@effy/shared-types"
 import { json, preamble, problem, ProblemType, refused, subject, unavailable } from "@effy/edge-shared"
 
 import {
   ClosureFinalError,
+  ClosureNotRestorableError,
   CustomerRecordMissingError,
   NoLiveClosureRequestError,
   restoreClosure,
@@ -39,7 +41,7 @@ export const handler = async (
     if (err instanceof ClosureFinalError) {
       // 113 FR-009: the client says "This account was deleted on {date} and can't be restored. …"
       return refused(scope, 409, "closure_final", "the deletion date has passed - this account can't be restored", {
-        errors: [{ field: "eraseAfter", message: err.eraseAfter.toISOString() }],
+        errors: [{ field: "eraseOn", message: melbourneDate(err.eraseAfter) }],
       })
     }
     if (err instanceof NoLiveClosureRequestError) {
@@ -52,7 +54,7 @@ export const handler = async (
         scope,
       )
     }
-    if (err instanceof CustomerRecordMissingError) {
+    if (err instanceof CustomerRecordMissingError || err instanceof ClosureNotRestorableError) {
       return problem(
         403,
         ProblemType.Forbidden,

@@ -12,7 +12,8 @@ import com.effyshopping.customer.mobile.features.account.domain.Customer
 import com.effyshopping.customer.mobile.features.account.domain.CustomerName
 import com.effyshopping.customer.mobile.features.account.domain.CustomerStanding
 import com.effyshopping.customer.mobile.features.account.domain.PasswordJourney
-import com.effyshopping.customer.mobile.features.account.domain.RetainedCategory
+import com.effyshopping.customer.mobile.features.account.domain.ErasedItem
+import com.effyshopping.customer.mobile.features.account.domain.KeptItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -95,7 +96,7 @@ class AccountCentreTest {
         kind = kind,
         reference = "EFY-HVX2AE",
         orderId = "o-1",
-        clearsAtIso = "2026-08-10T00:00:00Z",
+        clearsOn = "2026-08-10",
     )
 
     /**
@@ -107,20 +108,8 @@ class AccountCentreTest {
     fun `every blocker states when it clears and names the order`() {
         ClosureBlockerKind.entries.forEach { kind ->
             val b = blocker(kind)
-            assertTrue(b.clearsAtIso.isNotBlank(), "a blocker must state when it ends")
-            assertTrue(b.sentence.contains(b.reference), "a blocker must name the order")
-            assertTrue(b.sentence.isNotBlank())
-        }
-    }
-
-    /** The sentences never offer an alternative to deleting. */
-    @Test
-    fun `blocker copy never says deactivate - disable - freeze or pause`() {
-        ClosureBlockerKind.entries.forEach { kind ->
-            val s = blocker(kind).sentence.lowercase()
-            listOf("deactivate", "disable", "freeze", "pause").forEach {
-                assertFalse(s.contains(it), "blocker copy must not offer to $it an account")
-            }
+            assertTrue(b.clearsOn.isNotBlank(), "a blocker must state when it ends")
+            assertTrue(b.reference.isNotBlank(), "a blocker must name the order")
         }
     }
 
@@ -138,8 +127,8 @@ class AccountCentreTest {
             ClosureRefusalWords.paymentInProgress("EFY-AB12"),
         )
         assertEquals(
-            "This account was deleted on 2026-12-12 and can't be restored. You can create a new account with the same email.",
-            ClosureRefusalWords.closureFinal("2026-12-12"),
+            "The restore date was 12 December, so it can't be brought back. You can create a new account with the same email from tomorrow.",
+            ClosureRefusalWords.closureFinal("12 December"),
         )
     }
 
@@ -147,8 +136,10 @@ class AccountCentreTest {
     fun `closure may proceed only with no blockers and no live request`() {
         val clean = ClosurePreview(
             blockers = emptyList(),
-            retained = listOf(RetainedCategory("Orders", "Tax records")),
-            eraseAfterIfRequestedNowIso = "2026-09-02T00:00:00Z",
+            erased = listOf(ErasedItem("profile", "Profile and sign-in")),
+            kept = listOf(KeptItem("orders", "Orders", "Tax records")),
+            closesOn = "2026-08-03",
+            eraseOn = "2026-09-02",
             activeRequest = null,
         )
         assertTrue(clean.canProceed)
@@ -245,7 +236,7 @@ class AccountCentreTest {
     /** Every retained category must carry its reason - sc-010 checks the claims, so they must exist. */
     @Test
     fun `a retained category always carries a reason`() {
-        val c = RetainedCategory("Completed orders", "Required for tax and accounting records.")
+        val c = KeptItem("orders", "Orders, receipts and refunds", "Tax rules require it.")
         assertNotNull(c.reason)
         assertTrue(c.reason.isNotBlank())
     }

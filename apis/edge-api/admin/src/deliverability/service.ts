@@ -5,6 +5,7 @@ import {
 } from "@aws-sdk/client-sesv2"
 
 import { logger, offsetListPage } from "@effy/edge-shared"
+import { ACCOUNT_ERASED_TEMPLATE } from "@effy/email-kit"
 
 import type { DeliverabilityListRequest } from "./list"
 import * as repo from "./repository"
@@ -169,6 +170,10 @@ export function parseOutcome(raw: unknown): DeliveryEvent[] {
       reason = msg.reject?.reason ?? null
       break
   }
+
+  // 122: the last email goes to an address Effy has just erased. Recording its outcome would write the address back.
+  // (The configuration set's own metrics still count it.)
+  if (templateId === ACCOUNT_ERASED_TEMPLATE) return []
 
   const events: DeliveryEvent[] = []
   for (const r of recipients) {

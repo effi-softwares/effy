@@ -966,6 +966,12 @@ data class HistoryDetailDTO (
 data class Proof (
     val capturedAt: String,
 
+    /**
+     * The file was deleted with the customer's account (122); how and when it was delivered
+     * stays.
+     */
+    val mediaRemoved: Boolean,
+
     @SerialName("mediaUrl")
     val mediaURL: String? = null,
 

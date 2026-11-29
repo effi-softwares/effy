@@ -1,6 +1,10 @@
 # Store Submission Blockers — 034 Customer Account Centre
 
-**Status**: 🔴 **DO NOT SUBMIT TO THE APP STORE OR GOOGLE PLAY**
+**Status (2026-11-29)**: Blockers 1, 3 and 4 are closed by 113 (erasure) and 122 (the web page, restore, confirmations, the
+reviewer's demo account). Blocker 2 remains the operator's: company details and legal review of the policies (045). What is
+left before submitting is in [docs/store-submission/submission-checklist.md](../../docs/store-submission/submission-checklist.md).
+
+The rest of this file is the record as written in 034.
 
 This file exists because feature 034 builds the *half* of account deletion that a store reviewer can
 see, and deliberately does not build the half that makes its promise true. Both must land before

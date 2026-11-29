@@ -399,6 +399,17 @@ variable "posthog_host" {
   }
 }
 
+variable "posthog_project_id" {
+  description = "122 - the PostHog project's numeric id (Project settings), used only to delete an erased customer's analytics. Operator-supplied; empty = analytics deletion is skipped."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = can(regex("^[0-9]*$", var.posthog_project_id))
+    error_message = "posthog_project_id must be empty or the project's numeric id."
+  }
+}
+
 variable "posthog_project_key" {
   description = "PostHog PROJECT API key (phc_...). Client-embeddable/public-safe, not a secret. Operator-supplied; empty = analytics no-op."
   type        = string

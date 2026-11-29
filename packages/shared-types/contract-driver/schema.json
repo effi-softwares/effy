@@ -1137,6 +1137,10 @@
                 "capturedAt": {
                   "type": "string"
                 },
+                "mediaRemoved": {
+                  "description": "The file was deleted with the customer's account (122); how and when it was delivered stays.",
+                  "type": "boolean"
+                },
                 "mediaUrl": {
                   "type": [
                     "string",
@@ -1156,6 +1160,7 @@
               "required": [
                 "method",
                 "mediaUrl",
+                "mediaRemoved",
                 "note",
                 "capturedAt"
               ],

@@ -283,6 +283,17 @@ delete-admin: ## OPERATOR: disable and remove a back-office admin and delete the
 	EFFY_ENV=$(ENV) DB_DSN="$$DSN" BACK_OFFICE_POOL_ID="$$POOL_ID" AWS_REGION=$(AWS_REGION) AWS_PROFILE=$(AWS_PROFILE) \
 		pnpm --filter @effy/edge-ops exec tsx src/delete-admin.ts --email "$(EMAIL)" $(if $(FORCE),--force,)
 
+reapply-erasures: ## OPERATOR: after restoring a database backup, erase again everyone erased since (ENV=dev SINCE=2026-11-01 [APPLY=1]) - docs/runbooks/restore-a-backup.md, specs/122
+	@test -n "$(SINCE)" || { echo 'usage: make reapply-erasures ENV=dev SINCE=YYYY-MM-DD [APPLY=1]   (a day before the backup was taken)'; exit 1; }
+	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
+	EFFY_ENV=$(ENV) DB_DSN="$$DSN" AWS_REGION=$(AWS_REGION) AWS_PROFILE=$(AWS_PROFILE) \
+		pnpm --filter @effy/edge-ops exec tsx src/reapply-erasures.ts reapply --env $(ENV) --since $(SINCE) $(if $(APPLY),--apply,)
+
+purge-old-labels: ## OPERATOR: once - delete stored courier label files nothing points at any more, every version (ENV=dev [APPLY=1]) - specs/122
+	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
+	EFFY_ENV=$(ENV) DB_DSN="$$DSN" AWS_REGION=$(AWS_REGION) AWS_PROFILE=$(AWS_PROFILE) \
+		pnpm --filter @effy/edge-ops exec tsx src/reapply-erasures.ts labels --env $(ENV) $(if $(APPLY),--apply,)
+
 edge-install: ## Install the JS/TS workspace dependencies (pnpm)
 	@pnpm install
 

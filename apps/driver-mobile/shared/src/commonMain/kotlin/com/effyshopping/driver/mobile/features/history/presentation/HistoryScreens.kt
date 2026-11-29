@@ -343,7 +343,7 @@ private fun Proof(proof: ProofRecord, packageCount: Int) {
         } else {
             Column(box, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 DriverIcon(Res.drawable.lucide_camera, size = 32.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("No photo with this one", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                Text(if (proof.mediaRemoved) "Photo removed" else "No photo with this one", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
         }
         DriverGroup(Modifier.padding(top = 20.dp)) {

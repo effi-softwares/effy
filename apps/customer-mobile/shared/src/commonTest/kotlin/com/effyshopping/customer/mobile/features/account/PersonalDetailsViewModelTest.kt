@@ -51,9 +51,9 @@ class PersonalDetailsViewModelTest {
         // Not named `authenticated` - a `var authenticated` generates a JVM `setAuthenticated`
         // setter that clashes with the interface method of the same signature.
         var lastAuthenticated: Customer? = null
-        var wasBarred = false
+        var rechecked = false
         override fun setAuthenticated(customer: Customer) { lastAuthenticated = customer }
-        override fun setBarred() { wasBarred = true }
+        override suspend fun recheck() { rechecked = true }
     }
 
     private class FakeRepo(

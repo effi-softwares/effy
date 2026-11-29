@@ -7,6 +7,7 @@ import {
   parseMarkdown,
   MarkdownSubsetError,
 } from "./index"
+import { DELETION_GRACE_DAYS, ERASED_ITEMS, KEPT_ITEMS, PUBLIC_DELETION_TIMELINE } from "../../shared-types/src/account-deletion"
 import { retainedAfterDeletion, subProcessors } from "./inventory"
 
 describe("legal document catalogue", () => {
@@ -50,12 +51,20 @@ describe("legal document catalogue", () => {
 describe("SC-002 - the privacy policy is honest to the built system", () => {
   const privacy = getDocument("privacy-policy").body
 
-  it("names every retained-after-deletion category from the inventory", () => {
-    // The policy states what is kept after deletion; each inventory category's kernel must appear.
-    for (const kernel of ["completed orders", "payment records", "fraud"]) {
-      expect(privacy.toLowerCase()).toContain(kernel)
-    }
-    expect(retainedAfterDeletion.length).toBe(3)
+  it("says the one statement of what is erased and kept, word for word (122 FR-016)", () => {
+    // Read from its source: this package has no dependencies, and the words must not be copied here.
+    const flat = privacy.replace(/\s+/g, " ")
+    for (const i of ERASED_ITEMS) expect(flat, i.label).toContain(`- ${i.label}`)
+    for (const i of KEPT_ITEMS) expect(flat, i.title).toContain(`**${i.title}** - ${i.reason}`)
+    expect(flat).toContain(`For ${DELETION_GRACE_DAYS} days`)
+    expect(flat).toContain(`After ${DELETION_GRACE_DAYS} days`)
+    for (const step of PUBLIC_DELETION_TIMELINE) expect(flat.toLowerCase()).toContain(step.when.toLowerCase())
+    expect(retainedAfterDeletion).toEqual(KEPT_ITEMS.map((i) => i.title))
+  })
+
+  it("promises nothing the system doesn't do: no 'you can no longer sign in', no unnamed fraud signals", () => {
+    expect(privacy).not.toContain("you can no longer sign in")
+    expect(privacy).not.toContain("fraud and security signals")
   })
 
   it("names each real sub-processor family it shares data with", () => {

@@ -89,7 +89,7 @@ class PersonalDetailsViewModel(
                 onSaved()
             } catch (e: AppException) {
                 _state.value = PersonalDetailsUiState(error = message(e.error))
-                if (e.error == AppError.Forbidden) session.setBarred()
+                if (e.error == AppError.Forbidden) session.recheck()
             } finally {
                 _state.value = _state.value.copy(saving = false)
             }

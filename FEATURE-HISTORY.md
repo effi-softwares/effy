@@ -4,6 +4,51 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**122-account-deletion-store-ready** - Account Deletion, Ready for the Stores ([spec](specs/122-account-deletion-store-ready/spec.md),
+[designs](specs/122-account-deletion-store-ready/design/account-deletion.html)). ✅ **BUILT 2026-11-29; NOT APPLIED, MIGRATED,
+DEPLOYED OR WALKED.** Model A (operator): close at once, 30 days to restore, then erased for good. 034 and 113 did the deleting; this
+makes everything around it true, complete and designed (19 boards, one timeline used everywhere).
+- **Found in review**: a closing customer who signed in was shown the BARRED screen in the app (every 403 → sign out + `Barred`; the
+  restore screen was unreachable, and could not be left) and an outage page on the website, which had no restore at all; nothing
+  confirmed a deletion; the public page said "Deleted straight away" (false); four texts disagreed on what is kept; a payment in
+  progress spent the code and the app had no resend; dates were cut from UTC timestamps; a failed sign-out-everywhere answered 503 for
+  an account that was closed. ⚠ **113 defect, fixed**: the media bucket is VERSIONED, so courier-label "deletes" only hid the file.
+- **Migration** `20261130090000_account_deletion_store_ready.sql` (additive; goose up / down / up on a fresh local Postgres):
+  `customer_closure_request.completion_email_at`, `delivery_proof.media_removed_at` (+ widened CHECKs), `analytics_deletion`.
+- **Server** (customer service; no new route): the preview answers open, closing and barred, with dates and `daysLeft` on Effy's
+  clock and the one statement; `paymentInFlight` (gateway) is asked before the code is spent; closed is always reported closed; typed
+  `closure-blocked` / `closure-requested`; restore also needs `status = 'active'`. Emails `account-closed` / `-restored` / `-erased`
+  and `auth-account-deletion-code` (Cognito-sent, chosen by `ClientMetadata.purpose` in the CustomMessage trigger).
+- ⚠ **The last email leaves no trace**: the SES identity has a default configuration set, so admin deliverability IGNORES every event
+  of `account-erased` (`ACCOUNT_ERASED_TEMPLATE`). **Deploy `admin` before `customer`.** Stamped in the transaction, sent after the
+  commit from memory: at most once.
+- **Erasure job** adds, in order: the erased-account list (private bucket `effy-<env>-erasure-ledger`, ids only, 400 days) before
+  anything is deleted; after the commit the last email; then delivery photos of erased customers older than 180 days (every
+  version; file first, then row), and analytics (`analytics_deletion` → PostHog bulk delete; unconfigured = waits quietly,
+  configured and waiting 24 h = alarm). Clean-ups counts and words added. `make reapply-erasures ENV SINCE [APPLY=1]`
+  (docs/runbooks/restore-a-backup.md); `make purge-old-labels` once, for 113's leftovers.
+- **App**: `SessionState` gains `Closing(…)`, `Closed`, `Restored`; a 403 keeps the session and reads why (`onForbidden` →
+  `recheck`, one at a time); `features/account/presentation/{deletion,closing}/`; `DeletionFlow` takes callbacks, so a barred
+  customer deletes from the root. `DeleteAccountScreen.kt` removed.
+- **Website**: `lib/account-state.ts` (the one reading of why), `app/(gate)/…` (restore, restricted, account-closed), the delete page
+  at `/account/privacy/delete`, `goTo` after sign-in, the closed page behind a ten-minute `HttpOnly` cookie, which also clears this
+  browser. The website now tells a signed-in barred customer so (it hid it before).
+- **One statement** `@effy/shared-types/account-deletion.ts`; privacy policy **v3** held to it word for word.
+- **Infra** (`make apply`): `erasure-ledger.tf`, PostHog project id / API host / private-key shell, two alarms.
+- **Verified**: every service typechecks and its unit suite passes (shared 1,167; customer 204; auth 153; admin 229; …); container suites on
+  local Postgres - customer 62, commerce 109, notifications 50, driver 148 all pass; shared, admin and orders fail exactly the tests
+  they fail with this feature stashed (consignment P6, shopper-handler, pricing console, promotion groups, orders S4). back-office 472,
+  shop-web 540, customer-web 763 + build, bundle budget, depcruise; email-kit 96; legal-content 10; app host tests 558/559
+  (`UnitPriceWordsTest`, pre-existing) + Android and iOS compile; driver app tests + iOS compile; guards. Screens compared with the boards:
+  website (Chrome, 1280 and 390: public, delete, blocked, closed) and app (a throwaway emulator: closing, last day, past, closed,
+  barred, review, kept sheet, code; dark). Not seen running: the signed-in website restore page, the restored screen, emails in a
+  mail client, iPhone. Playwright was rewritten but not run (its browser isn't installed). Pre-existing failures elsewhere:
+  `package-status.guard` (099) and `check-no-telemetry-pii.sh`
+- **Open (operator)**: quickstart order - tfvars `posthog_project_id` (optional) → `make apply` → seed the PostHog private key → `make
+  db-up` → `SERVICE=auth` → `SERVICE=admin` → `SERVICE=orders` → `SERVICE=driver` → `SERVICE=customer`, then push (web) at once → both apps;
+  `make purge-old-labels`; the walk; docs/store-submission/before-submitting.md: a demo account with a password; production `/delete-account` live before the Play form; legal
+  review of the retention wording (180 days for photos is a default chosen here).
+
 **121-in-app-updates** - App Updates Inside the App ([spec](specs/121-in-app-updates/spec.md)). ✅ **SIGNED OFF 2026-11-13: APPLIED AND
 PUBLISHED IN DEV, WALKED BY THE OPERATOR on Android (emulator) and a real iPhone - notice, optional and mandatory, the
 redesigned screens and words. Store-only checks (Play in-app update flows, staged rollout) wait for the store listings.** The customer and driver apps (iPhone and Android) check, before Home, a small public file for

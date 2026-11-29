@@ -1,8 +1,28 @@
 {
+  "account-closed": {
+    "htmlBytes": 17412,
+    "htmlChars": 17412,
+    "textBytes": 480
+  },
+  "account-erased": {
+    "htmlBytes": 14873,
+    "htmlChars": 14873,
+    "textBytes": 496
+  },
   "account-password-changed": {
     "htmlBytes": 14987,
     "htmlChars": 14987,
     "textBytes": 655
+  },
+  "account-restored": {
+    "htmlBytes": 14201,
+    "htmlChars": 14201,
+    "textBytes": 301
+  },
+  "auth-account-deletion-code": {
+    "htmlBytes": 14810,
+    "htmlChars": 14810,
+    "textBytes": 349
   },
   "auth-email-verification-code": {
     "htmlBytes": 14760,

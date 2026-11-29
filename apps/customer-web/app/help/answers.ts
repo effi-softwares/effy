@@ -1,3 +1,5 @@
+import { DELETION_HELP_ANSWER } from "@effy/shared-types"
+
 /**
  * Help answers - authored content.
  *
@@ -137,8 +139,7 @@ export const HELP_ANSWERS: readonly HelpAnswer[] = [
     id: "delete",
     topic: "Your account",
     question: "How do I delete my account?",
-    answer:
-      "From Privacy & data in your account. We confirm it is you with an emailed code. If you have an order in progress you will be asked to wait until it is complete. Some records are kept for the time the law requires.",
+    answer: DELETION_HELP_ANSWER,
     link: { label: "Deleting your account", href: "/delete-account" },
   },
 ]

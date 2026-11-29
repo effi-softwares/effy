@@ -1,0 +1,12 @@
+Delete your account?
+
+Enter this code to delete your {{effyProductName}} account. It can only be used once.
+
+{####}
+
+Didn't ask for this? Don't share the code. Your account is safe and nothing has changed.
+
+--
+{{effyProductName}}{{#if effyPostalAddress}}
+{{effyPostalAddress}}{{/if}}
+Questions? Reply to this email or write to {{effySupportEmail}}.

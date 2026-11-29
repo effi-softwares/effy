@@ -24,6 +24,8 @@ Identifiers used below:
 
 ---
 
+**What is still open, in one list: [before-submitting.md](./before-submitting.md).**
+
 ## Phase 0: blockers that are not store work
 
 None of the store steps can finish without these. Several are large.
@@ -90,7 +92,7 @@ It must ship in the **first** store builds; a build without it can never be forc
 - [ ] Legal identifiers in `packages/legal-content/src/identifiers.json` (entity, ABN, address,
       governing law), lawyer-reviewed. `legal:check --release` must pass (checklist row 11).
 - [ ] Consent wordings that are still drafts (111, 115) approved.
-- [ ] 113 (erasure) deployed to prod so "permanently erased" is true (checklist row 10).
+- [ ] 113 (erasure) and 122 (the deletion journey) deployed to prod so "permanently erased" is true (checklist row 10).
 
 ### 0.5 How reviewers sign in `[DECIDE]` `[CODE]`
 
@@ -98,7 +100,8 @@ Both stores require working credentials for any app behind a login (Apple 2.1, P
 
 - **Customer:** email + password works. Create a prod account for review, with a real order history if
   possible. Give it in App Store Connect › App Review Information and in Play › App content › App
-  access. Keep review-notes.md's "register a throwaway account to test deletion" note.
+  access. Keep review-notes.md's "register a throwaway account to test deletion" note;
+  the demo account must have a **password** (reviewers can't receive an emailed code).
 - **Driver:** sign-in is **email one-time code only** and admin-provisioned. A reviewer cannot receive
   the code, so the driver app **will be rejected** as it is. Options:
   1. **Recommended:** a review-only driver account with a fixed code. Exactly one named account, its
@@ -285,7 +288,7 @@ Then **Dashboard › Set up your app**, every item:
 | Ads | No ads | No ads |
 | Content rating (IARC) | answer it (as in 2.5) | answer it |
 | Target audience | 18+ (simplest with 18+ items in the catalogue; under-13 brings Families policy) | 18+ |
-| Data safety | [data-safety-mapping.md](./data-safety-mapping.md); deletion URL `https://effyshopping.com/delete-account` | `[CODE]` driver mapping to be written |
+| Data safety | [data-safety-mapping.md](./data-safety-mapping.md); deletion URL `https://effyshopping.com/delete-account`; driver app: "accounts can't be created in the app" (122) | `[CODE]` the rest of the driver mapping |
 | Government / financial / health apps | No | No |
 | Store listing | short description (80), full description (4000), icon 512×512 PNG, feature graphic 1024×500, ≥2 phone screenshots (9:16) | same |
 | Countries | Australia | Australia |

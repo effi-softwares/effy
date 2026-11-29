@@ -86,7 +86,7 @@ export const dataTypes: DataType[] = [
     linkedToIdentity: true,
     usedForTracking: false,
     subProcessors: ["Amazon Web Services (Cognito, RDS, S3, SES)"],
-    retention: "Completed orders are retained after account deletion for tax and accounting obligations.",
+    retention: "Orders are retained after account deletion for tax obligations, without the name or street address.",
   },
   {
     label: "Payment records",
@@ -95,7 +95,7 @@ export const dataTypes: DataType[] = [
     linkedToIdentity: true,
     usedForTracking: false,
     subProcessors: ["Stripe"],
-    retention: "Retained after account deletion for tax, accounting and fraud obligations. Card numbers are never stored by Effy.",
+    retention: "Payment and refund records are retained after account deletion for tax obligations. Card numbers are never stored by Effy.",
   },
   {
     label: "Saved items & cart",
@@ -144,11 +144,11 @@ export const dataTypes: DataType[] = [
   },
 ]
 
-/** Categories retained after account deletion: mirrors the customer closure's `RETAINED`. */
+/** What is kept after an account is erased: `KEPT_ITEMS` in @effy/shared-types account-deletion.ts (documents.test.ts checks). */
 export const retainedAfterDeletion = [
-  "Completed orders (tax & accounting)",
-  "Payment records (tax, accounting & fraud)",
-  "Fraud & security signals (protecting other customers)",
+  "Orders, receipts and refunds",
+  "Delivery photos",
+  "Misuse records",
 ]
 
 /** No data type is used for cross-app tracking (no ATT prompt). */

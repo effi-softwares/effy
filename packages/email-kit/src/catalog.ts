@@ -79,6 +79,46 @@ export const CATALOG = {
     onSendFailure: "throw",
   },
 
+  // 122: the code that deletes an account (Cognito-sent: the CustomMessage trigger picks it by the request's purpose).
+  "auth-account-deletion-code": {
+    vars: {},
+    subject: (_v, p) => `Your code to delete your ${p.productName} account`,
+    preheader: () => "Enter this code to delete your account. It can only be used once.",
+    audiences: CUSTOMER_ONLY,
+    sentBy: "cognito",
+    onSendFailure: "throw",
+  },
+
+  // 122: the account's own life, told by email. Service messages: no marketing choice applies. Dates are words.
+  "account-closed": {
+    vars: { closedOn: "string", eraseOn: "string", restoreUrl: "string" },
+    subject: (_v, p) => `Your ${p.productName} account is closed`,
+    preheader: (v) => `It will be erased on ${v.eraseOn}. You can change your mind until then.`,
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
+  "account-restored": {
+    vars: { restoredOn: "string" },
+    subject: (_v, p) => `Your ${p.productName} account is back`,
+    preheader: () => "Everything is as you left it and nothing will be erased.",
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
+  // ⚠ Sent once, after erasure, to an address Effy no longer holds. `admin` deliverability ignores every event of this
+  // template (ACCOUNT_ERASED_TEMPLATE), or the address would be written back.
+  "account-erased": {
+    vars: { erasedOn: "string" },
+    subject: (_v, p) => `Your ${p.productName} account has been erased`,
+    preheader: (v) => `Your personal data was erased on ${v.erasedOn}.`,
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
   "account-password-changed": {
     vars: { isFirstPassword: "boolean" },
     subject: (v, p) =>
@@ -282,6 +322,9 @@ export const CATALOG = {
 } as const satisfies Record<string, MessageEntry>;
 
 export type TemplateId = keyof typeof CATALOG;
+
+/** 122: the one template whose delivery events are never recorded. */
+export const ACCOUNT_ERASED_TEMPLATE: TemplateId = "account-erased";
 
 export type VarsFor<T extends TemplateId> = VarsOf<(typeof CATALOG)[T]["vars"]>;
 

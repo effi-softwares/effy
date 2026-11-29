@@ -7,12 +7,15 @@ import { describe, expect, it } from "vitest"
  * rendered copy is what app-store reviewers reject.
  */
 
-const FORBIDDEN = ["deactivate", "deactivation", "freeze", "freezing", "pause your account"]
+const FORBIDDEN = ["deactivat", "freeze", "freezing", "pause your account", "disable your account"]
 
 /** Files the shopper's deletion journey actually renders. */
+const APP = join(__dirname, "..", "..", "app")
 const ROOTS = [
-  join(__dirname),
-  join(__dirname, "..", "..", "..", "delete-account"),
+  __dirname,
+  join(APP, "delete-account"),
+  join(APP, "(gate)"),
+  join(APP, "(account)", "account", "privacy"),
 ]
 
 function sourceFiles(dir: string): string[] {

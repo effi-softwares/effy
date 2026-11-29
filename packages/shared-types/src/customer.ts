@@ -165,25 +165,49 @@ export interface ClosureBlockerDTO {
   href: string;
   /** The same destination as a closed vocabulary (mobile has no URL router). */
   target: { kind: "order"; id: string };
-  /** Never null. */
-  clearsAt: string;
+  /** The latest day it can still block (YYYY-MM-DD, Effy's clock). Never null. */
+  clearsOn: string;
 }
 
-/** A category of data kept after erasure, and why, carried as data so every surface states the same true reason. */
-export interface RetainedCategoryDTO {
-  category: string;
+/** Something erased (`ERASED_ITEMS`), and something kept with the reason (`KEPT_ITEMS`): account-deletion.ts. */
+export interface ErasedItemDTO {
+  key: string;
+  label: string;
+}
+export interface RetainedItemDTO {
+  key: string;
+  title: string;
   reason: string;
 }
 
-/** Everything the customer sees before any irreversible step. Side-effect free. */
+/** A closure already asked for. All dates are YYYY-MM-DD on Effy's clock. */
+export interface ActiveClosureDTO {
+  closedOn: string;
+  eraseOn: string;
+  /** Calendar days from today to `eraseOn`; 0 on the last day. */
+  daysLeft: WireInt;
+  /** The date the customer was told has passed: erased, or about to be. */
+  past: boolean;
+  /** False once past, or for a barred account. */
+  canRestore: boolean;
+}
+
+/**
+ * Everything the customer sees before any irreversible step, and (122) what a refused sign-in reads to learn why: it
+ * answers open, closing and barred customers. Side-effect free.
+ */
 export interface ClosurePreviewDTO {
   /** Empty: closure may proceed. */
   blockers: ClosureBlockerDTO[];
-  retained: RetainedCategoryDTO[];
-  /** Advisory until a request actually exists. */
-  eraseAfterIfRequestedNow: string;
+  erased: ErasedItemDTO[];
+  retained: RetainedItemDTO[];
+  /** Today, and the date it would be erased on if asked for now (YYYY-MM-DD). */
+  closesOn: string;
+  eraseOn: string;
   /** Present only when a request is already live. */
-  activeRequest: { requestedAt: string; eraseAfter: string } | null;
+  activeRequest: ActiveClosureDTO | null;
+  /** For "Welcome back, …". */
+  givenName: string | null;
   /** The points lost when closure becomes final, and their value, told before confirming. */
   pointsHeld?: WireInt;
   pointsValueAmount?: string;
@@ -200,9 +224,10 @@ export interface ClosureRequestDTO {
 }
 
 export interface ClosureResultDTO {
-  /** The date the customer is now owed. */
-  eraseAfter: string;
-  allSessionsRevoked: true;
+  closedOn: string;
+  /** The date the customer is now owed (YYYY-MM-DD). */
+  eraseOn: string;
+  maskedDestination: string;
 }
 
 /**
@@ -217,12 +242,13 @@ export interface ClosureRestoreResultDTO {
 export const ERASED_CUSTOMER_WORD = "Deleted customer";
 
 /**
- * The closure refusals added by 113, and their words (both clients say exactly these). `payment-in-progress` carries
- * the order number (`errors[0].message`); `closure-final` the erase date.
+ * The closure refusals and their words (both clients say exactly these). `payment-in-progress` carries the order number
+ * (`errors[0].message`); `closure-final` the erase date. `closure-blocked` and `closure-requested` have no words: the
+ * client reads the preview again and shows what it says.
  */
 export const CLOSURE_REFUSAL_WORDS = {
   "payment-in-progress": (orderNumber: string) =>
     `A payment for order ${orderNumber} is going through. Try again in a few minutes.`,
   "closure-final": (date: string) =>
-    `This account was deleted on ${date} and can't be restored. You can create a new account with the same email.`,
+    `The restore date was ${date}, so it can't be brought back. You can create a new account with the same email from tomorrow.`,
 } as const;

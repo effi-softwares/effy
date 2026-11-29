@@ -456,6 +456,13 @@ reads `cognito:groups`; an Administrator (or the break-glass `make create-first-
 validate JWTs per pool and pin the issuer - there is **no auth proxy**, and a token issued for one
 pool is structurally rejected by services scoped to another.
 
+⚠ **DELETING AN ACCOUNT (122)** - closes at once, erased after 30 days. A refused account is never guessed at: `/me` answers one
+uniform 403 and the client reads `GET /customer/v1/closure` to learn whether it is closing (date + Restore) or barred (contact us,
+delete). ⚠ A 403 KEEPS the session in the app (`SessionManager`): restoring and deleting both take a token. Every word of what is
+erased, kept, why and for how long is `@effy/shared-types/account-deletion.ts` (Kotlin twin pinned; the privacy policy is tested
+against it) - never restated. Files are deleted with `deleteMediaVersions` (the media bucket is versioned; a plain delete hides).
+A new table or file holding a customer's data must be added to erasure (`erasure.container.test.ts` scans every text column).
+
 ## Design system (one source of truth)
 ⚠ **ONE THEME FOR EVERY APP (constitution v4.0.0, 2026-10-25).** `packages/design-system/src/tokens.css` is the
 only token file: customer-web imports it, the consoles import it through `console.css`, and the customer and driver
@@ -692,6 +699,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
+- **122-account-deletion-store-ready** - Account Deletion, Ready for the Stores (three steps and a done screen; signing in during the 30 days shows the date and Restore in the app and on the website, never the barred screen; emails at closing, restoring and erasure - the last leaves no trace; one statement of what is erased and kept in `account-deletion.ts`, held against privacy policy v3; delivery photos at 180 days, analytics, every stored file version, `make reapply-erasures`; no new routes) - built 2026-11-29; not applied, migrated, deployed or walked
 - **121-in-app-updates** - App Updates Inside the App (before Home, each app reads `media.<zone>/app-updates/<app>.json`: below `minimum` a full screen, below `recommended` a sheet every launch, below `latest` once; Android updates through Play in-app, iPhone opens the App Store; settings in `config/app-updates/<env>/<app>.json`, `make app-updates ENV=<env>`; no back-office page; Android and iOS numbered independently) - signed off 2026-11-13: applied and published in dev, walked on Android and iPhone; store-only checks wait for the listings
 - **120-effy-toasts** - Effy's Own Toasts (one toast built from scratch for the three web apps, replacing sonner and the storefront's own; spring motion; a failure is never replaced by a lesser message; one sound set with a policy per app - the shop's new-order chime moved into it; new-notification toasts in shop-web and the storefront; first load 3.2 KB, the rest on demand; `make toast-guard`) - signed off 2026-11-13: deployed to dev and walked; sound in both consoles, top centre
 - **119-backoffice-team-management** - Back-Office Team Management (admins add people with one role, change role, disable/re-enable, remove (record kept), sign out everywhere, rename, repair sign-in disagreements, all from Settings › Team and access; ⚠ the staff record is the origin of a role - `/me` no longer creates records or reads the token's groups; one writer `@effy/edge-shared/team`; new stack `admin-team`, staff gateway 253/300 - a third gateway is next) - signed off 2026-11-13: applied, migrated and deployed to dev, works
@@ -788,5 +796,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/121-in-app-updates/plan.md
+at specs/122-account-deletion-store-ready/plan.md
 <!-- SPECKIT END -->

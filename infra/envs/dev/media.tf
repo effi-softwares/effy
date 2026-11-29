@@ -63,7 +63,8 @@ resource "aws_ssm_parameter" "media_bucket" {
   tier  = "Standard"
 }
 
-# Delivery proof is archived, never deleted: it is evidence. It moves to GLACIER_IR once the dispute window
+# Delivery proof is archived, not expired: it is evidence. (122: an erased customer's proof is deleted by accountErasure
+# 180 days after the delivery.) It moves to GLACIER_IR once the dispute window
 # has closed (a refund can be decided up to thirty days later), with no `expiration` block (on this
 # versioned bucket an expiration only writes a delete marker).
 #

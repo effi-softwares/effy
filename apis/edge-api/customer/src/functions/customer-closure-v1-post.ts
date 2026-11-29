@@ -72,7 +72,7 @@ export const handler = async (
   try {
     const result = await requestClosure(caller.sub, caller.accessToken, code)
     scope.log.info(
-      { sub: caller.sub, eraseAfter: result.eraseAfter },
+      { sub: caller.sub, eraseOn: result.eraseOn },
       "account closure requested",
     )
     return json(200, result, scope)
@@ -88,7 +88,8 @@ function mapError(
 ): APIGatewayProxyStructuredResultV2 {
   // Each failure is distinct: a new code, an order to resolve, or nothing to do.
   if (err instanceof ClosureBlockedError) {
-    return json(409, { blockers: err.blockers }, scope)
+    // The client reads the preview again and shows the order (122 R13).
+    return refused(scope, 409, "closure_blocked", "an order is on its way")
   }
   if (err instanceof PaymentInProgressError) {
     // 113: the client says "A payment for order {number} is going through. Try again in a few minutes."
@@ -97,13 +98,7 @@ function mapError(
     })
   }
   if (err instanceof ClosureAlreadyRequestedError) {
-    return problem(
-      409,
-      ProblemType.ValidationFailed,
-      "Already requested",
-      "this account is already scheduled for deletion",
-      scope,
-    )
+    return refused(scope, 409, "closure_requested", "this account is already scheduled for deletion")
   }
   if (err instanceof CustomerRecordMissingError) {
     return problem(403, ProblemType.Forbidden, "Not permitted", "this account cannot be used", scope)

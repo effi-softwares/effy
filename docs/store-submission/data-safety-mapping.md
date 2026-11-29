@@ -1,7 +1,7 @@
 # Google Play Data Safety - Mapping (customer-mobile, Android)
 
 **Purpose**: fill the Play Console *Data safety* form so answers match the
-[Privacy Policy](../../packages/legal-content/src/documents/privacy-policy/v1.md) and the
+[Privacy Policy](../../packages/legal-content/src/documents/privacy-policy/v3.md) and the
 [Apple App Privacy mapping](./app-privacy-mapping.md) (SC-004). Derived from
 `packages/legal-content/src/inventory.ts`. Inconsistent answers trigger review flags - keep all three
 in sync.
@@ -32,16 +32,31 @@ in sync.
 
 ## Account & data deletion (User Data policy)
 
-- **In-app**: Account → Privacy & data → Delete account (built in 034; sessions end, access refused).
+- **Does the app let people create an account?** Yes (email and password, or email and one-time code).
+- **In-app**: Account → Privacy & data → Delete account (034, 113, 122). Closes straight away; erased after 30 days.
 - **Web (required by Google, reachable without the app)**:
   **`https://effyshopping.com/delete-account`**
 - ⚠ The deletion URL entered in the Data safety **deletion section MUST equal** the URL cited in the
   Privacy Policy (SC-008). Both are `https://effyshopping.com/delete-account`. The
-  [Privacy Policy](../../packages/legal-content/src/documents/privacy-policy/v1.md) links to exactly
+  [Privacy Policy](../../packages/legal-content/src/documents/privacy-policy/v3.md) links to exactly
   this URL.
-- **What is deleted vs retained**: account, saved items, addresses, personal details are removed;
-  completed orders, payment records and fraud/security signals are retained (tax/accounting/fraud) -
-  stated identically in the Privacy Policy.
+- **What is deleted** (after 30 days, within 24 hours of the date): Profile and sign-in · Addresses · Saved cards · Saved
+  items and lists · Cart and points · Messages and feedback; also notification and marketing choices, device
+  registrations, and the product analytics linked to the account.
+- **What is kept, and why** - word for word `KEPT_ITEMS` in `packages/shared-types/src/account-deletion.ts`, which the app, the
+  website, the public page and the Privacy Policy all say:
+  - **Orders, receipts and refunds** - Tax rules require it. Your name and street address are removed, except on tax
+    invoices you asked for.
+  - **Delivery photos** - Up to 6 months, in case a payment is disputed.
+  - **Misuse records** - Only if an account was barred: a scrambled copy of its email and phone.
+- **Can people ask for some data to be deleted without deleting the account?** Yes for what they can remove themselves
+  (addresses, saved cards, saved items and lists); otherwise no separate request form.
+
+## The driver app
+
+- **Does the app let people create an account?** **No.** Drivers are Effy employees whose accounts are made and removed by
+  Effy; there is no sign-up in the app or anywhere it links to. Account deletion (Apple 5.1.1(v), Google's account deletion
+  policy) applies to apps that let people create accounts, so neither form needs a deletion address for it.
 
 ## Play Console fields
 

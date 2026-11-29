@@ -1,5 +1,6 @@
-// 113: the account-erasure clean-up (hourly). For each closure whose date has passed: the provider's customer record,
-// then the sign-in, then one transaction that erases the rest (repository.ts). A failing step leaves the account
+// 113: the account-erasure clean-up (hourly). For each closure whose date has passed: the erased-account list (122), the
+// provider's customer record, then the sign-in, then one transaction that erases the rest (repository.ts), then the last
+// email (122). Afterwards, once a run: finished orders, label files, old delivery photos and analytics (122). A failing step leaves the account
 // `closing`, counts it `retried` and says which step failed; the next run picks it up again (FR-017).
 //
 // ⚠ Known window (research R7): when the sign-in is deleted and the transaction then fails, the email is free in
@@ -10,15 +11,22 @@ import {
   emitMetric,
   HOUSEKEEPING_METRIC_NAMESPACE,
   logger,
+  pooled,
   problemOf,
   recordRun,
   withTransaction,
+  type ErasureLedgerEntry,
+  type Queryable,
   type RunResult,
   type Transactor,
 } from "@effy/edge-shared"
 
+import { melbourneDate } from "@effy/shared-types"
+
+import { deleteAnalytics, type DeletePerson } from "./analytics"
 import type { Fingerprints } from "./fingerprint"
 import { fingerprintsOf } from "./fingerprint"
+import { removeOldPhotos } from "./photos"
 import { claimDue, eraseCustomer, scrubFinishedOrders, type DueClosure } from "./repository"
 
 /** About 600 a day: far above dev's and launch volumes; a backlog takes more runs, never a longer one. */
@@ -27,15 +35,23 @@ const STOP_WITH_MS_LEFT = 20_000
 
 export interface ErasureDeps {
   transact?: Transactor
+  /** Outside a transaction: the photo and analytics steps. */
+  q?: Queryable
+  /** 122: the erased-account list, written before anything is deleted. */
+  writeLedger: (entry: ErasureLedgerEntry) => Promise<void>
   deleteProviderCustomer: (providerCustomerId: string) => Promise<void>
   deleteSignIn: (sub: string) => Promise<void>
-  deleteLabel: (key: string) => Promise<void>
+  /** A stored file (courier label, delivery photo), every version. */
+  deleteFile: (key: string) => Promise<void>
+  /** 122: null when analytics deletion isn't configured. */
+  analyticsDeleter: () => Promise<DeletePerson | null>
+  /** 122: the last email, to the address just erased. Never throws. */
+  sendErased: (to: string, erasedOn: string) => Promise<void>
   /** The fingerprint key, or null (no fingerprints are kept, and that is logged). */
   fingerprintKey: () => Promise<string | null>
   now?: () => Date
   /** Milliseconds this invocation has left. */
   timeLeft?: () => number
-
 }
 
 export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
@@ -43,7 +59,15 @@ export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
   const now = deps.now ?? (() => new Date())
   const timeLeft = deps.timeLeft ?? (() => Number.POSITIVE_INFINITY)
 
-  const counts = { erased: 0, retried: 0, pointsForfeited: 0, ordersScrubbedLater: 0 }
+  const counts = {
+    erased: 0,
+    retried: 0,
+    pointsForfeited: 0,
+    ordersScrubbedLater: 0,
+    photosRemoved: 0,
+    analyticsRequested: 0,
+    analyticsPending: 0,
+  }
   const problems: string[] = []
   const labels: string[] = []
 
@@ -54,8 +78,10 @@ export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
 
   for (const c of due) {
     if (timeLeft() < STOP_WITH_MS_LEFT) break
-    let step = "provider"
+    let step = "ledger"
     try {
+      await deps.writeLedger({ customerId: c.customerId, closureId: c.requestId, eraseAfter: c.eraseAfter.toISOString() })
+      step = "provider"
       if (c.providerCustomerId) await deps.deleteProviderCustomer(c.providerCustomerId)
       step = "sign-in"
       await deps.deleteSignIn(c.sub)
@@ -80,6 +106,8 @@ export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
         counts.erased += 1
         counts.pointsForfeited += out.pointsForfeited
         labels.push(...out.labelKeys)
+        // After the commit, at most once, and only from the address still in memory (122 FR-015).
+        if (out.notify && c.email) await deps.sendErased(c.email, melbourneDate(now()))
       }
     } catch (err) {
       counts.retried += 1
@@ -102,9 +130,33 @@ export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
   // Label files go after their commits: a deleted file with a rolled-back row would point at nothing.
   for (const k of labels) {
     try {
-      await deps.deleteLabel(k)
+      await deps.deleteFile(k)
     } catch (err) {
       problems.push(problemOf("label file", err))
+    }
+  }
+
+  // 122: old delivery photos, then analytics. Each on its own: neither may stop the other or undo what is done.
+  const q = deps.q ?? pooled
+  if (timeLeft() >= STOP_WITH_MS_LEFT) {
+    try {
+      const photos = await removeOldPhotos(q, deps.deleteFile)
+      counts.photosRemoved = photos.removed
+      problems.push(...photos.problems)
+    } catch (err) {
+      problems.push(problemOf("photos", err))
+    }
+  }
+  if (timeLeft() >= STOP_WITH_MS_LEFT) {
+    try {
+      const analytics = await deleteAnalytics(q, deps.analyticsDeleter)
+      counts.analyticsRequested = analytics.requested
+      counts.analyticsPending = analytics.pending
+      problems.push(...analytics.problems)
+      // Not configured is the operator's choice: the count is shown, and nothing pages. Configured and still waiting does.
+      if (analytics.configured && analytics.pending > 0) emitMetric(HOUSEKEEPING_METRIC_NAMESPACE, "AnalyticsDeletionPending", analytics.pending)
+    } catch (err) {
+      problems.push(problemOf("analytics", err))
     }
   }
 

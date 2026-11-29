@@ -341,6 +341,13 @@ export type StorefrontEvent =
   // The customer opened their courier tracking link. No URL, reference or courier name.
   | { name: "courier_tracking_opened"; props?: Record<string, never> }
 
+  // 122 - deleting an account and coming back. No ids, no address.
+  | { name: "account_deletion_started"; props: { surface: "web" } }
+  | { name: "account_deletion_code_sent"; props: { surface: "web"; trigger: "first" | "resend" } }
+  | { name: "account_deleted"; props: { surface: "web" } }
+  | { name: "account_restore_shown"; props: { surface: "web" } }
+  | { name: "account_restored"; props: { surface: "web" } }
+
   // Customer feedback
   //
   // No PII. The category, whether a rating/email was given, the source and the outcome - never the

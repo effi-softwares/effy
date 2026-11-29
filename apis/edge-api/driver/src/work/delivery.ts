@@ -308,6 +308,7 @@ export async function historyDetail(
     proof_media_key: string | null;
     proof_note: string | null;
     proof_captured_at: Date | null;
+    proof_media_removed: boolean | null;
     order_number: string | null;
     package_count: string;
     failure_reason: HistoryDetailDTO["failureReason"];
@@ -329,7 +330,8 @@ export async function historyDetail(
             dp.method      AS proof_method,
             dp.media_key   AS proof_media_key,
             dp.note        AS proof_note,
-            dp.captured_at AS proof_captured_at
+            dp.captured_at AS proof_captured_at,
+            (dp.media_removed_at IS NOT NULL) AS proof_media_removed
        FROM public.round_stop rs
        JOIN public.driver_round dr ON dr.id = rs.round_id
        LEFT JOIN public."order" o ON o.id = rs.order_id
@@ -427,11 +429,13 @@ interface ProofColumns {
   proof_media_key: string | null;
   proof_note: string | null;
   proof_captured_at: Date | null;
+  proof_media_removed: boolean | null;
 }
 
 /**
- * Proof media is archived to Glacier IR, never deleted, so reads are the same at any age. A
- * `media_key` that will not resolve is therefore a fault: it alarms rather than rendering as empty.
+ * Proof media is archived to Glacier IR, so reads are the same at any age. A `media_key` that will not resolve is
+ * therefore a fault: it alarms rather than rendering as empty. The one way a proof loses its file is an erased
+ * customer's, 180 days after the delivery (122): its key is NULL, and `mediaRemoved` says why.
  */
 async function renderProof(r: ProofColumns): Promise<HistoryDetailDTO["proof"]> {
   if (r.proof_method === null || r.proof_captured_at === null) return null;
@@ -465,6 +469,7 @@ async function renderProof(r: ProofColumns): Promise<HistoryDetailDTO["proof"]> 
     method: r.proof_method,
     // Null: either the proof never had media (old contactless rows), or a fault, which alarms.
     mediaUrl,
+    mediaRemoved: r.proof_media_removed === true,
     note: r.proof_note,
     capturedAt: r.proof_captured_at.toISOString(),
   };

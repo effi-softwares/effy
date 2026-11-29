@@ -1,11 +1,12 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { History, Trash2 } from "lucide-react"
-import type { LucideIcon } from "lucide-react"
+import { Mail } from "lucide-react"
 import { sellerIdentity } from "@effy/legal-content"
+import { DELETION_GRACE_DAYS, DELETION_ORDER_RULE, DELETION_STEPS, ERASED_ITEMS, KEPT_ITEMS, PUBLIC_DELETION_TIMELINE } from "@effy/shared-types"
 
+import { DeletionTimeline } from "@/components/account-deletion/DeletionTimeline"
+import { ErasedList, KeptList } from "@/components/account-deletion/lists"
 import { ActionLink } from "@/components/storefront/actions"
-import { Badge } from "@/components/ui/badge"
 import { Breadcrumb } from "@/components/ui/misc"
 
 import { GuestDataControl } from "./GuestDataControl"
@@ -17,12 +18,11 @@ export const metadata: Metadata = {
 }
 
 /**
- * How to delete an Effy account, and what happens to the data (reference: Help & info · Deleting
- * your account).
+ * How to delete an Effy account, and what happens to the data (board 11).
  *
- * This page is public and must stay reachable without the app or a sign-in: the app stores link
- * to it as the account-deletion address, and someone who cannot sign in still has to be able to read
- * it and reach us.
+ * This page is public and must stay reachable without the app or a sign-in: it is the account-deletion address in the
+ * Google Play listing. Google asks that it loads, names Effy, features the way to delete, and says what is deleted, what
+ * is kept and for how long. Every one of those words comes from `account-deletion.ts` (122 FR-016).
  *
  * The contact address is the business's own, read from `@effy/legal-content` - never typed here.
  */
@@ -34,53 +34,55 @@ export default function DeleteAccountPage() {
         className="mb-6"
         items={[{ label: "Home", href: "/" }, { label: "Legal", href: "/legal" }, { label: "Deleting your account" }]}
       />
-      <article className="mx-auto max-w-190 space-y-8">
-        <header className="space-y-3">
-          <h1 className="text-3xl font-semibold tracking-tight">Delete your Effy account</h1>
-          <p className="text-base text-muted-foreground">
-            You can permanently delete your Effy account and the personal data that goes with it. You don&apos;t need
-            the Effy app installed to do this.
-          </p>
+      <article className="mx-auto max-w-4xl space-y-8">
+        <header className="space-y-5">
+          <div className="space-y-3">
+            <h1 className="text-3xl font-semibold tracking-tight">Delete your Effy account</h1>
+            <p className="max-w-xl text-base text-muted-foreground">
+              Delete your Effy account and personal data here or in the Effy app. You don&apos;t need the app installed.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {/* Signed out, this asks for a sign-in first and comes back (the proxy keeps the destination). */}
+            <ActionLink href="/account/privacy/delete" prefetch={false} size="lg">
+              Sign in to delete
+            </ActionLink>
+            <ActionLink href={`mailto:${supportEmail}?subject=Delete%20my%20account`} variant="outline" size="lg">
+              <Mail aria-hidden="true" />
+              Can&apos;t sign in? Email us
+            </ActionLink>
+          </div>
         </header>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <Kept icon={Trash2} title="Deleted straight away">
-            <li>Your sign-in and profile</li>
-            <li>Saved items and lists</li>
-            <li>Addresses</li>
-            <li>Unused Effy points</li>
-            <li>Saved cards</li>
-          </Kept>
-          <Kept icon={History} title="Kept for the time the law requires">
-            <li>Order and payment records</li>
-            <li>Receipts and refunds</li>
-            <li>Fraud and security records that protect other customers</li>
-          </Kept>
+          <Panel title="What happens, and when">
+            <DeletionTimeline steps={PUBLIC_DELETION_TIMELINE} />
+          </Panel>
+          <Panel title="How to delete">
+            <ol className="list-decimal space-y-2.5 pl-5 text-sm marker:font-semibold">
+              {DELETION_STEPS.map((s) => (
+                <li key={s} className="pl-1">
+                  {s}
+                </li>
+              ))}
+            </ol>
+            <p className="text-sm text-muted-foreground">{DELETION_ORDER_RULE}</p>
+          </Panel>
+          <Panel title={`Erased after ${DELETION_GRACE_DAYS} days`}>
+            <ErasedList items={ERASED_ITEMS} />
+          </Panel>
+          <Panel title="Kept, and why">
+            <KeptList items={KEPT_ITEMS} />
+          </Panel>
         </div>
+
         <p className="text-sm text-muted-foreground">
-          What we keep, and for how long, is set out in our{" "}
+          There is more in our{" "}
           <Link href="/legal/privacy-policy" className="text-foreground underline underline-offset-2">
             privacy policy
           </Link>
-          .
+          . If you can&apos;t sign in, write to us and we&apos;ll help.
         </p>
-
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">How to delete your account</h2>
-          <ol className="space-y-3 text-sm">
-            <Step n={1}>Sign in and go to Account → Privacy &amp; data.</Step>
-            <Step n={2}>Select Delete account. We&apos;ll email you a 6-digit code.</Step>
-            {/* The wait for an order in progress is the platform's rule; it is stated, not numbered. */}
-            <Step n={3}>Enter the code to confirm. You can&apos;t delete while an order is in progress.</Step>
-          </ol>
-        </section>
-
-        <div className="flex flex-wrap gap-2">
-          <ActionLink href="/account/privacy">Go to Privacy &amp; data</ActionLink>
-          <ActionLink href={`mailto:${supportEmail}`} variant="outline">
-            Ask us instead
-          </ActionLink>
-        </div>
 
         <GuestDataControl />
       </article>
@@ -88,25 +90,11 @@ export default function DeleteAccountPage() {
   )
 }
 
-function Kept({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: React.ReactNode }) {
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-4 rounded-lg border bg-card p-6 shadow-xs">
-      <div className="flex flex-col gap-2">
-        <Icon aria-hidden="true" className="size-5" />
-        <h2 className="leading-tight font-semibold">{title}</h2>
-      </div>
-      <ul className="space-y-2 text-sm text-muted-foreground">{children}</ul>
-    </div>
-  )
-}
-
-function Step({ n, children }: { n: number; children: React.ReactNode }) {
-  return (
-    <li className="flex items-start gap-3">
-      <Badge variant="dark" aria-hidden="true">
-        {n}
-      </Badge>
-      <span>{children}</span>
-    </li>
+    <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 shadow-xs">
+      <h2 className="leading-tight font-semibold">{title}</h2>
+      {children}
+    </section>
   )
 }

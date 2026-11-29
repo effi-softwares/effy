@@ -7,7 +7,6 @@ import com.effyshopping.customer.mobile.contract.ClosurePreviewDTO
 import com.effyshopping.customer.mobile.contract.ClosureRequestDTO
 import com.effyshopping.customer.mobile.contract.ClosureResultDTO
 import com.effyshopping.customer.mobile.contract.ProblemJSON
-import com.effyshopping.customer.mobile.contract.RetainedCategoryDTO
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
 import com.effyshopping.customer.mobile.core.http.effyJson
@@ -15,12 +14,16 @@ import com.effyshopping.customer.mobile.core.http.ensureSuccess
 import com.effyshopping.customer.mobile.features.account.domain.ClosureRefusalWords
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
-import com.effyshopping.customer.mobile.features.account.domain.ActiveClosureRequest
+import com.effyshopping.customer.mobile.features.account.domain.ActiveClosure
+import com.effyshopping.customer.mobile.features.account.domain.ClosedAccount
 import com.effyshopping.customer.mobile.features.account.domain.ClosureBlocker
 import com.effyshopping.customer.mobile.features.account.domain.ClosureBlockerKind
+import com.effyshopping.customer.mobile.features.account.domain.ClosureChanged
 import com.effyshopping.customer.mobile.features.account.domain.ClosurePreview
 import com.effyshopping.customer.mobile.features.account.domain.ClosureRepository
-import com.effyshopping.customer.mobile.features.account.domain.RetainedCategory
+import com.effyshopping.customer.mobile.features.account.domain.ErasedItem
+import com.effyshopping.customer.mobile.features.account.domain.KeptItem
+import com.effyshopping.customer.mobile.features.account.domain.deletionDate
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -43,33 +46,39 @@ class HttpClosureRepository(private val edge: HttpClient) : ClosureRepository {
     }
 
     override suspend fun requestCode(): String = request {
-        edge.post("customer/v1/closure/challenge")
+        edge.post("customer/v1/closure/challenge").refusing()
             .ensureSuccess().body<ClosureChallengeResultDTO>().maskedDestination
     }
 
-    override suspend fun close(code: String): String = request {
-        edge.post("customer/v1/closure") {
-            setBody(ClosureRequestDTO(code = code))
-        }.refusing("payment-in-progress", "orderNumber", ClosureRefusalWords::paymentInProgress)
-            .ensureSuccess().body<ClosureResultDTO>().eraseAfter
+    override suspend fun close(code: String): ClosedAccount = request {
+        edge.post("customer/v1/closure") { setBody(ClosureRequestDTO(code = code)) }
+            .refusing()
+            .also { if (it.status.value == 400) throw AppException(AppError.Validation(ClosureRefusalWords.WRONG_CODE)) }
+            .ensureSuccess().body<ClosureResultDTO>()
+            .let { ClosedAccount(it.closedOn, it.eraseOn, it.maskedDestination) }
     }
 
     override suspend fun restore(): Unit = request {
-        edge.post("customer/v1/closure/restore")
-            .refusing("closure-final", "eraseAfter") { iso -> ClosureRefusalWords.closureFinal(iso.take(10)) }
-            .ensureSuccess()
+        edge.post("customer/v1/closure/restore").refusing().ensureSuccess()
     }
 
     /**
-     * 113: a 409 of this problem type becomes a [AppError.Validation] carrying the refusal's own words, so the screen
-     * says exactly what happened (the generic 409 mapping means something else).
+     * A 409 says which refusal it was in its problem type. The ones with words become an [AppError.Validation] carrying
+     * them (the generic 409 mapping means something else); the ones that mean "look again" become [ClosureChanged].
      */
-    private suspend fun HttpResponse.refusing(slug: String, field: String, words: (String) -> String): HttpResponse {
+    private suspend fun HttpResponse.refusing(): HttpResponse {
         if (status.value != 409) return this
         val problem = runCatching { effyJson.decodeFromString(ProblemJSON.serializer(), bodyAsText()) }.getOrNull()
-        if (problem?.type?.endsWith("/$slug") != true) return this
-        val value = problem.errors?.firstOrNull { it.field == field }?.message.orEmpty()
-        throw AppException(AppError.Validation(words(value)))
+        fun field(name: String) = problem?.errors?.firstOrNull { it.field == name }?.message.orEmpty()
+        when (problem?.type?.substringAfterLast('/')) {
+            "closure-blocked", "closure-requested" -> throw ClosureChanged()
+            "payment-in-progress" -> throw AppException(AppError.Validation(ClosureRefusalWords.paymentInProgress(field("orderNumber"))))
+            "closure-final" -> {
+                val on = field("eraseOn")
+                throw AppException(AppError.Validation(ClosureRefusalWords.closureFinal(deletionDate(on, on))))
+            }
+            else -> return this
+        }
     }
 
     private suspend inline fun <T> request(block: () -> T): T = try {
@@ -87,11 +96,14 @@ class HttpClosureRepository(private val edge: HttpClient) : ClosureRepository {
 
 private fun ClosurePreviewDTO.toDomain() = ClosurePreview(
     blockers = blockers.map { it.toDomain() },
-    retained = retained.map { it.toDomain() },
-    eraseAfterIfRequestedNowIso = eraseAfterIfRequestedNow,
+    erased = erased.map { ErasedItem(it.key, it.label) },
+    kept = retained.map { KeptItem(it.key, it.title, it.reason) },
+    closesOn = closesOn,
+    eraseOn = eraseOn,
     activeRequest = activeRequest?.let {
-        ActiveClosureRequest(requestedAtIso = it.requestedAt, eraseAfterIso = it.eraseAfter)
+        ActiveClosure(it.closedOn, it.eraseOn, it.daysLeft.toInt(), it.past, it.canRestore)
     },
+    givenName = givenName,
     pointsHeld = pointsHeld?.takeIf { it > 0 },
     pointsValueAmount = pointsValueAmount,
 )
@@ -104,7 +116,5 @@ private fun ClosureBlockerDTO.toDomain() = ClosureBlocker(
     // Mobile routes on `target`, web on `href` - mobile has no URL router, which is why the closed
     // vocabulary exists. The backend sets both from one order id and a test pins that they agree.
     orderId = target.id,
-    clearsAtIso = clearsAt,
+    clearsOn = clearsOn,
 )
-
-private fun RetainedCategoryDTO.toDomain() = RetainedCategory(category = category, reason = reason)

@@ -16,6 +16,7 @@ type CognitoTemplateId =
   | "auth-sign-up-code"
   | "auth-password-reset-code"
   | "auth-email-verification-code"
+  | "auth-account-deletion-code"
   | "auth-step-up-code";
 
 /**
@@ -34,13 +35,28 @@ const TEMPLATE_FOR_TRIGGER: Readonly<Record<string, CognitoTemplateId>> = {
   CustomMessage_Authentication: "auth-step-up-code",
 };
 
+/**
+ * 122: a code asked for to delete the account says so. `purpose` is the caller's own ClientMetadata and only chooses
+ * words: an unknown one, or one on any other trigger, changes nothing.
+ */
+function templateFor(event: CustomMessageEvent): CognitoTemplateId | undefined {
+  if (
+    event.triggerSource === "CustomMessage_VerifyUserAttribute" &&
+    event.request.clientMetadata?.purpose === "account-deletion" &&
+    audienceForPool(event.userPoolId)?.audience === "customer"
+  ) {
+    return "auth-account-deletion-code";
+  }
+  return TEMPLATE_FOR_TRIGGER[event.triggerSource];
+}
+
 // Compile-time proof that every id above is a real catalogue id.
 const _idsAreCatalogued: readonly TemplateId[] = Object.values(TEMPLATE_FOR_TRIGGER);
 void _idsAreCatalogued;
 
 export const handler = async (event: CustomMessageEvent): Promise<CustomMessageEvent> => {
   try {
-    const templateId = TEMPLATE_FOR_TRIGGER[event.triggerSource];
+    const templateId = templateFor(event);
     if (!templateId) {
       // Expected pass-through: no fallback metric, or its alarm would cry wolf.
       return passThrough(event, "unmapped_trigger");
