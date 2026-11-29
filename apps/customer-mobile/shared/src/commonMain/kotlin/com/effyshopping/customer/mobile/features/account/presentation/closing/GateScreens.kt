@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,10 +65,8 @@ import com.effyshopping.customer.mobile.features.help.presentation.SUPPORT_EMAIL
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_check
 import com.effyshopping.customer.mobile.resources.lucide_lock
-import com.effyshopping.customer.mobile.resources.lucide_rotate_ccw
 import com.effyshopping.customer.mobile.resources.lucide_trash_2
 import com.effyshopping.mobile.design.EffySpacing
-import org.jetbrains.compose.resources.painterResource
 
 /**
  * The screens in front of the app for an account that can't be used, or has just been closed or restored (122, boards
@@ -182,26 +178,6 @@ fun ClosingScreen(container: AppContainer, closing: SessionState.Closing) {
             modifier = Modifier.padding(top = EffySpacing.xs).widthIn(max = 320.dp).semantics { heading() },
         )
         Countdown(closing.daysLeft)
-        if (closing.canRestore) {
-            EffyCard(modifier = Modifier.padding(top = EffySpacing.xl)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-                    Icon(
-                        painterResource(Res.drawable.lucide_rotate_ccw),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp).size(18.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text("Restoring brings back", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Your points, saved items, addresses, cards and orders.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
