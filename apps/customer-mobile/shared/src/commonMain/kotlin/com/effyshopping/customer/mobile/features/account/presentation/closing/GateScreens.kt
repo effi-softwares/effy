@@ -264,7 +264,7 @@ fun BarredScreen(container: AppContainer) {
     var deleting by rememberSaveable { mutableStateOf(false) }
 
     if (deleting) {
-        // Back leaves the flow, not the app; the code step's own handler, inside, comes first.
+        // Back leaves the flow, not the app; the code sheet, when up, takes it first.
         BackHandler { deleting = false }
         DeletionFlow(container, onExit = { deleting = false }, onViewOrder = null, visit = "barred-$visits")
         return

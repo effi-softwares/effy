@@ -216,7 +216,8 @@ Google, and answers that match the privacy policy.
 
 **Deleting**
 
-- **FR-005**: The flow MUST be three steps: review, code, done. The word is *delete*; nothing offers to deactivate or pause.
+- **FR-005**: The flow MUST be review, code, done. *(2026-11-29, operator: in the app the code is a sheet over the review screen
+  ([design/code-sheet.html](design/code-sheet.html)); closing it changes nothing, and it can't be closed while deleting.)* The word is *delete*; nothing offers to deactivate or pause.
 - **FR-006**: Review MUST show the timeline with real dates, points and their value, what is erased, and what is kept and why.
 - **FR-007**: The code step MUST offer another code after 30 seconds, say when a code is wrong or expired, and keep the person there.
 - **FR-008**: A payment going through MUST refuse deletion by order number without making the person start over, and SHOULD be

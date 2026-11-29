@@ -12,7 +12,6 @@ import com.effyshopping.customer.mobile.features.account.domain.ClosureBlockerKi
 import com.effyshopping.customer.mobile.features.account.domain.ClosureChanged
 import com.effyshopping.customer.mobile.features.account.domain.ClosurePreview
 import com.effyshopping.customer.mobile.features.account.domain.ClosureRefusalWords
-import com.effyshopping.customer.mobile.features.account.presentation.deletion.DeletionScreen
 import com.effyshopping.customer.mobile.features.account.presentation.deletion.DeletionViewModel
 import com.effyshopping.customer.mobile.features.auth.domain.ResendVerdict
 import kotlinx.coroutines.CompletableDeferred
@@ -29,7 +28,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeletionViewModelTest {
@@ -78,23 +79,23 @@ class DeletionViewModelTest {
     private suspend fun TestScope.onCode(h: Harness) {
         h.vm.sendFirstCode()
         runCurrent()
-        assertEquals(DeletionScreen.CODE, h.vm.state.value.screen)
+        assertTrue(h.vm.state.value.codeOpen)
     }
 
     @Test
     fun `nothing is sent until Continue`() = flow { h ->
-        assertEquals(DeletionScreen.REVIEW, h.vm.state.value.screen)
+        assertFalse(h.vm.state.value.codeOpen)
         assertEquals(0, h.codes)
         assertEquals(listOf("account_deletion_started"), h.events)
     }
 
     @Test
-    fun `turning the phone keeps the code step`() = flow { h ->
+    fun `turning the phone keeps the sheet and what was typed`() = flow { h ->
         onCode(h)
         h.vm.setCode("7310")
         h.vm.start()
         runCurrent()
-        assertEquals(DeletionScreen.CODE, h.vm.state.value.screen)
+        assertTrue(h.vm.state.value.codeOpen)
         assertEquals("7310", h.vm.state.value.code)
     }
 
@@ -115,13 +116,13 @@ class DeletionViewModelTest {
     }
 
     @Test
-    fun `going back and on again does not send a second code while one is fresh`() = flow { h ->
+    fun `closing the sheet and Continue again does not send a second code while one is fresh`() = flow { h ->
         onCode(h)
-        h.vm.backToReview()
+        h.vm.closeCode()
         h.vm.sendFirstCode()
         runCurrent()
         assertEquals(1, h.codes)
-        assertEquals(DeletionScreen.CODE, h.vm.state.value.screen)
+        assertTrue(h.vm.state.value.codeOpen)
     }
 
     @Test
@@ -132,7 +133,7 @@ class DeletionViewModelTest {
         h.vm.delete()
         runCurrent()
         val s = h.vm.state.value
-        assertEquals(DeletionScreen.CODE, s.screen)
+        assertTrue(s.codeOpen)
         assertEquals(ClosureRefusalWords.WRONG_CODE, s.error)
         assertEquals("111111", s.code)
         assertEquals(emptyList(), h.closed)
@@ -163,6 +164,7 @@ class DeletionViewModelTest {
         h.vm.delete()
         runCurrent()
         assertEquals(blocked, h.vm.state.value.preview)
+        assertFalse(h.vm.state.value.codeOpen)
         assertNull(h.vm.state.value.error)
         assertEquals(0, h.alreadyClosing)
     }
@@ -186,6 +188,8 @@ class DeletionViewModelTest {
         h.vm.delete()
         runCurrent()
         assertEquals(listOf("731058"), h.closedWith)
+        h.vm.closeCode()
+        assertTrue(h.vm.state.value.codeOpen, "it can't be closed while it is deleting")
         gate.complete(account)
         runCurrent()
         assertEquals(listOf(account), h.closed)

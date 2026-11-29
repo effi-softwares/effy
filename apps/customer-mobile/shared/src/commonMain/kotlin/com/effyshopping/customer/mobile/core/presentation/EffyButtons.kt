@@ -54,7 +54,12 @@ fun EffyPrimaryButton(
         destructive -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.primary
     }
-    val fg = if (enabled) MaterialTheme.colorScheme.onPrimary else EffyDisabled.label
+    val fg = when {
+        !enabled -> EffyDisabled.label
+        // The black fill turns near-white in dark, so its label turns with it.
+        destructive -> MaterialTheme.colorScheme.background
+        else -> MaterialTheme.colorScheme.onPrimary
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()

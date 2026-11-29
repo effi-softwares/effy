@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.useContents
+import kotlinx.coroutines.delay
 import platform.Foundation.NSRange
 import kotlinx.cinterop.readValue
 import platform.CoreGraphics.CGRectMake
@@ -85,7 +87,16 @@ actual fun OtpInput(
      * so every touch reaches it; the cells carry no semantics, so VoiceOver sees one element.
      */
     variant: OtpVariant,
+    autoFocus: Boolean,
 ) {
+    // The native field, once built: Compose focus never reaches it, so it takes the keyboard itself.
+    val native = remember { arrayOfNulls<UITextField>(1) }
+    if (autoFocus) {
+        LaunchedEffect(Unit) {
+            delay(AUTO_FOCUS_DELAY_MILLIS)
+            native[0]?.becomeFirstResponder()
+        }
+    }
     val change = rememberUpdatedState(onValueChange)
     val submit = rememberUpdatedState(onSubmit)
     val delegate = remember { OtpTextFieldDelegate({ change.value(it) }, { submit.value() }) }
@@ -93,6 +104,9 @@ actual fun OtpInput(
     delegate.onSubmit = { submit.value() }
 
     val cells = variant == OtpVariant.Cells
+    // Compose cuts a hole in its own layer for a native view. In a sheet, what shows through the gaps between the cells is the
+    // page BEHIND the sheet, so the container is opaque: the ground every page and sheet is drawn on.
+    val ground = MaterialTheme.colorScheme.background.asUIColor()
     val surface = MaterialTheme.colorScheme.surfaceContainerLow.asUIColor()
     val foreground = MaterialTheme.colorScheme.onSurface.asUIColor()
     val outline = MaterialTheme.colorScheme.outline.asUIColor()
@@ -110,6 +124,7 @@ actual fun OtpInput(
                 textContentType = UITextContentTypeOneTimeCode
                 accessibilityLabel = "One-time code"
                 tag = FIELD_TAG.toLong()
+                native[0] = this
                 if (!cells) {
                     placeholder = "$OTP_LENGTH-digit code"
                     layer.cornerRadius = 16.0
@@ -183,6 +198,7 @@ actual fun OtpInput(
                 return@UIKitView
             }
 
+            root.backgroundColor = ground
             // Transparent but laid out and first-responder-capable; never `hidden`/`alpha = 0` (see `variant`).
             field.backgroundColor = UIColor.clearColor
             field.textColor = UIColor.clearColor

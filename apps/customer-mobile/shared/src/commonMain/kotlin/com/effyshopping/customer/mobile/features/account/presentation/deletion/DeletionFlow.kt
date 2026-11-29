@@ -21,9 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,7 +35,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyGhostButton
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyIconChip
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
-import com.effyshopping.customer.mobile.core.presentation.EffyInlineLink
 import com.effyshopping.customer.mobile.core.presentation.EffyLoading
 import com.effyshopping.customer.mobile.core.presentation.EffyNavRow
 import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
@@ -57,7 +54,6 @@ import com.effyshopping.customer.mobile.features.account.domain.deletionTimeline
 import com.effyshopping.customer.mobile.features.auth.domain.ResendVerdict
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_camera
-import com.effyshopping.customer.mobile.resources.lucide_clock
 import com.effyshopping.customer.mobile.resources.lucide_coins
 import com.effyshopping.customer.mobile.resources.lucide_credit_card
 import com.effyshopping.customer.mobile.resources.lucide_file_text
@@ -77,11 +73,10 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * Deleting an account in the app (boards 1, 2, 3, 7). The word is "DELETE", and there is no alternative on offer.
+ * Deleting an account in the app (boards 1, 2, 3, 7): the review page, and the code in a sheet over it. The word is "DELETE", and there is no alternative on offer.
  *
  * [onExit] leaves the flow with nothing changed. [onViewOrder] is null for a barred customer, who can't open an order.
  */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun DeletionFlow(
     container: AppContainer,
@@ -103,21 +98,16 @@ fun DeletionFlow(
     val state by vm.state.collectAsState()
     LaunchedEffect(vm) { vm.start() }
 
-    BackHandler(enabled = state.screen == DeletionScreen.CODE) { vm.backToReview() }
-
     Column(Modifier.fillMaxSize()) {
-        EffyAppBar(
-            title = "Delete account",
-            onBack = { if (state.screen == DeletionScreen.CODE) vm.backToReview() else onExit() },
-        )
+        EffyAppBar(title = "Delete account", onBack = onExit)
         val preview = state.preview
         when {
             preview == null && state.error != null -> LoadFailed(state.error.orEmpty(), onRetry = { vm.load() })
             preview == null -> ReviewSkeleton()
             preview.blockers.isNotEmpty() -> BlockedStep(preview, onViewOrder = onViewOrder, onExit = onExit)
-            state.screen == DeletionScreen.CODE -> CodeStep(state, preview, vm, onExit)
             else -> ReviewStep(state, preview, onContinue = { vm.sendFirstCode() }, onExit = onExit)
         }
+        if (preview != null && state.codeOpen) CodeSheet(state, preview, vm)
     }
 }
 
@@ -154,7 +144,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReviewStep(
             // The link carries its own padding for touch; its words line up with the list above.
             EffyTextLink("What we keep, and why", onClick = { showKept = true }, modifier = Modifier.offset(x = -EffySpacing.md))
         }
-        state.error?.let { EffyInlineError(it) }
+        // While the sheet is up, what went wrong is said in the sheet.
+        if (!state.codeOpen) state.error?.let { EffyInlineError(it) }
     }
 
     EffyPinnedBar {
@@ -245,20 +236,34 @@ private fun KeptList(items: List<KeptItem>) {
     }
 }
 
-// ── Code (board 3) ───────────────────────────────────────────────────────────
+// ── Code (board 3, design/code-sheet.html) ───────────────────────────────────
 
+/**
+ * The code, in a sheet over the dates it is about. Closing it changes nothing; while it is deleting it can't be closed, so
+ * nobody is left unsure. A wrong code, or a payment going through, is said here and tried again here.
+ */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.CodeStep(
-    state: DeletionUiState,
-    preview: ClosurePreview,
-    vm: DeletionViewModel,
-    onExit: () -> Unit,
-) {
-    Scrolling(Modifier.weight(1f)) {
-        StepTitle("Enter the code to delete")
+private fun CodeSheet(state: DeletionUiState, preview: ClosurePreview, vm: DeletionViewModel) {
+    EffySheet(
+        title = "Enter the code to delete",
+        onDismiss = { vm.closeCode() },
+        busy = state.busy,
+        footer = {
+            EffyPrimaryButton(
+                label = if (state.deleting) "Deleting…" else "Delete my account",
+                onClick = { vm.delete() },
+                enabled = state.deleting || (!state.busy && isCompleteOtp(state.code)),
+                loading = state.deleting,
+                destructive = true,
+            )
+            EffyGhostButton("Keep my account", onClick = { vm.closeCode() }, enabled = !state.busy, modifier = Modifier.fillMaxWidth())
+        },
+    ) {
+        // Never broken between the day and the month.
+        val until = deletionDate(preview.eraseOn, preview.closesOn).replace(' ', '\u00A0')
         Text(
-            "We emailed a 6-digit code to ${state.maskedDestination.orEmpty()}.",
-            style = MaterialTheme.typography.bodyLarge,
+            "We emailed a 6-digit code to ${state.maskedDestination.orEmpty()}. You can restore your account until $until.",
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // The shared code field: digits only, autofill, six cells. No auto-submit: a mistyped last digit would spend one
@@ -270,40 +275,22 @@ private fun androidx.compose.foundation.layout.ColumnScope.CodeStep(
             enabled = !state.busy,
             isError = state.error != null || state.code.length > OTP_LENGTH,
             variant = OtpVariant.Cells,
+            autoFocus = true,
         )
-        if (state.code.length > OTP_LENGTH) {
-            EffyInlineError("That's ${state.code.length} digits. An Effy code is always $OTP_LENGTH.")
+        when {
+            state.code.length > OTP_LENGTH -> EffyInlineError("That's ${state.code.length} digits. An Effy code is always $OTP_LENGTH.")
+            state.error != null -> EffyInlineError(state.error)
+            state.info != null -> Text(state.info, style = MaterialTheme.typography.bodyMedium)
         }
-        state.error?.let { EffyInlineError(it) }
-        state.info?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         when (state.resend) {
             ResendVerdict.Ceiling -> Quiet("We can't send another code right now. Please try again later.")
             ResendVerdict.Cooldown -> Quiet("Didn't get it? Resend in ${state.resendRemaining}s")
-            ResendVerdict.Allowed, ResendVerdict.Busy ->
-                EffyInlineLink("Didn't get it?", "Resend code", onClick = { vm.resendCode() }, enabled = !state.busy)
+            // Busy keeps the line, inert, so the sheet doesn't change height while it deletes.
+            ResendVerdict.Allowed, ResendVerdict.Busy -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Quiet("Didn't get it?")
+                EffyTextLink("Resend code", onClick = { vm.resendCode() }, enabled = !state.busy)
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            Icon(
-                painterResource(Res.drawable.lucide_clock),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp).size(18.dp),
-            )
-            Text(
-                "You can restore your account until ${deletionDate(preview.eraseOn, preview.closesOn)}.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-    EffyPinnedBar {
-        EffyPrimaryButton(
-            label = "Delete my account",
-            onClick = { vm.delete() },
-            enabled = !state.busy && isCompleteOtp(state.code),
-            loading = state.deleting,
-            destructive = true,
-        )
-        EffyGhostButton("Keep my account", onClick = onExit, enabled = !state.busy, modifier = Modifier.fillMaxWidth())
     }
 }
 

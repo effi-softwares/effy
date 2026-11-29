@@ -17,7 +17,12 @@ expect fun OtpInput(
     isError: Boolean = false,
     /** [OtpVariant.Plain] by default; the customer app uses [OtpVariant.Cells]. */
     variant: OtpVariant = OtpVariant.Plain,
+    /** Take the keyboard once, when first shown - for a sheet whose only job is the code. */
+    autoFocus: Boolean = false,
 )
+
+/** Long enough for a sheet to have risen: focusing while it animates makes the keyboard and the sheet fight. */
+internal const val AUTO_FOCUS_DELAY_MILLIS: Long = 350
 
 /** The one code length. */
 const val OTP_LENGTH: Int = 6

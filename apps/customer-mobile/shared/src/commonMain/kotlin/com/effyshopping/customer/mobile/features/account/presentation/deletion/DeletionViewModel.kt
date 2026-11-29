@@ -17,11 +17,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class DeletionScreen { REVIEW, CODE }
-
 data class DeletionUiState(
     val preview: ClosurePreview? = null,
-    val screen: DeletionScreen = DeletionScreen.REVIEW,
+    /** The code sheet is up, over the review screen. */
+    val codeOpen: Boolean = false,
     val loading: Boolean = true,
     /** Sending a code, or deleting: one at a time. */
     val sending: Boolean = false,
@@ -38,7 +37,7 @@ data class DeletionUiState(
 }
 
 /**
- * Deleting an account (boards 1, 2, 3, 7): review, then the code. The last screen is the app's own root state, because the
+ * Deleting an account (boards 1, 2, 3, 7): review, then the code in a sheet over it. The last screen is the app's own root state, because the
  * account this ViewModel belongs to is gone by then.
  *
  * It knows nothing about where it is shown: an open account hosts it in the Account tab, a barred one at the root.
@@ -73,17 +72,18 @@ class DeletionViewModel(
         _state.value = _state.value.copy(code = value, error = null)
     }
 
-    fun backToReview() {
+    /** Nothing has changed: the emailed code still works, and Continue shows the sheet again. */
+    fun closeCode() {
         if (_state.value.busy) return
-        _state.value = _state.value.copy(screen = DeletionScreen.REVIEW, code = "", error = null, info = null)
+        _state.value = _state.value.copy(codeOpen = false, code = "", error = null, info = null)
     }
 
-    /** Review → Code. A code still cooling down is not sent twice: the screen it belongs to is shown again. */
+    /** Continue. A code still cooling down is not sent twice: the sheet it belongs to is shown again. */
     fun sendFirstCode() {
         val s = _state.value
         if (s.busy) return
         if (s.maskedDestination != null && s.resendRemaining > 0) {
-            _state.value = s.copy(screen = DeletionScreen.CODE, error = null)
+            _state.value = s.copy(codeOpen = true, error = null)
             return
         }
         send(resend = false)
@@ -100,7 +100,7 @@ class DeletionViewModel(
                 val masked = requestCode()
                 analytics.capture(AnalyticsEvent.AccountDeletionCodeSent(resend))
                 _state.value = _state.value.copy(
-                    screen = DeletionScreen.CODE,
+                    codeOpen = true,
                     maskedDestination = masked,
                     code = "",
                     sends = _state.value.sends + 1,
@@ -118,7 +118,7 @@ class DeletionViewModel(
         }
     }
 
-    /** The irreversible step. A wrong code, or a payment going through, keeps the person on this screen. */
+    /** The irreversible step. A wrong code, or a payment going through, keeps the sheet open. */
     fun delete() {
         val s = _state.value
         if (s.busy) return
@@ -148,7 +148,7 @@ class DeletionViewModel(
         _state.value = _state.value.copy(loading = true, error = null)
         try {
             val preview = readPreview()
-            _state.value = _state.value.copy(preview = preview, screen = DeletionScreen.REVIEW, code = "")
+            _state.value = _state.value.copy(preview = preview, codeOpen = false, code = "")
             if (preview.activeRequest != null) onAlreadyClosing()
         } catch (e: AppException) {
             _state.value = _state.value.copy(error = message(e.error))
