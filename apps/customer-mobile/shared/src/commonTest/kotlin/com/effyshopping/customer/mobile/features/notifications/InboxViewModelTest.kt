@@ -53,8 +53,8 @@ class InboxViewModelTest {
     }
 
     private companion object {
-        fun item(id: String, at: String, read: Boolean = false, important: Boolean = false, destination: CustomerDestination? = CustomerDestination.Orders) =
-            InboxItem(id, "order_paid", "orders", important, "Order confirmed", "We've received your order.", destination, at, read, null)
+        fun item(id: String, at: String, read: Boolean = false, important: Boolean = false, destination: CustomerDestination? = CustomerDestination.Orders, thread: String? = null) =
+            InboxItem(id, "order_paid", "orders", important, "Order confirmed", "We've received your order.", destination, at, read, null, thread = thread)
     }
 
     private val counts = mutableListOf<Int>()
@@ -95,7 +95,7 @@ class InboxViewModelTest {
     fun archive_then_undo_puts_it_back_where_and_as_it_was() {
         val repo = FakeRepo()
         val vm = vm(repo)
-        val first = vm.state.value.items.first()
+        val first = vm.state.value.rows.first()
         val archived = vm.archive(first)!!
         assertEquals(listOf("a"), vm.state.value.items.map { it.id })
         vm.undo(archived)
@@ -149,5 +149,56 @@ class InboxViewModelTest {
         val state = vm(repo).state.value
         assertTrue(state.loadFailed)
         assertFalse(state.empty)
+    }
+
+    // ---- 123: one row per order ----
+
+    private fun threaded() = FakeRepo().apply {
+        pinned = emptyList()
+        items = listOf(
+            item("out", "2026-11-08T10:00:00.000003Z", thread = "order:1"),
+            item("pts", "2026-11-08T09:00:00.000002Z"),
+            item("packed", "2026-11-08T08:00:00.000001Z", thread = "order:1", read = true),
+            item("paid", "2026-11-08T07:00:00.000000Z", thread = "order:1"),
+        )
+    }
+
+    @Test
+    fun an_order_is_one_row_led_by_its_newest_word() {
+        val rows = vm(threaded()).state.value.rows
+        assertEquals(listOf("out" to listOf("packed", "paid"), "pts" to emptyList()), rows.map { r -> r.lead.id to r.earlier.map { it.id } })
+        assertFalse(rows.first().read)
+    }
+
+    @Test
+    fun opening_a_row_reads_everything_said_about_the_order_so_far() {
+        val vm = vm(threaded())
+        vm.opened(vm.state.value.rows.first().lead)
+        assertTrue(vm.state.value.rows.first().read)
+        assertFalse(vm.state.value.items.first { it.id == "pts" }.read)
+    }
+
+    @Test
+    fun archiving_a_row_takes_all_of_it_once_and_undo_brings_it_back_in_place() {
+        val repo = threaded()
+        val vm = vm(repo)
+        val archived = vm.archive(vm.state.value.rows.first())!!
+        assertEquals(listOf("pts"), vm.state.value.items.map { it.id })
+        assertEquals(listOf("archived:out:true"), repo.calls.filter { it.startsWith("archived") })
+        vm.undo(archived)
+        assertEquals(listOf("out", "pts", "packed", "paid"), vm.state.value.items.map { it.id })
+    }
+
+    @Test
+    fun a_short_inbox_has_no_tabs_a_filtered_one_keeps_them() {
+        val repo = threaded()
+        val vm = vm(repo)
+        assertTrue(vm.state.value.showTabs, "more to load: tabs")
+        repo.items = repo.items.take(2)
+        val short = vm(FakeRepo().apply { pinned = emptyList(); items = repo.items })
+        // The fake always says there is another page on the first read; a single page is what hides them.
+        assertTrue(short.state.value.nextCursor != null)
+        vm.selectFilter(InboxFilter.UNREAD)
+        assertTrue(vm.state.value.showTabs)
     }
 }

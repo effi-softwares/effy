@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
 import com.effyshopping.driver.mobile.features.inbox.domain.InboxActions
+import com.effyshopping.driver.mobile.features.inbox.domain.INBOX_SHORT_ROWS
 import com.effyshopping.driver.mobile.features.inbox.domain.InboxItem
+import com.effyshopping.driver.mobile.features.inbox.domain.InboxRow
+import com.effyshopping.driver.mobile.features.inbox.domain.InboxTab
+import com.effyshopping.driver.mobile.features.inbox.domain.foldInbox
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,13 +24,18 @@ data class InboxUiState(
     val items: List<InboxItem> = emptyList(),
     val nextCursor: String? = null,
     val loadingMore: Boolean = false,
-    val unreadOnly: Boolean = false,
+    val tab: InboxTab = InboxTab.ALL,
 ) {
     val anyUnread: Boolean get() = pinned.any { !it.read } || items.any { !it.read }
     val empty: Boolean get() = !loading && !loadFailed && pinned.isEmpty() && items.isEmpty()
+    /** One row per run (123). */
+    val rows: List<InboxRow> get() = foldInbox(items)
+    /** Tabs help only a long inbox: hidden for one short page, kept while one is chosen. */
+    val showTabs: Boolean get() = loading || tab != InboxTab.ALL || nextCursor != null || rows.size + pinned.size > INBOX_SHORT_ROWS
 }
 
-data class ArchivedItem(val item: InboxItem, val pinned: Boolean, val index: Int)
+/** An archive that can still be undone: the row, and every item it took with where each was. */
+data class ArchivedRow(val lead: InboxItem, val pinned: List<IndexedValue<InboxItem>>, val items: List<IndexedValue<InboxItem>>)
 
 class InboxViewModel(
     private val inbox: InboxActions,
@@ -52,7 +61,7 @@ class InboxViewModel(
 
     private suspend fun readFirstPage(): Boolean = try {
         val s = _state.value
-        val page = inbox.page(s.unreadOnly)
+        val page = inbox.page(s.tab)
         _state.value = s.copy(loading = false, loadFailed = false, pinned = page.pinned, items = page.items, nextCursor = page.nextCursor)
         onCount(page.unseenCount)
         if (!opened) {
@@ -87,7 +96,7 @@ class InboxViewModel(
         _state.value = s.copy(loadingMore = true)
         viewModelScope.launch {
             try {
-                val page = inbox.page(s.unreadOnly, cursor)
+                val page = inbox.page(s.tab, cursor)
                 val now = _state.value
                 val known = (now.pinned + now.items).map { it.id }.toSet()
                 _state.value = now.copy(loadingMore = false, items = now.items + page.items.filter { it.id !in known }, nextCursor = page.nextCursor)
@@ -99,32 +108,30 @@ class InboxViewModel(
         }
     }
 
-    fun showUnreadOnly(unread: Boolean) {
-        if (_state.value.unreadOnly == unread) return
-        _state.value = _state.value.copy(unreadOnly = unread, loading = true, pinned = emptyList(), items = emptyList(), nextCursor = null)
+    fun selectTab(tab: InboxTab) {
+        if (_state.value.tab == tab) return
+        _state.value = _state.value.copy(tab = tab, loading = true, loadFailed = false, pinned = emptyList(), items = emptyList(), nextCursor = null)
         viewModelScope.launch { if (!readFirstPage()) _state.value = _state.value.copy(loading = false, loadFailed = true) }
     }
 
+    /** A tap: it, and everything said earlier about its run, is read at once and recorded in the background. */
     fun opened(item: InboxItem) {
-        markLocallyRead(item.id)
+        markLocallyRead(item)
         track(AnalyticsEvent.InboxItemOpened(item.type, item.category, fallback = item.destination == null))
         viewModelScope.launch { inbox.markRead(item.id) }
     }
 
-    fun archive(item: InboxItem): ArchivedItem? {
+    /** Swiped away: the whole row. Returns what [undo] needs. */
+    fun archive(row: InboxRow): ArchivedRow? {
         val s = _state.value
-        val pinnedAt = s.pinned.indexOfFirst { it.id == item.id }
-        val listAt = s.items.indexOfFirst { it.id == item.id }
-        val archived = when {
-            pinnedAt >= 0 -> ArchivedItem(item, true, pinnedAt)
-            listAt >= 0 -> ArchivedItem(item, false, listAt)
-            else -> return null
-        }
-        _state.value = s.copy(pinned = s.pinned.filterNot { it.id == item.id }, items = s.items.filterNot { it.id == item.id })
-        track(AnalyticsEvent.InboxItemArchived(item.type, item.category))
+        val ids = row.all.map { it.id }.toSet()
+        val archived = ArchivedRow(row.lead, s.pinned.withIndex().filter { it.value.id in ids }, s.items.withIndex().filter { it.value.id in ids })
+        if (archived.pinned.isEmpty() && archived.items.isEmpty()) return null
+        _state.value = s.copy(pinned = s.pinned.filterNot { it.id in ids }, items = s.items.filterNot { it.id in ids })
+        track(AnalyticsEvent.InboxItemArchived(row.lead.type, row.lead.category))
         viewModelScope.launch {
             try {
-                inbox.archive(item.id)
+                inbox.archive(row.lead.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
@@ -134,17 +141,19 @@ class InboxViewModel(
         return archived
     }
 
-    fun undo(archived: ArchivedItem) {
+    fun undo(archived: ArchivedRow) {
         putBack(archived)
-        track(AnalyticsEvent.InboxArchiveUndone(archived.item.type, archived.item.category))
-        viewModelScope.launch { runCatching { inbox.restore(archived.item.id) } }
+        track(AnalyticsEvent.InboxArchiveUndone(archived.lead.type, archived.lead.category))
+        viewModelScope.launch { runCatching { inbox.restore(archived.lead.id) } }
     }
 
-    private fun putBack(a: ArchivedItem) {
+    private fun putBack(a: ArchivedRow) {
         val s = _state.value
-        if ((s.pinned + s.items).any { it.id == a.item.id }) return
-        _state.value = if (a.pinned) s.copy(pinned = s.pinned.toMutableList().apply { add(a.index.coerceIn(0, size), a.item) })
-        else s.copy(items = s.items.toMutableList().apply { add(a.index.coerceIn(0, size), a.item) })
+        val shown = (s.pinned + s.items).map { it.id }.toSet()
+        fun List<InboxItem>.with(back: List<IndexedValue<InboxItem>>) = toMutableList().apply {
+            for ((index, item) in back) if (item.id !in shown) add(index.coerceIn(0, size), item)
+        }
+        _state.value = s.copy(pinned = s.pinned.with(a.pinned), items = s.items.with(a.items))
     }
 
     fun markAllRead() {
@@ -163,11 +172,10 @@ class InboxViewModel(
         }
     }
 
-    private fun markLocallyRead(id: String) {
+    private fun markLocallyRead(opened: InboxItem) {
         val s = _state.value
-        _state.value = s.copy(
-            pinned = s.pinned.map { if (it.id == id) it.copy(read = true) else it },
-            items = s.items.map { if (it.id == id) it.copy(read = true) else it },
-        )
+        fun InboxItem.readIfSame() =
+            if (id == opened.id || (opened.thread != null && thread == opened.thread && createdAt <= opened.createdAt)) copy(read = true) else this
+        _state.value = s.copy(pinned = s.pinned.map { it.readIfSame() }, items = s.items.map { it.readIfSame() })
     }
 }

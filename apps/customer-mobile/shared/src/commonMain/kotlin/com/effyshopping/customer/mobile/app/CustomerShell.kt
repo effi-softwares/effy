@@ -736,7 +736,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                     )
                 }
                 entry<CustomerNavKey.NotificationSettings> {
-                    NotificationSettingsScreen(container, shellSnackbar)
+                    NotificationSettingsScreen(container, shellSnackbar, email = (session as? SessionState.Authenticated)?.customer?.email)
                 }
                 // Three routes, one help page (Help board). The old keys stay so a restored back
                 // stack still resolves.

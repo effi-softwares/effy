@@ -1191,8 +1191,23 @@ data class InboxItemDTO (
     val imageURL: String? = null,
 
     val importance: Importance,
+
+    /**
+     * The order it is about, as the customer knows it ("EFY-7K2M9P"); null when it is not about
+     * an order.
+     */
+    val orderNumber: String? = null,
+
     val pinnedUntil: String? = null,
     val readAt: String? = null,
+
+    /**
+     * What it belongs to (123): the one order or the one run it is about, so everything about
+     * it is one row (`foldInbox`). Worked out when the inbox is read; null for an item that
+     * stands alone.
+     */
+    val thread: String? = null,
+
     val title: String,
     val type: String
 )

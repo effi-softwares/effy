@@ -7,6 +7,7 @@ import { migrationSql } from "../testing/migrations";
 import type { NotificationType } from "./catalogue";
 import { endsLabel, listInbox, markSeen, readAll, setArchived, unseenCount } from "./inbox";
 import { notify } from "./notify";
+import { markRead } from "./read";
 
 /** 110 - a person's inbox, against real PostgreSQL: order, paging, filters, pins, seen, read-all, archive, ownership. */
 const RUN = process.env.CONTAINER_TESTS === "1";
@@ -103,7 +104,7 @@ d("the inbox (110)", () => {
     await pool.query(`UPDATE public.notification SET read_at = now(), seen_at = now() WHERE id = $1`, [read]);
 
     expect(ids(await listInbox("c-2", "customer", { filter: "unread" }, pool))).toEqual([points, unread]);
-    expect(ids(await listInbox("c-2", "customer", { category: "points" }, pool))).toEqual([points]);
+    expect(ids(await listInbox("c-2", "customer", { categories: ["points"] }, pool))).toEqual([points]);
     expect((await listInbox("c-2", "customer", {}, pool)).categories).toEqual(["orders", "points"]);
   });
 
@@ -187,6 +188,71 @@ d("the inbox (110)", () => {
     await note("d-8", "run_opens_soon", 1, { expiresInMin: 60 });
     expect((await listInbox("c-8", "customer", {}, pool)).items[0]!.endsLabel).toMatch(/^Ends /);
     expect((await listInbox("d-8", "driver", {}, pool)).items[0]!.endsLabel).toBeNull();
+  });
+
+  /** Several notifications about one order (or one run), newest last. */
+  async function about(sub: string, types: NotificationType[], entityId: string): Promise<string[]> {
+    const out: string[] = [];
+    for (const [i, type] of types.entries()) {
+      const scope = `t-${++seq}`;
+      await transact((tx) => notify(tx, { type, recipients: [{ sub }], subject: { entityId, orderId: entityId }, dedupeScope: scope, channels: [] }));
+      const id = (await pool.query<{ id: string }>(`SELECT id::text AS id FROM public.notification WHERE dedupe_key LIKE $1`, [`%:${scope}`])).rows[0]!.id;
+      await pool.query(`UPDATE public.notification SET created_at = now() - make_interval(mins => $2) WHERE id = $1`, [id, (types.length - i) * 10]);
+      out.push(id);
+    }
+    return out;
+  }
+
+  it("says which order an item is about and its number; a run by itself; nothing for the rest (123)", async () => {
+    const customer = (await pool.query<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('c-t1', 't1@example.com') RETURNING id`)).rows[0]!.id;
+    const order = (await pool.query<{ id: string }>(
+      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_type_reason)
+       VALUES ($1, 'EFY-THREAD', 10, 12, '{}'::jsonb, 'paid', 'effy', 'in_coverage') RETURNING id`, [customer],
+    )).rows[0]!.id;
+    await about("c-t1", ["order_paid", "order_ready"], order);
+    await note("c-t1", "points_credited");
+    await note("c-t1", "order_paid", 200); // an order that is not there any more
+    const page = await listInbox("c-t1", "customer", {}, pool);
+    expect(page.items.map((i) => [i.type, i.thread === `order:${order}`, i.orderNumber])).toEqual([
+      ["points_credited", false, null],
+      ["order_ready", true, "EFY-THREAD"],
+      ["order_paid", true, "EFY-THREAD"],
+      ["order_paid", false, null],
+    ]);
+    expect(page.items[0]!.thread).toBeNull();
+
+    await about("dr-t1", ["run_assigned", "run_withdrawn", "driver_runs_today", "vehicle_cleared"], "r-1");
+    const driver = await listInbox("dr-t1", "driver", {}, pool);
+    expect(Object.fromEntries([...driver.pinned, ...driver.items].map((i) => [i.type, i.thread]))).toEqual({
+      run_assigned: "run:r-1", run_withdrawn: "run:r-1", driver_runs_today: null, vehicle_cleared: null,
+    });
+    // "From Effy" is two categories.
+    expect(ids(await listInbox("dr-t1", "driver", { categories: ["announcements", "important"] }, pool))).toEqual([]);
+    expect(ids(await listInbox("dr-t1", "driver", { categories: ["work", "important"] }, pool))).toHaveLength(4);
+  });
+
+  it("opening the newest reads the whole order, not what arrived since, and not another person's (123 R3)", async () => {
+    const [a, b, c] = await about("c-t2", ["order_paid", "order_ready", "order_out_for_delivery"], "o-x");
+    const [other] = await about("c-t3", ["order_paid"], "o-x");
+    const [apart] = await about("c-t2", ["order_paid"], "o-y");
+    expect((await markRead("c-t2", "customer", b!, pool))!.notificationId).toBe(b);
+    const read = async (id: string) => (await pool.query(`SELECT read_at IS NOT NULL AS r, seen_at IS NOT NULL AS s FROM public.notification WHERE id = $1`, [id])).rows[0];
+    expect([await read(a!), await read(b!), await read(c!)]).toEqual([{ r: true, s: true }, { r: true, s: true }, { r: false, s: false }]);
+    expect([await read(other!), await read(apart!)]).toEqual([{ r: false, s: false }, { r: false, s: false }]);
+  });
+
+  it("archiving a row takes the order's items so far; undo brings back exactly those (123 R3)", async () => {
+    const [a, b, c] = await about("c-t4", ["order_paid", "order_ready", "order_delivered"], "o-z");
+    await setArchived("c-t4", "customer", a!, true, pool); // put away on its own, earlier
+    expect(await setArchived("c-t4", "customer", b!, true, pool)).toBe(true);
+    expect(ids(await listInbox("c-t4", "customer", {}, pool))).toEqual([c]); // arrived later: stays
+    expect(await setArchived("c-t4", "customer", b!, false, pool)).toBe(true);
+    expect(ids(await listInbox("c-t4", "customer", {}, pool))).toEqual([c, b]); // not `a`: that was another archive
+    // Twice is the same as once, and undo of something not archived changes nothing.
+    expect(await setArchived("c-t4", "customer", c!, true, pool)).toBe(true);
+    expect(await setArchived("c-t4", "customer", c!, true, pool)).toBe(true);
+    expect(await setArchived("c-t4", "customer", c!, false, pool)).toBe(true);
+    expect(ids(await listInbox("c-t4", "customer", {}, pool))).toEqual([c, b]);
   });
 });
 

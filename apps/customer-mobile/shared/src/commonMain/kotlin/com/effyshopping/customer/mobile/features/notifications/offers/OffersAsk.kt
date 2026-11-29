@@ -121,6 +121,8 @@ class MarketingStop(
 
     companion object {
         fun isMarketing(category: String) = category == "offers" || category == "news"
+        /** What is said once it is stopped (123 FR-008: the word itself, never a gap). */
+        fun stopped(category: String) = if (category == "news") "You won't get news from Effy any more" else "You won't get offers from Effy any more"
         fun label(category: String) = if (category == "news") MarketingConsent.stopNews else MarketingConsent.stopOffers
     }
 }

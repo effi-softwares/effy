@@ -22,6 +22,7 @@ import {
 
 import { pooled, type Queryable } from "../lib/db";
 import { isNotificationId } from "./read";
+import { threadSql } from "./thread";
 
 export const INBOX_PAGE_SIZE = 30;
 export const INBOX_MAX_PAGE_SIZE = 50;
@@ -44,8 +45,13 @@ export const RECIPIENT_NAME_SQL = `CASE WHEN body LIKE '%{first name%' THEN CASE
     WHEN 'shop' THEN (SELECT ss.name FROM public.shop_staff ss WHERE ss.cognito_sub = recipient_sub LIMIT 1)
   END END`;
 
+/** The order's number, for an item about an order (123 R4). Matched as text: a stored id that is not one matches nothing. */
+const ORDER_NUMBER_SQL = `CASE WHEN audience = 'customer' AND category = 'orders' THEN
+    (SELECT o.order_number FROM public."order" o
+      WHERE o.id = CASE WHEN destination ->> 'orderId' ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN (destination ->> 'orderId')::uuid END) END`;
+
 const COLUMNS = `id::text AS id, type, category, importance, title, body, destination, expires_at, image_url, audience,
-  ${RECIPIENT_NAME_SQL} AS recipient_name,
+  ${RECIPIENT_NAME_SQL} AS recipient_name, ${threadSql("notification")} AS thread, ${ORDER_NUMBER_SQL} AS order_number,
   ${STAMP("created_at")} AS created_at, ${STAMP("read_at")} AS read_at, ${STAMP("pinned_until")} AS pinned_until`;
 
 interface Row {
@@ -60,6 +66,8 @@ interface Row {
   image_url: string | null;
   audience: NotificationAudience;
   recipient_name: string | null;
+  thread: string | null;
+  order_number: string | null;
   created_at: string;
   read_at: string | null;
   pinned_until: string | null;
@@ -67,7 +75,8 @@ interface Row {
 
 export interface InboxQuery {
   filter?: InboxFilter;
-  category?: InboxCategory;
+  /** Any of these (a driver's "From Effy" is two). */
+  categories?: readonly InboxCategory[];
   cursor?: string;
   limit?: number;
 }
@@ -132,6 +141,8 @@ function toItem(r: Row, now: Date): InboxItemDTO {
     pinnedUntil: r.pinned_until,
     endsLabel: endsLabel(r.category, r.expires_at ? new Date(r.expires_at) : null, now),
     imageUrl: r.image_url,
+    thread: r.thread,
+    orderNumber: r.order_number,
   };
 }
 
@@ -159,9 +170,9 @@ export async function listInbox(
   const params: unknown[] = [sub, audience];
   const where = [LISTED];
   if (query.filter === "unread") where.push("read_at IS NULL");
-  if (query.category) {
-    params.push(query.category);
-    where.push(`category = $${params.length}`);
+  if (query.categories && query.categories.length > 0) {
+    params.push([...query.categories]);
+    where.push(`category = ANY ($${params.length}::text[])`);
   }
   const filtered = where.join(" AND ");
 
@@ -241,7 +252,11 @@ export async function readAll(
   return { updated: res.rowCount ?? 0, unseenCount: await unseenCount(sub, audience, db) };
 }
 
-/** Archive (the first time is kept) or undo. Read and seen are untouched. `false` when it is not this person's. */
+/**
+ * Archive, or undo. Acts on the item's whole thread up to it (123 R3): the row a person swipes is everything said about
+ * that order or run so far, and something that arrives meanwhile stays. One statement gives them one `archived_at`, so
+ * undo brings back exactly what that archive took. Read and seen are untouched. `false` when it is not this person's.
+ */
 export async function setArchived(
   sub: string,
   audience: NotificationAudience,
@@ -250,11 +265,20 @@ export async function setArchived(
   db: Queryable = pooled,
 ): Promise<boolean> {
   if (!sub || !isNotificationId(notificationId)) return false;
-  const res = await db.query(
-    `UPDATE public.notification
-        SET archived_at = CASE WHEN $4::boolean THEN COALESCE(archived_at, now()) ELSE NULL END
-      WHERE id = $3 AND recipient_sub = $1 AND audience = $2`,
+  const res = await db.query<{ found: number }>(
+    `WITH target AS (
+       SELECT t.id, t.created_at, t.archived_at, ${threadSql("t")} AS thread
+         FROM public.notification t WHERE t.id = $3 AND t.recipient_sub = $1 AND t.audience = $2
+     ), changed AS (
+       UPDATE public.notification n
+          SET archived_at = CASE WHEN $4::boolean THEN now() ELSE NULL END
+         FROM target t
+        WHERE n.recipient_sub = $1 AND n.audience = $2
+          AND (n.id = t.id OR (t.thread IS NOT NULL AND ${threadSql("n")} = t.thread AND (n.created_at, n.id) <= (t.created_at, t.id)))
+          AND CASE WHEN $4::boolean THEN n.archived_at IS NULL ELSE n.archived_at = t.archived_at END
+     )
+     SELECT count(*)::int AS found FROM target`,
     [sub, audience, notificationId, archived],
   );
-  return (res.rowCount ?? 0) > 0;
+  return (res.rows[0]?.found ?? 0) > 0;
 }

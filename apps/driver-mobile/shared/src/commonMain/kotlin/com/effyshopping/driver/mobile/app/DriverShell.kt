@@ -43,6 +43,9 @@ import com.effyshopping.driver.mobile.core.nav.HistoryDetailRoute
 import com.effyshopping.driver.mobile.core.nav.HistoryRoot
 import com.effyshopping.driver.mobile.core.nav.HubCheckinRoute
 import com.effyshopping.driver.mobile.core.nav.InboxRoute
+import com.effyshopping.driver.mobile.core.nav.NotificationSettingsRoute
+import com.effyshopping.driver.mobile.features.inbox.domain.TestResult
+import com.effyshopping.driver.mobile.features.inbox.presentation.NotificationSettingsScreen
 import com.effyshopping.mobile.kit.live.LiveKind
 import com.effyshopping.driver.mobile.core.platform.rememberSetAppBadge
 import com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell
@@ -256,19 +259,41 @@ fun DriverShell(
                         state = st,
                         onBack = { tabs.pop() },
                         onRetry = vm::load,
-                        onUnreadOnly = vm::showUnreadOnly,
+                        onTab = vm::selectTab,
                         onLoadMore = vm::loadMore,
                         onTap = { item ->
                             vm.opened(item)
                             item.destination?.let { d -> scope.launch { navigateTo(d) } }
                         },
                         onRead = vm::opened,
-                        onArchive = { item ->
-                            vm.archive(item)?.let { archived ->
+                        onArchive = { row ->
+                            vm.archive(row)?.let { archived ->
                                 snack = DriverSnack("Notification archived", actionLabel = "Undo", onAction = { vm.undo(archived) })
                             }
                         },
                         onMarkAllRead = vm::markAllRead,
+                        onSettings = { tabs.push(NotificationSettingsRoute) },
+                    )
+                }
+
+                NotificationSettingsRoute -> {
+                    var sending by remember { mutableStateOf(false) }
+                    var result by remember { mutableStateOf<TestResult?>(null) }
+                    NotificationSettingsScreen(
+                        onBack = { tabs.pop() },
+                        backLabel = if (tabs.currentTab == DriverTab.ACCOUNT) "Account" else "Back",
+                        sending = sending,
+                        result = result,
+                        onSendTest = {
+                            sending = true
+                            scope.launch {
+                                result = container.inbox.sendTest()
+                                sending = false
+                                container.analyticsDriver.capture(
+                                    com.effyshopping.driver.mobile.core.observability.AnalyticsEvent.TestNotificationSent(result!!.name.lowercase()),
+                                )
+                            }
+                        },
                     )
                 }
 
@@ -467,6 +492,7 @@ fun DriverShell(
                         analyticsOn = analyticsOn,
                         onToggleAnalytics = { container.setAnalyticsConsent(!analyticsOn) },
                         onOpenDuty = { tabs.selectTab(DriverTab.TODAY) },
+                        onOpenNotifications = { tabs.push(NotificationSettingsRoute) },
                         onSignOut = {
                             if (!signingOut) {
                                 signingOut = true

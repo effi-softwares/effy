@@ -106,6 +106,8 @@ class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
         read = dto.readAt != null,
         endsLabel = dto.endsLabel,
         imageUrl = dto.imageURL,
+        thread = dto.thread,
+        orderNumber = dto.orderNumber,
     )
 
     private suspend inline fun <T> request(block: () -> T): T =

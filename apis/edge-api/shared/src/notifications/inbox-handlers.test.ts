@@ -46,13 +46,14 @@ describe("inbox routes (110)", () => {
     const cursor = encodeCursor("2026-11-08T09:12:44.123456Z", ID);
     const res = await makeInboxHandlers("shop", d).list(event({ query: { filter: "unread", category: "stock", cursor, limit: "20" } }), ctx);
     expect(res.statusCode).toBe(200);
-    expect(d.list).toHaveBeenCalledWith("sub-1", "shop", { filter: "unread", category: "stock", cursor, limit: 20 });
+    expect(d.list).toHaveBeenCalledWith("sub-1", "shop", { filter: "unread", categories: ["stock"], cursor, limit: 20 });
   });
 
   it.each([
     ["customer", { category: "stock" }],
     ["shop", { category: "points" }],
-    ["driver", { category: "work" }],
+    ["driver", { category: "orders" }],
+    ["driver", { category: "important,orders" }],
     ["customer", { filter: "read" }],
     ["customer", { limit: "0" }],
     ["customer", { limit: "51" }],

@@ -34,17 +34,17 @@ export interface InboxCategoryInfo {
 export const INBOX_CATEGORIES: { readonly [C in InboxCategory]: InboxCategoryInfo } = {
   orders: { label: "Orders", icon: "package", filterableBy: ["customer", "shop"] },
   points: { label: "Points", icon: "coins", filterableBy: ["customer"] },
-  work: { label: "Work", icon: "truck", filterableBy: [] },
+  work: { label: "Work", icon: "truck", filterableBy: ["driver"] },
   stock: { label: "Stock", icon: "boxes", filterableBy: ["shop"] },
   products: { label: "Products", icon: "shopping-basket", filterableBy: ["shop"] },
   offers: { label: "Offers", icon: "tag", filterableBy: ["customer"] },
   news: { label: "News", icon: "newspaper", filterableBy: ["customer"] },
-  important: { label: "Important", icon: "circle-alert", filterableBy: ["customer", "shop"] },
+  important: { label: "Important", icon: "circle-alert", filterableBy: ["customer", "driver", "shop"] },
   support: { label: "Support", icon: "message-circle", filterableBy: ["customer"] },
-  announcements: { label: "Announcements", icon: "megaphone", filterableBy: ["shop"] },
+  announcements: { label: "Announcements", icon: "megaphone", filterableBy: ["driver", "shop"] },
 };
 
-/** The categories an audience may filter by, in display order. The driver inbox has none. */
+/** The categories an audience may filter by, in display order. A filter may name several (`important,announcements`). */
 export function inboxCategoriesFor(audience: NotificationAudience): InboxCategory[] {
   return (Object.keys(INBOX_CATEGORIES) as InboxCategory[]).filter((c) =>
     INBOX_CATEGORIES[c].filterableBy.includes(audience),
@@ -73,6 +73,13 @@ export interface InboxItemDTO {
   endsLabel: string | null;
   /** A message's picture (112), at Effy's public picture address; null for everything else. */
   imageUrl: string | null;
+  /**
+   * What it belongs to (123): the one order or the one run it is about, so everything about it is one row
+   * (`foldInbox`). Worked out when the inbox is read; null for an item that stands alone.
+   */
+  thread: string | null;
+  /** The order it is about, as the customer knows it ("EFY-7K2M9P"); null when it is not about an order. */
+  orderNumber: string | null;
 }
 
 /** `GET /{audience}/v1/notifications`. */
@@ -114,9 +121,42 @@ export interface InboxArchiveDTO {
   archived: boolean;
 }
 
-// ---- Today / Yesterday / Earlier on Effy's clock (110 R21), for the two web inboxes ----
+// ---- One row per order or run (123 R2) ----
 
-export type InboxDayHeading = "Today" | "Yesterday" | "Earlier";
+/** A row of the inbox: the newest item of its thread, and the earlier ones under it (newest first). */
+export interface InboxThread<T> {
+  lead: T;
+  earlier: T[];
+}
+
+/**
+ * Loaded items (newest first) as rows: the first of a thread leads and the rest fold under it, on whichever page they
+ * arrived. An item with no thread is its own row. Twins: `InboxThreads.kt` in the customer and driver apps.
+ */
+export function foldInbox<T extends { thread: string | null }>(items: readonly T[]): InboxThread<T>[] {
+  const rows: InboxThread<T>[] = [];
+  const byThread = new Map<string, InboxThread<T>>();
+  for (const item of items) {
+    const row = item.thread === null ? undefined : byThread.get(item.thread);
+    if (row) {
+      row.earlier.push(item);
+      continue;
+    }
+    const fresh: InboxThread<T> = { lead: item, earlier: [] };
+    rows.push(fresh);
+    if (item.thread !== null) byThread.set(item.thread, fresh);
+  }
+  return rows;
+}
+
+/** A short inbox - one page and few rows - needs no filters (123 FR-002). */
+export const INBOX_SHORT_ROWS = 5;
+
+// ---- Today / Yesterday / Last 7 days / Earlier on Effy's clock (110 R21, 123 R6), for the two web inboxes ----
+
+export type InboxDayHeading = "Today" | "Yesterday" | "Last 7 days" | "Earlier";
+
+export const INBOX_DAY_HEADINGS: readonly InboxDayHeading[] = ["Today", "Yesterday", "Last 7 days", "Earlier"];
 
 export interface InboxDayGroup<T> {
   heading: InboxDayHeading;
@@ -125,23 +165,30 @@ export interface InboxDayGroup<T> {
 
 const effyDay = (ms: number, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(ms));
 
-/** Items (newest first) under Today, Yesterday and Earlier, by the day on Effy's clock. Empty groups are left out. */
-export function groupInboxByDay<T extends { createdAt: string }>(items: readonly T[], now: Date = new Date(), tz: string = OPERATING_TZ): InboxDayGroup<T>[] {
-  const today = effyDay(now.getTime(), tz);
-  const yesterday = effyDay(now.getTime() - 86_400_000, tz);
-  const groups: Record<InboxDayHeading, T[]> = { Today: [], Yesterday: [], Earlier: [] };
-  for (const item of items) {
-    const day = effyDay(Date.parse(item.createdAt), tz);
-    groups[day === today ? "Today" : day === yesterday ? "Yesterday" : "Earlier"].push(item);
-  }
-  return (["Today", "Yesterday", "Earlier"] as const).filter((h) => groups[h].length > 0).map((heading) => ({ heading, items: groups[heading] }));
+/** Whole days between an instant and now, on Effy's calendar. */
+const daysAgo = (at: number, now: Date, tz: string) => Math.round((Date.parse(effyDay(now.getTime(), tz)) - Date.parse(effyDay(at, tz))) / 86_400_000);
+
+function headingFor(days: number): InboxDayHeading {
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return days <= 6 ? "Last 7 days" : "Earlier";
 }
 
-/** "9:12 am" today and yesterday, "Fri 6 Nov" before that - on Effy's clock. */
+/** Items (newest first) under their day headings, by the day on Effy's clock. Empty groups are left out. */
+export function groupInboxByDay<T extends { createdAt: string }>(items: readonly T[], now: Date = new Date(), tz: string = OPERATING_TZ): InboxDayGroup<T>[] {
+  const groups = new Map<InboxDayHeading, T[]>();
+  for (const item of items) {
+    const heading = headingFor(daysAgo(Date.parse(item.createdAt), now, tz));
+    groups.set(heading, [...(groups.get(heading) ?? []), item]);
+  }
+  return INBOX_DAY_HEADINGS.flatMap((heading) => (groups.has(heading) ? [{ heading, items: groups.get(heading)! }] : []));
+}
+
+/** "9:12 am" today and yesterday, "Fri" in the last seven days, "6 Nov" before that - on Effy's clock. */
 export function inboxTimeLabel(createdAt: string, now: Date = new Date(), tz: string = OPERATING_TZ): string {
   const at = Date.parse(createdAt);
   if (Number.isNaN(at)) return "";
-  const days = Math.round((Date.parse(effyDay(now.getTime(), tz)) - Date.parse(effyDay(at, tz))) / 86_400_000);
+  const days = daysAgo(at, now, tz);
   if (days <= 1) {
     return new Intl.DateTimeFormat("en-AU", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true })
       .format(at)
@@ -150,7 +197,7 @@ export function inboxTimeLabel(createdAt: string, now: Date = new Date(), tz: st
   }
   const parts = new Intl.DateTimeFormat("en-AU", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).formatToParts(at);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${get("weekday")} ${get("day")} ${get("month")}`;
+  return days <= 6 ? get("weekday") : `${get("day")} ${get("month")}`;
 }
 
 /**

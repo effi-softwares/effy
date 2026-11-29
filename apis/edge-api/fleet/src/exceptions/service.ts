@@ -10,6 +10,7 @@ import type {
 
 import { heldPackages, overdueRuns, vehicleChecksToday } from "../sequence/service";
 import { recordAudit } from "../shared/audit";
+import { enqueueReportClosed } from "../shared/driver-push";
 import { EXCEPTION_LIST, type ExceptionListRequest } from "./list";
 import { EXCEPTION_BY_ID, EXCEPTION_FILTERS, LIST_EXCEPTIONS, RESOLVE_EXCEPTION } from "./sql";
 
@@ -136,6 +137,7 @@ export async function resolveException(
       },
       tx,
     );
+    await enqueueReportClosed(tx, exceptionId, updated.rows[0].driver_id);
 
     return { exceptionId, resolvedAt: iso(updated.rows[0].resolved_at) };
   });

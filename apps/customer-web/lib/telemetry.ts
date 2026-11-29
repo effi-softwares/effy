@@ -130,7 +130,7 @@ export type StorefrontEvent =
   | { name: "inbox_archive_undone"; props: { type: string; category: string } }
   | { name: "inbox_marked_all_read"; props?: Record<string, never> }
   // 111 - notification choices and the offers ask. Categories and answers only.
-  | { name: "notification_setting_changed"; props: { category: string; channel: "push" | "email" | "consent"; enabled: "true" | "false"; surface: "web" } }
+  | { name: "notification_answer_chosen"; props: { category: string; answer: "both" | "push" | "email" | "off"; surface: "web" } }
   | { name: "offers_ask_shown"; props: { surface: "web" } }
   | { name: "offers_ask_answered"; props: { answer: "yes" | "no"; surface: "web" } }
   | { name: "offers_stopped_from_inbox"; props: { category: string; surface: "web" } }
@@ -277,7 +277,6 @@ export type StorefrontEvent =
   // 114: the cart changed while paying (stock another shopper took); nothing was charged.
   | { name: "checkout_stock_changed"; props: Record<string, never> }
   // 115: marketing email turned on or off in settings, and the unsubscribe page. Category and booleans only.
-  | { name: "marketing_email_toggled"; props: { category: "offers" | "news"; on: "true" | "false" } }
   | { name: "email_unsubscribed"; props: Record<string, never> }
   | { name: "email_unsubscribe_undone"; props: Record<string, never> }
   // Payment. Never a card number (not even the last four), security code, payment-method id, provider

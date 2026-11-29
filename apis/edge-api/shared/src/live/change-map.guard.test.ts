@@ -87,6 +87,7 @@ const SILENT: Record<string, string> = {
   "driver/driver-devices-v1-id-delete": "push device registration — the other channel",
   "driver/driver-devices-v1-post": "push device registration — the other channel",
   "driver/driver-notifications-v1-id-read-post": "the caller's own notification read; announces kind inbox through makeNotificationReadHandler (110)",
+  "driver/driver-notifications-v1-test-post": "a test to the caller's own phones (123); notify() announces kind inbox after commit",
   "driver/driver-notifications-v1-seen-post": "the caller's own inbox (110); announces kind inbox through makeInboxHandlers, not in this file",
   "driver/driver-notifications-v1-read-all-post": "the caller's own inbox (110); announces kind inbox through makeInboxHandlers, not in this file",
   "driver/driver-notifications-v1-id-patch": "the caller's own inbox (110); announces kind inbox through makeInboxHandlers, not in this file",

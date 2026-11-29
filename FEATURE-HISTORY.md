@@ -4,6 +4,32 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**123-notifications-redesign** - Notifications Redesign and Complete Driver Notifications ([spec](specs/123-notifications-redesign/spec.md),
+[design](docs/reference-screens/Effy%20Notifications%20Redesign/Notifications.html)). ✅ **BUILT 2026-11-29; NOT MIGRATED, DEPLOYED OR
+WALKED.** Design chosen by the operator: settings behind a header icon, no boxed row; settings as ONE ANSWER PER KIND (two switches per
+row was refused).
+- **One row per order or run**: `thread` (customer `order:<id>`, driver `run:<entity_id>`; never important or a message) and
+  `orderNumber` are worked out at read (`notifications/thread.ts` `threadSql`), never stored. Reading or archiving an item acts on its
+  thread up to it, in one statement (one `archived_at`, so undo restores exactly that archive). Clients fold loaded items
+  (`foldInbox`, Kotlin twins `InboxThreads.kt` / driver `Inbox.kt`). Days: Today / Yesterday / Last 7 days / Earlier.
+- **Customer settings**: rows say Phone and email / Phone / Email / Off; a sheet (app) or dialog (web) picks one. For Offers and News
+  the answer IS the consent, through the existing PATCH (`answerChanges` in shared-types, twin `PreferenceAnswer`). ⚠ Consent wording
+  is now **`marketing-2026-12`** (new footnote) - DRAFT, needs the operator's approval; old yeses stand. "Notification settings" left
+  the website's account menu. Telemetry: `notification_answer_chosen` replaces `notification_setting_changed` and `marketing_email_toggled`.
+- **Driver**: 14 events, words that name the run (`RunFacts` subject, built in `fleet/shared/driver-push.ts`, the one place fleet tells a
+  driver). New types: `run_open`, `run_overdue` (093's overdue rule, `RUNS_GONE_OVERDUE`), `run_go_ahead`, `delivery_report_closed`,
+  `package_hold_settled`, `vehicle_cleared`, `vehicle_changed`, `duty_ended`, `returns_due` (`TO_RETURN_SQL`, 30 min after the last
+  drop), `driver_test`. Inactive drivers are told nothing. "Areas changed" left out (operator).
+- **Driver app**: tabs All / Unread / Work / From Effy (`category` may be a comma list), header icons, a settings page (from the inbox
+  and Account; Account lost its category list) with a test: `POST /driver/v1/notifications/test` (shared gateway 190/300; once a
+  minute, 409 `no_phone`, 429 `test_too_soon`, expires in 15 min).
+- **Fixed**: the app's "You won't get  from Effy any more" (missing word).
+- **Migration** `20261201090000_driver_notifications.sql` (CHECK only). Verified: shared, fleet, driver container suites on local
+  Postgres; all unit suites; customer-web, shop-web; both apps' host tests and iOS compile; mobile, driver and refresh guards.
+  Not mine and still failing: shared-types `package-status.guard` (099) and the customer app's `UnitPriceWordsTest`.
+- **Operator**: `make db-up ENV=dev` → deploy `fleet`, `driver`, `customer`, `shop` → customer-web → both apps. Walk:
+  [quickstart](specs/123-notifications-redesign/quickstart.md). Approve the new consent sentence.
+
 **122-account-deletion-store-ready** - Account Deletion, Ready for the Stores ([spec](specs/122-account-deletion-store-ready/spec.md),
 [designs](specs/122-account-deletion-store-ready/design/account-deletion.html)). ✅ **BUILT 2026-11-29; NOT APPLIED, MIGRATED,
 DEPLOYED OR WALKED.** Model A (operator): close at once, 30 days to restore, then erased for good. 034 and 113 did the deleting; this

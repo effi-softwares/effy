@@ -5,7 +5,7 @@
 //   GET   /{aud}/v1/notifications/unseen-count   the bell
 //   POST  /{aud}/v1/notifications/seen           { before }  opening the inbox
 //   POST  /{aud}/v1/notifications/read-all       { before }  mark all read
-//   PATCH /{aud}/v1/notifications/{id}           { archived } archive / undo
+//   PATCH /{aud}/v1/notifications/{id}           { archived } archive / undo - the item's thread (123)
 //
 // Every change tells the person's other screens (`inbox`) once it is done, and corrects their phones' badge (116).
 import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda";
@@ -85,9 +85,10 @@ export function makeInboxHandlers(audience: NotificationAudience, overrides: Par
     const filter = q.filter ?? "all";
     if (filter !== "all" && filter !== "unread") return badQuery(scope, "filter must be all or unread");
 
-    const category = q.category;
-    if (category !== undefined && !allowed.has(category)) {
-      return badQuery(scope, allowed.size === 0 ? "this inbox has no categories" : `category must be one of ${[...allowed].join(", ")}`);
+    // One category, or several separated by commas (123: a driver's "From Effy" is announcements and important).
+    const categories = q.category === undefined ? undefined : q.category.split(",");
+    if (categories?.some((c) => !allowed.has(c))) {
+      return badQuery(scope, `category must be from ${[...allowed].join(", ")}`);
     }
 
     let limit: number | undefined;
@@ -99,7 +100,7 @@ export function makeInboxHandlers(audience: NotificationAudience, overrides: Par
     }
     if (q.cursor !== undefined && !decodeCursor(q.cursor)) return badQuery(scope, "the cursor is not valid");
 
-    const page = await deps.list(sub, audience, { filter, category: category as InboxCategory | undefined, cursor: q.cursor, limit });
+    const page = await deps.list(sub, audience, { filter, categories: categories as InboxCategory[] | undefined, cursor: q.cursor, limit });
     return json(200, page, scope);
   });
 

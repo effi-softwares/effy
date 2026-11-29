@@ -44,6 +44,18 @@ export type NotificationType =
   // A driver's catch-up notice (110): their work was assigned while no phone of theirs could be told. Inbox only,
   // pinned until the end of that Effy day.
   | "driver_runs_today"
+  // 123: what else a driver is told. Push, work, one per real change.
+  | "run_open"
+  | "run_overdue"
+  | "run_go_ahead"
+  | "delivery_report_closed"
+  | "package_hold_settled"
+  | "vehicle_cleared"
+  | "vehicle_changed"
+  | "duty_ended"
+  | "returns_due"
+  // A test the driver sends themselves; it leaves the inbox after fifteen minutes.
+  | "driver_test"
   // A back-office message (112), one type per audience. Its words, category, picture and destination are the
   // message's own (notify's `message` input); the entries below give only the audience, tag and group.
   | "customer_message"
@@ -74,7 +86,26 @@ export interface NotificationSubject {
   orderId?: string;
   /** A number the words say (110): "You have 2 runs today". Never a money amount or anything personal. */
   count?: number;
+  /** The run a driver's notification names (123). */
+  run?: RunFacts;
+  /** Which of a few fixed sentences to say (123): how a run changed, how a hold ended, issued or returned. */
+  outcome?: DriverOutcome;
+  /** A vehicle as the driver knows it: "Toyota HiAce · ABC-123" (123). */
+  vehicle?: string;
 }
+
+/** A run in words a lock screen may show (123): what kind, when and how much. Never whose, where or what is in it. */
+export interface RunFacts {
+  kind: "collection" | "delivery";
+  /** "4 pm – 6 pm", "Thu 8 Oct 4 pm – 6 pm", "1 pm"; "" when the run has no time. */
+  when: string;
+  /** Shops or drops still to make. */
+  stops: number;
+  /** When it opens, in words; null when it always was. */
+  opens: string | null;
+}
+
+export type DriverOutcome = "added" | "removed" | "reordered" | "found" | "lost" | "issued" | "returned";
 
 export interface NotificationEntry {
   audience: NotificationAudience;
@@ -109,6 +140,28 @@ const catalog = (): ShopDestination => ({ kind: "catalog" });
 const customerOrder = { audience: "customer", category: "orders", importance: "normal", tag: "customer-order", group: "customer" } as const;
 const driverWork = { audience: "driver", category: "work", importance: "normal", tag: "driver-run", group: "driver" } as const;
 const shopAttention = { audience: "shop", importance: "normal", tag: "shop-attention", group: "attention" } as const;
+
+const account = (): DriverDestination => ({ kind: "account" });
+/** A vehicle, a duty session, a report: one thing each, so a later one never replaces it on the lock screen. */
+const driverNotice = { audience: "driver", category: "work", importance: "normal", tag: "driver-notice", group: "driver" } as const;
+
+// ---- a run in words (123 R9) ----
+const runKind = (r: RunFacts) => (r.kind === "collection" ? "Collection run" : "Delivery run");
+const runStops = (r: RunFacts) =>
+  r.kind === "collection" ? (r.stops === 1 ? "1 shop" : `${r.stops} shops`) : r.stops === 1 ? "1 drop" : `${r.stops} drops`;
+const join = (...parts: string[]) => parts.filter((p) => p !== "").join(" · ");
+/** "Delivery run · 4 pm – 6 pm · 7 drops"; the count is left out when nothing is left. */
+const runLine = (r: RunFacts, withStops = true) => join(runKind(r), r.when, withStops && r.stops > 0 ? runStops(r) : "");
+/** The entry's own words when the run is not known (it was removed between the change and the read). */
+const runWords =
+  (general: { title: string; body: string }, words: (r: RunFacts, s: NotificationSubject) => { title: string; body: string }) =>
+  (s: NotificationSubject) => (s.run ? words(s.run, s) : general);
+
+const CHANGED: Partial<Record<DriverOutcome, string>> = {
+  added: "Work was added to your run",
+  removed: "Work was taken off your run",
+  reordered: "Your stops were reordered",
+};
 
 const home = (): CustomerDestination => ({ kind: "home" });
 
@@ -150,11 +203,89 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   },
 
   // A driver's work: no stop, address or order in the banner.
-  run_assigned: { ...driverWork, title: "Run assigned", body: "A new run has been assigned to you.", destination: theRun },
-  run_changed: { ...driverWork, title: "Run updated", body: "A run you're working has changed. Tap to see it.", destination: theRun },
+  run_assigned: {
+    ...driverWork, title: "New run assigned", body: "A new run has been assigned to you.", destination: theRun,
+    words: runWords({ title: "New run assigned", body: "A new run has been assigned to you." }, (r) => ({ title: "New run assigned", body: runLine(r) })),
+  },
+  run_changed: {
+    ...driverWork, title: "Your run changed", body: "A run you're working has changed. Tap to see it.", destination: theRun,
+    words: runWords({ title: "Your run changed", body: "A run you're working has changed. Tap to see it." }, (r, s) => ({
+      title: (s.outcome && CHANGED[s.outcome]) ?? "Your run changed",
+      body: r.stops > 0 ? `${runLine(r)} now` : runLine(r),
+    })),
+  },
   // No longer theirs: Today says what is.
-  run_withdrawn: { ...driverWork, title: "Run removed", body: "A run has been taken off your work.", destination: today },
-  run_opens_soon: { ...driverWork, title: "Run opens soon", body: "Your next run opens in a few minutes.", destination: theRun },
+  run_withdrawn: {
+    ...driverWork, title: "A run was taken off you", body: "It is no longer yours to do.", destination: today,
+    words: runWords({ title: "A run was taken off you", body: "It is no longer yours to do." }, (r) => ({ title: "A run was taken off you", body: runLine(r, false) })),
+  },
+  run_opens_soon: {
+    ...driverWork, title: "Your run opens soon", body: "Your next run opens in a few minutes.", destination: theRun,
+    words: runWords({ title: "Your run opens soon", body: "Your next run opens in a few minutes." }, (r) => ({
+      title: r.opens ? `Your ${runKind(r).toLowerCase()} opens at ${r.opens}` : "Your run opens soon",
+      body: runLine(r),
+    })),
+  },
+  run_open: {
+    ...driverWork, title: "Your run is open", body: "You can start it now.", destination: theRun,
+    words: runWords({ title: "Your run is open", body: "You can start it now." }, (r) => ({ title: `Your ${runKind(r).toLowerCase()} is open`, body: runLine(r) })),
+  },
+  // Overdue by the platform's own rule (093): a delivery run not loaded, a collection not checked in.
+  run_overdue: {
+    ...driverWork, title: "Your run is running late", body: "Open it to see what's next.", destination: theRun,
+    words: runWords({ title: "Your run is running late", body: "Open it to see what's next." }, (r) => ({
+      title: r.kind === "collection" ? "Check in at the hub" : "Load your van",
+      body: join(runKind(r), r.when, "running late"),
+    })),
+  },
+  run_go_ahead: {
+    ...driverWork, title: "You can go ahead", body: "Dispatch says you can start this run now.", destination: theRun,
+    words: runWords({ title: "You can go ahead", body: "Dispatch says you can start this run now." }, (r) => ({
+      title: "You can go ahead", body: join("Dispatch says you can start this run now", runKind(r), r.when),
+    })),
+  },
+  // Failed parcels still in the van after the last drop. The entity is the run; Today is where they are returned.
+  returns_due: {
+    ...driverWork, title: "You still have packages to return", body: "Take them back to the hub.", destination: today,
+    words: (s) => {
+      const n = s.count ?? 0;
+      return {
+        title: n === 1 ? "You still have 1 package to return" : n > 1 ? `You still have ${n} packages to return` : "You still have packages to return",
+        body: "Take them back to the hub and check them in.",
+      };
+    },
+  },
+  delivery_report_closed: {
+    ...driverNotice, title: "Dispatch closed your report", body: "The delivery you couldn't make has been dealt with.", destination: today,
+  },
+  // Missing, damaged or too warm alike (093's hold reasons), so the words name the report, not the reason.
+  package_hold_settled: {
+    ...driverNotice, title: "The package you reported is settled", body: "There is nothing more for you to do.", destination: today,
+    words: (s) =>
+      s.outcome === "lost"
+        ? { title: "The package you reported is lost", body: "Dispatch recorded it as lost. There is nothing more for you to do." }
+        : s.outcome === "found"
+          ? { title: "The package you reported is sorted", body: "It goes on a later run. There is nothing more for you to do." }
+          : { title: "The package you reported is settled", body: "There is nothing more for you to do." },
+  },
+  vehicle_cleared: {
+    ...driverNotice, title: "Your vehicle is cleared to drive", body: "You can take work again.", destination: today,
+  },
+  vehicle_changed: {
+    ...driverNotice, title: "Your vehicle changed", body: "Open Account to see it.", destination: account,
+    words: (s) =>
+      s.vehicle && s.outcome === "issued"
+        ? { title: "You have a vehicle", body: s.vehicle }
+        : s.vehicle && s.outcome === "returned"
+          ? { title: "Your vehicle was returned", body: s.vehicle }
+          : { title: "Your vehicle changed", body: "Open Account to see it." },
+  },
+  duty_ended: {
+    ...driverNotice, title: "Dispatch took you off duty", body: "You won't be given more work until you go on duty again.", destination: today,
+  },
+  driver_test: {
+    ...driverNotice, tag: "driver-test", title: "Test notification", body: "This phone gets Effy's work notifications.", destination: account,
+  },
   // The entity is the Effy date; `count` is the runs still theirs that day.
   driver_runs_today: {
     ...driverWork,

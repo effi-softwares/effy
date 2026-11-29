@@ -14,7 +14,7 @@ object NotificationCategoryPolicy {
     private const val FIXED = "These can't be turned off."
 
     val DRIVER: List<CategoryPolicy> = listOf(
-        CategoryPolicy("work", "Work", "Runs assigned to you, and changes to them.", "Work messages can't be turned off - they're part of your job.", "work"),
+        CategoryPolicy("work", "Work", "Your runs, changes to them, dispatch's answers and your vehicle.", "Work messages can't be turned off - they're part of your job.", "work"),
         CategoryPolicy("announcements", "Announcements", "Messages from Effy to every driver.", FIXED, "announcements"),
         CategoryPolicy("important", "Important", "Things you need to know now, like a change to today's work.", FIXED, "important"),
     )

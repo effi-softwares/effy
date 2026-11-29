@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import Link from "next/link"
 import { Suspense } from "react"
 
 import { categoriesFor, type NotificationPreferencesDTO } from "@effy/shared-types"
@@ -36,19 +35,13 @@ function Heading() {
   return (
     <div className="space-y-1">
       <h2 className="text-xl font-semibold">Notification settings</h2>
-      <p className="text-sm text-muted-foreground">
-        Choose what Effy sends you and how. Everything also stays in your{" "}
-        <Link href="/account/notifications" className="font-medium text-primary underline-offset-2 hover:underline">
-          notifications
-        </Link>
-        .
-      </p>
+      <p className="text-sm text-muted-foreground">Choose how Effy reaches you for each kind of message.</p>
     </div>
   )
 }
 
 async function Body() {
-  await requireCustomer("/account/notifications/settings")
+  const customer = await requireCustomer("/account/notifications/settings")
   let prefs: NotificationPreferencesDTO | null = null
   try {
     prefs = await getNotificationPreferences()
@@ -58,24 +51,31 @@ async function Body() {
   if (!prefs) {
     return <p className="py-12 text-center text-muted-foreground">We couldn't load your settings. Refresh the page to try again.</p>
   }
-  return <NotificationSettingsForm initial={prefs} />
+  return <NotificationSettingsForm initial={prefs} email={customer.email} />
 }
 
-/** The page's own shape: every group's heading is known; rows are bones (skeleton rule). */
+/** The page's own shape: every row's label is known, its answer is a bone (skeleton rule). */
 function SettingsSkeleton() {
+  const policies = categoriesFor("customer")
+  const fixed = policies.filter((p) => p.required)
   return (
     <Loading>
-      <div className="space-y-6">
-        {categoriesFor("customer").map((p) => (
-          <section key={p.category}>
-            <h3 className="mb-2 text-sm font-medium text-muted-foreground">{p.label}</h3>
-            <div className="space-y-3 rounded-lg border px-4 py-4">
-              <Bone kind="text" className="w-3/4" />
-              <Bone kind="text" className="w-1/3" />
-            </div>
-          </section>
-        ))}
-      </div>
+      <ul className="divide-y border-y">
+        {policies
+          .filter((p) => !p.required)
+          .map((p) => (
+            <li key={p.category} className="flex min-h-15 items-center gap-4 py-3">
+              <Bone kind="text" className="w-5" />
+              <span className="min-w-0 flex-1 font-medium">{p.label}</span>
+              <Bone kind="text" className="w-24" />
+            </li>
+          ))}
+        <li className="flex min-h-15 items-center gap-4 py-3">
+          <Bone kind="text" className="w-5" />
+          <span className="min-w-0 flex-1 font-medium">{fixed.map((p) => p.label).join(", ")}</span>
+          <span className="text-sm text-muted-foreground">Always on</span>
+        </li>
+      </ul>
     </Loading>
   )
 }

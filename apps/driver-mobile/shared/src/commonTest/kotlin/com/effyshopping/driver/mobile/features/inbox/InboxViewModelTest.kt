@@ -6,6 +6,10 @@ import com.effyshopping.driver.mobile.features.inbox.domain.InboxActions
 import com.effyshopping.driver.mobile.features.inbox.domain.InboxItem
 import com.effyshopping.driver.mobile.features.inbox.domain.InboxPage
 import com.effyshopping.driver.mobile.features.inbox.domain.InboxRepository
+import com.effyshopping.driver.mobile.features.inbox.domain.InboxRow
+import com.effyshopping.driver.mobile.features.inbox.domain.InboxTab
+import com.effyshopping.driver.mobile.features.inbox.domain.TestResult
+import com.effyshopping.driver.mobile.features.inbox.domain.foldInbox
 import com.effyshopping.driver.mobile.features.inbox.domain.groupByDay
 import com.effyshopping.driver.mobile.features.inbox.presentation.InboxViewModel
 import kotlinx.coroutines.Dispatchers
@@ -29,11 +33,12 @@ class InboxViewModelTest {
 
     private class FakeRepo : InboxRepository {
         val calls = mutableListOf<String>()
-        override suspend fun page(unreadOnly: Boolean, cursor: String?): InboxPage {
-            calls += "page:$unreadOnly"
+        var items = listOf(item("r1", "2026-11-09T07:00:00.000001Z", "run_assigned", destination = DriverDestination.Run("r1")))
+        override suspend fun page(tab: InboxTab, cursor: String?): InboxPage {
+            calls += "page:${tab.name}"
             return InboxPage(
                 pinned = listOf(item("runs", "2026-11-09T08:00:00.000002Z", "driver_runs_today", important = true, destination = DriverDestination.Today)),
-                items = listOf(item("r1", "2026-11-09T07:00:00.000001Z", "run_assigned", destination = DriverDestination.Run("r1"))),
+                items = items,
                 nextCursor = null,
                 unseenCount = 2,
             )
@@ -43,11 +48,12 @@ class InboxViewModelTest {
         override suspend fun readAll(before: String): Int { calls += "readAll:$before"; return 0 }
         override suspend fun setArchived(id: String, archived: Boolean) { calls += "archived:$id:$archived" }
         override suspend fun markRead(id: String) { calls += "read:$id" }
+        override suspend fun sendTest() = TestResult.SENT
     }
 
     private companion object {
-        fun item(id: String, at: String, type: String, important: Boolean = false, destination: DriverDestination?) =
-            InboxItem(id, type, "work", important, "t-$id", "b", destination, at, read = false)
+        fun item(id: String, at: String, type: String, important: Boolean = false, destination: DriverDestination?, thread: String? = null, read: Boolean = false) =
+            InboxItem(id, type, "work", important, "t-$id", "b", destination, at, read = read, thread = thread)
     }
 
     private val events = mutableListOf<AnalyticsEvent>()
@@ -66,7 +72,7 @@ class InboxViewModelTest {
     fun archive_undo_and_tap() {
         val repo = FakeRepo()
         val vm = vm(repo)
-        val a = vm.archive(vm.state.value.pinned.first())!!
+        val a = vm.archive(InboxRow(vm.state.value.pinned.first()))!!
         assertTrue(vm.state.value.pinned.isEmpty())
         vm.undo(a)
         assertEquals(listOf("runs"), vm.state.value.pinned.map { it.id })
@@ -76,19 +82,66 @@ class InboxViewModelTest {
     }
 
     @Test
-    fun unread_only_reads_again_and_mark_all_read_clears_every_dot() {
+    fun a_tab_reads_again_and_mark_all_read_clears_every_dot() {
         val repo = FakeRepo()
         val vm = vm(repo)
-        vm.showUnreadOnly(true)
-        assertTrue("page:true" in repo.calls)
+        vm.selectTab(InboxTab.FROM_EFFY)
+        assertTrue("page:FROM_EFFY" in repo.calls)
+        assertEquals("announcements,important", InboxTab.FROM_EFFY.categories)
         vm.markAllRead()
         assertFalse(vm.state.value.anyUnread)
     }
 
     @Test
     fun groups_by_day() {
-        val items = listOf(item("a", "A", "run_assigned", destination = null), item("b", "B", "run_assigned", destination = null), item("c", "C", "run_assigned", destination = null))
-        val groups = groupByDay(items, today = "2026-11-09", yesterday = "2026-11-08") { mapOf("A" to "2026-11-09", "B" to "2026-11-08", "C" to "2026-11-01")[it] }
-        assertEquals(listOf("Today", "Yesterday", "Earlier"), groups.map { it.heading })
+        val items = listOf("A", "B", "C", "D").map { item(it.lowercase(), it, "run_assigned", destination = null) }
+        val days = mapOf("A" to "2026-11-09", "B" to "2026-11-08", "C" to "2026-11-03", "D" to "2026-11-01")
+        val groups = groupByDay(foldInbox(items), today = "2026-11-09") { days[it] }
+        assertEquals(listOf("Today", "Yesterday", "Last 7 days", "Earlier"), groups.map { it.heading })
+    }
+
+    // ---- 123: one row per run ----
+
+    private fun runs() = FakeRepo().apply {
+        items = listOf(
+            item("chg", "2026-11-09T07:30:00.000003Z", "run_changed", destination = DriverDestination.Run("r1"), thread = "run:r1"),
+            item("veh", "2026-11-09T07:20:00.000002Z", "vehicle_cleared", destination = DriverDestination.Today),
+            item("asg", "2026-11-09T07:00:00.000001Z", "run_assigned", destination = DriverDestination.Run("r1"), thread = "run:r1", read = true),
+        )
+    }
+
+    @Test
+    fun a_run_is_one_row_and_opening_it_reads_it_all() {
+        val vm = vm(runs())
+        assertEquals(listOf("chg" to listOf("asg"), "veh" to emptyList()), vm.state.value.rows.map { r -> r.lead.id to r.earlier.map { it.id } })
+        vm.opened(vm.state.value.rows.first().lead)
+        assertTrue(vm.state.value.rows.first().read)
+        assertFalse(vm.state.value.items.first { it.id == "veh" }.read)
+    }
+
+    @Test
+    fun archiving_a_run_takes_the_row_and_undo_puts_it_back() {
+        val repo = runs()
+        val vm = vm(repo)
+        val a = vm.archive(vm.state.value.rows.first())!!
+        assertEquals(listOf("veh"), vm.state.value.items.map { it.id })
+        assertEquals(listOf("archived:chg:true"), repo.calls.filter { it.startsWith("archived") })
+        vm.undo(a)
+        assertEquals(listOf("chg", "veh", "asg"), vm.state.value.items.map { it.id })
+    }
+
+    @Test
+    fun a_short_inbox_hides_the_tabs_until_one_is_chosen() {
+        val vm = vm(runs())
+        assertFalse(vm.state.value.showTabs)
+        vm.selectTab(InboxTab.UNREAD)
+        assertTrue(vm.state.value.showTabs)
+    }
+
+    @Test
+    fun the_test_says_what_happened() {
+        assertTrue(com.effyshopping.driver.mobile.features.inbox.presentation.testWords(TestResult.SENT)!!.startsWith("Sent"))
+        assertTrue(com.effyshopping.driver.mobile.features.inbox.presentation.testWords(TestResult.TOO_SOON)!!.contains("minute"))
+        assertEquals(null, com.effyshopping.driver.mobile.features.inbox.presentation.testWords(null))
     }
 }

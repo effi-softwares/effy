@@ -19,7 +19,7 @@ const { InboxView } = await import("./InboxView")
 const item = (id: string, minutesAgo: number, extra: Partial<InboxItemDTO> = {}): InboxItemDTO => ({
   id, type: "order_paid", category: "orders", importance: "normal", title: `Order ${id}`, body: "We've received your order.",
   destination: { kind: "order", orderId: `o-${id}` }, createdAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
-  readAt: null, pinnedUntil: null, endsLabel: null, imageUrl: null, ...extra,
+  readAt: null, pinnedUntil: null, endsLabel: null, imageUrl: null, thread: null, orderNumber: null, ...extra,
 })
 const page = (over: Partial<InboxPageDTO> = {}): InboxPageDTO => ({
   pinned: [], items: [item("a", 5), item("b", 10)], nextCursor: null, categories: ["orders", "points"], unseenCount: 2, ...over,
@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe("the customer's notifications on the website (110 US6)", () => {
   it("opening the page marks everything shown as seen, and offers only the categories they have", async () => {
-    render(<InboxView initial={page()} filter="all" />)
+    render(<InboxView initial={page({ items: Array.from({ length: 6 }, (_, i) => item(`n${i}`, i)) })} filter="all" />)
     await waitFor(() => expect(calls.some((c) => c.url === "/api/notifications/seen")).toBe(true))
     expect(screen.getByRole("link", { name: "Points" })).toBeTruthy()
     expect(screen.queryByRole("link", { name: "Offers" })).toBeNull()
@@ -99,5 +99,52 @@ describe("the customer's notifications on the website (110 US6)", () => {
     expect(opts.action.label).toBe("Undo")
     opts.action.onClick()
     await waitFor(() => expect(calls.filter((c) => c.url === "/api/notification-preferences")).toHaveLength(2))
+  })
+
+  describe("one row per order (123 US1)", () => {
+    const thread = { thread: "order:1", orderNumber: "EFY-7K2M9P" }
+    const items = [
+      item("out", 5, { ...thread, title: "Out for delivery" }),
+      item("pts", 20, { category: "points", title: "You've got Effy points", destination: { kind: "points" } }),
+      item("packed", 60, { ...thread, title: "Your order is packed", readAt: new Date().toISOString() }),
+      item("paid", 90, { ...thread, title: "Order confirmed" }),
+    ]
+
+    it("shows the newest with the order number, and unfolds the rest without opening the order", async () => {
+      render(<InboxView initial={page({ items })} filter="all" />)
+      expect(screen.getByText("Out for delivery")).toBeTruthy()
+      expect(screen.getByText("Order EFY-7K2M9P")).toBeTruthy()
+      expect(screen.queryByText("Order confirmed")).toBeNull()
+      await userEvent.click(screen.getByRole("button", { name: "2 earlier updates" }))
+      expect(screen.getByText("Order confirmed")).toBeTruthy()
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it("archives the whole row, once, and Undo brings all of it back", async () => {
+      render(<InboxView initial={page({ items })} filter="all" />)
+      await userEvent.click(screen.getByRole("button", { name: /Archive “Out for delivery”/ }))
+      expect(screen.queryByRole("button", { name: /earlier update/ })).toBeNull()
+      const patches = calls.filter((c) => c.init?.method === "PATCH")
+      expect(patches.map((c) => c.url)).toEqual(["/api/notifications/out"])
+      const [, opts] = toast.mock.calls[0] as [string, { action: { onClick: () => void } }]
+      opts.action.onClick()
+      expect(await screen.findByRole("button", { name: "2 earlier updates" })).toBeTruthy()
+    })
+
+    it("opening it reads every update", async () => {
+      render(<InboxView initial={page({ items: items.filter((i) => i.id !== "pts") })} filter="all" />)
+      expect(screen.getByRole("button", { name: "Mark all read" })).toBeTruthy()
+      await userEvent.click(screen.getByText("Out for delivery"))
+      expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull()
+    })
+  })
+
+  it("a short inbox has no tabs; a filtered one keeps them", () => {
+    const { unmount } = render(<InboxView initial={page()} filter="all" />)
+    expect(screen.queryByRole("link", { name: "All" })).toBeNull()
+    unmount()
+    render(<InboxView initial={page()} filter="unread" />)
+    expect(screen.getByRole("link", { name: "All" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Notification settings" })).toBeTruthy()
   })
 })

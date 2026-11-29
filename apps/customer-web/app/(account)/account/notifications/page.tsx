@@ -6,7 +6,7 @@ import type { InboxPageDTO } from "@effy/shared-types"
 import { LiveRefresh } from "@/components/live/LiveRefresh"
 import { InboxView } from "@/components/notifications/InboxView"
 import { Breadcrumb } from "@/components/ui/misc"
-import { Bone, Loading, RowsSkeleton } from "@/components/ui/skeletons"
+import { Loading, RowsSkeleton } from "@/components/ui/skeletons"
 import { edgeApi, perCustomer } from "@/lib/api/edge"
 import { getSession, requireCustomer } from "@/lib/dal"
 
@@ -60,17 +60,15 @@ async function Body({ searchParams }: { searchParams: Promise<Search> }) {
 function InboxSkeleton() {
   return (
     <Loading>
-      <section className="space-y-6">
-        <div className="space-y-1">
+      <section>
+        <div className="flex min-h-11 items-center">
           <h2 className="text-xl font-semibold">Notifications</h2>
-          <p className="text-sm text-muted-foreground">Everything we've told you about your orders and points in the last 6 months.</p>
         </div>
-        <div className="flex gap-2">
-          <Bone kind="chip" />
-          <Bone kind="chip" />
-          <Bone kind="chip" />
+        <div className="mt-2 flex min-h-11 items-center gap-6 border-b text-sm">
+          <span className="font-semibold">All</span>
+          <span className="text-muted-foreground">Unread</span>
         </div>
-        <RowsSkeleton rows={6} media="round" className="border-y" />
+        <RowsSkeleton rows={6} media="round" className="pt-5" />
       </section>
     </Loading>
   )

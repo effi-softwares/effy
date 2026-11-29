@@ -18,8 +18,9 @@ class InboxCategoryTest {
             val info = InboxCategories.of(row.getValue("key").jsonPrimitive.content)!!
             assertEquals(row.getValue("label").jsonPrimitive.content, info.label)
             assertEquals(row.getValue("icon").jsonPrimitive.content, info.icon)
-            // The driver inbox filters by none of them (FR-007).
-            assertEquals(false, row.getValue("filterableBy").jsonArray.any { it.jsonPrimitive.content == "driver" })
+            // 123: the driver's tabs are Work and From Effy (announcements and important) - exactly these three.
+            val key = row.getValue("key").jsonPrimitive.content
+            assertEquals(key in setOf("work", "announcements", "important"), row.getValue("filterableBy").jsonArray.any { it.jsonPrimitive.content == "driver" }, key)
         }
     }
 }

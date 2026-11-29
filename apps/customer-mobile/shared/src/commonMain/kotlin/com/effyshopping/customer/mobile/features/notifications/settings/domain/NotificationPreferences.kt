@@ -42,6 +42,45 @@ data class NotificationPreferences(
     }
 }
 
+/**
+ * The one answer a shopper gives per kind (123) - settings shows it in words and offers these four, never switches. The
+ * Kotlin twin of `PreferenceAnswer`, `preferenceAnswer`, `answerNeedsEmailWords` and `answerChanges` in
+ * `@effy/shared-types`; `PreferenceAnswerTest` holds the same cases.
+ */
+enum class PreferenceAnswer(val wire: String, val words: String, val push: Boolean, val email: Boolean) {
+    BOTH("both", "Phone and email", push = true, email = true),
+    PUSH("push", "Phone", push = true, email = false),
+    EMAIL("email", "Email", push = false, email = true),
+    OFF("off", "Off", push = false, email = false),
+    ;
+
+    companion object {
+        /** The answer a kind has now. Offers and news are off without their yes, whatever the channels hold. */
+        fun of(choice: CategoryChoice, granted: Boolean): PreferenceAnswer =
+            if (choice.marketing && !granted) OFF else entries.first { it.push == choice.push && it.email == choice.email }
+
+        /** Email for offers or news that is not on already needs Effy's email words first (115). */
+        fun needsEmailWords(choice: CategoryChoice, granted: Boolean, answer: PreferenceAnswer): Boolean =
+            choice.marketing && answer.email && !of(choice, granted).email
+
+        /** The channels that differ, and for offers and news the yes or no itself (null = unchanged). */
+        fun changes(choice: CategoryChoice, granted: Boolean, answer: PreferenceAnswer): AnswerChanges {
+            if (choice.marketing && answer == OFF) return AnswerChanges(emptyList(), if (granted) false else null)
+            val out = mutableListOf<PreferencesUpdate.Choice>()
+            if (choice.push != answer.push) out += PreferencesUpdate.Choice(choice.category, PreferenceChannel.PUSH, answer.push)
+            // A yes to marketing email is always said again when the kind itself was off: it is part of this answer.
+            if (choice.email != answer.email || (choice.marketing && !granted && answer.email)) {
+                out += PreferencesUpdate.Choice(choice.category, PreferenceChannel.EMAIL, answer.email)
+            }
+            return AnswerChanges(out, if (choice.marketing && !granted) true else null)
+        }
+    }
+}
+
+data class AnswerChanges(val choices: List<PreferencesUpdate.Choice>, val consent: Boolean?) {
+    val isEmpty: Boolean get() = choices.isEmpty() && consent == null
+}
+
 /** One change, all or nothing. A consent answer must carry where it was given and the wording shown. */
 data class PreferencesUpdate(
     val choices: List<Choice> = emptyList(),

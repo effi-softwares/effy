@@ -356,7 +356,7 @@ export async function reorder(
       await tx.query(`UPDATE public.round_stop SET seq = $2 WHERE id = $1`, [id, i]);
     }
     await tx.query(`UPDATE public.driver_round SET updated_at = now() WHERE id = $1`, [roundId]);
-    if (r.driver_id) await enqueueRoundChanged(tx, roundId, r.driver_id);
+    if (r.driver_id) await enqueueRoundChanged(tx, roundId, r.driver_id, "reordered");
     await audit(tx, actorSub, "dispatch.reorder", roundId, { stops: stopIds.length });
   });
 }

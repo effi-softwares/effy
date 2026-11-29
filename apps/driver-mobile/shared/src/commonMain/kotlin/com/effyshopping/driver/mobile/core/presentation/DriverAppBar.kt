@@ -63,6 +63,8 @@ fun DriverInlineBar(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    /** Icons at the end instead of a word (123): at most two. */
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Box(modifier.fillMaxWidth().statusBarsPadding().height(DriverSize.pushedBar).padding(horizontal = 4.dp)) {
         Row(
@@ -87,7 +89,9 @@ fun DriverInlineBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 112.dp).semantics { heading() },
         )
-        if (actionLabel != null && onAction != null) {
+        if (actions != null) {
+            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, content = actions)
+        } else if (actionLabel != null && onAction != null) {
             Text(
                 actionLabel,
                 color = MaterialTheme.colorScheme.primary,

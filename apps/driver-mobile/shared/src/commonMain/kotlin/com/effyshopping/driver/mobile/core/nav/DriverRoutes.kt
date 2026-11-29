@@ -59,6 +59,10 @@ data class ReturnHubRoute(val runId: String, val scan: Boolean = false) : AppNav
 @Serializable
 data object InboxRoute : AppNavKey
 
+/** The driver's notification settings (123): from the inbox and from Account. */
+@Serializable
+data object NotificationSettingsRoute : AppNavKey
+
 /** Recovery when a permission the app needs was refused (design screen `perm-denied`). */
 @Serializable
 data object PermissionDeniedRoute : AppNavKey
@@ -95,5 +99,6 @@ val driverNavJson: Json = Json {
         subclass(ReturnHubRoute::class, ReturnHubRoute.serializer())
         subclass(PermissionDeniedRoute::class, PermissionDeniedRoute.serializer())
         subclass(InboxRoute::class, InboxRoute.serializer())
+        subclass(NotificationSettingsRoute::class, NotificationSettingsRoute.serializer())
     }
 }

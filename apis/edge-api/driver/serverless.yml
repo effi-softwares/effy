@@ -387,6 +387,17 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
 
+  driverNotificationsV1TestPost:
+    handler: src/functions/driver-notifications-v1-test-post.handler
+    description: Send a test notification to the signed-in driver's own phones, once a minute (123)
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/notifications/test
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
   driverNotificationsV1IdPatch:
     handler: src/functions/driver-notifications-v1-id-patch.handler
     description: Archive one of the signed-in driver's own notifications, or undo it (110)

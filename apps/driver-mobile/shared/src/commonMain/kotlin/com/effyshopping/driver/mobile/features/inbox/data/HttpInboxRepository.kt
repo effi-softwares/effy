@@ -12,6 +12,8 @@ import com.effyshopping.driver.mobile.core.push.parseDriverDestination
 import com.effyshopping.driver.mobile.features.inbox.domain.InboxItem
 import com.effyshopping.driver.mobile.features.inbox.domain.InboxPage
 import com.effyshopping.driver.mobile.features.inbox.domain.InboxRepository
+import com.effyshopping.driver.mobile.features.inbox.domain.TestResult
+import com.effyshopping.driver.mobile.features.inbox.domain.InboxTab
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
@@ -32,9 +34,10 @@ import kotlinx.serialization.json.put
 /** The inbox over the driver service (110, contracts/inbox-api.md). The DTOs never leave this file. */
 class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
 
-    override suspend fun page(unreadOnly: Boolean, cursor: String?): InboxPage = request {
+    override suspend fun page(tab: InboxTab, cursor: String?): InboxPage = request {
         edge.get("driver/v1/notifications") {
-            if (unreadOnly) parameter("filter", "unread")
+            if (tab.unread) parameter("filter", "unread")
+            tab.categories?.let { parameter("category", it) }
             if (cursor != null) parameter("cursor", cursor)
         }.ensureSuccess().body<InboxPageDTO>().let { dto ->
             InboxPage(dto.pinned.map(::toItem), dto.items.map(::toItem), dto.nextCursor, dto.unseenCount.toInt())
@@ -74,6 +77,25 @@ class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
         }
     }
 
+    override suspend fun sendTest(): TestResult = try {
+        when (edge.post("driver/v1/notifications/test").status.value) {
+            in 200..299 -> TestResult.SENT
+            409 -> TestResult.NO_PHONE
+            429 -> TestResult.TOO_SOON
+            else -> TestResult.FAILED
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ResponseException) {
+        when (e.response.status.value) {
+            409 -> TestResult.NO_PHONE
+            429 -> TestResult.TOO_SOON
+            else -> TestResult.FAILED
+        }
+    } catch (_: Throwable) {
+        TestResult.FAILED
+    }
+
     private fun cutoff(before: String) = Json.encodeToString(buildJsonObject { put("before", before) })
 
     private fun HttpRequestBuilder.json(body: String) {
@@ -92,6 +114,7 @@ class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
         createdAt = dto.createdAt,
         read = dto.readAt != null,
         imageUrl = dto.imageURL,
+        thread = dto.thread,
     )
 
     private suspend inline fun <T> request(block: () -> T): T =

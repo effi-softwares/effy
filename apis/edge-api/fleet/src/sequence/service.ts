@@ -7,6 +7,7 @@ import { stageOfRound, type RoundStageRow } from "@effy/edge-shared/delivery";
 import type { HeldPackageDTO, OverdueRunDTO, VehicleCheckDTO } from "@effy/shared-types";
 
 import { recordAudit } from "../shared/audit";
+import { enqueueGoAhead, enqueueHoldSettled, enqueueVehicleCleared } from "../shared/driver-push";
 import { HELD_PACKAGES, OVERDUE_CROSSED_SINCE, OVERDUE_RUNS, VEHICLE_CHECKS_TODAY } from "./sql";
 
 /** With one line a person can read. */
@@ -42,6 +43,7 @@ export async function waiveSequence(roundId: string, reason: string, actorSub: s
         { actorSub, action: "dispatch.sequence_waived", targetType: "driver_round", driverId: roundId, detail: { reason: reason.trim() } },
         tx,
       );
+      await enqueueGoAhead(tx, roundId);
     }
     return { message: `${r.driver_name} can go ahead with this run.`, driverId: r.driver_id };
   });
@@ -52,7 +54,7 @@ export async function resolveHold(holdId: string, resolution: "found" | "lost", 
     const upd = await tx.query(
       `UPDATE public.package_hold SET resolution = $2, resolved_by_sub = $3, resolved_at = now()
         WHERE id = $1 AND resolution IS NULL
-        RETURNING shop_fulfillment_id`,
+        RETURNING driver_id`,
       [holdId, resolution, actorSub],
     );
     if ((upd.rowCount ?? 0) === 0) {
@@ -64,6 +66,7 @@ export async function resolveHold(holdId: string, resolution: "found" | "lost", 
       { actorSub, action: "dispatch.hold_resolved", targetType: "package_hold", driverId: holdId, detail: { resolution } },
       tx,
     );
+    await enqueueHoldSettled(tx, holdId, upd.rows[0].driver_id as string, resolution);
     return {
       message: resolution === "found" ? "Back in planning - it goes on the next run." : "Recorded as lost. It will not be planned again.",
     };
@@ -89,6 +92,7 @@ export async function clearVehicleCheck(checkId: string, note: string, actorSub:
       { actorSub, action: "vehicle.check_cleared", targetType: "vehicle_check", driverId: checkId, detail: { note: note.trim() } },
       tx,
     );
+    await enqueueVehicleCleared(tx, checkId, r.driver_id);
     return { message: `Cleared - ${r.driver_name} can take work from the next planning pass.`, driverId: r.driver_id };
   });
 }

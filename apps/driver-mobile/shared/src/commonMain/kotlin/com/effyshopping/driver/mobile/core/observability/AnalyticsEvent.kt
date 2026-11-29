@@ -73,4 +73,6 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
     class InboxArchiveUndone(type: String, category: String) :
         AnalyticsEvent("inbox_archive_undone", mapOf("type" to type, "category" to category))
     data object InboxMarkedAllRead : AnalyticsEvent("inbox_marked_all_read")
+    /** 123: a driver sent themselves a test; `result` = sent / no_phone / too_soon / failed. */
+    class TestNotificationSent(result: String) : AnalyticsEvent("driver_test_notification_sent", mapOf("result" to result))
 }

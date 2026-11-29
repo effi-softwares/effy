@@ -5,6 +5,7 @@
 import type { NotificationAudience } from "@effy/shared-types";
 
 import { pooled, type Queryable } from "../lib/db";
+import { threadSql } from "./thread";
 
 export interface ReadNotification {
   notificationId: string;
@@ -20,7 +21,10 @@ export function isNotificationId(value: string | undefined | null): value is str
   return typeof value === "string" && UUID.test(value);
 }
 
-/** Read and seen, now (or as first recorded). `null` when it is not this person's notification for this audience. */
+/**
+ * Read and seen, now (or as first recorded) - with everything said earlier about the same order or run (123 R3): opening
+ * it is reading them. `null` when it is not this person's notification for this audience.
+ */
 export async function markRead(
   sub: string,
   audience: NotificationAudience,
@@ -29,11 +33,20 @@ export async function markRead(
 ): Promise<ReadNotification | null> {
   if (!sub || !isNotificationId(notificationId)) return null;
   const res = await db.query<{ id: string; read_at: Date; destination: Record<string, string> }>(
-    `UPDATE public.notification
-        SET read_at = COALESCE(read_at, now()),
-            seen_at = COALESCE(seen_at, read_at, now())
-      WHERE id = $1 AND recipient_sub = $2 AND audience = $3
-      RETURNING id::text AS id, read_at, destination`,
+    `WITH target AS (
+       SELECT t.id, t.created_at, ${threadSql("t")} AS thread
+         FROM public.notification t WHERE t.id = $1 AND t.recipient_sub = $2 AND t.audience = $3
+     ), changed AS (
+       UPDATE public.notification n
+          SET read_at = COALESCE(n.read_at, now()),
+              seen_at = COALESCE(n.seen_at, n.read_at, now())
+         FROM target t
+        WHERE n.recipient_sub = $2 AND n.audience = $3
+          AND (n.id = t.id
+               OR (t.thread IS NOT NULL AND n.read_at IS NULL AND ${threadSql("n")} = t.thread AND (n.created_at, n.id) <= (t.created_at, t.id)))
+        RETURNING n.id, n.read_at, n.destination
+     )
+     SELECT c.id::text AS id, c.read_at, c.destination FROM changed c JOIN target t ON t.id = c.id`,
     [notificationId, sub, audience],
   );
   const row = res.rows[0];

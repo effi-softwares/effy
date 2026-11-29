@@ -1,19 +1,22 @@
 "use client"
 
 import clsx from "clsx"
-import { Archive, Bell, CircleAlert, Coins, MessageCircle, Newspaper, Package, Tag, type LucideIcon } from "lucide-react"
+import { Archive, Bell, CheckCheck, ChevronDown, CircleAlert, Coins, MessageCircle, Newspaper, Package, Settings, Tag, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 import {
   customerWebPathFor,
+  foldInbox,
   groupInboxByDay,
   INBOX_CATEGORIES,
+  INBOX_SHORT_ROWS,
   inboxTimeLabel,
   isInboxCategory,
   type InboxItemDTO,
   type InboxPageDTO,
+  type InboxThread,
 } from "@effy/shared-types"
 
 import { MARKETING_CONSENT } from "@effy/legal-content/consent"
@@ -43,9 +46,10 @@ type InboxItem = InboxItemDTO
 
 /**
  * The customer's notifications on the website (110 US6), at parity with the app except swipe: newest first, important
- * ones pinned, Today / Yesterday / Earlier on Effy's clock, All / Unread and the categories they have items in. A click
- * records the read and opens what it is about; archive takes it off with Undo; mark all read. Opening the page clears
- * the bell. The server renders the first page (and again on a live update); this loads more and acts.
+ * ones pinned, under their days on Effy's clock, with tabs for All, Unread and the kinds they have. Everything about one
+ * order is one row (123): its newest word, the order number, and the earlier ones folded under it. A click records the
+ * read and opens what it is about; archive takes the row off with Undo. Opening the page clears the bell. The server
+ * renders the first page (and again on a live update); this loads more and acts.
  */
 export function InboxView({ initial, filter, category }: { initial: InboxPageDTO | null; filter: Filter; category?: string }) {
   const router = useRouter()
@@ -103,9 +107,12 @@ export function InboxView({ initial, filter, category }: { initial: InboxPageDTO
     setLoadingMore(false)
   }
 
+  /** Opening a row reads everything said about its order so far, as the server records it (123 R3). */
   const markRead = (id: string) => {
     const at = new Date().toISOString()
-    const read = (i: InboxItemDTO) => (i.id === id && !i.readAt ? { ...i, readAt: at } : i)
+    const opened = [...pinned, ...items].find((i) => i.id === id)
+    const same = (i: InboxItemDTO) => i.id === id || (!!opened?.thread && i.thread === opened.thread && i.createdAt <= opened.createdAt)
+    const read = (i: InboxItemDTO) => (same(i) && !i.readAt ? { ...i, readAt: at } : i)
     setPinned((p) => p.map(read))
     setItems((p) => p.map(read))
   }
@@ -135,10 +142,12 @@ export function InboxView({ initial, filter, category }: { initial: InboxPageDTO
     })
   }
 
-  function archive(item: InboxItemDTO) {
-    const wasPinned = pinned.some((i) => i.id === item.id)
-    const index = (wasPinned ? pinned : items).findIndex((i) => i.id === item.id)
-    const drop = (list: InboxItemDTO[]) => list.filter((i) => i.id !== item.id)
+  /** The whole row leaves - everything said about that order so far - and Undo brings back exactly those. */
+  function archive(row: InboxThread<InboxItemDTO>) {
+    const item = row.lead
+    const gone = new Set([item, ...row.earlier].map((i) => i.id))
+    const before = { pinned, items }
+    const drop = (list: InboxItemDTO[]) => list.filter((i) => !gone.has(i.id))
     setPinned(drop)
     setItems(drop)
     capture({ name: "inbox_item_archived", props: { type: item.type, category: item.category } })
@@ -148,10 +157,15 @@ export function InboxView({ initial, filter, category }: { initial: InboxPageDTO
       action: {
         label: "Undo",
         onClick: () => {
-          const back = (list: InboxItemDTO[]) =>
-            list.some((i) => i.id === item.id) ? list : [...list.slice(0, index), item, ...list.slice(index)]
-          if (wasPinned) setPinned(back)
-          else setItems(back)
+          const back = (was: InboxItemDTO[]) => (now: InboxItemDTO[]) => {
+            const shown = new Set(now.map((i) => i.id))
+            // What was there when it was archived, in its place, and whatever has arrived since.
+            return [...now.filter((i) => !was.some((w) => w.id === i.id)), ...was.filter((w) => shown.has(w.id) || gone.has(w.id))].sort((x, y) =>
+              y.createdAt.localeCompare(x.createdAt),
+            )
+          }
+          setPinned(back(before.pinned))
+          setItems(back(before.items))
           capture({ name: "inbox_archive_undone", props: { type: item.type, category: item.category } })
           void patch(item.id, false)
         },
@@ -175,32 +189,34 @@ export function InboxView({ initial, filter, category }: { initial: InboxPageDTO
     (c) => INBOX_CATEGORIES[c].filterableBy.includes("customer") && categories.includes(c),
   )
 
+  const rows = foldInbox(items)
+  const short = cursor === null && rows.length + pinned.length <= INBOX_SHORT_ROWS
+
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="text-xl font-semibold">Notifications</h2>
-          <p className="text-sm text-muted-foreground">Everything we've told you about your orders and points in the last 6 months.</p>
-        </div>
-        <div className="flex items-center gap-4">
+    <section>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">Notifications</h2>
+        <div className="-mr-3 flex items-center">
           {anyUnread ? (
-            <button type="button" onClick={markAllRead} className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-              Mark all read
+            <button type="button" onClick={markAllRead} className={ICON_BUTTON} aria-label="Mark all read" title="Mark all read">
+              <CheckCheck aria-hidden="true" className="size-5" />
             </button>
           ) : null}
-          <Link href="/account/notifications/settings" className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-            Settings
+          <Link href="/account/notifications/settings" className={ICON_BUTTON} aria-label="Notification settings" title="Notification settings">
+            <Settings aria-hidden="true" className="size-5" />
           </Link>
         </div>
       </div>
 
-      <nav aria-label="Show" className="flex flex-wrap gap-2">
-        <Chip href="/account/notifications" active={!filtered} label="All" />
-        <Chip href="/account/notifications?filter=unread" active={filter === "unread"} label="Unread" />
-        {chips.map((c) => (
-          <Chip key={c} href={`/account/notifications?category=${c}`} active={category === c} label={INBOX_CATEGORIES[c].label} />
-        ))}
-      </nav>
+      {filtered || !short ? (
+        <nav aria-label="Show" className="mt-2 flex gap-6 overflow-x-auto border-b">
+          <Tab href="/account/notifications" active={!filtered} label="All" />
+          <Tab href="/account/notifications?filter=unread" active={filter === "unread"} label="Unread" mark={anyUnread} />
+          {chips.map((c) => (
+            <Tab key={c} href={`/account/notifications?category=${c}`} active={category === c} label={INBOX_CATEGORIES[c].label} />
+          ))}
+        </nav>
+      ) : null}
 
       {initial === null ? (
         <p className="py-12 text-center text-muted-foreground">We couldn't load your notifications. Refresh the page to try again.</p>
@@ -218,10 +234,27 @@ export function InboxView({ initial, filter, category }: { initial: InboxPageDTO
           ) : null}
         </div>
       ) : (
-        <div className="space-y-6">
-          {pinned.length > 0 ? <Group heading="Important" items={pinned} onOpen={open} onArchive={archive} /> : null}
-          {groupInboxByDay(items).map((g) => (
-            <Group key={g.heading} heading={g.heading} items={g.items} onOpen={open} onArchive={archive} />
+        <div className="space-y-6 pt-5">
+          {pinned.length > 0 ? (
+            <section aria-label="Important" className="space-y-2">
+              {pinned.map((item) => (
+                <div key={item.id} className="rounded-lg bg-muted px-3">
+                  <Row row={{ lead: item, earlier: [] }} important onOpen={open} onArchive={archive} />
+                </div>
+              ))}
+            </section>
+          ) : null}
+          {groupInboxByDay(rows.map((r) => ({ ...r, createdAt: r.lead.createdAt }))).map((g) => (
+            <section key={g.heading} aria-label={g.heading}>
+              <h3 className="text-sm font-medium text-muted-foreground">{g.heading}</h3>
+              <ul className="mt-1">
+                {g.items.map((row) => (
+                  <li key={row.lead.id}>
+                    <Row row={row} onOpen={open} onArchive={archive} />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
           <div ref={end} />
           {loadingMore ? <RowsSkeleton rows={2} media="round" /> : null}
@@ -234,10 +267,14 @@ export function InboxView({ initial, filter, category }: { initial: InboxPageDTO
       <Dialog open={detail !== null} onOpenChange={(o) => !o && setDetail(null)} title={detail?.title ?? ""}>
         {detail?.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- Effy's public picture address, already sized at upload.
-          <img src={detail.imageUrl} alt="" className="mb-3 aspect-video w-full rounded-md object-cover" />
+          <img src={detail.imageUrl} alt="" className="mb-4 aspect-video w-full rounded-md object-cover" />
+        ) : null}
+        {detail ? (
+          <p className="mb-1 text-sm text-muted-foreground">
+            {[isInboxCategory(detail.category) ? INBOX_CATEGORIES[detail.category].label : null, detail.endsLabel].filter(Boolean).join(" · ")}
+          </p>
         ) : null}
         <p className="whitespace-pre-line">{detail?.body}</p>
-        {detail?.endsLabel ? <p className="mt-2 text-sm text-muted-foreground">{detail.endsLabel}</p> : null}
         {detail && isMessage(detail.type) && !isMarketing(detail.category) && destinationOf(detail) ? (
           <div className="mt-4">
             <button
@@ -278,71 +315,108 @@ export function InboxView({ initial, filter, category }: { initial: InboxPageDTO
   )
 }
 
-function Chip({ href, active, label }: { href: string; active: boolean; label: string }) {
+const ICON_BUTTON = "inline-flex size-11 items-center justify-center rounded-md text-foreground hover:bg-muted"
+
+function Tab({ href, active, label, mark = false }: { href: string; active: boolean; label: string; mark?: boolean }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
       className={clsx(
-        "inline-flex min-h-10 items-center rounded-md border px-4 text-sm font-medium",
-        active ? "border-foreground bg-foreground text-background" : "hover:bg-muted",
+        "-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-sm",
+        active ? "border-foreground font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
       )}
     >
       {label}
+      {mark ? <span aria-hidden="true" className="size-1.5 rounded-full bg-primary-fill" /> : null}
     </Link>
   )
 }
 
-function Group({
-  heading,
-  items,
+/** One row: the newest word about a thing, and the earlier ones folded under it. Unread if any of them is. */
+function Row({
+  row,
+  important = false,
   onOpen,
   onArchive,
 }: {
-  heading: string
-  items: InboxItemDTO[]
+  row: InboxThread<InboxItemDTO>
+  important?: boolean
   onOpen: (i: InboxItemDTO) => void
-  onArchive: (i: InboxItemDTO) => void
+  onArchive: (row: InboxThread<InboxItemDTO>) => void
 }) {
+  const [unfolded, setUnfolded] = useState(false)
+  const listId = useId()
+  const { lead: item, earlier } = row
+  const Icon = icon(item.category)
+  const unread = !item.readAt || earlier.some((e) => !e.readAt)
+  const meta = [item.orderNumber ? `Order ${item.orderNumber}` : null, item.endsLabel].filter(Boolean).join(" · ")
   return (
-    <section aria-label={heading}>
-      <h3 className="mb-1 text-sm font-medium text-muted-foreground">{heading}</h3>
-      <ul className="divide-y border-y">
-        {items.map((item) => {
-          const Icon = icon(item.category)
-          const unread = !item.readAt
-          return (
-            <li key={item.id} className="flex items-start gap-2">
-              <button type="button" onClick={() => onOpen(item)} className="flex min-w-0 flex-1 items-start gap-4 py-4 text-left hover:bg-muted/50">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                  <Icon aria-hidden="true" className="size-5" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className={clsx("truncate", unread ? "font-semibold" : "font-normal")}>
-                    {unread ? <span className="sr-only">Unread: </span> : null}
-                    {item.title}
+    <div className="group relative">
+      <button type="button" onClick={() => onOpen(item)} className="flex w-full items-start gap-4 rounded-md py-3 pr-12 text-left hover:bg-muted/50">
+        <span
+          className={clsx(
+            "relative grid size-10 shrink-0 place-items-center",
+            important ? "rounded-full bg-foreground text-background" : "rounded-full bg-muted text-muted-foreground",
+          )}
+        >
+          {item.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- Effy's public picture address, already sized at upload.
+            <img src={item.imageUrl} alt="" className="size-10 rounded-md object-cover" />
+          ) : (
+            <Icon aria-hidden="true" className="size-5" />
+          )}
+          {unread ? <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary-fill ring-2 ring-background" /> : null}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className={clsx("min-w-0 truncate", unread ? "font-semibold" : "font-medium")}>
+              {unread ? <span className="sr-only">Unread: </span> : null}
+              {item.title}
+            </span>
+            <span className="shrink-0 text-sm text-muted-foreground">{inboxTimeLabel(item.createdAt)}</span>
+          </span>
+          <span className="line-clamp-2 text-sm text-muted-foreground">{item.body}</span>
+          {meta ? <span className="text-sm text-muted-foreground">{meta}</span> : null}
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onArchive(row)}
+        className="absolute top-2 right-0 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        aria-label={`Archive “${item.title}”`}
+        title="Archive"
+      >
+        <Archive aria-hidden="true" className="size-4" />
+      </button>
+      {earlier.length > 0 ? (
+        <div className="pr-12 pb-2 pl-14">
+          <button
+            type="button"
+            aria-expanded={unfolded}
+            aria-controls={listId}
+            onClick={() => setUnfolded((u) => !u)}
+            className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            {earlier.length === 1 ? "1 earlier update" : `${earlier.length} earlier updates`}
+            <ChevronDown aria-hidden="true" className={clsx("size-4 transition-transform motion-reduce:transition-none", unfolded && "rotate-180")} />
+          </button>
+          {unfolded ? (
+            <ul id={listId} className="mt-1 ml-1 border-l">
+              {earlier.map((e) => (
+                <li key={e.id} className="flex justify-between gap-3 py-1 pl-4 text-sm text-muted-foreground">
+                  <span className="min-w-0">
+                    {!e.readAt ? <span className="sr-only">Unread: </span> : null}
+                    {e.title}
                   </span>
-                  <span className="line-clamp-2 text-sm text-muted-foreground">{item.body}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {inboxTimeLabel(item.createdAt)}
-                    {item.endsLabel ? ` · ${item.endsLabel}` : ""}
-                  </span>
-                </span>
-                <span aria-hidden="true" className={clsx("mt-2 size-2.5 shrink-0 rounded-full", unread ? "bg-primary-fill" : "bg-transparent")} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onArchive(item)}
-                className="mt-3 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label={`Archive “${item.title}”`}
-              >
-                <Archive aria-hidden="true" className="size-4" />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
+                  <span className="shrink-0">{inboxTimeLabel(e.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   )
 }
 

@@ -1,178 +1,186 @@
 "use client"
 
+import { Check, ChevronRight, Coins, Lock, Newspaper, Package, Tag, type LucideIcon } from "lucide-react"
 import { useState } from "react"
 
 import { MARKETING_CONSENT, MARKETING_EMAIL_CONSENT } from "@effy/legal-content/consent"
-import { categoriesFor, type NotificationCategoryPolicy, type NotificationPreferencesDTO, type PreferenceCategoryDTO } from "@effy/shared-types"
+import {
+  answerChanges,
+  answerNeedsEmailWords,
+  categoriesFor,
+  PREFERENCE_ANSWER_WORDS,
+  PREFERENCE_ANSWERS,
+  preferenceAnswer,
+  type NotificationCategoryPolicy,
+  type NotificationPreferencesChange,
+  type NotificationPreferencesDTO,
+  type PreferenceAnswer,
+} from "@effy/shared-types"
 
-import { Switch } from "@/components/ui/form"
+import { btnClass } from "@/components/storefront/actions"
+import { Dialog } from "@/components/ui/dialog"
 import { capture } from "@/lib/telemetry"
 import { toast } from "@effy/design-system/toast"
 
-type Channel = "push" | "email"
-type Change = {
-  changes?: { category: string; channel: Channel; enabled: boolean }[]
-  consent?: Record<string, boolean>
-  via?: "settings"
-  wordingVersion?: string
-  /** 115: the marketing-email wording shown, sent when turning email on. */
-  emailWordingVersion?: string
-}
+type Marketing = "offers" | "news"
+const ICONS: Record<string, LucideIcon> = { orders: Package, points: Coins, offers: Tag, news: Newspaper }
+
+/** What the sheet says under the answers: the agreement where one is given, else where the messages still are. */
+export const OFF_NOTE = "If you choose Off, they still appear in Notifications."
 
 /**
- * Notification settings on the website (111 US1), at parity with the app: a switch per way each kind of message can
- * reach the customer, Offers and News off until they say yes (in Effy's words), Important and Support fixed with the
- * reason. A switch moves at once and comes back if Effy refuses. The words are the shared policy and consent wording.
+ * Notification settings on the website (123 US2), at parity with the app: a row per kind saying how Effy reaches them,
+ * and one answer of four when it is opened - no switches. For Offers and News the answer is the yes or the no, in
+ * Effy's words; email for them still needs Effy's email words (115). A row changes at once and comes back if refused.
  */
-export function NotificationSettingsForm({ initial }: { initial: NotificationPreferencesDTO }) {
+export function NotificationSettingsForm({ initial, email }: { initial: NotificationPreferencesDTO; email: string | null }) {
   const [prefs, setPrefs] = useState(initial)
+  const [open, setOpen] = useState<NotificationCategoryPolicy | null>(null)
+  /** An answer waiting for the yes to email. */
+  const [emailAsk, setEmailAsk] = useState<PreferenceAnswer | null>(null)
 
-  async function save(before: NotificationPreferencesDTO, optimistic: NotificationPreferencesDTO, change: Change) {
-    setPrefs(optimistic)
+  const choiceOf = (category: string) => prefs.categories.find((c) => c.category === category)
+  const grantedOf = (category: string) => category === "offers" || category === "news" ? prefs.consent[category].granted : false
+  const policies = categoriesFor("customer").filter((p) => choiceOf(p.category))
+  const fixed = policies.filter((p) => p.required)
+
+  function close() {
+    setOpen(null)
+    setEmailAsk(null)
+  }
+
+  function choose(policy: NotificationCategoryPolicy, answer: PreferenceAnswer) {
+    const choice = choiceOf(policy.category)!
+    if (answerNeedsEmailWords(choice, grantedOf(policy.category), answer)) return setEmailAsk(answer)
+    close()
+    void save(policy, answer)
+  }
+
+  async function save(policy: NotificationCategoryPolicy, answer: PreferenceAnswer) {
+    const choice = choiceOf(policy.category)!
+    const { changes, consent } = answerChanges(choice, grantedOf(policy.category), answer)
+    if (changes.length === 0 && consent === null) return
+    const before = prefs
+    const after = { ...choice }
+    for (const c of changes) after[c.channel] = c.enabled
+    setPrefs({
+      ...prefs,
+      categories: prefs.categories.map((c) => (c.category === policy.category ? after : c)),
+      ...(consent === null
+        ? {}
+        : { askForOffers: false, consent: { ...prefs.consent, [policy.category]: { ...prefs.consent[policy.category as Marketing], granted: consent } } }),
+    })
+    capture({ name: "notification_answer_chosen", props: { category: policy.category, answer, surface: "web" } })
+    // The server names the surface.
+    const change: Omit<NotificationPreferencesChange, "surface"> = {
+      ...(changes.length > 0 ? { changes } : {}),
+      ...(consent === null ? {} : { consent: { [policy.category]: consent }, wordingVersion: MARKETING_CONSENT.version }),
+      ...(policy.marketing ? { via: "settings" as const } : {}),
+      ...(policy.marketing && changes.some((c) => c.channel === "email" && c.enabled) ? { emailWordingVersion: MARKETING_EMAIL_CONSENT.version } : {}),
+    }
     const res = await fetch("/api/notification-preferences", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(change),
     }).catch(() => null)
-    if (res?.ok) {
-      setPrefs((await res.json()) as NotificationPreferencesDTO)
-      return
-    }
+    if (res?.ok) return setPrefs((await res.json()) as NotificationPreferencesDTO)
     setPrefs(before)
-    if (res?.status === 409) {
-      toast.error("Our wording has changed. Refresh the page to see it, then try again.")
-    } else {
-      toast.error("We couldn't save that. Check your connection and try again.")
-    }
+    toast.error(
+      res?.status === 409
+        ? "Our wording has changed. Refresh the page to see it, then try again."
+        : "We couldn't save that. Check your connection and try again.",
+    )
   }
 
-  function setChannel(category: string, channel: Channel, enabled: boolean) {
-    const optimistic = { ...prefs, categories: prefs.categories.map((c) => (c.category === category ? { ...c, [channel]: enabled } : c)) }
-    capture({ name: "notification_setting_changed", props: { category, channel, enabled: enabled ? "true" : "false", surface: "web" } })
-    void save(prefs, optimistic, { changes: [{ category, channel, enabled }] })
-  }
-
-  /** 115: email for offers or news - turning it on is a yes in Effy's email wording, shown beside the switch. */
-  function setMarketingEmail(category: "offers" | "news", enabled: boolean) {
-    const optimistic = { ...prefs, categories: prefs.categories.map((c) => (c.category === category ? { ...c, email: enabled } : c)) }
-    capture({ name: "marketing_email_toggled", props: { category, on: enabled ? "true" : "false" } })
-    void save(prefs, optimistic, {
-      changes: [{ category, channel: "email", enabled }],
-      via: "settings",
-      ...(enabled ? { emailWordingVersion: MARKETING_EMAIL_CONSENT.version } : {}),
-    })
-  }
-
-  function setConsent(category: "offers" | "news", granted: boolean) {
-    const answer = { granted, answeredAt: prefs.consent[category].answeredAt }
-    const optimistic = { ...prefs, askForOffers: false, consent: { ...prefs.consent, [category]: answer } }
-    capture({ name: "notification_setting_changed", props: { category, channel: "consent", enabled: granted ? "true" : "false", surface: "web" } })
-    void save(prefs, optimistic, { consent: { [category]: granted }, via: "settings", wordingVersion: MARKETING_CONSENT.version })
-  }
+  const current = open ? preferenceAnswer(choiceOf(open.category)!, grantedOf(open.category)) : null
 
   return (
-    <div className="space-y-6">
-      {categoriesFor("customer").map((policy) => {
-        const choice = prefs.categories.find((c) => c.category === policy.category)
-        if (!choice) return null
-        return (
-          <div key={policy.category} className="space-y-6">
-            <Group policy={policy}>
-              {policy.required ? (
-                <Fixed policy={policy} />
-              ) : policy.marketing ? (
-                <Marketing
-                  policy={policy}
-                  choice={choice}
-                  granted={prefs.consent[policy.category as "offers" | "news"].granted}
-                  onConsent={(g) => setConsent(policy.category as "offers" | "news", g)}
-                  onPush={(e) => setChannel(policy.category, "push", e)}
-                  onEmail={(e) => setMarketingEmail(policy.category as "offers" | "news", e)}
-                />
-              ) : (
-                <Channels policy={policy} choice={choice} onChange={(ch, e) => setChannel(policy.category, ch, e)} />
-              )}
-            </Group>
-            {policy.category === "news" ? <p className="text-xs text-muted-foreground">{MARKETING_CONSENT.footnote}</p> : null}
+    <div>
+      <ul className="divide-y border-y">
+        {policies
+          .filter((p) => !p.required)
+          .map((policy) => {
+            const Icon = ICONS[policy.category] ?? Package
+            const answer = PREFERENCE_ANSWER_WORDS[preferenceAnswer(choiceOf(policy.category)!, grantedOf(policy.category))]
+            return (
+              <li key={policy.category}>
+                <button
+                  type="button"
+                  onClick={() => setOpen(policy)}
+                  aria-haspopup="dialog"
+                  className="flex min-h-15 w-full items-center gap-4 py-3 text-left hover:bg-muted/50"
+                >
+                  <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 font-medium">{policy.label}</span>
+                  <span className="text-sm text-muted-foreground">{answer}</span>
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                </button>
+              </li>
+            )
+          })}
+        {fixed.length > 0 ? (
+          <li className="flex min-h-15 items-center gap-4 py-3">
+            <Lock aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 font-medium">{fixed.map((p) => p.label).join(", ")}</span>
+            <span className="text-sm text-muted-foreground">Always on</span>
+          </li>
+        ) : null}
+      </ul>
+      {email ? <p className="pt-3 text-sm text-muted-foreground">Email goes to {email}.</p> : null}
+
+      <Dialog
+        open={open !== null}
+        onOpenChange={(o) => !o && close()}
+        title={emailAsk ? MARKETING_EMAIL_CONSENT.heading : (open?.label ?? "")}
+        description={emailAsk ? MARKETING_EMAIL_CONSENT.body : open?.description}
+      >
+        {open && emailAsk ? (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              className={btnClass("outline", "md", "flex-1")}
+              onClick={() => {
+                // "Not now" to email keeps the phone half of "Phone and email"; "Email" alone changes nothing.
+                const answer = emailAsk
+                close()
+                if (answer === "both") void save(open, "push")
+              }}
+            >
+              {MARKETING_EMAIL_CONSENT.no}
+            </button>
+            <button
+              type="button"
+              className={btnClass("outline", "md", "flex-1")}
+              onClick={() => {
+                const answer = emailAsk
+                close()
+                void save(open, answer)
+              }}
+            >
+              {MARKETING_EMAIL_CONSENT.yes}
+            </button>
           </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function Group({ policy, children }: { policy: NotificationCategoryPolicy; children: React.ReactNode }) {
-  return (
-    <section aria-labelledby={`pref-${policy.category}`}>
-      <h3 id={`pref-${policy.category}`} className="mb-2 text-sm font-medium text-muted-foreground">
-        {policy.label}
-      </h3>
-      <div className="divide-y rounded-lg border">{children}</div>
-    </section>
-  )
-}
-
-function SwitchRow({ id, label, supporting, checked, onChange }: { id: string; label: string; supporting?: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="flex min-h-14 items-center gap-4 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <label htmlFor={id} className="font-medium">
-          {label}
-        </label>
-        {supporting ? <p className="text-sm text-muted-foreground">{supporting}</p> : null}
-      </div>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </div>
-  )
-}
-
-function Channels({ policy, choice, onChange }: { policy: NotificationCategoryPolicy; choice: PreferenceCategoryDTO; onChange: (ch: Channel, enabled: boolean) => void }) {
-  return (
-    <>
-      <p className="px-4 py-3 text-sm text-muted-foreground">{policy.description}</p>
-      <SwitchRow id={`${policy.category}-push`} label="App notifications" checked={choice.push} onChange={(v) => onChange("push", v)} />
-      {choice.changeable.includes("email") ? (
-        <SwitchRow id={`${policy.category}-email`} label="Email" checked={choice.email} onChange={(v) => onChange("email", v)} />
-      ) : null}
-    </>
-  )
-}
-
-function Marketing({
-  policy,
-  choice,
-  granted,
-  onConsent,
-  onPush,
-  onEmail,
-}: {
-  policy: NotificationCategoryPolicy
-  choice: PreferenceCategoryDTO
-  granted: boolean
-  onConsent: (granted: boolean) => void
-  onPush: (enabled: boolean) => void
-  onEmail: (enabled: boolean) => void
-}) {
-  return (
-    <>
-      <SwitchRow id={`${policy.category}-consent`} label={`Hear about ${policy.label.toLowerCase()}`} supporting={policy.description} checked={granted} onChange={onConsent} />
-      {granted ? <SwitchRow id={`${policy.category}-push`} label="App notifications" checked={choice.push} onChange={onPush} /> : null}
-      {/* 115: email is its own yes, in Effy's email wording - shown here, beside the switch that gives it. */}
-      {granted && choice.changeable.includes("email") ? (
-        <SwitchRow id={`${policy.category}-email`} label="Email" supporting={MARKETING_EMAIL_CONSENT.body} checked={choice.email} onChange={onEmail} />
-      ) : null}
-    </>
-  )
-}
-
-function Fixed({ policy }: { policy: NotificationCategoryPolicy }) {
-  return (
-    <div className="flex items-center gap-4 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <p>{policy.description}</p>
-        {policy.reason ? <p className="text-sm text-muted-foreground">{policy.reason}</p> : null}
-      </div>
-      <span className="text-sm text-muted-foreground">Always on</span>
+        ) : open ? (
+          <>
+            <div role="radiogroup" aria-label={open.label} className="divide-y border-y">
+              {PREFERENCE_ANSWERS.map((answer) => (
+                <button
+                  key={answer}
+                  type="button"
+                  role="radio"
+                  aria-checked={current === answer}
+                  onClick={() => choose(open, answer)}
+                  className="flex min-h-12 w-full items-center justify-between gap-3 text-left hover:bg-muted/50"
+                >
+                  <span className={current === answer ? "font-semibold" : undefined}>{PREFERENCE_ANSWER_WORDS[answer]}</span>
+                  {current === answer ? <Check aria-hidden="true" className="size-5 text-primary" /> : null}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm text-muted-foreground">{open.marketing ? MARKETING_CONSENT.footnote : OFF_NOTE}</p>
+          </>
+        ) : null}
+      </Dialog>
     </div>
   )
 }

@@ -1,8 +1,24 @@
 package com.effyshopping.customer.mobile.features.notifications.presentation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
+import com.effyshopping.customer.mobile.core.presentation.EffyIconButton
+import com.effyshopping.customer.mobile.core.presentation.EffySize
+import com.effyshopping.customer.mobile.core.presentation.EffyTab
+import com.effyshopping.customer.mobile.core.presentation.EffyTabs
+import com.effyshopping.customer.mobile.features.notifications.domain.InboxRow
+import com.effyshopping.customer.mobile.resources.lucide_check_check
+import com.effyshopping.customer.mobile.resources.lucide_chevron_down
+import com.effyshopping.customer.mobile.resources.lucide_circle_alert
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,13 +60,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
 import com.effyshopping.customer.mobile.core.platform.rememberSetAppBadge
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
-import com.effyshopping.customer.mobile.core.presentation.EffyChip
 import com.effyshopping.customer.mobile.core.presentation.EffyEmptyState
 import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
-import com.effyshopping.customer.mobile.core.presentation.EffyGroup
-import com.effyshopping.customer.mobile.core.presentation.EffyNavRow
-import com.effyshopping.customer.mobile.core.presentation.EffyRowIcon
-import com.effyshopping.customer.mobile.core.presentation.EffySectionHeader
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
 import com.effyshopping.customer.mobile.core.presentation.ProductImage
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
@@ -74,10 +84,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * Notifications (110 US1): everything Effy told the shopper, newest first, grouped by day on Effy's clock, important
- * ones pinned on top. All / Unread and the categories they have items in. Tap to open what it is about (and it is read);
- * swipe to archive, with Undo; mark all read. Opening it clears the bell. Live: a new notification appears without a
- * refresh, and nothing is re-read on a timer.
+ * Notifications (110 US1, redesigned in 123): everything Effy told the shopper, newest first, under its day on Effy's
+ * clock, important ones set apart on top. Everything about one order is ONE row, with the earlier words folded under it.
+ * Mark all read and settings are icons in the header; plain tabs filter a longer inbox. Tap to open what it is about
+ * (and it is read); swipe to archive, with Undo. Opening it clears the bell. Live: nothing is re-read on a timer.
  *
  * [onOpen] routes an item's destination through the shell's push router; an item this build cannot open shows its
  * detail sheet instead (FR-013). No centred dialog, no drop-down (customer app rule).
@@ -115,14 +125,13 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
                 snackbar.showSnackbar("We couldn't change that. Try again in Notification settings.")
                 return@launch
             }
-            val what = if (item.category == "news") "news" else "offers"
-            val result = snackbar.showSnackbar("You won't get  from Effy any more", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            val result = snackbar.showSnackbar(MarketingStop.stopped(item.category), actionLabel = "Undo", duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) marketingStop.undo(item.category)
         }
     }
 
-    fun archive(item: InboxItem) {
-        val archived = vm.archive(item) ?: return
+    fun archive(row: InboxRow) {
+        val archived = vm.archive(row) ?: return
         scope.launch {
             val result = snackbar.showSnackbar("Notification archived", actionLabel = "Undo", duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) vm.undo(archived)
@@ -130,8 +139,21 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
     }
 
     Column(Modifier.fillMaxSize()) {
-        EffyAppBar(title = "Notifications")
-        FilterRow(state, onFilter = vm::selectFilter, onCategory = vm::selectCategory, onMarkAllRead = vm::markAllRead)
+        EffyAppBar(
+            title = "Notifications",
+            actions = {
+                if (state.anyUnread) EffyIconButton(Res.drawable.lucide_check_check, contentDescription = "Mark all read", onClick = vm::markAllRead)
+                EffyIconButton(Res.drawable.lucide_settings, contentDescription = "Notification settings", onClick = onSettings)
+            },
+        )
+        if (state.showTabs) {
+            EffyTabs(
+                listOf(
+                    EffyTab("All", selected = !state.filtered) { vm.selectFilter(InboxFilter.ALL) },
+                    EffyTab("Unread", selected = state.filter == InboxFilter.UNREAD, marked = state.anyUnread) { vm.selectFilter(InboxFilter.UNREAD) },
+                ) + state.chips.map { chip -> EffyTab(chip.label, selected = state.category == chip.key) { vm.selectCategory(chip.key) } },
+            )
+        }
         when {
             state.loading -> InboxSkeleton()
             state.loadFailed -> EffyErrorState(title = "We couldn't load your notifications", onRetry = vm::load)
@@ -143,15 +165,12 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
                 onAction = { vm.selectFilter(InboxFilter.ALL) },
                 modifier = Modifier.weight(1f),
             )
-            state.empty -> Column(Modifier.weight(1f)) {
-                EffyEmptyState(
-                    title = "You're all caught up",
-                    body = "When there's news about an order or your points, we'll tell you here and on your phone.",
-                    icon = Res.drawable.lucide_bell,
-                    modifier = Modifier.weight(1f),
-                )
-                SettingsRow(onSettings)
-            }
+            state.empty -> EffyEmptyState(
+                title = "You're all caught up",
+                body = "When there's news about an order or your points, we'll tell you here and on your phone.",
+                icon = Res.drawable.lucide_bell,
+                modifier = Modifier.weight(1f),
+            )
             else -> {
                 val list = rememberLazyListState()
                 LaunchedEffect(list, state.nextCursor) {
@@ -160,17 +179,15 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
                         .filter { it >= list.layoutInfo.totalItemsCount - 4 }
                         .collect { vm.loadMore() }
                 }
+                val groups = remember(state.items, now) { InboxGrouping.group(state.rows, now) }
                 LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    if (state.pinned.isNotEmpty()) {
-                        item(key = "h-pinned") { EffySectionHeader("Important", modifier = Modifier.padding(top = EffySpacing.md)) }
-                        items(state.pinned, key = { "p-${it.id}" }) { item ->
-                            EffySwipeRow(onSwiped = { archive(item) }) { InboxRow(item, now, onClick = { tap(item) }) }
-                        }
+                    items(state.pinned, key = { "p-${it.id}" }) { item ->
+                        EffySwipeRow(onSwiped = { archive(InboxRow(item)) }) { ImportantRow(item, now, onClick = { tap(item) }) }
                     }
-                    for (group in InboxGrouping.group(state.items, now)) {
-                        item(key = "h-${group.heading}") { EffySectionHeader(group.heading, modifier = Modifier.padding(top = EffySpacing.md)) }
-                        items(group.items, key = { it.id }) { item ->
-                            EffySwipeRow(onSwiped = { archive(item) }) { InboxRow(item, now, onClick = { tap(item) }) }
+                    for (group in groups) {
+                        item(key = "h-${group.heading}") { DayHeading(group.heading) }
+                        items(group.rows, key = { it.key }) { row ->
+                            EffySwipeRow(onSwiped = { archive(row) }) { InboxThreadRow(row, now, onClick = { tap(row.lead) }) }
                         }
                     }
                     item(key = "end") {
@@ -180,11 +197,11 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
                                 "That's everything from the last 6 months.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth().padding(EffySpacing.lg),
                             )
                         }
                     }
-                    item(key = "settings") { SettingsRow(onSettings) }
                 }
             }
         }
@@ -194,7 +211,7 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
         val marketing = MarketingStop.isMarketing(item.category)
         val goes = item.destination != null && (marketing || item.isMessage)
         EffySheet(
-            title = item.title,
+            title = null,
             onDismiss = { detail = null },
             cancelLabel = "Close",
             primaryLabel = if (goes) (if (item.category == "offers") "See offer" else "Open") else null,
@@ -204,109 +221,201 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
                 ProductImage(
                     url,
                     item.title,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).padding(bottom = EffySpacing.md),
+                    modifier = Modifier.padding(top = EffySpacing.s).fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium),
                 )
             }
-            Text(item.body, style = MaterialTheme.typography.bodyLarge)
-            item.endsLabel?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = EffySpacing.s))
+            Column(Modifier.padding(top = EffySpacing.s)) {
+                val kick = listOfNotNull(InboxCategories.of(item.category)?.label, item.endsLabel).joinToString(" · ")
+                if (kick.isNotBlank()) Text(kick, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(item.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             }
+            Text(item.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (marketing) {
-                EffyTextLink(MarketingStop.label(item.category), onClick = { stopMarketing(item) }, modifier = Modifier.padding(top = EffySpacing.md))
+                EffyTextLink(MarketingStop.label(item.category), onClick = { stopMarketing(item) })
             }
         }
     }
 }
 
 @Composable
-private fun FilterRow(
-    state: InboxUiState,
-    onFilter: (InboxFilter) -> Unit,
-    onCategory: (String) -> Unit,
-    onMarkAllRead: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = EffySpacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
-        ) {
-            EffyChip("All", selected = state.filter == InboxFilter.ALL && state.category == null, onClick = { onFilter(InboxFilter.ALL) })
-            EffyChip("Unread", selected = state.filter == InboxFilter.UNREAD, onClick = { onFilter(InboxFilter.UNREAD) })
-            for (chip in state.chips) {
-                EffyChip(chip.label, selected = state.category == chip.key, onClick = { onCategory(chip.key) })
-            }
-        }
-        if (state.anyUnread) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = EffySpacing.s), contentAlignment = Alignment.CenterEnd) {
-                EffyTextLink("Mark all read", onClick = onMarkAllRead)
-            }
-        }
-    }
-}
-
-@Composable
-private fun InboxRow(item: InboxItem, now: Long, onClick: () -> Unit) {
-    val time = InboxGrouping.timeLabel(item, now)
-    val meta = listOfNotNull(time.ifBlank { null }, item.endsLabel).joinToString(" · ")
-    Row(
+private fun DayHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .clickable(onClick = onClick)
-            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md)
-            .semantics { if (!item.read) contentDescription = "Unread. ${item.title}. ${item.body}. $meta" },
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(
-            modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(InboxCategories.icon(item.category)), contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Column(Modifier.weight(1f).padding(start = EffySpacing.md)) {
-            Text(
-                item.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (item.read) FontWeight.Normal else FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                item.body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (meta.isNotBlank()) {
-                Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+            .padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.lg, bottom = EffySpacing.xs)
+            .semantics { heading() },
+    )
+}
+
+/** The kind's icon in a quiet circle - or the message's own picture - with a mark on its corner while it is unread. */
+@Composable
+private fun RowTile(item: InboxItem, unread: Boolean, important: Boolean = false) {
+    val ground = if (important) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant
+    Box(Modifier.size(40.dp)) {
+        val picture = item.imageUrl
+        if (picture != null) {
+            ProductImage(picture, item.title, modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium))
+        } else {
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
+                Icon(
+                    painterResource(if (important) Res.drawable.lucide_circle_alert else InboxCategories.icon(item.category)),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = if (important) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-        Box(Modifier.padding(start = EffySpacing.s, top = 6.dp).size(10.dp)) {
-            if (!item.read) Box(Modifier.fillMaxSize().clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+        if (unread) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 2.dp, y = (-2).dp)
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(2.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
         }
     }
 }
 
+/** Title with its time on the same line, up to two lines of words, and the order or the end. */
 @Composable
-private fun SettingsRow(onSettings: () -> Unit) {
-    EffyGroup(modifier = Modifier.padding(EffySpacing.lg)) {
-        EffyNavRow(
-            "Notification settings",
-            leading = { EffyRowIcon(Res.drawable.lucide_settings) },
-            // 111: Effy's own settings screen (choices per kind, offers yes/no), which links to the phone's when needed.
-            supporting = "Choose what Effy sends you, and how",
-            onClick = onSettings,
-            divider = false,
+private fun RowWords(item: InboxItem, time: String, unread: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+            Text(
+                item.title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).alignByBaseline(),
+            )
+            Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
+        }
+        Text(
+            item.body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
+        metaOf(item)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+private fun metaOf(item: InboxItem): String? =
+    listOfNotNull(item.orderNumber?.let { "Order $it" }, item.endsLabel).joinToString(" · ").ifBlank { null }
+
+private fun spoken(item: InboxItem, time: String, unread: Boolean): String =
+    listOfNotNull(if (unread) "Unread" else null, item.title, item.body, metaOf(item), time.ifBlank { null }).joinToString(". ")
+
+@Composable
+private fun InboxThreadRow(row: InboxRow, now: Long, onClick: () -> Unit) {
+    val item = row.lead
+    val time = InboxGrouping.timeLabel(item, now)
+    val unread = !row.read
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md)
+                .semantics(mergeDescendants = true) { contentDescription = spoken(item, time, unread) },
+            horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+        ) {
+            RowTile(item, unread)
+            RowWords(item, time, unread, Modifier.weight(1f))
+        }
+        if (row.earlier.isNotEmpty()) EarlierUpdates(row, now)
+    }
+}
+
+/** "2 earlier updates": unfolds what was said before, newest first, without opening the order. */
+@Composable
+private fun EarlierUpdates(row: InboxRow, now: Long) {
+    var unfolded by rememberSaveable(row.key) { mutableStateOf(false) }
+    val n = row.earlier.size
+    Column(Modifier.fillMaxWidth().padding(start = EffySpacing.lg + 40.dp + EffySpacing.md, end = EffySpacing.lg)) {
+        Row(
+            modifier = Modifier
+                .offset(y = (-8).dp)
+                .heightIn(min = EffySize.target)
+                .clickable(role = Role.Button) { unfolded = !unfolded }
+                .semantics { stateDescription = if (unfolded) "shown" else "hidden" },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EffySpacing.xs),
+        ) {
+            Text(
+                if (n == 1) "1 earlier update" else "$n earlier updates",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Icon(
+                painterResource(Res.drawable.lucide_chevron_down),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp).rotate(if (unfolded) 180f else 0f),
+            )
+        }
+        AnimatedVisibility(unfolded) {
+            Column(Modifier.fillMaxWidth().padding(bottom = EffySpacing.md)) {
+                for (earlier in row.earlier) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(8.dp).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                        Text(
+                            earlier.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            InboxGrouping.timeLabel(earlier, now),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** An important item still pinned: set apart on a quiet ground with its icon in ink, until it is read or its time ends. */
+@Composable
+private fun ImportantRow(item: InboxItem, now: Long, onClick: () -> Unit) {
+    val time = InboxGrouping.timeLabel(item, now)
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = EffySpacing.lg, vertical = EffySpacing.xs)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(EffySpacing.md)
+                .semantics(mergeDescendants = true) { contentDescription = "Important. ${spoken(item, time, !item.read)}" },
+            horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+        ) {
+            RowTile(item, unread = false, important = true)
+            RowWords(item, time, unread = true, modifier = Modifier.weight(1f))
+        }
     }
 }
 
 /** The inbox's own shape while it loads: a heading and rows with an icon, a title and two lines (skeleton rule). */
 @Composable
 private fun InboxSkeleton() {
-    Column(Modifier.fillMaxWidth().padding(top = EffySpacing.md)) {
-        Text("Today", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s))
+    Column(Modifier.fillMaxWidth()) {
+        DayHeading("Today")
         repeat(6) { Column(Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md)) { RowSkeleton() } }
     }
 }
@@ -316,7 +425,7 @@ private fun RowSkeleton() {
     Row(verticalAlignment = Alignment.Top) {
         EffySkeletonBlock(Modifier.size(40.dp), radius = 20.dp)
         Column(Modifier.weight(1f).padding(start = EffySpacing.md)) {
-            EffySkeletonText(MaterialTheme.typography.titleSmall, widthFraction = 0.5f)
+            EffySkeletonText(MaterialTheme.typography.bodyLarge, widthFraction = 0.5f)
             EffySkeletonText(MaterialTheme.typography.bodyMedium, widthFraction = 0.9f)
             Spacer(Modifier.size(2.dp))
             EffySkeletonText(MaterialTheme.typography.bodySmall, widthFraction = 0.25f)

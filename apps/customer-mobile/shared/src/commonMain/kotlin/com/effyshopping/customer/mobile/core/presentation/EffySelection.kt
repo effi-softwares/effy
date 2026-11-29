@@ -6,7 +6,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -177,6 +185,50 @@ fun EffyCheckboxRow(
                 checkmarkColor = MaterialTheme.colorScheme.onPrimary,
             ),
         )
+    }
+}
+
+/** One of [EffyTabs]: its words, and a small mark when something in it waits. */
+data class EffyTab(val label: String, val selected: Boolean, val marked: Boolean = false, val onClick: () -> Unit)
+
+/**
+ * Plain tabs (123): words on a hairline, the chosen one in ink with a line under it. They scroll sideways when they do
+ * not fit, and each is a 48dp target.
+ */
+@Composable
+fun EffyTabs(tabs: List<EffyTab>, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = EffySpacing.s).selectableGroup(),
+        ) {
+            for (tab in tabs) {
+                Column(
+                    modifier = Modifier
+                        .heightIn(min = EffySize.target)
+                        .width(IntrinsicSize.Max)
+                        .selectable(selected = tab.selected, role = Role.Tab, onClick = tab.onClick)
+                        .padding(horizontal = EffySpacing.s)
+                        .then(if (tab.marked) Modifier.semantics { stateDescription = "has new" } else Modifier),
+                ) {
+                    Row(
+                        modifier = Modifier.heightIn(min = EffySize.target - 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EffySpacing.xs),
+                    ) {
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (tab.selected) FontWeight.SemiBold else FontWeight.Normal),
+                            color = if (tab.selected) ink else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        if (tab.marked) Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    }
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (tab.selected) ink else Color.Transparent))
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

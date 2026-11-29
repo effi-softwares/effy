@@ -63,8 +63,8 @@ import org.jetbrains.compose.resources.painterResource
 
 /**
  * The app's frame: no dark ribbon above the header (the status-bar area is the page's white), no border
- * under any header, and a header holds only the title or wordmark, Back and the notifications bell (the
- * cart is in the tab bar; there is no `trailing` slot).
+ * under any header, and a header holds only the title or wordmark, Back, the notifications bell and - on a pushed
+ * page - at most two of the page's own icons (`actions`; 123). The cart is in the tab bar.
  */
 
 /** Opens Notifications from any header. Provided once by the shell, so screens never wire it. */
@@ -195,6 +195,8 @@ fun EffyAppBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = LocalNavBack.current,
     showBell: Boolean = false,
+    /** The page's own icons, at the end: at most two, so a centred title keeps its room. */
+    actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
 ) {
     val onBell = LocalOpenNotifications.current
     Box(
@@ -215,6 +217,8 @@ fun EffyAppBar(
         )
         if (showBell && onBell != null) {
             EffyBell(onBell, modifier = Modifier.align(Alignment.CenterEnd))
+        } else if (actions != null) {
+            Row(modifier = Modifier.align(Alignment.CenterEnd), content = actions)
         }
     }
 }

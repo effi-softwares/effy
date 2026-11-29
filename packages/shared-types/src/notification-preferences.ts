@@ -100,3 +100,51 @@ export interface NotificationSettingsUpdate {
   promoPushPerWeek: number;
   maxRecipientsPerMessage: number;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 123: the one answer a customer gives per kind - settings shows it in words and offers these four, never switches.
+// Kotlin twin: the customer app's `PreferenceAnswer`.
+
+export type PreferenceAnswer = "both" | "push" | "email" | "off";
+
+export const PREFERENCE_ANSWERS: readonly PreferenceAnswer[] = ["both", "push", "email", "off"];
+
+export const PREFERENCE_ANSWER_WORDS: Record<PreferenceAnswer, string> = {
+  both: "Phone and email",
+  push: "Phone",
+  email: "Email",
+  off: "Off",
+};
+
+/** The answer a kind has now. Offers and news are off without their yes, whatever the channels hold. */
+export function preferenceAnswer(choice: Pick<PreferenceCategoryDTO, "marketing" | "push" | "email">, granted: boolean): PreferenceAnswer {
+  if (choice.marketing && !granted) return "off";
+  if (choice.push && choice.email) return "both";
+  if (choice.push) return "push";
+  return choice.email ? "email" : "off";
+}
+
+/** Whether an answer needs Effy's marketing-email words first (115): email for offers or news that is not on already. */
+export function answerNeedsEmailWords(choice: Pick<PreferenceCategoryDTO, "marketing" | "push" | "email">, granted: boolean, answer: PreferenceAnswer): boolean {
+  const now = preferenceAnswer(choice, granted);
+  return choice.marketing && (answer === "both" || answer === "email") && now !== "both" && now !== "email";
+}
+
+/**
+ * What an answer changes: the channels that differ, and for offers and news the yes or no itself. Turning one off says
+ * no and leaves the channels as they were, so nothing is recorded that they did not choose.
+ */
+export function answerChanges(
+  choice: Pick<PreferenceCategoryDTO, "category" | "marketing" | "push" | "email">,
+  granted: boolean,
+  answer: PreferenceAnswer,
+): { changes: PreferenceChoiceChange[]; consent: boolean | null } {
+  if (choice.marketing && answer === "off") return { changes: [], consent: granted ? false : null };
+  const push = answer === "both" || answer === "push";
+  const email = answer === "both" || answer === "email";
+  const changes: PreferenceChoiceChange[] = [];
+  if (choice.push !== push) changes.push({ category: choice.category, channel: "push", enabled: push });
+  // A yes to marketing email is always said again when the kind itself was off: it is part of this answer.
+  if (choice.email !== email || (choice.marketing && !granted && email)) changes.push({ category: choice.category, channel: "email", enabled: email });
+  return { changes, consent: choice.marketing && !granted ? true : null };
+}

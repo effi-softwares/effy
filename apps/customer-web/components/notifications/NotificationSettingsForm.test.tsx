@@ -43,56 +43,82 @@ beforeEach(() => {
   }))
 })
 
-describe("notification settings on the website (111 US1)", () => {
-  it("shows every category, offers and news off, important and support fixed with the reason", () => {
-    render(<NotificationSettingsForm initial={PREFS} />)
-    for (const h of ["Order updates", "Points", "Offers", "News", "Important", "Support"]) expect(screen.getByRole("heading", { name: h })).toBeTruthy()
-    expect(screen.getByRole("switch", { name: "Hear about offers" }).getAttribute("aria-checked")).toBe("false")
-    expect(screen.getAllByText("Always on")).toHaveLength(2)
-    expect(screen.getAllByText("These can't be turned off.")).toHaveLength(2)
-    expect(screen.getByText(MARKETING_CONSENT.footnote)).toBeTruthy()
+const yes = (over: Partial<NotificationPreferencesDTO["categories"][number]> = {}): NotificationPreferencesDTO => ({
+  ...PREFS,
+  categories: PREFS.categories.map((c) => (c.category === "offers" ? { ...c, ...over } : c)),
+  consent: { ...PREFS.consent, offers: { granted: true, answeredAt: "2026-11-10T00:00:00Z" } },
+})
+const show = (prefs = PREFS) => render(<NotificationSettingsForm initial={prefs} email="sam@example.com" />)
+const pick = async (row: RegExp, answer: string) => {
+  await userEvent.click(screen.getByRole("button", { name: row }))
+  await userEvent.click(await screen.findByRole("radio", { name: answer }))
+}
+
+describe("notification settings on the website (123 US2)", () => {
+  it("says each kind's answer in words, with no switch anywhere", () => {
+    show()
+    expect(screen.getByRole("button", { name: /Order updates.*Phone and email/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /Offers.*Off/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /News.*Off/ })).toBeTruthy()
+    expect(screen.getByText("Important, Support")).toBeTruthy()
+    expect(screen.getByText("Always on")).toBeTruthy()
+    expect(screen.getByText("Email goes to sam@example.com.")).toBeTruthy()
+    expect(screen.queryByRole("switch")).toBeNull()
   })
 
-  it("a switch sends only that change", async () => {
-    render(<NotificationSettingsForm initial={PREFS} />)
-    const orderSwitches = screen.getAllByRole("switch", { name: "App notifications" })
-    await userEvent.click(orderSwitches[0]!)
+  it("an answer sends only what differs", async () => {
+    show()
+    await pick(/Order updates/, "Email")
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toEqual({ url: "/api/notification-preferences", body: { changes: [{ category: "orders", channel: "push", enabled: false }] } })
   })
 
-  it("turning offers on is a yes in Effy's current words, and shows its app switch", async () => {
-    respond = () => ({ ok: true, status: 200, json: async () => ({ ...PREFS, consent: { ...PREFS.consent, offers: { granted: true, answeredAt: "2026-11-10T00:00:00Z" } } }) })
-    render(<NotificationSettingsForm initial={PREFS} />)
-    await userEvent.click(screen.getByRole("switch", { name: "Hear about offers" }))
+  it("Phone for offers is the yes, in Effy's current words; Off is the no", async () => {
+    respond = () => ({ ok: true, status: 200, json: async () => yes() })
+    show()
+    await userEvent.click(screen.getByRole("button", { name: /Offers/ }))
+    expect(await screen.findByText(MARKETING_CONSENT.footnote)).toBeTruthy()
+    await userEvent.click(screen.getByRole("radio", { name: "Phone" }))
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0]!.body).toEqual({ consent: { offers: true }, via: "settings", wordingVersion: MARKETING_CONSENT.version })
-    expect(screen.getByRole("switch", { name: "Hear about offers" }).getAttribute("aria-checked")).toBe("true")
+    expect(calls[0]!.body).toEqual({ consent: { offers: true }, wordingVersion: MARKETING_CONSENT.version, via: "settings" })
+    expect(await screen.findByRole("button", { name: /Offers.*Phone/ })).toBeTruthy()
+    await pick(/Offers/, "Off")
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls[1]!.body).toEqual({ consent: { offers: false }, wordingVersion: MARKETING_CONSENT.version, via: "settings" })
+  })
+
+  it("email for offers shows Effy's email words first, and the yes sends both in one change", async () => {
+    show()
+    await pick(/Offers/, "Phone and email")
+    expect(calls).toHaveLength(0)
+    expect(screen.getByText(MARKETING_EMAIL_CONSENT.body)).toBeTruthy()
+    await userEvent.click(screen.getByRole("button", { name: MARKETING_EMAIL_CONSENT.yes }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]!.body).toEqual({
+      changes: [{ category: "offers", channel: "email", enabled: true }],
+      consent: { offers: true },
+      wordingVersion: MARKETING_CONSENT.version,
+      via: "settings",
+      emailWordingVersion: MARKETING_EMAIL_CONSENT.version,
+    })
+  })
+
+  it("Not now to email keeps the phone half, and changes nothing when only email was asked for", async () => {
+    show()
+    await pick(/Offers/, "Phone and email")
+    await userEvent.click(screen.getByRole("button", { name: MARKETING_EMAIL_CONSENT.no }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]!.body).toEqual({ consent: { offers: true }, wordingVersion: MARKETING_CONSENT.version, via: "settings" })
+    await pick(/News/, "Email")
+    await userEvent.click(screen.getByRole("button", { name: MARKETING_EMAIL_CONSENT.no }))
+    expect(calls).toHaveLength(1)
   })
 
   it("a refused change comes back, with a reason", async () => {
     respond = () => ({ ok: false, status: 502, json: async () => ({}) })
-    render(<NotificationSettingsForm initial={PREFS} />)
-    const email = screen.getAllByRole("switch", { name: "Email" })[0]!
-    await userEvent.click(email)
+    show()
+    await pick(/Order updates/, "Off")
     await waitFor(() => expect(toast).toHaveBeenCalled())
-    expect(email.getAttribute("aria-checked")).toBe("true")
-  })
-
-  // 115: email for offers is its own yes, in Effy's email words shown beside the switch.
-  it("email for offers appears once they said yes, shows the email wording, and sends it when turned on", async () => {
-    const yes = { ...PREFS, consent: { ...PREFS.consent, offers: { granted: true, answeredAt: "2026-11-10T00:00:00Z" } } }
-    render(<NotificationSettingsForm initial={yes} />)
-    expect(screen.getByText(MARKETING_EMAIL_CONSENT.body)).toBeTruthy()
-    const emails = screen.getAllByRole("switch", { name: "Email" })
-    // orders, points, then offers (news has no yes, so no email switch)
-    expect(emails).toHaveLength(3)
-    await userEvent.click(emails[2]!)
-    await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0]!.body).toEqual({
-      changes: [{ category: "offers", channel: "email", enabled: true }],
-      via: "settings",
-      emailWordingVersion: MARKETING_EMAIL_CONSENT.version,
-    })
+    expect(screen.getByRole("button", { name: /Order updates.*Phone and email/ })).toBeTruthy()
   })
 })

@@ -361,7 +361,7 @@ export async function commitWave(
       [roundId, note],
     );
     // A round under way grew: "Run updated".
-    await enqueueRoundChanged(tx, roundId, round.driver_id);
+    await enqueueRoundChanged(tx, roundId, round.driver_id, "added");
   }
 
   if (assigned === 0) {

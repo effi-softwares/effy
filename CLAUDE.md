@@ -699,6 +699,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
+- **123-notifications-redesign** - Notifications Redesign (one row per order or run, settings as one answer per kind - no switches - header icons; drivers told 14 things in words that name the run, a settings page and a test notification) - built 2026-11-29; not migrated, deployed or walked; new consent sentence is a draft
 - **122-account-deletion-store-ready** - Account Deletion, Ready for the Stores (three steps and a done screen; signing in during the 30 days shows the date and Restore in the app and on the website, never the barred screen; emails at closing, restoring and erasure - the last leaves no trace; one statement of what is erased and kept in `account-deletion.ts`, held against privacy policy v3; delivery photos at 180 days, analytics, every stored file version, `make reapply-erasures`; no new routes) - built 2026-11-29; not applied, migrated, deployed or walked
 - **121-in-app-updates** - App Updates Inside the App (before Home, each app reads `media.<zone>/app-updates/<app>.json`: below `minimum` a full screen, below `recommended` a sheet every launch, below `latest` once; Android updates through Play in-app, iPhone opens the App Store; settings in `config/app-updates/<env>/<app>.json`, `make app-updates ENV=<env>`; no back-office page; Android and iOS numbered independently) - signed off 2026-11-13: applied and published in dev, walked on Android and iPhone; store-only checks wait for the listings
 - **120-effy-toasts** - Effy's Own Toasts (one toast built from scratch for the three web apps, replacing sonner and the storefront's own; spring motion; a failure is never replaced by a lesser message; one sound set with a policy per app - the shop's new-order chime moved into it; new-notification toasts in shop-web and the storefront; first load 3.2 KB, the rest on demand; `make toast-guard`) - signed off 2026-11-13: deployed to dev and walked; sound in both consoles, top centre
@@ -796,5 +797,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/122-account-deletion-store-ready/plan.md
+at specs/123-notifications-redesign/plan.md
 <!-- SPECKIT END -->

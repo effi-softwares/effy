@@ -4,12 +4,12 @@ package com.effyshopping.customer.mobile.features.legal.generated
 
 /** Effy's own words for the marketing ask (111). A change is a new `version`. */
 object MarketingConsent {
-    const val version = "marketing-2026-11"
+    const val version = "marketing-2026-12"
     const val heading = "Hear about offers from Effy?"
     const val body = "We'll send you the occasional offer and news about new products, as notifications in the app and in your inbox. Order updates come either way. You can stop at any time in Notifications settings."
     const val yes = "Yes, tell me"
     const val no = "Not now"
-    const val footnote = "Effy sends these only if you've said yes. Turning one on means you agree to hear from us about it."
+    const val footnote = "Effy sends offers and news only if you've said yes. Choosing phone or email means you agree to hear from us about it. Choose Off to stop."
     const val stopOffers = "Stop offers like this"
     const val stopNews = "Stop news like this"
 }

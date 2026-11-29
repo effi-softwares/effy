@@ -5,6 +5,7 @@ import type { HoldingIssueRequest, HoldingReturnRequest, VehicleDetail } from "@
 
 import * as driverRepo from "../drivers/repository";
 import { recordAudit } from "../shared/audit";
+import { enqueueVehicleChanged } from "../shared/driver-push";
 import { conflict, notFound, validationError } from "../shared/errors";
 import * as vehicleRepo from "../vehicles/repository";
 import { ISSUABLE_STATUS } from "../vehicles/sql";
@@ -71,6 +72,7 @@ export async function issueVehicle(
           },
           tx,
         );
+        await enqueueVehicleChanged(tx, holdingId, "issued");
       },
     );
   } catch (err) {
@@ -129,6 +131,7 @@ export async function returnVehicle(
         },
         tx,
       );
+      await enqueueVehicleChanged(tx, holdingId, "returned");
     });
   } catch (err) {
     // The odometer rule is the schema's check, so it holds for every writer.

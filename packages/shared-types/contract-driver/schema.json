@@ -1614,6 +1614,13 @@
           ],
           "type": "string"
         },
+        "orderNumber": {
+          "description": "The order it is about, as the customer knows it (\"EFY-7K2M9P\"); null when it is not about an order.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "pinnedUntil": {
           "type": [
             "string",
@@ -1621,6 +1628,13 @@
           ]
         },
         "readAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thread": {
+          "description": "What it belongs to (123): the one order or the one run it is about, so everything about it is one row (`foldInbox`). Worked out when the inbox is read; null for an item that stands alone.",
           "type": [
             "string",
             "null"
@@ -1645,7 +1659,9 @@
         "readAt",
         "pinnedUntil",
         "endsLabel",
-        "imageUrl"
+        "imageUrl",
+        "thread",
+        "orderNumber"
       ],
       "type": "object"
     },

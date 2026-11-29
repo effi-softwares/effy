@@ -55,7 +55,7 @@ export const RESOLVE_EXCEPTION = `
          resolution_note = $3
    WHERE id = $1
      AND resolved_at IS NULL
-  RETURNING id, resolved_at
+  RETURNING id, resolved_at, driver_id
 `;
 
 export const EXCEPTION_BY_ID = `

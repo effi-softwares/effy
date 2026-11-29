@@ -35,11 +35,11 @@ in its `AnalyticsEvent` sealed class; the per-app drift check keeps them aligned
 | `inbox_item_archived` | `{ type, category }` | An item was archived (swipe or the archive action). Shop console: `notif_inbox_archived` |
 | `inbox_archive_undone` | `{ type, category }` | Undo after archiving. Shop console: `notif_inbox_undo` |
 | `inbox_marked_all_read` | - | Mark all read. Shop console: `notif_inbox_all_read` |
-| `notification_setting_changed` | `{ category, channel, enabled, surface }` | A customer changed a notification choice (111). `channel` = `push` / `email` / `consent` (the Offers or News main switch); `enabled` = `true` / `false`; `surface` = `app` / `web` |
+| `notification_answer_chosen` | `{ category, answer, surface }` | A customer chose how Effy reaches them for a kind (123; replaces `notification_setting_changed` and `marketing_email_toggled`). `answer` = `both` / `push` / `email` / `off`; `surface` = `app` / `web` |
+| `driver_test_notification_sent` | `{ result }` | A driver sent themselves a test (123); `result` = `sent` / `no_phone` / `too_soon` / `failed` |
 | `offers_ask_shown` | `{ surface }` | The one-time offers ask appeared on an order confirmation (111) |
 | `offers_ask_answered` | `{ answer, surface }` | The customer answered it: `answer` = `yes` / `no` (closing it counts as `no`) |
 | `offers_stopped_from_inbox` | `{ category, surface }` | "Stop offers like this" / "Stop news like this" on an inbox item (111); `category` = `offers` / `news` |
-| `marketing_email_toggled` | `{ category, on, surface }` | Email for offers or news turned on (after the email wording's yes) or off (115); `on` = `"true"` / `"false"` |
 | `email_unsubscribed` | - | The website's unsubscribe page stopped offers and news by email (115). No token, no address |
 | `email_unsubscribe_undone` | - | Undo on that page (115) |
 | `app_link_opened` | `{ kind, surface }` | An Effy link opened the customer app (116), after its screen shows. `kind` = the page (`home`, `orders`, `order`, `points`, `product`, `aisle`, `search`, `sale`, `unknown`); no id, no message, no campaign |

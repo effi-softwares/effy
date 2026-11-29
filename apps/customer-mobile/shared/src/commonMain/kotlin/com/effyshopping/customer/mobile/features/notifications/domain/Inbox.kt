@@ -22,6 +22,10 @@ data class InboxItem(
     val endsLabel: String?,
     /** A message's picture (112): shown when it is opened. */
     val imageUrl: String? = null,
+    /** The one order it is about (123): everything with the same thread is one row. Null stands alone. */
+    val thread: String? = null,
+    /** "EFY-7K2M9P" when it is about an order. */
+    val orderNumber: String? = null,
 ) {
     /** A message from Effy's team (112): read in its sheet, with its picture, before going anywhere. */
     val isMessage: Boolean get() = type == "customer_message"
@@ -48,9 +52,9 @@ interface InboxRepository {
     /** Opening the inbox: everything up to [before] is seen. Returns the count after. */
     suspend fun markSeen(before: String): Int
     suspend fun readAll(before: String): Int
-    /** Archive or undo. An item that is gone (another device, retention) counts as done. */
+    /** Archive or undo, with everything said earlier about the same order (123). An item that is gone (another device, retention) counts as done. */
     suspend fun setArchived(id: String, archived: Boolean)
-    /** The tap: recorded read (109's route). Failures are swallowed - the screen still opens. */
+    /** The tap: it and everything earlier about the same order are read (109's route, 123). Failures are swallowed - the screen still opens. */
     suspend fun markRead(id: String)
 }
 

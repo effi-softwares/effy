@@ -11,6 +11,7 @@ import com.effyshopping.customer.mobile.features.notifications.settings.domain.C
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.ConsentWordingChanged
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.NotificationPreferences
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.NotificationPreferencesRepository
+import com.effyshopping.customer.mobile.features.notifications.settings.domain.PreferenceAnswer
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.PreferenceChannel
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.PreferencesUpdate
 import com.effyshopping.customer.mobile.features.notifications.settings.presentation.NotificationSettingsViewModel
@@ -28,7 +29,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** Notification settings (111 US1): load, a switch that moves at once and comes back on refusal, consent in Effy's words. */
+/** Notification settings (123 US2): load, an answer that shows at once and comes back on refusal, consent in Effy's words. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificationSettingsViewModelTest {
 
@@ -62,6 +63,7 @@ class NotificationSettingsViewModelTest {
             refuse?.let { throw it }
             change.choices.forEach { c -> prefs = prefs.copy(categories = prefs.categories.map { if (it.category == c.category) it.with(c.channel, c.enabled) else it }) }
             change.consent["offers"]?.let { prefs = prefs.copy(offers = ConsentState(it, "2026-11-10T00:00:00Z"), askForOffers = false) }
+            change.consent["news"]?.let { prefs = prefs.copy(news = ConsentState(it, "2026-11-10T00:00:00Z")) }
             return prefs
         }
     }
@@ -87,21 +89,32 @@ class NotificationSettingsViewModelTest {
     }
 
     @Test
-    fun a_switch_moves_at_once_and_is_saved() {
+    fun an_answer_shows_at_once_and_sends_only_what_differs() {
         val repo = FakeRepo().apply { gate = CompletableDeferred() }
         val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setChannel("orders", PreferenceChannel.PUSH, false)
+        vm.choose("orders", PreferenceAnswer.EMAIL)
         assertFalse(vm.state.value.prefs!!.categories.first { it.category == "orders" }.push, "optimistic")
         repo.gate!!.complete(Unit)
         assertEquals(listOf(PreferencesUpdate.Choice("orders", PreferenceChannel.PUSH, false)), repo.updates.single().choices)
-        assertEquals("notification_setting_changed", events.single().name)
+        assertEquals(null, repo.updates.single().via)
+        assertEquals("notification_answer_chosen", events.single().name)
+        assertEquals("email", events.single().props["answer"])
     }
 
     @Test
-    fun a_refused_change_comes_back_with_a_message() {
+    fun the_same_answer_or_a_fixed_kind_never_reaches_the_server() {
+        val repo = FakeRepo()
+        val vm = NotificationSettingsViewModel(repo, events::add)
+        vm.choose("orders", PreferenceAnswer.BOTH)
+        vm.choose("important", PreferenceAnswer.OFF)
+        assertTrue(repo.updates.isEmpty())
+    }
+
+    @Test
+    fun a_refused_answer_comes_back_with_a_message() {
         val repo = FakeRepo().apply { refuse = AppException(AppError.Network) }
         val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setChannel("orders", PreferenceChannel.EMAIL, false)
+        vm.choose("orders", PreferenceAnswer.OFF)
         assertTrue(vm.state.value.prefs!!.categories.first { it.category == "orders" }.email)
         assertNotNull(vm.state.value.message)
         vm.messageShown()
@@ -109,31 +122,24 @@ class NotificationSettingsViewModelTest {
     }
 
     @Test
-    fun a_required_category_or_a_channel_it_lacks_never_reaches_the_server() {
+    fun phone_for_offers_is_a_yes_in_effys_current_words_and_off_is_the_no() {
         val repo = FakeRepo()
         val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setChannel("important", PreferenceChannel.PUSH, false)
-        vm.setChannel("offers", PreferenceChannel.EMAIL, true)
-        assertTrue(repo.updates.isEmpty())
-    }
-
-    @Test
-    fun turning_offers_on_is_a_yes_in_effys_current_words_from_settings() {
-        val repo = FakeRepo()
-        val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setConsent("offers", true)
-        val sent = repo.updates.single()
-        assertEquals(mapOf("offers" to true), sent.consent)
-        assertEquals(ConsentVia.SETTINGS, sent.via)
-        assertEquals(MarketingConsent.version, sent.wordingVersion)
+        vm.choose("offers", PreferenceAnswer.PUSH)
+        val yes = repo.updates.single()
+        assertEquals(mapOf("offers" to true), yes.consent)
+        assertEquals(ConsentVia.SETTINGS, yes.via)
+        assertEquals(MarketingConsent.version, yes.wordingVersion)
         assertTrue(vm.state.value.prefs!!.offers.granted)
+        vm.choose("offers", PreferenceAnswer.OFF)
+        assertEquals(mapOf("offers" to false), repo.updates.last().consent)
     }
 
     @Test
-    fun changed_wording_puts_the_switch_back_and_reads_again() {
+    fun changed_wording_puts_the_answer_back_and_reads_again() {
         val repo = FakeRepo().apply { refuse = ConsentWordingChanged() }
         val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setConsent("offers", true)
+        vm.choose("offers", PreferenceAnswer.PUSH)
         assertFalse(vm.state.value.prefs!!.offers.granted)
         assertNotNull(vm.state.value.message)
     }
@@ -148,30 +154,41 @@ class NotificationSettingsViewModelTest {
     }
 
     @Test
-    fun turning_email_on_asks_in_effys_email_words_and_saves_only_on_the_yes() {
+    fun email_asks_in_effys_email_words_and_saves_only_on_the_yes() {
         val repo = newsByEmail(granted = true)
         val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setMarketingEmail("news", true)
-        assertEquals("news", vm.state.value.emailAsk, "the sheet is shown")
+        vm.choose("news", PreferenceAnswer.BOTH)
+        assertEquals("news", vm.state.value.emailAsk?.category, "the sheet is shown")
         assertTrue(repo.updates.isEmpty(), "nothing saved before the yes")
         vm.confirmMarketingEmail()
         val sent = repo.updates.single()
         assertEquals(listOf(PreferencesUpdate.Choice("news", PreferenceChannel.EMAIL, true)), sent.choices)
         assertEquals(MarketingEmailConsent.version, sent.emailWordingVersion)
         assertEquals(null, vm.state.value.emailAsk)
-        assertTrue(vm.state.value.prefs!!.categories.first { it.category == "news" }.email)
-        assertEquals("marketing_email_toggled", events.single().name)
     }
 
     @Test
-    fun not_now_saves_nothing() {
+    fun not_now_keeps_the_phone_half_and_email_alone_changes_nothing() {
+        val repo = newsByEmail(granted = false)
+        val vm = NotificationSettingsViewModel(repo, events::add)
+        vm.choose("news", PreferenceAnswer.EMAIL)
+        vm.declineMarketingEmail()
+        assertTrue(repo.updates.isEmpty())
+        vm.choose("news", PreferenceAnswer.BOTH)
+        vm.declineMarketingEmail()
+        val sent = repo.updates.single()
+        assertEquals(mapOf("news" to true), sent.consent)
+        assertTrue(sent.choices.isEmpty())
+    }
+
+    @Test
+    fun closing_the_email_sheet_saves_nothing() {
         val repo = newsByEmail(granted = true)
         val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setMarketingEmail("news", true)
+        vm.choose("news", PreferenceAnswer.EMAIL)
         vm.dismissMarketingEmail()
         assertEquals(null, vm.state.value.emailAsk)
         assertTrue(repo.updates.isEmpty())
-        assertFalse(vm.state.value.prefs!!.categories.first { it.category == "news" }.email)
     }
 
     @Test
@@ -180,19 +197,10 @@ class NotificationSettingsViewModelTest {
             prefs = prefs.copy(categories = prefs.categories.map { if (it.category == "news") it.copy(email = true) else it })
         }
         val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setMarketingEmail("news", false)
+        vm.choose("news", PreferenceAnswer.PUSH)
         assertEquals(null, vm.state.value.emailAsk)
         val sent = repo.updates.single()
         assertEquals(listOf(PreferencesUpdate.Choice("news", PreferenceChannel.EMAIL, false)), sent.choices)
         assertEquals(null, sent.emailWordingVersion)
-    }
-
-    @Test
-    fun email_cannot_be_asked_for_without_a_yes_to_the_category() {
-        val repo = newsByEmail(granted = false)
-        val vm = NotificationSettingsViewModel(repo, events::add)
-        vm.setMarketingEmail("news", true)
-        assertEquals(null, vm.state.value.emailAsk)
-        assertTrue(repo.updates.isEmpty())
     }
 }

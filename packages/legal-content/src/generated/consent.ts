@@ -3,12 +3,12 @@
 
 /** Effy's own words for the marketing ask (111). A change is a new `version`. */
 export const MARKETING_CONSENT = {
-  "version": "marketing-2026-11",
+  "version": "marketing-2026-12",
   "heading": "Hear about offers from Effy?",
   "body": "We'll send you the occasional offer and news about new products, as notifications in the app and in your inbox. Order updates come either way. You can stop at any time in Notifications settings.",
   "yes": "Yes, tell me",
   "no": "Not now",
-  "footnote": "Effy sends these only if you've said yes. Turning one on means you agree to hear from us about it.",
+  "footnote": "Effy sends offers and news only if you've said yes. Choosing phone or email means you agree to hear from us about it. Choose Off to stop.",
   "stopOffers": "Stop offers like this",
   "stopNews": "Stop news like this"
 } as const

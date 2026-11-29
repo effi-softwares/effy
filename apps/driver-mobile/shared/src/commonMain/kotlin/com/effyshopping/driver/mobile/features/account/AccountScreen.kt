@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.platform.rememberTurnOnNotifications
-import com.effyshopping.driver.mobile.core.push.NotificationCategoryPolicy
 import com.effyshopping.driver.mobile.core.presentation.DriverAlert
 import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
@@ -94,6 +93,8 @@ fun AccountScreen(
     onToggleAnalytics: () -> Unit = {},
     /** The duty row opens Today, where the driver goes on or off duty. */
     onOpenDuty: () -> Unit = {},
+    /** 123: the notification settings page. */
+    onOpenNotifications: () -> Unit = {},
     /** 121 (FR-021): an optional update or a notice applies (shown even after Later), and Update now can do something. */
     updateAvailable: Boolean = false,
     onUpdate: () -> Unit = {},
@@ -163,9 +164,14 @@ fun AccountScreen(
                     DriverRow(
                         title = "Notifications",
                         meta = if (turnOn != null) "Off - you won't hear about new work" else null,
-                        onClick = turnOn,
+                        onClick = onOpenNotifications,
                         leading = { DriverIcon(Res.drawable.lucide_bell, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        trailing = { Text(if (turnOn != null) "Turn on" else "On", style = MaterialTheme.typography.bodyLarge, color = if (turnOn != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) },
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(if (turnOn != null) "Off" else "On", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                DriverIcon(Res.drawable.lucide_chevron_right, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        },
                         last = analyticsOn == null,
                     )
                     if (analyticsOn != null) {
@@ -175,21 +181,6 @@ fun AccountScreen(
                             onClick = onToggleAnalytics,
                             trailing = { Text(if (analyticsOn) "On" else "Off", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                             last = true,
-                        )
-                    }
-                }
-            }
-
-            // 111 - what Effy tells drivers, each fixed with why. The phone's on/off above is the only switch.
-            Column {
-                DriverSectionLabel("What you're told about")
-                DriverGroup {
-                    NotificationCategoryPolicy.DRIVER.forEachIndexed { i, policy ->
-                        DriverRow(
-                            title = policy.label,
-                            meta = "${policy.description} ${policy.reason}",
-                            trailing = { Text("Always on", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            last = i == NotificationCategoryPolicy.DRIVER.lastIndex,
                         )
                     }
                 }

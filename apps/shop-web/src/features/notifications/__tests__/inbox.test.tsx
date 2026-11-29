@@ -30,7 +30,7 @@ const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString().replace("Z", 
 function item(id: string, msAgo: number, extra: Partial<InboxItemDTO> = {}): InboxItemDTO {
   return {
     id, type: "shop_new_order", category: "orders", importance: "normal", title: `New order ${id}`, body: "A new order needs picking.",
-    destination: { kind: "queue", fulfillmentId: `f-${id}` }, createdAt: iso(msAgo), readAt: null, pinnedUntil: null, endsLabel: null, imageUrl: null, ...extra,
+    destination: { kind: "queue", fulfillmentId: `f-${id}` }, createdAt: iso(msAgo), readAt: null, pinnedUntil: null, endsLabel: null, imageUrl: null, thread: null, orderNumber: null, ...extra,
   }
 }
 

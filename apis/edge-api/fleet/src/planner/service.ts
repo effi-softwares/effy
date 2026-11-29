@@ -16,7 +16,7 @@ import {
 } from "./repository";
 import type { PlannedExclusion, PlannerSettings, WavePlan } from "./types";
 import { deadlineFor, groupByWindow } from "./windows";
-import { enqueueRoundsOpeningSoon } from "../shared/driver-push";
+import { enqueueReturnsDue, enqueueRoundsOpen, enqueueRoundsOpeningSoon, enqueueRunsOverdue } from "../shared/driver-push";
 
 export interface KindOutcome {
   kind: "collection" | "delivery";
@@ -94,8 +94,11 @@ export async function runPass(now = new Date()): Promise<PassOutcome> {
     const collectionReasons = await replaceExclusions(tx, "collection", collection.exclusions);
     const deliveryReasons = await replaceExclusions(tx, "delivery", delivery.exclusions);
 
-    // 5. Tell drivers whose round opens in the next few minutes.
+    // 5. Tell drivers what the clock just made true: opening soon, open, running late, packages still to return.
     await enqueueRoundsOpeningSoon(tx, now);
+    await enqueueRoundsOpen(tx, now);
+    await enqueueRunsOverdue(tx, now);
+    await enqueueReturnsDue(tx, now);
 
     return {
       skipped: null,

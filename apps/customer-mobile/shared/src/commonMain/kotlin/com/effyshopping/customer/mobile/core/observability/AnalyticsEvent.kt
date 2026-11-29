@@ -139,18 +139,15 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
     data object InboxMarkedAllRead : AnalyticsEvent("inbox_marked_all_read")
 
     // 111 - notification choices and the offers ask. Categories and answers only.
-    class NotificationSettingChanged(category: String, channel: String, enabled: Boolean) :
-        AnalyticsEvent("notification_setting_changed", mapOf("category" to category, "channel" to channel, "enabled" to enabled.toString(), "surface" to "app"))
+    /** 123: the answer chosen for a kind - both, push, email or off. */
+    class NotificationAnswerChosen(category: String, answer: String) :
+        AnalyticsEvent("notification_answer_chosen", mapOf("category" to category, "answer" to answer, "surface" to "app"))
     data object OffersAskShown : AnalyticsEvent("offers_ask_shown", mapOf("surface" to "app"))
     class OffersAskAnswered(answer: String) : AnalyticsEvent("offers_ask_answered", mapOf("answer" to answer, "surface" to "app"))
     class OffersStoppedFromInbox(category: String) : AnalyticsEvent("offers_stopped_from_inbox", mapOf("category" to category, "surface" to "app"))
 
     // 116 - an Effy link opened the app. The page kind only (FR-006).
     class AppLinkOpened(kind: String) : AnalyticsEvent("app_link_opened", mapOf("kind" to kind, "surface" to "app"))
-
-    // 115 - offers and news by email. Category and answer only.
-    class MarketingEmailToggled(category: String, enabled: Boolean) :
-        AnalyticsEvent("marketing_email_toggled", mapOf("category" to category, "on" to enabled.toString(), "surface" to "app"))
 
     // 122 - deleting an account and coming back. No ids, no address. The same names as customer-web's.
     data object AccountDeletionStarted : AnalyticsEvent("account_deletion_started", mapOf("surface" to "app"))

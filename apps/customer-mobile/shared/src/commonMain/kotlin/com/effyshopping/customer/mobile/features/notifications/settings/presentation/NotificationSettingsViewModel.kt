@@ -10,6 +10,7 @@ import com.effyshopping.customer.mobile.features.notifications.settings.domain.C
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.ConsentWordingChanged
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.NotificationPreferences
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.NotificationPreferencesRepository
+import com.effyshopping.customer.mobile.features.notifications.settings.domain.PreferenceAnswer
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.PreferenceChannel
 import com.effyshopping.customer.mobile.features.notifications.settings.domain.PreferencesUpdate
 import kotlinx.coroutines.CancellationException
@@ -19,8 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Notification settings (111 US1) - `ViewModel → Repository`. A switch moves at once and is put back if Effy refuses;
- * turning Offers or News on is a yes in Effy's words (`MarketingConsent`), recorded with where it was given.
+ * Notification settings (123 US2) - `ViewModel → Repository`. One answer per kind; it shows at once and is put back if
+ * Effy refuses. For Offers and News the answer is the yes or no in Effy's words (`MarketingConsent`), and email for them
+ * needs Effy's email words first (`MarketingEmailConsent`, 115).
  */
 data class NotificationSettingsUiState(
     val loading: Boolean = true,
@@ -28,9 +30,11 @@ data class NotificationSettingsUiState(
     val prefs: NotificationPreferences? = null,
     /** A one-line message after a refused change ("We couldn't save that…"); cleared by [NotificationSettingsViewModel.messageShown]. */
     val message: String? = null,
-    /** 115: Offers or News waiting for the shopper's yes to email, in Effy's words (a sheet); null when none. */
-    val emailAsk: String? = null,
-)
+    /** An answer waiting for the shopper's yes to email, in Effy's words (a sheet); null when none. */
+    val emailAsk: EmailAsk? = null,
+) {
+    data class EmailAsk(val category: String, val answer: PreferenceAnswer)
+}
 
 class NotificationSettingsViewModel(
     private val repo: NotificationPreferencesRepository,
@@ -57,70 +61,65 @@ class NotificationSettingsViewModel(
         }
     }
 
-    /** Push or email for a category the shopper may change. */
-    fun setChannel(category: String, channel: PreferenceChannel, enabled: Boolean) {
+    /** The answer for a kind the shopper may change. */
+    fun choose(category: String, answer: PreferenceAnswer) {
         val prefs = _state.value.prefs ?: return
         val choice = prefs.categories.firstOrNull { it.category == category } ?: return
-        if (channel !in choice.changeable) return
-        val optimistic = prefs.copy(categories = prefs.categories.map { if (it.category == category) it.with(channel, enabled) else it })
-        save(prefs, optimistic, PreferencesUpdate(choices = listOf(PreferencesUpdate.Choice(category, channel, enabled))))
-        track(AnalyticsEvent.NotificationSettingChanged(category, channel.wire, enabled))
-    }
-
-    /** The main switch of Offers or News: a yes or a no, in Effy's current words. */
-    fun setConsent(category: String, granted: Boolean) {
-        val prefs = _state.value.prefs ?: return
-        if (category != "offers" && category != "news") return
-        val answer = ConsentState(granted, prefs.consent(category)?.answeredAt)
-        val optimistic = if (category == "offers") prefs.copy(offers = answer, askForOffers = false) else prefs.copy(news = answer, askForOffers = false)
-        save(
-            prefs,
-            optimistic,
-            PreferencesUpdate(consent = mapOf(category to granted), via = ConsentVia.SETTINGS, wordingVersion = MarketingConsent.version),
-        )
-        track(AnalyticsEvent.NotificationSettingChanged(category, "consent", granted))
-    }
-
-    /**
-     * 115: email for Offers or News. Turning it on first shows Effy's email wording (`MarketingEmailConsent`) and saves
-     * only on the yes ([confirmMarketingEmail]); turning it off saves at once.
-     */
-    fun setMarketingEmail(category: String, enabled: Boolean) {
-        val prefs = _state.value.prefs ?: return
-        val choice = prefs.categories.firstOrNull { it.category == category } ?: return
-        if (!choice.marketing || PreferenceChannel.EMAIL !in choice.changeable) return
-        if (enabled) {
-            if (prefs.consent(category)?.granted != true) return
-            _state.value = _state.value.copy(emailAsk = category)
+        if (choice.required) return
+        if (PreferenceAnswer.needsEmailWords(choice, granted(prefs, category), answer)) {
+            _state.value = _state.value.copy(emailAsk = NotificationSettingsUiState.EmailAsk(category, answer))
             return
         }
-        saveEmail(prefs, category, false)
+        saveAnswer(category, answer)
     }
 
     /** The yes on the email sheet. */
     fun confirmMarketingEmail() {
-        val category = _state.value.emailAsk ?: return
+        val ask = _state.value.emailAsk ?: return
         _state.value = _state.value.copy(emailAsk = null)
-        val prefs = _state.value.prefs ?: return
-        saveEmail(prefs, category, true)
+        saveAnswer(ask.category, ask.answer)
     }
 
-    /** "Not now", or the sheet dismissed: nothing is saved. */
+    /** "Not now" to email: the phone half of "Phone and email" still stands; "Email" alone changes nothing. */
+    fun declineMarketingEmail() {
+        val ask = _state.value.emailAsk ?: return
+        _state.value = _state.value.copy(emailAsk = null)
+        if (ask.answer == PreferenceAnswer.BOTH) saveAnswer(ask.category, PreferenceAnswer.PUSH)
+    }
+
+    /** The sheet closed without an answer: nothing is saved. */
     fun dismissMarketingEmail() {
         _state.value = _state.value.copy(emailAsk = null)
     }
 
-    private fun saveEmail(prefs: NotificationPreferences, category: String, enabled: Boolean) {
-        val optimistic = prefs.copy(categories = prefs.categories.map { if (it.category == category) it.with(PreferenceChannel.EMAIL, enabled) else it })
+    private fun granted(prefs: NotificationPreferences, category: String) = prefs.consent(category)?.granted == true
+
+    private fun saveAnswer(category: String, answer: PreferenceAnswer) {
+        val prefs = _state.value.prefs ?: return
+        val choice = prefs.categories.firstOrNull { it.category == category } ?: return
+        val change = PreferenceAnswer.changes(choice, granted(prefs, category), answer)
+        if (change.isEmpty) return
+        var optimistic = prefs.copy(
+            categories = prefs.categories.map { c ->
+                if (c.category == category) change.choices.fold(c) { now, ch -> now.with(ch.channel, ch.enabled) } else c
+            },
+        )
+        change.consent?.let { yes ->
+            val said = ConsentState(yes, prefs.consent(category)?.answeredAt)
+            optimistic = if (category == "offers") optimistic.copy(offers = said, askForOffers = false) else optimistic.copy(news = said, askForOffers = false)
+        }
         save(
             prefs,
             optimistic,
             PreferencesUpdate(
-                choices = listOf(PreferencesUpdate.Choice(category, PreferenceChannel.EMAIL, enabled)),
-                emailWordingVersion = if (enabled) MarketingEmailConsent.version else null,
+                choices = change.choices,
+                consent = change.consent?.let { mapOf(category to it) } ?: emptyMap(),
+                via = if (choice.marketing) ConsentVia.SETTINGS else null,
+                wordingVersion = if (change.consent != null) MarketingConsent.version else null,
+                emailWordingVersion = if (choice.marketing && change.choices.any { it.channel == PreferenceChannel.EMAIL && it.enabled }) MarketingEmailConsent.version else null,
             ),
         )
-        track(AnalyticsEvent.MarketingEmailToggled(category, enabled))
+        track(AnalyticsEvent.NotificationAnswerChosen(category, answer.wire))
     }
 
     fun messageShown() {

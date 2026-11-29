@@ -54,6 +54,17 @@ export const OVERDUE_RUNS = `
    ORDER BY due.due_at
 `;
 
+/** Runs that went overdue in the last $1 minutes, with the driver to tell and `columns` of the run (123). */
+export const RUNS_GONE_OVERDUE = (columns: string) => `
+  SELECT dr.id::text AS round_id, d.cognito_sub AS sub, ${columns}
+    FROM (${DUE}) due
+    JOIN public.driver_round dr ON dr.id = due.round_id
+    JOIN public.driver d ON d.id = dr.driver_id
+   WHERE due.due_at IS NOT NULL
+     AND due.due_at + make_interval(mins => due.threshold_min) <= now()
+     AND due.due_at + make_interval(mins => due.threshold_min) > now() - make_interval(mins => $1)
+`;
+
 /** In [$1, now): what the planner pass announces. */
 export const OVERDUE_CROSSED_SINCE = `
   SELECT count(*)::int AS n FROM (${DUE}) due

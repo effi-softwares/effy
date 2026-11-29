@@ -1053,3 +1053,8 @@ export interface FleetReadinessResponse {
   uncoveredZones: ZoneCoverage[];
   expiring: ExpiringCredential[];
 }
+
+/** `POST /driver/v1/notifications/test` (123). 409 `no_phone`, 429 `test_too_soon`. */
+export interface DriverTestNotificationDTO {
+  sent: true;
+}

@@ -1,6 +1,7 @@
 import type { DutyResponseAdmin } from "@effy/shared-types";
 
 import { recordAudit } from "../shared/audit";
+import { enqueueDutyEnded } from "../shared/driver-push";
 import { conflict, notFound } from "../shared/errors";
 import * as repo from "./repository";
 
@@ -20,6 +21,7 @@ export async function endDutySession(sessionId: string, actorSub: string): Promi
       },
       tx,
     );
+    await enqueueDutyEnded(tx, sessionId, driverId);
   });
   if (outcome === "not_found") throw notFound("duty session not found");
   if (outcome === "already_ended") throw conflict("this duty session has already ended");

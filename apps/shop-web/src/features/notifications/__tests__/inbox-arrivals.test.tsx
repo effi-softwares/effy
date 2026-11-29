@@ -34,6 +34,8 @@ const item = (id: string, createdAt: string, o: Partial<InboxItemDTO> = {}): Inb
   pinnedUntil: null,
   endsLabel: null,
   imageUrl: null,
+  thread: null,
+  orderNumber: null,
   ...o,
 })
 

@@ -4,8 +4,10 @@ import { FleetError } from "../shared/errors";
 
 vi.mock("./repository");
 vi.mock("../shared/audit");
+vi.mock("../shared/driver-push");
 
 import { recordAudit } from "../shared/audit";
+import { enqueueDutyEnded } from "../shared/driver-push";
 import * as repo from "./repository";
 import { endDutySession, readDuty } from "./service";
 
@@ -56,5 +58,7 @@ describe("endDutySession - FR-037", () => {
       expect.objectContaining({ action: "driver.duty_session_ended", driverId: "d-1" }),
       expect.anything(),
     );
+    // 123: the driver hears it, in that same transaction.
+    expect(enqueueDutyEnded).toHaveBeenCalledWith(expect.anything(), "s-1", "d-1");
   });
 });

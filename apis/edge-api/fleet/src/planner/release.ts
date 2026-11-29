@@ -50,7 +50,7 @@ async function releaseRound(
 
   if (released > 0 || round.status === "planned") {
     // Ended: "Run removed"; under way and shorter: "Run updated".
-    await enqueueRoundChanged(tx, round.id, round.driver_id);
+    await enqueueRoundChanged(tx, round.id, round.driver_id, "removed");
     await recordAudit(
       {
         actorSub: SYSTEM_ACTOR,

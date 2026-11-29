@@ -11,14 +11,14 @@ internal const val INBOX_CATEGORY_FIXTURE = """
   "categories": [
     { "key": "orders", "label": "Orders", "icon": "package", "filterableBy": ["customer", "shop"] },
     { "key": "points", "label": "Points", "icon": "coins", "filterableBy": ["customer"] },
-    { "key": "work", "label": "Work", "icon": "truck", "filterableBy": [] },
+    { "key": "work", "label": "Work", "icon": "truck", "filterableBy": ["driver"] },
     { "key": "stock", "label": "Stock", "icon": "boxes", "filterableBy": ["shop"] },
     { "key": "products", "label": "Products", "icon": "shopping-basket", "filterableBy": ["shop"] },
     { "key": "offers", "label": "Offers", "icon": "tag", "filterableBy": ["customer"] },
     { "key": "news", "label": "News", "icon": "newspaper", "filterableBy": ["customer"] },
-    { "key": "important", "label": "Important", "icon": "circle-alert", "filterableBy": ["customer", "shop"] },
+    { "key": "important", "label": "Important", "icon": "circle-alert", "filterableBy": ["customer", "driver", "shop"] },
     { "key": "support", "label": "Support", "icon": "message-circle", "filterableBy": ["customer"] },
-    { "key": "announcements", "label": "Announcements", "icon": "megaphone", "filterableBy": ["shop"] }
+    { "key": "announcements", "label": "Announcements", "icon": "megaphone", "filterableBy": ["driver", "shop"] }
   ]
 }
 """

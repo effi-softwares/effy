@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 export const LUCIDE_VERSION = "0.469.0";
 
 export const ICONS = [
-  "arrow-right", "bell", "check", "chevron-down", "chevron-left", "chevron-right", "chevron-up",
+  "arrow-right", "bell", "bell-off", "check", "chevron-down", "chevron-left", "chevron-right", "chevron-up",
   "circle-alert", "circle-check", "circle-help", "clock", "coins", "copy", "credit-card", "eye", "eye-off",
   "file-text", "gift", "heart", "history", "house", "info", "key-round", "list-plus", "lock", "log-out",
   "mail", "map-pin", "message-square", "minus", "package", "plus", "refresh-cw", "search", "settings",
