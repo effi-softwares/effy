@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -23,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -40,7 +40,7 @@ enum class OtpVariant {
  * Six character cells drawn from the current value, Android only (iOS draws them in UIKit, since
  * Compose cannot paint behind an interop view). Decoration around one `BasicTextField` with one
  * accessibility node, not six fields. It does not render `innerTextField`, which would paint the text
- * over the cells, so there is no caret or selection handle: a pulsing underline marks the next cell,
+ * over the cells, so there is no caret or selection handle: a pulsing caret marks the next cell,
  * and paste still works. An over-length value falls back to flowing text in the error colour, so an
  * eight-digit paste never looks like a valid six-digit code.
  */
@@ -106,15 +106,16 @@ private fun Cell(
         when {
             isError -> MaterialTheme.colorScheme.error
             active -> MaterialTheme.colorScheme.primary
-            digit != null -> MaterialTheme.colorScheme.onSurface
             else -> MaterialTheme.colorScheme.outline
         }
 
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier
-            // 56dp, matching the plain variant.
-            .heightIn(min = 56.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp)),
+            // 60dp: a box to aim for, as on iOS. The ground alone cannot say where it is - it is the page's own.
+            .heightIn(min = 60.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
+            .border(if (active || isError) 2.dp else 1.dp, rule, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (digit != null) {
@@ -124,20 +125,13 @@ private fun Cell(
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
+        } else if (active) {
+            Box(Modifier.width(2.dp).height(24.dp).alpha(pulse()).background(rule))
         }
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 10.dp)
-                .width(20.dp)
-                .height(2.dp)
-                .alpha(if (active) pulse() else 1f)
-                .background(if (digit != null && !isError) Color.Transparent else rule),
-        )
     }
 }
 
-/** The caret stand-in: the active cell's rule breathes, showing where the next digit lands. */
+/** The caret stand-in: the active cell's caret breathes, showing where the next digit lands. */
 @Composable
 private fun pulse(): Float {
     val transition = rememberInfiniteTransition(label = "otp-caret")

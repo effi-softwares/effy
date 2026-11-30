@@ -1,6 +1,5 @@
 package com.effyshopping.driver.mobile.features.phone.presentation
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,11 +61,10 @@ import com.effyshopping.driver.mobile.core.presentation.DriverLoading
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
 import com.effyshopping.driver.mobile.core.presentation.DriverSectionLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverSkeletonText
+import com.effyshopping.driver.mobile.core.presentation.DriverSteps
 import com.effyshopping.driver.mobile.core.presentation.DriverStop
 import com.effyshopping.driver.mobile.core.presentation.DriverWordmark
-import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
 import com.effyshopping.driver.mobile.core.presentation.driverEnter
-import com.effyshopping.driver.mobile.core.presentation.driverStep
 import com.effyshopping.driver.mobile.core.presentation.isoToMillis
 import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
 import com.effyshopping.driver.mobile.features.auth.presentation.SignInFlow
@@ -97,16 +95,35 @@ fun SharedPhoneEntry(container: AppContainer, reducedMotion: Boolean) {
     // Each visit is its own: the next person never meets the last one's typed email, or an old set-up's end.
     var visit by rememberSaveable { mutableIntStateOf(0) }
     val now = phone
-    when {
-        removed -> PhoneRemovedScreen(onContinue = container.phones::dismissRemoved)
-        settingUp -> ScopedTo("set-up-$visit") { PhoneSetupFlow(container, onDone = { settingUp = false }) }
-        now == null -> SignInFlow(container, reducedMotion, onSetUp = { visit++; settingUp = true })
-        byEmail -> {
-            BackHandler { byEmail = false }
-            ScopedTo("email-$visit") { SignInFlow(container, reducedMotion, onBackToRoster = { byEmail = false }) }
+    DriverSteps(
+        when {
+            removed -> Entry.Removed
+            settingUp -> Entry.SetUp(visit)
+            now == null -> Entry.SignIn
+            byEmail -> Entry.Email(visit)
+            else -> Entry.Drivers(now.name)
+        },
+        depth = { if (it is Entry.SetUp || it is Entry.Email) 1 else 0 }, key = { it::class },
+    ) { at ->
+        when (at) {
+            Entry.Removed -> PhoneRemovedScreen(onContinue = container.phones::dismissRemoved)
+            is Entry.SetUp -> ScopedTo("set-up-${at.visit}") { PhoneSetupFlow(container, onDone = { settingUp = false }) }
+            Entry.SignIn -> SignInFlow(container, reducedMotion, onSetUp = { visit++; settingUp = true })
+            is Entry.Email -> {
+                BackHandler { byEmail = false }
+                ScopedTo("email-${at.visit}") { SignInFlow(container, reducedMotion, onBackToRoster = { byEmail = false }) }
+            }
+            is Entry.Drivers -> RosterFlow(container, at.phoneName, onEmail = { visit++; byEmail = true })
         }
-        else -> RosterFlow(container, now.name, onEmail = { visit++; byEmail = true })
     }
+}
+
+private sealed interface Entry {
+    data object Removed : Entry
+    data object SignIn : Entry
+    data class SetUp(val visit: Int) : Entry
+    data class Email(val visit: Int) : Entry
+    data class Drivers(val phoneName: String) : Entry
 }
 
 data class RosterUiState(
@@ -214,19 +231,18 @@ private fun RosterFlow(container: AppContainer, phoneName: String, onEmail: () -
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.load() }
 
     val paused = rememberPause(s.pausedUntilMillis, vm::pauseOver)
-    val still = LocalReducedMotion.current
     // The list arrives once a visit, not every time a driver comes back to it.
     var seen by remember { mutableStateOf(false) }
     val person = s.person
     if (person != null) BackHandler { vm.back() }
-    AnimatedContent(
+    DriverSteps(
         when {
             person == null -> Shown.Roster
             s.locked -> Shown.Locked(person)
             paused != null -> Shown.Paused(person)
             else -> Shown.Pin(person)
         },
-        transitionSpec = { driverStep(forward = targetState != Shown.Roster, still = still) }, label = "who",
+        depth = { if (it == Shown.Roster) 0 else 1 },
     ) { now ->
         when (now) {
             Shown.Roster -> {

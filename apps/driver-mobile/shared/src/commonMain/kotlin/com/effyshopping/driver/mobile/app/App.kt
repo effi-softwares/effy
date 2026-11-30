@@ -46,6 +46,7 @@ import com.effyshopping.driver.mobile.core.platform.NoOpPlatformUiController
 import com.effyshopping.driver.mobile.core.platform.PlatformUiController
 import com.effyshopping.mobile.kit.live.LiveLifecycle
 import com.effyshopping.driver.mobile.core.session.SessionState
+import com.effyshopping.driver.mobile.core.theme.AppearanceMode
 import com.effyshopping.driver.mobile.core.theme.EffyTheme
 import com.effyshopping.driver.mobile.core.theme.LocalEffyDark
 import com.effyshopping.driver.mobile.features.phone.presentation.PhoneGate
@@ -76,9 +77,10 @@ fun App(
     var introDone by remember { mutableStateOf(false) }
     var introDark by remember { mutableStateOf(true) }
     val statusBar = remember { StatusBarGround() }
-    EffyTheme(mode = appearanceMode, onResolvedAppearance = { if (introDone) platformUiController.applyAppearance(it) }) {
+    EffyTheme(mode = appearanceMode) {
         val themeDark = LocalEffyDark.current
         val barDark = if (introDone) statusBar.dark ?: themeDark else introDark
+        LaunchedEffect(themeDark, appearanceMode) { platformUiController.applyAppearance(themeDark, followsPhone = appearanceMode == AppearanceMode.System) }
         LaunchedEffect(barDark) { platformUiController.statusBarOn(barDark) }
         val session by container.session.state.collectAsState()
         val scope = rememberCoroutineScope()
@@ -184,7 +186,7 @@ fun App(
                     } else {
                         // 124: an Effy phone's gate; a personal phone goes straight through.
                         ScopedTo(s.driver.id) {
-                            PhoneGate(container, s) { phone -> DriverShell(container, s, mapLauncher, platformState.reducedMotion, phone) }
+                            PhoneGate(container, s) { phone -> DriverShell(container, s, mapLauncher, phone) }
                         }
                     }
                 }

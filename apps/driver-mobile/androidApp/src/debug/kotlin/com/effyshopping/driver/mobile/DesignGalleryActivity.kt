@@ -1,5 +1,8 @@
 package com.effyshopping.driver.mobile
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import com.effyshopping.driver.mobile.core.presentation.LocalStatusBarGround
 import com.effyshopping.driver.mobile.core.presentation.StatusBarGround
 import com.effyshopping.driver.mobile.core.platform.AndroidPlatformUiController
@@ -118,7 +121,7 @@ class DesignGalleryActivity : ComponentActivity() {
                 val bar = remember { StatusBarGround() }
                 val ui = remember { AndroidPlatformUiController(this, window) }
                 val onDark = bar.dark ?: dark
-                LaunchedEffect(onDark) { ui.applyAppearance(dark); ui.statusBarOn(onDark) }
+                LaunchedEffect(onDark) { ui.applyAppearance(dark, false); ui.statusBarOn(onDark) }
                 CompositionLocalProvider(LocalStatusBarGround provides bar) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Gallery(screen) }
                 }
@@ -248,8 +251,8 @@ private fun Gallery(screen: String) {
     val noop: () -> Unit = {}
     when (screen) {
         "today", "today-delivery", "today-late", "today-early", "today-off", "today-return", "today-opens", "today-load", "today-none", "today-done", "today-loading", "today-failed", "today-check", "today-changed" ->
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) {
+            WithBar(DriverTab.TODAY) {
+                Box {
                     val d = today(Phase.DELIVERY)
                     val idle = Today(Phase.IDLE, null, null, emptyList(), 0)
                     fun on(t: Today?) = TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = t)
@@ -282,10 +285,9 @@ private fun Gallery(screen: String) {
                             else -> on(today(if (screen == "today") Phase.COLLECTION else Phase.DELIVERY))
                         },
                         onToggleDuty = noop, onRefresh = noop, onOpenRun = { _, _ -> }, onOpenItem = { _, _ -> }, onOpenReturn = { _, _ -> }, onNavigate = {},
-                        bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, noop) }, phone = PhoneActions("Van 3 phone", noop, noop, {}),
+                        bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, noop) }, phone = PhoneActions("Van 3 phone", noop, noop, {}), onCallDispatch = noop,
                     )
                 }
-                DriverTabBar(DriverTab.TODAY, {})
             }
         "collection-run" -> CollectionRunScreen(CollectionUiState(run = collectionRun), "Carlton hub", noop, {}, noop, noop)
         "shop-stop" -> ShopStopScreen(
@@ -307,8 +309,8 @@ private fun Gallery(screen: String) {
             DeliveryUiState(run = deliveryRun.copy(toReturn = ParcelsToReturn("run-d", 2, listOf("EF-20466"), listOf(ReturnParcel("EF-20466-1", "AAAAA1", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA1")), ReturnParcel("EF-20466-2", "AAAAA2", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA2")))))),
             "Carlton hub", "Today", false, noop, {}, {},
         )
-        "history" -> Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
+        "history" -> WithBar(DriverTab.HISTORY) {
+            Box {
                 HistoryScreen(
                     HistoryUiState(
                         history = History(
@@ -332,23 +334,20 @@ private fun Gallery(screen: String) {
                     {}, { _, _ -> }, noop,
                 )
             }
-            DriverTabBar(DriverTab.HISTORY, {})
         }
         "past-run" -> HistoryDetailScreen(
             HistoryUiState(detail = HistoryDetail(emptyList(), null, null, stops = drops.map { HistoryStopRow(it.dropId, it.sequence, "drop", "${it.street}, ${it.customerSuburb}", it.status != DropStatus.FAILED, "2026-10-16T06:09:00Z", "photo") }, map = deliveryMap.copy(stops = deliveryMap.stops.map { it.copy(status = RunMapStop.Status.DONE) }))),
             "Delivery run", "run", noop,
         )
-        "account" -> Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
+        "account" -> WithBar(DriverTab.ACCOUNT) {
+            Box {
                 AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {})
             }
-            DriverTabBar(DriverTab.ACCOUNT, {})
         }
-        "account-shared" -> Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
+        "account-shared" -> WithBar(DriverTab.ACCOUNT) {
+            Box {
                 AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {}, phone = PhoneActions("Van 3 phone", noop, noop, {}))
             }
-            DriverTabBar(DriverTab.ACCOUNT, {})
         }
         // 124: Effy phones
         "roster" -> RosterScreen(RosterUiState(Roster(RosterPhone("p", "Van 3 phone"), null, people), loading = false), "Van 3 phone", {}, noop, noop)
@@ -364,6 +363,43 @@ private fun Gallery(screen: String) {
         "pin-paused" -> PinPausedScreen(Pause("11:24", 0.76f), "Van 3 phone", noop, noop)
         "choose" -> ChoosePin("Van 3 phone", onBack = null, onChosen = { kotlinx.coroutines.delay(2_500); PhoneAnswer.Ok(Unit) }, onDone = noop, onSwitch = noop)
         // In the window the lock and Change your PIN use: the inverse ground behind must not show at any edge.
+        "sign-in-code" -> com.effyshopping.driver.mobile.features.auth.presentation.SignInScreen(
+            com.effyshopping.driver.mobile.features.auth.presentation.AuthUiState(
+                stage = com.effyshopping.driver.mobile.features.auth.presentation.AuthStage.Code, codeInput = "482", maskedDestination = "s•••@example.com", resendRemainingSeconds = 26,
+            ),
+            {}, {}, noop, noop, noop, { false }, onBackToRoster = noop,
+        )
+        // The real stage, with Today and the inbox: the bell pushes, Back goes back, the bar changes tab.
+        "stage" -> {
+            var tab by remember { mutableStateOf(DriverTab.TODAY) }
+            var deep by remember { mutableStateOf(false) }
+            com.effyshopping.driver.mobile.core.presentation.DriverStage(
+                com.effyshopping.driver.mobile.core.presentation.StageFrame(tab.ordinal, if (deep) 2 else 1, if (deep) "inbox" else tab.name),
+                bar = { DriverTabBar(tab, { tab = it }) },
+            ) { route ->
+                if (route != DriverTab.TODAY.name) com.effyshopping.driver.mobile.core.presentation.StatusBarOn(com.effyshopping.driver.mobile.core.theme.LocalEffyDark.current)
+                when (route) {
+                    "inbox" -> com.effyshopping.driver.mobile.features.account.HelpScreen(driver, { deep = false }, "0390000000", "0390000001", "https://example.com", {}, {})
+                    DriverTab.TODAY.name -> TodayScreen(
+                        driver, TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = Today(Phase.IDLE, null, null, emptyList(), 0)), noop, noop, { _, _ -> }, { _, _ -> }, { _, _ -> }, {},
+                        bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, { deep = true }) }, onCallDispatch = noop,
+                    )
+                    DriverTab.ACCOUNT.name -> AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {})
+                    else -> Box(Modifier.fillMaxSize())
+                }
+            }
+        }
+        // Before sign-in: the list, a PIN, and back.
+        "steps" -> {
+            var who by remember { mutableStateOf<RosterPerson?>(null) }
+            com.effyshopping.driver.mobile.core.presentation.DriverSteps(who ?: "list", depth = { if (it == "list") 0 else 1 }) { at ->
+                if (at is RosterPerson) {
+                    PinScreen("", {}, {}, SharedPhoneWords.of("pin.enter"), title = at.shortName, initials = at.initials, phoneName = "Van 3 phone", onBack = { who = null })
+                } else {
+                    RosterScreen(RosterUiState(Roster(RosterPhone("p", "Van 3 phone"), null, people), loading = false), "Van 3 phone", { who = it }, noop, noop, arriving = false)
+                }
+            }
+        }
         "over" -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.inverseSurface)) {
             com.effyshopping.driver.mobile.core.platform.FullScreenWindow { ChoosePin("Van 3 phone", onBack = noop, onChosen = { PhoneAnswer.Ok(Unit) }, onDone = noop) }
         }
@@ -383,3 +419,11 @@ private val people = listOf(
     RosterPerson("d3", "Alex M.", "AM", "Delivery run, 6:30 pm", true, true, "today"),
     RosterPerson("d4", "Jo T.", "JT", "Yesterday, 5:40 pm", false, false, "recent"),
 )
+
+/** A tab's own screen as the app shows it: on the stage, under the floating bar. */
+@Composable
+private fun WithBar(tab: DriverTab, content: @Composable () -> Unit) {
+    com.effyshopping.driver.mobile.core.presentation.DriverStage(
+        com.effyshopping.driver.mobile.core.presentation.StageFrame(tab.ordinal, 1, tab.name), bar = { DriverTabBar(tab, {}) },
+    ) { content() }
+}

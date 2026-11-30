@@ -1,5 +1,12 @@
 package com.effyshopping.driver.mobile.features.today.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
+import com.effyshopping.driver.mobile.resources.lucide_bell_off
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.effyshopping.driver.mobile.resources.lucide_phone
+import com.effyshopping.driver.mobile.resources.lucide_map_pin
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -48,7 +55,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
@@ -73,7 +79,6 @@ import com.effyshopping.driver.mobile.core.presentation.DriverStopRow
 import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
 import com.effyshopping.driver.mobile.core.presentation.StatusBarOn
 import com.effyshopping.driver.mobile.core.presentation.dayText
-import com.effyshopping.driver.mobile.core.presentation.driverEnter
 import com.effyshopping.driver.mobile.core.presentation.driverStep
 import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
 import com.effyshopping.driver.mobile.core.presentation.rememberIsOpen
@@ -92,7 +97,6 @@ import com.effyshopping.driver.mobile.features.today.domain.Phase
 import com.effyshopping.driver.mobile.features.today.domain.Today
 import com.effyshopping.driver.mobile.features.today.domain.TodayItem
 import com.effyshopping.driver.mobile.resources.Res
-import com.effyshopping.driver.mobile.resources.lucide_bell
 import com.effyshopping.driver.mobile.resources.lucide_chevron_right
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_info
@@ -133,6 +137,7 @@ fun TodayScreen(
     bell: @Composable () -> Unit = {},
     /** 124: this is an Effy phone: its lock, and End shift behind the duty pill. */
     phone: PhoneActions? = null,
+    onCallDispatch: (() -> Unit)? = null,
     /** Steps saved on this phone and not sent yet. */
     pendingUpdates: Int = 0,
 ) {
@@ -160,34 +165,33 @@ fun TodayScreen(
     }
     StatusBarOn(dark = true)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val tall = maxHeight >= 620.dp
-        val share = when {
-            !tall -> 0.5f
-            block.key == "off" -> 0.74f
-            block.key == "check" -> 0.3f
-            block.tone == HomeTone.Ready -> 0.68f
-            else -> 0.6f
+        // What is under the block takes the room it needs, up to a share; the block takes all the rest. Never a gap.
+        val bar = LocalBarRoom.current
+        val page = maxHeight - bar
+        val under = bar + page * when {
+            block.key == "check" -> 0.58f
+            page < 620.dp -> 0.3f
+            else -> 0.42f
         }
-        val room = maxHeight
         Column(Modifier.fillMaxSize()) {
             HomeBlockView(
-                block, onDuty, minHeight = room * share, maxHeight = room * 0.88f, busy = working,
+                block, onDuty, Modifier.weight(1f), busy = working,
                 onDutyPill = { sheet = TodaySheet.Duty }, onLock = phone?.lock, bell = bell, onAct = act, onNavigate = onNavigate,
                 onOpen = { onOpenItem(it, false) },
             )
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 14.dp, bottom = 16.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = under).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 4.dp + bar)) {
                 Column(Modifier.padding(horizontal = DriverEdge)) {
                     banners()
                     DriverMessage(state.message?.let { DriverSaid(it) }, Modifier.padding(vertical = 4.dp), centred = false)
                 }
                 when {
-                    !onDuty -> WhereYouWork(driver)
+                    !onDuty -> WhereYouWork(driver, hubTo, onNavigate, onCallDispatch)
                     state.vehicleCheck == VehicleCheckStatus.DUE -> Column(Modifier.padding(horizontal = DriverEdge)) {
                         VehicleCheckForm(state.isSubmittingCheck, onSubmitVehicleCheck)
                     }
-                    today == null && state.loadFailed -> Unit
+                    today == null && state.loadFailed -> WhereYouWork(driver, hubTo, onNavigate, onCallDispatch)
                     today == null -> TodaySkeleton()
-                    else -> UnderTheBlock(driver, state, today, open, onOpenRun, onOpenItem)
+                    else -> UnderTheBlock(driver, state, today, open, onOpenRun, onOpenItem) { WhereYouWork(driver, hubTo, onNavigate, onCallDispatch) }
                 }
             }
         }
@@ -223,12 +227,13 @@ private val Veil: Color get() = EffyRoles.blockInk.copy(alpha = 0.18f)
 
 @Composable
 private fun HomeBlockView(
-    block: HomeBlock, onDuty: Boolean, minHeight: Dp, maxHeight: Dp, busy: Boolean,
+    block: HomeBlock, onDuty: Boolean, modifier: Modifier, busy: Boolean,
     onDutyPill: () -> Unit, onLock: (() -> Unit)?, bell: @Composable () -> Unit, onAct: (HomeAction) -> Unit, onNavigate: (String) -> Unit, onOpen: (TodayItem) -> Unit,
 ) {
     val still = LocalReducedMotion.current
     val ground by animateColorAsState(block.tone.ground(), if (still) snap() else tween(420), label = "ground")
-    Box(Modifier.fillMaxWidth().heightIn(min = minHeight, max = maxHeight).clip(BlockShape).background(ground).statusBarsPadding()) {
+    Box(modifier.fillMaxWidth().clip(BlockShape).background(ground).statusBarsPadding()) {
+        block.art?.let { HomeArtView(it, Modifier.align(Alignment.TopEnd).offset(x = 48.dp, y = 30.dp).fillMaxHeight(0.5f).aspectRatio(1f, matchHeightConstraintsFirst = true)) }
         Row(
             Modifier.fillMaxWidth().padding(start = DriverEdge, end = 16.dp, top = 4.dp).heightIn(min = 52.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -368,10 +373,13 @@ private fun TodaySkeleton() = DriverLoading(label = "Loading today") {
 }
 
 @Composable
-private fun WhereYouWork(driver: Driver) {
-    driver.hub?.takeIf { it.isNotBlank() }?.let { DriverListRow(it, Res.drawable.lucide_warehouse, meta = driver.hubAddress) }
+private fun WhereYouWork(driver: Driver, hubTo: String?, onNavigate: (String) -> Unit, onCallDispatch: (() -> Unit)?) {
+    driver.hub?.takeIf { it.isNotBlank() }?.let { hub ->
+        DriverListRow(hub, Res.drawable.lucide_map_pin, meta = driver.hubAddress, onClick = hubTo?.let { to -> { onNavigate(to) } })
+    }
     listOfNotNull(driver.vehicle.type, driver.vehicle.plate).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
         ?.let { DriverListRow(it, Res.drawable.lucide_truck) }
+    onCallDispatch?.let { DriverListRow("Call dispatch", Res.drawable.lucide_phone, onClick = it) }
 }
 
 /** What comes after the one thing to do now. */
@@ -379,6 +387,7 @@ private fun WhereYouWork(driver: Driver) {
 private fun UnderTheBlock(
     driver: Driver, state: TodayUiState, today: Today, open: Boolean,
     onOpenRun: (String, Phase) -> Unit, onOpenItem: (TodayItem, Boolean) -> Unit,
+    whereYouWork: @Composable () -> Unit,
 ) {
     val runId = today.activeRunId ?: today.loadStep?.runId ?: today.toReturn?.runId
     Column(Modifier.padding(horizontal = DriverEdge)) {
@@ -428,7 +437,7 @@ private fun UnderTheBlock(
                 title = if (hubRow) "Hub check-in" else (item.street ?: item.title),
                 meta = if (hubRow) listOfNotNull(driver.hub?.takeIf { it.isNotBlank() }, "hand over every package · ends the run").joinToString(" · ") else upNextMeta(item, collection),
                 last = i == stops.lastIndex, icon = if (hubRow) Res.drawable.lucide_warehouse else null,
-                modifier = Modifier.driverEnter(i), onClick = { onOpenItem(item, false) },
+                onClick = { onOpenItem(item, false) },
             )
         }
     }
@@ -445,8 +454,10 @@ private fun UnderTheBlock(
         }
     }
     val idle = runId == null && today.upcoming.isEmpty()
+    // Nothing after this: where they work, and whom to call.
+    val quiet = stops.isEmpty() && later.isEmpty() && (runId != null || state.doneToday?.runs.isNullOrEmpty())
     if (runId == null) {
-        state.doneToday?.runs?.sortedBy { it.completedAt ?: "" }?.forEachIndexed { i, r ->
+        state.doneToday?.runs?.sortedBy { it.completedAt ?: "" }?.forEach { r ->
             val collection = r.type == "collection"
             DriverStopRow(
                 null, if (collection) "Collection run" else "Delivery run",
@@ -454,11 +465,12 @@ private fun UnderTheBlock(
                     if (collection) (if (r.stopCount == 1) "1 shop" else "${r.stopCount} shops") else (if (r.stopCount == 1) "1 drop" else "${r.stopCount} drops"),
                     r.packageCount.takeIf { it > 0 }?.let { if (it == 1) "1 package" else "$it packages" }, r.completedAt?.let { "done ${timeText(it)}" },
                 ).joinToString(" · "),
-                last = true, done = true, modifier = Modifier.driverEnter(i),
+                last = true, done = true,
             )
         }
     }
-    if (idle) Column(Modifier.padding(horizontal = DriverEdge)) { NotificationsOffAlert() }
+    if (quiet) whereYouWork()
+    if (idle) NotificationsOff()
 }
 
 @Composable
@@ -506,13 +518,10 @@ internal fun reasonWords(r: com.effyshopping.driver.mobile.features.delivery.dom
 }
 
 @Composable
-private fun NotificationsOffAlert() {
+private fun NotificationsOff() {
     val turnOn = rememberTurnOnNotifications() ?: return
-    DriverAlert(
-        DriverAlertKind.Muted, Res.drawable.lucide_bell,
-        title = "Notifications are off",
-        description = "You won't hear about new work while the app is closed.",
-        actions = { DriverButton("Turn on in Settings", onClick = turnOn, style = DriverButtonStyle.Outline, tall = false) },
+    DriverListRow(
+        "Notifications are off", Res.drawable.lucide_bell_off, meta = "You won't hear about new work while the app is closed.", tint = EffyRoles.problem, onClick = turnOn,
     )
 }
 

@@ -53,6 +53,7 @@ import com.effyshopping.driver.mobile.resources.lucide_chevron_left
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_scan_line
 import com.effyshopping.mobile.kit.ui.OtpInput
+import com.effyshopping.mobile.kit.ui.OtpVariant
 
 /**
  * Sign in (canvas `Auth`, `Auth-Code`, `Auth-Error`): work email, then a six-digit code. No password,
@@ -93,7 +94,7 @@ fun SignInScreen(
                     contentAlignment = Alignment.Center,
                 ) { DriverIcon(Res.drawable.lucide_chevron_left, size = 26.dp, tint = EffyRoles.link) }
             }
-            DriverWordmark(Modifier.align(Alignment.CenterEnd).padding(end = 20.dp, top = 16.dp), size = 24.sp)
+            DriverWordmark(Modifier.align(Alignment.CenterEnd).padding(end = 20.dp), size = 24.sp)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).widthIn(max = 480.dp),
@@ -199,6 +200,8 @@ private fun CodeStage(
                 onSubmit = onSubmit,
                 enabled = !state.isBusy,
                 isError = codeError != null,
+                variant = OtpVariant.Cells,
+                autoFocus = true,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             )
         }
@@ -219,13 +222,11 @@ private fun CodeStage(
         loading = state.submission == AuthSubmission.ConfirmingCode,
         modifier = Modifier.fillMaxWidth().testTag("auth_primary_action"),
     )
-    DriverButton(
+    Text(
         if (state.resendRemainingSeconds > 0) "Didn't get it? Send another code in ${state.resendRemainingSeconds}s" else "Didn't get it? Send another code",
-        onClick = onResend,
-        enabled = state.canResend,
-        style = DriverButtonStyle.Ghost,
-        tall = false,
-        modifier = Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = if (state.canResend) EffyRoles.link else MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().clip(CircleShape).clickable(enabled = state.canResend, role = Role.Button, onClick = onResend).padding(vertical = 14.dp),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Text("Wrong email? ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

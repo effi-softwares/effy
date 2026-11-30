@@ -8,7 +8,8 @@ data class PlatformUiState(val reducedMotion: Boolean = false)
 
 interface PlatformUiController {
     val state: StateFlow<PlatformUiState>
-    fun applyAppearance(isDark: Boolean)
+    /** What the platform's own parts are drawn in. [followsPhone]: the driver chose Auto, so the phone's word stays the phone's. */
+    fun applyAppearance(isDark: Boolean, followsPhone: Boolean)
     /** The clock and signal: light on a dark ground, dark on a light one. Not always the theme's - Today's block has its own. */
     fun statusBarOn(dark: Boolean)
     fun dispose()
@@ -17,7 +18,7 @@ interface PlatformUiController {
 class NoOpPlatformUiController : PlatformUiController {
     private val mutableState = MutableStateFlow(PlatformUiState())
     override val state: StateFlow<PlatformUiState> = mutableState.asStateFlow()
-    override fun applyAppearance(isDark: Boolean) = Unit
+    override fun applyAppearance(isDark: Boolean, followsPhone: Boolean) = Unit
     override fun statusBarOn(dark: Boolean) = Unit
     override fun dispose() = Unit
 }

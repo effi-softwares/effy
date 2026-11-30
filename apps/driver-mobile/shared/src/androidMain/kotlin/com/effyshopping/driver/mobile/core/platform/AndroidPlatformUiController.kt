@@ -35,7 +35,7 @@ class AndroidPlatformUiController(
     }
 
     @Suppress("DEPRECATION")
-    override fun applyAppearance(isDark: Boolean) {
+    override fun applyAppearance(isDark: Boolean, followsPhone: Boolean) {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !isDark

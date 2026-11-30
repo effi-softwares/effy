@@ -111,12 +111,27 @@ fun homeBlock(
                     opens(runName(next.phase), next.runId, next.phase, next.opening?.label?.takeIf { minutes != null }, minutes, next.dueLabel)
                 }
                 else -> finished(state.doneToday) ?: HomeBlock(
-                    "none", HomeTone.Ready, "No work yet", null, listOf("When a run is assigned you'll get a notification, and it appears here by itself."),
+                    "none", HomeTone.Ready, "No work yet", date, listOf("When a run is assigned you'll get a notification, and it appears here by itself."),
                 )
             }
         }
     }
 }
+
+/** The drawing that goes with it. */
+internal val HomeBlock.art: HomeArt?
+    get() = when {
+        key == "loading" || key == "failed" -> null
+        key == "off" -> HomeArt.Power
+        key == "check" -> HomeArt.Wrench
+        tone == HomeTone.Due || tone == HomeTone.Late || key.startsWith("opens-") -> HomeArt.Clock
+        key.startsWith("done-") -> HomeArt.Tick
+        key == "none" -> HomeArt.Truck
+        key.startsWith("load-") || key.startsWith("return-") -> HomeArt.Package
+        action is HomeAction.CheckIn -> HomeArt.Hub
+        key.startsWith("stop-") -> HomeArt.Shop
+        else -> HomeArt.Way
+    }
 
 /** The round the countdown is for, when the block is waiting on one. */
 fun waitedFor(today: Today?): com.effyshopping.driver.mobile.core.opening.Opening? = when {

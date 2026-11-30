@@ -1,6 +1,5 @@
 package com.effyshopping.driver.mobile.features.phone.presentation
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -72,10 +71,10 @@ import com.effyshopping.driver.mobile.core.presentation.DriverIconButton
 import com.effyshopping.driver.mobile.core.presentation.DriverInlineBar
 import com.effyshopping.driver.mobile.core.presentation.DriverMessage
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
+import com.effyshopping.driver.mobile.core.presentation.DriverSteps
 import com.effyshopping.driver.mobile.core.presentation.DriverTextField
 import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
 import com.effyshopping.driver.mobile.core.presentation.driverEnter
-import com.effyshopping.driver.mobile.core.presentation.driverStep
 import com.effyshopping.driver.mobile.core.scan.PackageScanner
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.design.EffyStorefrontShape
@@ -132,21 +131,28 @@ internal fun PhoneSetupFlow(container: AppContainer, onDone: () -> Unit) {
     var asked by remember { mutableStateOf(false) }
     val askForCamera = rememberCameraPermissionRequester { asked = true }
     LaunchedEffect(Unit) { askForCamera() }
-    val ready = s.ready
-    if (ready != null) {
-        PhoneReadyScreen(ready.name, onDone)
-        return
-    }
-    val byHand = typing || noCamera
     val back = { if (typing && !noCamera) typing = false else onDone() }
-    val still = LocalReducedMotion.current
-    BackHandler { back() }
-    Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-        DriverInlineBar(title = SharedPhoneWords.of("scan.heading"), backLabel = "Sign in", onBack = { back() })
-        AnimatedContent(byHand, Modifier.weight(1f), transitionSpec = { driverStep(forward = targetState, still = still) }, label = "code") { hand ->
-            if (hand) TypeCode(s, vm) else ScanCode(s, cameraReady = asked, onCode = vm::use, onType = { vm.clearProblem(); typing = true }, onNoCamera = { noCamera = true })
+    if (s.ready == null) BackHandler { back() }
+    DriverSteps(
+        s.ready?.let { SetupStep.Ready(it.name) } ?: if (typing || noCamera) SetupStep.Type else SetupStep.Scan,
+        depth = { if (it == SetupStep.Scan) 0 else if (it == SetupStep.Type) 1 else 2 },
+    ) { step ->
+        if (step is SetupStep.Ready) {
+            PhoneReadyScreen(step.phoneName, onDone)
+            return@DriverSteps
+        }
+        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+            DriverInlineBar(title = SharedPhoneWords.of("scan.heading"), backLabel = "Sign in", onBack = { back() })
+            if (step == SetupStep.Type) TypeCode(s, vm)
+            else ScanCode(s, cameraReady = asked, onCode = vm::use, onType = { vm.clearProblem(); typing = true }, onNoCamera = { noCamera = true })
         }
     }
+}
+
+private sealed interface SetupStep {
+    data object Scan : SetupStep
+    data object Type : SetupStep
+    data class Ready(val phoneName: String) : SetupStep
 }
 
 @Composable

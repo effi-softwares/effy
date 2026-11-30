@@ -28,13 +28,13 @@ class IosPlatformUiController : PlatformUiController {
         this.viewController = viewController
     }
 
-    override fun applyAppearance(isDark: Boolean) {
-        viewController?.overrideUserInterfaceStyle =
-            if (isDark) {
-                UIUserInterfaceStyle.UIUserInterfaceStyleDark
-            } else {
-                UIUserInterfaceStyle.UIUserInterfaceStyleLight
-            }
+    override fun applyAppearance(isDark: Boolean, followsPhone: Boolean) {
+        // Auto overrides nothing: an override would be read back as the phone's own appearance, and stay for ever.
+        viewController?.overrideUserInterfaceStyle = when {
+            followsPhone -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+            isDark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+            else -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+        }
     }
 
     /**

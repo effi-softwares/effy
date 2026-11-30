@@ -6,6 +6,8 @@
 # 2. Rose is the theme's problem role (EffyRoles.problem*, v4.2.0), never a raw Material or Color hue.
 # 3. Counts, never money. No currency on any driver screen.
 # 4. No map tab, no activity feed. Removed by the redesign; they must not come back by accident.
+# 5. Screens change only through DriverStage / DriverSteps (opaque, whole-width). A screen's own AnimatedContent or Crossfade lets
+# one screen be seen through another. The two files named move words INSIDE a screen, on its own ground.
 #
 # Run: scripts/driver-guard.sh
 set -euo pipefail
@@ -32,6 +34,10 @@ HITS="$(echo "$SCREENS" | xargs grep -nE '"[^"]*\$[0-9]|\bAUD\b|formatMoney' 2>/
 
 HITS="$(grep -rnE 'MapRoot|ActivityRoute|EffyMapCanvas' --include='*.kt' "$SRC" 2>/dev/null | grep -v '/build/' || true)"
 [ -n "$HITS" ] && fail "the Map tab or the activity feed is back (E1, E4):" "$HITS"
+
+HITS="$(grep -rnE '\b(AnimatedContent|Crossfade)[[:space:]]*\(' --include='*.kt' "$SRC/commonMain" 2>/dev/null \
+  | grep -E '/(features|app)/' | grep -vE '/(PinPad|TodayScreen)\.kt:' || true)"
+[ -n "$HITS" ] && fail "a screen changed outside DriverStage / DriverSteps - it can be seen through:" "$HITS"
 
 if [ "$FAIL" -eq 0 ]; then echo "✓ driver-guard: theme colours only, no money, three tabs"; fi
 exit "$FAIL"

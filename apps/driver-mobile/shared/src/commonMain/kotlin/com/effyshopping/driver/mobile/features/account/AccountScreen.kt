@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.account
 
+import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -127,7 +128,7 @@ fun AccountScreen(
     var confirmSignOut by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val on = driver.dutyStatus == DutyStatus.ON_DUTY
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 20.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp + LocalBarRoom.current)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             val ring by animateColorAsState(if (on) EffyRoles.brandFill else scheme.outlineVariant, tween(320), label = "ring")
             Box(Modifier.size(102.dp).border(3.dp, ring, CircleShape).padding(7.dp).clip(CircleShape).background(EffyRoles.primaryMuted), contentAlignment = Alignment.Center) {

@@ -6,7 +6,6 @@ import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.effyshopping.driver.mobile.design.EffyColor
@@ -26,11 +25,9 @@ val LocalEffyDark = staticCompositionLocalOf { false }
 @Composable
 fun EffyTheme(
     mode: AppearanceMode = AppearanceMode.System,
-    onResolvedAppearance: (isDark: Boolean) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val dark = mode.resolveDark(isSystemInDarkTheme())
-    SideEffect { onResolvedAppearance(dark) }
     CompositionLocalProvider(LocalEffyDark provides dark) {
         MaterialTheme(
             colorScheme = if (dark) EffyDarkColorScheme else EffyLightColorScheme,

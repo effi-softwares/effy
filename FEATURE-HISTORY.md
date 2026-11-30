@@ -37,7 +37,8 @@ Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 12
   rose late; one button; duty pill, lock and bell small on top. "Run done" is read from History (`readDoneToday`), never guessed.
   ⚠ The status bar is said by `StatusBarOn` (last speaker wins), apart from `applyAppearance`; on iOS it is the app's
   (`UIViewControllerBasedStatusBarAppearance` = NO). Alerts, rows and tabs lost their boxes (`DriverAlert`, `DriverListRow`,
-  `DriverStopRow`). `attention` (orange) added to the generated themes. Not yet: runs, stops, scanning, proof, hub, History, inbox, Help.
+  `DriverStopRow`). `attention` (orange) added to the generated themes. Not yet: runs, stops, scanning, proof, hub, History, inbox, Help. ⚠ Every screen change is
+  `DriverStage` (opaque screens, whole-width slide, the bar travels with the tabs' pane); never another `AnimatedContent` in the shell.
 - **Known failures not from this work:** `package-status.guard`; fleet `driver-told.container` "dispatch's answers"
   (`vehicle_papers_expired`, 957d7ac2); `check-no-telemetry-pii.sh` (the word `email(` in `drain.ts`).
 

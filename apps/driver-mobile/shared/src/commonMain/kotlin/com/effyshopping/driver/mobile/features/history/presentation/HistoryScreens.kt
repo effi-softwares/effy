@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.history.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,7 +78,7 @@ fun HistoryScreen(
     Column(Modifier.fillMaxSize()) {
         DriverLargeTitleBar("History")
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter, vertical = 8.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 8.dp, bottom = 8.dp + LocalBarRoom.current),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             val history = state.history
