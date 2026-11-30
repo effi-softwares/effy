@@ -69,6 +69,7 @@ import com.effyshopping.driver.mobile.features.collection.domain.StopDrafts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import com.effyshopping.driver.mobile.core.http.httpEngine
@@ -279,7 +280,7 @@ class AppContainer(
 
     // app services / presentation wiring
     val session: SessionManager by lazy {
-        SessionManager(authDriver, getDriverIdentity, appScope, onSignedOut = ::clearDriver, workChanges = work.changes)
+        SessionManager(authDriver, getDriverIdentity, appScope, onSignedOut = ::clearDriver, workChanges = merge(live.changes(LiveKind.WORK, LiveKind.PHONE), work.own))
     }
 
     /**
@@ -342,14 +343,13 @@ class AppContainer(
         reason: com.effyshopping.driver.mobile.core.phones.HandOverReason, offDuty: Boolean, seenRefused: Boolean,
     ): com.effyshopping.driver.mobile.core.phones.HandOverResult = appScope.async { handOverSteps.run(reason, offDuty, seenRefused) }.await()
 
-    /** Who is signed in decides the gate; a remote ending (the live kind `phone`) is found out now, not at the next tap. */
+    /** Who is signed in decides the gate. (A remote ending, the live kind `phone`, is found out by [session]'s quiet re-read.) */
     fun startPhones() {
         appScope.launch {
             session.state.map { (it as? SessionState.SignedIn)?.driver?.id }.distinctUntilChanged().collect { id ->
                 if (id != null) phones.onSignedIn(id)
             }
         }
-        appScope.launch { live.changes(LiveKind.PHONE).collect { session.onRequestRejected() } }
         // Removed while someone is signed in on it: they are signed out here and now, and what cannot be sent is not kept.
         appScope.launch {
             phones.removed.collect { removed ->

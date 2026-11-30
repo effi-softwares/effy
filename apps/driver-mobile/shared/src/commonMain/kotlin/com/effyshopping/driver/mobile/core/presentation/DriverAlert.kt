@@ -1,7 +1,6 @@
 package com.effyshopping.driver.mobile.core.presentation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +28,7 @@ enum class DriverAlertKind {
     Muted,
     /** Blue tint - saved and sending, opens at, a dispatch change. */
     Info,
-    /** Black outline - something the driver must act on (not recorded, notifications off). Never red. */
+    /** Rose tint - something went wrong and the driver must act on it. */
     Problem,
 }
 
@@ -50,22 +49,21 @@ fun DriverAlert(
     val shape = EffyStorefrontShape.card
     val (bg, iconTint) = when (kind) {
         DriverAlertKind.Muted -> scheme.surfaceVariant to scheme.onSurface
-        DriverAlertKind.Info -> EffyRoles.primaryMuted to scheme.primary
-        DriverAlertKind.Problem -> scheme.background to scheme.onSurface
+        DriverAlertKind.Info -> EffyRoles.primaryMuted to EffyRoles.link
+        DriverAlertKind.Problem -> EffyRoles.problemMuted to EffyRoles.problem
     }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(bg)
-            .then(if (kind == DriverAlertKind.Problem) Modifier.border(1.5.dp, scheme.onSurface, shape) else Modifier)
             .padding(14.dp)
             .semantics { liveRegion = if (kind == DriverAlertKind.Problem) LiveRegionMode.Assertive else LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         DriverIcon(icon, tint = iconTint, size = 18.dp, modifier = Modifier.padding(top = 2.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = scheme.onSurface)
+            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = if (kind == DriverAlertKind.Problem) EffyRoles.problem else scheme.onSurface)
             if (description != null) {
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }

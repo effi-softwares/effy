@@ -182,7 +182,7 @@ private enum class RowLook { Done, Returned, Run }
 private fun RowIcon(look: RowLook) {
     val done = look == RowLook.Done
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(if (done) EffyRoles.brandMuted else MaterialTheme.colorScheme.surfaceVariant),
+        Modifier.size(40.dp).clip(CircleShape).background(if (done) EffyRoles.brandMuted else if (look == RowLook.Returned) EffyRoles.problemMuted else MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         DriverIcon(
@@ -192,7 +192,7 @@ private fun RowIcon(look: RowLook) {
                 RowLook.Run -> Res.drawable.lucide_truck
             },
             size = 18.dp,
-            tint = if (done) EffyRoles.brand else MaterialTheme.colorScheme.onSurface,
+            tint = if (done) EffyRoles.brand else if (look == RowLook.Returned) EffyRoles.problem else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.inbox.presentation
 
+import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -289,12 +290,12 @@ private fun timeLabel(iso: String, today: String, dayOf: (String) -> String?): S
 private fun Tile(item: InboxItem, unread: Boolean, important: Boolean = false) {
     Box(Modifier.size(40.dp)) {
         Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(if (important) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.fillMaxSize().clip(CircleShape).background(if (important) EffyRoles.problemMuted else MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             DriverIcon(
                 if (important) Res.drawable.lucide_circle_alert else InboxCategories.icon(item.category),
-                tint = if (important) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (important) EffyRoles.problem else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (unread) {

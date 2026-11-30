@@ -68,6 +68,7 @@ const COLOR_TOKENS = [
   ["destructive", "destructive"],
   ["destructiveForeground", "destructive-foreground"],
   ["destructiveFill", "destructive-fill"],
+  ["destructiveMuted", "destructive-soft"],
   ["success", "success"],
   ["disabled", "disabled"],
   ["disabledForeground", "disabled-foreground"],

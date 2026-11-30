@@ -643,7 +643,7 @@ private fun LaterToday(rounds: List<UpcomingRound>, onOpenRun: (String, Phase) -
 private fun NotificationsOffAlert() {
     val turnOn = rememberTurnOnNotifications() ?: return
     DriverAlert(
-        DriverAlertKind.Problem, Res.drawable.lucide_bell,
+        DriverAlertKind.Muted, Res.drawable.lucide_bell,
         title = "Notifications are off",
         description = "You won't hear about new work while the app is closed.",
         actions = { DriverButton("Turn on in Settings", onClick = turnOn, style = DriverButtonStyle.Outline, tall = false) },
@@ -710,7 +710,7 @@ private fun GoOffDutySheet(today: Today?, hub: String?, onConfirm: () -> Unit, o
                 description = "Take them to ${hub?.takeIf { it.isNotBlank() } ?: "the hub"} and check them in before you finish.",
             )
         }
-        DriverButton("Go off duty", onClick = onConfirm, style = DriverButtonStyle.Problem, modifier = Modifier.fillMaxWidth())
+        DriverButton("Go off duty", onClick = onConfirm, modifier = Modifier.fillMaxWidth())
         DriverButton("Stay on duty", onClick = onDismiss, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
     }
 }

@@ -33,15 +33,18 @@ import kotlinx.coroutines.flow.merge
  * Screens also re-read when they are shown again (`shown` / `showRun`) - kept as the fallback.
  */
 class WorkChanges(private val server: Flow<Unit>) {
-    private val own = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val written = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Only the driver's own writes: for the session, which listens to more of the live channel than work. */
+    val own: Flow<Unit> get() = written
 
     /** A write of the driver's reached the platform. Never suspends; a burst is one re-read. */
     fun changed() {
-        own.tryEmit(Unit)
+        written.tryEmit(Unit)
     }
 
     /** The one stream every work-showing ViewModel collects. */
-    val changes: Flow<Unit> get() = merge(server, own)
+    val changes: Flow<Unit> get() = merge(server, written)
 }
 
 private fun WriteOutcome.reached() = this == WriteOutcome.SENT

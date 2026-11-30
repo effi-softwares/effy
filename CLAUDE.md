@@ -584,7 +584,7 @@ SC-004 web-px == mobile-dp parity, which 057 broke for shop-web, is **restored**
   neutral-grey ground; ⚠ the new hues (`--brand-*`, `--accent2`, `--violet`, `--teal`, `--warning`) are
   **web-only** for it. ⚠ **THE DRIVER APP WEARS THE STOREFRONT IDENTITY (092, constitution v3.5.0)** - like
   the customer app below: generated from `tokens.css`, Geist, Lucide, blue actions, green only for
-  done, problems black with an icon (no red), light and dark; its kit is `apps/driver-mobile/.../core/presentation/`
+  done, rose for problems (`EffyRoles.problem*`; constitution v4.2.0 removed "no red", operator 2026-11-30), light and dark; its kit is `apps/driver-mobile/.../core/presentation/`
   and `scripts/driver-guard.sh` holds it. Mobile must still feel native (iOS HIG / Android
   Material); fat-finger targets + micro-animations are requirements. Design refs: Uber / Bolt /
   foodpanda / eBay.

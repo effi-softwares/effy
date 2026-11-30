@@ -21,7 +21,7 @@ val LocalEffyDark = staticCompositionLocalOf { false }
 /**
  * The driver app's theme (092, constitution v3.5.0): the storefront identity, generated from
  * `packages/design-system/src/tokens.css` - Effy blue for the next action, Effy green for
- * done, a problem is black with an icon (no red, no orange), Geist, light and dark.
+ * done, rose for a problem (constitution v4.2.0), Geist, light and dark.
  */
 @Composable
 fun EffyTheme(
@@ -53,6 +53,9 @@ fun EffyTheme(
  * - [brand] Effy green: collected, delivered, on duty, done. Never an action.
  * - [brandMuted] the green tint a done word sits on.
  * - [primaryMuted] the blue tint: the next stop's badge, info notes, the swipe track.
+ * - [link] the blue that is READ: links, back chevrons, icons. `colorScheme.primary` is the fill under white type, too dark on dark.
+ * - [problem] rose, read: what went wrong, and what is refused. [problemMuted] the tint it sits on, [problemFill] under white type.
+ *   Never decoration, and never alone: the words and a glyph say it too.
  * - [scrim] the backdrop behind a sheet.
  */
 object EffyRoles {
@@ -61,6 +64,11 @@ object EffyRoles {
     val brandMuted: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.brandMuted, EffyColor.Dark.brandMuted)
     val brandFill: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.brandFill, EffyColor.Dark.brandFill)
     val primaryMuted: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.primaryMuted, EffyColor.Dark.primaryMuted)
+    val link: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.primary, EffyColor.Dark.primary)
+    val problem: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.destructive, EffyColor.Dark.destructive)
+    val problemMuted: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.destructiveMuted, EffyColor.Dark.destructiveMuted)
+    val problemFill: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.destructiveFill, EffyColor.Dark.destructiveFill)
+    val onProblemFill: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.destructiveForeground, EffyColor.Dark.destructiveForeground)
     val scrim: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.scrim, EffyColor.Dark.scrim)
 
     /** The launch splash's fixed ground (#09090B, packages/brand SPLASH_GROUND) and its ink. No appearance. */

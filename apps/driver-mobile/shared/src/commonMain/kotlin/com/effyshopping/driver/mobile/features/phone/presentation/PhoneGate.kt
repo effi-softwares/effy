@@ -1,16 +1,14 @@
 package com.effyshopping.driver.mobile.features.phone.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverHeroTone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,44 +23,38 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.effyshopping.driver.mobile.app.AppContainer
+import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
 import com.effyshopping.driver.mobile.core.offline.PendingAction
 import com.effyshopping.driver.mobile.core.phones.Gate
 import com.effyshopping.driver.mobile.core.phones.HandOverReason
 import com.effyshopping.driver.mobile.core.phones.HandOverResult
 import com.effyshopping.driver.mobile.core.phones.NeedsPin
 import com.effyshopping.driver.mobile.core.phones.PhoneAnswer
-import com.effyshopping.driver.mobile.core.phones.PinProblem
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
 import com.effyshopping.driver.mobile.core.phones.Unlock
 import com.effyshopping.driver.mobile.core.phones.initialsOf
 import com.effyshopping.driver.mobile.core.phones.pinProblem
 import com.effyshopping.driver.mobile.core.phones.shortName
-import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
-import com.effyshopping.driver.mobile.core.presentation.DriverAlert
-import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
+import com.effyshopping.driver.mobile.core.platform.FullScreenWindow
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
 import com.effyshopping.driver.mobile.core.presentation.DriverButtonStyle
-import com.effyshopping.driver.mobile.core.presentation.DriverGroup
+import com.effyshopping.driver.mobile.core.presentation.DriverHero
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
-import com.effyshopping.driver.mobile.core.presentation.DriverRow
-import com.effyshopping.driver.mobile.core.presentation.DriverState
+import com.effyshopping.driver.mobile.core.presentation.DriverPlainLine
+import com.effyshopping.driver.mobile.core.presentation.DriverSaid
+import com.effyshopping.driver.mobile.core.presentation.DriverStop
 import com.effyshopping.driver.mobile.core.presentation.DriverWordmark
+import com.effyshopping.driver.mobile.core.presentation.driverEnter
 import com.effyshopping.driver.mobile.core.session.SessionState
+import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_clock
 import com.effyshopping.driver.mobile.resources.lucide_lock
-import com.effyshopping.driver.mobile.resources.lucide_refresh_ccw
 import com.effyshopping.driver.mobile.resources.lucide_refresh_cw
 import com.effyshopping.driver.mobile.resources.lucide_wifi_off
 import kotlinx.coroutines.delay
@@ -129,7 +121,7 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
     val driver = session.driver
     val who = shortName(driver.name.ifBlank { driver.workEmail })
     when (val g = gate) {
-        Gate.Starting -> Surface(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { DriverWordmark() } }
+        Gate.Starting -> WaitingScreen()
         is Gate.StartFailed -> StartFailedScreen(
             g.offline,
             onRetry = { scope.launch { phones.onSignedIn(driver.id) } },
@@ -145,53 +137,54 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
 
     // Full-screen windows, so they are above any sheet that was open when the phone was put down.
     if (changingPin && gate == Gate.Open) {
-        Over(onBack = { changingPin = false }) { ChangePin(container, name, onDone = { changingPin = false }) }
+        FullScreenWindow(onBack = { changingPin = false }) { ChangePin(container, name, onDone = { changingPin = false }) }
     }
-    if (gate == Gate.Covered) Over { }
+    if (gate == Gate.Covered) FullScreenWindow { }
     if (gate == Gate.Locked) {
-        Over { LockedScreen(container, who, initialsOf(driver.name), name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) }, onEnded = { leave(HandOverReason.PIN_TRIES) }) }
+        FullScreenWindow { LockedScreen(container, who, initialsOf(driver.name), name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) }, onEnded = { leave(HandOverReason.PIN_TRIES) }) }
     }
     when (val l = leaving) {
         Leaving.No -> Unit
-        is Leaving.Busy -> Over { LeavingScreen(null, emptyList(), busy = true, onRetry = {}, onBack = null) }
-        is Leaving.Waiting -> Over {
-            LeavingScreen(l.count, l.labels, busy = false, onRetry = { leave(l.reason, l.offDuty) }, onBack = if (l.reason.canWait) ({ leaving = Leaving.No }) else null)
+        is Leaving.Busy -> FullScreenWindow { LeavingScreen(null, emptyList(), onRetry = {}, onBack = null) }
+        is Leaving.Waiting -> FullScreenWindow {
+            LeavingScreen(l.count, l.labels, onRetry = { leave(l.reason, l.offDuty) }, onBack = if (l.reason.canWait) ({ leaving = Leaving.No }) else null)
         }
-        is Leaving.Refused -> Over { RefusedScreen(l.actions, onContinue = { leave(l.reason, l.offDuty, seenRefused = true) }) }
+        is Leaving.Refused -> FullScreenWindow { RefusedWorkScreen(l.actions.map { it.label }, onContinue = { leave(l.reason, l.offDuty, seenRefused = true) }) }
     }
 }
 
-/** A full-screen window over everything. Not a dialog to choose in: the app itself, until it is answered. */
+/** A moment while the app finds out, or hands over: nothing of anybody's is on the screen. */
 @Composable
-private fun Over(onBack: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    Dialog(
-        onDismissRequest = { onBack?.invoke() },
-        properties = DialogProperties(dismissOnBackPress = onBack != null, dismissOnClickOutside = false, usePlatformDefaultWidth = false),
-    ) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() } }
+private fun WaitingScreen() {
+    Column(
+        Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+    ) {
+        DriverWordmark(Modifier.driverEnter())
+        CircularProgressIndicator(Modifier.size(22.dp), color = EffyRoles.link, trackColor = MaterialTheme.colorScheme.surfaceVariant, strokeWidth = 2.5.dp)
+    }
 }
 
 @Composable
-private fun StartFailedScreen(offline: Boolean, onRetry: () -> Unit, onSignOut: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            DriverState(
-                if (offline) Res.drawable.lucide_wifi_off else Res.drawable.lucide_circle_alert,
-                SharedPhoneWords.of("signIn.failed"), SharedPhoneWords.of(if (offline) "error.offline" else "error.failed"),
-            )
-        }
+fun StartFailedScreen(offline: Boolean, onRetry: () -> Unit, onSignOut: () -> Unit) {
+    DriverStop(
+        title = SharedPhoneWords.of("signIn.failed"), text = SharedPhoneWords.of(if (offline) "error.offline" else "error.failed"),
+        hero = { DriverHero(if (offline) Res.drawable.lucide_wifi_off else Res.drawable.lucide_circle_alert, if (offline) DriverHeroTone.Quiet else DriverHeroTone.Problem, waiting = offline) },
+    ) {
         DriverButton(SharedPhoneWords.of("handover.retry"), onClick = onRetry, icon = Res.drawable.lucide_refresh_cw, modifier = Modifier.fillMaxWidth())
         DriverButton(SharedPhoneWords.of("pin.back"), onClick = onSignOut, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
     }
 }
 
-private fun pinAnswerProblem(a: PhoneAnswer<*>): String = when (a) {
-    is PhoneAnswer.PinWrong -> SharedPhoneWords.triesLeft(a.triesLeft)
-    PhoneAnswer.PinLocked -> SharedPhoneWords.of("pin.locked.title")
-    is PhoneAnswer.TooEasy -> SharedPhoneWords.of("tooEasy.title")
-    PhoneAnswer.Offline -> SharedPhoneWords.of("error.offline")
-    PhoneAnswer.Unrecognised -> SharedPhoneWords.of("error.unrecognised")
-    PhoneAnswer.CurrentPinRequired -> SharedPhoneWords.of("change.current")
-    else -> SharedPhoneWords.of("error.failed")
+private val TooEasy get() = DriverSaid(SharedPhoneWords.of("tooEasy.title"), SharedPhoneWords.of("tooEasy.text"))
+
+private fun pinAnswerSaid(a: PhoneAnswer<*>): DriverSaid = when (a) {
+    is PhoneAnswer.PinWrong -> DriverSaid(SharedPhoneWords.triesLeft(a.triesLeft))
+    PhoneAnswer.PinLocked -> DriverSaid(SharedPhoneWords.of("pin.locked.title"), icon = Res.drawable.lucide_lock)
+    is PhoneAnswer.TooEasy -> TooEasy
+    PhoneAnswer.Offline -> DriverSaid(SharedPhoneWords.of("error.offline"), icon = Res.drawable.lucide_wifi_off)
+    PhoneAnswer.Unrecognised -> DriverSaid(SharedPhoneWords.of("error.unrecognised"))
+    PhoneAnswer.CurrentPinRequired -> DriverSaid(SharedPhoneWords.of("change.current"))
+    else -> DriverSaid(SharedPhoneWords.of("error.failed"))
 }
 
 /** After an email code: a first PIN, or the one they have - with the way to replace one they have forgotten. */
@@ -205,11 +198,11 @@ private fun OwedPin(container: AppContainer, needs: NeedsPin, who: String, initi
         return
     }
     var pin by remember { mutableStateOf("") }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var said by remember { mutableStateOf<DriverSaid?>(null) }
     var wrong by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     PinScreen(
-        pin = pin, onPinChange = { pin = it; problem = null },
+        pin = pin, onPinChange = { pin = it; said = null },
         onComplete = { typed ->
             busy = true
             scope.launch {
@@ -217,12 +210,12 @@ private fun OwedPin(container: AppContainer, needs: NeedsPin, who: String, initi
                 busy = false
                 pin = ""
                 if (a !is PhoneAnswer.Ok) {
-                    problem = pinAnswerProblem(a)
+                    said = pinAnswerSaid(a)
                     if (a is PhoneAnswer.PinWrong) wrong++
                 }
             }
         },
-        title = who, initials = initials, prompt = SharedPhoneWords.of("afterEmail.text"), phoneName = phoneName, problem = problem, wrongTimes = wrong, busy = busy,
+        title = who, initials = initials, prompt = SharedPhoneWords.of("afterEmail.text"), phoneName = phoneName, said = said, wrongTimes = wrong, busy = busy,
         footer = {
             PinLink(SharedPhoneWords.of("afterEmail.forgot"), onClick = { choosing = true }, enabled = !busy)
             PinLink(SharedPhoneWords.of("locked.switch"), onClick = onSwitch, enabled = !busy)
@@ -232,36 +225,38 @@ private fun OwedPin(container: AppContainer, needs: NeedsPin, who: String, initi
 
 /** Choose a PIN, then enter it again. [onDone] runs once the platform has it. */
 @Composable
-internal fun ChoosePin(
+fun ChoosePin(
     phoneName: String, onBack: (() -> Unit)?, onChosen: suspend (String) -> PhoneAnswer<Unit>, onDone: () -> Unit, onSwitch: (() -> Unit)? = null,
 ) {
     var first by remember { mutableStateOf<String?>(null) }
     var pin by remember { mutableStateOf("") }
-    var problem by remember { mutableStateOf<String?>(null) }
-    var tooEasy by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf<DriverSaid?>(null) }
     var wrong by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    // The two were the same: green while the platform keeps it.
+    var matched by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    fun startAgain(why: String?, easy: Boolean) { first = null; pin = ""; problem = why; tooEasy = easy; wrong++ }
+    fun startAgain(why: DriverSaid) { first = null; pin = ""; said = why; matched = false; wrong++ }
     val confirming = first != null
     PinScreen(
-        pin = pin, onPinChange = { pin = it; problem = null; tooEasy = false },
+        pin = pin, onPinChange = { pin = it; said = null },
         onComplete = { typed ->
             val chosen = first
             when {
                 // Its own phone number is the server's to know; everything else is said at once.
-                chosen == null && pinProblem(typed) != null -> startAgain(null, easy = true)
+                chosen == null && pinProblem(typed) != null -> startAgain(TooEasy)
                 chosen == null -> { first = typed; pin = "" }
-                chosen != typed -> startAgain(SharedPhoneWords.of("confirm.mismatch"), easy = false)
+                chosen != typed -> startAgain(DriverSaid(SharedPhoneWords.of("confirm.mismatch")))
                 else -> {
                     busy = true
+                    matched = true
                     scope.launch {
                         val a = onChosen(typed)
                         busy = false
                         when (a) {
                             is PhoneAnswer.Ok -> onDone()
-                            is PhoneAnswer.TooEasy -> startAgain(null, easy = a.problem != PinProblem.LENGTH)
-                            else -> { pin = ""; problem = pinAnswerProblem(a) }
+                            is PhoneAnswer.TooEasy -> startAgain(TooEasy)
+                            else -> { pin = ""; matched = false; said = pinAnswerSaid(a) }
                         }
                     }
                 }
@@ -270,9 +265,8 @@ internal fun ChoosePin(
         title = SharedPhoneWords.of(if (confirming) "confirm.title" else "choose.title"),
         prompt = SharedPhoneWords.of(if (confirming) "confirm.text" else "choose.text"),
         phoneName = phoneName, backLabel = "Back", onBack = if (confirming) ({ first = null; pin = "" }) else onBack,
-        problem = problem, wrongTimes = wrong, busy = busy,
-        topStart = { Text(SharedPhoneWords.of("choose.step", "n" to if (confirming) 2 else 1), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        notice = if (tooEasy) ({ DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = SharedPhoneWords.of("tooEasy.title"), description = SharedPhoneWords.of("tooEasy.text")) }) else null,
+        said = said, wrongTimes = wrong, busy = busy,
+        good = matched, step = if (confirming) 2 else 1,
         footer = { onSwitch?.let { PinLink(SharedPhoneWords.of("locked.switch"), onClick = it, enabled = !busy) } },
     )
 }
@@ -282,7 +276,7 @@ internal fun ChoosePin(
 private fun ChangePin(container: AppContainer, phoneName: String, onDone: () -> Unit) {
     var current by remember { mutableStateOf<String?>(null) }
     var pin by remember { mutableStateOf("") }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var said by remember { mutableStateOf<DriverSaid?>(null) }
     var wrong by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -292,7 +286,7 @@ private fun ChangePin(container: AppContainer, phoneName: String, onDone: () -> 
         return
     }
     PinScreen(
-        pin = pin, onPinChange = { pin = it; problem = null },
+        pin = pin, onPinChange = { pin = it; said = null },
         onComplete = { typed ->
             busy = true
             scope.launch {
@@ -300,13 +294,13 @@ private fun ChangePin(container: AppContainer, phoneName: String, onDone: () -> 
                 busy = false
                 pin = ""
                 if (a is PhoneAnswer.Ok) current = typed else {
-                    problem = pinAnswerProblem(a)
+                    said = pinAnswerSaid(a)
                     if (a is PhoneAnswer.PinWrong) wrong++
                 }
             }
         },
         title = SharedPhoneWords.of("change.title"), prompt = SharedPhoneWords.of("change.current"), phoneName = phoneName, backLabel = "Back", onBack = onDone,
-        problem = problem, wrongTimes = wrong, busy = busy,
+        said = said, wrongTimes = wrong, busy = busy,
     )
 }
 
@@ -314,13 +308,13 @@ private fun ChangePin(container: AppContainer, phoneName: String, onDone: () -> 
 @Composable
 private fun LockedScreen(container: AppContainer, who: String, initials: String, phoneName: String, onSwitch: () -> Unit, onEnded: () -> Unit) {
     var pin by remember { mutableStateOf("") }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var said by remember { mutableStateOf<DriverSaid?>(null) }
     var wrong by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     val online by container.connectivity.online.collectAsState(initial = true)
     val scope = rememberCoroutineScope()
     PinScreen(
-        pin = pin, onPinChange = { pin = it; problem = null },
+        pin = pin, onPinChange = { pin = it; said = null },
         onComplete = { typed ->
             busy = true
             scope.launch {
@@ -329,65 +323,50 @@ private fun LockedScreen(container: AppContainer, who: String, initials: String,
                 pin = ""
                 when (r) {
                     Unlock.Opened -> Unit
-                    is Unlock.Wrong -> { problem = SharedPhoneWords.triesLeft(r.triesLeft); wrong++ }
-                    Unlock.NeedsSignal -> { problem = SharedPhoneWords.of("locked.needsSignal"); wrong++ }
+                    is Unlock.Wrong -> { said = DriverSaid(SharedPhoneWords.triesLeft(r.triesLeft)); wrong++ }
+                    Unlock.NeedsSignal -> { said = DriverSaid(SharedPhoneWords.of("locked.needsSignal"), icon = Res.drawable.lucide_wifi_off); wrong++ }
                     Unlock.Ended -> onEnded()
-                    Unlock.Failed -> problem = SharedPhoneWords.of("error.failed")
+                    Unlock.Failed -> said = DriverSaid(SharedPhoneWords.of("error.failed"))
                 }
             }
         },
-        title = who, initials = initials, prompt = SharedPhoneWords.of("locked.prompt"), phoneName = phoneName, problem = problem, wrongTimes = wrong, busy = busy,
+        title = who, initials = initials, prompt = SharedPhoneWords.of("locked.prompt"), phoneName = phoneName,
+        said = said ?: if (online) null else DriverSaid(SharedPhoneWords.of("locked.offline"), icon = Res.drawable.lucide_wifi_off, problem = false),
+        wrongTimes = wrong, busy = busy,
         topStart = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                DriverIcon(Res.drawable.lucide_lock, size = 18.dp)
-                Text(SharedPhoneWords.of("locked.label"), style = MaterialTheme.typography.titleMedium)
+                DriverIcon(Res.drawable.lucide_lock, size = 15.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(SharedPhoneWords.of("locked.label"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        notice = if (!online && problem == null) ({ DriverAlert(DriverAlertKind.Muted, Res.drawable.lucide_wifi_off, title = SharedPhoneWords.of("locked.offline")) }) else null,
         footer = { PinLink(SharedPhoneWords.of("locked.switch"), onClick = onSwitch, enabled = !busy) },
     )
 }
 
-/** Work still to be sent: nobody else signs in until it is. */
+/** Work still to be sent: nobody else signs in until it is. [count] null: the moment while it is tried. */
 @Composable
-private fun LeavingScreen(count: Int?, labels: List<String>, busy: Boolean, onRetry: () -> Unit, onBack: (() -> Unit)?) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (count == null) {
-                Box(Modifier.fillMaxWidth().padding(top = 120.dp), contentAlignment = Alignment.Center) { DriverWordmark() }
-            } else {
-                DriverIcon(Res.drawable.lucide_wifi_off, size = 28.dp, modifier = Modifier.padding(top = 24.dp))
-                Text(
-                    if (count == 0) SharedPhoneWords.of("error.offline") else SharedPhoneWords.waiting(count),
-                    fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() },
-                )
-                if (count > 0) {
-                    Text(SharedPhoneWords.of("handover.text"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    DriverGroup {
-                        labels.forEachIndexed { i, l ->
-                            DriverRow(title = l, last = i == labels.lastIndex, leading = { DriverIcon(Res.drawable.lucide_clock, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
-                        }
-                    }
-                }
-            }
-        }
-        if (count != null) {
-            DriverButton(SharedPhoneWords.of("handover.retry"), onClick = onRetry, loading = busy, icon = Res.drawable.lucide_refresh_cw, modifier = Modifier.fillMaxWidth())
-            onBack?.let { DriverButton(SharedPhoneWords.of("handover.back"), onClick = it, style = DriverButtonStyle.Outline, modifier = Modifier.fillMaxWidth()) }
-        }
+fun LeavingScreen(count: Int?, labels: List<String>, onRetry: () -> Unit, onBack: (() -> Unit)?) {
+    if (count == null) {
+        WaitingScreen()
+        return
+    }
+    DriverStop(
+        title = if (count == 0) SharedPhoneWords.of("error.offline") else SharedPhoneWords.waiting(count),
+        text = if (count == 0) null else SharedPhoneWords.of("handover.text"),
+        hero = { DriverHero(Res.drawable.lucide_wifi_off, waiting = true) },
+        more = if (count == 0) null else ({ labels.forEachIndexed { i, l -> DriverPlainLine(l, Res.drawable.lucide_clock, last = i == labels.lastIndex) } }),
+    ) {
+        DriverButton(SharedPhoneWords.of("handover.retry"), onClick = onRetry, icon = Res.drawable.lucide_refresh_cw, modifier = Modifier.fillMaxWidth())
+        onBack?.let { DriverButton(SharedPhoneWords.of("handover.back"), onClick = it, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth()) }
     }
 }
 
 /** What the platform would not take, said before the phone goes to someone else. */
 @Composable
-private fun RefusedScreen(actions: List<PendingAction>, onContinue: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            DriverIcon(Res.drawable.lucide_refresh_ccw, size = 28.dp, modifier = Modifier.padding(top = 24.dp))
-            Text(SharedPhoneWords.of("refused.title"), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            Text(SharedPhoneWords.of("refused.text"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            DriverGroup { actions.forEachIndexed { i, a -> DriverRow(title = a.label, last = i == actions.lastIndex, leading = { DriverIcon(Res.drawable.lucide_circle_alert) }) } }
-        }
-        DriverButton(SharedPhoneWords.of("refused.continue"), onClick = onContinue, modifier = Modifier.fillMaxWidth())
-    }
+fun RefusedWorkScreen(labels: List<String>, onContinue: () -> Unit) {
+    DriverStop(
+        title = SharedPhoneWords.of("refused.title"), text = SharedPhoneWords.of("refused.text"),
+        hero = { DriverHero(Res.drawable.lucide_circle_alert, DriverHeroTone.Problem) },
+        more = { labels.forEachIndexed { i, l -> DriverPlainLine(l, Res.drawable.lucide_circle_alert, last = i == labels.lastIndex, problem = true) } },
+    ) { DriverButton(SharedPhoneWords.of("refused.continue"), onClick = onContinue, modifier = Modifier.fillMaxWidth()) }
 }

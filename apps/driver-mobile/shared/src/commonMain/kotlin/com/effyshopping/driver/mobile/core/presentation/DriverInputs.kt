@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.core.presentation
 
+import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +35,7 @@ import org.jetbrains.compose.resources.DrawableResource
 
 /**
  * A labelled text field (the canvas's `ui-input` / `ui-textarea`). A problem is said under it in words
- * with a heavier border - never red.
+ * in rose, with a heavier border.
  */
 @Composable
 fun DriverTextField(
@@ -75,7 +76,7 @@ fun DriverTextField(
                         .heightIn(min = 52.dp)
                         .clip(shape)
                         .background(scheme.background)
-                        .border(if (problem != null) 2.dp else 1.dp, if (problem != null) scheme.onSurface else scheme.outline, shape)
+                        .border(if (problem != null) 2.dp else 1.dp, if (problem != null) EffyRoles.problem else scheme.outline, shape)
                         .padding(horizontal = 14.dp, vertical = 14.dp),
                 ) {
                     if (value.isEmpty() && placeholder != null) {
@@ -86,7 +87,7 @@ fun DriverTextField(
             },
         )
         if (problem != null) {
-            Text(problem, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = scheme.onSurface)
+            Text(problem, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = EffyRoles.problem)
         } else if (hint != null) {
             Text(hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }

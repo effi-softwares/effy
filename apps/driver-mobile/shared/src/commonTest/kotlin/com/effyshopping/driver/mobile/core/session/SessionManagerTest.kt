@@ -10,9 +10,13 @@ import com.effyshopping.driver.mobile.features.driver.domain.DriverRepository
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
 import com.effyshopping.driver.mobile.features.driver.domain.GetDriverIdentity
 import com.effyshopping.driver.mobile.features.driver.domain.Vehicle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -111,5 +115,28 @@ class SessionManagerTest {
         assertEquals(SessionState.Refused, m.state.value)
         assertTrue(auth.signedOut)
         assertTrue(cleared)
+    }
+
+    /**
+     * 124 - the live channel says "read now" every time it connects, and leaving SignedIn closes it. A re-check that passed
+     * through Restoring therefore reconnected, re-checked and blanked every screen for ever.
+     */
+    @Test fun being_told_or_refused_never_leaves_signed_in_while_it_checks() = runTest {
+        val told = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        // A read that takes time: an instant one would hide a Restoring in between (a StateFlow conflates).
+        val slow = object : DriverRepository by FakeDrivers() {
+            override suspend fun me(): Driver = ada.also { delay(100) }
+        }
+        val m = SessionManager(FakeAuth(Session("sub", "a", "i"), holds = true), GetDriverIdentity(slow), backgroundScope, workChanges = told)
+        m.bootstrap()
+        val seen = mutableListOf<SessionState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { m.state.collect { seen += it } }
+        runCurrent()
+        told.emit(Unit)
+        advanceTimeBy(1_000) // background work: advanceUntilIdle would not wait for it
+        m.onRequestRejected()
+        advanceTimeBy(1_000)
+        assertEquals(1, seen.size)
+        assertIs<SessionState.SignedIn>(seen.single())
     }
 }

@@ -1,6 +1,18 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 4.1.0 → 4.2.0
+Bump rationale: MINOR - one design rule removed; nothing else changes. Directed by the operator on 2026-11-30
+("no red rule no need now. remove the rule and use red in necessary places"), answering a question about the driver app.
+
+What changed in the text:
+  - Principle V: "No red in the UI" is removed. A problem is the theme's destructive token (rose), which the consoles
+    and the website already used (operator, 2026-10-25) while this file still said otherwise. The driver app now uses it too
+    (`EffyRoles.problem` / `problemMuted` / `problemFill`); the customer app may, and has not been changed.
+Guards: `scripts/driver-guard.sh` no longer refuses a problem hue; it refuses a raw one.
+
+PREVIOUS REPORT
+===============
 Version change: 4.0.0 → 4.1.0
 Bump rationale: MINOR - one bounded credential added for one audience, and a third gateway named. No
 principle is removed; every existing plan stands. Proposed by feature 124's plan and approved by the
@@ -861,9 +873,10 @@ One design-system package drives every surface.
     selection, focus. **Effy green `#15803d` (green-700) is `--brand`**: the wordmark's full stop,
     savings, "Delivered by Effy", done. `--brand` and `--primary` are different values; green is never
     an action. Black, white and zinc greys complete the UI.
-  - **No red in the UI.** `--destructive` and `--warning` are the foreground; a problem is said with an
-    icon and its wording. The **promo palette** (`--promo-green/-blue/-purple/-orange/-rose/-red`) is
-    the one place red, pink and orange appear, for promotional grounds with white type.
+  - **A problem is rose, where it is needed (v4.2.0).** `--destructive` (read), `--destructive-soft` (the tint it sits on) and
+    `--destructive-fill` (under white type) say that something went wrong, is refused, or ends something. Never decoration,
+    and never hue alone: an icon and its wording say it too. `--accent2` (orange) is attention only. The **promo palette**
+    (`--promo-green/-blue/-purple/-orange/-rose/-red`) is for promotional grounds with white type.
   - **The website is light only**; it sets no dark class. The consoles and the mobile apps have light
     and dark (below). There is one `.dark` block.
   - **Cards**: on the customer surfaces cards are white, bordered and carry `shadow-xs`; the no-card
@@ -872,7 +885,7 @@ One design-system package drives every surface.
   - **Geist / Geist Mono**, self-hosted for the website, loaded by the consoles.
   - **WCAG AA binds every text pair** in both appearances; field borders are a hairline, so every field
     MUST have a visible label and a focus ring at 3:1 or better.
-  - Enforced by `check-tokens.mjs` (one theme, Tailwind palette only, no red outside the promo palette,
+  - Enforced by `check-tokens.mjs` (one theme, Tailwind palette only,
     AA on every pair), `check-token-usage.mjs` and `scripts/check-no-storefront-red.sh`.
 - **RETIRED, and swept out of live source**: Effy Emerald `#065f46` + terracotta `#d0735a` (v1.11.0),
   Jade `#0FB57E` / fill `#047857` (v1.10.0), and - as of this amendment - **the monochrome neutral
@@ -1056,4 +1069,4 @@ habit conflicts with it, this document wins.
 - **Runtime guidance**: `CLAUDE.md` provides day-to-day working guidance for agents and
   contributors; it elaborates but never overrides this constitution.
 
-**Version**: 4.1.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-30
+**Version**: 4.2.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-30

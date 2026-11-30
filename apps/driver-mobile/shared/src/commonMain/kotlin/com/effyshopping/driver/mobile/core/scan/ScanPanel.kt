@@ -363,6 +363,9 @@ private val CameraChip = EffyColor.Dark.background
 private val Bracket = EffyColor.Dark.foreground
 private val BracketOk = EffyColor.Dark.brand
 private val PaperBanner = EffyColor.Light.background
+/** A package that must not move: the one read that has to stop a hand. */
+private val ProblemBanner = EffyColor.Light.destructive
+private val ProblemInk = EffyColor.Light.destructiveForeground
 private val GreyBanner = EffyColor.Light.border
 private val BannerInk = EffyColor.Light.foreground
 @Composable
@@ -507,8 +510,8 @@ internal data class BannerLook(
 internal fun bannerLook(b: ScanBanner?, idleSub: String?): BannerLook = when (b) {
     is ScanBanner.Counted -> BannerLook(EffyColor.Light.brand, EffyColor.Light.brandForeground, Res.drawable.lucide_circle_check, b.item?.bannerTitle ?: b.code, b.item?.bannerSub)
     is ScanBanner.Already -> BannerLook(GreyBanner, BannerInk, Res.drawable.lucide_rotate_ccw, "Already scanned", b.item?.bannerTitle)
-    is ScanBanner.WrongPlace -> BannerLook(PaperBanner, BannerInk, Res.drawable.lucide_circle_alert, "This is for ${b.where}", "Don't hand it over - put it back")
-    is ScanBanner.NotYours -> BannerLook(PaperBanner, BannerInk, Res.drawable.lucide_circle_x, "Not on any of your runs", "Don't take it. Call dispatch if they insist.")
+    is ScanBanner.WrongPlace -> BannerLook(ProblemBanner, ProblemInk, Res.drawable.lucide_circle_alert, "This is for ${b.where}", "Don't hand it over - put it back")
+    is ScanBanner.NotYours -> BannerLook(ProblemBanner, ProblemInk, Res.drawable.lucide_circle_x, "Not on any of your runs", "Don't take it. Call dispatch if they insist.")
     ScanBanner.NotACode -> BannerLook(PaperBanner, BannerInk, Res.drawable.lucide_circle_alert, "That isn't a package code", "The code is the six large characters on the label.")
     null -> BannerLook(CameraChip, Bracket, Res.drawable.lucide_search, "Point at a package label", idleSub)
 }

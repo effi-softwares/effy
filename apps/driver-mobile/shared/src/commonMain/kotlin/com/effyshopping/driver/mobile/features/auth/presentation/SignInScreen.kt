@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.auth.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverHeroTone
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,18 +37,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
-import com.effyshopping.driver.mobile.core.presentation.DriverAlert
-import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
 import com.effyshopping.driver.mobile.core.presentation.DriverButtonStyle
+import com.effyshopping.driver.mobile.core.presentation.DriverHero
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
+import com.effyshopping.driver.mobile.core.presentation.DriverMessage
+import com.effyshopping.driver.mobile.core.presentation.DriverSaid
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
+import com.effyshopping.driver.mobile.core.presentation.DriverStop
 import com.effyshopping.driver.mobile.core.presentation.DriverTextField
 import com.effyshopping.driver.mobile.core.presentation.DriverWordmark
+import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_chevron_left
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
-import com.effyshopping.driver.mobile.resources.lucide_lock
 import com.effyshopping.driver.mobile.resources.lucide_scan_line
 import com.effyshopping.mobile.kit.ui.OtpInput
 
@@ -81,14 +84,14 @@ fun SignInScreen(
                     Modifier.size(DriverSize.target).clip(CircleShape).clickable(enabled = !state.isBusy, role = Role.Button) { onDifferentEmail() }
                         .semantics { contentDescription = "Back to email" },
                     contentAlignment = Alignment.Center,
-                ) { DriverIcon(Res.drawable.lucide_chevron_left, size = 26.dp, tint = MaterialTheme.colorScheme.primary) }
+                ) { DriverIcon(Res.drawable.lucide_chevron_left, size = 26.dp, tint = EffyRoles.link) }
             }
             if (!code && onBackToRoster != null) {
                 Box(
                     Modifier.size(DriverSize.target).clip(CircleShape).clickable(enabled = !state.isBusy, role = Role.Button, onClick = onBackToRoster)
                         .semantics { contentDescription = SharedPhoneWords.of("pin.back") },
                     contentAlignment = Alignment.Center,
-                ) { DriverIcon(Res.drawable.lucide_chevron_left, size = 26.dp, tint = MaterialTheme.colorScheme.primary) }
+                ) { DriverIcon(Res.drawable.lucide_chevron_left, size = 26.dp, tint = EffyRoles.link) }
             }
             DriverWordmark(Modifier.align(Alignment.CenterEnd).padding(end = 20.dp, top = 16.dp), size = 24.sp)
         }
@@ -99,7 +102,7 @@ fun SignInScreen(
             Column(Modifier.padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (code) "Enter your code" else "Sign in to Effy Driver",
-                    fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
+                    fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
@@ -121,7 +124,7 @@ fun SignInScreen(
                     Text(SharedPhoneWords.of("setup.prompt"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
                     Text(SharedPhoneWords.of("setup.explain"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     DriverButton(
-                        SharedPhoneWords.of("setup.button"), onClick = onSetUp, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_scan_line,
+                        SharedPhoneWords.of("setup.button"), onClick = onSetUp, style = DriverButtonStyle.Secondary, icon = Res.drawable.lucide_scan_line,
                         enabled = !state.isBusy, tall = false, modifier = Modifier.fillMaxWidth().testTag("auth_set_up_phone"),
                     )
                 }
@@ -149,7 +152,7 @@ fun SignInScreen(
 @Composable
 private fun EmailStage(state: AuthUiState, onEmailChange: (String) -> Unit, onSubmit: () -> Unit) {
     val problem = state.fieldError.takeIf { it == AuthFieldError.InvalidEmail }?.let { "Enter a valid work email." }
-    state.message?.takeIf { problem == null }?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
+    DriverMessage(state.message?.takeIf { problem == null }?.let { DriverSaid(it) }, centred = false)
     DriverTextField(
         value = state.emailInput,
         onValueChange = onEmailChange,
@@ -202,8 +205,8 @@ private fun CodeStage(
         val shown = codeError ?: state.message
         if (shown != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                DriverIcon(Res.drawable.lucide_circle_alert, size = 14.dp)
-                Text(shown, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium))
+                DriverIcon(Res.drawable.lucide_circle_alert, size = 14.dp, tint = EffyRoles.problem)
+                Text(shown, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = EffyRoles.problem)
             }
         } else {
             Text("That's ${state.codeInput.count { it.isDigit() }} of 6 digits.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -229,7 +232,7 @@ private fun CodeStage(
         Text(
             "Change it",
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary,
+            color = EffyRoles.link,
             modifier = Modifier
                 .clickable(enabled = !state.isBusy, role = Role.Button, onClick = onDifferentEmail)
                 .padding(vertical = 12.dp)
@@ -241,14 +244,9 @@ private fun CodeStage(
 /** A driver account that is switched off or not set up (canvas `Auth-Refused`). */
 @Composable
 fun RefusedScreen(onSignOut: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        DriverWordmark(Modifier.padding(top = 16.dp, bottom = 12.dp))
-        DriverAlert(
-            DriverAlertKind.Problem, Res.drawable.lucide_circle_alert,
-            title = "This account can't be used",
-            description = "Your driver account is switched off or not set up yet. If you think this is a mistake, talk to your manager.",
-        )
-        Box(Modifier.weight(1f))
-        DriverButton("Sign out", onClick = onSignOut, style = DriverButtonStyle.Outline, modifier = Modifier.fillMaxWidth())
-    }
+    DriverStop(
+        title = "This account can't be used",
+        text = "Your driver account is switched off or not set up yet. If you think this is a mistake, talk to your manager.",
+        hero = { DriverHero(Res.drawable.lucide_circle_alert, DriverHeroTone.Problem) },
+    ) { DriverButton("Sign out", onClick = onSignOut, style = DriverButtonStyle.Secondary, modifier = Modifier.fillMaxWidth()) }
 }

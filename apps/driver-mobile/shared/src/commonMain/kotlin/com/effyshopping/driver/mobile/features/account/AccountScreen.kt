@@ -1,10 +1,7 @@
 package com.effyshopping.driver.mobile.features.account
 
-import com.effyshopping.driver.mobile.resources.lucide_refresh_cw
-import com.effyshopping.driver.mobile.features.appupdate.AppUpdateWords
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,22 +34,26 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.effyshopping.driver.mobile.core.platform.rememberTurnOnNotifications
+import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
+import com.effyshopping.driver.mobile.core.platform.rememberTurnOnNotifications
 import com.effyshopping.driver.mobile.core.presentation.DriverAlert
 import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
 import com.effyshopping.driver.mobile.core.presentation.DriverButtonStyle
-import com.effyshopping.driver.mobile.core.presentation.DriverDetailRow
 import com.effyshopping.driver.mobile.core.presentation.DriverGroup
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverLargeTitleBar
+import com.effyshopping.driver.mobile.core.presentation.DriverMessage
 import com.effyshopping.driver.mobile.core.presentation.DriverRow
+import com.effyshopping.driver.mobile.core.presentation.DriverSaid
 import com.effyshopping.driver.mobile.core.presentation.DriverSectionLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverSheet
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
 import com.effyshopping.driver.mobile.core.theme.AppearanceMode
+import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.design.EffyStorefrontShape
+import com.effyshopping.driver.mobile.features.appupdate.AppUpdateWords
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
 import com.effyshopping.driver.mobile.features.phone.presentation.PhoneActions
@@ -68,10 +69,9 @@ import com.effyshopping.driver.mobile.resources.lucide_log_out
 import com.effyshopping.driver.mobile.resources.lucide_map_pin
 import com.effyshopping.driver.mobile.resources.lucide_package
 import com.effyshopping.driver.mobile.resources.lucide_refresh_ccw
+import com.effyshopping.driver.mobile.resources.lucide_refresh_cw
 import com.effyshopping.driver.mobile.resources.lucide_smartphone
 import com.effyshopping.driver.mobile.resources.lucide_truck
-import com.effyshopping.driver.mobile.core.theme.EffyRoles
-import androidx.compose.ui.unit.sp
 
 /** Who the driver is, their work set-up, this phone's settings, help and sign out (canvas `Account`). */
 @Composable
@@ -389,7 +389,7 @@ private fun EndShiftSheet(
         onDismiss = onDismiss,
     ) {
         if (outstandingWork != null && outstandingWork > 0) {
-            DriverAlert(DriverAlertKind.Muted, Res.drawable.lucide_package, title = SharedPhoneWords.of("endShift.work", "run" to if (outstandingWork == 1) "1 stop" else "$outstandingWork stops"))
+            DriverMessage(DriverSaid(SharedPhoneWords.of("endShift.work", "run" to if (outstandingWork == 1) "1 stop" else "$outstandingWork stops"), icon = Res.drawable.lucide_package, problem = false), centred = false)
         }
         if (parcelsToReturn != null && parcelsToReturn > 0) {
             DriverAlert(

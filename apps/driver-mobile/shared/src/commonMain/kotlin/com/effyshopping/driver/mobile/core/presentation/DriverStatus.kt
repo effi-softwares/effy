@@ -28,7 +28,7 @@ import com.effyshopping.driver.mobile.resources.lucide_store
 
 /**
  * Every status a driver screen says - "one word, one look" (the canvas's Foundations). Green only means
- * done; blue is the next thing to do; a problem is black (with its word), never red or orange.
+ * done; blue is the next thing to do; a problem is rose, with its word and glyph.
  */
 enum class DriverStatus(val word: String) {
     Next("Next"),
@@ -58,14 +58,15 @@ private fun DriverStatus.icon(): org.jetbrains.compose.resources.DrawableResourc
     DriverStatus.Last -> null
 }
 
-private enum class Look { Blue, Green, Grey, Outline, Black }
+private enum class Look { Blue, Green, Grey, Outline, Black, Rose }
 
 private fun DriverStatus.look(): Look = when (this) {
     DriverStatus.Next, DriverStatus.OutForDelivery -> Look.Blue
     DriverStatus.Collected, DriverStatus.Delivered, DriverStatus.CheckedIn -> Look.Green
     DriverStatus.ToCollect, DriverStatus.Later -> Look.Grey
     DriverStatus.DueNow -> Look.Outline
-    DriverStatus.Late, DriverStatus.Short, DriverStatus.NotDelivered, DriverStatus.Last -> Look.Black
+    DriverStatus.Late, DriverStatus.Short, DriverStatus.NotDelivered -> Look.Rose
+    DriverStatus.Last -> Look.Black
 }
 
 /** A status pill (always fully rounded). */
@@ -73,11 +74,12 @@ private fun DriverStatus.look(): Look = when (this) {
 fun DriverStatusPill(status: DriverStatus, modifier: Modifier = Modifier, label: String = status.word, showIcon: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
     val (bg, fg) = when (status.look()) {
-        Look.Blue -> EffyRoles.primaryMuted to scheme.primary
+        Look.Blue -> EffyRoles.primaryMuted to EffyRoles.link
         Look.Green -> EffyRoles.brandMuted to EffyRoles.brand
         Look.Grey -> scheme.surfaceVariant to scheme.onSurface
         Look.Outline -> Color.Transparent to scheme.onSurface
         Look.Black -> scheme.onSurface to scheme.surface
+        Look.Rose -> EffyRoles.problemMuted to EffyRoles.problem
     }
     Row(
         modifier = modifier

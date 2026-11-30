@@ -26,6 +26,12 @@ Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 12
   dark, set-up with the camera, and the Keystore key (its signature verified with `node:crypto` as the server does) and PIN
   verifier. Container tests on local Postgres: shared 123, driver 157, notifications 50, fleet 177. goose up/down/up.
   **Not verified:** the Secure Enclave on a real iPhone, StrongBox, any Cognito sign-in with a ticket, two phones.
+- **After the first phone test (2026-11-30).** (1) Every screen blanked every 3 s: the live kind `phone` was wired to `onRequestRejected`,
+  whose `bootstrap` went through `Restoring` and closed the channel that had just said "read now". Both re-check quietly now
+  (`SessionManagerTest`). (2) The screens were redrawn without boxes: `DriverStop`, `DriverMessage`, `driverEnter` in the kit,
+  `FullScreenWindow` for the lock (edge to edge on both platforms), `EffyRoles.link` for blue that is read. (3) The keypad lost a digit
+  when two landed in one frame. Not yet on a real phone. (4) The operator removed "no red" (constitution
+  v4.2.0): problems in the whole driver app are rose (`EffyRoles.problem*`, `destructiveMuted` added to the generated themes).
 - **Known failures not from this work:** `package-status.guard`; fleet `driver-told.container` "dispatch's answers"
   (`vehicle_papers_expired`, 957d7ac2); `check-no-telemetry-pii.sh` (the word `email(` in `drain.ts`).
 

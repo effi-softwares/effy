@@ -537,11 +537,11 @@ private fun PackageRow(
                 if (problem != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(
-                            Modifier.weight(1f, fill = false).clip(EffyStorefrontShape.control).background(scheme.onSurface).padding(horizontal = 8.dp, vertical = 4.dp),
+                            Modifier.weight(1f, fill = false).clip(EffyStorefrontShape.control).background(EffyRoles.problemMuted).padding(horizontal = 8.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            DriverIcon(Res.drawable.lucide_circle_alert, size = 13.dp, tint = scheme.surface)
-                            Text("$problem - leaving at shop", color = scheme.surface, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            DriverIcon(Res.drawable.lucide_circle_alert, size = 13.dp, tint = EffyRoles.problem)
+                            Text("$problem - leaving at shop", color = EffyRoles.problem, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (enabled) {
                             Text(

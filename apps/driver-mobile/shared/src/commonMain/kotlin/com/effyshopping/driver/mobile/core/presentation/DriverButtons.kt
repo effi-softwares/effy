@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.core.presentation
 
+import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,7 +44,7 @@ enum class DriverButtonStyle {
     Ghost,
     /** Grey fill - a quiet action beside an outline one ("View stop" before a run opens). */
     Secondary,
-    /** Black - a problem or a destructive action. Never red (v3.5.0). */
+    /** Rose - an action that records a problem or ends something. */
     Problem,
 }
 
@@ -67,7 +68,7 @@ fun DriverButton(
     val (fill, fg) = when {
         !enabled -> scheme.surfaceVariant to scheme.onSurfaceVariant
         style == DriverButtonStyle.Primary -> scheme.primary to scheme.onPrimary
-        style == DriverButtonStyle.Problem -> scheme.onSurface to scheme.surface
+        style == DriverButtonStyle.Problem -> EffyRoles.problemFill to EffyRoles.onProblemFill
         style == DriverButtonStyle.Secondary -> scheme.surfaceVariant to scheme.onSurface
         else -> Color.Transparent to scheme.onSurface
     }

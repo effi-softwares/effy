@@ -3,7 +3,7 @@
 #
 # 1. No colour literal in a screen. Colours come from the theme (MaterialTheme.colorScheme / EffyRoles),
 # generated from the storefront file; a Color(0x…) in a screen is a second palette.
-# 2. No red, no orange. The storefront identity says a problem with black and an icon (v3.5.0).
+# 2. Rose is the theme's problem role (EffyRoles.problem*, v4.2.0), never a raw Material or Color hue.
 # 3. Counts, never money. No currency on any driver screen.
 # 4. No map tab, no activity feed. Removed by the redesign; they must not come back by accident.
 #
@@ -24,8 +24,8 @@ SCREENS="$(find "$SRC" -path '*/build' -prune -o -name '*.kt' -print \
 HITS="$(echo "$SCREENS" | xargs grep -nE 'Color\(0x[0-9A-Fa-f]{6,8}\)' 2>/dev/null || true)"
 [ -n "$HITS" ] && fail "a colour literal in a screen - use MaterialTheme.colorScheme or EffyRoles:" "$HITS"
 
-HITS="$(echo "$SCREENS" | xargs grep -nE 'Color\.(Red|Yellow|Magenta)\b|colorScheme\.(error|onError)|errorContainer|warning' 2>/dev/null || true)"
-[ -n "$HITS" ] && fail "red, orange or a warning hue - a problem is black with an icon (v3.5.0):" "$HITS"
+HITS="$(echo "$SCREENS" | xargs grep -nE 'Color\.(Red|Yellow|Magenta)\b|colorScheme\.(error|onError)|errorContainer' 2>/dev/null || true)"
+[ -n "$HITS" ] && fail "a raw red or Material error colour - a problem is EffyRoles.problem / problemMuted / problemFill (v4.2.0):" "$HITS"
 
 HITS="$(echo "$SCREENS" | xargs grep -nE '"[^"]*\$[0-9]|\bAUD\b|formatMoney' 2>/dev/null || true)"
 [ -n "$HITS" ] && fail "money on a driver screen - counts, never money:" "$HITS"
@@ -33,5 +33,5 @@ HITS="$(echo "$SCREENS" | xargs grep -nE '"[^"]*\$[0-9]|\bAUD\b|formatMoney' 2>/
 HITS="$(grep -rnE 'MapRoot|ActivityRoute|EffyMapCanvas' --include='*.kt' "$SRC" 2>/dev/null | grep -v '/build/' || true)"
 [ -n "$HITS" ] && fail "the Map tab or the activity feed is back (E1, E4):" "$HITS"
 
-if [ "$FAIL" -eq 0 ]; then echo "✓ driver-guard: theme colours only, no red, no money, three tabs"; fi
+if [ "$FAIL" -eq 0 ]; then echo "✓ driver-guard: theme colours only, no money, three tabs"; fi
 exit "$FAIL"

@@ -1,11 +1,14 @@
 package com.effyshopping.driver.mobile.features.phone.presentation
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -14,9 +17,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,9 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -45,24 +53,25 @@ import com.effyshopping.driver.mobile.core.phones.PinSignIn
 import com.effyshopping.driver.mobile.core.phones.Roster
 import com.effyshopping.driver.mobile.core.phones.RosterPerson
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
-import com.effyshopping.driver.mobile.core.presentation.DriverAlert
-import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
 import com.effyshopping.driver.mobile.core.presentation.DriverButtonStyle
-import com.effyshopping.driver.mobile.core.presentation.DriverGroup
+import com.effyshopping.driver.mobile.core.presentation.DriverCountdownRing
+import com.effyshopping.driver.mobile.core.presentation.DriverHero
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverLoading
-import com.effyshopping.driver.mobile.core.presentation.DriverRow
+import com.effyshopping.driver.mobile.core.presentation.DriverSaid
 import com.effyshopping.driver.mobile.core.presentation.DriverSectionLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverSkeletonText
-import com.effyshopping.driver.mobile.core.presentation.DriverState
+import com.effyshopping.driver.mobile.core.presentation.DriverStop
 import com.effyshopping.driver.mobile.core.presentation.DriverWordmark
+import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
+import com.effyshopping.driver.mobile.core.presentation.driverEnter
+import com.effyshopping.driver.mobile.core.presentation.driverStep
 import com.effyshopping.driver.mobile.core.presentation.isoToMillis
 import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
 import com.effyshopping.driver.mobile.features.auth.presentation.SignInFlow
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_chevron_right
-import com.effyshopping.driver.mobile.resources.lucide_clock
 import com.effyshopping.driver.mobile.resources.lucide_lock
 import com.effyshopping.driver.mobile.resources.lucide_mail
 import com.effyshopping.driver.mobile.resources.lucide_refresh_cw
@@ -108,6 +117,8 @@ data class RosterUiState(
     val person: RosterPerson? = null,
     val pin: String = "",
     val busy: Boolean = false,
+    /** The PIN was right and Cognito agreed: their record is being read. */
+    val signedIn: Boolean = false,
     val problem: String? = null,
     val wrongTimes: Int = 0,
     val locked: Boolean = false,
@@ -160,6 +171,7 @@ class RosterViewModel(
             when (val r = phones.signIn(person.driverId, pin)) {
                 PinSignIn.SignedIn -> {
                     capture(AnalyticsEvent.PhoneSignedIn("pin"))
+                    _state.value = _state.value.copy(signedIn = true)
                     onSignedIn()
                     // Nothing typed stays behind the shell. Their record could not be read: the list again.
                     _state.value = RosterUiState()
@@ -201,46 +213,61 @@ private fun RosterFlow(container: AppContainer, phoneName: String, onEmail: () -
     // Read when it is shown and whenever the app comes back, never on a timer.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.load() }
 
-    val person = s.person
-    if (person == null) {
-        RosterScreen(s, phoneName, onChoose = vm::choose, onRetry = vm::load, onEmail = onEmail)
-        return
-    }
-    BackHandler { vm.back() }
     val paused = rememberPause(s.pausedUntilMillis, vm::pauseOver)
-    when {
-        s.locked -> PinLockedScreen(person, phoneName, onEmail = onEmail, onBack = vm::back)
-        else -> PinScreen(
-            pin = s.pin, onPinChange = vm::onPin, onComplete = vm::submit,
-            title = person.shortName, initials = person.initials, prompt = SharedPhoneWords.of("pin.enter"), phoneName = phoneName,
-            backLabel = SharedPhoneWords.of("pin.back"), onBack = vm::back,
-            problem = s.problem, wrongTimes = s.wrongTimes, busy = s.busy, enabled = paused == null,
-            notice = paused?.let { left ->
-                {
-                    DriverAlert(
-                        DriverAlertKind.Muted, Res.drawable.lucide_clock,
-                        title = SharedPhoneWords.of("phone.paused.title"), description = SharedPhoneWords.of("phone.paused.text", "wait" to left),
-                    )
-                }
-            },
-            footer = {
-                PinLink(
-                    if (paused != null) SharedPhoneWords.of("pin.locked.email") else SharedPhoneWords.of("pin.forgot"),
-                    onClick = onEmail, enabled = !s.busy,
-                )
-            },
-        )
+    val still = LocalReducedMotion.current
+    // The list arrives once a visit, not every time a driver comes back to it.
+    var seen by remember { mutableStateOf(false) }
+    val person = s.person
+    if (person != null) BackHandler { vm.back() }
+    AnimatedContent(
+        when {
+            person == null -> Shown.Roster
+            s.locked -> Shown.Locked(person)
+            paused != null -> Shown.Paused(person)
+            else -> Shown.Pin(person)
+        },
+        transitionSpec = { driverStep(forward = targetState != Shown.Roster, still = still) }, label = "who",
+    ) { now ->
+        when (now) {
+            Shown.Roster -> {
+                RosterScreen(s, phoneName, onChoose = vm::choose, onRetry = vm::load, onEmail = onEmail, arriving = !seen)
+                if (s.roster != null) DisposableEffect(Unit) { onDispose { seen = true } }
+            }
+            is Shown.Locked -> PinLockedScreen(now.person, phoneName, onEmail = onEmail, onBack = vm::back)
+            is Shown.Paused -> PinPausedScreen(paused ?: Pause("0:00", 0f), phoneName, onEmail = onEmail, onBack = vm::back)
+            is Shown.Pin -> PinScreen(
+                pin = s.pin, onPinChange = vm::onPin, onComplete = vm::submit,
+                title = now.person.shortName, initials = now.person.initials, phoneName = phoneName,
+                prompt = SharedPhoneWords.of(if (s.busy) "pin.signingIn" else "pin.enter"),
+                backLabel = SharedPhoneWords.of("pin.back"), onBack = vm::back,
+                said = s.problem?.let { DriverSaid(it) }, wrongTimes = s.wrongTimes, busy = s.busy, good = s.signedIn,
+                footer = { PinLink(SharedPhoneWords.of("pin.forgot"), onClick = onEmail, enabled = !s.busy) },
+            )
+        }
     }
 }
 
-/** "14:32" while PIN sign-in is paused, then null. A clock on the screen: nothing is read by it. */
+private sealed interface Shown {
+    data object Roster : Shown
+    data class Pin(val person: RosterPerson) : Shown
+    data class Locked(val person: RosterPerson) : Shown
+    data class Paused(val person: RosterPerson) : Shown
+}
+
+/** What is left of a pause: in words, and as a share of the longest one. */
+data class Pause(val words: String, val left: Float)
+
+private const val LONGEST_PAUSE_MILLIS = 15 * 60_000f
+
+/** The time left while PIN sign-in is paused, then null. A clock on the screen: nothing is read by it. */
 @Composable
-private fun rememberPause(untilMillis: Long?, onOver: () -> Unit): String? {
-    var left by remember(untilMillis) { mutableStateOf(untilMillis?.let { countdown(it, nowEpochMillis()) }) }
+private fun rememberPause(untilMillis: Long?, onOver: () -> Unit): Pause? {
+    fun at(until: Long): Pause = nowEpochMillis().let { Pause(countdown(until, it), (until - it) / LONGEST_PAUSE_MILLIS) }
+    var left by remember(untilMillis) { mutableStateOf(untilMillis?.let(::at)) }
     LaunchedEffect(untilMillis) {
         val until = untilMillis ?: return@LaunchedEffect
         while (nowEpochMillis() < until) {
-            left = countdown(until, nowEpochMillis())
+            left = at(until)
             delay(1_000)
         }
         left = null
@@ -250,72 +277,89 @@ private fun rememberPause(untilMillis: Long?, onOver: () -> Unit): String? {
 }
 
 @Composable
-fun RosterScreen(s: RosterUiState, phoneName: String, onChoose: (RosterPerson) -> Unit, onRetry: () -> Unit, onEmail: () -> Unit) {
+fun RosterScreen(s: RosterUiState, phoneName: String, onChoose: (RosterPerson) -> Unit, onRetry: () -> Unit, onEmail: () -> Unit, arriving: Boolean = true) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            DriverWordmark(size = 24.sp)
+            DriverWordmark(size = 22.sp)
             PhoneName(phoneName)
         }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(SharedPhoneWords.of("roster.title"), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                Text(SharedPhoneWords.of("roster.explain"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val roster = s.roster
+        if (s.failed != null && roster == null) {
+            DriverStop(
+                title = SharedPhoneWords.of("roster.failed"), text = s.failed, modifier = Modifier.weight(1f), bare = true,
+                hero = { DriverHero(Res.drawable.lucide_wifi_off, waiting = true) },
+            ) {
+                DriverButton(SharedPhoneWords.of("handover.retry"), onClick = onRetry, icon = Res.drawable.lucide_refresh_cw, modifier = Modifier.fillMaxWidth())
+                DriverButton(SharedPhoneWords.of("pin.locked.email"), onClick = onEmail, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
             }
-            val roster = s.roster
-            when {
-                s.failed != null && roster == null -> DriverState(
-                    icon = Res.drawable.lucide_wifi_off, title = SharedPhoneWords.of("roster.failed"), body = s.failed,
-                    actionLabel = SharedPhoneWords.of("handover.retry"), onAction = onRetry, actionIcon = Res.drawable.lucide_refresh_cw,
+            return@Column
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+            Column(Modifier.padding(horizontal = 24.dp).driverEnter(0, arriving), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    SharedPhoneWords.of("roster.title"), fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
                 )
-                roster == null -> RosterSkeleton()
-                roster.people.isEmpty() -> Text(SharedPhoneWords.of("roster.empty"), style = MaterialTheme.typography.bodyLarge)
-                else -> {
-                    People(SharedPhoneWords.of("roster.today"), roster.people.filter { it.group == "today" }, onChoose, onEmail)
-                    People(SharedPhoneWords.of("roster.recent"), roster.people.filter { it.group != "today" }, onChoose, onEmail)
-                }
+                Text(
+                    SharedPhoneWords.of(if (roster?.people?.isEmpty() == true) "roster.empty" else "roster.explain"),
+                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (roster == null) {
+                RosterSkeleton()
+            } else {
+                val today = roster.people.filter { it.group == "today" }
+                People(SharedPhoneWords.of("roster.today"), today, 1, arriving, onChoose, onEmail)
+                People(SharedPhoneWords.of("roster.recent"), roster.people.filter { it.group != "today" }, 1 + today.size, arriving, onChoose, onEmail)
             }
         }
-        Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-            DriverButton(
-                SharedPhoneWords.of("roster.notListed"), onClick = onEmail, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_mail, modifier = Modifier.fillMaxWidth(),
-            )
+        Box(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp)) {
+            DriverButton(SharedPhoneWords.of("roster.notListed"), onClick = onEmail, style = DriverButtonStyle.Secondary, icon = Res.drawable.lucide_mail, modifier = Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun People(label: String, people: List<RosterPerson>, onChoose: (RosterPerson) -> Unit, onEmail: () -> Unit) {
+private fun People(label: String, people: List<RosterPerson>, from: Int, arriving: Boolean, onChoose: (RosterPerson) -> Unit, onEmail: () -> Unit) {
     if (people.isEmpty()) return
     Column {
-        DriverSectionLabel(label)
-        DriverGroup {
-            people.forEachIndexed { i, p ->
-                DriverRow(
-                    title = p.shortName,
-                    meta = when {
-                        p.pinLocked -> SharedPhoneWords.of("roster.locked")
-                        !p.hasPin -> SharedPhoneWords.of("roster.noPin")
-                        else -> p.line
-                    },
-                    last = i == people.lastIndex,
+        DriverSectionLabel(label, Modifier.padding(horizontal = 24.dp).driverEnter(from, arriving))
+        people.forEachIndexed { i, p ->
+            key(p.driverId) {
+                PersonRow(
+                    p, Modifier.driverEnter(from + i, arriving),
                     // With no PIN there is nothing to type: the email code is where one is chosen.
                     onClick = { if (p.hasPin) onChoose(p) else onEmail() },
-                    leading = { Initials(p.initials, 48.dp, quiet = p.pinLocked) },
-                    trailing = {
-                        DriverIcon(
-                            if (p.pinLocked) Res.drawable.lucide_lock else Res.drawable.lucide_chevron_right,
-                            size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
                 )
             }
         }
+    }
+}
+
+/** A person, the width of the screen: a face-sized circle, their name, what they are here for. */
+@Composable
+private fun PersonRow(p: RosterPerson, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 76.dp).padding(horizontal = 24.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Initials(p.initials, 56.dp, quiet = p.pinLocked || !p.hasPin, badge = if (p.pinLocked) Res.drawable.lucide_lock else null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(p.shortName, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                when {
+                    p.pinLocked -> SharedPhoneWords.of("roster.locked")
+                    !p.hasPin -> SharedPhoneWords.of("roster.noPin")
+                    else -> p.line
+                },
+                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+            )
+        }
+        DriverIcon(Res.drawable.lucide_chevron_right, size = 18.dp, tint = scheme.onSurfaceVariant)
     }
 }
 
@@ -323,18 +367,16 @@ private fun People(label: String, people: List<RosterPerson>, onChoose: (RosterP
 private fun RosterSkeleton() {
     DriverLoading(label = "Loading drivers") {
         Column {
-            DriverSectionLabel(SharedPhoneWords.of("roster.today"))
-            DriverGroup {
-                repeat(3) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Initials("", 48.dp, quiet = true)
-                        Column(Modifier.weight(1f)) {
-                            DriverSkeletonText(MaterialTheme.typography.bodyLarge, widthFraction = 0.4f)
-                            DriverSkeletonText(MaterialTheme.typography.bodyMedium, widthFraction = 0.7f)
-                        }
+            DriverSectionLabel(SharedPhoneWords.of("roster.today"), Modifier.padding(horizontal = 24.dp))
+            repeat(3) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 24.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Initials("", 56.dp, quiet = true)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        DriverSkeletonText(MaterialTheme.typography.bodyLarge, widthFraction = 0.4f)
+                        DriverSkeletonText(MaterialTheme.typography.bodyMedium, widthFraction = 0.7f)
                     }
                 }
             }
@@ -342,30 +384,45 @@ private fun RosterSkeleton() {
     }
 }
 
+/** The bar of a screen that stops a driver at sign-in: back to the list, and which phone this is. */
+@Composable
+private fun StopBar(phoneName: String, onBack: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = 20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BackChevron(SharedPhoneWords.of("pin.back"), onBack = onBack)
+        PhoneName(phoneName)
+    }
+}
+
 @Composable
 fun PinLockedScreen(person: RosterPerson, phoneName: String, onEmail: () -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PhoneName(phoneName, Modifier.align(Alignment.End))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Initials(person.initials, 72.dp)
-            Text(person.shortName, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            DriverAlert(
-                DriverAlertKind.Problem, Res.drawable.lucide_lock,
-                title = SharedPhoneWords.of("pin.locked.title"), description = SharedPhoneWords.of("pin.locked.text"), modifier = Modifier.padding(top = 12.dp),
-            )
-        }
+    DriverStop(
+        title = SharedPhoneWords.of("pin.locked.title"), text = SharedPhoneWords.of("pin.locked.text"),
+        top = { StopBar(phoneName, onBack) }, hero = { Initials(person.initials, 104.dp, quiet = true, badge = Res.drawable.lucide_lock) },
+    ) {
         DriverButton(SharedPhoneWords.of("pin.locked.email"), onClick = onEmail, icon = Res.drawable.lucide_mail, modifier = Modifier.fillMaxWidth())
-        DriverButton(SharedPhoneWords.of("pin.back"), onClick = onBack, style = DriverButtonStyle.Outline, modifier = Modifier.fillMaxWidth())
+        DriverButton(SharedPhoneWords.of("pin.back"), onClick = onBack, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** Too many wrong PINs on this phone: how long is left, as a ring that empties. */
+@Composable
+fun PinPausedScreen(pause: Pause, phoneName: String, onEmail: () -> Unit, onBack: () -> Unit) {
+    DriverStop(
+        title = SharedPhoneWords.of("phone.paused.title"), text = SharedPhoneWords.of("phone.paused.text", "wait" to pause.words),
+        top = { StopBar(phoneName, onBack) },
+        hero = { DriverCountdownRing(pause.left, size = 128.dp) { Text(pause.words, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics {}) } },
+    ) {
+        DriverButton(SharedPhoneWords.of("pin.locked.email"), onClick = onEmail, icon = Res.drawable.lucide_mail, modifier = Modifier.fillMaxWidth())
+        DriverButton(SharedPhoneWords.of("pin.back"), onClick = onBack, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
     }
 }
 
 @Composable
 fun PhoneRemovedScreen(onContinue: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        DriverWordmark(Modifier.padding(top = 8.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            DriverState(Res.drawable.lucide_smartphone, SharedPhoneWords.of("removed.title"), SharedPhoneWords.of("removed.text"))
-        }
-        DriverButton(SharedPhoneWords.of("removed.button"), onClick = onContinue, icon = Res.drawable.lucide_mail, modifier = Modifier.fillMaxWidth())
-    }
+    DriverStop(
+        title = SharedPhoneWords.of("removed.title"), text = SharedPhoneWords.of("removed.text"), hero = { DriverHero(Res.drawable.lucide_smartphone) },
+    ) { DriverButton(SharedPhoneWords.of("removed.button"), onClick = onContinue, icon = Res.drawable.lucide_mail, modifier = Modifier.fillMaxWidth()) }
 }

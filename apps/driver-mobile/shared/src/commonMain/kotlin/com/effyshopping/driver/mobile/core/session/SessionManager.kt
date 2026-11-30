@@ -66,16 +66,18 @@ class SessionManager(
     private val rechecking = MutableStateFlow(false)
 
     /**
-     * A request was answered 401 or 403 while signed in (backlog C4). Re-run [bootstrap] once - however
-     * many requests were refused together - which ends in SignedOut or Refused, or back in SignedIn if
+     * A request was answered 401 or 403 while signed in (backlog C4). Read the record once - however
+     * many requests were refused together - which ends in SignedOut or Refused, or changes nothing if
      * the credential was only stale. Ignored before sign-in, where [loadRecord] handles those answers.
+     * ⚠ Never through [bootstrap]: `Restoring` takes every screen away and closes the live channel, whose
+     * reconnection sets off the same requests - a refused one then blanked the app every few seconds.
      */
     fun onRequestRejected() {
         if (_state.value !is SessionState.SignedIn) return
         if (!rechecking.compareAndSet(expect = false, update = true)) return
         scope.launch {
             try {
-                bootstrap()
+                loadRecord()
             } finally {
                 rechecking.value = false
             }
@@ -83,14 +85,16 @@ class SessionManager(
     }
 
     /**
-     * Rev 2 - the driver's work changed (`WorkChanges`): re-read their record quietly, so a hub, van
+     * Rev 2 - the driver's work changed (`WorkChanges`), or their sign-in on an Effy phone may have (124): re-read their record quietly, so a hub, van
      * or name back-office changed mid-shift shows on Today and Account. Back-office's driver edit
      * already tells this driver "work" (`announceDispatch`); until now nothing here listened. A failure
      * changes nothing - a refused credential is [onRequestRejected]'s, via the client.
      */
     private suspend fun refreshRecordQuietly() {
         val now = _state.value
-        if (now !is SessionState.SignedIn || now.offline) return
+        if (now !is SessionState.SignedIn) return
+        // Being told anything means the connection is back.
+        if (now.offline) return recheckIfOffline()
         runCatching { getDriverIdentity() }.onSuccess { fresh ->
             val still = _state.value
             if (still is SessionState.SignedIn && !still.offline && still.driver != fresh) _state.value = still.copy(driver = fresh)

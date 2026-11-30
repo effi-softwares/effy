@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile
 
+import androidx.compose.foundation.background
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,21 +20,23 @@ import com.effyshopping.driver.mobile.core.map.RunMap
 import com.effyshopping.driver.mobile.core.map.RunMapStop
 import com.effyshopping.driver.mobile.core.nav.DriverTab
 import com.effyshopping.driver.mobile.core.opening.Opening
+import com.effyshopping.driver.mobile.core.phones.PhoneAnswer
 import com.effyshopping.driver.mobile.core.phones.Roster
 import com.effyshopping.driver.mobile.core.phones.RosterPerson
 import com.effyshopping.driver.mobile.core.phones.RosterPhone
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
+import com.effyshopping.driver.mobile.core.presentation.DriverSaid
 import com.effyshopping.driver.mobile.core.presentation.DriverTabBar
+import com.effyshopping.driver.mobile.core.scan.Bag
+import com.effyshopping.driver.mobile.core.scan.BagZone
 import com.effyshopping.driver.mobile.core.theme.AppearanceMode
 import com.effyshopping.driver.mobile.core.theme.EffyTheme
 import com.effyshopping.driver.mobile.features.account.AccountScreen
 import com.effyshopping.driver.mobile.features.collection.domain.CollectionPackage
 import com.effyshopping.driver.mobile.features.collection.domain.CollectionRun
 import com.effyshopping.driver.mobile.features.collection.domain.CollectionStop
-import com.effyshopping.driver.mobile.features.collection.domain.HubSplit
 import com.effyshopping.driver.mobile.features.collection.domain.EffyGroup
-import com.effyshopping.driver.mobile.core.scan.Bag
-import com.effyshopping.driver.mobile.core.scan.BagZone
+import com.effyshopping.driver.mobile.features.collection.domain.HubSplit
 import com.effyshopping.driver.mobile.features.collection.domain.ShopStop
 import com.effyshopping.driver.mobile.features.collection.domain.StopStatus
 import com.effyshopping.driver.mobile.features.collection.presentation.CollectionRunScreen
@@ -71,14 +74,20 @@ import com.effyshopping.driver.mobile.features.history.presentation.HistoryUiSta
 import com.effyshopping.driver.mobile.features.manifest.domain.ClassSummary
 import com.effyshopping.driver.mobile.features.manifest.domain.ManifestLine
 import com.effyshopping.driver.mobile.features.manifest.domain.TemperatureClass
+import com.effyshopping.driver.mobile.features.phone.presentation.ChoosePin
+import com.effyshopping.driver.mobile.features.phone.presentation.LeavingScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.Pause
 import com.effyshopping.driver.mobile.features.phone.presentation.PhoneActions
 import com.effyshopping.driver.mobile.features.phone.presentation.PhoneReadyScreen
 import com.effyshopping.driver.mobile.features.phone.presentation.PhoneRemovedScreen
 import com.effyshopping.driver.mobile.features.phone.presentation.PinLink
 import com.effyshopping.driver.mobile.features.phone.presentation.PinLockedScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.PinPausedScreen
 import com.effyshopping.driver.mobile.features.phone.presentation.PinScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.RefusedWorkScreen
 import com.effyshopping.driver.mobile.features.phone.presentation.RosterScreen
 import com.effyshopping.driver.mobile.features.phone.presentation.RosterUiState
+import com.effyshopping.driver.mobile.features.phone.presentation.StartFailedScreen
 import com.effyshopping.driver.mobile.features.today.domain.Phase
 import com.effyshopping.driver.mobile.features.today.domain.Today
 import com.effyshopping.driver.mobile.features.today.domain.TodayItem
@@ -316,10 +325,21 @@ private fun Gallery(screen: String) {
         "roster-offline" -> RosterScreen(RosterUiState(loading = false, failed = SharedPhoneWords.of("error.offline")), "Van 3 phone", {}, noop, noop)
         "pin" -> PinScreen(
             "482", {}, {}, SharedPhoneWords.of("pin.enter"), title = "Sam R.", initials = "SR", phoneName = "Van 3 phone", onBack = noop,
-            problem = SharedPhoneWords.triesLeft(3), footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) },
+            said = DriverSaid(SharedPhoneWords.triesLeft(3)), footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) },
         )
+        "pin-checking" -> PinScreen("482913", {}, {}, SharedPhoneWords.of("pin.signingIn"), title = "Sam R.", initials = "SR", phoneName = "Van 3 phone", onBack = noop, busy = true, footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) })
+        "pin-good" -> PinScreen("482913", {}, {}, SharedPhoneWords.of("pin.signingIn"), title = "Sam R.", initials = "SR", phoneName = "Van 3 phone", onBack = noop, busy = true, good = true)
         "pin-locked" -> PinLockedScreen(people[2], "Van 3 phone", noop, noop)
-        "choose" -> PinScreen("", {}, {}, SharedPhoneWords.of("choose.text"), title = SharedPhoneWords.of("choose.title"), phoneName = "Van 3 phone")
+        "pin-paused" -> PinPausedScreen(Pause("11:24", 0.76f), "Van 3 phone", noop, noop)
+        "choose" -> ChoosePin("Van 3 phone", onBack = null, onChosen = { kotlinx.coroutines.delay(2_500); PhoneAnswer.Ok(Unit) }, onDone = noop, onSwitch = noop)
+        // In the window the lock and Change your PIN use: the inverse ground behind must not show at any edge.
+        "over" -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.inverseSurface)) {
+            com.effyshopping.driver.mobile.core.platform.FullScreenWindow { ChoosePin("Van 3 phone", onBack = noop, onChosen = { PhoneAnswer.Ok(Unit) }, onDone = noop) }
+        }
+        "leaving" -> LeavingScreen(2, listOf("Delivered 14 Smith Street", "Vehicle check"), noop, noop)
+        "refused-work" -> RefusedWorkScreen(listOf("Delivered 14 Smith Street"), noop)
+        "start-failed" -> StartFailedScreen(true, noop, noop)
+        "account-refused" -> com.effyshopping.driver.mobile.features.auth.presentation.RefusedScreen(noop)
         "ready" -> PhoneReadyScreen("Van 3 phone", noop)
         "removed" -> PhoneRemovedScreen(noop)
         else -> Box(Modifier.fillMaxWidth())
