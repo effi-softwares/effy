@@ -4,6 +4,14 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Pilot fix 11 - A delivery photo must really be stored** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 11). ✅
+**BUILT 2026-11-30; NOT DEPLOYED.** `submitProof` (`driver/src/proof/service.ts`) accepted any non-empty `mediaKey`. It now
+refuses a key that is not this drop's slot (`isProofKeyFor` in `proof-prefix.ts`, the exact shape `presignUpload` makes) and
+one with no stored, non-empty file (`storedObject` in `media.ts`, a HeadObject). ⚠ The driver role has NO `s3:ListBucket`
+(`config.contract.test.ts` - listing would show every customer's proof), so S3 answers a missing key with 403: the driver
+passes `forbiddenMeansMissing`; other faults still throw. Tests: `service.test.ts`, `media-stored.test.ts`; driver unit
+90/90, shared 1184. Deploy: `SERVICE=driver`, no migration, no app build.
+
 **Pilot fix 10 - A licence expires on Effy's clock** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 10). ✅ **BUILT
 2026-11-30; NOT DEPLOYED.** `eligibilityReasons` (`shared/src/lib/driver-eligibility.ts`) took the end of the expiry day in
 UTC, so in Melbourne an expired licence kept getting work until about 11am the next day. It now compares the date with

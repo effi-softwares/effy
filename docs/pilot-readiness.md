@@ -21,7 +21,7 @@ environment are out of scope. Items are in order, simplest first.
 | 8 | Heaviest weight band and courier delivery | Back-office setting |
 | 9 | Legal identifiers and consent wording | Config change |
 | 10 | Licence expiry on Effy's clock | Development ✅ built 2026-11-30 |
-| 11 | Delivery photo actually uploaded | Development |
+| 11 | Delivery photo actually uploaded | Development ✅ built 2026-11-30 |
 | 12 | Hub address for drivers | Development |
 | 13 | One "packed" message per order | Development |
 | 14 | "Out for delivery" by email | Development |
@@ -159,6 +159,12 @@ time zone can't move it by a day. Deploy: `make edge-deploy ENV=dev SERVICE=flee
 
 **Why:** Today any non-empty reference is accepted (`apis/edge-api/driver/src/proof/service.ts:78`). A drop can be
 "delivered with proof" with no photo stored.
+
+**Status: ✅ built 2026-11-30, not deployed.** The proof route now refuses a reference that isn't exactly this drop's
+upload slot (`proof/<dropId>/<token>.<jpg|png|webp>`, `isProofKeyFor`), then asks storage whether the file is there and
+not empty (`storedObject`). The driver hears "That photo didn't finish uploading. Take it again." The driver role still
+can't list the bucket (a guard keeps it that way), so S3's 403 for a missing file counts as "not there". No app change:
+the app already uploads before it submits and shows the server's sentence. Deploy: `make edge-deploy ENV=dev SERVICE=driver`.
 
 ## 12. Hub address for drivers: Development
 

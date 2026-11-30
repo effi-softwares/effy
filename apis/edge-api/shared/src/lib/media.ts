@@ -4,6 +4,7 @@
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectVersionsCommand,
   PutObjectCommand,
   S3Client,
@@ -115,6 +116,29 @@ export async function presignLabelUpload(
     { expiresIn: UPLOAD_URL_TTL },
   );
   return { uploadUrl, storageKey, contentType };
+}
+
+/**
+ * What is stored at a key - its size and type - or null when nothing is. The only way to know a presigned PUT really
+ * landed. ⚠ S3 answers a missing key with 404 only to a caller allowed `s3:ListBucket`; to one without it (the driver
+ * service, on purpose - listing would show every customer's proof) the answer is 403. Such a caller, whose role grants
+ * `s3:GetObject` on the key, passes `forbiddenMeansMissing`; anyone else gets the 403 thrown.
+ */
+export async function storedObject(
+  storageKey: string,
+  opts: { forbiddenMeansMissing?: boolean } = {},
+  s3: Pick<S3Client, "send"> = client(),
+): Promise<{ bytes: number; contentType: string | null } | null> {
+  try {
+    const res = await s3.send(new HeadObjectCommand({ Bucket: bucket(), Key: storageKey }));
+    return { bytes: res.ContentLength ?? 0, contentType: res.ContentType ?? null };
+  } catch (e) {
+    const err = e as { name?: string; $metadata?: { httpStatusCode?: number } };
+    const status = err.$metadata?.httpStatusCode;
+    if (err.name === "NotFound" || err.name === "NoSuchKey" || status === 404) return null;
+    if (opts.forbiddenMeansMissing && (status === 403 || err.name === "Forbidden" || err.name === "AccessDenied")) return null;
+    throw e;
+  }
 }
 
 /** The leading bytes of a stored object: the only way to know what a presigned PUT actually uploaded. */

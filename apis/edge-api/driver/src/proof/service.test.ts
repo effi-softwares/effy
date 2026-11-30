@@ -10,18 +10,22 @@ vi.mock("@effy/edge-shared", async () => {
   return {
     ...actual,
     presignUpload: vi.fn(async () => ({ uploadUrl: "u", storageKey: "proof/d/1.jpg" })),
+    // Pilot fix 11: the photo is stored unless a test says otherwise.
+    storedObject: vi.fn(async () => ({ bytes: 1234, contentType: "image/jpeg" })),
     // The round-opening read; empty by default (an open round).
     query: vi.fn(async () => ({ rows: [], rowCount: 0 })),
   };
 });
 
-import { PROOF_MEDIA_PREFIX, presignUpload, query } from "@effy/edge-shared";
+import { PROOF_MEDIA_PREFIX, presignUpload, query, storedObject } from "@effy/edge-shared";
 
 import { recordFailure, recordProof } from "./repository";
 import { ProofValidationError, presignProof, submitFailure, submitProof } from "./service";
 
 const change = "11111111-1111-1111-1111-111111111111";
-const ok = { method: "photo", mediaKey: "proof/d/1.jpg", changeId: change } as never;
+const TOKEN = "0123456789abcdef0123456789abcdef";
+const key = (drop = "d1", ext = "jpg") => `proof/${drop}/${TOKEN}.${ext}`;
+const ok = { method: "photo", mediaKey: key(), changeId: change } as never;
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -67,6 +71,48 @@ describe("submitProof — what a proof MAY be", () => {
     });
   });
 
+  describe("pilot fix 11 - the photo must be this drop's, and really stored", () => {
+    const photo = (mediaKey: string) => submitProof("d1", "drv1", "sub1", { method: "photo", mediaKey, changeId: change } as never);
+
+    it.each([
+      ["another drop's slot", key("d2")],
+      ["no drop at all", `proof/${TOKEN}.jpg`],
+      ["another prefix", `catalog/d1/${TOKEN}.jpg`],
+      ["a path trick", `proof/d1/../d2/${TOKEN}.jpg`],
+      ["a name presign never makes", "proof/d1/1.jpg"],
+      ["a file type presign never makes", key("d1", "gif")],
+      ["any string", "k"],
+    ])("refuses %s, before asking storage", async (_, mediaKey) => {
+      await expect(photo(mediaKey)).rejects.toMatchObject({ field: "mediaKey" });
+      expect(storedObject).not.toHaveBeenCalled();
+      expect(recordProof).not.toHaveBeenCalled();
+    });
+
+    it("refuses a slot whose upload never landed", async () => {
+      vi.mocked(storedObject).mockResolvedValueOnce(null);
+      await expect(photo(key())).rejects.toMatchObject({ field: "mediaKey", detail: expect.stringContaining("Take it again") });
+      expect(recordProof).not.toHaveBeenCalled();
+    });
+
+    it("refuses an empty file", async () => {
+      vi.mocked(storedObject).mockResolvedValueOnce({ bytes: 0, contentType: "image/jpeg" });
+      await expect(photo(key())).rejects.toMatchObject({ field: "mediaKey" });
+      expect(recordProof).not.toHaveBeenCalled();
+    });
+
+    it("asks storage about exactly the key it was given, then records", async () => {
+      await photo(key());
+      expect(storedObject).toHaveBeenCalledWith(key(), { forbiddenMeansMissing: true });
+      expect(recordProof).toHaveBeenCalledWith(expect.objectContaining({ mediaKey: key() }));
+    });
+
+    it("a storage outage is not 'no photo': it propagates, nothing recorded", async () => {
+      vi.mocked(storedObject).mockRejectedValueOnce(Object.assign(new Error("slow down"), { name: "SlowDown" }));
+      await expect(photo(key())).rejects.toThrow("slow down");
+      expect(recordProof).not.toHaveBeenCalled();
+    });
+  });
+
   /** An unattended drop must carry a photograph. */
   it("REQUIRES a photo for a contactless delivery", async () => {
     await expect(
@@ -77,7 +123,7 @@ describe("submitProof — what a proof MAY be", () => {
   it("accepts contactless WITH a photo", async () => {
     await submitProof("d1", "drv1", "sub1", {
       method: "contactless",
-      mediaKey: "proof/d/2.jpg",
+      mediaKey: key("d1", "png"),
       changeId: change,
     } as never);
     expect(recordProof).toHaveBeenCalledOnce();

@@ -1,6 +1,6 @@
 // What a request may be; `repository.ts` owns what then happens.
 
-import { MediaValidationError, PROOF_MEDIA_PREFIX, presignUpload, query } from "@effy/edge-shared";
+import { MediaValidationError, PROOF_MEDIA_PREFIX, isProofKeyFor, presignUpload, query, storedObject } from "@effy/edge-shared";
 import type { DropFailRequest, ProofPresignRequest, ProofRequest } from "@effy/shared-types";
 
 import { assertStopRoundOpen } from "../work/open";
@@ -91,6 +91,20 @@ export async function submitProof(
       "mediaKey",
       "A contactless delivery needs a photo of where the package was left.",
     );
+  }
+
+  // The key must be this drop's upload slot, and the file must be there: any non-empty string used to be accepted, so a
+  // drop could be "delivered with proof" with nothing stored. The app uploads before it submits (S3 reads its own
+  // writes), so an honest app never meets this; the words are the retake ones.
+  if (mediaKey !== null) {
+    if (!isProofKeyFor(dropId, mediaKey)) {
+      throw new ProofValidationError("mediaKey", "That photo isn't for this delivery. Take it again.");
+    }
+    // The role may read proof but not list the bucket, so S3 says 403 for a missing file (see `storedObject`).
+    const stored = await storedObject(mediaKey, { forbiddenMeansMissing: true });
+    if (stored === null || stored.bytes === 0) {
+      throw new ProofValidationError("mediaKey", "That photo didn't finish uploading. Take it again.");
+    }
   }
 
   return recordProof({
