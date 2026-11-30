@@ -34,6 +34,8 @@ vi.mock("@effy/edge-shared/live", () => ({ announce: vi.fn(), announceMoves: vi.
 // The ready gate (bags printed) is proven in parcels.container.test.ts; here, only who is told.
 vi.mock("../parcels/repository", () => ({ assertReadyForPickup: vi.fn(async () => undefined) }));
 
+import { enqueueOrderDeliveredIfComplete } from "@effy/edge-shared";
+
 import { transition } from "./repository";
 
 const RUN = process.env.CONTAINER_TESTS === "1";
@@ -137,6 +139,52 @@ describe.skipIf(!RUN)("pilot fix 13 - one 'packed' message per order", () => {
     await cannotFill(parts[0]!, SHOP_A);
     await cannotFill(parts[1]!, SHOP_B);
     expect(await told(orderId)).toBe(0);
+  });
+
+  // Pilot fix 15: a part that is not coming no longer holds "delivered" back.
+  const delivered = async (orderId: string) =>
+    (
+      await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM public.notification WHERE type = 'order_delivered' AND entity_id = $1`,
+        [orderId],
+      )
+    ).rows[0]!.n;
+  const arrive = async (part: string) => {
+    await pool.query(`UPDATE public.shop_fulfillment SET status = 'delivered' WHERE id = $1`, [part]);
+    await pool.query(`INSERT INTO public.package_arrival (shop_fulfillment_id, source) VALUES ($1, 'driver_proof')`, [part]);
+  };
+  const completeNow = async (orderId: string) => {
+    const client = await pool.connect();
+    try {
+      return await enqueueOrderDeliveredIfComplete(client, orderId);
+    } finally {
+      client.release();
+    }
+  };
+
+  it("pilot fix 15 - the last part arriving delivers the order, past a part the shop could not supply", async () => {
+    const { orderId, parts } = await order([SHOP_A, SHOP_B]);
+    await cannotFill(parts[1]!, SHOP_B);
+    expect(await delivered(orderId)).toBe(0);
+    await arrive(parts[0]!);
+    expect(await completeNow(orderId)).toBe(true);
+    expect(await delivered(orderId)).toBe(1);
+  });
+
+  it("pilot fix 15 - a part given up on after the rest arrived delivers the order then", async () => {
+    const { orderId, parts } = await order([SHOP_A, SHOP_B]);
+    await arrive(parts[0]!);
+    expect(await completeNow(orderId)).toBe(false);
+    await cannotFill(parts[1]!, SHOP_B);
+    expect(await delivered(orderId)).toBe(1);
+  });
+
+  it("pilot fix 15 - an order of which nothing arrived is never 'delivered'", async () => {
+    const { orderId, parts } = await order([SHOP_A, SHOP_B]);
+    await cannotFill(parts[0]!, SHOP_A);
+    await cannotFill(parts[1]!, SHOP_B);
+    expect(await completeNow(orderId)).toBe(false);
+    expect(await delivered(orderId)).toBe(0);
   });
 
   it("a part sent back to picking and packed again does not tell the customer twice", async () => {

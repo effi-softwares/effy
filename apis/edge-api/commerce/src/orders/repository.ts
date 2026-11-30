@@ -256,21 +256,32 @@ FROM public.shop_fulfillment WHERE order_id = $1 ORDER BY created_at ASC`,
         [orderId],
       ),
 
-    // Only settled shortfalls, so an item flagged and un-flagged never flickers for the customer.
+    // Only settled shortfalls, so an item flagged and un-flagged never flickers for the customer. A package packed short
+    // lists what it lacked (still listed once delivered - pilot fix 15: they used to vanish at delivery); a package the
+    // shop could not supply at all lists every item it held, in full.
     shortfalls: (orderId) =>
       rows<ShortfallRow>(
         `
-SELECT fi.shop_fulfillment_id::text AS shop_fulfillment_id,
-       -- A shortfall names what was SOLD, label included ("Basmati Rice - 1 kg").
-       CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END AS product_name,
-       fi.unavailable_quantity      AS quantity
-FROM public.fulfillment_item fi
-JOIN public.shop_fulfillment sf ON sf.id = fi.shop_fulfillment_id
-JOIN public.order_item oi       ON oi.id = fi.order_item_id
-WHERE sf.order_id = $1
-  AND sf.status IN ('ready_for_pickup', 'collected')
-  AND fi.unavailable_quantity > 0
-ORDER BY oi.product_name ASC`,
+SELECT shop_fulfillment_id, product_name, quantity FROM (
+  SELECT fi.shop_fulfillment_id::text AS shop_fulfillment_id,
+         -- A shortfall names what was SOLD, label included ("Basmati Rice - 1 kg").
+         CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END AS product_name,
+         fi.unavailable_quantity      AS quantity
+  FROM public.fulfillment_item fi
+  JOIN public.shop_fulfillment sf ON sf.id = fi.shop_fulfillment_id
+  JOIN public.order_item oi       ON oi.id = fi.order_item_id
+  WHERE sf.order_id = $1
+    AND sf.status IN ('ready_for_pickup', 'collected', 'delivered')
+    AND fi.unavailable_quantity > 0
+  UNION ALL
+  SELECT sf.id::text,
+         CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END,
+         oi.quantity
+  FROM public.shop_fulfillment sf
+  JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
+  WHERE sf.order_id = $1 AND sf.status = 'unfulfillable'
+) s
+ORDER BY product_name ASC`,
         [orderId],
       ),
 

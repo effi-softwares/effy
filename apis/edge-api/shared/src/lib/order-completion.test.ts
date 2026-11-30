@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  COUNTED_REFUND_STATUSES, countsAsRefundedToCustomer, customerCancellable, customerRefundState, stageFor,
+  COUNTED_REFUND_STATUSES, countsAsRefundedToCustomer, customerCancellable, customerRefundState, customerViewChanged, stageFor,
 } from "./order-completion";
 
 /** What a customer is told about their order: the one implementation. */
@@ -34,6 +34,33 @@ describe("stageFor", () => {
   it("never lets an unknown status advance the order", () => {
     expect(stageFor(["teleported"])).toBe("confirmed");
     expect(stageFor(["delivered", "teleported"])).toBe("confirmed");
+  });
+
+  it("pilot fix 15 - a package that is not coming no longer pins the order at Confirmed", () => {
+    expect(stageFor(["delivered", "unfulfillable"])).toBe("delivered");
+    expect(stageFor(["collected", "unfulfillable"])).toBe("on_the_way");
+    expect(stageFor(["picking", "withdrawn"])).toBe("packing");
+    // Still a rollup over what IS coming.
+    expect(stageFor(["delivered", "picking", "unfulfillable"])).toBe("packing");
+    // Nothing coming at all says nothing more than Confirmed.
+    expect(stageFor(["unfulfillable"])).toBe("confirmed");
+    expect(stageFor(["withdrawn", "unfulfillable"])).toBe("confirmed");
+  });
+});
+
+describe("customerViewChanged", () => {
+  it("a change of word is a change", () => {
+    expect(customerViewChanged(["picking"], ["ready_for_pickup"])).toBe(false);
+    expect(customerViewChanged(["ready_for_pickup"], ["collected"])).toBe(true);
+  });
+
+  it("pilot fix 15 - a package the shop cannot supply changes the page even when the word stays", () => {
+    // The other package is still being picked: the word is Packing either way, but its items now show as not supplied.
+    expect(customerViewChanged(["picking", "picking"], ["picking", "unfulfillable"])).toBe(true);
+  });
+
+  it("a split order is told no more often than a one-shop order for ordinary progress", () => {
+    expect(customerViewChanged(["picking", "picking"], ["ready_for_pickup", "picking"])).toBe(false);
   });
 });
 

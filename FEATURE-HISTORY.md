@@ -4,6 +4,17 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Pilot fix 15 - A part that can't be supplied no longer freezes the order** ([docs/pilot-readiness.md](docs/pilot-readiness.md)
+item 15). ✅ **BUILT 2026-11-30; NOT DEPLOYED.** `NOT_COMING = ['unfulfillable', 'withdrawn']` in
+`shared/src/lib/order-completion.ts`: `stageFor` filters them out (they scored 0 and pinned the order at "Confirmed");
+`enqueueOrderDeliveredIfComplete` asks "every part still coming has an arrival AND one arrival exists"; the shop's
+`transition` to `unfulfillable` also calls it (the rest may already be delivered); `customerViewChanged` is true when a
+part enters/leaves `unfulfillable`. Commerce `shortfalls` now lists an unfulfillable part's items in full and keeps a short
+part's list through `delivered` (it was `ready_for_pickup`/`collected` only, so shortfalls vanished at delivery). ⚠ The
+customer APP has no "not supplied" list at all - website only. Tests: `order-completion.test.ts`, shop
+`packed.container.test.ts` (+3), commerce `shortfalls.container.test.ts`; shop 30, driver proof 43, orders arrival 10
+container tests on local Postgres. Deploy: commerce, shop, driver, orders.
+
 **Pilot fix 14 - "Out for delivery" by email** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 14). ✅ **BUILT
 2026-11-30; NOT DEPLOYED.** `tellCustomersOutForDelivery` (`driver/src/work/load.ts`) now sends `["push", "email"]` with
 the customer's email snapshotted (as "delivered" does). New email-kit template `order-out-for-delivery` (vars

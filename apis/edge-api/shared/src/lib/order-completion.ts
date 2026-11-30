@@ -14,16 +14,23 @@ export async function enqueueOrderDeliveredIfComplete(
   tx: Queryable,
   orderId: string,
 ): Promise<boolean> {
-  // Complete ⇔ no package lacks an arrival row: one index probe.
+  // Complete ⇔ no package still coming lacks an arrival row, and at least one came. A package that cannot be supplied
+  // or was withdrawn is coming no more (pilot fix 15): it used to hold the order open, so "delivered" was never sent.
   const complete = await tx.query<{ complete: boolean }>(
     `SELECT NOT EXISTS (
        SELECT 1
          FROM public.shop_fulfillment sf
     LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
         WHERE sf.order_id = $1
+          AND sf.status <> ALL($2::text[])
           AND pa.id IS NULL
+     ) AND EXISTS (
+       SELECT 1
+         FROM public.shop_fulfillment sf
+         JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
+        WHERE sf.order_id = $1
      ) AS complete`,
-    [orderId],
+    [orderId, NOT_COMING],
   );
   if (!complete.rows[0]?.complete) return false;
 
@@ -40,6 +47,12 @@ export async function enqueueOrderDeliveredIfComplete(
   return true;
 }
 
+/**
+ * A package that will never reach the customer: the shop could not supply it, or the order was cancelled. It is left
+ * out of the order's progress and of "is it all delivered" - it finished, without arriving.
+ */
+export const NOT_COMING: readonly string[] = ["unfulfillable", "withdrawn"];
+
 // What the customer is told: one function for the shopper's page and the back-office console.
 
 export type CustomerOrderStage = "confirmed" | "packing" | "on_the_way" | "delivered";
@@ -55,11 +68,16 @@ const STAGE_RANK: Record<string, number> = {
 };
 const STAGE_BY_RANK: readonly CustomerOrderStage[] = ["confirmed", "packing", "on_the_way", "delivered"];
 
-/** The one word the customer is shown: the least advanced package's, revealing nothing of the fulfilment structure. */
+/**
+ * The one word the customer is shown: the least advanced package's, revealing nothing of the fulfilment structure.
+ * Packages that are not coming are left out (pilot fix 15): one the shop could not supply used to score 0 and pin the
+ * order at "Confirmed" for good. With nothing left that is coming, the order says "Confirmed".
+ */
 export function stageFor(statuses: readonly string[]): CustomerOrderStage {
-  if (statuses.length === 0) return "confirmed";
+  const coming = statuses.filter((s) => !NOT_COMING.includes(s));
+  if (coming.length === 0) return "confirmed";
   let least = 3;
-  for (const s of statuses) {
+  for (const s of coming) {
     // An unrecognised status scores 0, so it can never advance anyone's view.
     least = Math.min(least, STAGE_RANK[s] ?? 0);
   }
@@ -72,7 +90,10 @@ export function stageFor(statuses: readonly string[]): CustomerOrderStage {
  * single-shop one.
  */
 export function customerViewChanged(before: readonly string[], after: readonly string[]): boolean {
-  return stageFor(before) !== stageFor(after);
+  if (stageFor(before) !== stageFor(after)) return true;
+  // A package that can no longer be supplied changes the page even when the word does not: its items show as not
+  // supplied (pilot fix 15).
+  return before.some((s, i) => (s === "unfulfillable") !== (after[i] === "unfulfillable"));
 }
 
 /** Advisory (the cancel re-decides under the row lock). Closes when any shop begins. */

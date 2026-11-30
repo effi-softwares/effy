@@ -25,7 +25,7 @@ environment are out of scope. Items are in order, simplest first.
 | 12 | Hub address for drivers | Development ✅ built 2026-11-30 |
 | 13 | One "packed" message per order | Development ✅ built 2026-11-30 |
 | 14 | "Out for delivery" by email | Development ✅ built 2026-11-30 |
-| 15 | Unfulfilled shop part no longer freezes the order | Development |
+| 15 | Unfulfilled shop part no longer freezes the order | Development ✅ built 2026-11-30 |
 | 16 | "Delivery attempt failed" status | Development |
 | 17 | Real product weights | Development |
 | 18 | Vehicle paperwork checked before work | Development |
@@ -225,6 +225,18 @@ SERVICE=notifications` first (so the worker can render it), then `SERVICE=driver
 **Why:** In `apis/edge-api/shared/src/lib/order-completion.ts` those states count as the lowest step. One unfulfillable
 part pins the whole order at "Confirmed" forever. And because completion needs an arrival for every part, the customer
 is never told it was delivered.
+
+**Status: ✅ built 2026-11-30, not deployed.** One list, `NOT_COMING` (`unfulfillable`, `withdrawn`), in
+`order-completion.ts`:
+- `stageFor` leaves those parts out (nothing left coming = "Confirmed"), so the order moves on with the rest.
+- "Delivered" is sent when every part still coming has arrived and at least one did. That includes the moment a shop
+  gives up on the last outstanding part (shop transition to `unfulfillable`).
+- The customer's order page lists every item of a part that couldn't be supplied, in full, under "not supplied". Also
+  fixed: items a packed part was short of no longer vanish from that list once it's delivered.
+- The customer's page refreshes live when a part becomes unfulfillable, even if the order's word doesn't change.
+
+Not covered: the customer app doesn't show the "not supplied" list at all (only the website does). Deploy:
+`SERVICE=commerce`, `shop`, `driver`, `orders` (any order). No migration.
 
 ## 16. "Delivery attempt failed" status: Development
 
