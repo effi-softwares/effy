@@ -139,7 +139,7 @@ export const CANDIDATE_DRIVERS = `
   SELECT d.id                    AS driver_id,
          d.name                  AS driver_name,
          d.status                AS status,
-         d.licence_expires_on    AS licence_expires_on,
+         to_char(d.licence_expires_on, 'YYYY-MM-DD') AS licence_expires_on, -- the date as written, never a Date
          ds.expected_end_at      AS expected_end_at,
          (ds.id IS NOT NULL)     AS on_duty,
          v.id                    AS vehicle_id,

@@ -4,6 +4,13 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Pilot fix 10 - A licence expires on Effy's clock** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 10). ✅ **BUILT
+2026-11-30; NOT DEPLOYED.** `eligibilityReasons` (`shared/src/lib/driver-eligibility.ts`) took the end of the expiry day in
+UTC, so in Melbourne an expired licence kept getting work until about 11am the next day. It now compares the date with
+today on Effy's clock (`localDateParts`), the same rule as the drivers list and readiness SQL. The planner's candidate query
+reads the date as text (`to_char`), not a `Date` that `toISOString()` could shift by a day. Boundary tests in
+`driver-eligibility.test.ts`; fleet unit 170/170, planner container 75/75 (local Postgres). Deploy: `SERVICE=fleet`, no migration.
+
 **Pilot fix 1 - A phone on every delivery address** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 1). ✅ **BUILT
 2026-11-29; NOT DEPLOYED.** The driver calls the address's phone, so it is no longer optional.
 - **One rule**: `phoneProblem` / `hasDeliveryPhone` / `ADDRESS_PHONE_WORDS` / `PHONE_REQUIRED_CODE` in

@@ -20,7 +20,7 @@ environment are out of scope. Items are in order, simplest first.
 | 7 | Postcode distances and postcode data | Back-office setting + Config change |
 | 8 | Heaviest weight band and courier delivery | Back-office setting |
 | 9 | Legal identifiers and consent wording | Config change |
-| 10 | Licence expiry on Effy's clock | Development |
+| 10 | Licence expiry on Effy's clock | Development ✅ built 2026-11-30 |
 | 11 | Delivery photo actually uploaded | Development |
 | 12 | Hub address for drivers | Development |
 | 13 | One "packed" message per order | Development |
@@ -147,6 +147,10 @@ is fully manual: no carrier booking and no tracking feed.
 
 **Why:** `apis/edge-api/shared/src/lib/driver-eligibility.ts` takes the end of the expiry day in UTC. In Melbourne that
 lets an expired licence keep getting work until about 11am the next day.
+
+**Status: ✅ built 2026-11-30, not deployed.** The check now compares the expiry date with today's date on Effy's clock
+(the same rule as the drivers list and readiness SQL), and the planner reads the date as text, so the process's own
+time zone can't move it by a day. Deploy: `make edge-deploy ENV=dev SERVICE=fleet`. Nothing else, no migration.
 
 ## 11. Delivery photo actually uploaded: Development
 

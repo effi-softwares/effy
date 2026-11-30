@@ -2,6 +2,8 @@
 // (refusing). Filters, never weights: an expired licence is not a worse score. Every failing condition
 // is returned, not just the first.
 
+import { localDateParts } from "./collection-deadline";
+
 /** Mirrors `assignment_exclusion.reason`. */
 export type ExclusionReason =
   | "not_on_duty"
@@ -72,9 +74,16 @@ function isCleared(driver: CandidateDriver, work: WorkUnit): boolean {
   );
 }
 
+/**
+ * A licence is good through its whole expiry day on Effy's clock, and expired from the next day there - the same
+ * rule as the drivers list and readiness SQL (`licence_expires_on < today in OPERATING_TZ`). Never UTC: that let an
+ * expired licence keep getting work until about 11am the next day in Melbourne.
+ */
 function licenceExpired(driver: CandidateDriver, now: Date): boolean {
   if (driver.licenceExpiresOn === null) return false;
-  return new Date(`${driver.licenceExpiresOn}T23:59:59.999Z`).getTime() < now.getTime();
+  const { year, month, day } = localDateParts(now);
+  const today = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return driver.licenceExpiresOn < today;
 }
 
 /** Every reason, as data; empty means eligible. Never throws: "nobody eligible" is ordinary. */

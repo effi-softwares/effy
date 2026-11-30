@@ -99,7 +99,7 @@ interface CandidateRow {
   driver_id: string;
   driver_name: string;
   status: "active" | "suspended" | "offboarded";
-  licence_expires_on: Date | null;
+  licence_expires_on: string | null;
   expected_end_at: Date | null;
   on_duty: boolean;
   vehicle_id: string | null;
@@ -118,7 +118,7 @@ export async function loadCandidates(db: Queryable = pooled): Promise<PlannerCan
     driverName: r.driver_name,
     status: r.status,
     onDuty: r.on_duty,
-    licenceExpiresOn: r.licence_expires_on ? r.licence_expires_on.toISOString().slice(0, 10) : null,
+    licenceExpiresOn: r.licence_expires_on,
     expectedEndAt: r.expected_end_at ? r.expected_end_at.toISOString() : null,
     vehicle: r.vehicle_id
       ? {

@@ -7,6 +7,7 @@ import {
   type EligibilityInput,
   type WorkUnit,
 } from "./driver-eligibility";
+import { instantAtLocalTime } from "./collection-deadline";
 
 const NOW = new Date("2026-09-21T02:00:00Z");
 
@@ -51,6 +52,16 @@ describe("eligibilityReasons - hard gates (FR-009, FR-010)", () => {
 
   it("refuses a driver who is not on duty", () => {
     expect(ask({ driver: driver({ onDuty: false }) })).toContain("not_on_duty");
+  });
+
+  it("a licence is good through its expiry day on Effy's clock and expired from the next day there - never UTC", () => {
+    const lastDay = driver({ licenceExpiresOn: "2026-11-29" });
+    const at = (day: number, hour: number, minute: number) => ask({ driver: lastDay, now: instantAtLocalTime(2026, 11, day, hour, minute) });
+    expect(at(29, 0, 0)).not.toContain("licence_expired");
+    expect(at(29, 23, 59)).not.toContain("licence_expired");
+    expect(at(30, 0, 0)).toContain("licence_expired");
+    // The old UTC rule let this one through until about 11am the next morning in Melbourne.
+    expect(at(30, 9, 0)).toContain("licence_expired");
   });
 
   it("refuses an expired licence but accepts one with no expiry recorded", () => {
