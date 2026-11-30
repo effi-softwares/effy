@@ -316,8 +316,8 @@ edge-deploy: ## OPERATOR: deploy ONE cold-path service to AWS (SERVICE=admin|adm
 
 # Every stack, in the order a deploy must go: admin first (it frees the route keys other stacks may claim,
 # and admin-promotions is split from it), then the rest. Override with SERVICES="a b c" to deploy a subset.
-EDGE_ALL_SERVICES := admin admin-promotions admin-messages admin-team catalog shop storefront commerce fleet fleet-phones orders driver notifications \
-	customer inventory inventory-staff media live auth
+EDGE_ALL_SERVICES := admin admin-promotions admin-messages admin-team catalog shop storefront commerce fleet fleet-phones orders auth notifications driver \
+	customer inventory inventory-staff media live
 
 edge-deploy-all: ## OPERATOR: deploy EVERY edge stack in order, one confirmation (YES=1 skips it; SERVICES="..." for a subset; FROM=<svc> to resume)
 	@services="$(or $(SERVICES),$(EDGE_ALL_SERVICES))"; \
@@ -337,6 +337,7 @@ edge-deploy-all: ## OPERATOR: deploy EVERY edge stack in order, one confirmation
 			admin-promotions) dir="apis/edge-api/admin"; config="serverless.promotions.yml";; \
 			admin-messages) dir="apis/edge-api/admin"; config="serverless.messages.yml";; \
 			admin-team) dir="apis/edge-api/admin"; config="serverless.team.yml";; \
+			fleet-phones) dir="apis/edge-api/fleet"; config="serverless.phones.yml";; \
 		esac; \
 		test -f "$$dir/$$config" || { echo "edge-deploy-all: no stack file $$dir/$$config"; exit 1; }; \
 		( cd "$$dir" && AWS_PROFILE=$(AWS_PROFILE) pnpm exec serverless deploy --config "$$config" --stage $(ENV) ) || { \
