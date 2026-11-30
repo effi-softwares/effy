@@ -81,7 +81,8 @@ fun DriverButton(
     Row(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .heightIn(min = if (tall) DriverSize.primary else DriverSize.secondary)
+            // A quiet button draws nothing around its words, so height past the touch target is only empty room.
+            .heightIn(min = if (style == DriverButtonStyle.Ghost) DriverSize.target else if (tall) DriverSize.primary else DriverSize.secondary)
             .clip(shape)
             .background(fill)
             .then(if (style == DriverButtonStyle.Outline) Modifier.border(1.dp, scheme.outline, shape) else Modifier)

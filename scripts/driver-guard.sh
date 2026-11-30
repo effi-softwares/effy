@@ -39,5 +39,8 @@ HITS="$(grep -rnE '\b(AnimatedContent|Crossfade)[[:space:]]*\(' --include='*.kt'
   | grep -E '/(features|app)/' | grep -vE '/(PinPad|TodayScreen)\.kt:' || true)"
 [ -n "$HITS" ] && fail "a screen changed outside DriverStage / DriverSteps - it can be seen through:" "$HITS"
 
+HITS="$(grep -rnE '\bModalBottomSheet[[:space:]]*\(' --include='*.kt' "$SRC/commonMain" 2>/dev/null | grep -v '/core/presentation/DriverSheet.kt:' || true)"
+[ -n "$HITS" ] && fail "a sheet of its own - use DriverSheet, which keeps the room above and below (SheetSpace):" "$HITS"
+
 if [ "$FAIL" -eq 0 ]; then echo "✓ driver-guard: theme colours only, no money, three tabs"; fi
 exit "$FAIL"

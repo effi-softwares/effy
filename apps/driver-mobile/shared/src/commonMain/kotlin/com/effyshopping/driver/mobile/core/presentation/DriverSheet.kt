@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -28,10 +27,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.design.EffyStorefrontShape
+import com.effyshopping.mobile.kit.ui.SheetSpace
+import com.effyshopping.mobile.kit.ui.sheetBottomPadding
 
 /**
  * A bottom sheet (the canvas's sheets: report a problem, how was it handed over, end shift, sign out).
- * Every overlay in the driver app is a sheet, never a centred dialog.
+ * Every overlay in the driver app is a sheet, never a centred dialog. The room above and below the content is the sheet's alone
+ * (`SheetSpace`): content adds none of its own at either end.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,14 +63,14 @@ fun DriverSheet(
         modifier = modifier,
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
-                .padding(horizontal = 20.dp).padding(bottom = 16.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).sheetBottomPadding()
+                .padding(horizontal = 20.dp).padding(top = SheetSpace.top),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val centred = icon != null
             if (icon != null) {
                 Box(
-                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     contentAlignment = androidx.compose.ui.Alignment.Center,
                 ) {
                     Box(
@@ -82,14 +84,14 @@ fun DriverSheet(
                     title,
                     fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold,
                     textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null,
-                    modifier = Modifier.fillMaxWidth().padding(top = if (centred) 0.dp else 8.dp).semantics { heading() },
+                    modifier = Modifier.fillMaxWidth().semantics { heading() },
                 )
             }
             if (description != null) {
                 Text(
                     description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
             }
             content()

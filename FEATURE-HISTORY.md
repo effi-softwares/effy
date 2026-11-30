@@ -39,6 +39,10 @@ Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 12
   (`UIViewControllerBasedStatusBarAppearance` = NO). Alerts, rows and tabs lost their boxes (`DriverAlert`, `DriverListRow`,
   `DriverStopRow`). `attention` (orange) added to the generated themes. Not yet: runs, stops, scanning, proof, hub, History, inbox, Help. ⚠ Every screen change is
   `DriverStage` (opaque screens, whole-width slide, the bar travels with the tabs' pane); never another `AnimatedContent` in the shell.
+- **The room around a sheet (2026-11-30).** Both apps added a margin ON TOP of the home indicator's (50 below, 29 above, on an iPhone).
+  One rule now, `packages/mobile-kit/common/ui/SheetSpace.kt` (`sheetBottomPadding`): an indicator's room IS the margin; only a bar with
+  buttons (`tappableElement`) is cleared and then given one. `DriverSheet` / `EffySheet` own both ends; content adds none.
+  `driver-guard` fails a `ModalBottomSheet` elsewhere (`mobile-guard` already did). Ghost buttons in the driver app are 48 high.
 - **One shift (2026-11-30, operator).** The driver app has Start shift and End shift; "go off duty" is gone (the server's duty route is
   unchanged: back-office and dispatch still say "on duty"). **Defect found and fixed**: the app never sent `acknowledgeHeldPackages` and
   `HandOver` swallowed the 409, so a driver holding packages could end a shift on an Effy phone, be signed out and stay on duty. Now

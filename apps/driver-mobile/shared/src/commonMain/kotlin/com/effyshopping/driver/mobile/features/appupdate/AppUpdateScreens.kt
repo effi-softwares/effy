@@ -162,7 +162,7 @@ internal fun UpdateSheet(notice: Boolean, updateOffered: Boolean, busy: Boolean,
     val animate = !LocalReducedMotion.current
     DriverSheet(title = null, onDismiss = { if (!busy) onLater() }) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.padding(bottom = 4.dp)) { DriverUpdateHero(tileSize = 76.dp) }

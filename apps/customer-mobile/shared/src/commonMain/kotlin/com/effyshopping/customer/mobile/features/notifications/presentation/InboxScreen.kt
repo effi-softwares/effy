@@ -221,10 +221,10 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
                 ProductImage(
                     url,
                     item.title,
-                    modifier = Modifier.padding(top = EffySpacing.s).fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium),
                 )
             }
-            Column(Modifier.padding(top = EffySpacing.s)) {
+            Column {
                 val kick = listOfNotNull(InboxCategories.of(item.category)?.label, item.endsLabel).joinToString(" · ")
                 if (kick.isNotBlank()) Text(kick, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(item.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })

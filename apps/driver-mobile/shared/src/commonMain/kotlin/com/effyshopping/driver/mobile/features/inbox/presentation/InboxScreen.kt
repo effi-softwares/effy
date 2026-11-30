@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -206,11 +205,10 @@ fun InboxScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
                 )
-                Spacer(Modifier.height(16.dp))
             }
-            Text(item.body, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 24.dp))
+            Text(item.body, style = MaterialTheme.typography.bodyLarge)
             if (item.isMessage && item.destination != null) {
-                DriverButton(label = "Open", onClick = { detail = null; onTap(item) }, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp))
+                DriverButton(label = "Open", onClick = { detail = null; onTap(item) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
     }

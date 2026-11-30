@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.mobile.design.EffySpacing
+import com.effyshopping.mobile.kit.ui.SheetSpace
+import com.effyshopping.mobile.kit.ui.sheetBottomPadding
 import org.jetbrains.compose.resources.DrawableResource
 
 /**
@@ -168,7 +168,10 @@ fun EffySheetHandle() {
     )
 }
 
-/** Title · scrolling content · pinned footer - the layout every sheet shares. */
+/**
+ * Title · scrolling content · pinned footer - the layout every sheet shares. The room above and below is `SheetSpace`'s: content
+ * adds none of its own at either end.
+ */
 @Composable
 private fun EffySheetBody(
     title: String?,
@@ -180,7 +183,8 @@ private fun EffySheetBody(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (fullHeight) Modifier.fillMaxHeight(0.92f) else Modifier),
+            .then(if (fullHeight) Modifier.fillMaxHeight(0.92f) else Modifier)
+            .padding(top = SheetSpace.top),
     ) {
         if (title != null) {
             Text(
@@ -189,7 +193,8 @@ private fun EffySheetBody(
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = EffySpacing.xl, vertical = EffySpacing.md)
+                    .padding(horizontal = EffySpacing.xl)
+                    .padding(bottom = EffySpacing.md)
                     .semantics { heading() },
             )
         }
@@ -197,8 +202,8 @@ private fun EffySheetBody(
             modifier = Modifier
                 .weight(1f, fill = fullHeight)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = EffySpacing.xl)
-                .padding(bottom = EffySpacing.md),
+                .then(if (footer == null) Modifier.sheetBottomPadding() else Modifier.padding(bottom = EffySpacing.lg))
+                .padding(horizontal = EffySpacing.xl),
             verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
             content = content,
@@ -208,15 +213,12 @@ private fun EffySheetBody(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
+                    .sheetBottomPadding()
                     .padding(horizontal = EffySpacing.xl)
-                    .padding(top = EffySpacing.md, bottom = EffySpacing.md),
+                    .padding(top = EffySpacing.md),
                 verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
                 content = footer,
             )
-        } else {
-            Box(Modifier.navigationBarsPadding().imePadding())
         }
     }
 }
@@ -251,7 +253,7 @@ fun EffyConfirmSheet(
         },
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = EffySpacing.md),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
         ) {

@@ -169,7 +169,7 @@ internal fun UpdateSheet(notice: Boolean, updateOffered: Boolean, busy: Boolean,
     val animate = effyMotionFull()
     EffySheet(title = null, onDismiss = onLater, cancelLabel = null, busy = busy) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.padding(bottom = 4.dp)) { EffyUpdateHero(tileSize = 76.dp) }
