@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
+import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
 import androidx.compose.foundation.layout.navigationBarsPadding
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
@@ -265,6 +266,14 @@ private fun AddressRow(
                         it,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // The driver calls this number; an address saved before it was required says so.
+                if (!AddressPhone.callable(address.phone)) {
+                    Text(
+                        AddressPhone.NEEDED,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 // Who delivers here, or the one refusal sentence: the same words checkout

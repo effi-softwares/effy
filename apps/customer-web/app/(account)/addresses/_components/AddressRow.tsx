@@ -1,6 +1,8 @@
 "use client"
 
-import { Pencil, Trash2 } from "lucide-react"
+import { Pencil, Phone, Trash2 } from "lucide-react"
+
+import { ADDRESS_PHONE_WORDS, hasDeliveryPhone } from "@effy/shared-types"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -46,6 +48,12 @@ export function AddressRow({
           {[address.city, address.region, address.postalCode].filter(Boolean).join(" ")}
         </p>
         <CoverageNote coverage={address.coverage} className="mt-4" />
+        {!hasDeliveryPhone(address.phone) && (
+          <p className="mt-2 flex items-start gap-2 text-sm text-foreground" data-testid="address-phone-needed">
+            <Phone aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {ADDRESS_PHONE_WORDS.needed}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t px-6 py-4">
         <Button type="button" variant="outline" size="sm" onClick={onEdit} data-testid="address-row-body" aria-label={`Edit address for ${address.recipientName}`}>

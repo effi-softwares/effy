@@ -1,4 +1,4 @@
-import { normaliseDeliveryInstructions, type AddressDTO } from "@effy/shared-types";
+import { normaliseDeliveryInstructions, phoneProblem, type AddressDTO, type PhoneProblem } from "@effy/shared-types";
 
 import { findByCognitoSub } from "../customer/repo";
 import { CustomerBarredError, CustomerNotFoundError } from "../customer/service";
@@ -26,6 +26,17 @@ export class AddressValidationError extends Error {
   constructor() {
     super("missing required address fields");
     this.name = "AddressValidationError";
+  }
+}
+
+/**
+ * → 400 naming the phone field. Every address needs a phone a driver can call: required on create, and an
+ * update may change it but never empty it. An update that does not mention it keeps what is saved.
+ */
+export class AddressPhoneError extends Error {
+  constructor(readonly problem: PhoneProblem) {
+    super(`address phone ${problem}`);
+    this.name = "AddressPhoneError";
   }
 }
 
@@ -72,6 +83,8 @@ export async function createAddress(sub: string, request: AddressRequestInput): 
   if (!input.recipientName || !input.line1 || !input.city || !input.postalCode) {
     throw new AddressValidationError();
   }
+  const phone = phoneProblem(input.phone);
+  if (phone) throw new AddressPhoneError(phone);
   const customerId = await resolveActiveCustomerId(sub);
   const row = await create(customerId, input);
   return toDTO(row);
@@ -83,6 +96,11 @@ export async function updateAddress(
   request: AddressRequestInput,
 ): Promise<AddressDTO> {
   const input = withValidInstructions(request);
+  // Absent (null) keeps the saved phone; anything sent must be callable.
+  if (input.phone !== null) {
+    const phone = phoneProblem(input.phone);
+    if (phone) throw new AddressPhoneError(phone);
+  }
   const customerId = await resolveActiveCustomerId(sub);
   const row = await update(customerId, id, input);
   if (!row) throw new AddressNotFoundError();

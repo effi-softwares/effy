@@ -2,6 +2,7 @@ package com.effyshopping.customer.mobile.features.addresses.presentation
 
 import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.InstructionsDraft
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressDraft
+import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
 
 /**
@@ -10,9 +11,11 @@ import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
  * functions over [AddressForm]; no coroutines, no state - the ViewModels own the state.
  */
 
-/** Field-level validation. The four required fields; optional fields never block. */
+/** Field-level validation. The five required fields; optional fields never block. */
 fun AddressForm.validate(): Map<String, String> = buildMap {
     if (recipientName.isBlank()) put("recipientName", "Enter a recipient name.")
+    // The driver calls it when they can't find the door; the shared rule, so the server agrees.
+    AddressPhone.problem(phone)?.let { put("phone", AddressPhone.words(it)) }
     if (line1.isBlank()) put("line1", "Enter the street address.")
     if (city.isBlank()) put("city", "Enter a suburb or city.")
     if (postalCode.isBlank()) put("postalCode", "Enter a postcode.")
@@ -25,7 +28,7 @@ fun AddressForm.toDraft(): AddressDraft = AddressDraft(
     city = city.trim(),
     postalCode = postalCode.trim(),
     label = resolveLabel(),
-    phone = phone.trim().ifBlank { null },
+    phone = phone.trim(),
     line2 = line2.trim().ifBlank { null },
     region = region.trim().ifBlank { null },
     // Always carried from the form: an emptied control clears what the address had saved.

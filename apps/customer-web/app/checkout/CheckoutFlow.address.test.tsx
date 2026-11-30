@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { AddressDTO } from "@effy/shared-types"
+import { ADDRESS_PHONE_WORDS, type AddressDTO } from "@effy/shared-types"
 
 import { addToCart, resetCart } from "@/lib/cart-store"
 import { CheckoutFlow } from "./CheckoutFlow"
@@ -29,7 +29,7 @@ function addr(over: Partial<AddressDTO> = {}): AddressDTO {
     id: "a1",
     label: null,
     recipientName: "Pat",
-    phone: null,
+    phone: "0412 345 678",
     line1: "1 Test St",
     line2: null,
     city: "Melbourne",
@@ -115,6 +115,29 @@ describe("CheckoutFlow shipping (US1/US2)", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /continue to payment/i })).toBeEnabled(),
     )
+  })
+
+  it("an address with no phone blocks pay until the phone is added, then pays to that address", async () => {
+    const user = userEvent.setup()
+    // The address book's PATCH answers with the phone added; everything else is the suite's mock.
+    const base = globalThis.fetch as unknown as (url: string | URL, init?: RequestInit) => Promise<Response>
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) =>
+      String(url).endsWith("/api/addresses/a1") && init?.method === "PATCH" ? jsonRes(addr({ phone: "0412 345 678" })) : base(url, init),
+    ))
+    render(<CheckoutFlow initialAddresses={[addr({ phone: null })]} />)
+
+    expect(screen.getByText(ADDRESS_PHONE_WORDS.needed)).toBeInTheDocument()
+    // The quote comes back serviced, and pay still waits for the phone.
+    await waitFor(() => expect(screen.getByText(/2–4 business days/)).toBeInTheDocument())
+    expect(screen.getByRole("button", { name: /continue to payment/i })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: ADDRESS_PHONE_WORDS.add }))
+    await user.type(screen.getByLabelText("Phone"), "0412 345 678")
+    await user.click(screen.getByRole("button", { name: /save address/i }))
+
+    await waitFor(() => expect(screen.queryByText(ADDRESS_PHONE_WORDS.needed)).not.toBeInTheDocument())
+    await placeOrder(user)
+    expect(intentBodies.at(-1)).toMatchObject({ addressId: "a1" })
   })
 
   it("switching the shipping address never changes the saved default (FR-006)", async () => {

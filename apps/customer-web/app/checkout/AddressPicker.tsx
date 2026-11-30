@@ -1,9 +1,9 @@
 "use client"
 
-import { Plus } from "lucide-react"
+import { Phone, Plus } from "lucide-react"
 import { useState } from "react"
 
-import type { AddressDTO } from "@effy/shared-types"
+import { ADDRESS_PHONE_WORDS, hasDeliveryPhone, type AddressDTO } from "@effy/shared-types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
@@ -24,6 +24,8 @@ export function AddressPicker({
   idPrefix,
   busy = false,
   showCoverage = false,
+  requirePhone = false,
+  onAddressUpdated,
 }: {
   addresses: AddressDTO[]
   selectedId: string | null
@@ -39,13 +41,37 @@ export function AddressPicker({
    * where the card statement goes, and "we can't deliver there" would be a wrong thing to say of it.
    */
   showCoverage?: boolean
+  /**
+   * The delivery picker only: the driver calls this address's phone, so an address without one says so
+   * and offers to add it (a billing address needs none).
+   */
+  requirePhone?: boolean
+  /** An existing address edited here (its phone added) - the parent replaces it in its list. */
+  onAddressUpdated?: (address: AddressDTO) => void
 }) {
   // Start expanded when there is nothing selected yet (e.g. a just-revealed billing picker) so the
   // list is immediately visible; start collapsed on a pre-selected address (the everyday summary).
   const [expanded, setExpanded] = useState(selectedId == null)
   const [formOpen, setFormOpen] = useState(false)
+  // The address whose phone is being added, edited in place.
+  const [editing, setEditing] = useState<AddressDTO | null>(null)
 
   const selected = addresses.find((a) => a.id === selectedId) ?? null
+  const needsPhone = (a: AddressDTO | null) => requirePhone && a !== null && !hasDeliveryPhone(a.phone)
+
+  function handleEdited(updated: Address) {
+    onAddressUpdated?.(updated)
+    setEditing(null)
+  }
+
+  if (editing) {
+    return (
+      <div className="rounded-md border p-4">
+        <h3 className="mb-3 text-sm font-medium">{ADDRESS_PHONE_WORDS.add}</h3>
+        <AddressForm address={editing} onSaved={handleEdited} onCancel={() => setEditing(null)} />
+      </div>
+    )
+  }
 
   function handleSaved(created: Address) {
     onAddressAdded(created)
@@ -76,15 +102,20 @@ export function AddressPicker({
   return (
     <div>
       {!expanded ? (
-        <div className="flex items-start justify-between gap-4 rounded-md border border-primary bg-primary-muted/40 p-4">
-          <AddressSummary address={selected} showCoverage={showCoverage} />
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="shrink-0 text-sm font-medium text-primary underline underline-offset-4"
-          >
-            Change
-          </button>
+        <div className="rounded-md border border-primary bg-primary-muted/40 p-4">
+          <div className="flex items-start justify-between gap-4">
+            <AddressSummary address={selected} showCoverage={showCoverage} />
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="shrink-0 text-sm font-medium text-primary underline underline-offset-4"
+            >
+              Change
+            </button>
+          </div>
+          {selected && needsPhone(selected) ? (
+            <PhoneNeeded onAdd={() => setEditing(selected)} disabled={busy} />
+          ) : null}
         </div>
       ) : (
         <div className="space-y-3">
@@ -110,6 +141,12 @@ export function AddressPicker({
                     </span>
                     <span className="block text-muted-foreground">{addressLines(a)}</span>
                     {showCoverage ? <CoverageNote coverage={a.coverage} /> : null}
+                    {needsPhone(a) ? (
+                      <span className="mt-1 flex items-start gap-1.5 text-foreground">
+                        <Phone aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                        {ADDRESS_PHONE_WORDS.short}
+                      </span>
+                    ) : null}
                   </span>
                 </label>
               </li>
@@ -128,6 +165,21 @@ export function AddressPicker({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Under the chosen address when it has no phone: why, and the one action. Pay stays blocked until it is added. */
+function PhoneNeeded({ onAdd, disabled }: { onAdd: () => void; disabled: boolean }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3" data-testid="phone-needed">
+      <p className="flex items-start gap-2 text-sm">
+        <Phone aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        {ADDRESS_PHONE_WORDS.needed}
+      </p>
+      <Button type="button" variant="outline" size="sm" onClick={onAdd} disabled={disabled}>
+        {ADDRESS_PHONE_WORDS.add}
+      </Button>
     </div>
   )
 }

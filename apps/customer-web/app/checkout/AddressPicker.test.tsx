@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { AddressDTO } from "@effy/shared-types"
+import { ADDRESS_PHONE_WORDS, type AddressDTO } from "@effy/shared-types"
 
 import { AddressPicker } from "./AddressPicker"
 
@@ -17,7 +17,7 @@ function addr(over: Partial<AddressDTO> = {}): AddressDTO {
     id: "a1",
     label: null,
     recipientName: "Pat",
-    phone: null,
+    phone: "0412 345 678",
     line1: "1 Test St",
     line2: null,
     city: "Melbourne",
@@ -114,6 +114,7 @@ describe("AddressPicker - add new (T018)", () => {
     await user.click(screen.getByRole("button", { name: /add a new address/i }))
 
     await user.type(screen.getByLabelText("Recipient name"), "New Person")
+    await user.type(screen.getByLabelText("Phone"), "0412 345 678")
     await user.type(screen.getByLabelText("Address line 1"), "9 New Rd")
     await user.type(screen.getByLabelText("City"), "Sydney")
     await user.type(screen.getByLabelText("Postcode"), "2000")
@@ -174,5 +175,73 @@ describe("AddressPicker - add new (T018)", () => {
 
     expect(onAddressAdded).not.toHaveBeenCalled()
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe("the delivery address's phone (requirePhone)", () => {
+  it("a chosen address with no phone says why and offers to add one", () => {
+    render(
+      <AddressPicker
+        addresses={[addr({ phone: null })]}
+        selectedId="a1"
+        onSelect={() => { }}
+        onAddressAdded={() => { }}
+        idPrefix="shipping"
+        requirePhone
+      />,
+    )
+    expect(screen.getByText(ADDRESS_PHONE_WORDS.needed)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: ADDRESS_PHONE_WORDS.add })).toBeInTheDocument()
+  })
+
+  it("says nothing for an address with a phone, or on the billing picker", () => {
+    const { unmount } = render(
+      <AddressPicker addresses={[addr()]} selectedId="a1" onSelect={() => { }} onAddressAdded={() => { }} idPrefix="shipping" requirePhone />,
+    )
+    expect(screen.queryByText(ADDRESS_PHONE_WORDS.needed)).not.toBeInTheDocument()
+    unmount()
+    render(<AddressPicker addresses={[addr({ phone: null })]} selectedId="a1" onSelect={() => { }} onAddressAdded={() => { }} idPrefix="billing" />)
+    expect(screen.queryByText(ADDRESS_PHONE_WORDS.needed)).not.toBeInTheDocument()
+  })
+
+  it("marks the choices that have no phone", async () => {
+    const user = userEvent.setup()
+    render(
+      <AddressPicker
+        addresses={[addr(), addr({ id: "a2", recipientName: "Sam", phone: null, isDefault: false })]}
+        selectedId="a1"
+        onSelect={() => { }}
+        onAddressAdded={() => { }}
+        idPrefix="shipping"
+        requirePhone
+      />,
+    )
+    await user.click(screen.getByRole("button", { name: /change/i }))
+    expect(screen.getAllByText(ADDRESS_PHONE_WORDS.short)).toHaveLength(1)
+  })
+
+  it("adding the phone edits that address (PATCH) and hands it back to replace the old one", async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi.fn(async (..._args: unknown[]) => jsonRes(addr({ phone: "0412 345 678" })))
+    vi.stubGlobal("fetch", fetchSpy)
+    const onAddressUpdated = vi.fn()
+    render(
+      <AddressPicker
+        addresses={[addr({ phone: null })]}
+        selectedId="a1"
+        onSelect={() => { }}
+        onAddressAdded={() => { }}
+        onAddressUpdated={onAddressUpdated}
+        idPrefix="shipping"
+        requirePhone
+      />,
+    )
+    await user.click(screen.getByRole("button", { name: ADDRESS_PHONE_WORDS.add }))
+    await user.type(screen.getByLabelText("Phone"), "0412 345 678")
+    await user.click(screen.getByRole("button", { name: /save address/i }))
+
+    await waitFor(() => expect(onAddressUpdated).toHaveBeenCalledTimes(1))
+    expect(fetchSpy).toHaveBeenCalledWith("/api/addresses/a1", expect.objectContaining({ method: "PATCH" }))
+    expect(onAddressUpdated.mock.calls[0]![0]).toMatchObject({ id: "a1", phone: "0412 345 678" })
   })
 })

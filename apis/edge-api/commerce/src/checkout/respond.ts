@@ -3,13 +3,13 @@ import {
 } from "@effy/edge-shared";
 import { CourierNotPurchasableError } from "@effy/edge-shared/delivery";
 import { InsufficientPointsError } from "@effy/edge-shared/points";
-import { COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE, DELIVERY_FEE_CHANGED_CODE, PROMOTIONS_CHANGED_CODE, DELIVERY_FEE_WORDS, DELIVERY_WINDOW_WORDS, STOCK_CHANGED_CODE, STOCK_CHANGED_MESSAGE } from "@effy/shared-types";
+import { COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE, DELIVERY_FEE_CHANGED_CODE, PROMOTIONS_CHANGED_CODE, DELIVERY_FEE_WORDS, DELIVERY_WINDOW_WORDS, ADDRESS_PHONE_WORDS, PHONE_REQUIRED_CODE, STOCK_CHANGED_CODE, STOCK_CHANGED_MESSAGE } from "@effy/shared-types";
 import type { APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 
 import { DeliveryChoiceError } from "./delivery-choice";
 import {
   AddressNotFoundError, BelowMinimumError, EmptyCartError, NotServiceableError, OrderNotFoundError, PaymentInProgressError,
-  PaymentMethodNotFoundError, PointsCardRemainderTooSmallError, PointsExceedTotalError,
+  PaymentMethodNotFoundError, PhoneRequiredError, PointsCardRemainderTooSmallError, PointsExceedTotalError,
 } from "./service";
 
 const CHOICE_DETAIL = {
@@ -79,6 +79,8 @@ export function checkoutError(scope: RequestScope, err: unknown, what: string): 
 
   if (err instanceof EmptyCartError) return validationFailed(scope, "your cart has no items available to purchase");
   if (err instanceof AddressNotFoundError) return validationFailed(scope, "choose a valid delivery address");
+  // Well formed, but the address lacks what delivery needs: the client offers "Add phone number".
+  if (err instanceof PhoneRequiredError) return refused(scope, 422, PHONE_REQUIRED_CODE, ADDRESS_PHONE_WORDS.needed, { code: PHONE_REQUIRED_CODE });
   // The request is well formed, nobody delivers to the address.
   if (err instanceof NotServiceableError || err instanceof CourierNotPurchasableError) {
     // A courier-only address reaching here is an invariant breach; the log says so.

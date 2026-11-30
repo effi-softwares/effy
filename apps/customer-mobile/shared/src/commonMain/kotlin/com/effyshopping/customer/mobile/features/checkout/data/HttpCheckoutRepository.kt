@@ -6,6 +6,8 @@ import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoiceR
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeChanged
 import com.effyshopping.customer.mobile.features.checkout.domain.PromotionsChanged
 import com.effyshopping.customer.mobile.features.checkout.domain.StockChanged
+import com.effyshopping.customer.mobile.features.checkout.domain.PhoneRequired
+import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.checkout.domain.PointsRefusal
 import com.effyshopping.customer.mobile.features.checkout.domain.PointsRefused
 import io.ktor.client.statement.bodyAsText
@@ -53,6 +55,8 @@ class HttpCheckoutRepository(private val edge: HttpClient) : CheckoutRepository,
             if (response.status == HttpStatusCode.Conflict) stockChangedOrNull(body)?.let { throw it }
             // A points refusal, with the most the server would take when it said.
             pointsRefusalOrNull(body)?.let { throw it }
+            // The delivery address has no phone a driver can call.
+            if (response.status == HttpStatusCode.UnprocessableEntity) phoneRequiredOrNull(body)?.let { throw it }
         }
         response.ensureSuccess().body<CreateCheckoutIntentResponse>().toDomain()
     }
@@ -92,6 +96,8 @@ class HttpCheckoutRepository(private val edge: HttpClient) : CheckoutRepository,
         } catch (e: PromotionsChanged) {
             throw e
         } catch (e: StockChanged) {
+            throw e
+        } catch (e: PhoneRequired) {
             throw e
         } catch (e: IOException) {
             throw AppException(AppError.Network)
@@ -146,6 +152,13 @@ internal fun stockChangedOrNull(body: String): StockChanged? = runCatching {
     val dto = refusalJson.decodeFromString(FeeChangedBody.serializer(), body)
     if (dto.code != "stock_changed") return@runCatching null
     StockChanged()
+}.getOrNull()
+
+/** Decode a "phone required" refusal, or null when the body is some other refusal. */
+internal fun phoneRequiredOrNull(body: String): PhoneRequired? = runCatching {
+    val dto = refusalJson.decodeFromString(FeeChangedBody.serializer(), body)
+    if (dto.code != AddressPhone.CODE) return@runCatching null
+    PhoneRequired()
 }.getOrNull()
 
 @kotlinx.serialization.Serializable

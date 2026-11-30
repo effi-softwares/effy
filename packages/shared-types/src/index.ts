@@ -22,6 +22,7 @@ export * from "./backoffice-products";
 export * from "./storefront";
 export * from "./cart";
 export * from "./address";
+export * from "./address-phone";
 export * from "./delivery-instructions";
 export * from "./checkout";
 export * from "./order";

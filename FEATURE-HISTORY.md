@@ -4,6 +4,29 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Pilot fix 1 - A phone on every delivery address** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 1). ✅ **BUILT
+2026-11-29; NOT DEPLOYED.** The driver calls the address's phone, so it is no longer optional.
+- **One rule**: `phoneProblem` / `hasDeliveryPhone` / `ADDRESS_PHONE_WORDS` / `PHONE_REQUIRED_CODE` in
+  `@effy/shared-types` `address-phone.ts`. It accepts Australian 02/03/04/07/08 numbers (ten digits, or +61 and nine) and
+  any other country's number written with "+". Spaces, dashes, dots and brackets are ignored. The number is stored as
+  typed, trimmed. Kotlin twin `features/addresses/domain/AddressPhone.kt`; both are pinned to `address-phone.fixtures.json`
+  (29 cases and the words).
+- **customer**: create refuses a missing or invalid phone (400, `errors: [{field: "phone"}]`, the shared sentence). An
+  update may change the phone but never empty it, and an update that leaves it out keeps the saved one. No migration:
+  `customer_address.phone` stays nullable, because addresses saved before this have none.
+- **commerce**: the intent refuses a delivery address with no callable phone before anything is written, held or charged
+  (422 `phone_required`, `ADDRESS_PHONE_WORDS.needed`). A billing address needs none.
+- **customer-web / customer app**: the phone field is required, with a hint. A saved address with no phone says so. At
+  checkout the chosen address shows "Add phone number", which edits that address in place, and Pay stays disabled until
+  it is done. The app maps `phone_required` to `PhoneRequired`.
+- **Verified**: shared-types 34 phone cases; customer address service 22; commerce unit tests 251 and checkout against
+  real PostgreSQL 75/75 (one new); customer-web 776/776 plus typecheck; app host tests for addresses, checkout, delivery
+  choice and points; `mobile-guard.sh`. ⚠ Two failures that were already there and are not this change: shared-types
+  `package-status.guard` (099), and the app's `UnitPriceWordsTest` (expects 17 fixture cases, the fixture now has 22).
+- **Operator steps**: deploy customer-web and build the customer app, then `make edge-deploy ENV=dev SERVICE=customer` and
+  `SERVICE=commerce`. Walk: add an address without a phone (refused), pay with an old phone-less address (Pay disabled,
+  "Add phone number" → pays), and check the driver's Call button on the drop.
+
 **123-notifications-redesign** - Notifications Redesign and Complete Driver Notifications ([spec](specs/123-notifications-redesign/spec.md),
 [design](docs/reference-screens/Effy%20Notifications%20Redesign/Notifications.html)). ✅ **BUILT 2026-11-29; NOT MIGRATED, DEPLOYED OR
 WALKED.** Design chosen by the operator: settings behind a header icon, no boxed row; settings as ONE ANSWER PER KIND (two switches per

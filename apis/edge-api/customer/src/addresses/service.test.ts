@@ -10,6 +10,7 @@ import { create, listByCustomer, remove, update } from "./repo";
 import {
   AddressInstructionsError,
   AddressNotFoundError,
+  AddressPhoneError,
   AddressValidationError,
   createAddress,
   deleteAddress,
@@ -60,7 +61,7 @@ function addressRow(over: Partial<AddressRow> = {}): AddressRow {
 const validInput = {
   label: "Home",
   recipientName: "Janith",
-  phone: null,
+  phone: "0412 345 678",
   line1: "1 Test St",
   line2: null,
   city: "Melbourne",
@@ -109,6 +110,31 @@ describe("createAddress", () => {
     const out = await createAddress(SUB, validInput);
     expect(create).toHaveBeenCalledWith(CID, validInput);
     expect(out.id).toBe("addr-new");
+  });
+});
+
+describe("a delivery address's phone - the driver calls it", () => {
+  it("create refuses an address with no phone, before touching the DB", async () => {
+    await expect(createAddress(SUB, { ...validInput, phone: null })).rejects.toMatchObject({ name: "AddressPhoneError", problem: "missing" });
+    await expect(createAddress(SUB, { ...validInput, phone: "" })).rejects.toMatchObject({ problem: "missing" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("create refuses something that is not a phone number", async () => {
+    await expect(createAddress(SUB, { ...validInput, phone: "call me" })).rejects.toBeInstanceOf(AddressPhoneError);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("update may change the phone, but never empty it", async () => {
+    await expect(updateAddress(SUB, "addr-1", { ...validInput, phone: "" })).rejects.toMatchObject({ problem: "missing" });
+    await expect(updateAddress(SUB, "addr-1", { ...validInput, phone: "12" })).rejects.toMatchObject({ problem: "invalid" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("update leaves the phone out → keeps what is saved (set-default, older clients)", async () => {
+    vi.mocked(update).mockResolvedValue(addressRow());
+    await updateAddress(SUB, "addr-1", { ...validInput, phone: null });
+    expect(vi.mocked(update).mock.calls[0]![2].phone).toBeNull();
   });
 });
 

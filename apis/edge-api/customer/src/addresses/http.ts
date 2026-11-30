@@ -1,11 +1,13 @@
 import type { APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 
 import { type RequestScope, problem, ProblemType, unavailable } from "@effy/edge-shared";
+import { phoneProblemWords } from "@effy/shared-types";
 
 import { CustomerBarredError, CustomerNotFoundError } from "../customer/service";
 import {
   AddressInstructionsError,
   AddressNotFoundError,
+  AddressPhoneError,
   AddressValidationError,
   DefaultDeleteBlockedError,
   type AddressRequestInput,
@@ -21,7 +23,8 @@ export function toAddressInput(body: Record<string, unknown>): AddressRequestInp
       : {}),
     label: str(body.label),
     recipientName: str(body.recipientName),
-    phone: str(body.phone),
+    // Stored as typed, trimmed. An empty string is a phone sent empty (refused), not an absent one.
+    phone: str(body.phone)?.trim() ?? null,
     line1: str(body.line1),
     line2: str(body.line2),
     city: str(body.city),
@@ -45,9 +48,14 @@ export function addressErrorResponse(
       400,
       ProblemType.ValidationFailed,
       "Request validation failed",
-      "recipient name, line 1, city and postal code are required",
+      "recipient name, phone, line 1, city and postal code are required",
       scope,
     );
+  }
+  if (err instanceof AddressPhoneError) {
+    const words = phoneProblemWords(err.problem);
+    // The detail is the sentence the form shows; the field error names the field.
+    return problem(400, ProblemType.ValidationFailed, "Request validation failed", words, scope, [{ field: "phone", message: words }]);
   }
   if (err instanceof AddressInstructionsError) {
     return problem(

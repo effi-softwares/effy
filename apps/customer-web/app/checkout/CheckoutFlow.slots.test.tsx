@@ -33,7 +33,7 @@ vi.mock("@effy/design-system/hooks/use-mobile", () => ({ useIsMobile: () => fals
 vi.mock("@/lib/telemetry", () => ({ capture: vi.fn() }))
 
 const ADDRESS: AddressDTO = {
-  id: "a1", label: null, recipientName: "Pat", phone: null, line1: "1 Test St", line2: null,
+  id: "a1", label: null, recipientName: "Pat", phone: "0412 345 678", line1: "1 Test St", line2: null,
   city: "Melbourne", region: "VIC", postalCode: "3000", country: "AU", isDefault: true,
 }
 

@@ -3,13 +3,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CourierNotPurchasableError, type QuoteResult } from "@effy/edge-shared/delivery";
-import { COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE } from "@effy/shared-types";
+import { ADDRESS_PHONE_WORDS, COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE, PHONE_REQUIRED_CODE } from "@effy/shared-types";
 import { describe, expect, it } from "vitest";
 
 import { DeliveryChoiceError } from "./delivery-choice";
 import { toQuoteDTO } from "./quote";
 import { checkoutError, deliveryChoiceRefused } from "./respond";
-import { NotServiceableError } from "./service";
+import { NotServiceableError, PhoneRequiredError } from "./service";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = resolve(here, "..");
@@ -194,5 +194,18 @@ describe("076 - an address nobody delivers to", () => {
     expect(body.detail).toBe(COVERAGE_REFUSAL_SENTENCE);
     expect(body.type).toBe("https://effyshopping.com/problems/address-not-covered");
     expect(JSON.stringify(body)).not.toMatch(/group|distance|hub|courier|reason|zone/i);
+  });
+});
+
+/** The driver calls the address's phone: checkout says the one sentence and names the code the clients act on. */
+describe("a delivery address with no phone", () => {
+  const scope = { instance: "/commerce/v1/checkout/intent", requestId: "req-1", log: { error: () => undefined } } as never;
+
+  it("→ 422 phone_required with the shared sentence", () => {
+    const res = checkoutError(scope, new PhoneRequiredError(), "intent");
+    expect(res.statusCode).toBe(422);
+    const body = JSON.parse(res.body ?? "{}");
+    expect(body.code).toBe(PHONE_REQUIRED_CODE);
+    expect(body.detail).toBe(ADDRESS_PHONE_WORDS.needed);
   });
 });

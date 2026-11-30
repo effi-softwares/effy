@@ -2,7 +2,13 @@
 
 import { useState } from "react"
 
-import type { CreateAddressRequest, UpdateAddressRequest } from "@effy/shared-types"
+import {
+  ADDRESS_PHONE_WORDS,
+  phoneProblem,
+  phoneProblemWords,
+  type CreateAddressRequest,
+  type UpdateAddressRequest,
+} from "@effy/shared-types"
 import { Button } from "@/components/ui/button"
 import { Input, Label } from "@/components/ui/form"
 
@@ -94,6 +100,9 @@ export function AddressForm({
     if (!form.line1.trim()) next.line1 = "Address line 1 is required."
     if (!form.city.trim()) next.city = "City is required."
     if (!form.postalCode.trim()) next.postalCode = "Postcode is required."
+    // The driver calls it when they can't find the door; the shared rule, so the server agrees.
+    const phone = phoneProblem(form.phone)
+    if (phone) next.phone = phoneProblemWords(phone)
     return next
   }
 
@@ -114,7 +123,7 @@ export function AddressForm({
       const body: UpdateAddressRequest = {
         label,
         recipientName: form.recipientName.trim(),
-        phone: form.phone.trim() || null,
+        phone: form.phone.trim(),
         line1: form.line1.trim(),
         line2: form.line2.trim() || null,
         city: form.city.trim(),
@@ -128,7 +137,7 @@ export function AddressForm({
       const body: CreateAddressRequest = {
         label,
         recipientName: form.recipientName.trim(),
-        phone: form.phone.trim() || null,
+        phone: form.phone.trim(),
         line1: form.line1.trim(),
         line2: form.line2.trim() || null,
         city: form.city.trim(),
@@ -193,6 +202,17 @@ export function AddressForm({
         required
       />
       <Field
+        id="phone"
+        label={ADDRESS_PHONE_WORDS.label}
+        hint={ADDRESS_PHONE_WORDS.hint}
+        value={form.phone}
+        onChange={set("phone")}
+        error={errors.phone}
+        type="tel"
+        autoComplete="tel"
+        required
+      />
+      <Field
         id="line1"
         label="Address line 1"
         value={form.line1}
@@ -205,17 +225,14 @@ export function AddressForm({
         <Field id="city" label="City" value={form.city} onChange={set("city")} error={errors.city} required />
         <Field id="region" label="State / region" value={form.region} onChange={set("region")} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field
-          id="postalCode"
-          label="Postcode"
-          value={form.postalCode}
-          onChange={set("postalCode")}
-          error={errors.postalCode}
-          required
-        />
-        <Field id="phone" label="Phone (optional)" value={form.phone} onChange={set("phone")} />
-      </div>
+      <Field
+        id="postalCode"
+        label="Postcode"
+        value={form.postalCode}
+        onChange={set("postalCode")}
+        error={errors.postalCode}
+        required
+      />
 
       <DeliveryInstructions
         value={instructions}
@@ -249,26 +266,41 @@ function Field({
   value,
   onChange,
   error,
+  hint,
   required,
+  type = "text",
+  autoComplete,
 }: {
   id: string
   label: string
   value: string
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   error?: string
+  /** Shown under the field until there is an error to show instead. */
+  hint?: string
   required?: boolean
+  type?: "text" | "tel"
+  autoComplete?: string
 }) {
+  const described = error ? `${id}-error` : hint ? `${id}-hint` : undefined
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
+        type={type}
         value={value}
         onChange={onChange}
+        autoComplete={autoComplete}
         aria-invalid={!!error}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={described}
         required={required}
       />
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="text-sm text-destructive">
           {error}

@@ -24,7 +24,7 @@ import { abandonOrder } from "@effy/edge-shared/payments";
 import { DeliveryChoiceError } from "./delivery-choice";
 import { defaultQuoter, quoteForCheckout, type PromoSource } from "./quote";
 import {
-  createCheckoutService, DeliveryFeeChangedError, EmptyCartError, NotServiceableError, OrderNotFoundError, PointsExceedTotalError, PromotionsChangedRefusal,
+  createCheckoutService, DeliveryFeeChangedError, EmptyCartError, NotServiceableError, OrderNotFoundError, PhoneRequiredError, PointsExceedTotalError, PromotionsChangedRefusal,
   StockChangedError, type CheckoutService, type IntentInput,
 } from "./service";
 import { createCheckoutStore, SlotUnavailableError, type CheckoutStore } from "./store";
@@ -129,8 +129,8 @@ async function shopper(cart: Record<string, number>) {
     [tag, `${tag}@example.test`],
   );
   const { id: addressId } = await one<{ id: string }>(
-    `INSERT INTO public.customer_address (customer_id, recipient_name, line1, city, region, postal_code)
-     VALUES ($1, 'Recipient Name', '1 Test St', 'Richmond', 'VIC', '3121') RETURNING id::text AS id`,
+    `INSERT INTO public.customer_address (customer_id, recipient_name, phone, line1, city, region, postal_code)
+     VALUES ($1, 'Recipient Name', '0412 345 678', '1 Test St', 'Richmond', 'VIC', '3121') RETURNING id::text AS id`,
     [customerId],
   );
   const { id: cartId } = await one<{ id: string }>(`INSERT INTO public.cart (customer_id) VALUES ($1) RETURNING id::text AS id`, [customerId]);
@@ -300,6 +300,16 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     await expect(svc.createIntent(s.customerId, input(s.addressId), new Date())).rejects.toBeInstanceOf(EmptyCartError);
     expect(gateway.created()).toBe(0);
     expect(await count(`SELECT 1 FROM public."order" WHERE customer_id = $1`, [s.customerId])).toBe(0);
+  });
+
+  it("a delivery address with no phone a driver can call is refused before anything is written or the provider is called", async () => {
+    for (const phone of [null, "", "not a number"]) {
+      const s = await shopper({ Milk: 1 });
+      await pool.query(`UPDATE public.customer_address SET phone = $2 WHERE id = $1`, [s.addressId, phone]);
+      await expect(svc.createIntent(s.customerId, input(s.addressId), new Date())).rejects.toBeInstanceOf(PhoneRequiredError);
+      expect(await count(`SELECT 1 FROM public."order" WHERE customer_id = $1`, [s.customerId])).toBe(0);
+    }
+    expect(gateway.created()).toBe(0);
   });
 
   it("charges only what the shop can supply, and keeps both the customer's price and the shop's", async () => {
@@ -1468,8 +1478,8 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
   const addressAt = async (customerId: string, postcode = "7000") =>
     (
       await one<{ id: string }>(
-        `INSERT INTO public.customer_address (customer_id, recipient_name, line1, city, region, postal_code)
-         VALUES ($1, 'Recipient Name', '9 Far St', 'Hobart', 'TAS', $2) RETURNING id::text AS id`,
+        `INSERT INTO public.customer_address (customer_id, recipient_name, phone, line1, city, region, postal_code)
+         VALUES ($1, 'Recipient Name', '0412 345 678', '9 Far St', 'Hobart', 'TAS', $2) RETURNING id::text AS id`,
         [customerId, postcode],
       )
     ).id;

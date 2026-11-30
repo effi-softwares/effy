@@ -1,0 +1,358 @@
+# Pilot readiness: what we need before the trial
+
+Reviewed 2026-11-29 against the code, specs, gap registers and backlogs. Store publishing and the production
+environment are out of scope. Items are in order, simplest first.
+
+**Type**
+- **Back-office setting**: changed by staff in back-office. No code, no deploy.
+- **Config change**: a value in a file or build setting, set by the operator. No new code.
+- **Development**: code to write, then migrate, deploy and walk.
+- **Operator step**: deploy and verification work done by the operator.
+
+| # | Item | Type |
+|---|---|---|
+| 1 | Phone number required for delivery | Development ✅ built 2026-11-29 |
+| 2 | Driver app help contacts | Config change |
+| 3 | Refrigerated vans marked | Back-office setting |
+| 4 | Collection run capacity | Back-office setting |
+| 5 | Window limits match the drivers | Back-office setting |
+| 6 | Daily vehicle check on or off | Back-office setting |
+| 7 | Postcode distances and postcode data | Back-office setting + Config change |
+| 8 | Heaviest weight band and courier delivery | Back-office setting |
+| 9 | Legal identifiers and consent wording | Config change |
+| 10 | Licence expiry on Effy's clock | Development |
+| 11 | Delivery photo actually uploaded | Development |
+| 12 | Hub address for drivers | Development |
+| 13 | One "packed" message per order | Development |
+| 14 | "Out for delivery" by email | Development |
+| 15 | Unfulfilled shop part no longer freezes the order | Development |
+| 16 | "Delivery attempt failed" status | Development |
+| 17 | Real product weights | Development |
+| 18 | Vehicle paperwork checked before work | Development |
+| 19 | Customer told about refunds | Development |
+| 20 | Customer told about cancellations and unavailable items | Development |
+| 21 | Customer told about a failed delivery | Development |
+| 22 | Customer told about a late delivery | Development |
+| 23 | Delivery proof in back-office | Development |
+| 24 | Delivery photo for the customer | Development |
+| 25 | Staff can correct a paid order's address | Development |
+| 26 | Evidence on a failed drop | Development |
+| 27 | Driver hours report | Development |
+| 28 | Money exports | Development |
+| 29 | A shop can pause or close for a day | Development |
+| 30 | Drops ordered by location | Development |
+| 31 | Orders shared between drivers by area | Development |
+| 32 | A real decision for failed deliveries | Development |
+| 33 | Everything built is deployed to dev | Operator step |
+| 34 | Full end-to-end walk | Operator step |
+
+---
+
+## 1. Phone number required for delivery: Development
+
+**What we need:** A phone number is required on every delivery address, and checkout refuses an address without one.
+
+**Why:** The phone is optional today (`apis/edge-api/customer/src/addresses/service.ts:72`). The driver's Call button only
+appears when there is a number, so a driver at a locked gate has no way to reach the customer.
+
+**Where:** customer address service, checkout, and the address forms on customer-web and the customer app.
+
+**Status: ✅ built 2026-11-29, not deployed.** One rule, `packages/shared-types/src/address-phone.ts` (Kotlin twin
+`AddressPhone.kt`, both pinned to `address-phone.fixtures.json`). The address service refuses a missing or invalid
+phone on create, and refuses emptying it on update. Checkout's intent refuses a delivery address without one (422
+`phone_required`); a billing address needs none. On the website and in the app the phone field is required. A saved
+address without a phone says so, and checkout shows "Add phone number" and keeps Pay disabled until it is added. Deploy
+customer-web and the customer app first, then `SERVICE=customer` and `SERVICE=commerce`: the new clients work against
+the old services, but not the other way round.
+
+## 2. Driver app help contacts: Config change
+
+**What we need:** `DISPATCH_PHONE`, `HUB_DESK_PHONE` and `HANDBOOK_URL` filled in, in
+`apps/driver-mobile/secrets.properties`, before building the pilot driver app.
+
+**Why:** They are fixed into the app at build time. If they are empty, the "Call dispatch" button and the Help screen
+contacts don't appear.
+
+## 3. Refrigerated vans marked: Back-office setting
+
+**What we need:** Every pilot vehicle that can carry chilled or frozen goods marked as such (Vehicles › vehicle ›
+"Can carry chilled" / "Can carry frozen").
+
+**Why:** The planner gives chilled or frozen parcels only to vehicles marked this way. If no van is marked, almost every
+grocery order is left unassigned, with "no refrigeration" as the reason.
+
+## 4. Collection run capacity: Back-office setting
+
+**What we need:** "Planning lead" and "Per-stop allowance" (Delivery › Driver work) set so one driver can collect from as
+many shops as a run needs.
+
+**Why:** A collection round opens `planning lead` minutes before its run, and each shop costs `per-stop allowance`
+minutes. With the defaults (45 and 12), a driver can take only 3 shops per run. A 4th shop gets "cannot meet deadline",
+slips to the next run, and may miss its window. The lasting fix is a separate allowance for collection (development).
+For the pilot, tune these two values.
+
+## 5. Window limits match the drivers: Back-office setting
+
+**What we need:** Each delivery window's limit (Delivery › Delivery days › windows) set to what the drivers on duty can
+really deliver.
+
+**Why:** Checkout keeps selling a window up to its limit whether or not any driver is rostered. Nothing links the
+limit to driver numbers.
+
+## 6. Daily vehicle check on or off: Back-office setting
+
+**What we need:** A decision on whether drivers must do the daily vehicle check, then the switch set to match
+(Delivery › Driver work › "Vehicle check required").
+
+**Why:** It is off by default. When it is on, a driver who hasn't done today's check gets no work.
+
+## 7. Postcode distances and postcode data: Back-office setting + Config change
+
+**What we need:**
+- Every pilot postcode on the coverage list with a sensible distance (Delivery › Coverage). *(Back-office setting)*
+- The full Australian postcode reference data (`public.locality`) loaded on dev, not the 18-row sample. *(Config change,
+  operator data load)*
+
+**Why:** The fee's distance band comes from the postcode's own distance, so everyone in one postcode pays the same. The
+courier check and the computed distances depend on the reference data. With the sample loaded, answers for most
+postcodes are wrong.
+
+## 8. Heaviest weight band and courier delivery: Back-office setting
+
+**What we need:**
+- The heaviest weight band on the Effy and courier price plans priced to cover a full van (Delivery › Pricing).
+- Courier delivery switched off for the pilot, unless staff will book couriers and enter tracking by hand.
+
+**Why:** A basket heavier than the top band is charged the top band's price, never refused. Courier delivery works but
+is fully manual: no carrier booking and no tracking feed.
+
+## 9. Legal identifiers and consent wording: Config change
+
+**What we need:**
+- The legal entity name, ABN, registered address and governing state filled in
+  `packages/legal-content/src/identifiers.json`. They are placeholders today: `[LEGAL_ENTITY_NAME]`, `[ABN]`, and so on.
+- The legal documents reviewed and taken out of draft.
+- The draft consent wordings approved: 111, 115, and 123's `marketing-2026-12`.
+- The 180-day delivery photo retention approved.
+
+**Why:** The pilot takes real customers' money. The terms, privacy policy and tax invoices must name a real business.
+
+## 10. Licence expiry on Effy's clock: Development
+
+**What we need:** The driver licence expiry check uses the end of the day on Effy's clock (`OPERATING_TZ`), not UTC.
+
+**Why:** `apis/edge-api/shared/src/lib/driver-eligibility.ts` takes the end of the expiry day in UTC. In Melbourne that
+lets an expired licence keep getting work until about 11am the next day.
+
+## 11. Delivery photo actually uploaded: Development
+
+**What we need:** Before a drop is marked delivered, the server checks that the photo reference is under that drop's
+`proof/<dropId>/` prefix and that the file exists.
+
+**Why:** Today any non-empty reference is accepted (`apis/edge-api/driver/src/proof/service.ts:78`). A drop can be
+"delivered with proof" with no photo stored.
+
+## 12. Hub address for drivers: Development
+
+**What we need:** A street address on the hub (back-office › Hub already holds latitude and longitude), sent to the
+driver app, plus a "Navigate to hub" action for return trips and check-in.
+
+**Why:** The driver service sends only the fixed label `"Effy Hub"` (`apis/edge-api/driver/src/driver/service.ts:9`), so
+the app cannot give directions to the hub.
+
+## 13. One "packed" message per order: Development
+
+**What we need:** "Your order is packed" sent once per order, when the last shop's part is packed. Not once per shop.
+
+**Why:** It is sent once per shop part (`apis/edge-api/shop/src/fulfillments/repository.ts:343-358`). A two-shop order
+pushes it twice, which shows the customer that more than one supplier filled the order. That breaks a core product
+rule.
+
+## 14. "Out for delivery" by email: Development
+
+**What we need:** "Out for delivery" sent by email as well as push, with a template in `packages/email-kit`.
+
+**Why:** It is push only (`apis/edge-api/driver/src/work/load.ts:136`). A website-only customer gets the confirmation,
+then nothing until "delivered".
+
+## 15. Unfulfilled shop part no longer freezes the order: Development
+
+**What we need:**
+- The customer's order status treats `unfulfillable` and `withdrawn` shop parts as finished: it ignores them, or shows
+  them as not supplied.
+- The "is this order complete" check skips them, so "delivered" is still sent for the rest.
+
+**Why:** In `apis/edge-api/shared/src/lib/order-completion.ts` those states count as the lowest step. One unfulfillable
+part pins the whole order at "Confirmed" forever. And because completion needs an arrival for every part, the customer
+is never told it was delivered.
+
+## 16. "Delivery attempt failed" status: Development
+
+**What we need:** A customer order status for a failed attempt, plus "scheduled / at the hub" for a parcel waiting at
+the hub. Defined once in shared-types with Kotlin twins, and used by the website, the app and back-office.
+
+**Why:** Today the statuses are Confirmed · Packing · On the way · Delivered. A parcel sitting at the hub, or one whose
+delivery failed, says "On the way".
+
+## 17. Real product weights: Development
+
+**What we need:** A real weight required when a product is approved, or at least a list in back-office and in the shop
+console of products still on the default weight.
+
+**Why:** `product_variant.weight_grams` defaults to 500 g. A shop that never sets weights gets every item counted as
+500 g, which makes both the fee's weight band and the van payload check wrong.
+
+## 18. Vehicle paperwork checked before work: Development
+
+**What we need:** The planner refuses a vehicle whose registration, insurance or roadworthy has expired (dates on Effy's
+clock), with a reason shown to dispatch.
+
+**Why:** The dates are recorded on each vehicle (`apis/edge-api/fleet/src/vehicles`), but `eligibilityReasons` never
+reads them. An unregistered or uninsured van still gets work.
+
+## 19. Customer told about refunds: Development
+
+**What we need:** A push and an email whenever a refund is issued, saying how much, for what, and when it will reach
+their card. Plus a refund email template.
+
+**Why:** Refunds tell the customer nothing. `apis/edge-api/shared/src/payments/refunds/service.ts` never calls `notify`,
+and there is no `order-refunded` template.
+
+## 20. Customer told about cancellations and unavailable items: Development
+
+**What we need:** A push and an email when staff or a shop cancel an order, and when items turn out to be unavailable.
+Each names what was affected and what refund follows.
+
+**Why:** No notification type exists for either (see the list in
+`db/migrations/20261201090000_driver_notifications.sql`). The customer only finds out by opening the order.
+
+## 21. Customer told about a failed delivery: Development
+
+**What we need:** A push and an email when a delivery attempt fails, saying why, and that Effy will be in touch or
+they can choose a new window.
+
+**Why:** The driver records the failure, but nothing reaches the customer. They are left waiting.
+
+## 22. Customer told about a late delivery: Development
+
+**What we need:** A message when an order's parcel will miss its window: for example it missed its collection run, or
+was planned past the window's end.
+
+**Why:** The planner already knows (`collectLate`, late windows planned against the end of the day), but the customer
+isn't told. A courier order has a lateness check (`courier-late-sweep`). Effy windows have none.
+
+## 23. Delivery proof in back-office: Development
+
+**What we need:** The back-office order page shows each package's delivery photo or signature (through a presigned
+link), with the method, time and driver.
+
+**Why:** Nothing reads the photos drivers upload. The order page only says "By an Effy driver, with proof"
+(`apps/back-office/src/features/orders/components/PackageRows.tsx:216`). Support can't answer "I never got it". The
+client asked for this (PRD R6).
+
+## 24. Delivery photo for the customer: Development
+
+**What we need:** The customer's order page, on the website and in the app, shows the delivery photo once delivered.
+The "delivered" email links to it.
+
+**Why:** Standard practice for leave-at-door delivery, and it answers most "where is my order" questions before they
+reach support.
+
+## 25. Staff can correct a paid order's address: Development
+
+**What we need:** A back-office action to change a paid order's address, phone and delivery instructions until it is
+out for delivery. It re-checks coverage, and is audited.
+
+**Why:** Checkout is the only thing that writes `delivery_address`. A typo in the address means a certain failed
+delivery, and nobody can fix it.
+
+## 26. Evidence on a failed drop: Development
+
+**What we need:** An optional photo and an "I called the customer" tick on the driver's Can't-deliver screen, stored
+with the failure and shown on Exceptions.
+
+**Why:** A failure is a reason and a note only (`DropFailRequest`). There's nothing to show when a customer says "I was
+home".
+
+## 27. Driver hours report: Development
+
+**What we need:** A back-office report of duty time per driver per day and per period, from duty sessions, with a CSV
+export.
+
+**Why:** Drivers are employees and must be paid for hours worked. Duty sessions are recorded, but back-office can only
+see who is on duty now.
+
+## 28. Money exports: Development
+
+**What we need:** CSV exports in back-office for:
+- orders and sales by day
+- refunds
+- points used
+- what each shop is owed for a period, at shop prices, less shortfalls
+
+**Why:** Back-office's only report is hand-overs, and console lists have no export. Paying suppliers and reconciling
+Stripe can't be done from the platform today.
+
+## 29. A shop can pause or close for a day: Development
+
+**What we need:**
+- A shop can pause itself, or set closed dates, in shop-web.
+- While it is paused or closed, its products are hidden from the storefront and it is skipped for collection.
+- Back-office can see and override this.
+
+**Why:** A shop is only `active`, `suspended` or `disabled`, and only back-office can change that. A supplier closed
+for the day keeps selling, and those orders then fail.
+
+## 30. Drops ordered by location: Development
+
+**What we need:** A delivery round's drops ordered nearest-first from the hub, using the postcode's centre point (already
+stored in `locality`), then by window.
+
+**Why:** Drops are ordered by id (`apis/edge-api/fleet/src/planner/sql.ts:227`), which is effectively random. Drivers
+and dispatch have to work out the route themselves.
+
+## 31. Orders shared between drivers by area: Development
+
+**What we need:** When more than one driver is on a window, orders are grouped by area or postcode before choosing a
+driver, so each driver gets one part of town.
+
+**Why:** Today each order goes to whichever qualifying driver has the fewest packages today
+(`apis/edge-api/fleet/src/planner/assign.ts`, `pickByLoad`). With two drivers, both cross the whole area. Each stop also
+counts as the same fixed time with no travel, so a far postcode costs the same as one next door.
+
+## 32. A real decision for failed deliveries: Development
+
+**What we need:** On Exceptions, a returned failed parcel gets a decision, and each choice does the work:
+- **Redeliver**: choose a new day and window (`changeEffyWindow`).
+- **Send by courier** (`moveToCourier`).
+- **Refund and return to the shop**: the parcel is never planned again.
+
+It should also count attempts (for example, at most 2), tell the customer (item 21), and show the attempt history on
+the order page.
+
+**Why:** "Resolve" only saves an outcome label and hands the parcel back to the planner
+(`apis/edge-api/fleet/src/exceptions/service.ts`, `planner/sql.ts:118-126`). Its window has passed, so it is planned
+again for today with no window chosen. That happens even when the outcome was "Refunded", unless staff also cancel the
+order. The correct tools already exist in `apis/edge-api/shared/src/delivery/override.ts`. Exceptions doesn't use them.
+
+## 33. Everything built is deployed to dev: Operator step
+
+**What we need:**
+- Check which migrations are applied on dev (`goose status`) and which services are deployed.
+- Migrate and deploy everything built but not yet live, in the order FEATURE-HISTORY gives. According to FEATURE-HISTORY
+  that is 099, 101, 102, the rest of 103, 104–108, 114, 115, the driver half of 116, 122 and 123, plus everything above.
+
+**Why:** These status lines go stale, so confirm them before acting. A pilot on half-deployed code tests the wrong
+thing.
+
+## 34. Full end-to-end walk: Operator step
+
+**What we need:** A written walk script, run on dev with real devices, and recorded in FEATURE-HISTORY. It covers:
+- A two-shop order: labels → collection run → hub check-in → load the van → one drop delivered, one failed → return to
+  hub → decision → redelivery.
+- A shortfall at a shop → refund → the customer is told.
+- A customer cancellation, and a staff cancellation.
+- A website-only customer and an app customer, checking every message each receives.
+
+**Why:** No full delivery run has ever been walked and recorded. Each feature was checked by itself, never the whole
+chain.

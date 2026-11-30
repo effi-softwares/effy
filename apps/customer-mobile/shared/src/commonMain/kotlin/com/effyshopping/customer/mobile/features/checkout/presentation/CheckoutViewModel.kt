@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.effyshopping.customer.mobile.features.addresses.domain.AddAddress
 import com.effyshopping.customer.mobile.features.addresses.domain.ListAddresses
 import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
+import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
+import com.effyshopping.customer.mobile.features.addresses.domain.UpdateAddress
+import com.effyshopping.customer.mobile.features.addresses.presentation.toForm
 import com.effyshopping.customer.mobile.features.addresses.presentation.AddressForm
 import com.effyshopping.customer.mobile.features.addresses.presentation.toDraft
 import com.effyshopping.customer.mobile.features.addresses.presentation.validate
@@ -17,6 +20,7 @@ import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeChan
 import com.effyshopping.customer.mobile.features.checkout.domain.PromotionsChanged
 import com.effyshopping.customer.mobile.features.checkout.domain.ShownLine
 import com.effyshopping.customer.mobile.features.checkout.domain.StockChanged
+import com.effyshopping.customer.mobile.features.checkout.domain.PhoneRequired
 import com.effyshopping.customer.mobile.features.checkout.domain.ChosenWindow
 import com.effyshopping.customer.mobile.features.checkout.domain.EffyWindows
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryQuote
@@ -35,10 +39,14 @@ import kotlinx.coroutines.launch
 /** Which selection an open add-address sheet fills once saved. */
 enum class AddressTarget { SHIPPING, BILLING }
 
-/** The open add-address sheet at checkout - reuses the 022 [AddressForm] + shared validation. */
+/**
+ * The open address sheet at checkout - reuses the 022 [AddressForm] + shared validation. [editingId] null adds an
+ * address; set, it edits that saved address (adding the phone the driver needs).
+ */
 data class CheckoutAddressSheet(
     val target: AddressTarget,
     val form: AddressForm = AddressForm(),
+    val editingId: String? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
     val saving: Boolean = false,
 )
@@ -115,6 +123,10 @@ sealed interface CheckoutUiState {
         val effectiveBillingId: String?
             get() = billingSelectedId?.takeIf { !billingSameAsShipping && it != selectedId }
 
+        /** The chosen delivery address has no phone a driver can call. Pay is blocked until it is added. */
+        val phoneNeeded: Boolean
+            get() = addresses.firstOrNull { it.id == selectedId }?.let { !AddressPhone.callable(it.phone) } == true
+
         /** Serviced ⇔ a quote came back for a served address. Pay is blocked otherwise. */
         val serviced: Boolean get() = quote?.serviced == true
 
@@ -148,6 +160,8 @@ sealed interface CheckoutUiState {
 class CheckoutViewModel(
     private val listAddresses: ListAddresses,
     private val addAddress: AddAddress,
+    /** Adds the phone to a saved address from checkout. */
+    private val updateAddress: UpdateAddress,
     private val createIntent: CreateIntent,
     private val handoff: PaymentHandoff,
     private val quoteDelivery: QuoteDelivery,
@@ -308,6 +322,13 @@ class CheckoutViewModel(
         _state.value = s.copy(sheet = CheckoutAddressSheet(target = target))
     }
 
+    /** The chosen delivery address has no phone: open it to add one. */
+    fun openAddPhone() {
+        val s = ready() ?: return
+        val address = s.addresses.firstOrNull { it.id == s.selectedId } ?: return
+        _state.value = s.copy(sheet = CheckoutAddressSheet(target = AddressTarget.SHIPPING, form = address.toForm(), editingId = address.id), error = null)
+    }
+
     fun onSheetFormChange(form: AddressForm) {
         val s = ready() ?: return
         val sheet = s.sheet ?: return
@@ -332,6 +353,18 @@ class CheckoutViewModel(
         _state.value = s.copy(sheet = sheet.copy(saving = true))
         viewModelScope.launch {
             try {
+                sheet.editingId?.let { id ->
+                    val before = s.addresses.firstOrNull { it.id == id }
+                    val saved = updateAddress(id, sheet.form.toDraft())
+                    val cur = ready() ?: return@launch
+                    _state.value = cur.copy(addresses = cur.addresses.map { if (it.id == saved.id) saved else it }, sheet = null, error = null)
+                    // A different postcode is a different destination: delivery is priced again.
+                    if (before?.postalCode != saved.postalCode && cur.selectedId == saved.id) {
+                        _state.value = (ready() ?: return@launch).copy(quote = null, window = null, asap = false)
+                        refreshQuote(saved.id)
+                    }
+                    return@launch
+                }
                 val created = addAddress(sheet.form.toDraft())
                 val cur = ready() ?: return@launch
                 _state.value = cur.copy(addresses = cur.addresses + created, sheet = null, error = null)
@@ -359,6 +392,10 @@ class CheckoutViewModel(
         // A divergent billing address must be chosen before paying.
         if (!s.billingSameAsShipping && s.billingSelectedId == null) {
             _state.value = s.copy(error = "Choose a billing address."); return
+        }
+        // The driver calls this number. The server refuses without one (`phone_required`).
+        if (s.phoneNeeded) {
+            _state.value = s.copy(error = AddressPhone.NEEDED); return
         }
         // Never let a shopper pay for an address we can't deliver to.
         if (!s.serviced) {
@@ -442,6 +479,10 @@ class CheckoutViewModel(
                 val cur = ready() ?: return@launch
                 _state.value = cur.withQuote(changed.quote ?: cur.quote).copy(paying = false, error = DeliveryFeeWords.FEE_CHANGED)
                 if (changed.quote == null) refreshQuote(addressId)
+                return@launch
+            } catch (_: PhoneRequired) {
+                // The saved address lost its phone since this screen read it. Nothing was charged.
+                _state.value = (ready() ?: return@launch).copy(paying = false, error = AddressPhone.NEEDED)
                 return@launch
             } catch (refused: DeliveryChoiceRefused) {
                 // The window could not be honoured. Nothing has been charged and no payment

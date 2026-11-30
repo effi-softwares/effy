@@ -3,6 +3,7 @@ package com.effyshopping.customer.mobile.features.addresses
 import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.InstructionsDraft
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
+import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.addresses.domain.AddAddress
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressDraft
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressRepository
@@ -78,13 +79,13 @@ private class FakeAddressRepository(seed: List<SavedAddress> = emptyList()) : Ad
 }
 
 private fun addr(id: String, isDefault: Boolean, label: String? = null) = SavedAddress(
-    id = id, label = label, recipientName = "Recipient $id", phone = null,
+    id = id, label = label, recipientName = "Recipient $id", phone = "0412 345 678",
     line1 = "$id Main St", line2 = null, city = "Melbourne", region = "VIC",
     postalCode = "3000", country = "AU", isDefault = isDefault,
 )
 
 private val VALID_FORM = AddressForm(
-    labelChip = LabelChip.HOME, recipientName = "Jo Blogs",
+    labelChip = LabelChip.HOME, recipientName = "Jo Blogs", phone = "0412 345 678",
     line1 = "1 Test St", city = "Melbourne", postalCode = "3000",
 )
 
@@ -168,6 +169,8 @@ class AddressBookViewModelTest {
         val sheet = assertNotNull(vm.state.value.sheet) // still open
         assertTrue(sheet.fieldErrors.containsKey("recipientName"))
         assertTrue(sheet.fieldErrors.containsKey("postalCode"))
+        // The driver calls it: a phone is required, said in the shared words.
+        assertEquals(AddressPhone.MISSING, sheet.fieldErrors["phone"])
         assertEquals("Unit 5", sheet.form.line2) // input preserved
         assertEquals(0, repo.createCalls) // nothing saved
         assertEquals(0, repo.store.size)

@@ -14,6 +14,7 @@ import {
   STOCK_CHANGED_MESSAGE,
   DELIVERY_FEE_WORDS,
   DELIVERY_WINDOW_WORDS,
+  hasDeliveryPhone,
   type AddressDTO,
   type CartDTO,
   type CreateCheckoutIntentResponse,
@@ -229,6 +230,11 @@ export function CheckoutFlow({ initialAddresses }: { initialAddresses: AddressDT
     setAddresses((prev) => (prev.some((a) => a.id === created.id) ? prev : [...prev, created]))
   }
 
+  /** An address edited at checkout (its phone added) replaces the one in the list; the selection stays. */
+  function replaceAddress(updated: AddressDTO) {
+    setAddresses((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
+  }
+
   // Switch the shipping address (a per-order choice - never the saved default, FR-006). Invalidate the
   // captured quote so delivery/amount re-price for the new destination on the next continue.
   function selectShipping(id: string) {
@@ -283,6 +289,8 @@ export function CheckoutFlow({ initialAddresses }: { initialAddresses: AddressDT
   // order with no slot whatever this says (`slot_required`); this only keeps the button honest.
   const canContinue =
     !!selectedId &&
+    // The driver calls the delivery address's phone; the server refuses without one (`phone_required`).
+    hasDeliveryPhone(addresses.find((a) => a.id === selectedId)?.phone) &&
     (billingSameAsShipping || !!billingId) &&
     guestLines.length > 0 &&
     serviced &&
@@ -505,6 +513,8 @@ export function CheckoutFlow({ initialAddresses }: { initialAddresses: AddressDT
             idPrefix="shipping"
             busy={busy}
             showCoverage
+            requirePhone
+            onAddressUpdated={replaceAddress}
           />
         </section>
 

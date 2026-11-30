@@ -1,6 +1,7 @@
 package com.effyshopping.customer.mobile.features.checkout
 
 import com.effyshopping.customer.mobile.features.addresses.domain.AddAddress
+import com.effyshopping.customer.mobile.features.addresses.domain.UpdateAddress
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressDraft
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressRepository
 import com.effyshopping.customer.mobile.features.addresses.domain.ListAddresses
@@ -47,7 +48,7 @@ class PointsCheckoutViewModelTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     private val home = SavedAddress(
-        id = "a", label = null, recipientName = "T", phone = null, line1 = "1 Test St", line2 = null,
+        id = "a", label = null, recipientName = "T", phone = "0412 345 678", line1 = "1 Test St", line2 = null,
         city = "Melbourne", region = "VIC", postalCode = "3000", country = "AU", isDefault = true,
     )
 
@@ -86,7 +87,7 @@ class PointsCheckoutViewModelTest {
     )
 
     private fun vm(checkout: Checkout, handoff: PaymentHandoff = PaymentHandoff()) = CheckoutViewModel(
-        listAddresses = ListAddresses(Addresses()), addAddress = AddAddress(Addresses()), createIntent = CreateIntent(checkout),
+        listAddresses = ListAddresses(Addresses()), addAddress = AddAddress(Addresses()), updateAddress = UpdateAddress(Addresses()), createIntent = CreateIntent(checkout),
         handoff = handoff, quoteDelivery = QuoteDelivery(checkout), saveAddressInstructions = SaveAddressInstructions(Addresses()),
     )
 

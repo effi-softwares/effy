@@ -15,7 +15,7 @@ function addr(over: Partial<AddressDTO> = {}): AddressDTO {
     id: "a1",
     label: null,
     recipientName: "Pat",
-    phone: null,
+    phone: "0412 345 678",
     line1: "1 Test St",
     line2: null,
     city: "Melbourne",

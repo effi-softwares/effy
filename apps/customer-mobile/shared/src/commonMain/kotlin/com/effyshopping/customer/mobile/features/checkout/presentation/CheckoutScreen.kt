@@ -92,6 +92,7 @@ import com.effyshopping.mobile.kit.ui.EffyTopBar
 import org.jetbrains.compose.resources.painterResource
 import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
 import com.effyshopping.customer.mobile.features.addresses.presentation.AddressFormSheet
+import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.cart.domain.formatCents
 import com.effyshopping.customer.mobile.features.cart.domain.parseCents
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
@@ -130,6 +131,7 @@ fun CheckoutScreen(
         CheckoutViewModel(
             listAddresses = container.listSavedAddresses,
             addAddress = container.addSavedAddress,
+            updateAddress = container.updateSavedAddress,
             createIntent = container.createIntent,
             handoff = container.paymentHandoff,
             quoteDelivery = container.quoteDelivery,
@@ -218,6 +220,11 @@ private fun AddressAndPay(
                 EffySecondaryButton("Add a new address", onClick = { vm.openAddAddress(AddressTarget.SHIPPING) })
             } else {
                 AddressSummary(selected, deliveredBy = s.quote?.takeIf { !s.quoting && it.serviced }?.deliveryType)
+                // The driver calls this number; an address saved before it was required asks for one here.
+                if (s.phoneNeeded) {
+                    Text(AddressPhone.NEEDED, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                    EffySecondaryButton(AddressPhone.ADD, onClick = vm::openAddPhone)
+                }
             }
         }
 
@@ -274,7 +281,7 @@ private fun AddressAndPay(
 
     val billingReady = s.billingSameAsShipping || s.billingSelectedId != null
     // Pay is blocked until delivery is confirmed for the address.
-    val payEnabled = !s.paying && s.selectedId != null && billingReady && s.serviced
+    val payEnabled = !s.paying && s.selectedId != null && billingReady && s.serviced && !s.phoneNeeded
     EffyPinnedBar {
         // What the shopper is about to commit to on their card: the cart's total, plus the delivery fee
         // once chosen, less the points they spend. What is charged is decided at the intent (and shown,
@@ -310,7 +317,7 @@ private fun AddressAndPay(
                     AddressPickRow(addr, selected = addr.id == s.selectedId, onSelect = {
                         vm.select(addr.id)
                         pickingAddress = false
-                    })
+                    }, requirePhone = true)
                 }
                 EffySecondaryButton("Add a new address", onClick = {
                     pickingAddress = false
@@ -324,7 +331,7 @@ private fun AddressAndPay(
     // On the shared EffySheet now, which owns the title and the Save/Cancel pair.
     s.sheet?.let { sheet ->
         EffySheet(
-            title = "Add an address",
+            title = if (sheet.editingId != null) AddressPhone.ADD else "Add an address",
             onDismiss = vm::dismissSheet,
             primaryLabel = "Save address",
             onPrimary = vm::submitAddress,
@@ -873,7 +880,7 @@ private fun BillingSection(s: CheckoutUiState.Ready, vm: CheckoutViewModel) {
 
 /** One selectable saved address - a card, blue-edged when chosen (Checkout board). Shipping + billing. */
 @Composable
-private fun AddressPickRow(addr: SavedAddress, selected: Boolean, onSelect: () -> Unit) {
+private fun AddressPickRow(addr: SavedAddress, selected: Boolean, onSelect: () -> Unit, requirePhone: Boolean = false) {
     ChoiceTile(selected = selected, enabled = true, onClick = onSelect, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
             Text(addr.recipientName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
@@ -883,6 +890,10 @@ private fun AddressPickRow(addr: SavedAddress, selected: Boolean, onSelect: () -
             if (addr.isDefault) Text("Default", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(addr.formatSummary(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Delivery choices only: a billing address needs no phone.
+        if (requirePhone && !AddressPhone.callable(addr.phone)) {
+            Text(AddressPhone.SHORT, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+        }
     }
 }
 

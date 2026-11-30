@@ -6,6 +6,8 @@ import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.Han
 import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.InstructionsDraft
 import com.effyshopping.customer.mobile.features.addresses.domain.SaveAddressInstructions
 import com.effyshopping.customer.mobile.features.addresses.domain.AddAddress
+import com.effyshopping.customer.mobile.features.addresses.domain.UpdateAddress
+import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressDraft
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressRepository
 import com.effyshopping.customer.mobile.features.addresses.domain.ListAddresses
@@ -45,7 +47,7 @@ class CheckoutViewModelTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     private fun addr(id: String, isDefault: Boolean = false) = SavedAddress(
-        id = id, label = null, recipientName = "Test", phone = null,
+        id = id, label = null, recipientName = "Test", phone = "0412 345 678",
         line1 = "1 Test St", line2 = null, city = "Melbourne", region = "VIC",
         postalCode = "3000", country = "AU", isDefault = isDefault,
     )
@@ -53,7 +55,8 @@ class CheckoutViewModelTest {
     private class FakeAddresses(private val items: List<SavedAddress>) : AddressRepository {
         override suspend fun list() = items
         override suspend fun create(draft: AddressDraft) = items.first()
-        override suspend fun update(id: String, draft: AddressDraft) = items.first()
+        override suspend fun update(id: String, draft: AddressDraft) =
+            items.first { it.id == id }.copy(phone = draft.phone, postalCode = draft.postalCode)
         override suspend fun setDefault(id: String) = items.first()
         override suspend fun delete(id: String) = Unit
 
@@ -118,6 +121,7 @@ class CheckoutViewModelTest {
         return CheckoutViewModel(
             listAddresses = ListAddresses(repo),
             addAddress = AddAddress(repo),
+            updateAddress = UpdateAddress(repo),
             createIntent = CreateIntent(checkout),
             handoff = handoff,
             quoteDelivery = QuoteDelivery(checkout),
@@ -679,5 +683,51 @@ class CheckoutViewModelTest {
         vm.payNow()
         assertNull(checkout.lastOrder!!.deliveryInstructions)
         assertTrue(lastAddresses!!.savedInstructions.isEmpty())
+    }
+
+    // The driver calls the delivery address's phone
+
+    @Test
+    fun an_address_with_no_phone_blocks_pay_and_says_why() = runTest {
+        val checkout = FakeCheckout()
+        val vm = vm(listOf(addr("a1", isDefault = true).copy(phone = null)), checkout)
+        val s = ready(vm)!!
+        assertTrue(s.phoneNeeded)
+
+        vm.payNow()
+
+        assertEquals(AddressPhone.NEEDED, ready(vm)!!.error)
+        assertEquals(0, checkout.intents)
+    }
+
+    @Test
+    fun adding_the_phone_edits_that_address_and_then_pays_to_it() = runTest {
+        val checkout = FakeCheckout()
+        val vm = vm(listOf(addr("a1", isDefault = true).copy(phone = null)), checkout)
+
+        vm.openAddPhone()
+        val sheet = ready(vm)!!.sheet!!
+        assertEquals("a1", sheet.editingId)
+        vm.onSheetFormChange(sheet.form.copy(phone = "0412 345 678"))
+        vm.submitAddress()
+
+        val s = ready(vm)!!
+        assertEquals(null, s.sheet)
+        assertFalse(s.phoneNeeded)
+        assertEquals("0412 345 678", s.addresses.single().phone)
+
+        vm.payNow()
+        assertEquals(1, checkout.intents)
+        assertEquals("a1", checkout.lastOrder?.addressId)
+    }
+
+    @Test
+    fun the_add_phone_sheet_refuses_something_that_is_not_a_phone_number() = runTest {
+        val vm = vm(listOf(addr("a1", isDefault = true).copy(phone = null)))
+        vm.openAddPhone()
+        vm.onSheetFormChange(ready(vm)!!.sheet!!.form.copy(phone = "12345"))
+        vm.submitAddress()
+
+        assertEquals(AddressPhone.INVALID, ready(vm)!!.sheet?.fieldErrors?.get("phone"))
     }
 }

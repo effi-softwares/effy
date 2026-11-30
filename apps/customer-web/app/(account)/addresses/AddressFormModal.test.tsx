@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { AddressDTO } from "@effy/shared-types"
+import { ADDRESS_PHONE_WORDS, type AddressDTO } from "@effy/shared-types"
 
 import { AddressFormModal } from "./_components/AddressFormModal"
 
@@ -15,7 +15,7 @@ function created(over: Partial<AddressDTO> = {}): AddressDTO {
     id: "new1",
     label: null,
     recipientName: "Pat",
-    phone: null,
+    phone: "0412 345 678",
     line1: "1 Test St",
     line2: null,
     city: "Melbourne",
@@ -34,6 +34,7 @@ function jsonRes(body: unknown, ok = true, status = 200) {
 /** Fill the four required fields. */
 async function fillRequired(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Recipient name"), "Pat")
+  await user.type(screen.getByLabelText("Phone"), "0412 345 678")
   await user.type(screen.getByLabelText("Address line 1"), "1 Test St")
   await user.type(screen.getByLabelText("City"), "Melbourne")
   await user.type(screen.getByLabelText("Postcode"), "3000")
@@ -163,5 +164,56 @@ describe("AddressFormModal - edit (T033)", () => {
     )
     expect(screen.getByRole("button", { name: "Other" })).toHaveAttribute("aria-pressed", "true")
     expect(screen.getByLabelText("Custom label")).toHaveValue("Beach house")
+  })
+})
+
+describe("the phone - the driver calls it", () => {
+  async function fillAllBut(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText("Recipient name"), "Pat")
+    await user.type(screen.getByLabelText("Address line 1"), "1 Test St")
+    await user.type(screen.getByLabelText("City"), "Melbourne")
+    await user.type(screen.getByLabelText("Postcode"), "3000")
+  }
+
+  it("is required: no phone, nothing sent, and the form says why", async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi.fn()
+    vi.stubGlobal("fetch", fetchSpy)
+    render(<AddressFormModal open onOpenChange={() => { }} onSaved={() => { }} />)
+
+    await fillAllBut(user)
+    await user.click(screen.getByRole("button", { name: /save address/i }))
+
+    expect(await screen.findByText(ADDRESS_PHONE_WORDS.missing)).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it("must be a number a driver can call", async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi.fn()
+    vi.stubGlobal("fetch", fetchSpy)
+    render(<AddressFormModal open onOpenChange={() => { }} onSaved={() => { }} />)
+
+    await fillAllBut(user)
+    await user.type(screen.getByLabelText("Phone"), "12345")
+    await user.click(screen.getByRole("button", { name: /save address/i }))
+
+    expect(await screen.findByText(ADDRESS_PHONE_WORDS.invalid)).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it("is sent as typed, trimmed", async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi.fn(async (..._args: unknown[]) => jsonRes(created()))
+    vi.stubGlobal("fetch", fetchSpy)
+    render(<AddressFormModal open onOpenChange={() => { }} onSaved={() => { }} />)
+
+    await fillAllBut(user)
+    await user.type(screen.getByLabelText("Phone"), " (03) 9123 4567 ")
+    await user.click(screen.getByRole("button", { name: /save address/i }))
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    const init = fetchSpy.mock.calls[0]![1] as RequestInit
+    expect(JSON.parse(init.body as string).phone).toBe("(03) 9123 4567")
   })
 })

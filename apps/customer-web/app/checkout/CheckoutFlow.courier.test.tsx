@@ -29,7 +29,7 @@ vi.mock("@/lib/telemetry", () => ({ capture: vi.fn() }))
  * become a different delivery section the moment the address under it changes.
  */
 const address = (id: string, recipientName: string, postalCode: string, isDefault = false): AddressDTO => ({
-  id, label: null, recipientName, phone: null, line1: "1 Test St", line2: null, city: "Somewhere", region: "VIC", postalCode, country: "AU", isDefault,
+  id, label: null, recipientName, phone: "0412 345 678", line1: "1 Test St", line2: null, city: "Somewhere", region: "VIC", postalCode, country: "AU", isDefault,
 })
 const HOME = address("home", "Pat", "3121", true)
 const FAR = address("far", "Sam", "7000")

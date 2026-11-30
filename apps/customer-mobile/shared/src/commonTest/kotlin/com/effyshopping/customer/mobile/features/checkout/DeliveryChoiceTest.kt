@@ -1,6 +1,7 @@
 package com.effyshopping.customer.mobile.features.checkout
 
 import com.effyshopping.customer.mobile.features.addresses.domain.AddAddress
+import com.effyshopping.customer.mobile.features.addresses.domain.UpdateAddress
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressDraft
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressRepository
 import com.effyshopping.customer.mobile.features.addresses.domain.ListAddresses
@@ -56,7 +57,7 @@ class DeliveryChoiceTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     private val address = SavedAddress(
-        id = "a", label = null, recipientName = "Test", phone = null, line1 = "1 Test St", line2 = null,
+        id = "a", label = null, recipientName = "Test", phone = "0412 345 678", line1 = "1 Test St", line2 = null,
         city = "Melbourne", region = "VIC", postalCode = "3000", country = "AU", isDefault = true,
     )
 
@@ -111,6 +112,7 @@ class DeliveryChoiceTest {
         return CheckoutViewModel(
             listAddresses = ListAddresses(repo),
             addAddress = AddAddress(repo),
+            updateAddress = UpdateAddress(repo),
             createIntent = CreateIntent(checkout),
             handoff = handoff,
             quoteDelivery = QuoteDelivery(checkout),

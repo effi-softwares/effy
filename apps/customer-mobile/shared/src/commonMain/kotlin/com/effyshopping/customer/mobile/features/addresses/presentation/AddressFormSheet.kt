@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.effyshopping.customer.mobile.core.presentation.EffyField
 import com.effyshopping.customer.mobile.core.presentation.EffyButtonShape
+import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.deliveryinstructions.presentation.DeliveryInstructionsField
 import com.effyshopping.mobile.design.EffySpacing
 import androidx.compose.runtime.Composable
@@ -60,7 +61,10 @@ fun AddressFormSheet(
         }
 
         Field("Recipient name", form.recipientName, error = fieldErrors["recipientName"], onChange = { onChange(form.copy(recipientName = it)) })
-        Field("Phone (optional)", form.phone, keyboard = KeyboardType.Phone, onChange = { onChange(form.copy(phone = it)) })
+        Field(AddressPhone.LABEL, form.phone, error = fieldErrors["phone"], keyboard = KeyboardType.Phone, onChange = { onChange(form.copy(phone = it)) })
+        if (fieldErrors["phone"] == null) {
+            Text(AddressPhone.HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Field("Address line 1", form.line1, error = fieldErrors["line1"], onChange = { onChange(form.copy(line1 = it)) })
         Field("Address line 2 (optional)", form.line2, onChange = { onChange(form.copy(line2 = it)) })
         Field("Suburb / city", form.city, error = fieldErrors["city"], onChange = { onChange(form.copy(city = it)) })

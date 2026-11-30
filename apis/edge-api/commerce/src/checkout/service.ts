@@ -14,7 +14,7 @@ import {
   announcePaid, finalizeFailed, finalizeSucceeded, meterFinalize,
   type FinalizeOutcome, type IntentStatus, type PaymentGateway,
 } from "@effy/edge-shared/payments";
-import type { DeliveryInstructionsDTO } from "@effy/shared-types";
+import { hasDeliveryPhone, type DeliveryInstructionsDTO } from "@effy/shared-types";
 import { createHash } from "node:crypto";
 
 import { isUuid } from "../lib/ids";
@@ -32,6 +32,8 @@ export { AddressNotFoundError };
 export class EmptyCartError extends Error {}
 /** While tax invoices are on, a product with no GST class is not sold; the customer sees only "unavailable". */
 export class NotServiceableError extends Error {}
+/** The delivery address has no phone a driver can call. Refused before anything is written or charged. */
+export class PhoneRequiredError extends Error {}
 export class OrderNotFoundError extends Error {}
 /** "No such card" and "not yours" alike, so the route reveals nothing about card ids. */
 export class PaymentMethodNotFoundError extends Error {}
@@ -274,6 +276,8 @@ export function createCheckoutService(deps: {
 
       const address = await store.addressSnapshot(customerId, input.addressId);
       if (!address) throw new AddressNotFoundError();
+      // The driver calls this number when they can't find the door. A billing address needs none.
+      if (!hasDeliveryPhone(typeof address.phone === "string" ? address.phone : null)) throw new PhoneRequiredError();
       // Refused here: the provider would fail a zero amount without explanation.
       if (lines.length === 0) throw new EmptyCartError();
 

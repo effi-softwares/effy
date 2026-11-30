@@ -319,6 +319,9 @@ class PromotionsChanged : Exception("promotions changed")
  */
 class StockChanged : Exception("stock changed")
 
+/** The delivery address has no phone a driver can call (`phone_required`). Nothing was written or charged. */
+class PhoneRequired : Exception("phone required")
+
 /** Points as a way of paying, on a receipt: never a discount line. */
 data class PaymentSplit(val pointsUsed: Long, val pointsAmount: String, val cardAmount: String)
 
