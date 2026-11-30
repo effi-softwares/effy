@@ -573,11 +573,13 @@ dns-verify: ## SC-001/002/004: delegation live, branded API trusted, raw URL sti
 
 # Each service is probed on the gateway it is attached to.
 EDGE_HEALTH_SHARED := shop customer storefront commerce driver inventory
-EDGE_HEALTH_STAFF  := admin fleet orders catalog inventory-staff
+EDGE_HEALTH_STAFF  := admin fleet orders
+EDGE_HEALTH_CATALOGUE := catalog inventory-staff
 edge-health: ## Probe every service on its own gateway: healthz + readyz. Public, no token.
 	@SHARED="$$($(AUTH_PARAM_CMD) /effy/$(ENV)/edge/api_endpoint)" || exit 1; \
 	STAFF="$$($(AUTH_PARAM_CMD) /effy/$(ENV)/staff/api_endpoint)" || exit 1; \
-	TARGETS="$$SHARED=$(EDGE_HEALTH_SHARED);$$STAFF=$(EDGE_HEALTH_STAFF)" bash scripts/edge-health.sh
+	CATALOGUE="$$($(AUTH_PARAM_CMD) /effy/$(ENV)/catalogue/api_endpoint)" || exit 1; \
+	TARGETS="$$SHARED=$(EDGE_HEALTH_SHARED);$$STAFF=$(EDGE_HEALTH_STAFF);$$CATALOGUE=$(EDGE_HEALTH_CATALOGUE)" bash scripts/edge-health.sh
 
 gateway-usage: ## How full is each API gateway - routes and integrations of 300 (BY=1 lists routes per service). Read-only.
 	@ENV="$(ENV)" AWS_REGION="$(AWS_REGION)" AWS_PROFILE="$(AWS_PROFILE)" BY_SERVICE="$(BY)" bash scripts/gateway-usage.sh

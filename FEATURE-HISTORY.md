@@ -5,7 +5,7 @@ verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
 **124 - Shared Driver Phones** ([specs/124-shared-driver-phones](specs/124-shared-driver-phones/spec.md)). ✅ **BUILT
-2026-11-30; NOT APPLIED, MIGRATED, DEPLOYED OR WALKED.** Constitution **v4.1.0** (operator, 2026-11-30): a driver PIN on
+2026-11-30; APPLIED, SEEDED AND DEPLOYED TO DEV (operator, same day); NOT WALKED.** Constitution **v4.1.0** (operator, 2026-11-30): a driver PIN on
 Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 124 design artifact; words: `shared-phones.ts`.
 - **Deploy.** Stage A: `make apply` → `catalog` → `inventory-staff` → `admin` → back-office (`VITE_CATALOGUE_API_URL` comes from
   Terraform). Stage B: `make apply` → **seed `effy-dev-driver-pin-pepper` once** (quickstart; changing it later makes every PIN
