@@ -12,7 +12,7 @@ environment are out of scope. Items are in order, simplest first.
 | # | Item | Type |
 |---|---|---|
 | 1 | Phone number required for delivery | Development ✅ built 2026-11-29 |
-| 2 | Driver app help contacts | Config change |
+| 2 | Driver app help contacts | Config change ⚠ dummy values set 2026-11-30 |
 | 3 | Refrigerated vans marked | Back-office setting |
 | 4 | Collection run capacity | Back-office setting |
 | 5 | Window limits match the drivers | Back-office setting |
@@ -72,6 +72,10 @@ the old services, but not the other way round.
 
 **Why:** They are fixed into the app at build time. If they are empty, the "Call dispatch" button and the Help screen
 contacts don't appear.
+
+**Status (2026-11-30):** ⚠ dummy values are in the local `secrets.properties` (git-ignored): dispatch `0491 570 156`, hub
+desk `03 5550 0123` (ACMA's reserved fictitious numbers, which reach nobody) and `https://example.com/effy-driver-handbook`.
+The buttons now appear; replace all three with the real ones and rebuild (`make dm-apk`) before the pilot.
 
 ## 3. Refrigerated vans marked: Back-office setting
 
