@@ -23,7 +23,7 @@ environment are out of scope. Items are in order, simplest first.
 | 10 | Licence expiry on Effy's clock | Development ✅ built 2026-11-30 |
 | 11 | Delivery photo actually uploaded | Development ✅ built 2026-11-30 |
 | 12 | Hub address for drivers | Development ✅ built 2026-11-30 |
-| 13 | One "packed" message per order | Development |
+| 13 | One "packed" message per order | Development ✅ built 2026-11-30 |
 | 14 | "Out for delivery" by email | Development |
 | 15 | Unfulfilled shop part no longer freezes the order | Development |
 | 16 | "Delivery attempt failed" status | Development |
@@ -194,6 +194,12 @@ on the Hub and runs page.
 **Why:** It is sent once per shop part (`apis/edge-api/shop/src/fulfillments/repository.ts:343-358`). A two-shop order
 pushes it twice, which shows the customer that more than one supplier filled the order. That breaks a core product
 rule.
+
+**Status: ✅ built 2026-11-30, not deployed.** `notifyPackedWhenLast` (shop fulfilments repository) sends it once per
+order: when no part is still being prepared and at least one was packed. A part that can't be filled no longer holds it
+back, and an order with nothing packed is never "packed". Two shops finishing at the same moment are serialised by a
+per-order lock (proven: the concurrent test fails without it), and the message is keyed to the order, so it can't go
+twice. Deploy: `make edge-deploy ENV=dev SERVICE=shop`. No migration, no app or web change.
 
 ## 14. "Out for delivery" by email: Development
 

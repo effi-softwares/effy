@@ -2,7 +2,7 @@
 // cross-shop access is structurally impossible. Transitions are a guarded conditional UPDATE
 // (`where id and shop_id and status = expected`): zero rows means someone else already applied it.
 
-import { query, withTransaction } from "@effy/edge-shared";
+import { query, withTransaction, type Queryable } from "@effy/edge-shared";
 import { notify } from "@effy/edge-shared/notifications";
 
 import { courierPickups, pickupOf } from "../lib/courier-pickup";
@@ -339,26 +339,49 @@ export async function transition(
       toStatus: to,
     });
 
-    // "Your order is packed", in the same transaction, once per package; the tap opens the order.
-    if (to === "ready_for_pickup") {
-      const who = (
-        await client.query<{ sub: string; order_id: string }>(
-          `SELECT c.cognito_sub AS sub, o.id::text AS order_id
-             FROM public.shop_fulfillment sf
-             JOIN public."order" o ON o.id = sf.order_id
-             JOIN public.customer c ON c.id = o.customer_id
-            WHERE sf.id = $1`,
-          [fulfillmentId],
-        )
-      ).rows[0];
-      if (who) {
-        await notify(client, {
-          type: "order_ready", recipients: [{ sub: who.sub }], subject: { entityId: who.order_id },
-          dedupeScope: fulfillmentId, channels: ["push"],
-        });
-      }
-    }
+    // A part packed, or given up on, may be the order's last part to finish packing.
+    if (to === "ready_for_pickup" || to === "unfulfillable") await notifyPackedWhenLast(client, fulfillmentId);
     return true;
+  });
+}
+
+/** Packed and onward. A part that left the shop was packed first. */
+const PACKED_STATUSES = ["ready_for_pickup", "collected", "delivered"] as const;
+/** Still being prepared: while any part is here, the order is not packed. */
+const PREPARING_STATUSES = ["pending", "received", "picking"] as const;
+
+/**
+ * "Your order is packed" - ONCE PER ORDER, when its last part finishes packing (pilot fix 13). Sent per part, a
+ * two-shop order said it twice, which tells the customer more than one supplier filled it. The order is packed when no
+ * part is still being prepared and at least one part was packed (a part that cannot be filled, or was withdrawn, waits
+ * for nothing; an order with nothing packed is not "packed").
+ *
+ * Two shops finishing at once each see the other still preparing under READ COMMITTED, so neither would send: the
+ * per-order advisory lock makes the second wait for the first to commit and then see it. The order-scoped dedupe makes a
+ * second send impossible anyway. No order row lock: cancellation locks the order and then its parts, the reverse order.
+ */
+export async function notifyPackedWhenLast(client: Queryable, fulfillmentId: string): Promise<void> {
+  const order = (
+    await client.query<{ order_id: string }>(`SELECT order_id::text FROM public.shop_fulfillment WHERE id = $1`, [fulfillmentId])
+  ).rows[0];
+  if (!order) return;
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext('order_packed:' || $1::text))`, [order.order_id]);
+  const who = (
+    await client.query<{ sub: string }>(
+      `SELECT c.cognito_sub AS sub
+         FROM public."order" o
+         JOIN public.customer c ON c.id = o.customer_id
+        WHERE o.id = $1
+          AND NOT EXISTS (SELECT 1 FROM public.shop_fulfillment sf WHERE sf.order_id = o.id AND sf.status = ANY($2::text[]))
+          AND EXISTS (SELECT 1 FROM public.shop_fulfillment sf WHERE sf.order_id = o.id AND sf.status = ANY($3::text[]))`,
+      [order.order_id, PREPARING_STATUSES, PACKED_STATUSES],
+    )
+  ).rows[0];
+  if (!who) return;
+  // The tap opens the order.
+  await notify(client, {
+    type: "order_ready", recipients: [{ sub: who.sub }], subject: { entityId: order.order_id },
+    dedupeScope: order.order_id, channels: ["push"],
   });
 }
 

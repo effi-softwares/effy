@@ -4,6 +4,15 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Pilot fix 13 - "Your order is packed" once per order** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 13). ✅
+**BUILT 2026-11-30; NOT DEPLOYED.** `transition` (`shop/src/fulfillments/repository.ts`) notified `order_ready` per part
+(dedupe scope = the part), so a two-shop order pushed it twice - telling the customer there were two suppliers. Now
+`notifyPackedWhenLast` runs on entry to `ready_for_pickup` or `unfulfillable` and notifies once no part is
+`pending`/`received`/`picking` and one is `ready_for_pickup`/`collected`/`delivered`; dedupe scope = the order.
+⚠ Concurrency: under READ COMMITTED two shops finishing together each saw the other preparing and NEITHER sent -
+`pg_advisory_xact_lock(hashtext('order_packed:'||order_id))` serialises them (no order row lock: cancellation locks order
+then parts). `packed.container.test.ts` 7/7, and its concurrent case fails with the lock removed. Deploy: `SERVICE=shop`.
+
 **Pilot fix 12 - Drivers know where the hub is** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 12). ✅ **BUILT
 2026-11-30; NOT MIGRATED OR DEPLOYED.** New nullable `delivery_settings.hub_address` (`delivery_settings_hub_address_ck`:
 trimmed, non-empty, ≤ 200), written by the admin settings PUT (tidied; blank or absent = NULL; in the audit detail) and
