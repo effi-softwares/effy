@@ -32,7 +32,7 @@ vi.mock("@effy/edge-shared", async () => {
 
 import { migrationSql } from "@effy/edge-shared/testing";
 
-import { ExceptionNotFoundError, ExceptionOutcomeError, listExceptions as listExceptionsReq, resolveException } from "./service";
+import { ExceptionDecisionError, ExceptionNotFoundError, ExceptionOutcomeError, listExceptions as listExceptionsReq, resolveException } from "./service";
 import { parseListQuery } from "@effy/edge-shared";
 import { EXCEPTION_LIST_SPEC } from "./list";
 
@@ -234,6 +234,57 @@ d("064 - delivery exceptions", () => {
       await expect(resolveException(id, "staff-sub-1", null, "other")).rejects.toBeInstanceOf(ExceptionOutcomeError);
       await expect(resolveException(id, "staff-sub-1", null, "teleported" as never)).rejects.toBeInstanceOf(ExceptionOutcomeError);
       expect((await listExceptions()).exceptions).toHaveLength(1);
+    });
+
+    describe("pilot fix 32 - a decision does its work, or is refused", () => {
+      const orderOf = async () => (await pool.query<{ id: string }>(`SELECT order_id AS id FROM public.shop_fulfillment WHERE id = $1`, [sfId])).rows[0]!.id;
+      const code = async (p: Promise<unknown>) => {
+        try {
+          await p;
+          return "none";
+        } catch (e) {
+          if (e instanceof ExceptionDecisionError) return e.code;
+          throw e;
+        }
+      };
+      const windowEnds = async (when: string) => {
+        const o = await orderOf();
+        const shop = (await pool.query<{ id: string }>(`SELECT shop_id AS id FROM public.shop_fulfillment WHERE id = $1`, [sfId])).rows[0]!.id;
+        await pool.query(`DELETE FROM public.order_package_delivery WHERE order_id = $1`, [o]);
+        await pool.query(
+          `INSERT INTO public.delivery_slot (start_time, end_time, cutoff_time, updated_by) VALUES ('09:00', '11:00', '08:00', 't') ON CONFLICT DO NOTHING`,
+        );
+        const slot = (await pool.query<{ id: string }>(`SELECT id FROM public.delivery_slot WHERE start_time = '09:00' AND end_time = '11:00'`)).rows[0]!.id;
+        await pool.query(
+          `INSERT INTO public.order_package_delivery (order_id, shop_id, method, slot_id, window_start, window_end)
+           VALUES ($1, $2, 'same_day', $3, ${when} - interval '2 hours', ${when})`,
+          [o, shop, slot],
+        );
+      };
+
+      it("redeliver needs a time still to come, and at most two attempts", async () => {
+        const id = (await addFailure()).rows[0]!.id;
+        expect((await listExceptions()).exceptions[0]!.attempt).toBe(1);
+        await windowEnds("now() - interval '1 hour'");
+        expect(await code(resolveException(id, "s", null, "redelivered"))).toBe("choose_new_window");
+        await windowEnds("now() + interval '1 day'");
+        expect(await code(resolveException(id, "s", null, "redelivered"))).toBe("none");
+        const second = (await addFailure()).rows[0]!.id;
+        expect(await code(resolveException(second, "s", null, "redelivered"))).toBe("attempts_exhausted");
+      });
+
+      it("by courier needs the order moved; refunded needs a refund made after the failure", async () => {
+        const id = (await addFailure()).rows[0]!.id;
+        expect(await code(resolveException(id, "s", null, "courier"))).toBe("not_moved_to_courier");
+        expect(await code(resolveException(id, "s", null, "refunded"))).toBe("refund_first");
+        await pool.query(
+          `INSERT INTO public.refund (order_id, kind, amount, reason, status, idempotency_key, actor_kind, actor_sub)
+           VALUES ($1, 'item', 5, 'item_not_supplied', 'succeeded', gen_random_uuid()::text, 'back_office', 'staff')`,
+          [await orderOf()],
+        );
+        expect(await code(resolveException(id, "s", null, "refunded"))).toBe("none");
+        await pool.query(`DELETE FROM public.refund WHERE order_id = $1`, [await orderOf()]);
+      });
     });
 
     it("refuses an exception that does not exist", async () => {

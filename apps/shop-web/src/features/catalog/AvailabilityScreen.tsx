@@ -13,6 +13,7 @@ import { track } from "@/lib/telemetry"
 
 import { AVAILABILITY_ROOT, availabilityList, fetchAvailabilityPage, useToggleSale } from "./availability"
 import { productMutationError } from "./errorText"
+import { ShopOpening } from "./ShopOpening"
 import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
 const VIEWS: readonly { key: AvailabilityFilter; label: string; count: keyof ShopAvailabilityDTO["counts"] }[] = [
@@ -100,6 +101,8 @@ export function AvailabilityScreen() {
         />
       }
     >
+      {/* Pilot fix 29: pause sales, or close on chosen days. */}
+      <ShopOpening />
       <DataTable
         app="shop-web"
         label="Sizes"

@@ -3,6 +3,7 @@
  * customer cancellation): they differ only in how the actor is resolved and what they may ask for.
  */
 import { announceOrder } from "../../live";
+import { tellOrderCancelled, tellRefunded } from "../../notifications/customer-notices";
 import { announcePointsForOrder } from "../../points/announce";
 import { createHash } from "node:crypto";
 
@@ -181,6 +182,8 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
         emitMetric(ns(), "PointsReturned", 1);
         if (input.kind === "item" && !input.skipStockReturn) await quietly(repo.returnStock(rec.refundId, input.orderId));
         await quietly(repo.closeOpenRequestForOrder(input.orderId, input.actorSub));
+        // Pilot fix 19: the customer is told how much, for what and when.
+        await quietly(tellRefunded(repo.db, rec.refundId));
         await announceOrder(input.orderId, { db: repo.db });
         await announcePointsForOrder(input.orderId, repo.db);
         return {
@@ -215,6 +218,8 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
       // Units back: item-derived only, unless the issuer declined.
       if (input.kind === "item" && !input.skipStockReturn) await quietly(repo.returnStock(rec.refundId, input.orderId));
       await quietly(repo.closeOpenRequestForOrder(input.orderId, input.actorSub));
+      // Pilot fix 19: the money is on its way, so the customer is told.
+      await quietly(tellRefunded(repo.db, rec.refundId));
       await announceOrder(input.orderId, { db: repo.db });
 
       return {
@@ -276,14 +281,20 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
       await announceOrder(input.orderId, { slots: true, drivers: true, db: repo.db });
 
       // What remains, not what was paid: the order may be partly refunded.
+      // Pilot fix 20: the customer is told once, after the refund is recorded (the email says how much comes back).
+      const tell = () => quietly(tellOrderCancelled(repo.db, input.orderId));
       const amountCents = locked.paidCents - locked.refundedCents;
-      if (amountCents <= 0) return { amount: formatCents(0), status: REFUND_SUCCEEDED };
+      if (amountCents <= 0) {
+        await tell();
+        return { amount: formatCents(0), status: REFUND_SUCCEEDED };
+      }
 
       const key = cancelIdempotencyKey(input.orderId);
       // Split between card and points in proportion.
       const split = splitFor(locked, amountCents);
       const splitFields = split.points > 0 ? { cardAmount: formatCents(split.cardCents), pointsReturned: split.points } : {};
       const refundId = await repo.recordCancellationRefund(input, amountCents, key, split);
+      await tell();
       if (!refundId) return { amount: formatCents(amountCents), status: REFUND_SUBMITTING, stalled: true };
 
       // Points-only: everything came back as points already.

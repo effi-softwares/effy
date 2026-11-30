@@ -17,7 +17,7 @@ import type {
   RefundRequestDTO,
 } from "@effy/shared-types";
 
-import { COUNTED_REFUND_STATUSES, imageUrlOrNull, keysetListPage, offsetListPage, operatingStamp, packageStatuses, query, stageFor, type Queryable } from "@effy/edge-shared";
+import { COUNTED_REFUND_STATUSES, imageUrlOrNull, keysetListPage, offsetListPage, operatingStamp, orderStages, packageStatuses, query, stageFor, type Queryable } from "@effy/edge-shared";
 import type { ListPage } from "@effy/shared-types";
 
 import type { CourierListRequest, OrderListRequest } from "./list";
@@ -30,7 +30,7 @@ import { assignmentsFor } from "./assignments";
 import * as repo from "./repository";
 
 // The stage word and refund statuses come from the shared library, as the shopper's page does.
-export { COUNTED_REFUND_STATUSES, stageFor };
+export { COUNTED_REFUND_STATUSES, orderStages, stageFor };
 
 /** Ordered by whose money is at stake: an unsuppliable portion before a late package. */
 function awaitingFor(handover: number, arrival: number, unfulfillable = 0, courierProblems = 0): OrderAwaiting | null {
@@ -51,6 +51,8 @@ export function toSummary(
   row: repo.OrderSummaryRow,
   statuses: ReadonlyMap<string, PackageStatusView> = new Map(),
   assignments: Assignments = new Map(),
+  /** The customer's word for each order (pilot fix 16); absent falls back to the coarse rule. */
+  stages: ReadonlyMap<string, import("@effy/shared-types").OrderStage> = new Map(),
 ): AdminOrderSummaryDTO {
   const ids = row.package_ids ?? [];
   const views = ids.flatMap((id) => {
@@ -76,7 +78,7 @@ export function toSummary(
     id: row.id,
     orderNumber: row.order_number,
     status: row.status as OrderStatus,
-    stage: stageFor(row.statuses),
+    stage: stages.get(row.id) ?? stageFor(row.statuses),
     placedAt: row.placed_at ? row.placed_at.toISOString() : null,
     customerEmail: row.customer_email,
     itemCount: row.item_count,
@@ -147,8 +149,10 @@ export async function listOrders(req: OrderListRequest): Promise<ListPage<AdminO
   const [rows, count] = await Promise.all([repo.list(req), repo.countList(req)]);
   const page = rows.slice(0, req.pageSize);
   const ids = page.flatMap((r) => r.package_ids ?? []);
-  const [statuses, assignments] = await Promise.all([packageStatuses(db, ids), assignmentsFor(ids)]);
-  return keysetListPage(rows, req, count, (r) => toSummary(r, statuses, assignments));
+  const [statuses, assignments, stages] = await Promise.all([
+    packageStatuses(db, ids), assignmentsFor(ids), orderStages(db, page.map((r) => r.id)),
+  ]);
+  return keysetListPage(rows, req, count, (r) => toSummary(r, statuses, assignments, stages));
 }
 
 /** The label is a short-lived presigned read, never public. */
@@ -238,6 +242,18 @@ export function toPackage(
   };
 }
 
+/** Pilot fix 23: the arrival carries the driver's proof, when a driver captured it. */
+export function withProof(pkg: AdminOrderPackageDTO, row: repo.PackageRow, imageUrl: string | null): AdminOrderPackageDTO {
+  if (!pkg.arrival || !row.proof_method || !row.proof_at) return pkg;
+  return {
+    ...pkg,
+    arrival: {
+      ...pkg.arrival,
+      proof: { method: row.proof_method, imageUrl, capturedAt: row.proof_at.toISOString(), driverName: row.proof_driver, note: row.proof_note },
+    },
+  };
+}
+
 /** A package's steps in the nine words' order, each it has reached. */
 export function toMilestones(row: repo.MilestoneRow | undefined): PackageMilestoneDTO[] {
   if (!row) return [];
@@ -307,8 +323,10 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
   const consignments = new Map(
     await Promise.all([...consignmentById].map(async ([id, c]) => [id, await toConsignment(c)] as const)),
   );
+  // Pilot fix 23: the door's photo or signature, through a short-lived signed link.
+  const proofUrls = new Map(await Promise.all(packageRows.map(async (p) => [p.fulfillment_id, await imageUrlOrNull(p.proof_media_key)] as const)));
   const packages = packageRows.map((p) => ({
-    ...toPackage(p, statusById.get(p.fulfillment_id) ?? null, assignmentById.get(p.fulfillment_id), consignments.get(p.fulfillment_id) ?? null),
+    ...withProof(toPackage(p, statusById.get(p.fulfillment_id) ?? null, assignmentById.get(p.fulfillment_id), consignments.get(p.fulfillment_id) ?? null), p, proofUrls.get(p.fulfillment_id) ?? null),
     milestones: toMilestones(milestoneRows.find((m) => m.package_id === p.fulfillment_id)),
     parcels: parcelRows
       .filter((b) => b.package_id === p.fulfillment_id)
@@ -341,7 +359,8 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
     id: order.id,
     orderNumber: order.order_number,
     status: order.status as OrderStatus,
-    stage: stageFor(statuses),
+    // The customer's word, exactly as their order page says it (pilot fix 16).
+    stage: (await orderStages(db, [order.id])).get(order.id) ?? stageFor(statuses),
     placedAt: order.placed_at ? order.placed_at.toISOString() : null,
     createdAt: order.created_at.toISOString(),
     deliveryType: order.delivery_type,

@@ -29,7 +29,7 @@ import {
 } from "lucide-react"
 
 import { Avatar, AvatarFallback, Badge, Button, toast } from "@effy/design-system/ui"
-import { ERASED_CUSTOMER_WORD, leastAdvanced, STATUS_WORD, type PackageStatusView } from "@effy/shared-types"
+import { ERASED_CUSTOMER_WORD, leastAdvanced, ORDER_STAGE_WORDS, STATUS_WORD, type PackageStatusView } from "@effy/shared-types"
 import { ActionBarButton, useActionBar, useActionBarDensity } from "@effy/web-kit/action-bar"
 import { ActivityButton, ActivityLogDrawer } from "@effy/web-kit/activity-log"
 import { ErrorState, PackageStatusPill, useHeaderDetail } from "@effy/web-kit/console"
@@ -59,6 +59,7 @@ import { moment } from "@/lib/format"
 import { canRecordOrderProgress } from "./access"
 import { CustomerOrderPreview } from "./components/CustomerOrderPreview"
 import { DeliveryInstructions } from "./components/DeliveryInstructions"
+import { ChangeDeliveryDetailsDialog } from "./components/ChangeDeliveryDetailsDialog"
 import { DeliveryTypeSection, type DeliveryMove } from "./components/DeliveryTypeSection"
 import { FeeBreakdown } from "./components/FeeBreakdown"
 import { OrderItemsSection, refundableOf } from "./components/OrderItemsSection"
@@ -135,6 +136,8 @@ function OrderPage({
   const arrival = useRecordArrival(order.id)
   const [actionError, setActionError] = useState<string | null>(null)
   const [moving, setMoving] = useState<DeliveryMove | null>(null)
+  // Pilot fix 25: correcting the address, phone and instructions.
+  const [correcting, setCorrecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [seed, setSeed] = useState<{ lines: Record<string, number>; version: number } | undefined>()
 
@@ -174,7 +177,8 @@ function OrderPage({
   // 113: an erased customer has no page, no address and no points to show - only "Deleted customer".
   const customerId = order.customerId
   const customerName = order.customerName ?? order.customerEmail ?? ERASED_CUSTOMER_WORD
-  const stage = CUSTOMER_STAGES.find((s) => s.stage === order.stage)
+  // A failed attempt is not a step on the track: its words are its own (pilot fix 16).
+  const stage = CUSTOMER_STAGES.find((s) => s.stage === order.stage) ?? (order.stage === "attempt_failed" ? { stage: order.stage, ...ORDER_STAGE_WORDS.attempt_failed } : undefined)
   const problems = order.packages.filter((p) => p.statusView?.status === "problem")
   const late = order.packages.filter((p) => p.late && p.statusView?.status !== "problem")
   const toHand = order.packages.find((p) => nextActionFor(p) !== "none")
@@ -442,6 +446,9 @@ function OrderPage({
                 movable && order.deliveryType === "effy"
                   ? { label: "Change day or time…", icon: CalendarClock, onSelect: () => setMoving("retime") }
                   : null,
+                canRecord && isPaid(order) && order.stage !== "on_the_way" && order.stage !== "delivered"
+                  ? { label: "Correct address…", icon: MapPin, onSelect: () => setCorrecting(true) }
+                  : null,
                 movable
                   ? {
                       label: order.deliveryType === "effy" ? "Send by courier…" : "Deliver by Effy…",
@@ -607,6 +614,15 @@ function OrderPage({
             onMovingChange={setMoving}
           >
             <AddressBlock title="Delivering to" address={order.deliveryAddress} />
+            {correcting ? (
+              <ChangeDeliveryDetailsDialog
+                orderId={order.id}
+                address={order.deliveryAddress}
+                instructions={order.deliveryInstructions ?? null}
+                open={correcting}
+                onOpenChange={setCorrecting}
+              />
+            ) : null}
             <DeliveryInstructions instructions={order.deliveryInstructions} />
             {order.billingAddress ? (
               <AddressBlock title="Billing" address={order.billingAddress} />

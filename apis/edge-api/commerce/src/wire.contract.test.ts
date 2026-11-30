@@ -148,6 +148,8 @@ describe("an order line", () => {
   it("is what the reorder and refund-request screens decode", async () => {
     const orders = createOrdersService({
       repo: {
+        stages: async (ids) => new Map(ids.map((id) => [id, "packing" as const])),
+        deliveryPhotos: async () => [],
         get: async () => ({
           id: "11111111-1111-4111-8111-111111111111", order_number: "EFY-1", status: "paid", placed_at: null, delivery_address: {}, billing_address: null,
           delivery_handover: null, delivery_note: null, item_subtotal_amount: "13.00", discount_amount: "0.00", promo_code: null, delivery_discount_amount: "0.00", promotions: null,

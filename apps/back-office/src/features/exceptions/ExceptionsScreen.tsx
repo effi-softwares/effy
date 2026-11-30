@@ -185,6 +185,18 @@ function exceptionColumns(canResolve: boolean): EffyColumnDef<DeliveryExceptionD
         <span className="whitespace-normal">
           <span className="font-medium">{reasonLabel(row.original.reason)}</span>
           {row.original.note ? <span className="mt-0.5 block text-sm text-muted-foreground">{row.original.note}</span> : null}
+          {/* Pilot fix 26: what the driver can show when a customer says "I was home". */}
+          {row.original.calledCustomer || row.original.photoUrl ? (
+            <span className="mt-0.5 block text-sm text-muted-foreground">
+              {row.original.calledCustomer ? "Called the customer" : null}
+              {row.original.calledCustomer && row.original.photoUrl ? " · " : null}
+              {row.original.photoUrl ? (
+                <a href={row.original.photoUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                  Photo of the door
+                </a>
+              ) : null}
+            </span>
+          ) : null}
         </span>
       ),
       meta: { label: "Reason" },

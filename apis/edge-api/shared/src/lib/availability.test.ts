@@ -5,6 +5,7 @@ import {
   outOfStock,
   productAvailableSql,
   purchasable,
+  shopSellingSql,
   STATUS_ACTIVE,
   stockHeldSql,
   variantAvailabilityColumns,
@@ -81,9 +82,18 @@ describe("variantPurchasableSql", () => {
 describe("productAvailableSql", () => {
   const sql = productAvailableSql("p");
 
-  it("is the product's status AND an EXISTS over its variants with the same variant rule", () => {
-    expect(sql).toMatch(/^p\.status = 'active' AND EXISTS \(/);
+  it("is the product's status AND its shop selling AND an EXISTS over its variants with the same variant rule", () => {
+    expect(sql.startsWith(`p.status = 'active' AND ${shopSellingSql("p.shop_id")} AND EXISTS (`)).toBe(true);
     expect(sql).toContain("av.product_id = p.id");
-    expect(sql).toContain(variantPurchasableSql("x", "av").replace("x.status = 'active' AND ", ""));
+    expect(sql).toContain(variantPurchasableSql("x", "av").replace(`x.status = 'active' AND ${shopSellingSql("x.shop_id")} AND `, ""));
+  });
+
+  it("pilot fix 29 - a shop not selling: suspended, paused, or closed today on Effy's clock", () => {
+    const selling = shopSellingSql("p.shop_id");
+    expect(selling).toContain("ss.status = 'active'");
+    expect(selling).toContain("paused_until");
+    expect(selling).toContain("public.shop_closed_day");
+    expect(selling).toMatch(/AT TIME ZONE '[A-Za-z_/]+'\)::date/);
+    expect(variantPurchasableSql("p", "v")).toContain(selling);
   });
 });

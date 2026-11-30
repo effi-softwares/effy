@@ -12,6 +12,9 @@ const REASON_TEXT: Record<string, string> = {
   no_refrigeration: "their vehicle cannot carry these goods",
   over_capacity: "the round is heavier than their vehicle can carry",
   cannot_meet_deadline: "they cannot finish it in time",
+  vehicle_check_due: "they have not checked their vehicle today",
+  vehicle_unsafe: "their vehicle was found unsafe",
+  vehicle_papers_expired: "their vehicle's registration, insurance or roadworthy has expired",
 };
 
 /** A refusal names the condition. */

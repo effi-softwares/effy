@@ -54,10 +54,17 @@ describe("order-delivered - what it says", () => {
   });
 });
 
+describe("order-delivered - pilot fix 24, the door photo", () => {
+  it("links to the photo on the order page when there is one, and says nothing of it otherwise", () => {
+    expect(render("order-delivered", vars, "customer", identity).text).toContain(`${vars.orderUrl}#delivery-photo`);
+    expect(render("order-delivered", { ...vars, hasPhoto: false }, "customer", identity).text).not.toContain("photo");
+  });
+});
+
 describe("order-delivered - what it must NEVER say", () => {
   it("has no var that could carry a shop, a package count, or a tracking reference", () => {
     const declared = Object.keys(CATALOG["order-delivered"].vars);
-    expect(declared.sort()).toEqual(["deliveredOn", "orderNumber", "orderUrl"]);
+    expect(declared.sort()).toEqual(["deliveredOn", "hasPhoto", "orderNumber", "orderUrl"]);
 
     for (const forbidden of ["shop", "package", "parcel", "count", "items", "reference", "tracking"]) {
       expect(

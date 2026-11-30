@@ -1477,6 +1477,23 @@
       ],
       "type": "string"
     },
+    "DeliveryPhotoDTO": {
+      "additionalProperties": false,
+      "description": "Pilot fix 24: where the driver left it - a photo taken at the door, one per drop. A short-lived signed link, never public; a signature is not shown (it is the customer's own). Never a driver, a note or a shop.",
+      "properties": {
+        "imageUrl": {
+          "type": "string"
+        },
+        "takenAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "imageUrl",
+        "takenAt"
+      ],
+      "type": "object"
+    },
     "DeliveryPromise": {
       "description": "What an Effy order was sold: a time on a day, a day with no time, or \"as soon as possible\".",
       "enum": [
@@ -2034,7 +2051,6 @@
     },
     "OrderDTO": {
       "additionalProperties": false,
-      "description": "Full order / receipt (GET /v1/orders/{id}).",
       "properties": {
         "amountPaidAfterRefunds": {
           "description": "What the shopper is out of pocket after refunds. Not a correction to `grandTotalAmount`, which is what was charged: a receipt must reconcile against a bank statement.",
@@ -2095,6 +2111,13 @@
             }
           ],
           "description": "What the customer told the driver, or null. Fixed once paid. Render nothing for null, and `note` as plain text."
+        },
+        "deliveryPhotos": {
+          "description": "Pilot fix 24: absent until a driver leaves a photo at the door.",
+          "items": {
+            "$ref": "#/definitions/DeliveryPhotoDTO"
+          },
+          "type": "array"
         },
         "discountAmount": {
           "description": "The promotional discount as computed at payment and stored, so the receipt stays explainable after a promotion changes. \"0.00\" when none.",
@@ -2490,12 +2513,13 @@
       "type": "object"
     },
     "OrderStage": {
-      "description": "The customer-facing progress vocabulary: a closed union rolled up server-side from every `shop_fulfillment.status` (`stageFor` in `apis/edge-api/shared/src/lib/order-completion.ts`).",
       "enum": [
         "confirmed",
         "packing",
+        "scheduled",
         "on_the_way",
-        "delivered"
+        "delivered",
+        "attempt_failed"
       ],
       "type": "string"
     },

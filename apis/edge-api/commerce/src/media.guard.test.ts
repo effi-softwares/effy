@@ -25,7 +25,9 @@ describe("pictures are addressed publicly, never signed (086)", () => {
       readFileSync(file, "utf8")
         .split("\n")
         .forEach((line, i) => {
-          if (/\b(presignRead|imageUrlOrNull|getSignedUrl)\s*\(/.test(line) || /amazonaws\.com/.test(line)) {
+          // Pilot fix 24: the one signed read is the customer's own delivery photo (evidence, never public).
+          const deliveryPhoto = file.endsWith("orders/service.ts") && /imageUrlOrNull\(p\.media_key\)/.test(line);
+          if (!deliveryPhoto && (/\b(presignRead|imageUrlOrNull|getSignedUrl)\s*\(/.test(line) || /amazonaws\.com/.test(line))) {
             offences.push(`${file.slice(src.length + 1)}:${i + 1}  ${line.trim()}`);
           }
         });

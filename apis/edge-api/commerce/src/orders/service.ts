@@ -1,7 +1,7 @@
 // The receipt itemises by product with an anonymous per-package summary: no shop ever appears.
 import {
   countsAsRefundedToCustomer, customerCancellable, customerRefundState, formatCents, imageWidthsField,
-  operatingStamp, parseCents, publicImageAddress, stageFor, widthsOf, type RequestScope,
+  imageUrlOrNull, operatingStamp, parseCents, publicImageAddress, widthsOf, type RequestScope,
 } from "@effy/edge-shared";
 import { customerCompensationOf } from "@effy/edge-shared/delivery";
 import { distinctArrivals, type CustomerRefundDTO, type DeliveryPromise, type OrderDeliveryDTO, type OrderDTO, type OrderSummaryDTO } from "@effy/shared-types";
@@ -154,9 +154,12 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
      * uses, so the list and the order page agree. Each is absent when it does not apply.
      */
     async list(customerId: string): Promise<OrderSummaryDTO[]> {
-      return Promise.all((await repo.list(customerId)).map(async (r) => {
+      const listed = await repo.list(customerId);
+      // One read for every paid order's word (pilot fix 16).
+      const stages = await repo.stages(listed.filter((r) => r.status === "paid").map((r) => r.id));
+      return Promise.all(listed.map(async (r) => {
         const paid = r.status === "paid";
-        const stage = paid && r.portion_statuses ? stageFor(r.portion_statuses) : undefined;
+        const stage = paid ? stages.get(r.id) : undefined;
         const arrivals = distinctArrivals(soldArrivals(r, (r.arrivals ?? []).map((a) => ({
           method: a.method, promisedFrom: a.promised_from, promisedTo: a.promised_to,
           // json_agg returns timestamps as text; the receipt's read returns a Date.
@@ -195,6 +198,12 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
         optional(scope, "payment method", () => repo.paymentMethod(orderId), null),
         optional(scope, "refunds", () => repo.refunds(orderId), []),
       ]);
+      // Pilot fix 24: a failed signing is a missing photo, never a failed order page.
+      const photos = (await optional(scope, "delivery photos", () => repo.deliveryPhotos(orderId), []))
+        .sort((a, b) => a.captured_at.getTime() - b.captured_at.getTime());
+      const deliveryPhotos = (
+        await Promise.all(photos.map(async (p) => ({ imageUrl: await imageUrlOrNull(p.media_key).catch(() => null), takenAt: p.captured_at.toISOString() })))
+      ).filter((p): p is { imageUrl: string; takenAt: string } => p.imageUrl !== null);
 
       const shortByPortion = new Map<string, { productName: string; quantity: number }[]>();
       for (const s of short) {
@@ -245,7 +254,7 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
             ...(unavailableItems ? { unavailableItems } : {}),
           };
         }),
-        stage: stageFor(statuses),
+        stage: (await repo.stages([orderId])).get(orderId) ?? "confirmed",
         cancellable: customerCancellable(row.status, statuses),
         ...refundBlock(row.grand_total_amount, refunds),
         ...paymentSplit(row, refunds),
@@ -258,6 +267,7 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
           windowEnd: a.window_end ? operatingStamp(a.window_end) : null,
         })))),
         ...deliveryOf(row),
+        ...(deliveryPhotos.length > 0 ? { deliveryPhotos } : {}),
       };
       return order as unknown as OrderDTO;
     },

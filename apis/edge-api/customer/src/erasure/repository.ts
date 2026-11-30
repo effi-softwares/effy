@@ -92,7 +92,9 @@ async function scrubOrders(
                            WHERE f.order_id = o.id AND cc.label_key IS NOT NULL)
                OR EXISTS (SELECT 1 FROM public.round_stop s JOIN public.delivery_proof p ON p.stop_id = s.id
                            WHERE s.order_id = o.id AND p.note IS NOT NULL)
-               OR EXISTS (SELECT 1 FROM public.refund_request rr WHERE rr.order_id = o.id AND rr.message <> $${args.length + 1}))
+               OR EXISTS (SELECT 1 FROM public.refund_request rr WHERE rr.order_id = o.id AND rr.message <> $${args.length + 1})
+               -- Pilot fix 25: a staff correction keeps the addresses it changed.
+               OR EXISTS (SELECT 1 FROM public.order_delivery_details_change dc WHERE dc.order_id = o.id))
         LIMIT $${args.length + 2}
         FOR UPDATE OF o`,
       [...args, REFUND_MESSAGE_REMOVED, limit],
@@ -109,6 +111,8 @@ async function scrubOrders(
     [ids],
   )
   await tx.query(`UPDATE public.refund_request SET message = $2 WHERE order_id = ANY($1::uuid[])`, [ids, REFUND_MESSAGE_REMOVED])
+  // Pilot fix 25: the record of a staff correction holds whole addresses; it goes (append-only, so deleted, not edited).
+  await tx.query(`DELETE FROM public.order_delivery_details_change WHERE order_id = ANY($1::uuid[])`, [ids])
   await tx.query(
     `UPDATE public.delivery_proof p SET note = NULL
        FROM public.round_stop s WHERE p.stop_id = s.id AND s.order_id = ANY($1::uuid[]) AND p.note IS NOT NULL`,

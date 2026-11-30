@@ -11,6 +11,8 @@ vi.mock("@effy/edge-shared", async (importOriginal) => ({
   query: (text: string, params?: unknown[]) => holder.pool!.query(text, params as never[]),
   withTransaction: async (fn: (c: unknown) => unknown) => fn(holder.pool),
   proposedRefunds: async () => [],
+  // Pilot fix 23: a signed link, without signing.
+  imageUrlOrNull: async (key: string | null | undefined) => (key ? `https://signed.example/${key}` : null),
 }));
 
 import { migrationSql } from "@effy/edge-shared/testing";
@@ -145,6 +147,28 @@ describe.skipIf(!RUN)("073 - package status on the order reads (real migrations)
       [d.stopId, ben],
     );
     expect(await statusOf(p.orderId)).toMatchObject({ status: "problem", detail: "Delivery attempt failed - nobody home" });
+  });
+
+  it("pilot fix 23 - a delivered package shows the driver's proof: how, who, when and a signed picture", async () => {
+    const p = await aPackage("same_day", "delivered");
+    const sam = await aDriver("Sam");
+    const d = await onRound("delivery", p, sam, "delivered", "done");
+    await pool.query(
+      `INSERT INTO public.delivery_proof (stop_id, method, media_key, note, captured_by_driver_id, captured_at, change_id)
+       VALUES ($1, 'photo', 'proof/x/abc.jpg', 'Behind the pot plant', $2, now(), gen_random_uuid())`,
+      [d.stopId, sam],
+    );
+    await pool.query(`INSERT INTO public.package_arrival (shop_fulfillment_id, source) VALUES ($1, 'driver_proof')`, [p.sfId]);
+    const arrival = (await getOrder(p.orderId))!.packages[0]!.arrival!;
+    expect(arrival.proof).toMatchObject({
+      method: "photo", imageUrl: "https://signed.example/proof/x/abc.jpg", driverName: "Sam", note: "Behind the pot plant",
+    });
+  });
+
+  it("pilot fix 23 - an arrival back-office recorded carries no proof", async () => {
+    const p = await aPackage("same_day", "collected");
+    await pool.query(`INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub) VALUES ($1, 'staff_recorded', 'staff')`, [p.sfId]);
+    expect((await getOrder(p.orderId))!.packages[0]!.arrival!.proof).toBeUndefined();
   });
 
   it("S5 - standard: handed over → With carrier; arrival → Delivered", async () => {

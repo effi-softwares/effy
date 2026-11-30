@@ -622,6 +622,10 @@ export interface DropFailRequest {
   reason: DeliveryFailureReason;
   note?: string;
   changeId: string;
+  /** Pilot fix 26: the driver called the customer before giving up. */
+  calledCustomer?: boolean;
+  /** Pilot fix 26: an optional photo of the door, uploaded first through the proof presign (`proof/<dropId>/…`). */
+  mediaKey?: string | null;
 }
 export interface DropFailResponse {
   status: "failed";

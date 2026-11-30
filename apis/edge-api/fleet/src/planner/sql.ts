@@ -2,6 +2,7 @@
 
 import { OPERATING_TZ } from "@effy/shared-types";
 import { COURIER_COLLECTION_SQL, heldSql, vehicleCheckStateSql } from "@effy/edge-shared/delivery";
+import { shopOpenNowSql } from "@effy/edge-shared";
 
 /** Who takes a parcel to the customer, over the gathers' aliases. */
 
@@ -37,6 +38,8 @@ export const GATHER_COLLECTION = `
    WHERE sf.status = 'ready_for_pickup'
      -- A package a driver declared missing waits for a dispatcher's decision.
      AND NOT ${heldSql("sf.id")}
+     -- Pilot fix 29: a shop paused or closed today is not visited (a pass only: staff may still assign one by hand).
+     AND ($1::uuid IS NOT NULL OR EXISTS (SELECT 1 FROM public.shop sh WHERE sh.id = sf.shop_id AND ${shopOpenNowSql("sh")}))
      -- ⚠ A COURIER COLLECTS IT FROM THE SUPPLIER: no Effy driver goes for it, ever - not in a
      -- pass and not when staff ask "who can take this one?". Asked through the ONE fragment, so the
      -- planner and the shop console cannot disagree about which parcels are the supplier's to hand over.
@@ -122,8 +125,11 @@ export const GATHER_DELIVERY = `
      AND NOT EXISTS (
            SELECT 1
              FROM public.round_package held
-             JOIN public.delivery_attempt_failure f ON f.stop_id = held.stop_id AND f.resolved_at IS NULL
+             JOIN public.delivery_attempt_failure f ON f.stop_id = held.stop_id
             WHERE held.shop_fulfillment_id = sf.id AND held.state = 'returned'
+              -- Pilot fix 32: held until decided, and then only a redelivery goes out again. Refunded, collected, by
+              -- courier or "other" is never re-planned (it used to be, today, with no window). NULL is an old resolve.
+              AND (f.resolved_at IS NULL OR f.resolution_outcome IS DISTINCT FROM 'redelivered' AND f.resolution_outcome IS NOT NULL)
          )
    GROUP BY sf.id, o.order_number, sf.shop_id, s.name, o.id, o.delivery_address,
             z.id, z.name, hc.checked_in_at, opd.window_start, opd.window_end
@@ -144,6 +150,9 @@ export const CANDIDATE_DRIVERS = `
          (ds.id IS NOT NULL)     AS on_duty,
          v.id                    AS vehicle_id,
          v.payload_kg            AS payload_kg,
+         to_char(v.registration_expires_on, 'YYYY-MM-DD') AS registration_expires_on,
+         to_char(v.insurance_expires_on, 'YYYY-MM-DD')    AS insurance_expires_on,
+         to_char(v.roadworthy_expires_on, 'YYYY-MM-DD')   AS roadworthy_expires_on,
          COALESCE(v.can_carry_chilled, false) AS can_carry_chilled,
          COALESCE(v.can_carry_frozen,  false) AS can_carry_frozen,
          COALESCE(

@@ -173,3 +173,37 @@ describe("PackageRows - 096 bags", () => {
     expect(document.getElementById("package-f1")).toHaveAttribute("data-highlighted", "true")
   })
 })
+
+describe("PackageRows - pilot fix 23, the delivery proof", () => {
+  const show = (proof: NonNullable<OrderPackage["arrival"]>["proof"]) =>
+    render(
+      <PackageRows
+        orderId="o1"
+        packages={[{ ...pkg, status: "delivered", arrival: { arrivedAt: "2026-11-30T05:12:00Z", source: "driver_proof", recordedBySub: null, note: null, proof } }]}
+        canRecord={false}
+        busy={false}
+        onHandoff={() => {}}
+        onArrival={() => {}}
+      />,
+    )
+
+  it("shows how it was proved, who and when, and the picture through its signed link", () => {
+    show({ method: "photo", imageUrl: "https://signed.example/proof/d1/x.jpg", capturedAt: "2026-11-30T05:12:00Z", driverName: "Sam Rivera", note: "Behind the pot plant" })
+    expect(screen.getByText(/Photo at the door · Sam Rivera/)).toBeInTheDocument()
+    expect(screen.getByText("Behind the pot plant")).toBeInTheDocument()
+    const img = screen.getByAltText("Where the order was left")
+    expect(img).toHaveAttribute("src", "https://signed.example/proof/d1/x.jpg")
+    expect(screen.getByTestId("delivery-proof-image")).toHaveAttribute("href", "https://signed.example/proof/d1/x.jpg")
+  })
+
+  it("a signature reads as one", () => {
+    show({ method: "signature", imageUrl: "https://signed.example/s.png", capturedAt: "2026-11-30T05:12:00Z", driverName: null, note: null })
+    expect(screen.getByText(/Signed for/)).toBeInTheDocument()
+    expect(screen.getByAltText("The customer's signature")).toBeInTheDocument()
+  })
+
+  it("no proof recorded shows only the arrival", () => {
+    show(null)
+    expect(screen.queryByText("Proof")).toBeNull()
+  })
+})

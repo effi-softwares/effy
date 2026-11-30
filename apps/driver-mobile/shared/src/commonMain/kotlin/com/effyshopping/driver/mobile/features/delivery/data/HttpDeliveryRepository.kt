@@ -178,9 +178,15 @@ class HttpDeliveryRepository(
         }
     }
 
-    override suspend fun fail(dropId: String, reason: FailureReason, note: String?, changeId: String): WriteOutcome {
+    override suspend fun fail(dropId: String, reason: FailureReason, note: String?, changeId: String, evidence: com.effyshopping.driver.mobile.features.delivery.domain.FailureEvidence): WriteOutcome {
         val path = "driver/v1/delivery/drops/$dropId/fail"
-        val body = DropFailRequest(changeID = changeId, reason = failureReason(reason), note = note)
+        // Pilot fix 26: the photo is uploaded first (the proof slot for this drop); with no signal it is left out.
+        val mediaKey = evidence.photo?.let { bytes -> uploadFailurePhoto(dropId, changeId, bytes) }
+        val body = DropFailRequest(
+            changeID = changeId, reason = failureReason(reason), note = note,
+            calledCustomer = evidence.calledCustomer.takeIf { it },
+            mediaKey = mediaKey,
+        )
         return request {
             offline.withReplay(path, json.encodeToString(DropFailRequest.serializer(), body), changeId, "Mark a drop undeliverable", queued = { WriteOutcome.QUEUED }) {
                 api.post(path) { setBody(body) }.ensureSuccess()
@@ -188,6 +194,22 @@ class HttpDeliveryRepository(
             }
         }
     }
+
+    /** Pilot fix 26: presign → upload; null when either fails (the failure is recorded without it). */
+    private suspend fun uploadFailurePhoto(dropId: String, changeId: String, bytes: ByteArray): String? =
+        try {
+            val contentType = imageContentType(bytes)
+            val presign = request {
+                api.post("driver/v1/delivery/drops/$dropId/proof/presign") {
+                    setBody(ProofPresignRequest(changeID = changeId, contentType = contentType, fileSize = bytes.size.toLong()))
+                }.ensureSuccess().body<ProofPresignResponse>()
+            }
+            if (uploadBytes(presign.uploadURL, bytes, contentType)) presign.mediaKey else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
+        }
 
     /** Saved and sent later with no signal, like every other driver write. */
     override suspend fun returnToHub(runId: String, changeId: String, handed: List<com.effyshopping.driver.mobile.core.scan.HandedOver>): WriteOutcome {

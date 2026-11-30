@@ -105,7 +105,7 @@ async function makeProduct(o: Opts = {}): Promise<string> {
   const inReview = o.inReview ?? !approved;
   const id = (await pool.query<{ id: string }>(
     `WITH p AS (INSERT INTO public.product (shop_id, primary_category_id, storage, gst_status, age_restricted, name, short_description, created_by, status, approved_at, review_state, submitted_at) VALUES ($1, (SELECT id FROM public.category WHERE key = 'laundry-liquid'), 'ambient', 'taxable', false, $2, 'A thing', 'seed', $5, $6, $7, CASE WHEN $7 = 'in_review' THEN now() - $8::interval ELSE NULL END) RETURNING *),
-     pv AS (INSERT INTO public.product_variant (product_id, shop_id, shop_price_amount, price_amount, compare_at_amount, shop_compare_at_amount) SELECT p.id, p.shop_id, COALESCE($3::numeric, $3::numeric)::numeric, ($3::numeric)::numeric, $4::numeric, $4::numeric FROM p RETURNING id)
+     pv AS (INSERT INTO public.product_variant (product_id, shop_id, weight_is_assumed, shop_price_amount, price_amount, compare_at_amount, shop_compare_at_amount) SELECT p.id, p.shop_id, false, COALESCE($3::numeric, $3::numeric)::numeric, ($3::numeric)::numeric, $4::numeric, $4::numeric FROM p RETURNING id)
 SELECT id FROM p`,
     [
       o.shop ?? shopId, o.name ?? "Sourdough", o.price ?? "10.00", o.was ?? null,
@@ -159,7 +159,7 @@ async function repriced(productId: string, shopPriceAmount: string) {
     options: [],
     variants: [{
       id: v.id, position: 0, optionValueIds: [null, null], sku: null, gtin: null, shopPriceAmount, shopCompareAtAmount: null,
-      weightGrams: null, packQuantity: null, packUnit: null, mediaStorageKey: null,
+      weightGrams: 500, packQuantity: null, packUnit: null, mediaStorageKey: null,
     }],
   };
 }

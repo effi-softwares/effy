@@ -86,6 +86,18 @@ const WORDS: Record<string, string> = {
   "move.effy": "Moved back to Effy delivery",
   collection: "Courier collection changed",
   refund: "Refund",
+  "details.corrected": "Delivery details corrected",
+  "attempt.failed": "Delivery attempt failed",
+  "attempt.decided": "Failed delivery decided",
+};
+
+/** Pilot fix 32: a failed attempt's reason, and what staff decided, in the console's words. */
+const ATTEMPT_REASON: Record<string, string> = {
+  nobody_home: "nobody home", wrong_address: "wrong address", customer_refused: "customer refused",
+  access_blocked: "couldn't get in", other: "something else",
+};
+const ATTEMPT_OUTCOME: Record<string, string> = {
+  redelivered: "redeliver", courier: "send by courier", refunded: "refunded, returned to the shop", collected: "customer collected", other: "other",
 };
 
 const reasonWords = (reason: string | null) =>
@@ -179,6 +191,28 @@ function entry(r: ActivityRow) {
         title: "Courier collection changed",
         detail: [`${MODE_WORDS[activityFact(r, "from") ?? ""] ?? "?"} → ${MODE_WORDS[activityFact(r, "to") ?? ""] ?? "?"}`, note].filter(Boolean).join(" - "),
       };
+    case "attempt": {
+      const reason = activityFact(r, "reason");
+      const outcome = activityFact(r, "outcome");
+      const n = activityFactNumber(r, "attempt");
+      if (sub === "failed") {
+        return {
+          title: n ? `Delivery attempt ${n} failed` : "Delivery attempt failed",
+          detail: [reason ? ATTEMPT_REASON[reason] ?? reason : null, activityFact(r, "called") === "true" ? "the driver called the customer" : null, note].filter(Boolean).join(" · ") || null,
+          tone: "problem" as const,
+        };
+      }
+      return { title: "Failed delivery decided", detail: [outcome ? ATTEMPT_OUTCOME[outcome] ?? outcome : null, note].filter(Boolean).join(" - ") || null };
+    }
+    case "details": {
+      // Pilot fix 25: where it was going, where it goes now, and why.
+      const from = activityFact(r, "from");
+      const to = activityFact(r, "to");
+      return {
+        title: WORDS[r.action] ?? "Delivery details corrected",
+        detail: [from && to && from !== to ? `${from} → ${to}` : null, activityFact(r, "reason")].filter(Boolean).join(" - ") || null,
+      };
+    }
     case "refund": {
       const kind = activityFact(r, "refundKind");
       const status = activityFact(r, "status") ?? "";
@@ -273,7 +307,32 @@ export function orderActivitySource(orderId: string): ActivitySource {
                   ELSE ${staffNameSql("r.actor_sub")} END,
              concat_ws(' ', r.reason, r.note, r.amount::text),
              jsonb_build_object('refundKind', r.kind, 'status', r.status, 'amount', r.amount::text, 'reason', r.reason, 'note', r.note)
-        FROM public.refund r WHERE r.order_id = $1::uuid`,
+        FROM public.refund r WHERE r.order_id = $1::uuid
+      UNION ALL
+      SELECT 'dd:' || x.id::text, x.created_at, 'delivery', 'details.corrected',
+             ${staffNameSql("x.actor_sub")},
+             concat_ws(' ', x.reason, x.after #>> '{address,line1}', x.after #>> '{address,city}'),
+             jsonb_build_object('reason', x.reason,
+                                'from', concat_ws(', ', x.before #>> '{address,line1}', x.before #>> '{address,city}'),
+                                'to', concat_ws(', ', x.after #>> '{address,line1}', x.after #>> '{address,city}'))
+        FROM public.order_delivery_details_change x WHERE x.order_id = $1::uuid
+      UNION ALL
+      SELECT 'af:' || f.id::text, f.failed_at, 'delivery', 'attempt.failed', d.name,
+             concat_ws(' ', f.reason, f.note),
+             jsonb_build_object('reason', f.reason, 'note', f.note, 'called', f.called_customer::text,
+                                'attempt', (SELECT count(*) FROM public.delivery_attempt_failure pf JOIN public.round_stop ps ON ps.id = pf.stop_id
+                                             WHERE ps.order_id = rs.order_id AND pf.failed_at <= f.failed_at))
+        FROM public.delivery_attempt_failure f
+        JOIN public.round_stop rs ON rs.id = f.stop_id
+        JOIN public.driver d ON d.id = f.driver_id
+       WHERE rs.order_id = $1::uuid
+      UNION ALL
+      SELECT 'ad:' || f.id::text, f.resolved_at, 'delivery', 'attempt.decided', NULL,
+             concat_ws(' ', f.resolution_outcome, f.resolution_note),
+             jsonb_build_object('outcome', f.resolution_outcome, 'note', f.resolution_note)
+        FROM public.delivery_attempt_failure f
+        JOIN public.round_stop rs ON rs.id = f.stop_id
+       WHERE rs.order_id = $1::uuid AND f.resolved_at IS NOT NULL`,
     args: [orderId],
     actionWords: WORDS,
     entry,

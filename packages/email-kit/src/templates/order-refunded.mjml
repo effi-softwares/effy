@@ -1,0 +1,37 @@
+<mjml lang="en" dir="ltr">
+  <mj-head>
+    <mj-include path="../generated/theme.mjml" />
+    <mj-title>Your {{effyProductName}} order {{orderNumber}}: refund of {{amount}}</mj-title>
+    <mj-preview>We've refunded {{amount}} for {{forWhat}}.</mj-preview>
+  </mj-head>
+
+  <mj-body width="600px">
+    <mj-include path="../components/header.mjml" />
+
+    <mj-section padding="0 32px 32px 32px">
+      <mj-column>
+        <mj-text mj-class="h1" css-class="e-ink e-h1">
+          We've refunded {{amount}}
+        </mj-text>
+
+        <mj-text mj-class="muted" css-class="e-muted" padding="12px 0 0 0">
+          For order {{orderNumber}}: {{forWhat}}.
+        </mj-text>
+
+        <mj-text mj-class="muted" css-class="e-muted" padding="12px 0 0 0">
+          {{whenLine}}
+        </mj-text>
+
+        <mj-button href="{{orderUrl}}" css-class="e-btn-bg e-btn-fg" align="left" padding="24px 0 0 0">
+          View your order
+        </mj-button>
+
+        <mj-text mj-class="small" css-class="e-muted" padding="20px 0 0 0">
+          Questions? Reply to this email or write to {{effySupportEmail}}.
+        </mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-include path="../components/footer.mjml" />
+  </mj-body>
+</mjml>

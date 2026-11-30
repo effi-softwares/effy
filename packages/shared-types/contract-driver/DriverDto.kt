@@ -773,8 +773,19 @@ data class ReturnParcel (
  */
 @Serializable
 data class DropFailRequest (
+    /**
+     * Pilot fix 26: the driver called the customer before giving up.
+     */
+    val calledCustomer: Boolean? = null,
+
     @SerialName("changeId")
     val changeID: String,
+
+    /**
+     * Pilot fix 26: an optional photo of the door, uploaded first through the proof presign
+     * (`proof/<dropId>/…`).
+     */
+    val mediaKey: String? = null,
 
     val note: String? = null,
     val reason: DeliveryFailureReason

@@ -13,7 +13,8 @@ import {
   RadioGroupItem,
   Textarea,
 } from "@effy/design-system/ui"
-import { EXCEPTION_OUTCOMES, type DeliveryExceptionDTO, type ExceptionOutcome } from "@effy/shared-types"
+import { EXCEPTION_OUTCOMES, MAX_DELIVERY_ATTEMPTS, type DeliveryExceptionDTO, type ExceptionOutcome } from "@effy/shared-types"
+import { Link } from "@tanstack/react-router"
 
 import { Callout } from "@effy/web-kit/patterns"
 
@@ -21,9 +22,14 @@ import { exceptionMutationError } from "./errorText"
 import { reasonLabel } from "./model"
 import { useResolveException } from "./queries"
 
+/**
+ * Pilot fix 32: each outcome must already be done - the server checks it. Redeliver: a new day or time on the order
+ * (at most two attempts). By courier: the order's "Send by courier…". Refunded: a refund on the order; never sent again.
+ */
 export const OUTCOME_WORDS: Record<ExceptionOutcome, { label: string; hint: string }> = {
-  redelivered: { label: "Redelivered", hint: "Given a new window from the order page" },
-  refunded: { label: "Refunded", hint: "The customer has their money back" },
+  redelivered: { label: "Redeliver", hint: "Choose a new day or time on the order first" },
+  courier: { label: "Send by courier", hint: "Use “Send by courier…” on the order first" },
+  refunded: { label: "Refund and return to the shop", hint: "Refund on the order first; it isn't sent again" },
   collected: { label: "Customer collected", hint: "Picked up from the hub" },
   other: { label: "Other", hint: "Say what happened below" },
 }
@@ -67,8 +73,12 @@ export function ResolveDialog({ exception: e, disabled }: { exception: DeliveryE
           <DialogHeader>
             <DialogTitle>Mark {e.orderNumber} dealt with</DialogTitle>
             <DialogDescription>
-              {reasonLabel(e.reason)} · {e.driverName} · the parcel is at the hub. Say how it ended so the next person
-              doesn't have to ask.
+              {reasonLabel(e.reason)} · {e.driverName} · attempt {e.attempt} of {MAX_DELIVERY_ATTEMPTS} · the parcel is at
+              the hub. Do the next step on the{" "}
+              <Link to="/orders/$orderId" params={{ orderId: e.orderId }} className="underline underline-offset-2">
+                order
+              </Link>
+              , then say how it ended here.
             </DialogDescription>
           </DialogHeader>
           <fieldset className="space-y-2">
@@ -78,7 +88,7 @@ export function ResolveDialog({ exception: e, disabled }: { exception: DeliveryE
               value={outcome}
               onValueChange={(v) => setOutcome(v as typeof outcome)}
             >
-              {EXCEPTION_OUTCOMES.map((o) => (
+              {EXCEPTION_OUTCOMES.filter((o) => o !== "redelivered" || e.attempt < MAX_DELIVERY_ATTEMPTS).map((o) => (
                 <Label
                   key={o}
                   className="flex cursor-pointer items-start gap-3 rounded-lg border bg-background p-3 text-sm font-normal transition-colors hover:bg-accent/50 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary-muted/40"

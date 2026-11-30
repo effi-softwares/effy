@@ -18,6 +18,7 @@ import {
   getOrdersToday,
   getOrderViewCounts,
   listOrders,
+  changeDeliveryDetails,
   changeDeliveryWindow,
   moveDelivery,
   previewDeliveryMove,
@@ -66,6 +67,8 @@ export const useDeliveryMove = (orderId: string) =>
   useOrderMutation(orderId, (body: DeliveryMoveRequest) => moveDelivery(orderId, body))
 export const useChangeDeliveryWindow = (orderId: string) =>
   useOrderMutation(orderId, (body: Parameters<typeof changeDeliveryWindow>[1]) => changeDeliveryWindow(orderId, body))
+export const useChangeDeliveryDetails = (orderId: string) =>
+  useOrderMutation(orderId, (body: Parameters<typeof changeDeliveryDetails>[1]) => changeDeliveryDetails(orderId, body))
 export const useCourierCollection = (orderId: string) =>
   useOrderMutation(orderId, (body: CourierCollectionInput) => changeCourierCollection(orderId, body))
 

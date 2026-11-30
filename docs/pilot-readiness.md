@@ -26,23 +26,23 @@ environment are out of scope. Items are in order, simplest first.
 | 13 | One "packed" message per order | Development ✅ built 2026-11-30 |
 | 14 | "Out for delivery" by email | Development ✅ built 2026-11-30 |
 | 15 | Unfulfilled shop part no longer freezes the order | Development ✅ built 2026-11-30 |
-| 16 | "Delivery attempt failed" status | Development |
-| 17 | Real product weights | Development |
-| 18 | Vehicle paperwork checked before work | Development |
-| 19 | Customer told about refunds | Development |
-| 20 | Customer told about cancellations and unavailable items | Development |
-| 21 | Customer told about a failed delivery | Development |
-| 22 | Customer told about a late delivery | Development |
-| 23 | Delivery proof in back-office | Development |
-| 24 | Delivery photo for the customer | Development |
-| 25 | Staff can correct a paid order's address | Development |
-| 26 | Evidence on a failed drop | Development |
-| 27 | Driver hours report | Development |
-| 28 | Money exports | Development |
-| 29 | A shop can pause or close for a day | Development |
-| 30 | Drops ordered by location | Development |
-| 31 | Orders shared between drivers by area | Development |
-| 32 | A real decision for failed deliveries | Development |
+| 16 | "Delivery attempt failed" status | Development ✅ built 2026-11-30 |
+| 17 | Real product weights | Development ✅ built 2026-11-30 |
+| 18 | Vehicle paperwork checked before work | Development ✅ built 2026-11-30 |
+| 19 | Customer told about refunds | Development ✅ built 2026-11-30 |
+| 20 | Customer told about cancellations and unavailable items | Development ✅ built 2026-11-30 |
+| 21 | Customer told about a failed delivery | Development ✅ built 2026-11-30 |
+| 22 | Customer told about a late delivery | Development ✅ built 2026-11-30 |
+| 23 | Delivery proof in back-office | Development ✅ built 2026-11-30 |
+| 24 | Delivery photo for the customer | Development ✅ built 2026-11-30 |
+| 25 | Staff can correct a paid order's address | Development ✅ built 2026-11-30 |
+| 26 | Evidence on a failed drop | Development ✅ built 2026-11-30 |
+| 27 | Driver hours report | Development ✅ built 2026-11-30 |
+| 28 | Money exports | Development ✅ built 2026-11-30 |
+| 29 | A shop can pause or close for a day | Development ✅ built 2026-11-30 |
+| 30 | Drops ordered by location | Development ⏸ skipped for the pilot |
+| 31 | Orders shared between drivers by area | Development ⏸ skipped for the pilot |
+| 32 | A real decision for failed deliveries | Development ✅ built 2026-11-30 |
 | 33 | Everything built is deployed to dev | Operator step |
 | 34 | Full end-to-end walk | Operator step |
 
@@ -246,6 +246,19 @@ the hub. Defined once in shared-types with Kotlin twins, and used by the website
 **Why:** Today the statuses are Confirmed · Packing · On the way · Delivered. A parcel sitting at the hub, or one whose
 delivery failed, says "On the way".
 
+**Status: ✅ built 2026-11-30, not deployed.**
+- **Words:** in `packages/shared-types/src/order-stage.ts` (fixture `order-stage.fixtures.json`, app twin
+  `OrderStageWords.kt`): Confirmed · Being packed · **Scheduled** ("Packed and waiting for its delivery time") · On the
+  way · Delivered, plus **Delivery attempt failed** ("We couldn't deliver it. We'll be in touch to arrange another
+  time."), drawn where "On the way" is.
+- **Rule:** the server works the word out from where each package really is (`orderStages` in `@effy/edge-shared`
+  status: hub check-in, the van, a failed attempt, the courier). It's used for the customer's list and order page and
+  for back-office's preview. A failed attempt on any package is what the order says.
+- **Live:** the customer's page now refreshes at hub check-in, at loading and at a failed drop.
+- **Deploy:** `SERVICE=commerce`, `orders`, `driver`; push (website and back-office); a new customer app build.
+  ⚠ An app installed before this can't read the two new words, so its order page fails to load for those orders.
+  Rebuild the app for the pilot.
+
 ## 17. Real product weights: Development
 
 **What we need:** A real weight required when a product is approved, or at least a list in back-office and in the shop
@@ -254,6 +267,14 @@ console of products still on the default weight.
 **Why:** `product_variant.weight_grams` defaults to 500 g. A shop that never sets weights gets every item counted as
 500 g, which makes both the fee's weight band and the van payload check wrong.
 
+**Status: ✅ built 2026-11-30, not migrated or deployed.** A size on sale whose weight was never given
+(`weight_is_assumed`) is now a missing required detail named "Weight" (migration `20261202110000_weight_required.sql`
+replaces `product_missing_required`). With nothing else changed: a shop can't submit it, Effy can't approve it (Effy's own
+drafts and imports wait for a weight too), and the shop's and back-office's **Missing details** lists show every product
+on sale still on 500 g. Those stay on sale. Deploy: `make db-up ENV=dev`, then `SERVICE=catalog`. The other services
+read the same function and need nothing. One catalogue list test (`products/list.container.test.ts`, "a page past the
+end") fails on the current code too; it isn't from this change.
+
 ## 18. Vehicle paperwork checked before work: Development
 
 **What we need:** The planner refuses a vehicle whose registration, insurance or roadworthy has expired (dates on Effy's
@@ -261,6 +282,12 @@ clock), with a reason shown to dispatch.
 
 **Why:** The dates are recorded on each vehicle (`apis/edge-api/fleet/src/vehicles`), but `eligibilityReasons` never
 reads them. An unregistered or uninsured van still gets work.
+
+**Status: ✅ built 2026-11-30, not deployed.** New reason `vehicle_papers_expired` ("Vehicle registration, insurance or
+roadworthy expired - update it on Vehicles"): any of the three dates before today on Effy's clock; a date not recorded
+is not a reason. Migration `20261202100000_exclusion_reasons.sql` also adds `vehicle_check_due` / `vehicle_unsafe` to
+the database's list. ⚠ They were missing, so switching the daily vehicle check on (item 6) would have made every
+planning pass fail. Deploy: `make db-up ENV=dev`, then `SERVICE=fleet`, then back-office.
 
 ## 19. Customer told about refunds: Development
 
@@ -293,6 +320,23 @@ was planned past the window's end.
 **Why:** The planner already knows (`collectLate`, late windows planned against the end of the day), but the customer
 isn't told. A courier order has a lateness check (`courier-late-sweep`). Effy windows have none.
 
+**Status of 19-22: ✅ built 2026-11-30, not migrated or deployed.** Five new customer notifications, push and email,
+under "Order updates" (migration `20261202120000_customer_order_notices.sql`; senders in
+`@effy/edge-shared/notifications` `customer-notices.ts`; five email-kit templates; the worker renders each from the
+records). The banners carry no amount, item or reason; the emails do.
+- **19 refund** (`order_refunded`): when a refund is issued (card, points or both), saying how much, what for and when it
+  arrives. A cancellation's refund isn't told twice.
+- **20 cancelled** (`order_cancelled`): once per order, with the refund. **Unavailable** (`order_items_unavailable`):
+  when a part is packed short or can't be supplied, listing the items; told again only when the list grows.
+- **21 failed delivery** (`order_delivery_failed`): at the driver's failed attempt, with the reason in plain words
+  (never the driver's note), and "we'll be in touch".
+- **22 running late** (`order_running_late`): once per order, sold a time only. It goes when its window's collection run
+  went without it, or its window ended with it not delivered.
+
+Deploy: `make db-up ENV=dev`, then `SERVICE=notifications` first (templates), then `shared`-using services:
+`commerce`, `orders` (refunds and cancellations live in both), `shop`, `driver`, `fleet`. Two status tests (`consignment`
+P6, orders `status` S4) fail on the current code too: they expect " - " where the status words say "—".
+
 ## 23. Delivery proof in back-office: Development
 
 **What we need:** The back-office order page shows each package's delivery photo or signature (through a presigned
@@ -310,6 +354,16 @@ The "delivered" email links to it.
 **Why:** Standard practice for leave-at-door delivery, and it answers most "where is my order" questions before they
 reach support.
 
+**Status of 23-24: ✅ built 2026-11-30, not deployed.**
+- **23:** back-office's order page shows each package's proof under its arrival: method, driver, time, the driver's note
+  and the picture, through a short-lived signed link. The `orders` stack can now read `proof/*`.
+- **24:** the customer's order page shows the door photo ("Where we left it") on the website and in the app. Commerce
+  signs a link for it: its only storage access, read-only `proof/*`, with the guards narrowed to exactly that. The
+  "Delivered" email links to it (`#delivery-photo`) when one exists. Signatures aren't shown to customers, and nothing
+  names the driver.
+
+Deploy: `SERVICE=orders`, `commerce`, `notifications`; push (website, back-office); a new customer app build.
+
 ## 25. Staff can correct a paid order's address: Development
 
 **What we need:** A back-office action to change a paid order's address, phone and delivery instructions until it is
@@ -318,6 +372,20 @@ out for delivery. It re-checks coverage, and is audited.
 **Why:** Checkout is the only thing that writes `delivery_address`. A typo in the address means a certain failed
 delivery, and nobody can fix it.
 
+**Status of 25: ✅ built 2026-11-30, not migrated or deployed.** Back-office › order › More › **Correct address…**:
+recipient, phone, street, suburb, state, postcode, hand-over and note, plus a required reason. New route `PUT
+/orders/v1/orders/{orderId}/delivery-details` (admin/manager; staff gateway +1).
+- **Refuses:** an unpaid order; one already out for delivery, delivered or handed to the courier; an Effy order moved
+  to a postcode Effy doesn't deliver (send it by courier first); a phone a driver can't call.
+- **Keeps:** the change in a new append-only table, `order_delivery_details_change` (migration
+  `20261202130000_order_delivery_details_change.sql`). It's shown in the order's activity drawer and deleted when the
+  customer's account is erased.
+- **Updates:** drivers, the customer's page and back-office re-read; drivers read the address live from the order.
+- **Not handled:** labels already printed keep the old address (the dialog says to reprint), and a postcode change
+  doesn't re-price the delivery fee.
+
+Deploy: `make db-up ENV=dev`, `SERVICE=orders`, `customer` (erasure), push (back-office).
+
 ## 26. Evidence on a failed drop: Development
 
 **What we need:** An optional photo and an "I called the customer" tick on the driver's Can't-deliver screen, stored
@@ -325,6 +393,17 @@ with the failure and shown on Exceptions.
 
 **Why:** A failure is a reason and a note only (`DropFailRequest`). There's nothing to show when a customer says "I was
 home".
+
+**Status of 26: ✅ built 2026-11-30, not migrated or deployed.**
+- **Driver app:** the Can't-deliver screen has "I called <name>" (ticked by itself when the driver taps Call) and
+  "Add a photo of the door (optional)", using the proof camera.
+- **Server:** the photo goes to the drop's proof slot and is held to item 11's rule. With no signal, the failure is
+  still recorded, without the photo. Migration `20261202140000_failed_drop_evidence.sql` adds `media_key` and
+  `called_customer`.
+- **Exceptions:** shows "Called the customer" and a "Photo of the door" signed link. The `fleet` stack gains read-only
+  `proof/*`, with its guard narrowed to exactly that.
+
+Deploy: `make db-up ENV=dev`, `SERVICE=driver`, `fleet`, push (back-office), a new driver app build.
 
 ## 27. Driver hours report: Development
 
@@ -345,6 +424,18 @@ see who is on duty now.
 **Why:** Back-office's only report is hand-overs, and console lists have no export. Paying suppliers and reconciling
 Stripe can't be done from the platform today.
 
+**Status of 27-28: ✅ built 2026-11-30, not deployed.** New back-office page **Orders › Exports** (`/reports/exports`;
+its tour is in spec 107 as RX). Admin and manager only. Periods are up to 92 days, with days on Effy's clock.
+- **27 driver hours:** `GET /fleet/v1/reports/driver-hours` (`export=csv` for the file). Duty time per driver per day
+  from duty sessions; a session past midnight counts on each day, and an open one counts to now. Totals per driver.
+- **28 money:** `GET /orders/v1/reports/money?report=sales|refunds|points|shops`, each a CSV:
+  - sales by day (items, discounts, delivery fees, total, by points, by card);
+  - every refund with its status and provider reference;
+  - the points ledger;
+  - what each shop is owed at shop prices, less shortfalls (parts not supplied are owed nothing).
+
+Deploy: `SERVICE=fleet`, `orders`, push (back-office). Staff gateway +2 routes (+3 with item 25).
+
 ## 29. A shop can pause or close for a day: Development
 
 **What we need:**
@@ -354,6 +445,22 @@ Stripe can't be done from the platform today.
 
 **Why:** A shop is only `active`, `suspended` or `disabled`, and only back-office can change that. A supplier closed
 for the day keeps selling, and those orders then fail.
+
+**Status of 29: ✅ built 2026-11-30, not migrated or deployed.**
+- **Rule:** "the shop is selling now" is now part of the one availability rule (`shopSellingSql` in
+  `@effy/edge-shared` availability): active, not paused, and not closed today on Effy's clock. Listings, cart and
+  checkout all follow it. ⚠ **This also fixes a gap:** a suspended or disabled shop's products were still on sale.
+- **Collection:** a paused or closed shop isn't visited (`shopOpenNowSql` in the planner). A suspended one still is,
+  since it may hold paid orders. Staff can still assign one by hand.
+- **Shop-web:** Catalog › Availability has an **Opening** strip: Pause sales (an hour, 4 hours, until I reopen), Reopen,
+  and Closed days. Saving needs a shop manager. Routes `GET`/`PUT /shop/v1/opening`.
+- **Back-office:** shop page › **Opening** panel shows both and can pause, reopen, add or clear closed days. What Effy
+  sets, the shop can't lift. Routes `GET`/`PUT /admin/v1/shops/{id}/opening`, audited.
+- **Writer:** one, `replaceOpening`. Migration `20261202150000_shop_pause_and_closed_days.sql`.
+
+Deploy: `make db-up ENV=dev`, then every service built on `@effy/edge-shared` availability: `storefront`, `commerce`,
+`customer`, `shop`, `admin`, `fleet` (and `inventory` if it sells). Then push (shop-web, back-office). Staff gateway is
+now 258/300 (86%); at 90% the rule is to stop adding routes.
 
 ## 30. Drops ordered by location: Development
 
@@ -372,6 +479,10 @@ driver, so each driver gets one part of town.
 (`apis/edge-api/fleet/src/planner/assign.ts`, `pickByLoad`). With two drivers, both cross the whole area. Each stop also
 counts as the same fixed time with no travel, so a far postcode costs the same as one next door.
 
+**Status of 30-31: ⏸ skipped for the pilot (decision 2026-11-30).** Both break the rule in specs 063/072, "sequencing is
+ordering, not geometry, and distance must never become a tie-break" (`fleet/src/planner/no-location.guard.test.ts`).
+Building them means amending that rule first.
+
 ## 32. A real decision for failed deliveries: Development
 
 **What we need:** On Exceptions, a returned failed parcel gets a decision, and each choice does the work:
@@ -386,6 +497,21 @@ the order page.
 (`apis/edge-api/fleet/src/exceptions/service.ts`, `planner/sql.ts:118-126`). Its window has passed, so it is planned
 again for today with no window chosen. That happens even when the outcome was "Refunded", unless staff also cancel the
 order. The correct tools already exist in `apis/edge-api/shared/src/delivery/override.ts`. Exceptions doesn't use them.
+
+**Status of 32: ✅ built 2026-11-30, not migrated or deployed.** On Exceptions, "Mark dealt with" now records a
+decision whose work has been done; the server refuses it otherwise (`ExceptionDecisionError`, worded in back-office):
+- **Redeliver:** needs a window or day still to come (change it on the order first), and is offered only below 2
+  attempts (`MAX_DELIVERY_ATTEMPTS`).
+- **Send by courier** (new outcome `courier`): needs the order already moved with "Send by courier…".
+- **Refund and return to the shop:** needs a refund made after the failure.
+- **Customer collected** and **Other** are as before.
+
+The planner re-plans a returned parcel only after **Redeliver**. Every other decision keeps it off the road; until now
+any resolution, "Refunded" included, sent it out again today with no window. Each row shows "attempt n of 2" and links
+to the order. The order's activity drawer lists each failed attempt (reason, whether the driver called) and the
+decision. The customer is told at the failure (item 21). Migration `20261202160000_failed_delivery_decision.sql`.
+
+Deploy: `make db-up ENV=dev`, `SERVICE=fleet`, `orders`, push (back-office).
 
 ## 33. Everything built is deployed to dev: Operator step
 

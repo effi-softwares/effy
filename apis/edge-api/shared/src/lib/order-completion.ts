@@ -55,7 +55,8 @@ export const NOT_COMING: readonly string[] = ["unfulfillable", "withdrawn"];
 
 // What the customer is told: one function for the shopper's page and the back-office console.
 
-export type CustomerOrderStage = "confirmed" | "packing" | "on_the_way" | "delivered";
+/** The customer's word (pilot fix 16: with "scheduled" and "attempt_failed", from `orderStages` in `status`). */
+export type CustomerOrderStage = import("@effy/shared-types").OrderStage;
 
 /** `ready_for_pickup` scores 1, not 2: packed on a shelf, possibly until tomorrow, it has not left. */
 const STAGE_RANK: Record<string, number> = {
@@ -69,7 +70,10 @@ const STAGE_RANK: Record<string, number> = {
 const STAGE_BY_RANK: readonly CustomerOrderStage[] = ["confirmed", "packing", "on_the_way", "delivered"];
 
 /**
- * The one word the customer is shown: the least advanced package's, revealing nothing of the fulfilment structure.
+ * ⚠ COARSE: from shop statuses alone, so it cannot see the hub or a failed attempt. The word customers are SHOWN is
+ * `orderStages` (`status/customer-stage.ts`, pilot fix 16); this one only decides whether a package move is worth a live
+ * refresh of the customer's page (`customerViewChanged`).
+ * The least advanced package's, revealing nothing of the fulfilment structure.
  * Packages that are not coming are left out (pilot fix 15): one the shop could not supply used to score 0 and pin the
  * order at "Confirmed" for good. With nothing left that is coming, the order says "Confirmed".
  */

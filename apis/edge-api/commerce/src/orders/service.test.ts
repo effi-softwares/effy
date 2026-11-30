@@ -1,4 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { stageFor } from "@effy/edge-shared";
+import { describe, expect, it, vi } from "vitest";
+
+// Pilot fix 24: a signed link, without signing (no bucket or credentials in a unit test).
+vi.mock("@effy/edge-shared", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  imageUrlOrNull: async (key: string | null | undefined) => (key ? `https://signed.example/${key}` : null),
+}));
 
 import type { OrdersRepository } from "./repository";
 import { createOrdersService, OrderNotFoundError, refundBlock } from "./service";
@@ -25,6 +32,12 @@ function repoWith(over: Partial<OrdersRepository> = {}): OrdersRepository {
     arrivals: async () => [],
     paymentMethod: async () => null,
     refunds: async () => [],
+    deliveryPhotos: async () => [],
+    // The words' rules are proven in shared (`customer-stage.test.ts`); here the coarse rule stands in, from the parts.
+    stages: async (ids) => {
+      const parts = await (over.fulfillments ?? (async () => [{ id: "f1", status: "pending", item_count: 2, subtotal_amount: "20.00" }]))(ORDER);
+      return new Map(ids.map((id) => [id, stageFor(parts.map((p) => p.status))]));
+    },
     ...over,
   };
 }
@@ -151,16 +164,39 @@ describe("the receipt", () => {
       repo: repoWith({ list: async () => [{ id: ORDER, order_number: "EFY-ABC123", status: "paid", placed_at: null, item_count: 3, grand_total_amount: "26.00", currency: "AUD", delivery_type: "effy", delivery_promise: "window" }] }),
     });
     expect(await svc.list("cust")).toEqual([
-      { id: ORDER, orderNumber: "EFY-ABC123", status: "paid", placedAt: null, itemCount: 3, grandTotalAmount: "26.00", currency: "AUD", delivery: { type: "effy", courierEstimate: null, promise: "window" } },
+      // A paid order always has its word (pilot fix 16: read for every paid order on the page at once).
+      { id: ORDER, orderNumber: "EFY-ABC123", status: "paid", placedAt: null, itemCount: 3, grandTotalAmount: "26.00", currency: "AUD", delivery: { type: "effy", courierEstimate: null, promise: "window" }, stage: "confirmed" },
     ]);
+  });
+});
+
+describe("pilot fix 24 - the delivery photo", () => {
+  it("a photo at the door is a signed link with its time, oldest drop first; none is no key at all", async () => {
+    const shot = (key: string, at: string) => ({ media_key: key, captured_at: new Date(at) });
+    const o = await read({ deliveryPhotos: async () => [shot("proof/d2/b.jpg", "2026-11-30T06:00:00Z"), shot("proof/d1/a.jpg", "2026-11-30T05:00:00Z")] });
+    expect(o.deliveryPhotos!.map((p) => p.takenAt)).toEqual(["2026-11-30T05:00:00.000Z", "2026-11-30T06:00:00.000Z"]);
+    expect(o.deliveryPhotos![0]!.imageUrl).toContain("proof/d1/a.jpg");
+    expect(JSON.stringify(o.deliveryPhotos)).not.toMatch(/driver|note/i);
+    expect(await read()).not.toHaveProperty("deliveryPhotos");
+  });
+
+  it("a read that fails still returns the order, without photos", async () => {
+    const o = await read({ deliveryPhotos: async () => { throw new Error("down"); } });
+    expect(o).not.toHaveProperty("deliveryPhotos");
   });
 });
 
 describe("what the order list says beside the totals (084)", () => {
   const base = { id: ORDER, order_number: "EFY-ABC123", placed_at: null, item_count: 3, grand_total_amount: "26.00", currency: "AUD", delivery_type: "effy" as const, delivery_promise: "window" as const };
   const imageAddress = async (k: string | null) => (k ? `https://img/${k}` : null);
-  const list = async (row: object) =>
-    (await createOrdersService({ repo: repoWith({ list: async () => [{ ...base, ...row } as never] }), imageAddress }).list("cust"))[0]!;
+  const list = async (row: Record<string, unknown> & { portion_statuses?: string[] }) =>
+    (await createOrdersService({
+      repo: repoWith({
+        list: async () => [{ ...base, ...row } as never],
+        stages: async (ids) => new Map(ids.map((id) => [id, stageFor(row.portion_statuses ?? [])])),
+      }),
+      imageAddress,
+    }).list("cust"))[0]!;
 
   it("⚠ the stage is the least advanced package's - one word, never the packages", async () => {
     const o = await list({ status: "paid", delivery_type: "effy", portion_statuses: ["collected", "received"] });

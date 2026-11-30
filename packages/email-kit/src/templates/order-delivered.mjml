@@ -23,6 +23,12 @@
           View your order
         </mj-button>
 
+        {{#if hasPhoto}}
+        <mj-text mj-class="muted" css-class="e-muted" padding="16px 0 0 0">
+          Your driver took a photo of where they left it: <a href="{{orderUrl}}#delivery-photo">see it on your order</a>.
+        </mj-text>
+        {{/if}}
+
         <mj-text mj-class="small" css-class="e-muted" padding="16px 0 0 0">
           Your <a href="{{orderUrl}}#documents">delivery note</a> shows everything you were sent.
         </mj-text>

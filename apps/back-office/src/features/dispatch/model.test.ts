@@ -17,6 +17,7 @@ describe("describeReasons", () => {
       "cannot_meet_deadline",
       "vehicle_check_due",
       "vehicle_unsafe",
+      "vehicle_papers_expired",
     ]
     for (const r of all) {
       expect(REASON_TEXT[r], `${r} has no wording`).toBeTruthy()

@@ -158,7 +158,8 @@ d("101 — product details: the one writer", () => {
 
     await pool.query(`DELETE FROM public.category_attribute WHERE category_id = $1 AND attribute_id = $2`, [rice, ids.allergens]);
     await pool.query(`SELECT public.rebuild_category_derived()`);
-    expect((await missingRequired(pool, [p])).get(p)).toEqual(["Country of origin"]);
+    // Pilot fix 17: the variant was written with no weight, so Weight is missing too.
+    expect((await missingRequired(pool, [p])).get(p)).toEqual(["Country of origin", "Weight"]);
 
     await pool.query(`UPDATE public.product SET primary_category_id = $2 WHERE id = $1`, [p, await leaf("weights-and-dumbbells")]);
     expect(await tx((q) => reconcileDetails(q, p, { dropHidden: true }))).toEqual(["Allergens"]);

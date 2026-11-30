@@ -38,6 +38,12 @@ export type NotificationType =
   | "order_with_courier"
   // Push + email, once per move.
   | "order_delivery_changed"
+  // Pilot fixes 19-22: push + email, "Order updates". The entity is the refund / failure; the others are the order.
+  | "order_refunded"
+  | "order_cancelled"
+  | "order_items_unavailable"
+  | "order_delivery_failed"
+  | "order_running_late"
   | "run_changed"
   | "run_withdrawn"
   | "run_opens_soon"
@@ -190,6 +196,23 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
     title: "A change to your delivery",
     body: "How your order is delivered has changed. Tap to see it.",
     destination: itsOrder,
+  },
+
+  // Pilot fixes 19-22. No amount, item or reason in the banner (lock screens are public): the email and the order say it.
+  order_refunded: {
+    ...customerOrder, title: "Refund on its way", body: "We've refunded part of your order. Tap to see it.", destination: itsOrder,
+  },
+  order_cancelled: {
+    ...customerOrder, title: "Order cancelled", body: "Your order was cancelled and refunded. Tap to see it.", destination: theOrder,
+  },
+  order_items_unavailable: {
+    ...customerOrder, title: "Some items aren't available", body: "We couldn't get everything in your order. Tap to see what.", destination: theOrder,
+  },
+  order_delivery_failed: {
+    ...customerOrder, title: "We couldn't deliver your order", body: "We'll be in touch to arrange another time.", destination: itsOrder,
+  },
+  order_running_late: {
+    ...customerOrder, title: "Your delivery is running late", body: "Sorry - it will arrive after its delivery time.", destination: theOrder,
   },
 
   // Points: no number in the banner.

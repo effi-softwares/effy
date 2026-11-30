@@ -18,6 +18,7 @@ const SEVERITY: Record<ExclusionReason, ReasonSeverity> = {
   // Vehicle facts: check it, or clear it on Exceptions.
   vehicle_check_due: "cannot",
   vehicle_unsafe: "cannot",
+  vehicle_papers_expired: "cannot",
 };
 
 const WORDS: Record<ExclusionReason, string> = {
@@ -31,6 +32,7 @@ const WORDS: Record<ExclusionReason, string> = {
   cannot_meet_deadline: "Round may run late",
   vehicle_check_due: "Vehicle not checked today",
   vehicle_unsafe: "Vehicle found unsafe",
+  vehicle_papers_expired: "Vehicle registration, insurance or roadworthy expired",
 };
 
 export function reasonSeverity(reason: ExclusionReason): ReasonSeverity {

@@ -16,7 +16,9 @@ export type ExclusionReason =
   | "cannot_meet_deadline"
   // Vehicle not checked today, or found unsafe and not cleared.
   | "vehicle_check_due"
-  | "vehicle_unsafe";
+  | "vehicle_unsafe"
+  // Pilot fix 18: the held vehicle's registration, insurance or roadworthy has expired (dates on Effy's clock).
+  | "vehicle_papers_expired";
 
 export interface CandidateDriver {
   driverId: string;
@@ -31,6 +33,10 @@ export interface CandidateDriver {
     payloadKg: number | null;
     canCarryChilled: boolean;
     canCarryFrozen: boolean;
+    /** yyyy-mm-dd as recorded; null when not recorded (not a reason: the date is unknown, not past). */
+    registrationExpiresOn?: string | null;
+    insuranceExpiresOn?: string | null;
+    roadworthyExpiresOn?: string | null;
   } | null;
   /** `zoneId: null` means every zone, including later ones. */
   clearances: ReadonlyArray<{
@@ -80,10 +86,20 @@ function isCleared(driver: CandidateDriver, work: WorkUnit): boolean {
  * expired licence keep getting work until about 11am the next day in Melbourne.
  */
 function licenceExpired(driver: CandidateDriver, now: Date): boolean {
-  if (driver.licenceExpiresOn === null) return false;
+  return expiredBy(driver.licenceExpiresOn, now);
+}
+
+/** A dated document is good through its whole expiry day on Effy's clock. Unknown (null) is not expired. */
+function expiredBy(expiresOn: string | null | undefined, now: Date): boolean {
+  if (!expiresOn) return false;
   const { year, month, day } = localDateParts(now);
   const today = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  return driver.licenceExpiresOn < today;
+  return expiresOn < today;
+}
+
+/** Pilot fix 18: an unregistered, uninsured or unroadworthy vehicle takes no work. */
+function vehiclePapersExpired(vehicle: NonNullable<CandidateDriver["vehicle"]>, now: Date): boolean {
+  return [vehicle.registrationExpiresOn, vehicle.insuranceExpiresOn, vehicle.roadworthyExpiresOn].some((d) => expiredBy(d, now));
 }
 
 /** Every reason, as data; empty means eligible. Never throws: "nobody eligible" is ordinary. */
@@ -101,6 +117,7 @@ export function eligibilityReasons(input: EligibilityInput): ExclusionReason[] {
   // A vehicle unchecked today, or found unsafe, takes no work.
   if (driver.vehicle !== null && driver.vehicleCheck === "due") reasons.push("vehicle_check_due");
   if (driver.vehicle !== null && driver.vehicleCheck === "unsafe") reasons.push("vehicle_unsafe");
+  if (driver.vehicle !== null && vehiclePapersExpired(driver.vehicle, now)) reasons.push("vehicle_papers_expired");
 
   if (driver.vehicle !== null) {
     if (

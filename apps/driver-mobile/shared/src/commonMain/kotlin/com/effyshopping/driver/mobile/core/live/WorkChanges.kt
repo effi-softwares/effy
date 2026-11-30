@@ -81,8 +81,8 @@ class SignallingDeliveryRepository(
         dropId: String, method: ProofMethod, bytes: ByteArray, note: String?, changeId: String, handed: List<HandedOver>,
     ): WriteOutcome = inner.completeWithMedia(dropId, method, bytes, note, changeId, handed).also { if (it.reached()) work.changed() }
 
-    override suspend fun fail(dropId: String, reason: FailureReason, note: String?, changeId: String): WriteOutcome =
-        inner.fail(dropId, reason, note, changeId).also { if (it.reached()) work.changed() }
+    override suspend fun fail(dropId: String, reason: FailureReason, note: String?, changeId: String, evidence: com.effyshopping.driver.mobile.features.delivery.domain.FailureEvidence): WriteOutcome =
+        inner.fail(dropId, reason, note, changeId, evidence).also { if (it.reached()) work.changed() }
 
     override suspend fun returnToHub(runId: String, changeId: String, handed: List<HandedOver>): WriteOutcome =
         inner.returnToHub(runId, changeId, handed).also { if (it.reached()) work.changed() }

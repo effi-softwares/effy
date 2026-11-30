@@ -14,7 +14,31 @@
  * between shoppers and pass none.
  */
 
+import { OPERATING_TZ } from "@effy/shared-types";
+
 export const STATUS_ACTIVE = "active";
+
+/** Pilot fix 29: what a product of a shop that is not selling right now reads as, where a status is read. */
+export const STATUS_SHOP_CLOSED = "shop_closed";
+
+/**
+ * Pilot fix 29: the shop `shopId` (a SQL expression) is selling now - active (a suspended or disabled shop's products were
+ * still on sale until this), not paused, and not closed today on Effy's clock. The ONLY place this is written; the planner
+ * asks it too (a shop not selling is not visited for collection).
+ */
+export function shopSellingSql(shopId: string): string {
+  return `EXISTS (SELECT 1 FROM public.shop ss WHERE ss.id = ${shopId} AND ss.status = '${STATUS_ACTIVE}' AND ${shopOpenNowSql("ss")})`;
+}
+
+/**
+ * Pilot fix 29: shop row `s` is open now - not paused and not closed today on Effy's clock (its status aside). Collection
+ * asks this alone: a suspended shop may still hand over what it already packed; a closed one is not there.
+ */
+export function shopOpenNowSql(s: string): string {
+  return `NOT (${s}.paused_at IS NOT NULL AND ${s}.paused_at <= now() AND (${s}.paused_until IS NULL OR ${s}.paused_until > now()))
+          AND NOT EXISTS (SELECT 1 FROM public.shop_closed_day cd
+                           WHERE cd.shop_id = ${s}.id AND cd.day = (now() AT TIME ZONE '${OPERATING_TZ}')::date)`;
+}
 
 export const VARIANT_STATE_ACTIVE = "active";
 
@@ -36,12 +60,12 @@ function variantSellable(v: string, exceptCustomer?: string): string {
 
 /** `status` stops the product, `state` stops this variant, stock is a fact about a shelf less what checkouts hold. */
 export function variantPurchasableSql(p: string, v: string, exceptCustomer?: string): string {
-  return `${p}.status = '${STATUS_ACTIVE}' AND ${variantSellable(v, exceptCustomer)}`;
+  return `${p}.status = '${STATUS_ACTIVE}' AND ${shopSellingSql(`${p}.shop_id`)} AND ${variantSellable(v, exceptCustomer)}`;
 }
 
 /** On sale, and some variant sellable. */
 export function productAvailableSql(p: string, exceptCustomer?: string): string {
-  return `${p}.status = '${STATUS_ACTIVE}' AND EXISTS (
+  return `${p}.status = '${STATUS_ACTIVE}' AND ${shopSellingSql(`${p}.shop_id`)} AND EXISTS (
         SELECT 1 FROM public.product_variant av
          WHERE av.product_id = ${p}.id AND ${variantSellable("av", exceptCustomer)})`;
 }
@@ -49,7 +73,9 @@ export function productAvailableSql(p: string, exceptCustomer?: string): string 
 /** What a query must select (aliases `p`, `v`) for `purchasable` to be answerable. */
 export function variantAvailabilityColumns(exceptCustomer?: string): string {
   return (
-    "p.status AS status, v.state AS variant_state, v.stock_tracked AS stock_tracked, v.stock_on_hand AS stock_on_hand, " +
+    // Pilot fix 29: a shop not selling reads as a status that is not `active`, so `purchasable` refuses it unchanged.
+    `CASE WHEN ${shopSellingSql("p.shop_id")} THEN p.status ELSE '${STATUS_SHOP_CLOSED}' END AS status, ` +
+    "v.state AS variant_state, v.stock_tracked AS stock_tracked, v.stock_on_hand AS stock_on_hand, " +
     `${stockHeldSql("v", exceptCustomer)} AS stock_held`
   );
 }

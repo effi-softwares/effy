@@ -422,6 +422,12 @@ export interface PackageRow {
   arrival_source: string | null;
   arrival_by: string | null;
   arrival_note: string | null;
+  /** Pilot fix 23: the latest proof at this package's door, if a driver captured one. */
+  proof_method: "photo" | "signature" | "contactless" | null;
+  proof_media_key: string | null;
+  proof_at: Date | null;
+  proof_driver: string | null;
+  proof_note: string | null;
   // Melbourne dates computed by Postgres; nothing downstream rebuilds one.
   promised_date: string | null;
   window_start: Date | null;
@@ -452,6 +458,8 @@ export async function packages(orderId: string): Promise<PackageRow[]> {
             h.handed_over_at AS handoff_at, h.recorded_by_sub AS handoff_by, h.note AS handoff_note,
             pa.arrived_at AS arrival_at, pa.source AS arrival_source,
             pa.recorded_by_sub AS arrival_by, pa.note AS arrival_note,
+            pf.method AS proof_method, pf.media_key AS proof_media_key, pf.captured_at AS proof_at,
+            pf.driver_name AS proof_driver, pf.note AS proof_note,
             opd.promised_to::text AS promised_date,
             opd.window_start, opd.window_end,
             -- ⚠ The booking belongs to the ORDER; only its windowed packages are in the slot.
@@ -468,6 +476,14 @@ export async function packages(orderId: string): Promise<PackageRow[]> {
   LEFT JOIN public.delivery_slot_booking b ON b.order_id = sf.order_id
   LEFT JOIN public.carrier_handoff h  ON h.shop_fulfillment_id = sf.id
   LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
+  LEFT JOIN LATERAL (
+         SELECT dp.method, dp.media_key, dp.captured_at, dp.note, d.name AS driver_name
+           FROM public.round_package rp
+           JOIN public.round_stop rs ON rs.id = rp.stop_id AND rs.kind = 'customer_drop'
+           JOIN public.delivery_proof dp ON dp.stop_id = rs.id
+      LEFT JOIN public.driver d ON d.id = dp.captured_by_driver_id
+          WHERE rp.shop_fulfillment_id = sf.id
+          ORDER BY dp.captured_at DESC LIMIT 1) pf ON true
   ${COURIER_SERVICE_JOIN}
       WHERE sf.order_id = $1
    ORDER BY s.name`,

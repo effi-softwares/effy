@@ -272,6 +272,23 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
+  shopOpeningV1:
+    handler: src/functions/shop-opening-v1.handler
+    description: A shop's pause and closed days, seen and overridden by Effy (pilot fix 29). Read = active staff; write = admin/manager.
+    events:
+      - httpApi:
+          method: GET
+          path: /admin/v1/shops/{shopId}/opening
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+      - httpApi:
+          method: PUT
+          path: /admin/v1/shops/{shopId}/opening
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
   shopDeleteV1:
     handler: src/functions/shop-delete-v1-delete.handler
     description: Remove a dependent-free shop - 009

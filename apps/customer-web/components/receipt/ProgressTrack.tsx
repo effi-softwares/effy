@@ -1,6 +1,6 @@
-import { Check, House, Package, Truck } from "lucide-react"
+import { CalendarClock, Check, CircleAlert, House, Package, Truck } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
-import type { OrderStage } from "@effy/shared-types"
+import { ORDER_STAGE_TRACK, ORDER_STAGE_WORDS, orderStageStep, type OrderStage } from "@effy/shared-types"
 
 import { cn } from "@/lib/utils"
 
@@ -16,24 +16,32 @@ import { cn } from "@/lib/utils"
  * A row from the width of a phone up; a column in anything narrower (the checkout confirmation's side
  * panel) - decided by the space it is given, not the screen, so the same component fits both.
  */
-const STEPS: ReadonlyArray<{ stage: OrderStage; label: string; note: string; icon: LucideIcon }> = [
-  { stage: "confirmed", label: "Confirmed", note: "We've received your payment", icon: Check },
-  { stage: "packing", label: "Being packed", note: "Your order is being picked", icon: Package },
-  { stage: "on_the_way", label: "On the way", note: "Out for delivery", icon: Truck },
-  { stage: "delivered", label: "Delivered", note: "Your order has arrived", icon: House },
-]
+const ICONS: Record<(typeof ORDER_STAGE_TRACK)[number], LucideIcon> = {
+  confirmed: Check,
+  packing: Package,
+  scheduled: CalendarClock,
+  on_the_way: Truck,
+  delivered: House,
+}
+
+/** The five steps in the shared words (pilot fix 16). A failed attempt is drawn at "On the way", in its own words. */
+function stepsFor(stage: OrderStage) {
+  return ORDER_STAGE_TRACK.map((s) =>
+    stage === "attempt_failed" && s === "on_the_way"
+      ? { stage: s, ...ORDER_STAGE_WORDS.attempt_failed, icon: CircleAlert }
+      : { stage: s, ...ORDER_STAGE_WORDS[s], icon: ICONS[s] },
+  )
+}
 
 export function ProgressTrack({ stage, className }: { stage: OrderStage; className?: string }) {
-  const current = Math.max(
-    0,
-    STEPS.findIndex((s) => s.stage === stage),
-  )
+  const STEPS = stepsFor(stage)
+  const current = Math.max(0, orderStageStep(stage))
   // Delivered is the end of the line: its step is finished, not "in progress".
   const finished = stage === "delivered"
 
   return (
     <div className={cn("@container", className)}>
-      <ol aria-label="Order progress" className="grid @md:grid-cols-4">
+      <ol aria-label="Order progress" className="grid @md:grid-cols-5">
         {STEPS.map((step, i) => {
           const done = i < current || (finished && i === current)
           const isCurrent = i === current && !finished

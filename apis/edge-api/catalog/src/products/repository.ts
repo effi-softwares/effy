@@ -113,7 +113,7 @@ export async function listProducts(req: ProductListRequest, read: { limit: numbe
             EXISTS (SELECT 1 FROM public.product_variant v
                       LEFT JOIN public.shop_stock_settings s ON s.shop_id = v.shop_id
                      WHERE v.product_id = p.id AND ${LOW_STOCK_PREDICATE}) AS low_stock,
-            (SELECT count(DISTINCT x.attribute_id)::int FROM public.product_missing_required(p.id) x) AS missing_required,
+            (SELECT count(DISTINCT COALESCE(x.attribute_id::text, x.attribute_name))::int FROM public.product_missing_required(p.id) x) AS missing_required,
             p.updated_at, p.updated_at::text AS version
        FROM f
        JOIN public.product p ON p.id = f.id

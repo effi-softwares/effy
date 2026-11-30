@@ -6,6 +6,10 @@ import { canResolveExceptions } from "./access"
 import { locationLabel, reasonLabel } from "./model"
 
 const row = (over: Partial<DeliveryExceptionDTO> = {}): DeliveryExceptionDTO => ({
+  calledCustomer: false,
+  attempt: 1,
+  orderId: "o-1",
+  photoUrl: null,
   exceptionId: "e1",
   stopId: "s1",
   orderNumber: "EFY-1",

@@ -95,6 +95,23 @@ package:
   individually: true
 
 functions:
+  shopOpeningV1:
+    handler: src/functions/shop-opening-v1.handler
+    description: When the shop is selling - its pause and closed days (pilot fix 29). Read = its staff; write = shop manager.
+    events:
+      - httpApi:
+          method: GET
+          path: /shop/v1/opening
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+      - httpApi:
+          method: PUT
+          path: /shop/v1/opening
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+
   # Two probes: a combined one cannot tell "not deployed" from "database down".
   healthz:
     handler: src/functions/healthz-get.handler

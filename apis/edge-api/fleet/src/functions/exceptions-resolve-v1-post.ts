@@ -2,10 +2,10 @@ import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda";
 
 import { announceDispatch } from "../lib/live";
 import type { AuthedEvent } from "@effy/edge-shared";
-import { json, preamble, problem } from "@effy/edge-shared";
+import { refused, json, preamble, problem } from "@effy/edge-shared";
 import type { ResolveExceptionRequest } from "@effy/shared-types";
 
-import { ExceptionNotFoundError, ExceptionOutcomeError, resolveException } from "../exceptions/service";
+import { ExceptionDecisionError, ExceptionNotFoundError, ExceptionOutcomeError, resolveException } from "../exceptions/service";
 import { mapDispatchError } from "../shared/dispatch-handler-support";
 import { denied, guard } from "../shared/handler-support";
 
@@ -35,6 +35,8 @@ export const handler = async (event: AuthedEvent, context: Context): Promise<API
     if (err instanceof ExceptionOutcomeError) {
       return problem(400, "invalid_request", "Can't record that outcome", err.message, scope);
     }
+    // Pilot fix 32: the decision's work is not done yet; the console words it from `code`.
+    if (err instanceof ExceptionDecisionError) return refused(scope, 409, err.code, err.message, { code: err.code });
     if (err instanceof ExceptionNotFoundError) {
       return problem(404, "not_found", "Not available", "That exception is not available.", scope);
     }

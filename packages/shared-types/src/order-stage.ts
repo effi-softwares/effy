@@ -1,0 +1,33 @@
+/**
+ * The customer's one word for an order (pilot fix 16): where the whole order has got to, rolled up on the server from
+ * where each of its packages is (`customerStageOf` / `orderStageOf` in `@effy/edge-shared` status). One set of words
+ * for every surface - customer-web, back-office's customer preview and the customer app, whose twin is
+ * `OrderStageWords.kt`, pinned to `order-stage.fixtures.json` (as is this file, by `order-stage.test.ts`).
+ *
+ * The track is five steps. `attempt_failed` is not a step: it is shown in place of "On the way", because that is where
+ * the order was when the attempt failed. Nothing here tells a customer how many suppliers filled the order.
+ */
+export const ORDER_STAGE_TRACK = ["confirmed", "packing", "scheduled", "on_the_way", "delivered"] as const;
+
+export type OrderStage = (typeof ORDER_STAGE_TRACK)[number] | "attempt_failed";
+
+export interface OrderStageWords {
+  /** The badge and the step's name. */
+  label: string;
+  /** Under the step. */
+  note: string;
+}
+
+export const ORDER_STAGE_WORDS: Record<OrderStage, OrderStageWords> = {
+  confirmed: { label: "Confirmed", note: "We've received your payment" },
+  packing: { label: "Being packed", note: "Your order is being picked" },
+  scheduled: { label: "Scheduled", note: "Packed and waiting for its delivery time" },
+  on_the_way: { label: "On the way", note: "Out for delivery" },
+  delivered: { label: "Delivered", note: "Your order has arrived" },
+  attempt_failed: { label: "Delivery attempt failed", note: "We couldn't deliver it. We'll be in touch to arrange another time." },
+};
+
+/** The step a stage is drawn at: a failed attempt sits where "On the way" does. */
+export function orderStageStep(stage: OrderStage): number {
+  return stage === "attempt_failed" ? ORDER_STAGE_TRACK.indexOf("on_the_way") : ORDER_STAGE_TRACK.indexOf(stage);
+}

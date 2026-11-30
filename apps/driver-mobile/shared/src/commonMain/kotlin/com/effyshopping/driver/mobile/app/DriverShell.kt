@@ -426,7 +426,7 @@ fun DriverShell(
                                 container.analyticsDriver.capture(AnalyticsEvent.DropCompleted(method.name.lowercase()))
                                 vm.deliver(route.dropId, method, bytes, note, handed)
                             },
-                            onFail = { reason, note -> vm.fail(route.dropId, reason, note) },
+                            onFail = { reason, note, evidence -> vm.fail(route.dropId, reason, note, evidence) },
                             onNext = {
                                 val next = vm.nextOpenDrop(route.dropId)
                                 tabs.pop()

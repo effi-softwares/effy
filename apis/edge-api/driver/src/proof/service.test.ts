@@ -208,3 +208,27 @@ describe("submitFailure — US2", () => {
     expect(recordFailure).toHaveBeenCalledOnce();
   });
 });
+
+describe("pilot fix 26 - evidence on a failed drop", () => {
+  const fail = (extra: Record<string, unknown>) =>
+    submitFailure("d1", "drv1", { reason: "nobody_home", changeId: change, ...extra } as never);
+
+  it("records that the driver called, and a photo held to the proof rule", async () => {
+    await fail({ calledCustomer: true, mediaKey: key() });
+    expect(storedObject).toHaveBeenCalledWith(key(), { forbiddenMeansMissing: true });
+    expect(recordFailure).toHaveBeenCalledWith(expect.objectContaining({ calledCustomer: true, mediaKey: key() }));
+  });
+
+  it("no evidence is fine: not called, no photo", async () => {
+    await fail({});
+    expect(recordFailure).toHaveBeenCalledWith(expect.objectContaining({ calledCustomer: false, mediaKey: null }));
+    expect(storedObject).not.toHaveBeenCalled();
+  });
+
+  it("refuses another drop's photo, or one that never landed, and records nothing", async () => {
+    await expect(fail({ mediaKey: key("d2") })).rejects.toMatchObject({ field: "mediaKey" });
+    vi.mocked(storedObject).mockResolvedValueOnce(null);
+    await expect(fail({ mediaKey: key() })).rejects.toMatchObject({ field: "mediaKey" });
+    expect(recordFailure).not.toHaveBeenCalled();
+  });
+});

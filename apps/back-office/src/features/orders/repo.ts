@@ -15,6 +15,7 @@ import type {
   RecordArrivalRequest,
   RecordHandoffRequest,
   AdminLookupDTO,
+  DeliveryDetailsChangeRequest,
 } from "@effy/shared-types"
 
 import { isDomainError } from "@effy/api-client"
@@ -125,6 +126,11 @@ export function previewDeliveryMove(orderId: string, to: DeliveryType): Promise<
 
 export function moveDelivery(orderId: string, body: DeliveryMoveRequest): Promise<DeliveryMoveResponse> {
   return api.post(`/orders/v1/orders/${orderId}/delivery-move`, body)
+}
+
+/** Pilot fix 25: correct a paid order's address, phone and instructions. */
+export function changeDeliveryDetails(orderId: string, body: DeliveryDetailsChangeRequest): Promise<{ changeId: string; changedAt: string }> {
+  return api.put(`/orders/v1/orders/${orderId}/delivery-details`, body)
 }
 
 export function changeDeliveryWindow(

@@ -11,6 +11,8 @@ const get = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/api", () => ({ api: { get } }))
 const setVariantState = vi.hoisted(() => vi.fn())
 vi.mock("../repo", () => ({ setVariantState }))
+// Pilot fix 29: the opening strip has its own test (ShopOpening.test.tsx).
+vi.mock("../ShopOpening", () => ({ ShopOpening: () => null }))
 
 const { AvailabilityScreen } = await import("../AvailabilityScreen")
 

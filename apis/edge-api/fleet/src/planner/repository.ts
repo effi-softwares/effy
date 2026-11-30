@@ -104,6 +104,9 @@ interface CandidateRow {
   on_duty: boolean;
   vehicle_id: string | null;
   payload_kg: number | null;
+  registration_expires_on: string | null;
+  insurance_expires_on: string | null;
+  roadworthy_expires_on: string | null;
   can_carry_chilled: boolean;
   can_carry_frozen: boolean;
   clearances: Array<{ function: "collection" | "delivery"; zoneId: string | null }>;
@@ -126,6 +129,9 @@ export async function loadCandidates(db: Queryable = pooled): Promise<PlannerCan
           payloadKg: r.payload_kg,
           canCarryChilled: r.can_carry_chilled,
           canCarryFrozen: r.can_carry_frozen,
+          registrationExpiresOn: r.registration_expires_on,
+          insuranceExpiresOn: r.insurance_expires_on,
+          roadworthyExpiresOn: r.roadworthy_expires_on,
         }
       : null,
     clearances: r.clearances ?? [],

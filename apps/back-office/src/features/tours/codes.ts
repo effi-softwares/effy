@@ -10,6 +10,7 @@ export const CODE_TO_KEY: Readonly<Record<string, string>> = {
   DS: "dispatch",
   RD: "round",
   HR: "handover-report",
+  RX: "reports-exports",
   CP: "courier-parcels",
   EX: "exceptions",
   HS: "hub-station",

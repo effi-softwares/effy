@@ -6,7 +6,8 @@ import type { ListPage } from "./list";
  */
 
 import type { OrderPaymentSplitDTO } from "./points";
-import type { OrderStage, OrderStatus } from "./order";
+import type { OrderStatus } from "./order";
+import type { OrderStage } from "./order-stage";
 // The refund vocabulary is shared with the customer contract; what differs is how much is shown (`RefundDTO` vs `CustomerRefundDTO`).
 import type {
   ProposedRefundDTO,
@@ -241,6 +242,22 @@ export interface PackageArrivalDTO {
   source: ArrivalSource;
   /** Null for `driver_proof`, where the driver is attributable through the delivery. */
   recordedBySub: string | null;
+  note: string | null;
+  /**
+   * Pilot fix 23: what the driver captured at the door - for support's "I never got it". Null when the arrival was not
+   * a driver's proof. `imageUrl` is a short-lived signed link (never public), null for contactless-without-photo or a
+   * photo erased with the account.
+   */
+  proof?: DeliveryProofDTO | null;
+}
+
+/** A driver's proof of delivery, as staff see it. */
+export interface DeliveryProofDTO {
+  method: "photo" | "signature" | "contactless";
+  imageUrl: string | null;
+  capturedAt: string;
+  driverName: string | null;
+  /** The driver's own note, staff only. */
   note: string | null;
 }
 
@@ -586,3 +603,26 @@ export interface DeliveryMoveResponse {
   /** When the compensation went to the card: where the refund stands. `stalled` = the provider did not answer. */
   refund?: { status: string; stalled?: true };
 }
+
+/**
+ * Pilot fix 25: PUT /orders/v1/orders/{orderId}/delivery-details - staff correct where and how a paid order is delivered,
+ * until it is out for delivery. Re-checks coverage against how the order is delivered, requires a phone a driver can
+ * call, and keeps the before, the after and the reason.
+ */
+export interface DeliveryDetailsChangeRequest {
+  address: {
+    recipientName: string;
+    line1: string;
+    line2: string | null;
+    city: string;
+    region: string;
+    postalCode: string;
+    phone: string;
+  };
+  instructions: { handover: "leave_at_door" | "meet_at_door" | null; note: string | null };
+  /** Why - required, kept with the change. */
+  reason: string;
+}
+
+/** Refusals, by `code`: `not_paid`, `out_for_delivery`, `coverage_changed` (with `coverage`), `validation_failed`. */
+export type DeliveryDetailsRefusal = "not_paid" | "out_for_delivery" | "coverage_changed";

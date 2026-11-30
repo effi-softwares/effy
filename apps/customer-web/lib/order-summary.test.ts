@@ -23,6 +23,15 @@ describe("what an order row says", () => {
     expect(w.line).toMatch(/^On the way - today, /)
   })
 
+  it("pilot fix 16 - a scheduled order says when it is arriving; a failed attempt says what happens next", () => {
+    const scheduled = orderRowWords(order({ stage: "scheduled", arrivalEstimates: [window] }), NOW)
+    expect(scheduled).toMatchObject({ badge: "Scheduled", inProgress: true })
+    expect(scheduled.line).toMatch(/^Arriving today, /)
+    const failed = orderRowWords(order({ stage: "attempt_failed", arrivalEstimates: [window] }), NOW)
+    expect(failed).toMatchObject({ badge: "Delivery attempt failed", inProgress: true })
+    expect(failed.line).toBe("We couldn't deliver it. We'll be in touch to arrange another time.")
+  })
+
   it("a delivered order says when it arrived, in Melbourne time", () => {
     const w = orderRowWords(order({ stage: "delivered", deliveredAt: "2026-10-05T06:12:00Z" }), NOW)
     expect(w).toMatchObject({ badge: "Delivered", tone: "brand", inProgress: false })

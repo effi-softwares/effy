@@ -19,6 +19,7 @@ export const REASON_TEXT: Record<ExclusionReasonDTO, string> = {
   cannot_meet_deadline: "Cannot finish in time",
   vehicle_check_due: "Vehicle not checked today",
   vehicle_unsafe: "Vehicle found unsafe - clear it on Exceptions",
+  vehicle_papers_expired: "Vehicle registration, insurance or roadworthy expired - update it on Vehicles",
 }
 
 export function describeReasons(reasons: ExclusionReasonDTO[]): string {

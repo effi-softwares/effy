@@ -174,9 +174,83 @@ export const CATALOG = {
       orderNumber: "string",
       deliveredOn: "string",
       orderUrl: "string",
+      // Pilot fix 24: a door photo exists, on the order page.
+      hasPhoto: "boolean",
     },
     subject: (v, p) => `Your ${p.productName} order ${v.orderNumber} has arrived`,
     preheader: () => "Everything in your order has been delivered.",
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
+  // Pilot fixes 19-22: what the customer was not told. Never a shop, a parcel or a driver.
+  "order-refunded": {
+    vars: {
+      orderNumber: "string",
+      amount: "string",
+      forWhat: "string",
+      whenLine: "string",
+      orderUrl: "string",
+    },
+    subject: (v, p) => `Your ${p.productName} order ${v.orderNumber}: refund of ${v.amount}`,
+    preheader: (v) => `We've refunded ${v.amount} for ${v.forWhat}.`,
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
+  "order-cancelled": {
+    vars: {
+      orderNumber: "string",
+      hasRefund: "boolean",
+      refundAmount: "string",
+      whenLine: "string",
+      orderUrl: "string",
+    },
+    subject: (v, p) => `Your ${p.productName} order ${v.orderNumber} was cancelled`,
+    preheader: () => "Your order was cancelled.",
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
+  "order-items-unavailable": {
+    vars: {
+      orderNumber: "string",
+      items: {
+        of: { name: "string", quantity: "string" },
+      },
+      orderUrl: "string",
+    },
+    subject: (v, p) => `Some items in your ${p.productName} order ${v.orderNumber} aren't available`,
+    preheader: () => "We couldn't get everything in your order.",
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
+  "order-delivery-failed": {
+    vars: {
+      orderNumber: "string",
+      reasonLine: "string",
+      orderUrl: "string",
+    },
+    subject: (v, p) => `We couldn't deliver your ${p.productName} order ${v.orderNumber}`,
+    preheader: () => "We'll be in touch to arrange another time.",
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
+  "order-running-late": {
+    vars: {
+      orderNumber: "string",
+      windowLine: "string",
+      orderUrl: "string",
+    },
+    subject: (v, p) => `Your ${p.productName} order ${v.orderNumber} is running late`,
+    preheader: () => "Sorry - it will arrive after its delivery time.",
     audiences: CUSTOMER_ONLY,
     sentBy: "platform",
     onSendFailure: "swallow",

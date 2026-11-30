@@ -1,4 +1,4 @@
-import { asapSentence, DELIVERY_TYPE_WORDS, DELIVERY_WINDOW_WORDS, formatArrival, type OrderSummaryDTO, OPERATING_TZ } from "@effy/shared-types"
+import { asapSentence, DELIVERY_TYPE_WORDS, DELIVERY_WINDOW_WORDS, formatArrival, ORDER_STAGE_WORDS, type OrderSummaryDTO, OPERATING_TZ } from "@effy/shared-types"
 
 /**
  * What one row of the order history says (reference: Orders · Order history): the badge, the line
@@ -55,6 +55,11 @@ export function orderRowWords(o: OrderSummaryDTO, now: Date = new Date()): Order
       }
     case "on_the_way":
       return { badge: "On the way", tone: "default", line: promise ? `On the way - ${lowerFirst(promise)}` : "On the way", inProgress: true }
+    // Pilot fix 16: waiting for its delivery time, and a failed attempt - in the shared words.
+    case "scheduled":
+      return { badge: ORDER_STAGE_WORDS.scheduled.label, tone: "outline", line: promise ? `Arriving ${lowerFirst(promise)}` : ORDER_STAGE_WORDS.scheduled.note, inProgress: true }
+    case "attempt_failed":
+      return { badge: ORDER_STAGE_WORDS.attempt_failed.label, tone: "outline", line: ORDER_STAGE_WORDS.attempt_failed.note, inProgress: true }
     case "packing":
       return { badge: "Being packed", tone: "outline", line: promise ? `Arriving ${lowerFirst(promise)}` : "Your order is being packed", inProgress: true }
     case "confirmed":

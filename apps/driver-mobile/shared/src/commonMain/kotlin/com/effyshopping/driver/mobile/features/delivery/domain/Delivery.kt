@@ -170,7 +170,7 @@ interface DeliveryRepository {
     suspend fun advance(dropId: String, to: String, changeId: String): WriteOutcome
     /** Presign → upload the image bytes → complete. Queued when there was no signal (backlog B3). */
     suspend fun completeWithMedia(dropId: String, method: ProofMethod, bytes: ByteArray, note: String?, changeId: String, handed: List<com.effyshopping.driver.mobile.core.scan.HandedOver> = emptyList()): WriteOutcome
-    suspend fun fail(dropId: String, reason: FailureReason, note: String?, changeId: String): WriteOutcome
+    suspend fun fail(dropId: String, reason: FailureReason, note: String?, changeId: String, evidence: FailureEvidence = FailureEvidence()): WriteOutcome
     /** Check every parcel from a run's failed drops back in at the hub. */
     suspend fun returnToHub(runId: String, changeId: String, handed: List<com.effyshopping.driver.mobile.core.scan.HandedOver> = emptyList()): WriteOutcome
     /**
@@ -201,6 +201,12 @@ class ReturnToHub(private val repo: DeliveryRepository) {
     suspend operator fun invoke(runId: String, changeId: String, handed: List<com.effyshopping.driver.mobile.core.scan.HandedOver> = emptyList()) = repo.returnToHub(runId, changeId, handed)
 }
 class FailDrop(private val repo: DeliveryRepository) {
-    suspend operator fun invoke(dropId: String, reason: FailureReason, note: String?, changeId: String) =
-        repo.fail(dropId, reason, note, changeId)
+    suspend operator fun invoke(dropId: String, reason: FailureReason, note: String?, changeId: String, evidence: FailureEvidence = FailureEvidence()) =
+        repo.fail(dropId, reason, note, changeId, evidence)
 }
+
+/**
+ * Pilot fix 26: what a driver can show when a customer says "I was home" - that they called, and a photo of the door.
+ * Both optional. The photo goes only with a signal: with none, the failure is still recorded (it matters more).
+ */
+class FailureEvidence(val calledCustomer: Boolean = false, val photo: ByteArray? = null)

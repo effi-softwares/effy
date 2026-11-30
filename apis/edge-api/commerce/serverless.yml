@@ -45,6 +45,8 @@ provider:
     DB_USER: ${ssm:/effy/${sls:stage}/db/shopper_username}
     DB_SECRET_ARN: ${ssm:/effy/${sls:stage}/db/shopper_secret_arn}
     MEDIA_PUBLIC_BASE_URL: ${ssm:/effy/${sls:stage}/media/public_base_url}
+    # Pilot fix 24: the customer's own delivery photo, through a short-lived signed link.
+    S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
     # ARNs only; the secrets are fetched at runtime through the extension.
     STRIPE_SECRET_KEY_ARN: ${ssm:/effy/${sls:stage}/stripe/secret_key_arn}
     STRIPE_WEBHOOK_SECRET_ARN: ${ssm:/effy/${sls:stage}/stripe/webhook_secret_arn}
@@ -62,6 +64,10 @@ provider:
             - ${ssm:/effy/${sls:stage}/db/shopper_secret_arn}
             - ${ssm:/effy/${sls:stage}/stripe/secret_key_arn}
             - ${ssm:/effy/${sls:stage}/stripe/webhook_secret_arn}
+        # Pilot fix 24: read (never write) delivery photos, for a signed link on the customer's own order.
+        - Effect: Allow
+          Action: s3:GetObject
+          Resource: arn:aws:s3:::effy-${sls:stage}-product-media/proof/*
   layers:
     - ${param:secretsExtensionArn}
   # No provider.vpc: without NAT an in-VPC Lambda cannot reach AWS APIs or Stripe (dev only).

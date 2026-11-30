@@ -5,6 +5,7 @@
  */
 
 // The customer's refund shape, from `refund.ts`. The staff `RefundDTO` must never reach this file (it carries provider failure text).
+import type { OrderStage } from "./order-stage";
 import type { OrderPaymentSplitDTO } from "./points";
 import type { CustomerRefundDTO } from "./refund";
 import type { DeliveryFeeDTO } from "./delivery-fee";
@@ -127,7 +128,18 @@ export interface OrderFulfillmentDTO {
 }
 
 /** Full order / receipt (GET /v1/orders/{id}). */
+/**
+ * Pilot fix 24: where the driver left it - a photo taken at the door, one per drop. A short-lived signed link, never
+ * public; a signature is not shown (it is the customer's own). Never a driver, a note or a shop.
+ */
+export interface DeliveryPhotoDTO {
+  imageUrl: string;
+  takenAt: string;
+}
+
 export interface OrderDTO {
+  /** Pilot fix 24: absent until a driver leaves a photo at the door. */
+  deliveryPhotos?: DeliveryPhotoDTO[];
   id: string;
   orderNumber: string;
   status: OrderStatus;
@@ -202,11 +214,7 @@ export interface OrderDTO {
   delivery: OrderDeliveryDTO;
 }
 
-/**
- * The customer-facing progress vocabulary: a closed union rolled up server-side from every
- * `shop_fulfillment.status` (`stageFor` in `apis/edge-api/shared/src/lib/order-completion.ts`).
- */
-export type OrderStage = "confirmed" | "packing" | "on_the_way" | "delivered";
+// The customer-facing progress vocabulary (`OrderStage`) lives in `order-stage.ts` with its words (pilot fix 16).
 /** How an order was paid, safe to show. No card data beyond `last4`, ever. */
 export interface PaymentMethodSummaryDTO {
   /** Effy's own family, never the provider's string. */

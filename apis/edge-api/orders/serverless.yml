@@ -55,6 +55,10 @@ provider:
             - s3:PutObject
             - s3:GetObject
           Resource: arn:aws:s3:::effy-${sls:stage}-product-media/courier-label/*
+        # Pilot fix 23: back-office reads a delivery's photo or signature (signed links only; never written here).
+        - Effect: Allow
+          Action: s3:GetObject
+          Resource: arn:aws:s3:::effy-${sls:stage}-product-media/proof/*
         - Effect: Allow
           Action: secretsmanager:GetSecretValue
           Resource:
@@ -320,6 +324,28 @@ functions:
       - httpApi:
           method: POST
           path: /orders/v1/orders/{orderId}/delivery-window
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reportsMoneyV1:
+    handler: src/functions/reports-money-v1-get.handler
+    description: Money exports as CSV - sales by day, refunds, the points ledger, what each shop is owed (pilot fix 28). Admin/manager.
+    events:
+      - httpApi:
+          method: GET
+          path: /orders/v1/reports/money
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  orderDeliveryDetailsV1:
+    handler: src/functions/order-delivery-details-v1-put.handler
+    description: Correct a paid order's delivery address, phone and instructions until it is out for delivery; re-checks coverage, every change kept (pilot fix 25). Write = admin/manager.
+    events:
+      - httpApi:
+          method: PUT
+          path: /orders/v1/orders/{orderId}/delivery-details
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}

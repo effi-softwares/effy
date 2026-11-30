@@ -78,7 +78,7 @@ import com.effyshopping.driver.mobile.core.scan.ScanItem
 import com.effyshopping.driver.mobile.core.scan.ScanPanel
 
 /** Where the driver is within one drop. Saved, so a rotation or a trip to the camera keeps the place. */
-internal enum class DropStage { Detail, Scan, Choose, Camera, Review, Signature, CantDeliver }
+internal enum class DropStage { Detail, Scan, Choose, Camera, Review, Signature, CantDeliver, CantDeliverCamera }
 
 /**
  * One drop (canvas `Drop` and its proof, outcome and can't-deliver screens). Two taps: Deliver opens
@@ -93,7 +93,7 @@ fun DropScreen(
     onNavigate: (String) -> Unit,
     onCall: (String) -> Unit,
     onDeliver: (ProofMethod, ByteArray, String?, List<HandedOver>) -> Unit,
-    onFail: (FailureReason, String?) -> Unit,
+    onFail: (FailureReason, String?, com.effyshopping.driver.mobile.features.delivery.domain.FailureEvidence) -> Unit,
     onNext: () -> Unit,
     onBackToRun: () -> Unit,
     onRetry: () -> Unit,
@@ -142,7 +142,7 @@ private fun OpenDrop(
     onNavigate: (String) -> Unit,
     onCall: (String) -> Unit,
     onDeliver: (ProofMethod, ByteArray, String?, List<HandedOver>) -> Unit,
-    onFail: (FailureReason, String?) -> Unit,
+    onFail: (FailureReason, String?, com.effyshopping.driver.mobile.features.delivery.domain.FailureEvidence) -> Unit,
     onCameraDenied: () -> Unit,
     startScanning: Boolean,
     onBackToRun: () -> Unit,
@@ -156,6 +156,8 @@ private fun OpenDrop(
         mutableStateOf(if (drop.handover == Handover.MeetAtDoor) ProofMethod.PHOTO else ProofMethod.CONTACTLESS)
     }
     var photo by remember(drop.dropId) { mutableStateOf<ByteArray?>(null) }
+    // Pilot fix 26: the Can't-deliver screen's optional photo of the door.
+    var failPhoto by remember(drop.dropId) { mutableStateOf<ByteArray?>(null) }
     // How each bag was handed over at the door, from the scan; kept for the proof.
     var handed by remember(drop.dropId) { mutableStateOf<List<HandedOver>>(emptyList()) }
     val open = rememberIsOpen(drop.opening)
@@ -235,7 +237,17 @@ private fun OpenDrop(
             drop = drop, working = state.isWorking, message = state.message,
             onBack = { stage = DropStage.Detail },
             onCall = drop.customerPhone?.let { phone -> { onCall(phone) } },
-            onRecord = onFail,
+            photo = failPhoto,
+            onAddPhoto = { stage = DropStage.CantDeliverCamera },
+            onRemovePhoto = { failPhoto = null },
+            onRecord = { reason, note, called -> onFail(reason, note, com.effyshopping.driver.mobile.features.delivery.domain.FailureEvidence(called, failPhoto)) },
+        )
+        // Pilot fix 26: an optional photo of the door, with the proof camera.
+        DropStage.CantDeliverCamera -> ProofCamera(
+            method = ProofMethod.CONTACTLESS,
+            onClose = { stage = DropStage.CantDeliver },
+            onCaptured = { failPhoto = it; stage = DropStage.CantDeliver },
+            onDenied = { stage = DropStage.CantDeliver; onCameraDenied() },
         )
         DropStage.Detail, DropStage.Choose -> {
             DropDetail(drop, title, open, state.message, onBack, onNavigate, onCall,

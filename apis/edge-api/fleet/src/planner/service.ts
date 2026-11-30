@@ -1,5 +1,6 @@
 import { dueRun, endOfLocalDay, localDateParts, nextRunInstant, withTransaction, type Queryable } from "@effy/edge-shared";
 import { nonDeliveryDates } from "@effy/edge-shared/delivery";
+import { tellRunningLate } from "@effy/edge-shared/notifications";
 
 import { planWave } from "./assign";
 import { releaseUnworkable } from "./release";
@@ -99,6 +100,8 @@ export async function runPass(now = new Date()): Promise<PassOutcome> {
     await enqueueRoundsOpen(tx, now);
     await enqueueRunsOverdue(tx, now);
     await enqueueReturnsDue(tx, now);
+    // Pilot fix 22: and customers whose window has ended with their order not delivered.
+    await tellCustomersLate(tx, now, []);
 
     return {
       skipped: null,
@@ -137,13 +140,19 @@ async function planCollection(
   const ready = await gatherCollectionWork(tx);
   const calendar = { noWeekdays: settings.noDeliveryWeekdays, noDates: await nonDeliveryDates(tx, isoDateOf(now, -8)) };
   let collectLate = 0;
+  // Pilot fix 22: a parcel sold a window that missed the run its window needed will miss the window.
+  const latePackageIds: string[] = [];
   const packages = ready.filter((p) => {
     const due = dueRun(p, runs, settings, calendar);
     if (due === null) return true;
     if (due.getTime() > deadlineAt.getTime()) return false;
-    if (due.getTime() < deadlineAt.getTime()) collectLate += 1;
+    if (due.getTime() < deadlineAt.getTime()) {
+      collectLate += 1;
+      latePackageIds.push(p.packageId);
+    }
     return true;
   });
+  await tellCustomersLate(tx, now, latePackageIds);
   if (packages.length === 0) return { outcome: { ...nothing("collection"), collectLate }, exclusions: [], driverIds: [] };
 
   const candidates = await loadCandidates(tx);
@@ -237,4 +246,28 @@ async function commitAndSummarise(tx: Queryable, plan: WavePlan, open: boolean):
     exclusions: plan.exclusions,
     driverIds,
   };
+}
+
+/**
+ * Pilot fix 22: tell a customer their order will miss its window. Late is (a) a package whose window's collection run
+ * has gone without it (`packageIds`, from this pass), or (b) a window that has ended with a package still coming and not
+ * delivered. Only an Effy order sold a TIME (`window`, or NULL from before 085): a day-only or "as soon as possible" order
+ * was never told hours to miss. Once per order (`tellRunningLate`).
+ */
+async function tellCustomersLate(tx: Queryable, now: Date, packageIds: readonly string[]): Promise<void> {
+  const late = (
+    await tx.query<{ order_id: string }>(
+      `SELECT DISTINCT o.id::text AS order_id
+         FROM public."order" o
+         JOIN public.shop_fulfillment sf ON sf.order_id = o.id
+         JOIN public.order_package_delivery d ON d.order_id = o.id AND d.window_end IS NOT NULL
+        WHERE o.status = 'paid' AND o.delivery_type = 'effy' AND COALESCE(o.delivery_promise, 'window') = 'window'
+          AND sf.status NOT IN ('unfulfillable', 'withdrawn', 'delivered')
+          AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = sf.id)
+          AND (sf.id = ANY($1::uuid[])
+               OR (d.window_end < $2::timestamptz AND d.window_end > $2::timestamptz - interval '1 day'))`,
+      [packageIds, now.toISOString()],
+    )
+  ).rows;
+  for (const r of late) await tellRunningLate(tx, r.order_id);
 }

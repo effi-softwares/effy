@@ -116,6 +116,13 @@ class CheckoutMappersTest {
         assertEquals(OrderStage.Packing, order(null, stage = DtoOrderStage.Packing).toReceipt().stage)
         assertEquals(OrderStage.OnTheWay, order(null, stage = DtoOrderStage.OnTheWay).toReceipt().stage)
         assertEquals(OrderStage.Delivered, order(null, stage = DtoOrderStage.Delivered).toReceipt().stage)
+        // Pilot fix 24: the door photo is carried through, signed link and all; none is an empty list.
+        val withPhoto = order(null).copy(deliveryPhotos = listOf(com.effyshopping.customer.mobile.commerce.contract.DeliveryPhotoDTO(imageURL = "https://signed.example/p.jpg", takenAt = "2026-11-30T05:12:00Z")))
+        assertEquals(listOf("https://signed.example/p.jpg"), withPhoto.toReceipt().deliveryPhotos.map { it.url })
+        assertEquals(emptyList(), order(null).toReceipt().deliveryPhotos)
+        // Pilot fix 16: waiting for its delivery time, and a failed attempt.
+        assertEquals(OrderStage.Scheduled, order(null, stage = DtoOrderStage.Scheduled).toReceipt().stage)
+        assertEquals(OrderStage.AttemptFailed, order(null, stage = DtoOrderStage.AttemptFailed).toReceipt().stage)
     }
 
     /** Absence is normal - a pre-052 order, or a failed post-commit capture. */

@@ -1,6 +1,7 @@
 // One transaction: the proof and everything it settles commit together.
 
 import { enqueueOrderDeliveredIfComplete, withTransaction } from "@effy/edge-shared";
+import { tellDeliveryFailed } from "@effy/edge-shared/notifications";
 import { completeDeliveryRoundIfFinished } from "@effy/edge-shared/delivery";
 import { accountFor, countByPackage, expectedParcels, NothingToHandOver, recordHandovers, recordReads, writeParcelHolds } from "@effy/edge-shared/labels";
 import type { LabelReadDTO, ParcelHandover, ParcelMissing } from "@effy/shared-types";
@@ -143,6 +144,9 @@ export interface RecordFailureInput {
   reason: string;
   note: string | null;
   changeId: string;
+  /** Pilot fix 26: evidence. */
+  calledCustomer?: boolean;
+  mediaKey?: string | null;
 }
 
 export interface RecordFailureResult {
@@ -175,12 +179,16 @@ export async function recordFailure(input: RecordFailureInput): Promise<RecordFa
       input.note,
       input.driverId,
       input.changeId,
+      input.calledCustomer === true,
+      input.mediaKey ?? null,
     ]);
     await tx.query(SQL.MARK_STOP_SKIPPED, [input.dropId]);
     await tx.query(SQL.MARK_ROUND_IN_PROGRESS, [roundId]);
     await completeRoundIfFinished(tx, roundId);
 
     const r = ins.rows[0] as FailureRow;
+    // Pilot fix 21: the customer hears why, and that Effy will be in touch - in this transaction, so a refused attempt tells no one.
+    await tellDeliveryFailed(tx, r.id);
     return { failureId: r.id, failedAt: toIso(r.failed_at), replayed: false };
   });
 }

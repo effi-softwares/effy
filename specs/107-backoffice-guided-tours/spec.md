@@ -350,6 +350,15 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 | 5 | By driver | By driver | Least scanned first, for each driver. | |
 | 6 | Refused reads and missing bags | What went wrong | Scans that were refused, and bags a driver declared missing. | |
 
+### RX - Exports
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | Exports | Driver hours for payroll, and the money exports for paying shops and reconciling payments. | |
+| 2 | From | The period | Choose the dates the exports cover, up to three months. | |
+| 3 | Driver hours | Driver hours | Time on duty per driver, from their duty sessions. Download it as CSV for payroll. | |
+| 4 | Money | Money | Sales by day, refunds, the points ledger and what each shop is owed, each as a CSV. | |
+
 ### CP - Courier parcels
 
 | # | Points at | Title | Text | Shown when |

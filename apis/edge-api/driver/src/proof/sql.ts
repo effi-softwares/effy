@@ -96,8 +96,8 @@ export const FAILURE_BY_CHANGE = `
 /** Records the attempt only: the package stays with the driver, now "to return", and the round stays open. */
 export const INSERT_FAILURE = `
   INSERT INTO public.delivery_attempt_failure
-       (stop_id, reason, note, driver_id, failed_at, change_id)
-  VALUES ($1, $2, $3, $4, now(), $5)
+       (stop_id, reason, note, driver_id, failed_at, change_id, called_customer, media_key)
+  VALUES ($1, $2, $3, $4, now(), $5, $6, $7)
   RETURNING id, failed_at
 `;
 

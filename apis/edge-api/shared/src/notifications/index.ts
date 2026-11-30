@@ -11,3 +11,4 @@ export * from "./preferences";
 export * from "./preferences-handlers";
 export * from "./messages";
 export * from "./badge";
+export * from "./customer-notices";

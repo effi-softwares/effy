@@ -126,11 +126,13 @@ describe("fleet deployment contract - serverless.yml declares what the service n
   });
 
   /** No grant on the old `driver-proof/` prefix. */
-  it("holds no S3 grant at all - proof media went with the work model", () => {
+  it("holds no S3 grant but reading proof photos (pilot fix 26) - never the old prefix, never a write", () => {
     expect(yaml).not.toContain("driver-proof");
-    expect(yaml).not.toContain("s3:GetObject");
-    expect(yaml).not.toContain("s3:PutObject");
-    expect(yaml).not.toContain("S3_MEDIA_BUCKET");
+    expect(yaml).not.toMatch(/s3:(PutObject|DeleteObject|ListBucket)/);
+    // The one grant: read a failed drop's door photo under `proof/`, for a signed link on Exceptions.
+    const reads = [...yaml.matchAll(/Action: s3:GetObject\s*\n\s*Resource: (\S+)/g)].map((m) => m[1]);
+    expect(reads).toEqual(["arn:aws:s3:::effy-${sls:stage}-product-media/proof/*"]);
+    expect(yaml.match(/s3:GetObject/g) ?? []).toHaveLength(1);
   });
 
   it("sets versionFunctions:false from the start, not after hitting the CFN ceiling", () => {

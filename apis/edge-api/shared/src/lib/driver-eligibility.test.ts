@@ -64,6 +64,21 @@ describe("eligibilityReasons - hard gates (FR-009, FR-010)", () => {
     expect(at(30, 9, 0)).toContain("licence_expired");
   });
 
+  it("pilot fix 18 - an expired registration, insurance or roadworthy takes no work; good through its day on Effy's clock", () => {
+    const van = (p: Record<string, string | null>) =>
+      driver({ vehicle: { vehicleId: "v1", payloadKg: 900, canCarryChilled: true, canCarryFrozen: true, ...p } });
+    const at = (d: ReturnType<typeof van>, day: number, hour: number) => ask({ driver: d, now: instantAtLocalTime(2026, 11, day, hour, 0) });
+    for (const field of ["registrationExpiresOn", "insuranceExpiresOn", "roadworthyExpiresOn"]) {
+      const lastDay = van({ [field]: "2026-11-29" });
+      expect(at(lastDay, 29, 23), field).not.toContain("vehicle_papers_expired");
+      expect(at(lastDay, 30, 0), field).toContain("vehicle_papers_expired");
+    }
+    // Not recorded is unknown, not expired.
+    expect(at(van({ registrationExpiresOn: null, insuranceExpiresOn: null, roadworthyExpiresOn: null }), 30, 9)).not.toContain("vehicle_papers_expired");
+    // No vehicle is its own reason, not this one.
+    expect(ask({ driver: driver({ vehicle: null }) })).not.toContain("vehicle_papers_expired");
+  });
+
   it("refuses an expired licence but accepts one with no expiry recorded", () => {
     expect(ask({ driver: driver({ licenceExpiresOn: "2020-01-01" }) })).toContain("licence_expired");
     expect(ask({ driver: driver({ licenceExpiresOn: null }) })).not.toContain("licence_expired");

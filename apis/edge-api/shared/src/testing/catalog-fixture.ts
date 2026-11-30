@@ -26,6 +26,8 @@ export interface TestProductInput {
   onHand?: number | null;
   lowStockThreshold?: number | null;
   weightGrams?: number;
+  /** Pilot fix 17: a weight never given counts as missing. Default false: a seeded product has a real weight. */
+  weightAssumed?: boolean;
   sku?: string | null;
   gtin?: string | null;
   createdBy?: string;
@@ -90,7 +92,7 @@ export async function insertTestVariant(
     [
       productId, p.shopId, p.optionValueIds?.[0] ?? null, p.optionValueIds?.[1] ?? null, p.position ?? 0,
       p.sku ?? null, p.gtin ?? null, p.shopPrice ?? p.price, p.compareAt ?? null, p.price, p.compareAt ?? null,
-      p.weightGrams ?? 500, p.weightGrams === undefined, tracked, tracked ? (p.onHand ?? 0) : (p.onHand ?? null),
+      p.weightGrams ?? 500, p.weightAssumed ?? false, tracked, tracked ? (p.onHand ?? 0) : (p.onHand ?? null),
       p.lowStockThreshold ?? null, p.state ?? "active",
     ],
   );

@@ -40,3 +40,4 @@ export * from "./lib/erasure-ledger";
 export * from "./lib/placed-order";
 export * from "./lib/shopper-handler";
 export * from "./status";
+export * from "./lib/shop-opening";

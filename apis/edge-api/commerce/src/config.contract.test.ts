@@ -117,9 +117,13 @@ describe("commerce service deployment contract", () => {
   });
 
   // Pictures are addressed on the media CDN; this service never touches the bucket.
-  it("has no access to the media bucket at all", () => {
-    expect(yaml).not.toMatch(/s3:(GetObject|PutObject|DeleteObject)/);
-    expect(yaml).not.toContain("S3_MEDIA_BUCKET");
+  it("has no access to the media bucket but reading delivery photos (pilot fix 24)", () => {
+    // Catalogue pictures are public (086) and never need the bucket. The ONE exception: the customer's own delivery
+    // photo, which is evidence and never public, read through a signed link. Read only, `proof/` only.
+    expect(yaml).not.toMatch(/s3:(PutObject|DeleteObject|ListBucket)/);
+    const reads = [...yaml.matchAll(/Action: s3:GetObject\s*\n\s*Resource: (\S+)/g)].map((m) => m[1]);
+    expect(reads).toEqual(["arn:aws:s3:::effy-${sls:stage}-product-media/proof/*"]);
+    expect(yaml.match(/s3:GetObject/g) ?? []).toHaveLength(1);
   });
 
   it("attaches to the shared HTTP API rather than creating one", () => {

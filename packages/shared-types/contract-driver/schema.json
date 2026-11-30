@@ -883,8 +883,19 @@
       "additionalProperties": false,
       "description": "POST /driver/v1/delivery/drops/{dropId}/fail.",
       "properties": {
+        "calledCustomer": {
+          "description": "Pilot fix 26: the driver called the customer before giving up.",
+          "type": "boolean"
+        },
         "changeId": {
           "type": "string"
+        },
+        "mediaKey": {
+          "description": "Pilot fix 26: an optional photo of the door, uploaded first through the proof presign (`proof/<dropId>/…`).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "note": {
           "type": "string"

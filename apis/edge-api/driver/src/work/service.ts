@@ -21,6 +21,9 @@ import type {
 } from "@effy/shared-types";
 
 import { runMapOf } from "./run-map";
+
+/** Pilot fix 12: the hub for the driver's profile - a display read, like the run map. */
+export { hubPlace } from "./run-map";
 import {
   addressLine,
   stopOutcomes,

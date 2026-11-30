@@ -219,6 +219,7 @@ function PackageRow({
                 ? "By back-office"
                 : "Reported by the carrier"}
           </dd>
+          {pkg.arrival.proof ? <ProofRows proof={pkg.arrival.proof} /> : null}
         </dl>
       ) : null}
 
@@ -326,5 +327,49 @@ function BagList({ bags, highlightParcelId }: { bags: AdminParcelDTO[]; highligh
         )
       })}
     </ul>
+  )
+}
+
+const PROOF_METHOD: Record<string, string> = {
+  photo: "Photo at the door",
+  signature: "Signed for",
+  contactless: "Left without contact, with a photo",
+}
+
+/** Pilot fix 23: what the driver captured, for support's "I never got it". The picture is a short-lived signed link. */
+function ProofRows({ proof }: { proof: NonNullable<NonNullable<OrderPackage["arrival"]>["proof"]> }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">Proof</dt>
+      <dd>
+        {PROOF_METHOD[proof.method] ?? proof.method}
+        {proof.driverName ? ` · ${proof.driverName}` : ""} · <span className="tabular-nums">{formatDate(proof.capturedAt)}</span>
+      </dd>
+      {proof.note ? (
+        <>
+          <dt className="text-muted-foreground">Driver's note</dt>
+          <dd>{proof.note}</dd>
+        </>
+      ) : null}
+      {proof.imageUrl ? (
+        <>
+          <dt className="sr-only">Picture</dt>
+          <dd className="sm:col-start-2">
+            <a href={proof.imageUrl} target="_blank" rel="noreferrer" className="inline-block" data-testid="delivery-proof-image">
+              <img
+                src={proof.imageUrl}
+                alt={proof.method === "signature" ? "The customer's signature" : "Where the order was left"}
+                className="mt-1 max-h-48 rounded-md border border-border object-contain"
+              />
+            </a>
+          </dd>
+        </>
+      ) : proof.method !== "contactless" ? (
+        <>
+          <dt className="sr-only">Picture</dt>
+          <dd className="text-muted-foreground sm:col-start-2">The picture is no longer kept.</dd>
+        </>
+      ) : null}
+    </>
   )
 }

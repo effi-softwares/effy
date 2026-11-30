@@ -15,6 +15,10 @@ const { ExceptionsScreen } = await import("./ExceptionsScreen")
 
 function failure(over: Partial<DeliveryExceptionDTO> = {}): DeliveryExceptionDTO {
   return {
+    calledCustomer: false,
+    attempt: 1,
+    orderId: "o-1",
+    photoUrl: null,
     exceptionId: "x-1",
     stopId: "s-1",
     orderNumber: "EF-1001",
@@ -49,6 +53,13 @@ describe("ExceptionsScreen - failed deliveries (103)", () => {
     expect(await screen.findByText("EF-1001")).toBeInTheDocument()
     expect(screen.getByText("Sam")).toBeInTheDocument()
     expect(screen.getByText("Newtown")).toBeInTheDocument()
+  })
+
+  it("pilot fix 26 - shows the driver called and links the door photo", async () => {
+    fetchBoard.mockResolvedValue(board([failure({ calledCustomer: true, photoUrl: "https://signed.example/proof/d/x.jpg" })]))
+    renderList(ExceptionsScreen, "/exceptions")
+    expect(await screen.findByText(/Called the customer/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Photo of the door" })).toHaveAttribute("href", "https://signed.example/proof/d/x.jpg")
   })
 
   it("asks the server for the open view by default, newest first", async () => {

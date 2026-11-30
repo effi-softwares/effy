@@ -91,7 +91,7 @@ async function makeProduct(opts: { approved?: boolean; image?: boolean; shop?: s
   const approved = opts.approved ?? false;
   const id = (await pool.query<{ id: string }>(
     `WITH p AS (INSERT INTO public.product (shop_id, primary_category_id, storage, gst_status, age_restricted, name, short_description, created_by, status, approved_at) VALUES ($1, $4, 'ambient', 'gst_free', false, 'Sourdough', 'A loaf', 'seed', $2, $3) RETURNING *),
-     pv AS (INSERT INTO public.product_variant (product_id, shop_id, shop_price_amount, price_amount) SELECT p.id, p.shop_id, COALESCE(10.00, 10.00)::numeric, (10.00)::numeric FROM p RETURNING id)
+     pv AS (INSERT INTO public.product_variant (product_id, shop_id, weight_is_assumed, shop_price_amount, price_amount) SELECT p.id, p.shop_id, false, COALESCE(10.00, 10.00)::numeric, (10.00)::numeric FROM p RETURNING id)
 SELECT id FROM p`,
     [opts.shop ?? shopId, approved ? "active" : "draft", approved ? new Date() : null, leafId],
   )).rows[0]!.id;

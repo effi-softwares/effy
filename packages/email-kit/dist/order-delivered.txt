@@ -3,7 +3,9 @@ Your {{effyProductName}} order {{orderNumber}} has arrived
 Order {{orderNumber}} was delivered on {{deliveredOn}}. Thanks for shopping with {{effyProductName}}.
 
 {{orderUrl}}
-
+{{#if hasPhoto}}
+Your driver took a photo of where they left it: {{orderUrl}}#delivery-photo
+{{/if}}
 Something not right? Reply to this email or write to {{effySupportEmail}} and we'll sort it out.
 
 --

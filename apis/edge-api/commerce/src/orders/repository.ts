@@ -1,6 +1,6 @@
 // Every read is scoped to the owner at the first statement; nothing here selects a shop.
-import { pooled, renditionWidthsSql, type Queryable } from "@effy/edge-shared";
-import type { DeliveryPromise } from "@effy/shared-types";
+import { orderStages, pooled, renditionWidthsSql, type Queryable } from "@effy/edge-shared";
+import type { DeliveryPromise, OrderStage } from "@effy/shared-types";
 
 export interface SummaryRow {
   id: string;
@@ -128,12 +128,29 @@ export interface OrdersRepository {
   arrivals(orderId: string): Promise<ArrivalRow[]>;
   paymentMethod(orderId: string): Promise<MethodRow | null>;
   refunds(orderId: string): Promise<RefundRow[]>;
+  /** Pilot fix 24: the door photos of this order's drops, newest last; keys only (signed by the service). */
+  deliveryPhotos(orderId: string): Promise<{ media_key: string; captured_at: Date }[]>;
+  /** Each order's word for the customer (pilot fix 16), from where its packages really are. */
+  stages(orderIds: readonly string[]): Promise<Map<string, OrderStage>>;
 }
 
 export function createOrdersRepository(db: Queryable = pooled): OrdersRepository {
   const rows = async <R extends object>(sql: string, args: unknown[]) => (await db.query<R & Record<string, unknown>>(sql, args)).rows as R[];
 
   return {
+    stages: (orderIds) => orderStages(db, orderIds),
+
+    deliveryPhotos: (orderId) =>
+      rows<{ media_key: string; captured_at: Date }>(
+        `SELECT DISTINCT ON (rs.id) dp.media_key, dp.captured_at
+           FROM public.round_stop rs
+           JOIN public.delivery_proof dp ON dp.stop_id = rs.id
+          WHERE rs.order_id = $1 AND rs.kind = 'customer_drop'
+            AND dp.method IN ('photo', 'contactless') AND dp.media_key IS NOT NULL
+          ORDER BY rs.id, dp.captured_at DESC`,
+        [orderId],
+      ),
+
     list: (customerId) =>
       rows<SummaryRow>(
         `

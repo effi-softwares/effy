@@ -88,7 +88,7 @@ const good = (n: number, extra: Record<string, string> = {}) =>
   sheetRow(n + 1, {
     "Product key": `P${n}`, Name: `Product ${n}`, "Short description": "Fresh", Category: plainPath,
     Storage: "Room temperature", GST: "GST-free", "18+": "No", SKU: `SKU-${n}`, "Shop price": "10.00",
-    "Picture links": `https://pictures.example/${n}.jpg`, ...extra,
+    "Picture links": `https://pictures.example/${n}.jpg`, "Weight (g)": "750", ...extra,
   });
 
 function body(rows: ReturnType<typeof sheetRow>[], fileName = "list.xlsx") {

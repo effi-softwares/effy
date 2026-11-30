@@ -26,6 +26,7 @@ import { api } from "@/lib/api"
 import { track } from "@/lib/telemetry"
 
 import { canManageShops } from "./access"
+import { ShopOpeningPanel } from "./ShopOpeningPanel"
 import { AddShopUserDialog } from "./components/AddShopUserDialog"
 import { EditShopDialog } from "./components/EditShopDialog"
 import { RemoveShopDialog } from "./components/RemoveShopDialog"
@@ -214,6 +215,9 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
                   </div>
                 </Panel>
               ) : null}
+
+              {/* Pilot fix 29. */}
+              <ShopOpeningPanel shopId={shopId} canManage={canManage} />
 
               <Panel tour="shop.packing" title="Packing" description="What this shop must do before an order can be marked ready.">
                 <label className="flex items-start justify-between gap-4">

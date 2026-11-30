@@ -46,6 +46,8 @@ provider:
     # Operational thresholds read by src/shared/config.ts; config.contract.test.ts checks they are declared.
     FLEET_DUTY_OVERDUE_HOURS: "14"
     FLEET_EXPIRY_WARNING_DAYS: "30"
+    # Pilot fix 26: a failed drop's photo on Exceptions, through a signed link.
+    S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
   iam:
     role:
       statements:
@@ -63,6 +65,10 @@ provider:
             - cognito-idp:AdminDisableUser
             - cognito-idp:AdminEnableUser
           Resource: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_arn}
+        # Pilot fix 26: read (never write) a failed drop's photo, for a signed link on Exceptions.
+        - Effect: Allow
+          Action: s3:GetObject
+          Resource: arn:aws:s3:::effy-${sls:stage}-product-media/proof/*
   layers:
     - ${param:secretsExtensionArn}
   # No provider.vpc: without NAT an in-VPC Lambda cannot reach AWS APIs (dev only).
@@ -155,6 +161,17 @@ functions:
       - httpApi:
           method: POST
           path: /fleet/v1/drivers/{driverId}/status
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reportsDriverHoursV1:
+    handler: src/functions/reports-driver-hours-v1-get.handler
+    description: Duty hours per driver per day from duty sessions, and as CSV (pilot fix 27). Admin/manager.
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/reports/driver-hours
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}

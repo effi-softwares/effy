@@ -284,6 +284,18 @@ export const BACK_OFFICE_TOURS = defineTours([
   },
   // HR - Hand-over report
   {
+    key: "reports-exports",
+    version: 1,
+    title: "Exports",
+    path: "/reports/exports",
+    steps: [
+      { target: "page-title", title: "Exports", text: "Driver hours for payroll, and the money exports for paying shops and reconciling payments." },
+      { target: "exports.from", title: "The period", text: "Choose the dates the exports cover, up to three months." },
+      { target: "exports.hours", title: "Driver hours", text: "Time on duty per driver, from their duty sessions. Download it as CSV for payroll." },
+      { target: "exports.money", title: "Money", text: "Sales by day, refunds, the points ledger and what each shop is owed, each as a CSV." },
+    ],
+  },
+  {
     key: "handover-report",
     version: 1,
     title: "Hand-over report",

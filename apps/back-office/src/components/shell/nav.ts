@@ -56,6 +56,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           { key: "dispatch", label: "Dispatch", to: "/orders/assignments", count: "dispatch" },
           // How bags changed hands, and what went wrong.
           { key: "handover-report", label: "Hand-over report", to: "/reports/handovers" },
+          // Pilot fixes 27-28: driver hours and the money exports.
+          { key: "reports-exports", label: "Exports", to: "/reports/exports" },
           { key: "courier", label: "Courier parcels", to: "/orders/handover" },
         ],
       },

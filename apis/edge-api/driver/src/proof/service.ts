@@ -133,5 +133,13 @@ export async function submitFailure(dropId: string, driverId: string, body: Drop
     throw new ProofValidationError("note", "Tell us what happened, so someone can follow it up.");
   }
 
-  return recordFailure({ dropId, driverId, reason: body.reason, note, changeId: body.changeId });
+  // Pilot fix 26: an optional photo, held to the same rule as proof - this drop's slot, really stored.
+  const mediaKey = typeof body.mediaKey === "string" && body.mediaKey.trim() !== "" ? body.mediaKey.trim() : null;
+  if (mediaKey !== null) {
+    if (!isProofKeyFor(dropId, mediaKey)) throw new ProofValidationError("mediaKey", "That photo isn't for this delivery. Take it again.");
+    const stored = await storedObject(mediaKey, { forbiddenMeansMissing: true });
+    if (stored === null || stored.bytes === 0) throw new ProofValidationError("mediaKey", "That photo didn't finish uploading. Take it again.");
+  }
+
+  return recordFailure({ dropId, driverId, reason: body.reason, note, changeId: body.changeId, calledCustomer: body.calledCustomer === true, mediaKey });
 }

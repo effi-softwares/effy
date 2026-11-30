@@ -1,5 +1,5 @@
 import { query } from "@effy/edge-shared";
-import { announce, announceMoves, type PackageMove } from "@effy/edge-shared/live";
+import { announce, announceMoves, announceOrder, type PackageMove } from "@effy/edge-shared/live";
 
 /**
  * What a driver's action changes on other people's screens. Called after the transaction commits;
@@ -34,8 +34,29 @@ export async function announceDelivered(dropId: string): Promise<void> {
 }
 
 /**
- * A collection round was checked in: its packages are at the hub. Each shop on the round is told; the
- * customer is not, since their stage does not change.
+ * Pilot fix 16: the customer's word now follows the hub, the van and a failed attempt, which a shop status does not
+ * show - so these steps tell each order's customer too (their page re-reads; the update names nothing).
+ */
+async function tellCustomers(sql: string, id: string): Promise<void> {
+  try {
+    const { rows } = await query<{ order_id: string }>(sql, [id]);
+    for (const r of rows) await announceOrder(r.order_id, { shops: false });
+  } catch {
+    // A customer catches up on their next read.
+  }
+}
+
+const ORDERS_OF_ROUND = `SELECT DISTINCT sf.order_id::text AS order_id
+   FROM public.round_package rp JOIN public.round_stop rs ON rs.id = rp.stop_id
+   JOIN public.shop_fulfillment sf ON sf.id = rp.shop_fulfillment_id
+  WHERE rs.round_id = $1`;
+const ORDERS_OF_STOP = `SELECT DISTINCT sf.order_id::text AS order_id
+   FROM public.round_package rp JOIN public.shop_fulfillment sf ON sf.id = rp.shop_fulfillment_id
+  WHERE rp.stop_id = $1`;
+
+/**
+ * A collection round was checked in: its packages are at the hub. Each shop on the round is told, and each order's
+ * customer (their order now says Scheduled).
  */
 export async function announceCheckedIn(roundId: string): Promise<void> {
   let shopIds: string[] = [];
@@ -57,9 +78,10 @@ export async function announceCheckedIn(roundId: string): Promise<void> {
     { scope: "ops", kind: "orders" },
     ...shopIds.map((shopId) => ({ scope: "shop" as const, shopId, kind: "orders" as const })),
   ]);
+  await tellCustomers(ORDERS_OF_ROUND, roundId);
 }
 
-/** A drop started, an attempt failed, or a package could not be collected. */
+/** A drop started, an attempt failed, or a package could not be collected. Its customers' pages re-read too. */
 export async function announceStop(stopId: string): Promise<void> {
   let shopIds: string[] = [];
   try {
@@ -79,6 +101,7 @@ export async function announceStop(stopId: string): Promise<void> {
     { scope: "ops", kind: "orders" },
     ...shopIds.map((shopId) => ({ scope: "shop" as const, shopId, kind: "orders" as const })),
   ]);
+  await tellCustomers(ORDERS_OF_STOP, stopId);
 }
 
 /** Failed parcels returned to the hub: "Problem" becomes "At hub". */

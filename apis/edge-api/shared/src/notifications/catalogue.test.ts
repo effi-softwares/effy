@@ -17,6 +17,7 @@ const ALL: NotificationType[] = [
   "shop_awaiting_pick", "shop_out_of_stock", "shop_low_stock", "shop_refund_proposed", "shop_product_approved",
   "shop_product_sent_back", "shop_product_held", "shop_product_released", "shop_product_added_by_effy",
   "shop_products_imported", "points_credited", "points_expiring", "order_with_courier", "order_delivery_changed",
+  "order_refunded", "order_cancelled", "order_items_unavailable", "order_delivery_failed", "order_running_late",
   "run_changed", "run_withdrawn", "run_opens_soon", "driver_runs_today",
   "run_open", "run_overdue", "run_go_ahead", "delivery_report_closed", "package_hold_settled", "vehicle_cleared",
   "vehicle_changed", "duty_ended", "returns_due", "driver_test",

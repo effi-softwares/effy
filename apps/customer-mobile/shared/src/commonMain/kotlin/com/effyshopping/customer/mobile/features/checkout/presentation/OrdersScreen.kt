@@ -12,6 +12,7 @@ import com.effyshopping.customer.mobile.resources.lucide_package
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStage
+import com.effyshopping.customer.mobile.features.checkout.domain.OrderStageWords
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.core.presentation.ProductImage
@@ -335,10 +336,10 @@ internal fun orderStageWord(order: OrderSummary): Pair<String, EffyStatusKind> =
     order.fullyRefunded -> "Refunded" to EffyStatusKind.Inert
     order.status == "cancelled" -> "Cancelled" to EffyStatusKind.Inert
     order.status == "pending_payment" -> "Awaiting payment" to EffyStatusKind.Problem
-    order.stage == OrderStage.Delivered -> "Delivered" to EffyStatusKind.Done
-    order.stage == OrderStage.OnTheWay -> "On the way" to EffyStatusKind.InProgress
-    order.stage == OrderStage.Packing -> "Being packed" to EffyStatusKind.InProgress
-    order.stage == OrderStage.Confirmed -> "Confirmed" to EffyStatusKind.InProgress
+    order.stage == OrderStage.Delivered -> OrderStageWords.of(OrderStage.Delivered)!!.label to EffyStatusKind.Done
+    // Pilot fix 16: the shared words, with a failed attempt and a scheduled order.
+    order.stage == OrderStage.AttemptFailed -> OrderStageWords.of(OrderStage.AttemptFailed)!!.label to EffyStatusKind.Problem
+    order.stage != null && order.stage != OrderStage.Unknown -> OrderStageWords.of(order.stage)!!.label to EffyStatusKind.InProgress
     else -> statusLabel(order.status) to EffyStatusKind.InProgress
 }
 

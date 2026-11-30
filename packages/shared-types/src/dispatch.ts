@@ -34,7 +34,9 @@ export type ExclusionReasonDTO =
   | "cannot_meet_deadline"
   // The driver has not checked their vehicle today, or the check found it unsafe.
   | "vehicle_check_due"
-  | "vehicle_unsafe";
+  | "vehicle_unsafe"
+  // The vehicle's registration, insurance or roadworthy has expired.
+  | "vehicle_papers_expired";
 
 /** One package to handle at a stop. */
 export interface RoundPackageDTO {
@@ -167,6 +169,14 @@ export interface ReorderStopsInput {
 
 /** A delivery that could not be completed, as back-office sees it. `packageLocation` says whether the goods are still in a van. */
 export interface DeliveryExceptionDTO {
+  /** Pilot fix 32: this order's failed attempts so far, this one included; at `MAX_DELIVERY_ATTEMPTS` it can't be redelivered. */
+  attempt: WireInt;
+  /** The order, so the console can open it to change the window, send it by courier or refund. */
+  orderId: string;
+  /** Pilot fix 26: the driver called the customer before giving up. */
+  calledCustomer: boolean;
+  /** Pilot fix 26: the driver's photo of the door, through a short-lived signed link; null when none was taken. */
+  photoUrl: string | null;
   exceptionId: string;
   stopId: string;
   orderNumber: string;
@@ -281,8 +291,14 @@ export interface ClearVehicleCheckRequest {
 }
 
 /** How a failed delivery ended. `other` needs a note. */
-export type ExceptionOutcome = "redelivered" | "refunded" | "collected" | "other";
-export const EXCEPTION_OUTCOMES: readonly ExceptionOutcome[] = ["redelivered", "refunded", "collected", "other"];
+export type ExceptionOutcome = "redelivered" | "courier" | "refunded" | "collected" | "other";
+export const EXCEPTION_OUTCOMES: readonly ExceptionOutcome[] = ["redelivered", "courier", "refunded", "collected", "other"];
+
+/** Pilot fix 32: an Effy order is attempted at most this many times; after that it goes by courier or is refunded. */
+export const MAX_DELIVERY_ATTEMPTS = 2;
+
+/** Pilot fix 32: why a decision was refused - its work is not done yet. */
+export type ExceptionDecisionRefusal = "choose_new_window" | "attempts_exhausted" | "not_moved_to_courier" | "refund_first";
 
 /** POST /fleet/v1/exceptions/{id}/resolve. */
 export interface ResolveExceptionRequest {
@@ -372,4 +388,12 @@ export interface FleetOverviewDTO {
   shopsBehind: OverviewShopBehindDTO[];
   /** What the next run is expected to collect, from how many shops. */
   nextRun: { shops: WireInt; packages: WireInt };
+}
+
+/** Pilot fix 27: GET /fleet/v1/reports/driver-hours - duty time per driver per day, on Effy's clock. */
+export interface DriverHoursReportDTO {
+  from: string;
+  to: string;
+  days: { driverId: string; driverName: string; day: string; minutes: WireInt; sessions: WireInt }[];
+  drivers: { driverId: string; driverName: string; minutes: WireInt; days: WireInt }[];
 }

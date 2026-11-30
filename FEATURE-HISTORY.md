@@ -4,6 +4,33 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Pilot fixes 16-32 (except 30-31) - built 2026-11-30; NOT MIGRATED OR DEPLOYED.** Details per item in
+[docs/pilot-readiness.md](docs/pilot-readiness.md). Seven migrations, `20261202100000` to `20261202160000`.
+- **16:** order stage from real package facts (`orderStages`; adds `scheduled`, `attempt_failed`; words in
+  `order-stage.ts` + app twin). ⚠ An old app can't decode the new stages.
+- **17:** an assumed weight is a missing required "Weight" (`product_missing_required`).
+- **18:** `vehicle_papers_expired`. The exclusion CHECK also gained `vehicle_check_due` / `vehicle_unsafe`: missing
+  before, so turning the vehicle check on would have broken planning.
+- **19-22:** five customer notices (refund, cancelled, items unavailable, delivery failed, running late; push + email;
+  `customer-notices.ts`, five email-kit templates).
+- **23-24:** delivery proof in back-office and the door photo for customers. `orders`, `commerce` and `fleet` gained
+  read-only `proof/*`, with their guards narrowed to exactly that.
+- **25:** staff correct a paid order's delivery details (append-only `order_delivery_details_change`, erased with the
+  account).
+- **26:** failed-drop evidence (called tick, photo).
+- **27-28:** Orders › Exports (driver hours, four money CSVs; spec 107 gained tour RX).
+- **29:** shop pause and closed days in the ONE availability rule (`shopSellingSql`). ⚠ This also stops a suspended
+  shop's products selling, which they still did.
+- **32:** an Exceptions decision must be done before it's recorded (new outcome `courier`, 2-attempt cap). The planner
+  re-plans only a redelivery.
+- **30-31:** skipped (they break the no-geometry rule in specs 063/072).
+
+Gotchas: the append-only table uses REVOKE, not a trigger (`triggers.guard`). Report SQL must name every column, because
+pg keys a row by name and duplicate `sum` columns collapse. A `beforeEach(() => mock.mockReset())` returns the mock,
+which vitest then runs as a cleanup. Staff gateway is at 258/300 (86%). Known failures that aren't from this work:
+`package-status.guard`, app `UnitPriceWordsTest`, catalog `products/list` "page past the end", and the dash in
+consignment P6 / orders status S4.
+
 **Pilot fix 15 - A part that can't be supplied no longer freezes the order** ([docs/pilot-readiness.md](docs/pilot-readiness.md)
 item 15). ✅ **BUILT 2026-11-30; NOT DEPLOYED.** `NOT_COMING = ['unfulfillable', 'withdrawn']` in
 `shared/src/lib/order-completion.ts`: `stageFor` filters them out (they scored 0 and pinned the order at "Confirmed");

@@ -5,6 +5,8 @@ import com.effyshopping.driver.mobile.resources.lucide_truck
 import com.effyshopping.driver.mobile.resources.lucide_arrow_right
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -329,9 +331,14 @@ internal fun CantDeliverScreen(
     message: String?,
     onBack: () -> Unit,
     onCall: (() -> Unit)?,
-    onRecord: (FailureReason, String?) -> Unit,
+    /** Pilot fix 26: an optional photo of the door, and whether the driver called. */
+    photo: ByteArray? = null,
+    onAddPhoto: () -> Unit = {},
+    onRemovePhoto: () -> Unit = {},
+    onRecord: (FailureReason, String?, Boolean) -> Unit,
 ) {
     var reason by rememberSaveable(drop.dropId) { mutableStateOf<FailureReason?>(null) }
+    var called by rememberSaveable(drop.dropId) { mutableStateOf(false) }
     var note by rememberSaveable(drop.dropId) { mutableStateOf("") }
     var tried by remember { mutableStateOf(false) }
     val needsNote = reason == FailureReason.OTHER && note.isBlank()
@@ -355,9 +362,10 @@ internal fun CantDeliverScreen(
                     DriverAlertKind.Muted, Res.drawable.lucide_phone,
                     title = "Tried calling ${firstName ?: "the customer"}?",
                     description = "A quick call often sorts it out.",
-                    actions = { DriverButton(firstName?.let { "Call $it" } ?: "Call", onClick = onCall, style = DriverButtonStyle.Outline, tall = false) },
+                    actions = { DriverButton(firstName?.let { "Call $it" } ?: "Call", onClick = { called = true; onCall() }, style = DriverButtonStyle.Outline, tall = false) },
                 )
             }
+            DriverChoice("I called ${firstName ?: "the customer"}", called, { called = !called })
             FailureReason.entries.forEach { r -> DriverChoice(r.words(), reason == r, { reason = r }) }
             DriverTextField(
                 note, { note = it },
@@ -366,6 +374,14 @@ internal fun CantDeliverScreen(
                 lines = 3,
                 problem = if (tried && needsNote) "Tell us what happened, so someone can follow it up." else null,
             )
+            // Pilot fix 26: a photo of the door, for when the customer says they were home.
+            if (photo == null) {
+                DriverButton("Add a photo of the door (optional)", onClick = onAddPhoto, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_camera, tall = false, modifier = Modifier.fillMaxWidth())
+            } else {
+                val bitmap = remember(photo) { runCatching { photo.decodeToImageBitmap() }.getOrNull() }
+                bitmap?.let { Image(it, contentDescription = "The photo of the door", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(8.dp))) }
+                DriverButton("Remove the photo", onClick = onRemovePhoto, style = DriverButtonStyle.Outline, tall = false, modifier = Modifier.fillMaxWidth())
+            }
         }
         DriverActionBar {
             DriverButton(
@@ -373,7 +389,7 @@ internal fun CantDeliverScreen(
                 onClick = {
                     tried = true
                     val r = reason
-                    if (r != null && !needsNote) onRecord(r, note.trim().ifBlank { null })
+                    if (r != null && !needsNote) onRecord(r, note.trim().ifBlank { null }, called)
                 },
                 style = DriverButtonStyle.Problem,
                 enabled = reason != null,

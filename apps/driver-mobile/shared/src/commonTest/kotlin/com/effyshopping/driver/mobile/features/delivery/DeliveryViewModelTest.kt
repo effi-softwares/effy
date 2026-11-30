@@ -67,7 +67,7 @@ private class FakeDeliveryRepo(var drop: Drop? = null, var fail: AppError? = nul
         mediaMethod = method; mediaBytes = bytes; mediaNote = note
         return outcome
     }
-    override suspend fun fail(dropId: String, reason: FailureReason, note: String?, changeId: String): WriteOutcome {
+    override suspend fun fail(dropId: String, reason: FailureReason, note: String?, changeId: String, evidence: com.effyshopping.driver.mobile.features.delivery.domain.FailureEvidence): WriteOutcome {
         fail?.let { throw AppException(it) }
         return outcome
     }

@@ -38,6 +38,7 @@ import com.effyshopping.customer.mobile.features.checkout.domain.Receipt
 import com.effyshopping.customer.mobile.features.checkout.domain.ReceiptItem
 import com.effyshopping.customer.mobile.features.checkout.domain.ArrivalEstimate
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStage
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryPhoto
 import com.effyshopping.customer.mobile.features.checkout.domain.PaymentMethodSummary
 import com.effyshopping.customer.mobile.features.checkout.domain.CheckoutPoints
 import com.effyshopping.customer.mobile.features.checkout.domain.PaymentSplit
@@ -288,6 +289,8 @@ private fun DtoOrderStage.toDomainStage(): OrderStage = when (this) {
     DtoOrderStage.Packing -> OrderStage.Packing
     DtoOrderStage.OnTheWay -> OrderStage.OnTheWay
     DtoOrderStage.Delivered -> OrderStage.Delivered
+    DtoOrderStage.Scheduled -> OrderStage.Scheduled
+    DtoOrderStage.AttemptFailed -> OrderStage.AttemptFailed
 }
 
 internal fun OrderDTO.toReceipt(): Receipt {
@@ -332,6 +335,7 @@ internal fun OrderDTO.toReceipt(): Receipt {
         // Mapped (see `cancellable` below for why that needs saying).
         delivery = delivery.toDomain(),
         stage = stage.toDomainStage(),
+        deliveryPhotos = deliveryPhotos.orEmpty().map { DeliveryPhoto(url = it.imageURL, takenAt = it.takenAt) },
         paymentMethod = paymentMethod?.let {
             PaymentMethodSummary(type = it.type.value, brand = it.brand, last4 = it.last4)
         },

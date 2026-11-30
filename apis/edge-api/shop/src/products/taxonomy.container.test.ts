@@ -112,10 +112,14 @@ d("101 — shop products in the category-driven catalogue", () => {
     const draft = await createProduct(shopId, body(ids["greek-and-natural-yoghurt"]!, {
       details: [{ attributeId: ids.allergens, value: { valueIds: [ids.milk] } }],
     }), "sub");
-    expect(draft.missingRequired).toEqual(["Country of origin"]);
+    // Pilot fix 17: no weight was given, so Weight is missing too.
+    expect(draft.missingRequired).toEqual(["Country of origin", "Weight"]);
     await registerMedia(shopId, draft.id, { storageKey: "products/x/a.jpg", isPrimary: true });
     expect((await fieldsOf(submitForReview(shopId, draft.id))).join()).toContain("missing_required_details: Country of origin");
 
+    expect((await fieldsOf(submitForReview(shopId, draft.id))).join()).toContain("missing_required_details: Weight");
+    // The shop weighs it (as its sizes form would).
+    await pool.query(`UPDATE public.product_variant SET weight_grams = 750, weight_is_assumed = false WHERE product_id = $1`, [draft.id]);
     const fresh = await updateProduct(shopId, draft.id, {
       expectedUpdatedAt: (await getProduct(shopId, draft.id)).updatedAt,
       details: [{ attributeId: ids.allergens, value: { valueIds: [ids.milk] } }, { attributeId: ids.country_of_origin, value: { valueIds: [ids.australia] } }],

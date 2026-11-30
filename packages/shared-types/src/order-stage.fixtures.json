@@ -1,0 +1,43 @@
+{
+  "track": [
+    "confirmed",
+    "packing",
+    "scheduled",
+    "on_the_way",
+    "delivered"
+  ],
+  "words": {
+    "confirmed": {
+      "label": "Confirmed",
+      "note": "We've received your payment"
+    },
+    "packing": {
+      "label": "Being packed",
+      "note": "Your order is being picked"
+    },
+    "scheduled": {
+      "label": "Scheduled",
+      "note": "Packed and waiting for its delivery time"
+    },
+    "on_the_way": {
+      "label": "On the way",
+      "note": "Out for delivery"
+    },
+    "delivered": {
+      "label": "Delivered",
+      "note": "Your order has arrived"
+    },
+    "attempt_failed": {
+      "label": "Delivery attempt failed",
+      "note": "We couldn't deliver it. We'll be in touch to arrange another time."
+    }
+  },
+  "steps": {
+    "confirmed": 0,
+    "packing": 1,
+    "scheduled": 2,
+    "on_the_way": 3,
+    "delivered": 4,
+    "attempt_failed": 3
+  }
+}

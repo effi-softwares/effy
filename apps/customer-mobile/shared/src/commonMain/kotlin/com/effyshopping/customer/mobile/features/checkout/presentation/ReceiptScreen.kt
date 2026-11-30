@@ -88,6 +88,7 @@ import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.features.checkout.domain.GetReceipt
 import com.effyshopping.customer.mobile.features.checkout.domain.ArrivalEstimate
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStage
+import com.effyshopping.customer.mobile.features.checkout.domain.OrderStageWords
 import com.effyshopping.customer.mobile.features.checkout.domain.PaymentMethodSummary
 import com.effyshopping.customer.mobile.features.checkout.domain.Receipt
 import com.effyshopping.customer.mobile.features.checkout.domain.ReceiptItem
@@ -344,6 +345,24 @@ private fun ReceiptBody(
         }
         Spacer(Modifier.height(EffySpacing.md))
         OrderTracker(receipt.stage)
+        // Pilot fix 24: the door photo, once a driver has left one.
+        if (receipt.deliveryPhotos.isNotEmpty()) {
+            Spacer(Modifier.height(EffySpacing.md))
+            Text(
+                if (receipt.deliveryPhotos.size == 1) "Where we left it" else "Where we left them",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Spacer(Modifier.height(EffySpacing.s))
+            Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                receipt.deliveryPhotos.forEach { photo ->
+                    ProductImage(
+                        photo.url,
+                        "Your order where the driver left it",
+                        Modifier.size(140.dp).clip(RoundedCornerShape(EffySpacing.s)),
+                    )
+                }
+            }
+        }
     }
 
     // The document
@@ -496,11 +515,10 @@ private fun ReceiptBody(
 
 /** The order's stage as a pill (Order board header). Nothing for a stage this build does not know. */
 private fun stagePill(stage: OrderStage): Pair<String, EffyStatusKind>? = when (stage) {
-    OrderStage.Confirmed -> "Confirmed" to EffyStatusKind.InProgress
-    OrderStage.Packing -> "Being packed" to EffyStatusKind.InProgress
-    OrderStage.OnTheWay -> "On the way" to EffyStatusKind.InProgress
-    OrderStage.Delivered -> "Delivered" to EffyStatusKind.Done
+    OrderStage.Delivered -> OrderStageWords.of(stage)!!.label to EffyStatusKind.Done
+    OrderStage.AttemptFailed -> OrderStageWords.of(stage)!!.label to EffyStatusKind.Problem
     OrderStage.Unknown -> null
+    else -> OrderStageWords.of(stage)!!.label to EffyStatusKind.InProgress
 }
 
 /**
@@ -511,19 +529,12 @@ private fun stagePill(stage: OrderStage): Pair<String, EffyStatusKind>? = when (
  */
 @Composable
 private fun OrderTracker(stage: OrderStage) {
-    val steps = listOf(
-        "Confirmed" to "We've received your payment",
-        "Being packed" to "Your order is being picked",
-        "On the way" to "Out for delivery",
-        "Delivered" to "Your order has arrived",
-    )
-    val current = when (stage) {
-        OrderStage.Confirmed -> 0
-        OrderStage.Packing -> 1
-        OrderStage.OnTheWay -> 2
-        OrderStage.Delivered -> 3
-        OrderStage.Unknown -> -1
+    // Pilot fix 16: the shared words, five steps; a failed attempt takes "On the way"'s place in its own words.
+    val steps = OrderStageWords.TRACK.map { step ->
+        val w = if (stage == OrderStage.AttemptFailed && step == OrderStage.OnTheWay) OrderStageWords.of(OrderStage.AttemptFailed)!! else OrderStageWords.of(step)!!
+        w.label to w.note
     }
+    val current = OrderStageWords.step(stage)
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
         steps.forEachIndexed { i, (title, line) ->
             val done = i < current || (i == current && i == steps.lastIndex)

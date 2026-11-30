@@ -358,7 +358,7 @@ function activityColumns(subjectHeader: string | null): EffyColumnDef<ActivityEn
 // ---- export ---------------------------------------------------------------------------------------------
 
 /** Saves the CSV the server wrote, with a byte-order mark so a spreadsheet reads its words as UTF-8. */
-function downloadCsv(csv: string, stem: string): void {
+export function downloadCsv(csv: string, stem: string): void {
   const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

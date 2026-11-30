@@ -3,6 +3,7 @@
 // (`where id and shop_id and status = expected`): zero rows means someone else already applied it.
 
 import { enqueueOrderDeliveredIfComplete, query, withTransaction, type Queryable } from "@effy/edge-shared";
+import { tellItemsUnavailable } from "@effy/edge-shared/notifications";
 import { notify } from "@effy/edge-shared/notifications";
 
 import { courierPickups, pickupOf } from "../lib/courier-pickup";
@@ -340,7 +341,12 @@ export async function transition(
     });
 
     // A part packed, or given up on, may be the order's last part to finish packing.
-    if (to === "ready_for_pickup" || to === "unfulfillable") await notifyPackedWhenLast(client, fulfillmentId);
+    if (to === "ready_for_pickup" || to === "unfulfillable") {
+      await notifyPackedWhenLast(client, fulfillmentId);
+      // Pilot fix 20: packed short, or not suppliable at all - the customer hears what, once per new item.
+      const ofOrder = (await client.query<{ order_id: string }>(`SELECT order_id::text FROM public.shop_fulfillment WHERE id = $1`, [fulfillmentId])).rows[0];
+      if (ofOrder) await tellItemsUnavailable(client, ofOrder.order_id);
+    }
     // A part that cannot be supplied may have been all the order was waiting for: the rest may already be delivered
     // (pilot fix 15). Order-scoped, so it is told once whoever finishes it.
     if (to === "unfulfillable") {

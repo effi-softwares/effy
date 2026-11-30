@@ -24,6 +24,7 @@ import { Breadcrumb } from "@/components/ui/misc"
 import { Bone, Loading } from "@/components/ui/skeletons"
 import { edgeApi, uncached } from "@/lib/api/edge"
 import { getSession, requireCustomer } from "@/lib/dal"
+import { DeliveryPhotos } from "@/components/receipt/DeliveryPhotos"
 import { shortfallsFrom } from "@/lib/fulfillment-progress"
 import { formatMoney } from "@/lib/money"
 import { orderRowWords } from "@/lib/order-summary"
@@ -122,6 +123,8 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
           {paid && <ArrivalPanel stage={dto.stage} arrivals={dto.arrivalEstimates ?? []} delivery={dto.delivery} />}
 
           {shortfalls.length > 0 ? <Unavailable shortfalls={shortfalls} /> : null}
+
+          {dto.deliveryPhotos ? <DeliveryPhotos photos={dto.deliveryPhotos} /> : null}
 
           <ReceiptDocument order={dto} unavailable={shortfalls.map((s) => s.productName)} buyAgain={paid}>
             <div className="grid gap-6 sm:grid-cols-3 [&>section]:mt-0">

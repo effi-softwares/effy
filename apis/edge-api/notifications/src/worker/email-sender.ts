@@ -18,13 +18,141 @@ const TZ = OPERATING_TZ;
 const EMAIL_TEMPLATES = {
   order_delivered: "order-delivered",
   order_out_for_delivery: "order-out-for-delivery",
+  // Pilot fixes 19-22.
+  order_refunded: "order-refunded",
+  order_cancelled: "order-cancelled",
+  order_items_unavailable: "order-items-unavailable",
+  order_delivery_failed: "order-delivery-failed",
+  order_running_late: "order-running-late",
   points_credited: "points-credited",
   points_expiring: "points-expiring",
   order_with_courier: "order-with-courier",
   order_delivery_changed: "order-delivery-changed",
 } as const satisfies Partial<Record<NotificationType, string>>;
 
-export { loadOutForDelivery };
+export { loadOutForDelivery, loadRefunded, loadCancelled, loadUnavailable, loadDeliveryFailed, loadRunningLate };
+
+// ---- pilot fixes 19-22: refund, cancellation, unavailable items, a failed and a late delivery ----
+
+const aud = (amount: string | number) => `$${Number(amount).toFixed(2)}`;
+
+/** When money reaches the customer: the card part takes the bank's time, points are back at once. */
+function whenLineOf(cardAmount: number, points: number): string {
+  if (cardAmount > 0 && points > 0) return "The card part usually reaches your card in 5 to 10 business days; your Effy points are back in your account now.";
+  if (points > 0) return "It's back in your account as Effy points now.";
+  return "It usually reaches your card in 5 to 10 business days.";
+}
+
+/** What a refund was for, in the customer's words (never a shop or a staff note). */
+const REFUND_FOR: Record<string, string> = {
+  item_not_supplied: "items we couldn't supply",
+  item_unusable: "items that weren't usable",
+  goodwill: "a goodwill refund from Effy",
+  courier_override: "your delivery",
+};
+
+async function loadRefunded(refundId: string, db: Queryable) {
+  const r = (
+    await db.query<{ order_id: string; order_number: string; amount: string; card_amount: string | null; points_returned: number; reason: string }>(
+      `SELECT o.id::text AS order_id, o.order_number, r.amount::text, r.card_amount::text, r.points_returned, r.reason
+         FROM public.refund r JOIN public."order" o ON o.id = r.order_id WHERE r.id = $1`,
+      [refundId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const card = r.card_amount === null ? Number(r.amount) : Number(r.card_amount);
+  return {
+    orderId: r.order_id,
+    vars: { orderNumber: r.order_number, amount: aud(r.amount), forWhat: REFUND_FOR[r.reason] ?? "your order", whenLine: whenLineOf(card, r.points_returned) },
+  };
+}
+
+async function loadCancelled(orderId: string, db: Queryable) {
+  const r = (
+    await db.query<{ order_number: string; amount: string | null; card_amount: string | null; points_returned: number | null }>(
+      `SELECT o.order_number, x.amount::text, x.card_amount::text, x.points_returned
+         FROM public."order" o
+         LEFT JOIN LATERAL (SELECT amount, card_amount, points_returned FROM public.refund
+                             WHERE order_id = o.id AND kind = 'cancellation' AND status <> 'refused'
+                             ORDER BY created_at DESC LIMIT 1) x ON true
+        WHERE o.id = $1`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const refunded = r.amount !== null && Number(r.amount) > 0;
+  const card = r.card_amount === null ? Number(r.amount ?? 0) : Number(r.card_amount);
+  return {
+    orderNumber: r.order_number,
+    hasRefund: refunded,
+    refundAmount: refunded ? aud(r.amount!) : "",
+    whenLine: refunded ? whenLineOf(card, r.points_returned ?? 0) : "",
+  };
+}
+
+/** Every item the customer won't get, as the order page lists it (sold names, sizes included). */
+async function loadUnavailable(orderId: string, db: Queryable) {
+  const order = (await db.query<{ order_number: string }>(`SELECT order_number FROM public."order" WHERE id = $1`, [orderId])).rows[0];
+  if (!order) return null;
+  const items = (
+    await db.query<{ name: string; quantity: number }>(
+      `SELECT CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END AS name,
+              CASE WHEN sf.status = 'unfulfillable' THEN oi.quantity ELSE fi.unavailable_quantity END AS quantity
+         FROM public.shop_fulfillment sf
+         JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
+         LEFT JOIN public.fulfillment_item fi ON fi.shop_fulfillment_id = sf.id AND fi.order_item_id = oi.id
+        WHERE sf.order_id = $1
+          AND (sf.status = 'unfulfillable'
+               OR (sf.status IN ('ready_for_pickup', 'collected', 'delivered') AND fi.unavailable_quantity > 0))
+        ORDER BY name`,
+      [orderId],
+    )
+  ).rows;
+  if (items.length === 0) return null;
+  return { orderNumber: order.order_number, items: items.map((i) => ({ name: i.name, quantity: String(i.quantity) })) };
+}
+
+/** Why, in plain words; the driver's own note is never sent (it may name a neighbour). */
+const FAILED_BECAUSE: Record<string, string> = {
+  nobody_home: "no one was home.",
+  wrong_address: "we couldn't find the address.",
+  customer_refused: "the delivery was refused at the door.",
+  access_blocked: "we couldn't get in - a locked gate, door or building.",
+  other: "something stopped the delivery.",
+};
+
+async function loadDeliveryFailed(failureId: string, db: Queryable) {
+  const r = (
+    await db.query<{ order_id: string; order_number: string; reason: string }>(
+      `SELECT o.id::text AS order_id, o.order_number, f.reason
+         FROM public.delivery_attempt_failure f
+         JOIN public.round_stop rs ON rs.id = f.stop_id
+         JOIN public."order" o ON o.id = rs.order_id
+        WHERE f.id = $1`,
+      [failureId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  return { orderId: r.order_id, vars: { orderNumber: r.order_number, reasonLine: FAILED_BECAUSE[r.reason] ?? FAILED_BECAUSE.other! } };
+}
+
+async function loadRunningLate(orderId: string, db: Queryable, now = new Date()) {
+  const r = (
+    await db.query<{ order_number: string; window_start: Date | null; window_end: Date | null }>(
+      `SELECT o.order_number, d.window_start, d.window_end
+         FROM public."order" o
+         LEFT JOIN LATERAL (SELECT window_start, window_end FROM public.order_package_delivery
+                             WHERE order_id = o.id AND window_start IS NOT NULL ORDER BY window_start LIMIT 1) d ON true
+        WHERE o.id = $1`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const windowLine = r.window_start && r.window_end
+    ? formatArrival({ promisedFrom: null, promisedTo: null, windowStart: r.window_start.toISOString(), windowEnd: r.window_end.toISOString() }, now)
+    : "the time you chose";
+  return { orderNumber: r.order_number, windowLine };
+}
 
 export function hasEmailTemplate(type: NotificationType): boolean {
   return type in EMAIL_TEMPLATES;
@@ -33,6 +161,8 @@ export function hasEmailTemplate(type: NotificationType): boolean {
 interface DeliveredRow {
   order_number: string;
   delivered_at: string | null;
+  /** Pilot fix 24: a door photo is on the order page. */
+  has_photo: boolean;
 }
 
 /** The day its last package arrived. */
@@ -42,7 +172,10 @@ async function loadDelivered(orderId: string, db: Queryable): Promise<DeliveredR
             (SELECT MAX(pa.arrived_at)
                FROM public.shop_fulfillment sf
                JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
-              WHERE sf.order_id = o.id) AS delivered_at
+              WHERE sf.order_id = o.id) AS delivered_at,
+            EXISTS (SELECT 1 FROM public.round_stop rs JOIN public.delivery_proof dp ON dp.stop_id = rs.id
+                     WHERE rs.order_id = o.id AND rs.kind = 'customer_drop' AND dp.method IN ('photo', 'contactless')
+                       AND dp.media_key IS NOT NULL) AS has_photo
        FROM public."order" o
       WHERE o.id = $1`,
     [orderId],
@@ -237,6 +370,23 @@ export function createEmailSender(opts: EmailSenderOptions) {
         if (!c) return { ok: false, prune: false, errorClass: "delivery_override_not_found" };
         const { orderId, ...vars } = c;
         res = await sendEmail("order-delivery-changed", { ...vars, orderUrl: customerWebUrlFor(site, { kind: "order", orderId }) }, { to, audience: "customer" }, logger);
+      } else if (type === "order_refunded" || type === "order_delivery_failed") {
+        const loaded = type === "order_refunded" ? await loadRefunded(entityId, db) : await loadDeliveryFailed(entityId, db);
+        if (!loaded) return { ok: false, prune: false, errorClass: type === "order_refunded" ? "refund_not_found" : "failure_not_found" };
+        res = await sendEmail(
+          type === "order_refunded" ? "order-refunded" : "order-delivery-failed",
+          { ...loaded.vars, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: loaded.orderId }) } as never,
+          { to, audience: "customer" },
+          logger,
+        );
+      } else if (type === "order_cancelled" || type === "order_items_unavailable" || type === "order_running_late") {
+        const orderUrl = customerWebUrlFor(site, { kind: "order", orderId: entityId });
+        const loaded = type === "order_cancelled"
+          ? await loadCancelled(entityId, db)
+          : type === "order_items_unavailable" ? await loadUnavailable(entityId, db) : await loadRunningLate(entityId, db);
+        if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
+        const template = type === "order_cancelled" ? "order-cancelled" : type === "order_items_unavailable" ? "order-items-unavailable" : "order-running-late";
+        res = await sendEmail(template, { ...loaded, orderUrl } as never, { to, audience: "customer" }, logger);
       } else if (type === "order_out_for_delivery") {
         const loaded = await loadOutForDelivery(entityId, db);
         if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
@@ -272,6 +422,7 @@ export function createEmailSender(opts: EmailSenderOptions) {
             orderNumber: loaded.order_number,
             deliveredOn: formatDeliveredOn(loaded.delivered_at),
             orderUrl: customerWebUrlFor(site, { kind: "order", orderId: entityId }),
+            hasPhoto: loaded.has_photo === true,
           },
           { to, audience: "customer" },
           logger,

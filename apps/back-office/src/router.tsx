@@ -54,7 +54,7 @@ import {
   newAutomaticRoute,
   newMessageRoute,
 } from "./routes/messages"
-import { handoverReportRoute } from "./routes/reports"
+import { exportsReportRoute, handoverReportRoute } from "./routes/reports"
 import {
   deliveryCourierRoute,
   deliveryCoverageRoute,
@@ -96,6 +96,7 @@ const routeTree = rootRoute.addChildren([
     vehicleDetailRoute,
     exceptionsRoute,
     hubRoute,
+    exportsReportRoute,
     handoverReportRoute,
     settingsIndexRoute,
     deliveryCoverageRoute,

@@ -1495,9 +1495,6 @@ data class OptionValueDTO (
     val value: String
 )
 
-/**
- * Full order / receipt (GET /v1/orders/{id}).
- */
 @Serializable
 data class OrderDTO (
     /**
@@ -1558,6 +1555,11 @@ data class OrderDTO (
      * `note` as plain text.
      */
     val deliveryInstructions: DeliveryInstructionsDTO? = null,
+
+    /**
+     * Pilot fix 24: absent until a driver leaves a photo at the door.
+     */
+    val deliveryPhotos: List<DeliveryPhotoDTO>? = null,
 
     /**
      * The promotional discount as computed at payment and stored, so the receipt stays
@@ -1783,6 +1785,19 @@ enum class TrackingKind(val value: String) {
 }
 
 /**
+ * Pilot fix 24: where the driver left it - a photo taken at the door, one per drop. A
+ * short-lived signed link, never public; a signature is not shown (it is the customer's
+ * own). Never a driver, a note or a shop.
+ */
+@Serializable
+data class DeliveryPhotoDTO (
+    @SerialName("imageUrl")
+    val imageURL: String,
+
+    val takenAt: String
+)
+
+/**
  * An anonymous fulfilment portion: no shop name, id, or anything implying who fulfils it.
  */
 @Serializable
@@ -1952,18 +1967,16 @@ data class OrderPromotionDTO (
  * `fulfillments`). A rollup, not a max: a two-shop order with one portion delivered and one
  * being picked is `packing`.
  *
- * The customer-facing progress vocabulary: a closed union rolled up server-side from every
- * `shop_fulfillment.status` (`stageFor` in
- * `apis/edge-api/shared/src/lib/order-completion.ts`).
- *
  * The one word for where a paid order is. Absent on an unpaid, failed or cancelled order.
  */
 @Serializable
 enum class OrderStage(val value: String) {
+    @SerialName("attempt_failed") AttemptFailed("attempt_failed"),
     @SerialName("confirmed") Confirmed("confirmed"),
     @SerialName("delivered") Delivered("delivered"),
     @SerialName("on_the_way") OnTheWay("on_the_way"),
-    @SerialName("packing") Packing("packing");
+    @SerialName("packing") Packing("packing"),
+    @SerialName("scheduled") Scheduled("scheduled");
 }
 
 /**

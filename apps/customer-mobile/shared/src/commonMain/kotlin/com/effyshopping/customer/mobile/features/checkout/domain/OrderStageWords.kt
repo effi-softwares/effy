@@ -1,0 +1,42 @@
+package com.effyshopping.customer.mobile.features.checkout.domain
+
+/**
+ * The order's one word, as the website says it (pilot fix 16). The twin of `packages/shared-types/src/order-stage.ts`,
+ * pinned to `order-stage.fixtures.json` by `order-stage.test.ts`. Change the TypeScript first, then copy it here.
+ * A failed attempt is not a step on the track: it is drawn where "On the way" is.
+ */
+object OrderStageWords {
+    data class Words(val label: String, val note: String)
+
+    private val BY_KEY: Map<String, Words> = mapOf(
+        "confirmed" to Words("Confirmed", "We've received your payment"),
+        "packing" to Words("Being packed", "Your order is being picked"),
+        "scheduled" to Words("Scheduled", "Packed and waiting for its delivery time"),
+        "on_the_way" to Words("On the way", "Out for delivery"),
+        "delivered" to Words("Delivered", "Your order has arrived"),
+        "attempt_failed" to Words("Delivery attempt failed", "We couldn't deliver it. We'll be in touch to arrange another time."),
+    )
+
+    /** The track, in order. */
+    val TRACK: List<OrderStage> = listOf(OrderStage.Confirmed, OrderStage.Packing, OrderStage.Scheduled, OrderStage.OnTheWay, OrderStage.Delivered)
+
+    private fun key(stage: OrderStage): String? = when (stage) {
+        OrderStage.Confirmed -> "confirmed"
+        OrderStage.Packing -> "packing"
+        OrderStage.Scheduled -> "scheduled"
+        OrderStage.OnTheWay -> "on_the_way"
+        OrderStage.Delivered -> "delivered"
+        OrderStage.AttemptFailed -> "attempt_failed"
+        OrderStage.Unknown -> null
+    }
+
+    /** Null for a stage this build cannot name. */
+    fun of(stage: OrderStage): Words? = key(stage)?.let { BY_KEY[it] }
+
+    /** The step it is drawn at; -1 when unknown. */
+    fun step(stage: OrderStage): Int = when (stage) {
+        OrderStage.AttemptFailed -> TRACK.indexOf(OrderStage.OnTheWay)
+        OrderStage.Unknown -> -1
+        else -> TRACK.indexOf(stage)
+    }
+}

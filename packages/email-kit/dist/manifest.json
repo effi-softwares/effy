@@ -69,25 +69,50 @@
     "htmlChars": 16052,
     "textBytes": 503
   },
+  "order-cancelled": {
+    "htmlBytes": 15915,
+    "htmlChars": 15915,
+    "textBytes": 428
+  },
   "order-confirmation": {
     "htmlBytes": 44394,
     "htmlChars": 44394,
     "textBytes": 1225
   },
   "order-delivered": {
-    "htmlBytes": 16036,
-    "htmlChars": 16036,
-    "textBytes": 417
+    "htmlBytes": 16628,
+    "htmlChars": 16628,
+    "textBytes": 517
   },
   "order-delivery-changed": {
     "htmlBytes": 16394,
     "htmlChars": 16394,
     "textBytes": 475
   },
+  "order-delivery-failed": {
+    "htmlBytes": 15999,
+    "htmlChars": 15999,
+    "textBytes": 489
+  },
+  "order-items-unavailable": {
+    "htmlBytes": 16970,
+    "htmlChars": 16970,
+    "textBytes": 534
+  },
   "order-out-for-delivery": {
     "htmlBytes": 16001,
     "htmlChars": 16001,
     "textBytes": 495
+  },
+  "order-refunded": {
+    "htmlBytes": 15852,
+    "htmlChars": 15852,
+    "textBytes": 347
+  },
+  "order-running-late": {
+    "htmlBytes": 15983,
+    "htmlChars": 15983,
+    "textBytes": 469
   },
   "order-with-courier": {
     "htmlBytes": 17699,

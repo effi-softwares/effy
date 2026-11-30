@@ -347,13 +347,13 @@ class DeliveryViewModel(
         }
     }
 
-    fun fail(dropId: String, reason: FailureReason, note: String?) {
+    fun fail(dropId: String, reason: FailureReason, note: String?, evidence: com.effyshopping.driver.mobile.features.delivery.domain.FailureEvidence = com.effyshopping.driver.mobile.features.delivery.domain.FailureEvidence()) {
         if (_state.value.isWorking || refuseIfNotLoaded(dropId)) return
         _state.update { it.copy(isWorking = true, message = null) }
         val action = "fail:$dropId"
         viewModelScope.launch {
             try {
-                val outcome = failDrop(dropId, reason, note, ids.of(action))
+                val outcome = failDrop(dropId, reason, note, ids.of(action), evidence)
                 ids.settled(action)
                 if (outcome == WriteOutcome.SENT) {
                     refreshRunAfterClose()

@@ -1,5 +1,7 @@
 import {
   DELIVERY_TYPE_WORDS,
+  ORDER_STAGE_TRACK,
+  ORDER_STAGE_WORDS,
   formatDeliveryDay,
   formatDeliveryWindow,
   type AdminOrderDeliveryFilter,
@@ -53,12 +55,10 @@ export function packageDeliveryText(pkg: Pick<OrderPackage, "deliveredBy" | "del
   return word ? `${DELIVERY_TYPE_WORDS.effy} · ${word}` : DELIVERY_TYPE_WORDS.effy
 }
 
-export const STAGE_LABEL: Record<string, string> = {
-  confirmed: "Confirmed",
-  packing: "Packing",
-  on_the_way: "On the way",
-  delivered: "Delivered",
-}
+/** The customer's word, as their order page says it (pilot fix 16: one set of words, in shared-types). */
+export const STAGE_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries(ORDER_STAGE_WORDS).map(([stage, w]) => [stage, w.label]),
+)
 
 type PackageAction = "handoff" | "arrival" | "none"
 
@@ -113,12 +113,9 @@ export const aud = (amount: string | number, currency = "AUD") => `${currency} $
  * The order's progress in the customer's own words — the four steps of customer-web's order page
  * (`components/receipt/ProgressTrack.tsx`), so the preview shows what they see.
  */
-export const CUSTOMER_STAGES: readonly { stage: OrderDetail["stage"]; label: string; note: string }[] = [
-  { stage: "confirmed", label: "Confirmed", note: "We've received your payment" },
-  { stage: "packing", label: "Being packed", note: "Your order is being picked" },
-  { stage: "on_the_way", label: "On the way", note: "Out for delivery" },
-  { stage: "delivered", label: "Delivered", note: "Your order has arrived" },
-]
+export const CUSTOMER_STAGES: readonly { stage: OrderDetail["stage"]; label: string; note: string }[] = ORDER_STAGE_TRACK.map(
+  (stage) => ({ stage, ...ORDER_STAGE_WORDS[stage] }),
+)
 
 type JourneyStatus = PackageMilestoneDTO["status"]
 

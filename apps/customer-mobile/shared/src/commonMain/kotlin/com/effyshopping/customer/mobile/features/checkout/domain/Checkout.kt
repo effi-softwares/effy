@@ -96,11 +96,14 @@ data class ReceiptItem(
     val imageUrl: String? = null,
 )
 
+/** Pilot fix 24: one door photo; `url` is signed and short-lived, so it is read only when shown. */
+data class DeliveryPhoto(val url: String, val takenAt: String)
+
 /**
  * The customer-facing progress stage, derived by the server from every portion and never recomputed here.
  * [Unknown] lets a stage added later degrade to "we cannot say" rather than crash a receipt.
  */
-enum class OrderStage { Confirmed, Packing, OnTheWay, Delivered, Unknown }
+enum class OrderStage { Confirmed, Packing, Scheduled, OnTheWay, Delivered, AttemptFailed, Unknown }
 
 /**
  * How the order was paid.
@@ -178,6 +181,8 @@ data class Receipt(
     val placedAt: String = "",
     /** Server-derived progress. */
     val stage: OrderStage = OrderStage.Confirmed,
+    /** Pilot fix 24: where the driver left it - a short-lived signed photo per drop, oldest first. Empty until then. */
+    val deliveryPhotos: List<DeliveryPhoto> = emptyList(),
     /** Null when never captured: a pre-052 order, or a failed post-commit capture. */
     val paymentMethod: PaymentMethodSummary? = null,
     /** One entry per package. More than one means the order arrives in more than one delivery. */
