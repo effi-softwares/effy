@@ -75,17 +75,24 @@ object SharedPhoneWords {
         "account.lock" to "Lock phone",
         "account.lockHint" to "Locks by itself after 10 minutes away",
         "account.changePin" to "Change PIN",
+        "account.signOut" to "Sign out",
         "endShift.button" to "End shift",
-        "endShift.hint" to "Signs you out of this phone for the next driver.",
+        "endShift.hint" to "Ends your shift and signs you out for the next driver.",
         "endShift.title" to "End your shift?",
         "endShift.text" to "You'll be signed out of {phone}. The next driver signs in with their own PIN.",
-        "endShift.work" to "You still have work on {run}. It stays yours until dispatch moves it.",
-        "endShift.offDuty" to "Go off duty too",
+        "endShift.personal" to "You won't be given new work until you start again.",
+        "endShift.holding.one" to "You still have 1 package",
+        "endShift.holding.many" to "You still have {n} packages",
+        "endShift.holdingText" to "Check them in at the hub first. If you end your shift now, they stay in your name.",
+        "endShift.anyway" to "End shift anyway",
+        "endShift.sendsFirst" to "They're sent before your shift ends.",
+        "endShift.failed" to "Your shift hasn't ended",
+        "endShift.failedText" to "We couldn't end it just now. Try again, or call dispatch.",
         "endShift.sent" to "Everything you did has been sent.",
         "endShift.cancel" to "Cancel",
         "handover.title.one" to "1 step is waiting to be sent",
         "handover.title.many" to "{n} steps are waiting to be sent",
-        "handover.text" to "They're saved on this phone and will be credited to you. Connect to the internet to hand the phone over.",
+        "handover.text" to "They're saved on this phone and will be credited to you. Connect to the internet to send them.",
         "handover.retry" to "Try again",
         "handover.back" to "Back to work",
         "removed.title" to "This phone is no longer set up as an Effy phone",
@@ -93,7 +100,7 @@ object SharedPhoneWords {
         "removed.button" to "Sign in with work email",
         "signIn.failed" to "Couldn't sign you in. Try again.",
         "refused.title" to "Some steps weren't recorded",
-        "refused.text" to "Effy couldn't take these. Tell dispatch before you hand the phone over.",
+        "refused.text" to "Effy couldn't take these. Tell dispatch before you finish.",
         "refused.continue" to "I've told dispatch",
         "error.offline" to "No connection. Connect to the internet and try again.",
         "error.unrecognised" to "Effy couldn't recognise this phone. Check its date and time are set automatically, then try again.",
@@ -107,6 +114,9 @@ object SharedPhoneWords {
     }
 
     fun triesLeft(n: Int): String = if (n == 1) of("pin.wrong.one") else of("pin.wrong.many", "n" to n)
+
+    /** "You still have 3 packages". */
+    fun holding(n: Int): String = if (n == 1) of("endShift.holding.one") else of("endShift.holding.many", "n" to n)
 
     fun waiting(n: Int): String = if (n == 1) of("handover.title.one") else of("handover.title.many", "n" to n)
 }

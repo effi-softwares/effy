@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile
 
+import com.effyshopping.driver.mobile.features.phone.presentation.HoldingScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -284,7 +285,7 @@ private fun Gallery(screen: String) {
                             "today-changed" -> on(today(Phase.COLLECTION).copy(changedNote = "Northcote and Thornbury are now at the end."))
                             else -> on(today(if (screen == "today") Phase.COLLECTION else Phase.DELIVERY))
                         },
-                        onToggleDuty = noop, onRefresh = noop, onOpenRun = { _, _ -> }, onOpenItem = { _, _ -> }, onOpenReturn = { _, _ -> }, onNavigate = {},
+                        onStartShift = noop, onEndShift = noop, onRefresh = noop, onOpenRun = { _, _ -> }, onOpenItem = { _, _ -> }, onOpenReturn = { _, _ -> }, onNavigate = {},
                         bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, noop) }, phone = PhoneActions("Van 3 phone", noop, noop, {}), onCallDispatch = noop,
                     )
                 }
@@ -381,7 +382,7 @@ private fun Gallery(screen: String) {
                 when (route) {
                     "inbox" -> com.effyshopping.driver.mobile.features.account.HelpScreen(driver, { deep = false }, "0390000000", "0390000001", "https://example.com", {}, {})
                     DriverTab.TODAY.name -> TodayScreen(
-                        driver, TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = Today(Phase.IDLE, null, null, emptyList(), 0)), noop, noop, { _, _ -> }, { _, _ -> }, { _, _ -> }, {},
+                        driver, TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = Today(Phase.IDLE, null, null, emptyList(), 0)), noop, noop, noop, { _, _ -> }, { _, _ -> }, { _, _ -> }, {},
                         bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, { deep = true }) }, onCallDispatch = noop,
                     )
                     DriverTab.ACCOUNT.name -> AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {})
@@ -404,6 +405,8 @@ private fun Gallery(screen: String) {
             com.effyshopping.driver.mobile.core.platform.FullScreenWindow { ChoosePin("Van 3 phone", onBack = noop, onChosen = { PhoneAnswer.Ok(Unit) }, onDone = noop) }
         }
         "leaving" -> LeavingScreen(2, listOf("Delivered 14 Smith Street", "Vehicle check"), noop, noop)
+        "holding" -> HoldingScreen(listOf("EF-20466 - Fitzroy store", "EF-20514 - Brunswick store"), noop, noop)
+        "not-ended" -> com.effyshopping.driver.mobile.features.phone.presentation.NotEndedScreen(noop, noop)
         "refused-work" -> RefusedWorkScreen(listOf("Delivered 14 Smith Street"), noop)
         "start-failed" -> StartFailedScreen(true, noop, noop)
         "account-refused" -> com.effyshopping.driver.mobile.features.auth.presentation.RefusedScreen(noop)

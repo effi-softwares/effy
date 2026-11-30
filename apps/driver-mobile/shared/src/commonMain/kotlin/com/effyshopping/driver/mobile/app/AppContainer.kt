@@ -2,88 +2,91 @@ package com.effyshopping.driver.mobile.app
 
 import com.effyshopping.driver.mobile.core.auth.AuthDriver
 import com.effyshopping.driver.mobile.core.config.AppConfig
-import com.effyshopping.mobile.kit.live.KtorLiveTransport
-import com.effyshopping.mobile.kit.live.LiveClient
-import com.effyshopping.mobile.kit.live.LiveKind
+import com.effyshopping.driver.mobile.core.http.createHttpClient
+import com.effyshopping.driver.mobile.core.http.httpEngine
+import com.effyshopping.driver.mobile.core.http.liveEngine
 import com.effyshopping.driver.mobile.core.live.SignallingCollectionRepository
 import com.effyshopping.driver.mobile.core.live.SignallingDeliveryRepository
 import com.effyshopping.driver.mobile.core.live.SignallingDriverRepository
 import com.effyshopping.driver.mobile.core.live.WorkChanges
-import com.effyshopping.mobile.kit.live.fetchLiveDescriptor
-import com.effyshopping.driver.mobile.core.http.createHttpClient
-import com.effyshopping.driver.mobile.core.http.liveEngine
 import com.effyshopping.driver.mobile.core.observability.AnalyticsDriver
+import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
 import com.effyshopping.driver.mobile.core.observability.CrashReporter
 import com.effyshopping.driver.mobile.core.observability.NoOpAnalyticsDriver
 import com.effyshopping.driver.mobile.core.observability.NoOpCrashReporter
 import com.effyshopping.driver.mobile.core.offline.LastCopies
-import com.effyshopping.driver.mobile.core.push.OpenedNotification
 import com.effyshopping.driver.mobile.core.offline.OfflineQueue
 import com.effyshopping.driver.mobile.core.offline.ProofFiles
 import com.effyshopping.driver.mobile.core.offline.ProofOutbox
+import com.effyshopping.driver.mobile.core.offline.SettingsAppUpdateStore
 import com.effyshopping.driver.mobile.core.offline.SyncCoordinator
+import com.effyshopping.driver.mobile.core.offline.epochMillisNow
+import com.effyshopping.driver.mobile.core.phones.HandOverResult
 import com.effyshopping.driver.mobile.core.platform.Connectivity
 import com.effyshopping.driver.mobile.core.platform.NoConnectivity
 import com.effyshopping.driver.mobile.core.platform.platformTag
+import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
 import com.effyshopping.driver.mobile.core.push.DeviceRepository
 import com.effyshopping.driver.mobile.core.push.HttpDeviceRepository
 import com.effyshopping.driver.mobile.core.push.NoOpPushTokenProvider
+import com.effyshopping.driver.mobile.core.push.OpenedNotification
 import com.effyshopping.driver.mobile.core.push.PushTokenProvider
 import com.effyshopping.driver.mobile.core.session.SessionManager
 import com.effyshopping.driver.mobile.core.session.SessionState
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import com.effyshopping.driver.mobile.core.theme.AppearancePreferenceStore
 import com.effyshopping.driver.mobile.features.auth.domain.ConfirmSignIn
 import com.effyshopping.driver.mobile.features.auth.domain.RequestSignInCode
-import com.effyshopping.driver.mobile.features.driver.data.HttpDriverRepository
-import com.effyshopping.driver.mobile.features.driver.domain.DriverRepository
-import com.effyshopping.driver.mobile.features.driver.domain.GetDriverIdentity
-import com.effyshopping.driver.mobile.features.driver.domain.SetDuty
-import com.effyshopping.driver.mobile.features.today.data.HttpTodayRepository
-import com.effyshopping.driver.mobile.features.today.domain.GetToday
-import com.effyshopping.driver.mobile.features.today.domain.TodayRepository
 import com.effyshopping.driver.mobile.features.collection.data.HttpCollectionRepository
+import com.effyshopping.driver.mobile.features.collection.data.SettingsStopDrafts
 import com.effyshopping.driver.mobile.features.collection.domain.CheckInHub
 import com.effyshopping.driver.mobile.features.collection.domain.CollectStop
 import com.effyshopping.driver.mobile.features.collection.domain.CollectionRepository
 import com.effyshopping.driver.mobile.features.collection.domain.GetCollectionRun
 import com.effyshopping.driver.mobile.features.collection.domain.GetShopStop
+import com.effyshopping.driver.mobile.features.collection.domain.StopDrafts
 import com.effyshopping.driver.mobile.features.delivery.data.HttpDeliveryRepository
 import com.effyshopping.driver.mobile.features.delivery.domain.AdvanceDrop
 import com.effyshopping.driver.mobile.features.delivery.domain.CompleteWithMedia
 import com.effyshopping.driver.mobile.features.delivery.domain.DeliveryRepository
 import com.effyshopping.driver.mobile.features.delivery.domain.FailDrop
-import com.effyshopping.driver.mobile.features.delivery.domain.ReturnToHub
-import com.effyshopping.driver.mobile.features.delivery.domain.LoadVan
 import com.effyshopping.driver.mobile.features.delivery.domain.GetDeliveryRun
 import com.effyshopping.driver.mobile.features.delivery.domain.GetDrop
+import com.effyshopping.driver.mobile.features.delivery.domain.LoadVan
+import com.effyshopping.driver.mobile.features.delivery.domain.ReturnToHub
+import com.effyshopping.driver.mobile.features.driver.data.HttpDriverRepository
+import com.effyshopping.driver.mobile.features.driver.domain.DriverRepository
+import com.effyshopping.driver.mobile.features.driver.domain.EndShift
+import com.effyshopping.driver.mobile.features.driver.domain.GetDriverIdentity
+import com.effyshopping.driver.mobile.features.driver.domain.StartShift
 import com.effyshopping.driver.mobile.features.history.data.HttpHistoryRepository
 import com.effyshopping.driver.mobile.features.history.domain.GetHistory
 import com.effyshopping.driver.mobile.features.history.domain.GetHistoryDetail
 import com.effyshopping.driver.mobile.features.history.domain.HistoryRepository
-import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
-import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
-import com.effyshopping.driver.mobile.features.collection.data.SettingsStopDrafts
-import com.effyshopping.driver.mobile.features.collection.domain.StopDrafts
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
-import com.russhwolf.settings.Settings
-import kotlinx.coroutines.CoroutineScope
-import com.effyshopping.driver.mobile.core.http.httpEngine
-import com.effyshopping.driver.mobile.core.offline.SettingsAppUpdateStore
-import com.effyshopping.driver.mobile.core.offline.epochMillisNow
+import com.effyshopping.driver.mobile.features.phone.presentation.LeaveAsk
+import com.effyshopping.driver.mobile.features.today.data.HttpTodayRepository
+import com.effyshopping.driver.mobile.features.today.domain.GetToday
+import com.effyshopping.driver.mobile.features.today.domain.TodayRepository
+import com.effyshopping.mobile.kit.live.KtorLiveTransport
+import com.effyshopping.mobile.kit.live.LiveClient
+import com.effyshopping.mobile.kit.live.LiveKind
+import com.effyshopping.mobile.kit.live.fetchLiveDescriptor
 import com.effyshopping.mobile.kit.update.AppUpdateGate
 import com.effyshopping.mobile.kit.update.AppUpdateRepository
 import com.effyshopping.mobile.kit.update.StoreUpdater
+import com.russhwolf.settings.Settings
 import io.ktor.client.HttpClient
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 
 /**
  * The one hand-wired dependency container (Principle VI - no DI framework); the whole graph is greppable
@@ -219,7 +222,8 @@ class AppContainer(
     val requestSignInCode by lazy { RequestSignInCode(authDriver) }
     val confirmSignIn by lazy { ConfirmSignIn(authDriver) }
     val getDriverIdentity by lazy { GetDriverIdentity(driver) }
-    val setDuty by lazy { SetDuty(driver) }
+    val startShift by lazy { StartShift(driver) }
+    private val endShift by lazy { EndShift(driver) }
     // The daily vehicle check, and the record read that tells when a dispatcher has cleared it.
     val submitVehicleCheck by lazy { com.effyshopping.driver.mobile.features.driver.domain.SubmitVehicleCheck(driver) }
     suspend fun readMe() = driver.me()
@@ -327,7 +331,7 @@ class AppContainer(
             waiting = { offlineQueue.mine().map { it.label } + proofOutbox.mine().map { "Proof of delivery" } },
             refused = { offlineQueue.refused.value },
             clearRefused = offlineQueue::clearRefused,
-            goOffDuty = { setDuty(false, newChangeId()) },
+            endShift = { despite -> endShift(newChangeId(), despite) },
             pushToken = { pushTokenProvider.currentToken() },
             unregisterPush = { devices.unregister(it) },
             endSession = phones::endSession,
@@ -339,9 +343,11 @@ class AppContainer(
     }
 
     /** The way off an Effy phone, run on the app's own scope so it always finishes. */
-    suspend fun handOver(
-        reason: com.effyshopping.driver.mobile.core.phones.HandOverReason, offDuty: Boolean, seenRefused: Boolean,
-    ): com.effyshopping.driver.mobile.core.phones.HandOverResult = appScope.async { handOverSteps.run(reason, offDuty, seenRefused) }.await()
+    suspend fun handOver(ask: LeaveAsk): HandOverResult =
+        appScope.async { handOverSteps.run(ask.reason, ask.endsShift, ask.seenRefused, ask.despiteHolding) }.await()
+
+    /** A personal phone's end of shift, likewise. */
+    suspend fun endShiftHere(ask: LeaveAsk): HandOverResult = appScope.async { handOverSteps.endShiftHere(ask.seenRefused, ask.despiteHolding) }.await()
 
     /** Who is signed in decides the gate. (A remote ending, the live kind `phone`, is found out by [session]'s quiet re-read.) */
     fun startPhones() {

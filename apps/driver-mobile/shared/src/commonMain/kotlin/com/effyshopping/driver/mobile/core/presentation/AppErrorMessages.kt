@@ -13,6 +13,7 @@ fun AppError.userMessage(): String = when (this) {
     AppError.NotFound -> "That's no longer available."
     AppError.Conflict -> "Someone else just changed this. Pull to refresh."
     is AppError.OutOfTurn -> message
+    is AppError.HoldingPackages -> "You still have packages. Check them in at the hub first."
     is AppError.NotOpenYet -> opening?.let { "This round isn't open yet. ${it.sentence}." } ?: "This round isn't open yet."
     is AppError.RateLimited -> "Too many attempts. Please wait a moment and try again."
     AppError.Network -> "You're offline. We'll retry when you're back."

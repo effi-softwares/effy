@@ -13,9 +13,9 @@ import com.effyshopping.driver.mobile.features.today.domain.UpcomingRound
 
 /** What the block's colour says before a word is read. */
 enum class HomeTone {
-    /** Off duty, or nothing to say yet. */
+    /** No shift, or nothing to say yet. */
     Off,
-    /** On duty and waiting, or finished. */
+    /** On a shift and waiting, or finished. */
     Ready,
     /** Work to do now. */
     Run,
@@ -27,8 +27,8 @@ enum class HomeTone {
 
 /** The one thing to do now. Each is one button; there is never a second as big. */
 sealed interface HomeAction {
-    data object GoOn : HomeAction
-    data object GoOff : HomeAction
+    data object StartShift : HomeAction
+    data object EndShift : HomeAction
     data object Retry : HomeAction
     data class LookThrough(val runId: String, val phase: Phase) : HomeAction
     data class Load(val runId: String) : HomeAction
@@ -70,7 +70,7 @@ fun homeBlock(
     val today = state.today
     return when {
         state.dutyStatus != DutyStatus.ON_DUTY ->
-            HomeBlock("off", HomeTone.Off, "Off duty", date, listOf("Go on duty to see your runs."), HomeAction.GoOn)
+            HomeBlock("off", HomeTone.Off, "Start your shift", date, listOf("Your runs show here once you start."), HomeAction.StartShift)
 
         state.vehicleCheck == VehicleCheckStatus.DUE ->
             HomeBlock("check", HomeTone.Run, "Check your vehicle", null, listOfNotNull(state.vehicleLabel, "Once a day, before you take work."))
@@ -206,7 +206,7 @@ private fun finished(day: HistoryDay?): HomeBlock? {
     }
     return HomeBlock(
         "done-${last.runId}", HomeTone.Ready, (if (collection) "Collection run" else "Delivery run") + " done", "Nothing else for now",
-        listOf(words).filter { it.isNotEmpty() }, HomeAction.GoOff,
+        listOf(words).filter { it.isNotEmpty() }, HomeAction.EndShift,
     )
 }
 

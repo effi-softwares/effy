@@ -132,11 +132,12 @@ driver, overnight, five wrong unlocks, phone removed):
    only while its owner is signed in, so another driver's token can never carry it.
 2. Anything left that cannot be sent → stop and show "N steps are waiting to be sent" (except "phone removed": the
    server would refuse them anyway; they are dropped with a count in the telemetry event).
-3. Unregister the push token, `POST …/session/end`, Amplify sign-out.
+3. End the shift, when End shift is what was asked: refused with packages held (shown, then the driver's choice), and no sign-out if
+   it fails. Then unregister the push token, `POST …/session/end`, Amplify sign-out.
 4. Clear every per-driver store in one place (`AppContainer.clearDriver`, held by `DriverStoresGuardTest`), and the
    screens' ViewModels with them (`ScopedTo`: they were kept under fixed names, so the next driver met the last one's
    Today). Device settings (appearance, the phone's key and id) stay.
-On a personal phone sign-out is unchanged.
+On a personal phone `HandOver.endShiftHere` runs 1-3 without the sign-out; signing out itself is unchanged.
 
 ## R9 - Push follows the driver
 

@@ -29,6 +29,7 @@ internal fun appErrorFor(status: Int, problem: ProblemJSON?): AppError = when (s
     // "not open yet" is its own answer, not a conflict: see AppError.NotOpenYet.
     409 -> when {
         problem?.type == ROUND_NOT_OPEN -> AppError.NotOpenYet(problem.opening())
+        problem?.type == HOLDING_PACKAGES -> AppError.HoldingPackages(problem.errors.orEmpty().map { it.message })
         // Out of turn: the server's sentence says what to do first.
         problem?.type in OUT_OF_TURN -> AppError.OutOfTurn(problem?.detail ?: "Do the step before this one first.")
         else -> AppError.Conflict
@@ -42,6 +43,9 @@ internal fun appErrorFor(status: Int, problem: ProblemJSON?): AppError = when (s
 
 /** The problem type every route that progresses a round answers with before the round opens. */
 private const val ROUND_NOT_OPEN = "round_not_open"
+
+/** The refusal to end a shift with packages in the van; each one is an issue. */
+private const val HOLDING_PACKAGES = "holding_packages"
 
 /** The order-of-work refusals (`sequence.ts` in the driver service). */
 private val OUT_OF_TURN = setOf(

@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.core.http
 
+import com.effyshopping.driver.mobile.contract.ProblemFieldIssue
 import com.effyshopping.driver.mobile.contract.ProblemJSON
 import com.effyshopping.driver.mobile.core.error.AppError
 import com.effyshopping.driver.mobile.core.presentation.userMessage
@@ -26,6 +27,12 @@ class HttpErrorsTest {
         val error = appErrorFor(409, ProblemJSON(status = 409.0, title = "Not yet", type = "run_not_loaded", detail = "Load the van first."))
         assertIs<AppError.OutOfTurn>(error)
         assertEquals("Load the van first.", error.userMessage())
+    }
+
+    /** Ending a shift: which packages are still theirs, so they can be shown. */
+    @Test fun holding_packages_names_them() {
+        val problem = ProblemJSON(status = 409.0, title = "Packages", type = "holding_packages", errors = listOf(ProblemFieldIssue(field = "p1", message = "EF-1 - Fitzroy store")))
+        assertEquals(AppError.HoldingPackages(listOf("EF-1 - Fitzroy store")), appErrorFor(409, problem))
     }
 
     @Test fun any_other_409_is_still_a_conflict() {

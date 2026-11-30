@@ -157,12 +157,14 @@ airplane mode, then End shift and see "Who's driving?".
    nothing lost - also with no connection.
 5. **Given** a locked app, **When** "Switch driver" is chosen, **Then** the hand-over rules (Story 5) apply and the phone shows
    "Who's driving?".
-6. **Given** a signed-in driver, **When** they choose "End shift", **Then** a sheet asks to confirm, offers to go off duty in
-   the same step if they are on duty, and on confirm signs them out after the hand-over rules.
+6. **Given** a signed-in driver, **When** they choose "End shift", **Then** a sheet asks to confirm, and on confirm their shift
+   ends and they are signed out, after the hand-over rules. With packages still in their keeping they are shown which first,
+   and may end it anyway. If the shift cannot be ended they stay signed in. (2026-11-30, operator: a shift is started and then
+   ended; there is no off duty in between, on any phone.)
 7. **Given** any driver still signed in on a registered phone at 03:00 on Effy's clock, **Then** their session there ends and
    the phone shows "Who's driving?" the next time it is opened (after sending what it saved offline).
-8. **Given** a driver mid-way through a run who ends their shift, **Then** the sheet warns "You still have work on this run.
-   It stays yours until dispatch moves it." and they can still end the shift.
+8. **Given** a driver mid-way through a run who ends their shift, **Then** the sheet warns how many stops are
+   left and that dispatch will be told, and they can still end the shift.
 
 ---
 
@@ -278,8 +280,12 @@ B sees none of A's inbox, history or run, and a notification sent to A does not 
   with the same driver's PIN MUST return to the screen they left and MUST work without a connection.
 - **FR-027**: Wrong PINs while unlocking MUST count towards the same five-try limit; on reaching it the session MUST end
   (after the hand-over rules) and the driver is locked as in FR-019.
-- **FR-028**: "End shift" MUST confirm, offer going off duty in the same step when the driver is on duty, warn when they still
-  have work on a run, and sign the driver out after the hand-over rules.
+- **FR-028**: A driver starts a shift and later ends it; there is no other way off it in the app. "End shift" MUST confirm, warn
+  when they still have work on a run, end the shift, and only then sign the driver out, after the hand-over rules. Packages
+  still in their keeping MUST be named first, and ending anyway MUST be their choice. A shift that could not be ended MUST keep
+  them signed in. On a personal phone the same step ends the shift and leaves the driver signed in; signing out is offered only
+  with no shift. Switch driver, five wrong PINs and the overnight sign-out leave the shift as it is (it is the driver's, not the
+  phone's).
 - **FR-029**: Every session on a registered phone MUST end at 03:00 on Effy's clock, after the hand-over rules. (A phone that
   is off: its record closes within the hour after 03:00; the phone does the rest when it is next opened.)
 

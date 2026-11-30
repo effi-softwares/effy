@@ -47,12 +47,19 @@ class HttpDriverRepository(
         runCatching { effyJson.decodeFromString(DriverMeDTO.serializer(), raw).toDomain() }.getOrNull()
     }
 
-    override suspend fun setDuty(onDuty: Boolean, changeId: String): Driver = request {
-        driverApi.post("driver/v1/duty") { setBody(DutyRequest(onDuty = onDuty, changeID = changeId)) }
+    override suspend fun startShift(changeId: String): Driver = request {
+        driverApi.post("driver/v1/duty") { setBody(DutyRequest(onDuty = true, changeID = changeId)) }
             .ensureSuccess()
         // The duty response carries only the new status; re-read the record so the UI shows the full,
         // fresh driver (identity is always displayed from the record - Principle IV).
         driverApi.get("driver/v1/me").ensureSuccess().body<DriverMeDTO>().toDomain()
+    }
+
+    // Nothing is re-read: an answer that the shift has ended must not be lost to a second call failing.
+    override suspend fun endShift(changeId: String, despiteHolding: Boolean): Unit = request {
+        driverApi.post("driver/v1/duty") {
+            setBody(DutyRequest(onDuty = false, changeID = changeId, acknowledgeHeldPackages = if (despiteHolding) true else null))
+        }.ensureSuccess()
     }
 
     override suspend fun submitVehicleCheck(changeId: String, answers: List<VehicleCheckAnswer>): VehicleCheckStatus = request {

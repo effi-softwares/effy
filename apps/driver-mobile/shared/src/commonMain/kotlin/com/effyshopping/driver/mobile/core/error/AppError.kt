@@ -43,6 +43,12 @@ sealed interface AppError {
      */
     data class OutOfTurn(val message: String) : AppError
 
+    /**
+     * The shift cannot end: packages are still in this driver's keeping. [items] names each ("EF-20481 - Brunswick store").
+     * The driver checks them in, or says they know and ends it anyway.
+     */
+    data class HoldingPackages(val items: List<String>) : AppError
+
     /** Throttled. [retryAfterSeconds] is shown; explain the wait, never loop. */
     data class RateLimited(val retryAfterSeconds: Long? = null) : AppError
 
@@ -62,6 +68,6 @@ class AppException(val error: AppError) : Exception()
  */
 fun AppError.isFinal(): Boolean = when (this) {
     is AppError.Validation, AppError.Unauthenticated, AppError.Forbidden, AppError.NotFound, AppError.Conflict,
-    is AppError.OutOfTurn -> true
+    is AppError.OutOfTurn, is AppError.HoldingPackages -> true
     is AppError.NotOpenYet, is AppError.RateLimited, AppError.Network, AppError.Unavailable, AppError.Unexpected -> false
 }

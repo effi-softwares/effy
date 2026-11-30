@@ -40,7 +40,7 @@ back to an email code - safe, but the PIN would fail).
 | 2 | On phone A: sign-in screen › Set up as an Effy phone › scan | "This is now an Effy phone · Van 3 phone"; back-office dialog closes by itself and the list shows the phone (live update, no refresh) |
 | 3 | Same code on phone B | "That code didn't work." |
 | 4 | Phone A: "I'm not listed" › Priya's email code | Asked to choose a PIN (twice). `123456` and `111111` refused with the harder-to-guess message |
-| 5 | Phone A: End shift (with Go off duty) | "Who's driving?" with Priya under Working today; back-office shows No one on the phone; Priya is off duty |
+| 5 | Phone A: End shift | "Who's driving?" with Priya under Working today; back-office shows No one on the phone; Priya's shift has ended. With packages still in her van it says which first |
 | 6 | Tap Priya › her PIN | Signed in under 10 s (SC-001); back-office list shows Priya · PIN; **no email arrives** |
 | 7 | Leave the app 10+ minutes, airplane mode on, reopen | Locked; PIN unlocks offline to the same screen (SC-002) |
 | 8 | Offline: deliver a drop; Lock › Switch driver | "1 step is waiting to be sent"; no switch. Back online › Try again → sent, credited to Priya in back-office |

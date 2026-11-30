@@ -5,7 +5,7 @@ import com.effyshopping.driver.mobile.core.error.AppException
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.DriverRepository
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
-import com.effyshopping.driver.mobile.features.driver.domain.SetDuty
+import com.effyshopping.driver.mobile.features.driver.domain.StartShift
 import com.effyshopping.driver.mobile.features.driver.domain.Vehicle
 import com.effyshopping.driver.mobile.features.today.domain.GetToday
 import com.effyshopping.driver.mobile.features.today.domain.Phase
@@ -40,8 +40,8 @@ class TodayViewModelTest {
         var duty = DutyStatus.OFF_DUTY
         private fun me(d: DutyStatus) = Driver("d1", "Ada", "ada@effyshopping.com", null, "Carlton hub", Vehicle(null, null), d)
         override suspend fun me(): Driver = me(duty)
-        override suspend fun setDuty(onDuty: Boolean, changeId: String): Driver {
-            duty = if (onDuty) DutyStatus.ON_DUTY else DutyStatus.OFF_DUTY
+        override suspend fun startShift(changeId: String): Driver {
+            duty = DutyStatus.ON_DUTY
             return me(duty)
         }
     }
@@ -53,7 +53,7 @@ class TodayViewModelTest {
     )
 
     private fun vm(repo: Repo, drivers: Drivers, duty: DutyStatus) =
-        TodayViewModel(initialDuty = duty, getToday = GetToday(repo), setDuty = SetDuty(drivers), newChangeId = { "c" }, now = { 42L })
+        TodayViewModel(initialDuty = duty, getToday = GetToday(repo), startShift = StartShift(drivers), newChangeId = { "c" }, now = { 42L })
 
     /**
      * Rev 2 - the reported defect: a driver collected the first shop, came back, and Today still
@@ -85,14 +85,15 @@ class TodayViewModelTest {
         assertNull(v.state.value.today)
     }
 
-    @Test fun going_on_duty_loads_the_run_and_off_duty_clears_it() = runTest {
+    @Test fun starting_a_shift_loads_the_run_and_ending_it_clears_it() = runTest {
         val repo = Repo(run); val drivers = Drivers()
         val v = vm(repo, drivers, DutyStatus.OFF_DUTY)
-        v.toggleDuty()
+        v.startShift()
         assertEquals(DutyStatus.ON_DUTY, v.state.value.dutyStatus)
         assertEquals("Brunswick store", v.state.value.today?.active?.title)
         assertEquals(42L, v.state.value.syncedAtEpochMillis)
-        v.toggleDuty()
+        v.shiftEnded()
+        assertEquals(DutyStatus.OFF_DUTY, v.state.value.dutyStatus)
         assertNull(v.state.value.today)
     }
 

@@ -1,6 +1,5 @@
 package com.effyshopping.driver.mobile.features.phone.presentation
 
-import com.effyshopping.driver.mobile.core.presentation.DriverHeroTone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,10 +27,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.effyshopping.driver.mobile.app.AppContainer
 import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
-import com.effyshopping.driver.mobile.core.offline.PendingAction
 import com.effyshopping.driver.mobile.core.phones.Gate
 import com.effyshopping.driver.mobile.core.phones.HandOverReason
-import com.effyshopping.driver.mobile.core.phones.HandOverResult
 import com.effyshopping.driver.mobile.core.phones.NeedsPin
 import com.effyshopping.driver.mobile.core.phones.PhoneAnswer
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
@@ -43,6 +40,7 @@ import com.effyshopping.driver.mobile.core.platform.FullScreenWindow
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
 import com.effyshopping.driver.mobile.core.presentation.DriverButtonStyle
 import com.effyshopping.driver.mobile.core.presentation.DriverHero
+import com.effyshopping.driver.mobile.core.presentation.DriverHeroTone
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverPlainLine
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
@@ -65,15 +63,9 @@ class PhoneActions(
     val phoneName: String,
     val lock: () -> Unit,
     val changePin: () -> Unit,
-    val endShift: (offDuty: Boolean) -> Unit,
+    /** Off this phone, ending the shift if they are on one. */
+    val leave: (onShift: Boolean) -> Unit,
 )
-
-private sealed interface Leaving {
-    data object No : Leaving
-    data class Busy(val reason: HandOverReason) : Leaving
-    data class Waiting(val reason: HandOverReason, val offDuty: Boolean, val count: Int, val labels: List<String>) : Leaving
-    data class Refused(val reason: HandOverReason, val offDuty: Boolean, val actions: List<PendingAction>) : Leaving
-}
 
 /**
  * Stands between a signed-in driver and their work on an Effy phone (124). [content] keeps its place underneath the lock -
@@ -90,32 +82,21 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
     }
     val gate by phones.gate.collectAsState()
     val scope = rememberCoroutineScope()
-    var leaving by remember { mutableStateOf<Leaving>(Leaving.No) }
+    val leaving = rememberLeaving(container::handOver)
     var changingPin by remember { mutableStateOf(false) }
 
-    fun leave(reason: HandOverReason, offDuty: Boolean = false, seenRefused: Boolean = false) {
-        if (leaving is Leaving.Busy) return
-        leaving = Leaving.Busy(reason)
-        scope.launch {
-            // On the app's own scope: signing out ends this screen, and must not end the hand-over half way.
-            leaving = when (val r = container.handOver(reason, offDuty, seenRefused)) {
-                HandOverResult.Done -> Leaving.No
-                is HandOverResult.Waiting -> Leaving.Waiting(reason, offDuty, r.count, r.labels)
-                is HandOverResult.Refused -> Leaving.Refused(reason, offDuty, r.actions)
-            }
-        }
-    }
+    val leave: (HandOverReason) -> Unit = { leaving.start(LeaveAsk(it)) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { phones.onAway() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         phones.onBack()
-        if (phones.isOver() && leaving == Leaving.No) leave(HandOverReason.OVERNIGHT)
+        if (phones.isOver() && !leaving.inHand) leave(HandOverReason.OVERNIGHT)
     }
     // Everyone is signed out overnight, also from an app left open on the screen.
     LaunchedEffect(gate) {
         val left = phones.millisLeft() ?: return@LaunchedEffect
         delay(left)
-        if (leaving == Leaving.No) leave(HandOverReason.OVERNIGHT)
+        if (!leaving.inHand) leave(HandOverReason.OVERNIGHT)
     }
 
     val driver = session.driver
@@ -129,7 +110,7 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
         )
         is Gate.Pin -> OwedPin(container, g.needs, who, initialsOf(driver.name), name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) })
         Gate.Open, Gate.Locked, Gate.Covered -> Box(Modifier.fillMaxSize()) {
-            content(PhoneActions(name, lock = phones::lock, changePin = { changingPin = true }, endShift = { offDuty -> leave(HandOverReason.END_SHIFT, offDuty) }))
+            content(PhoneActions(name, lock = phones::lock, changePin = { changingPin = true }, leave = { onShift -> leaving.start(LeaveAsk(HandOverReason.END_SHIFT, endsShift = onShift)) }))
             // Under the full-screen window, so no strip of work shows behind the system bars.
             if (gate != Gate.Open) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
         }
@@ -143,14 +124,7 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
     if (gate == Gate.Locked) {
         FullScreenWindow { LockedScreen(container, who, initialsOf(driver.name), name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) }, onEnded = { leave(HandOverReason.PIN_TRIES) }) }
     }
-    when (val l = leaving) {
-        Leaving.No -> Unit
-        is Leaving.Busy -> FullScreenWindow { LeavingScreen(null, emptyList(), onRetry = {}, onBack = null) }
-        is Leaving.Waiting -> FullScreenWindow {
-            LeavingScreen(l.count, l.labels, onRetry = { leave(l.reason, l.offDuty) }, onBack = if (l.reason.canWait) ({ leaving = Leaving.No }) else null)
-        }
-        is Leaving.Refused -> FullScreenWindow { RefusedWorkScreen(l.actions.map { it.label }, onContinue = { leave(l.reason, l.offDuty, seenRefused = true) }) }
-    }
+    LeavingWindows(leaving)
 }
 
 /** A moment while the app finds out, or hands over: nothing of anybody's is on the screen. */

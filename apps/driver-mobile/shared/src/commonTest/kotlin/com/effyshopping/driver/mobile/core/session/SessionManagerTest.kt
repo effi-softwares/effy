@@ -41,7 +41,7 @@ private class FakeDrivers(var fail: AppError? = null, var kept: Driver? = null) 
     var record: Driver = ada
     override suspend fun me(): Driver = fail?.let { throw AppException(it) } ?: record
     override fun lastKnown(): Driver? = kept
-    override suspend fun setDuty(onDuty: Boolean, changeId: String): Driver = ada
+    override suspend fun startShift(changeId: String): Driver = ada
 }
 
 class SessionManagerTest {

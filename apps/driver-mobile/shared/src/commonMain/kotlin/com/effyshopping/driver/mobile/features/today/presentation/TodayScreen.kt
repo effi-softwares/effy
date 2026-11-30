@@ -1,12 +1,5 @@
 package com.effyshopping.driver.mobile.features.today.presentation
 
-import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
-import com.effyshopping.driver.mobile.resources.lucide_bell_off
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import com.effyshopping.driver.mobile.resources.lucide_phone
-import com.effyshopping.driver.mobile.resources.lucide_map_pin
-import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,10 +16,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -76,6 +72,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverSheet
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
 import com.effyshopping.driver.mobile.core.presentation.DriverSkeleton
 import com.effyshopping.driver.mobile.core.presentation.DriverStopRow
+import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
 import com.effyshopping.driver.mobile.core.presentation.StatusBarOn
 import com.effyshopping.driver.mobile.core.presentation.dayText
@@ -97,13 +94,15 @@ import com.effyshopping.driver.mobile.features.today.domain.Phase
 import com.effyshopping.driver.mobile.features.today.domain.Today
 import com.effyshopping.driver.mobile.features.today.domain.TodayItem
 import com.effyshopping.driver.mobile.resources.Res
+import com.effyshopping.driver.mobile.resources.lucide_bell_off
 import com.effyshopping.driver.mobile.resources.lucide_chevron_right
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_info
 import com.effyshopping.driver.mobile.resources.lucide_lock
 import com.effyshopping.driver.mobile.resources.lucide_log_out
+import com.effyshopping.driver.mobile.resources.lucide_map_pin
 import com.effyshopping.driver.mobile.resources.lucide_navigation
-import com.effyshopping.driver.mobile.resources.lucide_package
+import com.effyshopping.driver.mobile.resources.lucide_phone
 import com.effyshopping.driver.mobile.resources.lucide_power
 import com.effyshopping.driver.mobile.resources.lucide_refresh_cw
 import com.effyshopping.driver.mobile.resources.lucide_scan_line
@@ -124,7 +123,9 @@ import org.jetbrains.compose.resources.DrawableResource
 fun TodayScreen(
     driver: Driver,
     state: TodayUiState,
-    onToggleDuty: () -> Unit,
+    onStartShift: () -> Unit,
+    /** Asked for and confirmed here; carried out, and stopped when it must be, by whoever owns leaving. */
+    onEndShift: () -> Unit,
     onRefresh: () -> Unit,
     onOpenRun: (runId: String, phase: Phase) -> Unit,
     onOpenItem: (item: TodayItem, scan: Boolean) -> Unit,
@@ -135,7 +136,7 @@ fun TodayScreen(
     onSubmitVehicleCheck: (List<VehicleCheckAnswer>) -> Unit = {},
     /** The notifications bell (110), with its unseen count. */
     bell: @Composable () -> Unit = {},
-    /** 124: this is an Effy phone: its lock, and End shift behind the duty pill. */
+    /** 124: this is an Effy phone: its lock, and its name. */
     phone: PhoneActions? = null,
     onCallDispatch: (() -> Unit)? = null,
     /** Steps saved on this phone and not sent yet. */
@@ -150,11 +151,11 @@ fun TodayScreen(
         driver, state, date = dayText(localDateIso(nowEpochMillis())), open = open, minutes = rememberMinutesUntil(waitedFor(today)),
         window = rememberWindowState(today?.active?.window), hubTo = hubTo,
     )
-    val working = state.isTogglingDuty || state.isReturning
+    val working = state.isStartingShift || state.isReturning
     val act: (HomeAction) -> Unit = { a ->
         when (a) {
-            HomeAction.GoOn -> onToggleDuty()
-            HomeAction.GoOff -> sheet = TodaySheet.GoOff
+            HomeAction.StartShift -> onStartShift()
+            HomeAction.EndShift -> sheet = TodaySheet.EndShift
             HomeAction.Retry -> onRefresh()
             is HomeAction.LookThrough -> onOpenRun(a.runId, a.phase)
             is HomeAction.Load -> onOpenRun(a.runId, Phase.DELIVERY)
@@ -176,7 +177,7 @@ fun TodayScreen(
         Column(Modifier.fillMaxSize()) {
             HomeBlockView(
                 block, onDuty, Modifier.weight(1f), busy = working,
-                onDutyPill = { sheet = TodaySheet.Duty }, onLock = phone?.lock, bell = bell, onAct = act, onNavigate = onNavigate,
+                onDutyPill = { sheet = TodaySheet.Shift }, onLock = phone?.lock, bell = bell, onAct = act, onNavigate = onNavigate,
                 onOpen = { onOpenItem(it, false) },
             )
             Column(Modifier.fillMaxWidth().heightIn(max = under).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 4.dp + bar)) {
@@ -197,21 +198,16 @@ fun TodayScreen(
         }
     }
     when (sheet) {
-        TodaySheet.Duty -> DutySheet(
-            driver, phone, onGoOff = { sheet = TodaySheet.GoOff }, onEndShift = { sheet = TodaySheet.EndShift }, onDismiss = { sheet = null },
+        TodaySheet.Shift -> ShiftSheet(driver, phone, onEndShift = { sheet = TodaySheet.EndShift }, onDismiss = { sheet = null })
+        TodaySheet.EndShift -> EndShiftSheet(
+            phone?.phoneName, today?.remainingCount, today?.progress?.packagesInVan ?: 0, today?.toReturn?.count, pendingUpdates,
+            onConfirm = { sheet = null; onEndShift() }, onDismiss = { sheet = null },
         )
-        TodaySheet.GoOff -> GoOffDutySheet(today, driver.hub, onConfirm = { sheet = null; onToggleDuty() }, onDismiss = { sheet = null })
-        TodaySheet.EndShift -> if (phone != null) {
-            EndShiftSheet(
-                phone.phoneName, onDuty, today?.remainingCount, today?.toReturn?.count, pendingUpdates,
-                onConfirm = { offDuty -> sheet = null; phone.endShift(offDuty) }, onDismiss = { sheet = null },
-            )
-        }
         null -> Unit
     }
 }
 
-private enum class TodaySheet { Duty, GoOff, EndShift }
+private enum class TodaySheet { Shift, EndShift }
 
 private fun HomeTone.ground(): Color = when (this) {
     HomeTone.Off -> EffyRoles.blockOff
@@ -283,8 +279,8 @@ private fun HomeBlockView(
 }
 
 private fun HomeAction.words(block: HomeBlock): Pair<String, DrawableResource> = when (this) {
-    HomeAction.GoOn -> "Go on duty" to Res.drawable.lucide_power
-    HomeAction.GoOff -> "Go off duty" to Res.drawable.lucide_power
+    HomeAction.StartShift -> "Start shift" to Res.drawable.lucide_power
+    HomeAction.EndShift -> SharedPhoneWords.of("endShift.button") to Res.drawable.lucide_log_out
     HomeAction.Retry -> "Try again" to Res.drawable.lucide_refresh_cw
     is HomeAction.LookThrough -> "Look through the run" to Res.drawable.lucide_scroll_text
     is HomeAction.Load -> "Load the van" to Res.drawable.lucide_scan_line
@@ -311,11 +307,11 @@ private fun BigWords(text: String) {
 private fun DutyPill(onDuty: Boolean, busy: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.height(44.dp).clip(CircleShape).background(Veil).then(if (onDuty) Modifier.clickable(enabled = !busy, role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) { if (onDuty) contentDescription = "On duty. Tap to go off duty." }.padding(horizontal = 16.dp),
+            .semantics(mergeDescendants = true) { if (onDuty) contentDescription = "On shift. Tap to end it." }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(if (onDuty) EffyRoles.blockOn else EffyRoles.blockInk.copy(alpha = 0.6f)))
-        Text(if (onDuty) "On duty" else "Off duty", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockInk)
+        Text(if (onDuty) "On shift" else "Off shift", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockInk)
     }
 }
 
@@ -481,23 +477,22 @@ private fun TextLink(label: String, onClick: () -> Unit) {
     )
 }
 
-/** The duty pill, tapped: what a driver may stop doing. */
+/** The shift pill, tapped. A shift has one way on from here: it is ended. */
 @Composable
-private fun DutySheet(driver: Driver, phone: PhoneActions?, onGoOff: () -> Unit, onEndShift: () -> Unit, onDismiss: () -> Unit) {
+private fun ShiftSheet(driver: Driver, phone: PhoneActions?, onEndShift: () -> Unit, onDismiss: () -> Unit) {
     DriverSheet(
-        title = "You're on duty", icon = Res.drawable.lucide_power,
+        title = "You're on shift", icon = Res.drawable.lucide_truck,
         description = listOfNotNull(
             driver.hub?.takeIf { it.isNotBlank() }, listOfNotNull(driver.vehicle.type, driver.vehicle.plate).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null },
         ).joinToString(" · ").ifEmpty { null },
         onDismiss = onDismiss,
     ) {
-        DriverButton("Go off duty", onClick = onGoOff, icon = Res.drawable.lucide_power, style = DriverButtonStyle.Secondary, modifier = Modifier.fillMaxWidth())
+        DriverButton(SharedPhoneWords.of("endShift.button"), onClick = onEndShift, icon = Res.drawable.lucide_log_out, modifier = Modifier.fillMaxWidth())
         if (phone != null) {
             DriverButton(
                 SharedPhoneWords.of("account.lock"), onClick = { onDismiss(); phone.lock() }, icon = Res.drawable.lucide_lock,
                 style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth(),
             )
-            DriverButton(SharedPhoneWords.of("endShift.button"), onClick = onEndShift, icon = Res.drawable.lucide_log_out, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -523,38 +518,4 @@ private fun NotificationsOff() {
     DriverListRow(
         "Notifications are off", Res.drawable.lucide_bell_off, meta = "You won't hear about new work while the app is closed.", tint = EffyRoles.problem, onClick = turnOn,
     )
-}
-
-/** "Go off duty?" - names the work still held, so nobody walks away from a van of parcels unaware. */
-@Composable
-private fun GoOffDutySheet(today: Today?, hub: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val held = today?.remainingCount ?: 0
-    val inVan = today?.progress?.packagesInVan ?: 0
-    val toReturn = today?.toReturn?.count ?: 0
-    val run = when (today?.phase) {
-        Phase.COLLECTION -> "this collection run"
-        Phase.DELIVERY -> "this delivery run"
-        else -> "your run"
-    }
-    DriverSheet(
-        title = "Go off duty?",
-        description = when {
-            held > 0 -> "You still have $held ${if (held == 1) "stop" else "stops"} on $run" +
-                (if (inVan > 0) " and $inVan ${if (inVan == 1) "package" else "packages"} in the van" else "") +
-                ". Dispatch will be told, and may give the run to someone else."
-            else -> "You won't be given new work until you go back on duty."
-        },
-        icon = Res.drawable.lucide_power,
-        onDismiss = onDismiss,
-    ) {
-        if (held > 0 || toReturn > 0) {
-            DriverAlert(
-                DriverAlertKind.Muted, Res.drawable.lucide_package,
-                title = "Packages in the van stay with you",
-                description = "Take them to ${hub?.takeIf { it.isNotBlank() } ?: "the hub"} and check them in before you finish.",
-            )
-        }
-        DriverButton("Go off duty", onClick = onConfirm, modifier = Modifier.fillMaxWidth())
-        DriverButton("Stay on duty", onClick = onDismiss, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
-    }
 }

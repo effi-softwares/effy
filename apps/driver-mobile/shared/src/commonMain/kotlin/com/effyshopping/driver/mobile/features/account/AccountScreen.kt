@@ -1,6 +1,5 @@
 package com.effyshopping.driver.mobile.features.account
 
-import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -24,12 +23,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,10 +53,9 @@ import com.effyshopping.driver.mobile.core.presentation.DriverEdge
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverListLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverListRow
-import com.effyshopping.driver.mobile.core.presentation.DriverMessage
-import com.effyshopping.driver.mobile.core.presentation.DriverSaid
 import com.effyshopping.driver.mobile.core.presentation.DriverSheet
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
+import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.driver.mobile.core.theme.AppearanceMode
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.design.EffyStorefrontShape
@@ -114,7 +109,7 @@ fun AccountScreen(
     /** Backlog F3 - whether usage analytics are on; null hides the row. */
     analyticsOn: Boolean? = null,
     onToggleAnalytics: () -> Unit = {},
-    /** The duty row opens Today, where the driver goes on or off duty. */
+    /** The shift row opens Today. */
     onOpenDuty: () -> Unit = {},
     /** 123: the notification settings page. */
     onOpenNotifications: () -> Unit = {},
@@ -123,7 +118,9 @@ fun AccountScreen(
     onUpdate: () -> Unit = {},
     /** 124: this is an Effy phone: End shift in place of Sign out, and its lock and PIN. Null on a personal one. */
     phone: PhoneActions? = null,
-    onGoOnDuty: () -> Unit = {},
+    onStartShift: () -> Unit = {},
+    onEndShift: () -> Unit = {},
+    packagesInVan: Int = 0,
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
@@ -146,7 +143,7 @@ fun AccountScreen(
             ) {
                 val ink = if (on) EffyRoles.brand else scheme.onSurfaceVariant
                 Box(Modifier.size(9.dp).clip(CircleShape).background(ink))
-                Text(if (on) "On duty" else "Off duty", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                Text(if (on) "On shift" else "Off shift", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 22.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
@@ -154,7 +151,7 @@ fun AccountScreen(
                 Quick(SharedPhoneWords.of("account.lock"), Res.drawable.lucide_lock, phone.lock)
                 Quick(SharedPhoneWords.of("account.changePin"), Res.drawable.lucide_key_round, phone.changePin)
             }
-            if (phone == null && !on) Quick("Go on duty", Res.drawable.lucide_power, onGoOnDuty)
+            if (phone == null && !on) Quick("Start shift", Res.drawable.lucide_power, onStartShift)
             dispatchPhone?.let { Quick("Call dispatch", Res.drawable.lucide_phone) { onDial(it) } }
             if (phone == null) hubDeskPhone?.let { Quick("Call hub desk", Res.drawable.lucide_warehouse) { onDial(it) } }
         }
@@ -192,11 +189,12 @@ fun AccountScreen(
 
         Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             DriverButton(
-                if (phone != null) SharedPhoneWords.of("endShift.button") else "Sign out", onClick = { confirmSignOut = true },
-                style = if (phone != null) DriverButtonStyle.Primary else DriverButtonStyle.Secondary, icon = Res.drawable.lucide_log_out,
+                // One way on: a shift is ended; with none, the driver signs out.
+                SharedPhoneWords.of(if (on) "endShift.button" else "account.signOut"), onClick = { confirmSignOut = true },
+                style = if (on) DriverButtonStyle.Primary else DriverButtonStyle.Secondary, icon = Res.drawable.lucide_log_out,
                 enabled = !signingOut, loading = signingOut, modifier = Modifier.fillMaxWidth(),
             )
-            if (phone != null) {
+            if (phone != null && on) {
                 Text(
                     SharedPhoneWords.of("endShift.hint"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -209,23 +207,15 @@ fun AccountScreen(
         }
     }
 
-    if (confirmSignOut && phone != null) {
+    if (confirmSignOut && on) {
         EndShiftSheet(
-            phoneName = phone.phoneName,
-            onDuty = driver.dutyStatus == DutyStatus.ON_DUTY,
-            outstandingWork = outstandingWork,
-            parcelsToReturn = parcelsToReturn,
-            pendingUpdates = pendingUpdates,
-            onConfirm = { offDuty -> confirmSignOut = false; phone.endShift(offDuty) },
-            onDismiss = { confirmSignOut = false },
+            phone?.phoneName, outstandingWork, packagesInVan, parcelsToReturn, pendingUpdates,
+            onConfirm = { confirmSignOut = false; onEndShift() }, onDismiss = { confirmSignOut = false },
         )
     } else if (confirmSignOut) {
         SignOutSheet(
-            outstandingWork = outstandingWork,
-            parcelsToReturn = parcelsToReturn,
-            pendingUpdates = pendingUpdates,
-            onConfirm = { confirmSignOut = false; onSignOut() },
-            onDismiss = { confirmSignOut = false },
+            phone?.phoneName, pendingUpdates,
+            onConfirm = { confirmSignOut = false; if (phone != null) phone.leave(false) else onSignOut() }, onDismiss = { confirmSignOut = false },
         )
     }
 }
@@ -272,94 +262,71 @@ private fun AppearanceSegments(mode: AppearanceMode, onChange: (AppearanceMode) 
     }
 }
 
-/** "Sign out of Effy Driver?" - names what is still held and what has not sent (canvas `SignOut`). */
+/** Signing out, with no shift to end (canvas `SignOut`). */
 @Composable
-private fun SignOutSheet(
-    outstandingWork: Int?,
-    parcelsToReturn: Int?,
-    pendingUpdates: Int,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun SignOutSheet(phoneName: String?, pendingUpdates: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     DriverSheet(
-        title = "Sign out of Effy Driver?",
-        icon = Res.drawable.lucide_log_out,
-        description = "You'll go off duty and stop getting work notifications on this phone.",
+        title = "Sign out of Effy Driver?", icon = Res.drawable.lucide_log_out,
+        description = if (phoneName != null) SharedPhoneWords.of("endShift.text", "phone" to phoneName) else "You'll stop getting work notifications on this phone.",
         onDismiss = onDismiss,
     ) {
-        if (outstandingWork != null && outstandingWork > 0) {
-            DriverAlert(
-                DriverAlertKind.Muted, Res.drawable.lucide_package,
-                title = "You still have $outstandingWork ${if (outstandingWork == 1) "stop" else "stops"} on your run",
-                description = "Dispatch will be told and may give ${if (outstandingWork == 1) "it" else "them"} to someone else.",
-            )
-        }
-        if (parcelsToReturn != null && parcelsToReturn > 0) {
-            DriverAlert(
-                DriverAlertKind.Muted, Res.drawable.lucide_package,
-                title = "${if (parcelsToReturn == 1) "1 parcel" else "$parcelsToReturn parcels"} to return to the hub",
-                description = "Check ${if (parcelsToReturn == 1) "it" else "them"} in at the hub before you finish.",
-            )
-        }
-        if (pendingUpdates > 0) {
+        // An Effy phone sends them first; a personal one would lose them.
+        if (pendingUpdates > 0 && phoneName == null) {
             DriverAlert(
                 DriverAlertKind.Problem, Res.drawable.lucide_refresh_ccw,
                 title = if (pendingUpdates == 1) "1 update hasn't sent yet" else "$pendingUpdates updates haven't sent yet",
                 description = "Wait for signal first, or ${if (pendingUpdates == 1) "it" else "they"} will be lost when you sign out.",
             )
         }
-        DriverButton("Sign out", onClick = onConfirm, style = DriverButtonStyle.Problem, modifier = Modifier.fillMaxWidth())
+        DriverButton(SharedPhoneWords.of("account.signOut"), onClick = onConfirm, style = DriverButtonStyle.Problem, modifier = Modifier.fillMaxWidth())
         DriverButton("Stay signed in", onClick = onDismiss, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
     }
 }
 
-/** "End your shift?" on an Effy phone (124). Nothing is lost by it: work still to be sent is sent first. */
+/**
+ * "End your shift?" - the one way a shift ends, on any phone. On an Effy phone ([phoneName]) it also hands the phone over.
+ * It names the work still held, so nobody walks away from a van of parcels unaware. Nothing is lost by it: what is still to be
+ * sent is sent first.
+ */
 @Composable
 internal fun EndShiftSheet(
-    phoneName: String,
-    onDuty: Boolean,
+    phoneName: String?,
     outstandingWork: Int?,
+    packagesInVan: Int,
     parcelsToReturn: Int?,
     pendingUpdates: Int,
-    onConfirm: (offDuty: Boolean) -> Unit,
+    onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var offDuty by remember { mutableStateOf(true) }
     DriverSheet(
-        title = SharedPhoneWords.of("endShift.title"),
-        icon = Res.drawable.lucide_log_out,
-        description = SharedPhoneWords.of("endShift.text", "phone" to phoneName),
+        title = SharedPhoneWords.of("endShift.title"), icon = Res.drawable.lucide_log_out,
+        description = if (phoneName != null) SharedPhoneWords.of("endShift.text", "phone" to phoneName) else SharedPhoneWords.of("endShift.personal"),
         onDismiss = onDismiss,
     ) {
         if (outstandingWork != null && outstandingWork > 0) {
-            DriverMessage(DriverSaid(SharedPhoneWords.of("endShift.work", "run" to if (outstandingWork == 1) "1 stop" else "$outstandingWork stops"), icon = Res.drawable.lucide_package, problem = false), centred = false)
-        }
-        if (parcelsToReturn != null && parcelsToReturn > 0) {
             DriverAlert(
-                DriverAlertKind.Muted, Res.drawable.lucide_package,
-                title = "${if (parcelsToReturn == 1) "1 parcel" else "$parcelsToReturn parcels"} to return to the hub",
-                description = "Check ${if (parcelsToReturn == 1) "it" else "them"} in at the hub before you finish.",
+                DriverAlertKind.Muted, Res.drawable.lucide_truck,
+                title = "You still have $outstandingWork ${if (outstandingWork == 1) "stop" else "stops"} on your run",
+                description = "Dispatch will be told, and may give ${if (outstandingWork == 1) "it" else "them"} to someone else.",
             )
         }
-        if (onDuty) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value = offDuty, role = Role.Switch, onValueChange = { offDuty = it }),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                DriverIcon(Res.drawable.lucide_power, size = 22.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(SharedPhoneWords.of("endShift.offDuty"), fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Switch(offDuty, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = EffyRoles.brandFill, checkedThumbColor = EffyRoles.brandForeground))
-            }
+        val held = packagesInVan + (parcelsToReturn ?: 0)
+        if (held > 0) {
+            DriverAlert(
+                DriverAlertKind.Muted, Res.drawable.lucide_package,
+                title = if (held == 1) "1 package to check in at the hub" else "$held packages to check in at the hub",
+                description = "Check ${if (held == 1) "it" else "them"} in before you finish.",
+            )
         }
         if (pendingUpdates > 0) {
-            DriverMessage(DriverSaid(SharedPhoneWords.waiting(pendingUpdates), icon = Res.drawable.lucide_refresh_ccw, problem = false), centred = false)
+            DriverAlert(DriverAlertKind.Muted, Res.drawable.lucide_refresh_ccw, title = SharedPhoneWords.waiting(pendingUpdates), description = SharedPhoneWords.of("endShift.sendsFirst"))
         } else {
-            Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DriverIcon(Res.drawable.lucide_circle_check, size = 20.dp, tint = EffyRoles.brand)
-                Text(SharedPhoneWords.of("endShift.sent"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = EffyRoles.brand)
+            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                DriverIcon(Res.drawable.lucide_circle_check, size = 22.dp, tint = EffyRoles.brand)
+                Text(SharedPhoneWords.of("endShift.sent"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.brand)
             }
         }
-        DriverButton(SharedPhoneWords.of("endShift.button"), onClick = { onConfirm(onDuty && offDuty) }, modifier = Modifier.fillMaxWidth())
+        DriverButton(SharedPhoneWords.of("endShift.button"), onClick = onConfirm, modifier = Modifier.fillMaxWidth())
         DriverButton(SharedPhoneWords.of("endShift.cancel"), onClick = onDismiss, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
     }
 }

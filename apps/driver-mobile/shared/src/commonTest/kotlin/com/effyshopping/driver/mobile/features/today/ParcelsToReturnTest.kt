@@ -7,7 +7,7 @@ import com.effyshopping.driver.mobile.features.delivery.domain.ParcelsToReturn
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.DriverRepository
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
-import com.effyshopping.driver.mobile.features.driver.domain.SetDuty
+import com.effyshopping.driver.mobile.features.driver.domain.StartShift
 import com.effyshopping.driver.mobile.features.driver.domain.Vehicle
 import com.effyshopping.driver.mobile.features.today.domain.GetToday
 import com.effyshopping.driver.mobile.features.today.domain.Phase
@@ -46,7 +46,7 @@ class ParcelsToReturnTest {
     private object NoDrivers : DriverRepository {
         val ada = Driver("d1", "Ada", "ada@effyshopping.com", null, null, Vehicle(null, null), DutyStatus.ON_DUTY)
         override suspend fun me(): Driver = ada
-        override suspend fun setDuty(onDuty: Boolean, changeId: String): Driver = ada
+        override suspend fun startShift(changeId: String): Driver = ada
     }
 
     @Test fun returning_clears_the_step_and_rereads() = runTest {
@@ -56,7 +56,7 @@ class ParcelsToReturnTest {
         val vm = TodayViewModel(
             initialDuty = DutyStatus.ON_DUTY,
             getToday = GetToday(repo),
-            setDuty = SetDuty(NoDrivers),
+            startShift = StartShift(NoDrivers),
             newChangeId = { "cid" },
             returnToHub = { runId, changeId ->
                 sent += "$runId/$changeId"

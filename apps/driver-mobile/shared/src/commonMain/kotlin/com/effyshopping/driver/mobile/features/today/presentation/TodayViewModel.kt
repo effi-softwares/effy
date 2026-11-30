@@ -13,7 +13,7 @@ import com.effyshopping.driver.mobile.core.error.AppException
 import com.effyshopping.driver.mobile.core.presentation.userMessage
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
-import com.effyshopping.driver.mobile.features.driver.domain.SetDuty
+import com.effyshopping.driver.mobile.features.driver.domain.StartShift
 import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
 import com.effyshopping.driver.mobile.features.today.domain.GetToday
 import com.effyshopping.driver.mobile.features.today.domain.Today
@@ -31,7 +31,7 @@ data class TodayUiState(
     val dutyStatus: DutyStatus = DutyStatus.OFF_DUTY,
     val today: Today? = null,
     val isLoading: Boolean = false,
-    val isTogglingDuty: Boolean = false,
+    val isStartingShift: Boolean = false,
     val message: String? = null,
     /**
      * The offline write queue has existed since 049 and has never had an interface. A driver
@@ -57,14 +57,13 @@ data class TodayUiState(
 )
 
 /**
- * The phase-aware home. Owns the duty toggle and the Today read. When off
- * duty there is no work to load; going on duty loads Today. A per-action changeId makes the duty
- * request idempotent.
+ * The phase-aware home. Owns starting a shift and the Today read. With
+ * no shift there is no work to load; starting one loads Today. A per-action changeId makes the request idempotent.
  */
 class TodayViewModel(
     initialDuty: DutyStatus,
     private val getToday: GetToday,
-    private val setDuty: SetDuty,
+    private val startShift: StartShift,
     private val newChangeId: () -> String,
     /** Flush the offline write queue - called on refresh, the natural "back online" moment. */
     private val syncFlush: suspend () -> Unit = {},
@@ -208,28 +207,24 @@ class TodayViewModel(
         }
     }
 
-    fun toggleDuty() {
-        if (_state.value.isTogglingDuty) return
-        val goingOn = _state.value.dutyStatus == DutyStatus.OFF_DUTY
-        _state.update { it.copy(isTogglingDuty = true, message = null) }
+    fun startShift() {
+        if (_state.value.isStartingShift) return
+        _state.update { it.copy(isStartingShift = true, message = null) }
         viewModelScope.launch {
             try {
-                val driver: Driver = setDuty(goingOn, newChangeId())
+                val driver = startShift(newChangeId())
                 _state.update {
-                    it.copy(
-                        dutyStatus = driver.dutyStatus,
-                        isTogglingDuty = false,
-                        vehicleCheck = driver.vehicleCheck,
-                        vehicleLabel = driver.vehicleLabel,
-                    )
+                    it.copy(dutyStatus = driver.dutyStatus, isStartingShift = false, vehicleCheck = driver.vehicleCheck, vehicleLabel = driver.vehicleLabel)
                 }
-                if (driver.dutyStatus == DutyStatus.ON_DUTY) refresh()
-                else {
-                    _state.update { it.copy(today = null, loadFailed = false) }
-                    }
+                refresh()
             } catch (e: AppException) {
-                _state.update { it.copy(isTogglingDuty = false, message = e.error.userMessage()) }
+                _state.update { it.copy(isStartingShift = false, message = e.error.userMessage()) }
             }
         }
+    }
+
+    /** The shift was ended (and the driver is still signed in: a personal phone). */
+    fun shiftEnded() {
+        _state.update { it.copy(dutyStatus = DutyStatus.OFF_DUTY, today = null, loadFailed = false, doneToday = null, message = null) }
     }
 }

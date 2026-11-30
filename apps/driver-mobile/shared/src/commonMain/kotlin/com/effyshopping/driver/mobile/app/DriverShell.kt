@@ -39,6 +39,7 @@ import com.effyshopping.driver.mobile.core.nav.TodayRoot
 import com.effyshopping.driver.mobile.core.nav.driverNavJson
 import com.effyshopping.driver.mobile.core.nav.driverStartRoute
 import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
+import com.effyshopping.driver.mobile.core.phones.HandOverReason
 import com.effyshopping.driver.mobile.core.platform.rememberSetAppBadge
 import com.effyshopping.driver.mobile.core.presentation.DriverBannerState
 import com.effyshopping.driver.mobile.core.presentation.DriverBanners
@@ -66,7 +67,6 @@ import com.effyshopping.driver.mobile.features.delivery.presentation.DeliveryRun
 import com.effyshopping.driver.mobile.features.delivery.presentation.DeliveryViewModel
 import com.effyshopping.driver.mobile.features.delivery.presentation.DropScreen
 import com.effyshopping.driver.mobile.features.delivery.presentation.ReturnHubScreen
-import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
 import com.effyshopping.driver.mobile.features.history.presentation.HistoryDetailScreen
 import com.effyshopping.driver.mobile.features.history.presentation.HistoryScreen
 import com.effyshopping.driver.mobile.features.history.presentation.HistoryViewModel
@@ -77,6 +77,9 @@ import com.effyshopping.driver.mobile.features.inbox.presentation.InboxViewModel
 import com.effyshopping.driver.mobile.features.inbox.presentation.NotificationSettingsScreen
 import com.effyshopping.driver.mobile.features.manifest.presentation.LocalManifestOpened
 import com.effyshopping.driver.mobile.features.onboarding.PermissionDeniedScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.LeaveAsk
+import com.effyshopping.driver.mobile.features.phone.presentation.LeavingWindows
+import com.effyshopping.driver.mobile.features.phone.presentation.rememberLeaving
 import com.effyshopping.driver.mobile.features.today.domain.Phase
 import com.effyshopping.driver.mobile.features.today.domain.TodayItem
 import com.effyshopping.driver.mobile.features.today.presentation.TodayScreen
@@ -179,6 +182,14 @@ fun DriverShell(
         }
     }
 
+    // A shift is started, and ended: there is nothing between. On an Effy phone ending it also hands the phone over.
+    val shiftVm = viewModel(key = "today") { newTodayVm(container, session) }
+    val personal = rememberLeaving(container::endShiftHere, onDone = shiftVm::shiftEnded)
+    val endShift: () -> Unit = {
+        container.analyticsDriver.capture(AnalyticsEvent.DutyToggled(on = false))
+        if (phone != null) phone.leave(true) else personal.start(LeaveAsk(HandOverReason.END_SHIFT, endsShift = true))
+    }
+
     val screen: @Composable (com.effyshopping.mobile.kit.nav.AppNavKey) -> Unit = { route ->
         // Today's block has its own ground under the clock; every other screen is the page's. Said by the screen that is
         // arriving, at once, not by the one that is leaving when it has gone.
@@ -195,12 +206,11 @@ fun DriverShell(
                 TodayScreen(
                     driver = session.driver,
                     state = state,
-                    onToggleDuty = {
-                        container.analyticsDriver.capture(
-                            AnalyticsEvent.DutyToggled(on = state.dutyStatus == DutyStatus.OFF_DUTY),
-                        )
-                        vm.toggleDuty()
+                    onStartShift = {
+                        container.analyticsDriver.capture(AnalyticsEvent.DutyToggled(on = true))
+                        vm.startShift()
                     },
+                    onEndShift = endShift,
                     onRefresh = vm::refresh,
                     onSubmitVehicleCheck = vm::submitVehicleCheck,
                     onOpenReturn = { runId, scan -> tabs.push(ReturnHubRoute(runId, scan)) },
@@ -485,10 +495,12 @@ fun DriverShell(
                     analyticsOn = analyticsOn,
                     onToggleAnalytics = { container.setAnalyticsConsent(!analyticsOn) },
                     onOpenDuty = { tabs.selectTab(DriverTab.TODAY) },
-                    onGoOnDuty = {
+                    onStartShift = {
                         container.analyticsDriver.capture(AnalyticsEvent.DutyToggled(on = true))
-                        todayVm.toggleDuty()
+                        todayVm.startShift()
                     },
+                    onEndShift = endShift,
+                    packagesInVan = todaySt.today?.progress?.packagesInVan ?: 0,
                     onOpenNotifications = { tabs.push(NotificationSettingsRoute) },
                     phone = phone,
                     onSignOut = {
@@ -496,11 +508,6 @@ fun DriverShell(
                             signingOut = true
                             tabs.resetForSignOut(DriverTab.TODAY)
                             scope.launch {
-                                // Signing out sets the driver off duty, so they stop being given work.
-                                // Best-effort - signing out never waits on it.
-                                if (todaySt.dutyStatus == DutyStatus.ON_DUTY) {
-                                    runCatching { container.setDuty(false, container.newChangeId()) }
-                                }
                                 container.session.signOutLocally()
                             }
                         }
@@ -534,6 +541,7 @@ fun DriverShell(
             bar = { DriverTabBar(selected = tabs.currentTab, onSelect = tabs::selectTab) },
             screen = screen,
         )
+        LeavingWindows(personal)
         DriverSnackbar(
             snack, onDismiss = { snack = null },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (tabs.canGoBack) 0.dp else driverTabBarHeight()),
@@ -544,7 +552,7 @@ fun DriverShell(
 private fun newTodayVm(container: AppContainer, session: SessionState.SignedIn) = TodayViewModel(
     initialDuty = session.driver.dutyStatus,
     getToday = container.getToday,
-    setDuty = container.setDuty,
+    startShift = container.startShift,
     newChangeId = container::newChangeId,
     syncFlush = { container.syncCoordinator.flush() },
     liveChanges = container.work.changes,

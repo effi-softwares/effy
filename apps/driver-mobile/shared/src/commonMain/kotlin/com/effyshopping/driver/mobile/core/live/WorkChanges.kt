@@ -95,13 +95,14 @@ class SignallingDeliveryRepository(
     ): WriteOutcome = inner.load(runId, changeId, handed, notLoaded).also { if (it.reached()) work.changed() }
 }
 
-/** Going on or off duty changes what Today shows. */
+/** Starting or ending a shift changes what Today shows. */
 class SignallingDriverRepository(
     private val inner: DriverRepository,
     private val work: WorkChanges,
 ) : DriverRepository by inner {
-    override suspend fun setDuty(onDuty: Boolean, changeId: String): Driver =
-        inner.setDuty(onDuty, changeId).also { work.changed() }
+    override suspend fun startShift(changeId: String): Driver = inner.startShift(changeId).also { work.changed() }
+
+    override suspend fun endShift(changeId: String, despiteHolding: Boolean) = inner.endShift(changeId, despiteHolding).also { work.changed() }
 
     // A check answered changes whether work can come.
     override suspend fun submitVehicleCheck(

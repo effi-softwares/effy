@@ -42,17 +42,21 @@ by tests on both sides. The design canvas is the reference for layout; these are
 | account.phone | Shared Effy phone |
 | account.lock / lockHint | Lock phone / Locks by itself after 10 minutes away |
 | account.changePin | Change PIN |
-| endShift.button / hint | End shift / Signs you out of this phone for the next driver. |
+| endShift.button / hint | End shift / Ends your shift and signs you out for the next driver. |
+| account.signOut | Sign out |
 | endShift.title / text | End your shift? / You'll be signed out of {phone}. The next driver signs in with their own PIN. |
-| endShift.work | You still have work on {run}. It stays yours until dispatch moves it. |
-| endShift.offDuty | Go off duty too |
+| endShift.personal | You won't be given new work until you start again. (a personal phone) |
+| endShift.holding.one / .many | You still have 1 package / You still have {n} packages |
+| endShift.holdingText / anyway | Check them in at the hub first. If you end your shift now, they stay in your name. / End shift anyway |
+| endShift.sendsFirst | They're sent before your shift ends. |
+| endShift.failed / failedText | Your shift hasn't ended / We couldn't end it just now. Try again, or call dispatch. |
 | endShift.sent | Everything you did has been sent. |
-| handover.title / text | {n} steps are waiting to be sent / They're saved on this phone and will be credited to you. Connect to the internet to hand the phone over. |
+| handover.title / text | {n} steps are waiting to be sent / They're saved on this phone and will be credited to you. Connect to the internet to send them. |
 | handover.retry / back | Try again / Back to work |
 | removed.title / text | This phone is no longer set up as an Effy phone / The office removed it, so drivers can't sign in here with a PIN. Sign in with your work email, or ask the office to set it up again. |
 | scan.heading | Set up phone |
 | roster.failed | Couldn't get the list of drivers |
-| refused.title / text / continue | Some steps weren't recorded / Effy couldn't take these. Tell dispatch before you hand the phone over. / I've told dispatch |
+| refused.title / text / continue | Some steps weren't recorded / Effy couldn't take these. Tell dispatch before you finish. / I've told dispatch |
 | error.unrecognised | Effy couldn't recognise this phone. Check its date and time are set automatically, then try again. |
 | error.failed | Something went wrong. Try again. |
 | signIn.failed | Couldn't sign you in. Try again. |

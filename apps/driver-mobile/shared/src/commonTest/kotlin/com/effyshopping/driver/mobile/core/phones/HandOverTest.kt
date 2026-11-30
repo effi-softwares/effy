@@ -5,6 +5,7 @@ import com.effyshopping.driver.mobile.core.offline.PendingAction
 import com.effyshopping.driver.mobile.core.offline.PendingProof
 import com.effyshopping.driver.mobile.core.offline.ProofFiles
 import com.effyshopping.driver.mobile.core.offline.ProofOutbox
+import com.effyshopping.driver.mobile.features.driver.domain.ShiftEnd
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -19,14 +20,14 @@ class HandOverTest {
     private var ended: PhoneAnswer<Unit> = PhoneAnswer.Ok(Unit)
     private var removed = false
     private var flushSends = false
-    private var dutyFails = false
+    private var shift: ShiftEnd = ShiftEnd.Ended
 
     private fun handOver() = HandOver(
         flush = { did += "flush"; if (flushSends) waiting = emptyList() },
         waiting = { waiting },
         refused = { refused },
         clearRefused = { did += "clearRefused" },
-        goOffDuty = { did += "offDuty"; if (dutyFails) error("no") },
+        endShift = { despite -> did += if (despite) "endShift!" else "endShift"; if (despite && shift is ShiftEnd.Holding) ShiftEnd.Ended else shift },
         pushToken = { "tok" },
         unregisterPush = { did += "unregister:$it" },
         endSession = { r, t -> did += "end:$r:$t"; ended },
@@ -38,8 +39,8 @@ class HandOverTest {
     /** The order is the point: sent first, then the phone stops hearing for them, and only then are they signed out. */
     @Test fun work_is_sent_then_push_then_the_session_then_the_sign_out() = runTest {
         waiting = listOf("Deliver a drop"); flushSends = true
-        assertEquals(HandOverResult.Done, handOver().run(HandOverReason.END_SHIFT, offDuty = true))
-        assertEquals(listOf("flush", "offDuty", "end:end_shift:tok", "unregister:tok", "clearRefused", "signOut"), did)
+        assertEquals(HandOverResult.Done, handOver().run(HandOverReason.END_SHIFT, endsShift = true))
+        assertEquals(listOf("flush", "endShift", "end:end_shift:tok", "unregister:tok", "clearRefused", "signOut"), did)
     }
 
     @Test fun unsent_work_stops_it_and_nothing_else_happens() = runTest {
@@ -72,9 +73,39 @@ class HandOverTest {
         for (a in listOf(PhoneAnswer.SignedOut, PhoneAnswer.Failed, PhoneAnswer.Unrecognised)) { ended = a; assertEquals(HandOverResult.Done, handOver().run(HandOverReason.OVERNIGHT)) }
     }
 
-    @Test fun going_off_duty_never_holds_the_phone() = runTest {
-        dutyFails = true
-        assertEquals(HandOverResult.Done, handOver().run(HandOverReason.END_SHIFT, offDuty = true))
+    /** Signed out with the shift still open would go on being given work nobody sees. */
+    @Test fun a_shift_that_will_not_end_keeps_the_driver_signed_in() = runTest {
+        for ((end, answer) in listOf(ShiftEnd.Offline to HandOverResult.Waiting(0, emptyList()), ShiftEnd.Failed to HandOverResult.NotEnded)) {
+            shift = end
+            assertEquals(answer, handOver().run(HandOverReason.END_SHIFT, endsShift = true))
+            assertEquals(answer, handOver().endShiftHere())
+        }
+        assertTrue("signOut" !in did && did.none { it.startsWith("end:") })
+    }
+
+    @Test fun packages_in_the_van_are_shown_first_and_never_ended_over_in_silence() = runTest {
+        shift = ShiftEnd.Holding(listOf("EF-1 - Fitzroy store"))
+        assertEquals(HandOverResult.Holding(listOf("EF-1 - Fitzroy store")), handOver().run(HandOverReason.END_SHIFT, endsShift = true))
+        assertTrue("signOut" !in did)
+        assertEquals(HandOverResult.Done, handOver().run(HandOverReason.END_SHIFT, endsShift = true, despiteHolding = true))
+        assertTrue("endShift!" in did)
+    }
+
+    @Test fun a_personal_phone_ends_the_shift_and_stays_signed_in() = runTest {
+        assertEquals(HandOverResult.Done, handOver().endShiftHere())
+        assertEquals(listOf("flush", "endShift", "clearRefused"), did)
+    }
+
+    @Test fun a_personal_phone_sends_first_too() = runTest {
+        waiting = listOf("Deliver a drop")
+        assertEquals(HandOverResult.Waiting(1, waiting), handOver().endShiftHere())
+        assertTrue("endShift" !in did)
+    }
+
+    /** Taking a locked phone from someone does not end their shift: it is theirs, not the phone's. */
+    @Test fun switching_driver_leaves_the_shift_alone() = runTest {
+        assertEquals(HandOverResult.Done, handOver().run(HandOverReason.SWITCH_DRIVER))
+        assertTrue("endShift" !in did)
     }
 }
 

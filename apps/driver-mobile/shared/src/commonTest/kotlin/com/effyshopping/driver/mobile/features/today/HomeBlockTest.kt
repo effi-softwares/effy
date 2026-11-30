@@ -39,10 +39,10 @@ class HomeBlockTest {
         edit: TodayUiState.() -> TodayUiState = { this },
     ): HomeBlock = homeBlock(driver, TodayUiState(dutyStatus = duty, today = today).edit(), "Mon 30 Nov", open, minutes, window, "1,2")
 
-    @Test fun off_duty_is_black_and_offers_duty_even_over_a_run() {
+    @Test fun no_shift_is_black_and_offers_one_even_over_a_run() {
         val b = block(delivery, DutyStatus.OFF_DUTY)
         assertEquals(HomeTone.Off, b.tone)
-        assertEquals(HomeAction.GoOn, b.action)
+        assertEquals(HomeAction.StartShift, b.action)
         assertNull(b.navigateTo)
     }
 
@@ -102,7 +102,7 @@ class HomeBlockTest {
         val b = block(idle) { copy(doneToday = day) }
         assertEquals("Delivery run done", b.big)
         assertEquals(listOf("6 delivered · 1 returned to the hub"), b.lines)
-        assertEquals(HomeAction.GoOff, b.action)
+        assertEquals(HomeAction.EndShift, b.action)
         // Work that comes after is said instead.
         assertEquals("12 Lygon St", block(delivery) { copy(doneToday = day) }.big)
     }

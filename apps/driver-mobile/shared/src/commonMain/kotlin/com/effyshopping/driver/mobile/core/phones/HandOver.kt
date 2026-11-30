@@ -2,6 +2,7 @@ package com.effyshopping.driver.mobile.core.phones
 
 import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
 import com.effyshopping.driver.mobile.core.offline.PendingAction
+import com.effyshopping.driver.mobile.features.driver.domain.ShiftEnd
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -19,18 +20,22 @@ sealed interface HandOverResult {
     data class Waiting(val count: Int, val labels: List<String>) : HandOverResult
     /** The platform refused something: the driver must see it before the phone is handed on. */
     data class Refused(val actions: List<PendingAction>) : HandOverResult
+    /** The shift cannot end with these in the driver's keeping, unless they say so. */
+    data class Holding(val items: List<String>) : HandOverResult
+    /** The shift could not be ended; the driver is still on it, and still signed in. */
+    data object NotEnded : HandOverResult
 }
 
 /**
- * The only way a driver leaves an Effy phone (124, research R8): their work is sent first and credited to them, then the
- * phone stops hearing for them, then the sign-in ends, then nothing of theirs is left. Never called on a personal phone.
+ * The only way a driver leaves an Effy phone (124, research R8): their work is sent first and credited to them, then their
+ * shift is ended if they are ending it, then the phone stops hearing for them, then the sign-in ends, then nothing of theirs is left. On a personal phone only [endShiftHere].
  */
 class HandOver(
     private val flush: suspend () -> Unit,
     private val waiting: () -> List<String>,
     private val refused: () -> List<PendingAction>,
     private val clearRefused: () -> Unit,
-    private val goOffDuty: suspend () -> Unit,
+    private val endShift: suspend (despiteHolding: Boolean) -> ShiftEnd,
     private val pushToken: suspend () -> String?,
     private val unregisterPush: suspend (String) -> Unit,
     private val endSession: suspend (reason: String, fcmToken: String?) -> PhoneAnswer<Unit>,
@@ -42,18 +47,12 @@ class HandOver(
 ) {
     private val lock = Mutex()
 
-    /** [seenRefused]: the driver has been shown what was refused and goes on. */
-    suspend fun run(reason: HandOverReason, offDuty: Boolean = false, seenRefused: Boolean = false): HandOverResult = lock.withLock {
-        runCatching { flush() }
-        val left = waiting()
-        if (left.isNotEmpty() && !isRemoved()) {
-            capture(AnalyticsEvent.PhoneHandoverBlocked(left.size))
-            return HandOverResult.Waiting(left.size, left)
-        }
-        val no = refused()
-        if (no.isNotEmpty() && !seenRefused) return HandOverResult.Refused(no)
-
-        if (offDuty) runCatching { goOffDuty() }
+    /**
+     * [endsShift]: the driver is on a shift and is ending it. It is ended BEFORE they are signed out, and if it cannot be they
+     * stay: a shift nobody can see ending goes on being given work. [seenRefused], [despiteHolding]: they have been shown it.
+     */
+    suspend fun run(reason: HandOverReason, endsShift: Boolean = false, seenRefused: Boolean = false, despiteHolding: Boolean = false): HandOverResult = lock.withLock {
+        settle(endsShift, seenRefused, despiteHolding)?.let { return it }
         val token = runCatching { pushToken() }.getOrNull()
         val ended = endSession(reason.wire, token)
         // Ending it is how the platform knows; without a connection the driver stays, as with unsent work.
@@ -64,5 +63,32 @@ class HandOver(
         signOut()
         capture(AnalyticsEvent.PhoneHandedOver(if (isRemoved()) "phone_removed" else reason.wire, dropped))
         HandOverResult.Done
+    }
+
+    /** A personal phone's end of shift: the same steps, and the driver stays signed in on it. */
+    suspend fun endShiftHere(seenRefused: Boolean = false, despiteHolding: Boolean = false): HandOverResult = lock.withLock {
+        settle(endsShift = true, seenRefused, despiteHolding)?.let { return it }
+        clearRefused()
+        HandOverResult.Done
+    }
+
+    /** Everything the driver did is sent and answered, and their shift is ended if it is to be. Null: it is. */
+    private suspend fun settle(endsShift: Boolean, seenRefused: Boolean, despiteHolding: Boolean): HandOverResult? {
+        runCatching { flush() }
+        val left = waiting()
+        if (left.isNotEmpty() && !isRemoved()) {
+            capture(AnalyticsEvent.PhoneHandoverBlocked(left.size))
+            return HandOverResult.Waiting(left.size, left)
+        }
+        val no = refused()
+        if (no.isNotEmpty() && !seenRefused) return HandOverResult.Refused(no)
+        // A removed phone's driver is already signed out by the platform; nothing may hold it.
+        if (!endsShift || isRemoved()) return null
+        return when (val end = endShift(despiteHolding)) {
+            ShiftEnd.Ended -> null
+            is ShiftEnd.Holding -> HandOverResult.Holding(end.items)
+            ShiftEnd.Offline -> HandOverResult.Waiting(0, emptyList())
+            ShiftEnd.Failed -> HandOverResult.NotEnded
+        }
     }
 }

@@ -30,7 +30,7 @@ import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 
 /**
- * A bottom sheet (the canvas's sheets: report a problem, how was it handed over, go off duty, sign out).
+ * A bottom sheet (the canvas's sheets: report a problem, how was it handed over, end shift, sign out).
  * Every overlay in the driver app is a sheet, never a centred dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,7 +40,7 @@ fun DriverSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
-    /** A centred icon above a centred title (the confirm sheets: go off duty, sign out). */
+    /** A centred icon above a centred title (the confirm sheets: end shift, sign out). */
     icon: org.jetbrains.compose.resources.DrawableResource? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {

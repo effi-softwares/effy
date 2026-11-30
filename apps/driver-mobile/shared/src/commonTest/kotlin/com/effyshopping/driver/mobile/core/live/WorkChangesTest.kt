@@ -40,7 +40,7 @@ class WorkChangesTest {
 
     private class Drivers : DriverRepository {
         override suspend fun me() = Driver("d1", "Ada", "ada@effyshopping.com", null, null, Vehicle(null, null), DutyStatus.ON_DUTY)
-        override suspend fun setDuty(onDuty: Boolean, changeId: String) = me()
+        override suspend fun startShift(changeId: String) = me()
     }
 
     @Test fun a_collection_that_lands_tells_every_screen() = runTest(UnconfinedTestDispatcher()) {
@@ -87,7 +87,7 @@ class WorkChangesTest {
         val work = WorkChanges(emptyFlow())
         var heard = 0
         val job = launch { work.changes.collect { heard++ } }
-        SignallingDriverRepository(Drivers(), work).setDuty(true, "c1")
+        SignallingDriverRepository(Drivers(), work).startShift("c1")
         assertEquals(1, heard)
         job.cancel()
     }

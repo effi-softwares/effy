@@ -39,6 +39,11 @@ Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 12
   (`UIViewControllerBasedStatusBarAppearance` = NO). Alerts, rows and tabs lost their boxes (`DriverAlert`, `DriverListRow`,
   `DriverStopRow`). `attention` (orange) added to the generated themes. Not yet: runs, stops, scanning, proof, hub, History, inbox, Help. ⚠ Every screen change is
   `DriverStage` (opaque screens, whole-width slide, the bar travels with the tabs' pane); never another `AnimatedContent` in the shell.
+- **One shift (2026-11-30, operator).** The driver app has Start shift and End shift; "go off duty" is gone (the server's duty route is
+  unchanged: back-office and dispatch still say "on duty"). **Defect found and fixed**: the app never sent `acknowledgeHeldPackages` and
+  `HandOver` swallowed the 409, so a driver holding packages could end a shift on an Effy phone, be signed out and stay on duty. Now
+  the shift ends before the sign-out (`HandOver.settle`), `AppError.HoldingPackages` is shown as a list with "End shift anyway", and a
+  shift that cannot end keeps the driver signed in. Personal phones: `endShiftHere`, still signed in. `Leaving.kt` hosts both.
 - **Known failures not from this work:** `package-status.guard`; fleet `driver-told.container` "dispatch's answers"
   (`vehicle_papers_expired`, 957d7ac2); `check-no-telemetry-pii.sh` (the word `email(` in `drain.ts`).
 
