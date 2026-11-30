@@ -289,10 +289,22 @@ export const BACK_OFFICE_TOURS = defineTours([
     title: "Exports",
     path: "/reports/exports",
     steps: [
-      { target: "page-title", title: "Exports", text: "Driver hours for payroll, and the money exports for paying shops and reconciling payments." },
+      {
+        target: "page-title",
+        title: "Exports",
+        text: "Driver hours for payroll, and the money exports for paying shops and reconciling payments.",
+      },
       { target: "exports.from", title: "The period", text: "Choose the dates the exports cover, up to three months." },
-      { target: "exports.hours", title: "Driver hours", text: "Time on duty per driver, from their duty sessions. Download it as CSV for payroll." },
-      { target: "exports.money", title: "Money", text: "Sales by day, refunds, the points ledger and what each shop is owed, each as a CSV." },
+      {
+        target: "exports.hours",
+        title: "Driver hours",
+        text: "Time on duty per driver, from their duty sessions. Download it as CSV for payroll.",
+      },
+      {
+        target: "exports.money",
+        title: "Money",
+        text: "Sales by day, refunds, the points ledger and what each shop is owed, each as a CSV.",
+      },
     ],
   },
   {
@@ -904,7 +916,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // DD - A driver
   {
     key: "driver",
-    version: 1,
+    version: 2,
     title: "A driver",
     needsRecord: "driver",
     steps: [
@@ -936,7 +948,71 @@ export const BACK_OFFICE_TOURS = defineTours([
         title: "Employment",
         text: "When they started, and if they have left. A leaver's sign-in closes for good; their history is kept.",
       },
+      {
+        target: "driver.pin",
+        title: "PIN",
+        text: "Whether they have a PIN for Effy phones. After 5 wrong tries it locks; unlock or clear it here.",
+      },
       { target: "page-activity", title: "Driver activity", text: "Every change to this driver, with who made it." },
+    ],
+  },
+  // EP - Phones
+  {
+    key: "phones",
+    version: 1,
+    title: "Phones",
+    path: "/phones",
+    steps: [
+      {
+        target: "page-title",
+        title: "Effy phones",
+        text: "Phones drivers share. On these, a driver signs in by tapping their name and entering their own PIN.",
+      },
+      { target: "phones.views", title: "Views", text: "Phones in use, or ones that have been removed." },
+      { target: "phones.search", title: "Search", text: "Find a phone by its name, or by the driver signed in on it." },
+      {
+        target: "phones.signed-in",
+        title: "Signed in now",
+        text: "Who is using each phone, since when, and whether they signed in with a PIN or an email code.",
+        shownWhen: "There are rows",
+      },
+      {
+        target: "phones.last-seen",
+        title: "Last reached Effy",
+        text: "A phone not seen for a week is marked. Check it is still at the hub.",
+        shownWhen: "There are rows",
+      },
+      {
+        target: "phones.add",
+        title: "Add a phone",
+        text: "Name it, then scan the code with the phone. The code works once, for 10 minutes.",
+        roles: ["admin", "manager"],
+        shownWhen: "Admin or manager",
+      },
+    ],
+  },
+  // EQ - A phone
+  {
+    key: "phone",
+    version: 1,
+    title: "A phone",
+    needsRecord: "phone",
+    steps: [
+      { target: "page-title", title: "This phone", text: "Its name, and whether it is still an Effy phone." },
+      {
+        target: "phone.sign-ins",
+        title: "Sign-ins",
+        text: "Every driver who used this phone, how they signed in and why each sign-in ended.",
+      },
+      { target: "phone.now", title: "Now", text: "Who is signed in and when the phone last reached Effy." },
+      {
+        target: "phone.remove",
+        title: "Remove a phone",
+        text: "For a lost or retired phone. Whoever is signed in is signed out of every phone, and no PIN works on it again.",
+        roles: ["admin", "manager"],
+        shownWhen: "Admin or manager",
+      },
+      { target: "page-activity", title: "Phone activity", text: "Every change to this phone, with who made it." },
     ],
   },
   // VL - Vehicles

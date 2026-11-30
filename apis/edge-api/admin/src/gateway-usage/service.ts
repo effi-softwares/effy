@@ -3,7 +3,7 @@ import type { GatewayReader } from "./reader"
 /** Per HTTP API. The integration limit cannot be raised, so it binds. */
 export const GATEWAY_CEILING = 300
 
-export type GatewayName = "shared" | "staff"
+export type GatewayName = "shared" | "staff" | "catalogue"
 export type GatewayLimit = "routes" | "integrations"
 
 export interface GatewayReading {
@@ -21,7 +21,7 @@ export function percentOf(used: number, ceiling: number = GATEWAY_CEILING): numb
 
 /** Any failure rejects: a partial answer is not an answer. */
 export async function measure(reader: GatewayReader, apis: Record<GatewayName, string>): Promise<GatewayReading[]> {
-  const names: GatewayName[] = ["shared", "staff"]
+  const names: GatewayName[] = ["shared", "staff", "catalogue"]
   const perGateway = await Promise.all(
     names.map(async (gateway) => {
       const [routes, integrations] = await Promise.all([reader.countRoutes(apis[gateway]), reader.countIntegrations(apis[gateway])])

@@ -16,6 +16,9 @@ id** alone. `orderNumber` is deliberately **absent** (a customer-facing referenc
 | Event | Props | Emitted when |
 |---|---|---|
 | `driver_duty_toggled` | `{ on }` | The driver goes on/off duty |
+| `phone_signed_in` | `{ method }` | A driver signed in on an Effy phone (124); `pin` or `email_code` |
+| `phone_handed_over` | `{ reason, dropped }` | An Effy phone was handed over (124); `dropped` counts work a removed phone could not send |
+| `phone_handover_blocked` | `{ waiting }` | A hand-over waited: work was still to be sent (124) |
 | `collection_run_opened` | `{ runId }` | A collection run is opened |
 | `shop_stop_collected` | `{ runId }` | All assigned packages at a shop stop are collected |
 | `hub_checked_in` | `{ runId }` | Collected packages are checked in at the hub (same-day/standard split shown) |

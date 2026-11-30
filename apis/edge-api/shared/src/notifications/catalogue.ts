@@ -62,6 +62,10 @@ export type NotificationType =
   | "returns_due"
   // A test the driver sends themselves; it leaves the inbox after fifteen minutes.
   | "driver_test"
+  // 124: a driver's PIN for Effy phones was set, changed or cleared. Email only: it tells the person, not the phone.
+  | "driver_pin_set"
+  | "driver_pin_changed"
+  | "driver_pin_cleared"
   // A back-office message (112), one type per audience. Its words, category, picture and destination are the
   // message's own (notify's `message` input); the entries below give only the audience, tag and group.
   | "customer_message"
@@ -150,6 +154,9 @@ const shopAttention = { audience: "shop", importance: "normal", tag: "shop-atten
 const account = (): DriverDestination => ({ kind: "account" });
 /** A vehicle, a duty session, a report: one thing each, so a later one never replaces it on the lock screen. */
 const driverNotice = { audience: "driver", category: "work", importance: "normal", tag: "driver-notice", group: "driver" } as const;
+
+/** 124: important, so nothing a driver chooses can stop it. */
+const driverPin = { audience: "driver", category: "important", importance: "normal", tag: "driver-pin", group: "driver" } as const;
 
 // ---- a run in words (123 R9) ----
 const runKind = (r: RunFacts) => (r.kind === "collection" ? "Collection run" : "Delivery run");
@@ -309,6 +316,10 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   driver_test: {
     ...driverNotice, tag: "driver-test", title: "Test notification", body: "This phone gets Effy's work notifications.", destination: account,
   },
+  // 124. The entity is the driver.
+  driver_pin_set: { ...driverPin, title: "Your Effy PIN was set", body: "If this wasn't you, call dispatch.", destination: account },
+  driver_pin_changed: { ...driverPin, title: "Your Effy PIN was changed", body: "If this wasn't you, call dispatch.", destination: account },
+  driver_pin_cleared: { ...driverPin, title: "Your Effy PIN was cleared", body: "Sign in with an email code to choose a new one.", destination: account },
   // The entity is the Effy date; `count` is the runs still theirs that day.
   driver_runs_today: {
     ...driverWork,

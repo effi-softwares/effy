@@ -7,7 +7,7 @@ import AWSCognitoAuthPlugin
 /// Swift (which Kotlin/Native cannot call), and `IosAuthDriver` on the Kotlin side wraps it back into
 /// the common `AuthDriver` contract. Plain callbacks, so there is no `suspend`/`Flow` to produce here.
 ///
-/// NOTE the deliberate absences mirror `AuthDriver`: there is ONLY the email-OTP flow and a local
+/// NOTE the deliberate absences mirror `AuthDriver`: there is ONLY the email-OTP flow, the PIN ticket (124) and a local
 /// sign-out - NO sign-up, NO password sign-in, NO recovery, NO global sign-out (014 FR-008/FR-028).
 /// Do not add them.
 final class SwiftAuthBridge: NSObject, IosAuthBridge {
@@ -52,10 +52,48 @@ final class SwiftAuthBridge: NSObject, IosAuthBridge {
                 // password on this pool for SRP to verify anyway.
                 let plugin = AWSAuthSignInOptions(authFlowType: .customWithoutSRP)
                 let options = AuthSignInRequest.Options(pluginOptions: plugin)
-                let result = try await Amplify.Auth.signIn(username: email, options: options)
+                var result = try await Amplify.Auth.signIn(username: email, options: options)
+                // 124: a PIN sign-in that was given up on can leave its ticket for this person for a few seconds, and
+                // then no code was emailed. A ticket is offered once, so asking again sends the code.
+                if self.isTicket(result) {
+                    result = try await Amplify.Auth.signIn(username: email, options: options)
+                }
                 onResult(mapSignIn(result))
             } catch { onResult(self.failure(error)) }
         }
+    }
+
+    // MARK: PIN sign-in on an Effy phone (124)
+
+    /// `ticket` is the driver service's answer to a right PIN and stands in for the emailed code: thirty seconds, once.
+    /// It answers done or failed, NEVER otp - if no ticket was waiting a code was emailed instead, and the PIN is asked
+    /// again rather than that code.
+    func signInWithTicket(username: String, ticket: String, onResult: @escaping (BridgeAuthResult) -> Void) {
+        Task {
+            do {
+                let plugin = AWSAuthSignInOptions(authFlowType: .customWithoutSRP)
+                let options = AuthSignInRequest.Options(pluginOptions: plugin)
+                let first = try await Amplify.Auth.signIn(username: username, options: options)
+                if case .done = first.nextStep {
+                    onResult(BridgeAuthResult(outcome: "done", destination: nil, errorKind: nil)); return
+                }
+                guard self.isTicket(first) else {
+                    onResult(BridgeAuthResult(outcome: "failed", destination: nil, errorKind: "codeExpired")); return
+                }
+                let answered = try await Amplify.Auth.confirmSignIn(challengeResponse: ticket)
+                if case .done = answered.nextStep {
+                    onResult(BridgeAuthResult(outcome: "done", destination: nil, errorKind: nil))
+                } else {
+                    onResult(BridgeAuthResult(outcome: "failed", destination: nil, errorKind: "codeIncorrect"))
+                }
+            } catch { onResult(self.failure(error)) }
+        }
+    }
+
+    /// Whether Cognito is asking for a PIN's ticket rather than an emailed code.
+    private func isTicket(_ result: AuthSignInResult) -> Bool {
+        if case .confirmSignInWithCustomChallenge(let info) = result.nextStep { return info?["kind"] == "ticket" }
+        return false
     }
 
     func confirmOtp(code: String, onResult: @escaping (BridgeAuthResult) -> Void) {

@@ -1,6 +1,29 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 4.0.0 → 4.1.0
+Bump rationale: MINOR - one bounded credential added for one audience, and a third gateway named. No
+principle is removed; every existing plan stands. Proposed by feature 124's plan and approved by the
+operator on 2026-11-30.
+
+Trigger: feature 124-shared-driver-phones. (1) Effy's phones are shared at the hub, and an email code at every
+pickup is too slow; the operator asked for profile + PIN sign-in (2026-11-30). (2) The staff gateway holds 258 of
+300 routes, and 119 recorded that the next feature adding staff routes must first amend for a third gateway.
+
+What changed in the text:
+  - Principle IV: the driver audience MAY also sign in with a personal six-digit PIN, ONLY on a phone Effy has
+    registered (the phone proves itself with a key that never leaves it), with server-side attempt limits per
+    driver and per phone, never stored readable. The email one-time code stays the root: it sets up and resets a
+    PIN, and is the only credential anywhere else. Shop and back-office are unchanged: email code only.
+  - Principle III: THREE HTTP gateways - shared, staff, and the catalogue gateway (back-office only, the
+    catalogue and back-office stock routes). Both back-office gateways carry only the back-office authorizer.
+    A fourth needs an amendment.
+
+Templates and documents:
+  ✅ .specify/templates/* - unchanged.
+  ⚠ CLAUDE.md (Auth; Platform shape), docs/api/path-assignment.md, infra/envs/README.md - updated by 124's tasks.
+
+--- previous report ---
 Version change: 3.6.0 → 4.0.0
 Bump rationale: MAJOR - Principle V's "one palette, one file - per identity" (two identities) is redefined
 as ONE identity for every surface; the console identity's values are replaced.
@@ -686,13 +709,15 @@ written under `apis/edge-api/`, and every client surface calls that backend and 
 
 - **All server behaviour** - public and customer reads, transactions and payments, operator and
   back-office workflows, and asynchronous workers - runs on Node + TypeScript Lambdas behind one
-  of **two HTTP gateways**: the **shared gateway** (customer, shop, driver and public routes) and
-  the **staff gateway** (back-office routes only). Two entry points, one backend.
+  of **three HTTP gateways**: the **shared gateway** (customer, shop, driver and public routes), the
+  **staff gateway** (back-office routes) and the **catalogue gateway** (back-office routes for the
+  catalogue and back-office stock: `catalog` and `inventory-staff`, v4.1.0). Three entry points, one
+  backend.
 - A gateway is a managed, pay-per-request entry point, not compute: it MUST incur nothing while
-  idle. Every feature's plan MUST state which gateway a new service attaches to. A **third**
+  idle. Every feature's plan MUST state which gateway a new service attaches to. A **fourth**
   gateway MUST NOT be added without amending this constitution first.
-- The staff gateway MUST accept only back-office sign-ins, and the shared gateway MUST NOT accept
-  a back-office sign-in for any route.
+- The staff and catalogue gateways MUST accept only back-office sign-ins, and the shared gateway
+  MUST NOT accept a back-office sign-in for any route.
 - **Services are split by audience and domain.** One audience per service is preferred; a service
   that mixes audiences or carries unauthenticated routes MUST record why in its plan.
 - Every feature's `plan.md` MUST state which service(s) it extends or adds, and why.
@@ -743,6 +768,14 @@ Authentication uses four isolated Cognito pools: customer, driver, shop, admin.
     choice recorded in the feature's plan**, not a matter of principle. Where the platform issues
     the code itself it MUST own expiry, single-use, per-identity rate limiting and per-source rate
     limiting, and MUST NOT log or store the code in a readable form.
+  - **Drivers on a registered Effy phone (v4.1.0)** MAY sign in with a **personal six-digit PIN**.
+    This is the one bounded exception to "no passwords", and it holds only while ALL of these do:
+    the PIN works **only on a phone Effy has registered**, which proves itself on every PIN sign-in
+    with a private key created on the phone that never leaves it; wrong PINs are limited **on the
+    server** per driver and per phone; the PIN is never logged or stored readable (a slow, peppered
+    hash); the **email one-time code remains the root** - it sets up and resets a PIN, and it is the
+    only credential on any other phone. A removed phone, a suspended driver or a cleared PIN ends
+    the PIN at once. Shop and back-office sign-in are unchanged.
 - **The customer audience** - the only audience the platform does not employ, and the only one open
   to the public. The customer pool MAY offer **email + password**, **email one-time code**, and
   **federated (Google) sign-in**, and it is **open to self-registration**.
@@ -1023,4 +1056,4 @@ habit conflicts with it, this document wins.
 - **Runtime guidance**: `CLAUDE.md` provides day-to-day working guidance for agents and
   contributors; it elaborates but never overrides this constitution.
 
-**Version**: 4.0.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-10-25
+**Version**: 4.1.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-30

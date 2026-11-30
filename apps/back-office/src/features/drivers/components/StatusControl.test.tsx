@@ -41,6 +41,8 @@ const DRIVER: AdminDriverProfile = {
   dutyState: "on_duty",
   blockedReasons: [],
   accountState: "ok",
+  pin: { state: "none", changedAt: null, lockedAt: null, lockedPhone: null },
+  phoneSession: null,
   updatedAt: "2026-08-30T00:00:00.000000Z",
 }
 

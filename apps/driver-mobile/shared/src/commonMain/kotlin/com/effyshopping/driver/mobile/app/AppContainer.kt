@@ -67,6 +67,7 @@ import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
 import com.effyshopping.driver.mobile.features.collection.data.SettingsStopDrafts
 import com.effyshopping.driver.mobile.features.collection.domain.StopDrafts
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -79,6 +80,7 @@ import com.effyshopping.mobile.kit.update.StoreUpdater
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -112,6 +114,13 @@ class AppContainer(
     private val proofFiles: ProofFiles,
     /** Backlog C6 - the connection coming back sends what is waiting, without the driver doing anything. */
     val connectivity: Connectivity = NoConnectivity,
+    // 124: what makes this phone an Effy phone - its key (Android Keystore, iOS Secure Enclave) - and what lets a locked
+    // app check its driver's PIN with no signal. Neither does anything until back-office sets the phone up.
+    private val phoneKey: com.effyshopping.driver.mobile.core.phones.PhoneKey = com.effyshopping.driver.mobile.core.phones.NoPhoneKey,
+    private val pinVerifier: com.effyshopping.driver.mobile.core.phones.PinVerifier = com.effyshopping.driver.mobile.core.phones.NoPinVerifier,
+    /** The phone's model and system, for back-office's list. */
+    private val phoneModel: String? = null,
+    private val phoneOs: String? = null,
 ) {
     // data
     private val driverClient by lazy {
@@ -146,7 +155,10 @@ class AppContainer(
     val work: WorkChanges by lazy { WorkChanges(live.changes(LiveKind.WORK)) }
 
     // Offline write queue + drain coordinator. Persisted; survives process death.
-    val offlineQueue: OfflineQueue by lazy { OfflineQueue(Settings()) }
+    val offlineQueue: OfflineQueue by lazy { OfflineQueue(Settings(), owner = ::signedInDriverId) }
+
+    /** Whose work is being done and sent (124). */
+    private fun signedInDriverId(): String? = (session.state.value as? SessionState.SignedIn)?.driver?.id
 
     /**
      * 121: the launch gate - is this build still allowed, and is there a newer one? One per process. It reads a public
@@ -169,7 +181,7 @@ class AppContainer(
         )
     }
     /** Proof captured with no signal (backlog B3): the images live in [proofFiles], the list in settings. */
-    val proofOutbox: ProofOutbox by lazy { ProofOutbox(Settings(), proofFiles) }
+    val proofOutbox: ProofOutbox by lazy { ProofOutbox(Settings(), proofFiles, owner = ::signedInDriverId) }
     val syncCoordinator: SyncCoordinator by lazy {
         SyncCoordinator(
             driverClient, offlineQueue, proofOutbox,
@@ -267,7 +279,87 @@ class AppContainer(
 
     // app services / presentation wiring
     val session: SessionManager by lazy {
-        SessionManager(authDriver, getDriverIdentity, appScope, onSignedOut = { lastCopies.clear() }, workChanges = work.changes)
+        SessionManager(authDriver, getDriverIdentity, appScope, onSignedOut = ::clearDriver, workChanges = work.changes)
+    }
+
+    /**
+     * Everything the phone keeps FOR a driver, cleared on every way out (124): the next driver sees nothing of theirs.
+     * Their unsent work stays, marked as theirs, until they sign in here again. ⚠ A new per-driver store belongs here.
+     * What is left is the phone's own: its appearance, its analytics choice, and being an Effy phone.
+     */
+    private fun clearDriver() {
+        lastCopies.clear()
+        stopDrafts.clear()
+        offlineQueue.clearRefused()
+        openedNotification.value = null
+        pendingOpen.value = null
+        phones.forgetSignIn()
+    }
+
+    // ---- Effy phones (124) ----------------------------------------------------------------------------------
+
+    /** Its own plain client: nobody is signed in when a roster or a PIN is asked for, and no answer ends a sign-in. */
+    private val phoneClient by lazy { createHttpClient(AppConfig.driverApiBaseUrl, sessionProvider = { null }, debug = debugLogging) }
+
+    @OptIn(ExperimentalUuidApi::class)
+    val phones: com.effyshopping.driver.mobile.core.phones.PhoneManager by lazy {
+        com.effyshopping.driver.mobile.core.phones.PhoneManager(
+            store = com.effyshopping.driver.mobile.core.phones.PhoneStore(Settings()),
+            key = phoneKey,
+            verifier = pinVerifier,
+            api = com.effyshopping.driver.mobile.core.phones.HttpPhoneApi(
+                plain = phoneClient,
+                signedIn = driverClient,
+                signer = com.effyshopping.driver.mobile.core.phones.PhoneSigner(
+                    phoneKey, nowSeconds = { nowEpochMillis() / 1000 }, nonce = { Uuid.random().toHexString() },
+                ),
+            ),
+            auth = authDriver,
+            facts = { com.effyshopping.driver.mobile.core.phones.PhoneFacts(platformTag(), phoneModel, phoneOs, appVersion) },
+            now = ::nowEpochMillis,
+        )
+    }
+
+    private val handOverSteps: com.effyshopping.driver.mobile.core.phones.HandOver by lazy {
+        com.effyshopping.driver.mobile.core.phones.HandOver(
+            flush = { syncCoordinator.flush() },
+            waiting = { offlineQueue.mine().map { it.label } + proofOutbox.mine().map { "Proof of delivery" } },
+            refused = { offlineQueue.refused.value },
+            clearRefused = offlineQueue::clearRefused,
+            goOffDuty = { setDuty(false, newChangeId()) },
+            pushToken = { pushTokenProvider.currentToken() },
+            unregisterPush = { devices.unregister(it) },
+            endSession = phones::endSession,
+            signOut = { session.signOutLocally() },
+            dropWork = { offlineQueue.dropAll() + proofOutbox.dropAll() },
+            isRemoved = { phones.removed.value },
+            capture = analyticsDriver::capture,
+        )
+    }
+
+    /** The way off an Effy phone, run on the app's own scope so it always finishes. */
+    suspend fun handOver(
+        reason: com.effyshopping.driver.mobile.core.phones.HandOverReason, offDuty: Boolean, seenRefused: Boolean,
+    ): com.effyshopping.driver.mobile.core.phones.HandOverResult = appScope.async { handOverSteps.run(reason, offDuty, seenRefused) }.await()
+
+    /** Who is signed in decides the gate; a remote ending (the live kind `phone`) is found out now, not at the next tap. */
+    fun startPhones() {
+        appScope.launch {
+            session.state.map { (it as? SessionState.SignedIn)?.driver?.id }.distinctUntilChanged().collect { id ->
+                if (id != null) phones.onSignedIn(id)
+            }
+        }
+        appScope.launch { live.changes(LiveKind.PHONE).collect { session.onRequestRejected() } }
+        // Removed while someone is signed in on it: they are signed out here and now, and what cannot be sent is not kept.
+        appScope.launch {
+            phones.removed.collect { removed ->
+                if (removed && session.state.value is SessionState.SignedIn) {
+                    val dropped = offlineQueue.dropAll() + proofOutbox.dropAll()
+                    runCatching { analyticsDriver.capture(AnalyticsEvent.PhoneHandedOver("phone_removed", dropped)) }
+                    session.signOutLocally()
+                }
+            }
+        }
     }
 
     /** A per-action idempotency id for driver writes (offline queue + retries, research R10). */
@@ -300,6 +392,7 @@ class AppContainer(
      * (shared devices). Off the main thread; best-effort.
      */
     fun startObservability(analyticsConsented: Boolean) {
+        startPhones()
         appScope.launch { runCatching { crashReporter.init() } }
         if (analyticsConsented && AppConfig.telemetryEnabled) appScope.launch { runCatching { analyticsDriver.init() } }
         pushTokenProvider.onTokenRefresh { token ->

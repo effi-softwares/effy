@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.platform.rememberTurnOnNotifications
+import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
 import com.effyshopping.driver.mobile.core.presentation.DriverAlert
 import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
@@ -52,12 +55,15 @@ import com.effyshopping.driver.mobile.core.theme.AppearanceMode
 import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
+import com.effyshopping.driver.mobile.features.phone.presentation.PhoneActions
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_bell
 import com.effyshopping.driver.mobile.resources.lucide_chevron_right
 import com.effyshopping.driver.mobile.resources.lucide_circle_help
 import com.effyshopping.driver.mobile.resources.lucide_external_link
 import com.effyshopping.driver.mobile.resources.lucide_file_text
+import com.effyshopping.driver.mobile.resources.lucide_key_round
+import com.effyshopping.driver.mobile.resources.lucide_lock
 import com.effyshopping.driver.mobile.resources.lucide_log_out
 import com.effyshopping.driver.mobile.resources.lucide_map_pin
 import com.effyshopping.driver.mobile.resources.lucide_package
@@ -98,6 +104,8 @@ fun AccountScreen(
     /** 121 (FR-021): an optional update or a notice applies (shown even after Later), and Update now can do something. */
     updateAvailable: Boolean = false,
     onUpdate: () -> Unit = {},
+    /** 124: this is an Effy phone: End shift in place of Sign out, and its lock and PIN. Null on a personal one. */
+    phone: PhoneActions? = null,
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -163,6 +171,19 @@ fun AccountScreen(
             Column {
                 DriverSectionLabel("This phone")
                 DriverGroup {
+                    if (phone != null) {
+                        WorkRow(Res.drawable.lucide_smartphone, SharedPhoneWords.of("account.phone"), phone.phoneName)
+                        DriverRow(
+                            title = SharedPhoneWords.of("account.lock"), meta = SharedPhoneWords.of("account.lockHint"), onClick = phone.lock,
+                            leading = { DriverIcon(Res.drawable.lucide_lock, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            trailing = { DriverIcon(Res.drawable.lucide_chevron_right, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        )
+                        DriverRow(
+                            title = SharedPhoneWords.of("account.changePin"), onClick = phone.changePin,
+                            leading = { DriverIcon(Res.drawable.lucide_key_round, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            trailing = { DriverIcon(Res.drawable.lucide_chevron_right, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        )
+                    }
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Appearance", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
                         AppearanceSegments(appearanceMode, onAppearanceChange)
@@ -224,7 +245,7 @@ fun AccountScreen(
             }
 
             DriverButton(
-                "Sign out",
+                if (phone != null) SharedPhoneWords.of("endShift.button") else "Sign out",
                 onClick = { confirmSignOut = true },
                 style = DriverButtonStyle.Outline,
                 icon = Res.drawable.lucide_log_out,
@@ -233,6 +254,12 @@ fun AccountScreen(
                 tall = false,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (phone != null) {
+                Text(
+                    SharedPhoneWords.of("endShift.hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Text(
                 listOfNotNull("Effy Driver", appVersion?.takeIf { it.isNotBlank() }?.let { "Version $it" }).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
@@ -243,7 +270,17 @@ fun AccountScreen(
         }
     }
 
-    if (confirmSignOut) {
+    if (confirmSignOut && phone != null) {
+        EndShiftSheet(
+            phoneName = phone.phoneName,
+            onDuty = driver.dutyStatus == DutyStatus.ON_DUTY,
+            outstandingWork = outstandingWork,
+            parcelsToReturn = parcelsToReturn,
+            pendingUpdates = pendingUpdates,
+            onConfirm = { offDuty -> confirmSignOut = false; phone.endShift(offDuty) },
+            onDismiss = { confirmSignOut = false },
+        )
+    } else if (confirmSignOut) {
         SignOutSheet(
             outstandingWork = outstandingWork,
             parcelsToReturn = parcelsToReturn,
@@ -330,6 +367,52 @@ private fun SignOutSheet(
         }
         DriverButton("Sign out", onClick = onConfirm, style = DriverButtonStyle.Problem, modifier = Modifier.fillMaxWidth())
         DriverButton("Stay signed in", onClick = onDismiss, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** "End your shift?" on an Effy phone (124). Nothing is lost by it: work still to be sent is sent first. */
+@Composable
+private fun EndShiftSheet(
+    phoneName: String,
+    onDuty: Boolean,
+    outstandingWork: Int?,
+    parcelsToReturn: Int?,
+    pendingUpdates: Int,
+    onConfirm: (offDuty: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var offDuty by remember { mutableStateOf(true) }
+    DriverSheet(
+        title = SharedPhoneWords.of("endShift.title"),
+        icon = Res.drawable.lucide_log_out,
+        description = SharedPhoneWords.of("endShift.text", "phone" to phoneName),
+        onDismiss = onDismiss,
+    ) {
+        if (outstandingWork != null && outstandingWork > 0) {
+            DriverAlert(DriverAlertKind.Muted, Res.drawable.lucide_package, title = SharedPhoneWords.of("endShift.work", "run" to if (outstandingWork == 1) "1 stop" else "$outstandingWork stops"))
+        }
+        if (parcelsToReturn != null && parcelsToReturn > 0) {
+            DriverAlert(
+                DriverAlertKind.Muted, Res.drawable.lucide_package,
+                title = "${if (parcelsToReturn == 1) "1 parcel" else "$parcelsToReturn parcels"} to return to the hub",
+                description = "Check ${if (parcelsToReturn == 1) "it" else "them"} in at the hub before you finish.",
+            )
+        }
+        if (onDuty) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = DriverSize.target).toggleable(value = offDuty, role = Role.Checkbox, onValueChange = { offDuty = it }),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Checkbox(checked = offDuty, onCheckedChange = null)
+                Text(SharedPhoneWords.of("endShift.offDuty"), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        Text(
+            if (pendingUpdates > 0) SharedPhoneWords.waiting(pendingUpdates) else SharedPhoneWords.of("endShift.sent"),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DriverButton(SharedPhoneWords.of("endShift.button"), onClick = { onConfirm(onDuty && offDuty) }, modifier = Modifier.fillMaxWidth())
+        DriverButton(SharedPhoneWords.of("endShift.cancel"), onClick = onDismiss, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
     }
 }
 

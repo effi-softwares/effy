@@ -13,6 +13,9 @@ export type OtpMetric =
   | "otp_ratelimit_store_unavailable"
   | "otp_email_verify_failed"
   | "otp_unknown_pool"
+  // 124: a driver's PIN sign-in on an Effy phone - the ticket offered in place of a code, and an answer refused.
+  | "pin_ticket_offered"
+  | "pin_ticket_failed"
   // CustomMessage: `fallback` means Cognito sent its own default template; the only signal of broken branding.
   | "custom_message_rendered"
   | "custom_message_fallback";

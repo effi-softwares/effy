@@ -15,7 +15,15 @@ import kotlinx.serialization.json.Json
  * This holds only status-advance actions - small, low-frequency, and idempotent by `changeId`. It is
  * not a general write-behind cache.
  */
-class OfflineQueue(private val settings: Settings, private val json: Json = Json { ignoreUnknownKeys = true }) {
+class OfflineQueue(
+    private val settings: Settings,
+    private val json: Json = Json { ignoreUnknownKeys = true },
+    /**
+     * The signed-in driver's id, null when nobody is (124). Work is stamped with its owner and sent only while they are
+     * signed in, so on a shared phone one driver's deliveries can never be recorded as another's.
+     */
+    private val owner: () -> String? = { null },
+) {
 
     // Declared before _pending: _pending's initializer calls load, which uses this. If it were
     // declared later it would still be null during that initializer and every load would decode to empty.
@@ -37,11 +45,20 @@ class OfflineQueue(private val settings: Settings, private val json: Json = Json
     fun enqueue(action: PendingAction) {
         val cur = _pending.value
         if (cur.any { it.changeId == action.changeId }) return // already queued (idempotent enqueue)
-        persist(cur + action)
+        persist(cur + action.copy(owner = action.owner ?: owner()))
     }
 
-    /** The oldest pending action, or null. */
-    fun peek(): PendingAction? = _pending.value.firstOrNull()
+    /** The oldest action that may be sent now - the signed-in driver's own - or null. */
+    fun peek(): PendingAction? = mine().firstOrNull()
+
+    /** The signed-in driver's own work, oldest first. */
+    fun mine(): List<PendingAction> = owner().let { me -> _pending.value.filter { it.owner == null || it.owner == me } }
+
+    /** How much of it is waiting. */
+    val waiting: Int get() = mine().size
+
+    /** The phone was removed: the platform will not take these. How many there were. */
+    fun dropAll(): Int = _pending.value.size.also { if (it > 0) persist(emptyList()) }
 
     /** Remove an action once it has been applied. */
     fun remove(changeId: String) {
@@ -69,7 +86,7 @@ class OfflineQueue(private val settings: Settings, private val json: Json = Json
         _refused.value = list
     }
 
-    /** The driver has read what was refused. */
+    /** The driver has read what was refused - or has handed the phone on. */
     fun clearRefused() {
         settings.remove(REFUSED_KEY)
         _refused.value = emptyList()

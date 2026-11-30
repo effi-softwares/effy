@@ -30,6 +30,7 @@ export interface MessageEntry<S extends VarShape = VarShape> {
 const ALL_AUDIENCES: readonly Audience[] = ["customer", "driver", "shop", "back-office"];
 const CUSTOMER_ONLY: readonly Audience[] = ["customer"];
 const BACK_OFFICE_ONLY: readonly Audience[] = ["back-office"];
+const DRIVER_ONLY: readonly Audience[] = ["driver"];
 
 export const TEMPLATE_ID_GRAMMAR = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
@@ -404,6 +405,16 @@ export const CATALOG = {
     subject: (v) => `${v.name} was made an Administrator`,
     preheader: () => "If you did not expect this, open Team and access.",
     audiences: BACK_OFFICE_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
+  // 124: a driver's PIN for Effy phones was set, changed or cleared. Never the PIN, and no link that signs in.
+  "driver-pin": {
+    vars: { heading: "string", line: "string" },
+    subject: (v) => String(v.heading),
+    preheader: (v) => String(v.line),
+    audiences: DRIVER_ONLY,
     sentBy: "platform",
     onSendFailure: "swallow",
   },

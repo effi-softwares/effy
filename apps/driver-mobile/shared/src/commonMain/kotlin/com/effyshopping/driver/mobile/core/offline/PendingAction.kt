@@ -18,4 +18,6 @@ data class PendingAction(
     val bodyJson: String, // the exact request body, replayed verbatim
     val label: String, // human-readable, for a "N pending" surface
     val attempts: Int = 0,
+    /** Whose work this is (124): it is sent only while that driver is signed in. Null: kept before phones were shared. */
+    val owner: String? = null,
 )

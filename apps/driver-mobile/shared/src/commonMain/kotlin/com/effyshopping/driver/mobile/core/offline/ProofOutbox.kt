@@ -23,6 +23,8 @@ data class PendingProof(
     val attempts: Int = 0,
     /** How each package was handed over at the door; empty from a proof saved before scanning. */
     val handed: List<com.effyshopping.driver.mobile.core.scan.HandedOver> = emptyList(),
+    /** Whose proof this is (124): sent only while that driver is signed in. Null: kept before phones were shared. */
+    val owner: String? = null,
 )
 
 /** Where proof images wait on the phone. One file per proof, named by its changeId. */
@@ -64,6 +66,8 @@ class ProofOutbox(
     private val settings: Settings,
     private val files: ProofFiles,
     private val json: Json = Json { ignoreUnknownKeys = true },
+    /** The signed-in driver's id (see [OfflineQueue]). */
+    private val owner: () -> String? = { null },
 ) {
     private val listSerializer = ListSerializer(PendingProof.serializer())
 
@@ -73,8 +77,14 @@ class ProofOutbox(
     fun add(proof: PendingProof, bytes: ByteArray) {
         if (_pending.value.any { it.changeId == proof.changeId }) return
         files.write(proof.changeId, bytes)
-        persist(_pending.value + proof)
+        persist(_pending.value + proof.copy(owner = proof.owner ?: owner()))
     }
+
+    /** The signed-in driver's own proofs, oldest first. */
+    fun mine(): List<PendingProof> = owner().let { me -> _pending.value.filter { it.owner == null || it.owner == me } }
+
+    /** The phone was removed: the platform will not take these. How many there were. */
+    fun dropAll(): Int = _pending.value.size.also { _pending.value.forEach { p -> remove(p.changeId) } }
 
     fun bytes(changeId: String): ByteArray? = files.read(changeId)
 

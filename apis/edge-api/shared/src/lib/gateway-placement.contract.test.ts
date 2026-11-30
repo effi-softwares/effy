@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { EDGE_API_DIR, functionsOf, httpRoutes, INFRA_DEV_DIR, listStacks, type Gateway } from "./serverless-stacks.js";
+import { BACK_OFFICE_GATEWAYS, EDGE_API_DIR, functionsOf, httpRoutes, INFRA_DEV_DIR, listStacks, type Gateway } from "./serverless-stacks.js";
 
 /**
  * Which gateway a stack is on is a security boundary: the staff gateway carries only the back-office
@@ -32,9 +32,12 @@ const PLACEMENT: Record<string, Gateway | null> = {
   // 119: back-office team management, a fourth stack of the admin service.
   "admin-team": "staff",
   fleet: "staff",
+  // 124: Fleet › Phones, a second stack of the fleet service.
+  "fleet-phones": "staff",
   orders: "staff",
-  catalog: "staff",
-  "inventory-staff": "staff",
+  // 124: the catalogue gateway (constitution v4.1.0) - back-office catalogue and stock.
+  catalog: "catalogue",
+  "inventory-staff": "catalogue",
   // no route at all
   auth: null,
   live: null,
@@ -43,7 +46,9 @@ const PLACEMENT: Record<string, Gateway | null> = {
 };
 
 const stacks = listStacks();
-const BACK_OFFICE = "/staff/authorizer/back-office_id";
+/** Each back-office gateway's one authorizer parameter. */
+const BACK_OFFICE: Record<string, string> = { staff: "/staff/authorizer/back-office_id", catalogue: "/catalogue/authorizer/back-office_id" };
+const isBackOffice = (g: Gateway | null): boolean => g !== null && BACK_OFFICE_GATEWAYS.includes(g);
 
 describe("gateway placement - every stack is on the gateway its audience uses", () => {
   it("every stack is placed, and every placement is a stack that exists", () => {
@@ -66,38 +71,44 @@ describe("⚠ the audiences stay apart - per gateway, not only per route", () =>
     expect(bad, `a staff sign-in would be accepted on the shared gateway:\n  ${bad.join("\n  ")}`).toEqual([]);
   });
 
-  it("every authenticated route on the STAFF gateway names its back-office authorizer, and nothing else", () => {
+  it("every authenticated route on a BACK-OFFICE gateway names that gateway's own back-office authorizer, and nothing else", () => {
     const bad = stacks
-      .filter((s) => s.gateway === "staff")
-      .flatMap((s) => httpRoutes(s).filter((r) => r.authorizerParam !== null && r.authorizerParam !== BACK_OFFICE).map((r) => `${s.name}: ${r.method} ${r.path} → ${r.authorizerParam}`));
-    expect(bad, `a staff-gateway route reads an authorizer that is not the staff gateway's own:\n  ${bad.join("\n  ")}`).toEqual([]);
+      .filter((s) => isBackOffice(s.gateway))
+      .flatMap((s) => httpRoutes(s).filter((r) => r.authorizerParam !== null && r.authorizerParam !== BACK_OFFICE[s.gateway!]).map((r) => `${s.name}: ${r.method} ${r.path} → ${r.authorizerParam}`));
+    expect(bad, `a back-office route reads an authorizer that is not its own gateway's:\n  ${bad.join("\n  ")}`).toEqual([]);
   });
 
-  it("the only public routes on the STAFF gateway are each stack's own health probes", () => {
+  it("the only public routes on a BACK-OFFICE gateway are each stack's own health probes", () => {
     const open = stacks
-      .filter((s) => s.gateway === "staff")
+      .filter((s) => isBackOffice(s.gateway))
       .flatMap((s) => httpRoutes(s).filter((r) => r.authorizerParam === null && !new RegExp(`^/${s.name}/(healthz|readyz)$`).test(r.path)).map((r) => `${s.name}: ${r.method} ${r.path}`));
-    expect(open, `reachable by anyone, with no sign-in, on the staff gateway:\n  ${open.join("\n  ")}`).toEqual([]);
+    expect(open, `reachable by anyone, with no sign-in, on a back-office gateway:\n  ${open.join("\n  ")}`).toEqual([]);
   });
 
   it("no stack reads an AUTHORIZER from the other gateway's prefix", () => {
     // Authorizers only: a gateway id may be read by a stack not on it (the usage check counts both).
     for (const s of stacks) {
-      if (s.gateway === "staff") expect(s.yml, `${s.dir}/${s.file} is on the staff gateway but reads an /edge/ authorizer`).not.toMatch(/\/effy\/\$\{sls:stage\}\/edge\/authorizer\//);
-      if (s.gateway === "shared") expect(s.yml, `${s.dir}/${s.file} is on the shared gateway but reads a /staff/ authorizer`).not.toMatch(/\/effy\/\$\{sls:stage\}\/staff\/authorizer\//);
+      if (isBackOffice(s.gateway)) expect(s.yml, `${s.dir}/${s.file} is on a back-office gateway but reads an /edge/ authorizer`).not.toMatch(/\/effy\/\$\{sls:stage\}\/edge\/authorizer\//);
+      if (s.gateway === "shared") expect(s.yml, `${s.dir}/${s.file} is on the shared gateway but reads a back-office authorizer`).not.toMatch(/\/effy\/\$\{sls:stage\}\/(staff|catalogue)\/authorizer\//);
+      if (s.gateway === "staff") expect(s.yml, `${s.dir}/${s.file} is on the staff gateway but reads the catalogue gateway's authorizer`).not.toMatch(/\/catalogue\/authorizer\//);
+      if (s.gateway === "catalogue") expect(s.yml, `${s.dir}/${s.file} is on the catalogue gateway but reads the staff gateway's authorizer`).not.toMatch(/\/staff\/authorizer\//);
     }
   });
 
-  it("the staff gateway declares exactly one authorizer", () => {
-    const tf = readFileSync(resolve(INFRA_DEV_DIR, "staff-gateway.tf"), "utf8");
+  it.each([
+    ["staff-gateway.tf", "staff_back_office"],
+    ["catalogue-gateway.tf", "catalogue_back_office"],
+  ])("%s declares exactly one authorizer, the back-office one", (file, name) => {
+    const tf = readFileSync(resolve(INFRA_DEV_DIR, file), "utf8");
     const authorizers = [...tf.matchAll(/^resource "aws_apigatewayv2_authorizer" "(\w+)"/gm)].map((m) => m[1]);
-    expect(authorizers).toEqual(["staff_back_office"]);
+    expect(authorizers).toEqual([name]);
     expect(tf).not.toMatch(/for_each\s*=\s*local\.edge_pools/);
+    expect(tf).toContain('local.edge_pools["back-office"].pool_id');
   });
 
   it("Terraform publishes every parameter the stacks read from either gateway", () => {
-    const tf = ["edge-gateway.tf", "edge-domain.tf", "staff-gateway.tf"].map((f) => readFileSync(resolve(INFRA_DEV_DIR, f), "utf8")).join("\n");
-    const read = new Set(stacks.flatMap((s) => [...s.yml.matchAll(/\$\{ssm:\/effy\/\$\{sls:stage\}(\/(?:edge|staff)\/[a-z_/-]+)\}/g)].map((m) => m[1]!)));
+    const tf = ["edge-gateway.tf", "edge-domain.tf", "staff-gateway.tf", "catalogue-gateway.tf"].map((f) => readFileSync(resolve(INFRA_DEV_DIR, f), "utf8")).join("\n");
+    const read = new Set(stacks.flatMap((s) => [...s.yml.matchAll(/\$\{ssm:\/effy\/\$\{sls:stage\}(\/(?:edge|staff|catalogue)\/[a-z_/-]+)\}/g)].map((m) => m[1]!)));
     expect(read.size).toBeGreaterThanOrEqual(6);
     for (const param of read) {
       const literal = `"/effy/\${var.env}${param}"`;

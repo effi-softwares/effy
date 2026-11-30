@@ -24,6 +24,7 @@ interface DriverRow {
   vehicle_label: string | null;
   vehicle_check: "none" | "ok" | "due" | "unsafe";
   status: DriverStatus;
+  signed_out_before: Date | null;
   on_duty_since: Date | null;
   expected_end_at: Date | null;
 }
@@ -47,6 +48,7 @@ const SELECT_BY_SUB = `
          CASE WHEN hv.id IS NULL THEN NULL ELSE concat_ws(' ', hv.make, hv.model) || ' · ' || hv.registration_plate END AS vehicle_label,
          ${vehicleCheckStateSql("d", "hv")} AS vehicle_check,
          d.status,
+         d.signed_out_before,
          s.started_at       AS on_duty_since,
          s.expected_end_at  AS expected_end_at
     FROM public.driver d
@@ -73,6 +75,7 @@ function mapRow(row: DriverRow): DriverRecord {
     vehicleLabel: row.vehicle_label,
     vehicleCheck: row.vehicle_check,
     status: row.status,
+    signedOutBefore: row.signed_out_before,
     dutyStatus: row.on_duty_since ? "on_duty" : "off_duty",
     onDutySince: row.on_duty_since ? row.on_duty_since.toISOString() : null,
     // Null means the driver did not say; never a defaulted shift length.

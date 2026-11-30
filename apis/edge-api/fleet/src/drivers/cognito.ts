@@ -7,6 +7,7 @@ import {
   AdminDisableUserCommand,
   AdminEnableUserCommand,
   AdminGetUserCommand,
+  AdminUserGlobalSignOutCommand,
   type AttributeType,
   CognitoIdentityProviderClient,
   UserNotFoundException,
@@ -85,4 +86,9 @@ export async function disableDriverUser(email: string): Promise<void> {
 
 export async function enableDriverUser(email: string): Promise<void> {
   await getClient().send(new AdminEnableUserCommand({ UserPoolId: poolId(), Username: email }));
+}
+
+/** Ends every refresh token (124). An access token lives out its hour, so the driver guard reads the record instead. */
+export async function globalSignOutDriver(sub: string): Promise<void> {
+  await getClient().send(new AdminUserGlobalSignOutCommand({ UserPoolId: poolId(), Username: sub }));
 }

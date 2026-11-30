@@ -8,7 +8,12 @@ vi.mock("./repository");
 vi.mock("./cognito");
 vi.mock("../shared/audit");
 vi.mock("../holdings/repository");
+vi.mock("../phones/service");
+vi.mock("@effy/edge-shared/phones", () => ({ endDriverSessions: vi.fn(), openPhoneSession: vi.fn(), pinState: vi.fn() }));
 
+import { endDriverSessions, openPhoneSession, pinState } from "@effy/edge-shared/phones";
+
+import { finishSignOut } from "../phones/service";
 import * as cognito from "./cognito";
 import * as holdings from "../holdings/repository";
 import * as repo from "./repository";
@@ -52,6 +57,32 @@ beforeEach(() => {
   // By default the driver holds nothing.
   vi.mocked(holdings.heldByDriver).mockResolvedValue(null);
   vi.mocked(cognito.lookupDriverUser).mockResolvedValue({ sub: "sub-1", enabled: true });
+  vi.mocked(pinState).mockResolvedValue({ state: "none", changedAt: null, lockedAt: null, lockedPhone: null });
+  vi.mocked(openPhoneSession).mockResolvedValue(null);
+  vi.mocked(endDriverSessions).mockResolvedValue([]);
+});
+
+describe("setStatus signs a driver who is stood down out of every phone (124)", () => {
+  const run = (status: "active" | "suspended" | "offboarded") => {
+    vi.mocked(repo.setStatus).mockImplementation(async (_id, _s, _r, write) => {
+      await write({ query: vi.fn() } as never, "d-1");
+      return "sam@effyshopping.com";
+    });
+    return setStatus("d-1", status, "reason", "actor-1", scope);
+  };
+
+  it.each(["suspended", "offboarded"] as const)("%s: the record first, in the same transaction, then the refresh tokens", async (status) => {
+    vi.mocked(endDriverSessions).mockResolvedValue([{ driverId: "d-1", sub: "sub-1" }]);
+    await run(status);
+    expect(endDriverSessions).toHaveBeenCalledWith(expect.anything(), ["d-1"], "driver_suspended");
+    expect(finishSignOut).toHaveBeenCalledWith([{ driverId: "d-1", sub: "sub-1" }]);
+  });
+
+  it("restoring one signs nobody out", async () => {
+    await run("active");
+    expect(endDriverSessions).not.toHaveBeenCalled();
+    expect(finishSignOut).toHaveBeenCalledWith([]);
+  });
 });
 
 describe("createDriver - FR-014, a work email already in use is REFUSED", () => {

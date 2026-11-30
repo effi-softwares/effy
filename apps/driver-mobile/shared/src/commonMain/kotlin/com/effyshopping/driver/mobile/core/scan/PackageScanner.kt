@@ -25,16 +25,18 @@ expect fun PackageScanner(
     torchOn: Boolean,
     onCode: (String) -> Unit,
     onUnavailable: (ScannerUnavailable) -> Unit,
+    /** What a raw read means here; null drops it. Package labels everywhere but an Effy phone's set-up (124). */
+    parse: (String) -> String? = PackageToken::parse,
 )
 
 /** The platform readers hand every raw value here: labels only, debounced, then [onCode]. */
 @Composable
-internal fun rememberLabelReads(onCode: (String) -> Unit): (String) -> Unit {
+internal fun rememberLabelReads(onCode: (String) -> Unit, parse: (String) -> String? = PackageToken::parse): (String) -> Unit {
     val latest = rememberUpdatedState(onCode)
     val debouncer = remember { ReadDebouncer() }
     return remember {
         { raw: String ->
-            val code = PackageToken.parse(raw)
+            val code = parse(raw)
             if (code != null && debouncer.accept(code, nowEpochMillis())) latest.value(code)
         }
     }

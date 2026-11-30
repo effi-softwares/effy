@@ -20,7 +20,7 @@ const ALL: NotificationType[] = [
   "order_refunded", "order_cancelled", "order_items_unavailable", "order_delivery_failed", "order_running_late",
   "run_changed", "run_withdrawn", "run_opens_soon", "driver_runs_today",
   "run_open", "run_overdue", "run_go_ahead", "delivery_report_closed", "package_hold_settled", "vehicle_cleared",
-  "vehicle_changed", "duty_ended", "returns_due", "driver_test",
+  "vehicle_changed", "duty_ended", "returns_due", "driver_test", "driver_pin_set", "driver_pin_changed", "driver_pin_cleared",
   "customer_message", "driver_message", "shop_message",
 ];
 

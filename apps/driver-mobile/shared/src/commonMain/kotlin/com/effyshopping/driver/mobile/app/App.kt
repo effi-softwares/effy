@@ -46,7 +46,8 @@ import com.effyshopping.mobile.kit.live.LiveLifecycle
 import com.effyshopping.driver.mobile.core.session.SessionState
 import com.effyshopping.driver.mobile.core.theme.EffyTheme
 import com.effyshopping.driver.mobile.core.theme.LocalEffyDark
-import com.effyshopping.driver.mobile.features.auth.presentation.SignInFlow
+import com.effyshopping.driver.mobile.features.phone.presentation.PhoneGate
+import com.effyshopping.driver.mobile.features.phone.presentation.SharedPhoneEntry
 import com.effyshopping.driver.mobile.features.onboarding.PermissionPrimingScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -158,7 +159,7 @@ fun App(
                 // The launch intro covers this; it hands over only once the session is known.
                 SessionState.Restoring -> Unit
 
-                SessionState.SignedOut -> SignInFlow(container, reducedMotion = platformState.reducedMotion)
+                SessionState.SignedOut -> ScopedTo("signed-out") { SharedPhoneEntry(container, reducedMotion = platformState.reducedMotion) }
 
                 SessionState.Refused -> com.effyshopping.driver.mobile.features.auth.presentation.RefusedScreen(
                     onSignOut = { scope.launch { container.session.signOutLocally() } },
@@ -173,7 +174,10 @@ fun App(
                             primed = true
                         })
                     } else {
-                        DriverShell(container, s, mapLauncher, platformState.reducedMotion)
+                        // 124: an Effy phone's gate; a personal phone goes straight through.
+                        ScopedTo(s.driver.id) {
+                            PhoneGate(container, s) { phone -> DriverShell(container, s, mapLauncher, platformState.reducedMotion, phone) }
+                        }
                     }
                 }
             }

@@ -118,7 +118,7 @@ class HttpDeliveryRepository(
      * still down; a proof the platform refuses is dropped and reported in the "Not recorded" banner.
      */
     suspend fun flushProofs() {
-        for (p in proofs.pending.value) {
+        for (p in proofs.mine()) {
             val bytes = proofs.bytes(p.changeId)
             val method = ProofMethod.entries.firstOrNull { it.name.equals(p.method, ignoreCase = true) }
             if (bytes == null || method == null) {

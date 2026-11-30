@@ -39,6 +39,9 @@ class IosAuthDriver(private val bridge: IosAuthBridge) : AuthDriver {
     override suspend fun confirmOtp(code: String): AuthStep =
         mapResult(await { cb -> bridge.confirmOtp(code, cb) })
 
+    override suspend fun signInWithTicket(username: String, ticket: String): AuthStep =
+        mapResult(await { cb -> bridge.signInWithTicket(username, ticket, cb) })
+
     override suspend fun signOut() {
         suspendCancellableCoroutine<Unit> { cont -> bridge.signOut { cont.resumeIfActive(Unit) } }
     }
@@ -101,5 +104,7 @@ interface IosAuthBridge {
     fun holdsSignIn(onResult: (Boolean) -> Unit)
     fun signInWithEmailOtp(email: String, onResult: (BridgeAuthResult) -> Unit)
     fun confirmOtp(code: String, onResult: (BridgeAuthResult) -> Unit)
+    /** 124: a PIN sign-in's one-time ticket. Answers `done` or `failed`, never `otp`: it must not ask for a code. */
+    fun signInWithTicket(username: String, ticket: String, onResult: (BridgeAuthResult) -> Unit)
     fun signOut(onResult: () -> Unit)
 }

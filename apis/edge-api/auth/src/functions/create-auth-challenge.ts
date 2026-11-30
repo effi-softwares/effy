@@ -4,6 +4,8 @@
  * the envelope in `challengeMetadata`, so a typo never mails a new code or spends the budget.
  */
 
+import { encodeOffered, offerTicket } from "@effy/edge-shared/phone-ticket";
+
 import { audienceForPool } from "../lib/audience.js";
 import { emit } from "../lib/observability.js";
 import { hmacKey } from "../lib/secret.js";
@@ -11,6 +13,7 @@ import { encodeEnvelope, digestCode } from "../otp/codec.js";
 import { reserve } from "../otp/issuance.js";
 import { sendCode } from "../otp/mailer.js";
 import { envelopeFromSession, generateCode, maskDestination } from "../otp/policy.js";
+import { ticketFromSession } from "../otp/ticket.js";
 import type { CreateAuthChallengeEvent } from "../otp/types.js";
 import { CUSTOM_CHALLENGE } from "../otp/types.js";
 
@@ -38,6 +41,24 @@ export const handler = async (
     event.response.privateChallengeParameters = { digest: "", issuedAt: "0" };
     event.response.challengeMetadata = "";
     return event;
+  }
+
+  // 124: a driver who has just entered their PIN on a registered Effy phone. The ticket is taken once, on the first
+  // call, and no email is sent; a later call in the same session keeps the ticket it was opened with. No ticket (or a
+  // store that is away) is today's emailed code.
+  if (profile.audience === "driver") {
+    const ticket =
+      ticketFromSession(session) ??
+      (session.length === 0 && !userNotFound
+        ? await offerTicket({ userPoolId: event.userPoolId, sub: event.request.userAttributes?.["sub"] ?? event.userName })
+        : null);
+    if (ticket) {
+      event.response.publicChallengeParameters = { kind: "ticket" };
+      event.response.privateChallengeParameters = { mode: "ticket", offered: encodeOffered(ticket) };
+      event.response.challengeMetadata = encodeOffered(ticket);
+      emit("pin_ticket_offered", event.userPoolId);
+      return event;
+    }
   }
 
   const existing = envelopeFromSession(session);

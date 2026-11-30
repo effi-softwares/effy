@@ -4,6 +4,31 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**124 - Shared Driver Phones** ([specs/124-shared-driver-phones](specs/124-shared-driver-phones/spec.md)). ✅ **BUILT
+2026-11-30; NOT APPLIED, MIGRATED, DEPLOYED OR WALKED.** Constitution **v4.1.0** (operator, 2026-11-30): a driver PIN on
+Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 124 design artifact; words: `shared-phones.ts`.
+- **Deploy.** Stage A: `make apply` → `catalog` → `inventory-staff` → `admin` → back-office (`VITE_CATALOGUE_API_URL` comes from
+  Terraform). Stage B: `make apply` → **seed `effy-dev-driver-pin-pepper` once** (quickstart; changing it later makes every PIN
+  wrong) → `make db-up` (`20261203090000_shared_driver_phones.sql`) → `auth` → `notifications` → `driver` → `fleet` →
+  `fleet-phones` → back-office → `make dm-apk`. ⚠ `auth` before `driver`: a ticket the trigger does not know falls back to an email.
+- **Gateways as built:** shared 199/300, staff 224/300, catalogue 45/300.
+- **Found while planning and building:** one `granted_at` per driver would have let a PIN sign-in reset its own PIN → a grant
+  history. A 401/403 for a wrong PIN would have signed the driver out → 422/423/409/412. A ticket nobody used would have
+  swallowed the next email code → offered once. A sign-in cut short (tokens, no record read) would have opened the app to
+  whoever restarted it → it opens locked. The camera permission was only asked after sign-in, so a fresh phone could never scan
+  its set-up code (seen on the emulator) → asked by that screen.
+- **Existing defects fixed on the way:** inbox/devices/live routes checked only the token's subject (a suspended driver could
+  read them; now `gated()`); the offline queue and proof outbox had no owner; the shell's ViewModels lived in the activity under
+  fixed names, so the next driver met the last one's Today (`ScopedTo`); `DesignGalleryActivity` did not compile at HEAD, so no
+  debug build did. Not fixed: `unregister` on sign-out runs after the tokens are gone (session end deletes the row instead on an
+  Effy phone). `AmplifyAuthDriver` names an `AuthStepMappingTest` that does not exist in this app.
+- **Verified:** driver app 256 host tests, Android debug build, iOS Kotlin compile; on an emulator every new screen in light and
+  dark, set-up with the camera, and the Keystore key (its signature verified with `node:crypto` as the server does) and PIN
+  verifier. Container tests on local Postgres: shared 123, driver 157, notifications 50, fleet 177. goose up/down/up.
+  **Not verified:** the Secure Enclave on a real iPhone, StrongBox, any Cognito sign-in with a ticket, two phones.
+- **Known failures not from this work:** `package-status.guard`; fleet `driver-told.container` "dispatch's answers"
+  (`vehicle_papers_expired`, 957d7ac2); `check-no-telemetry-pii.sh` (the word `email(` in `drain.ts`).
+
 **Pilot fixes 16-32 (except 30-31) - built 2026-11-30; NOT MIGRATED OR DEPLOYED.** Details per item in
 [docs/pilot-readiness.md](docs/pilot-readiness.md). Seven migrations, `20261202100000` to `20261202160000`.
 - **16:** order stage from real package facts (`orderStages`; adds `scheduled`, `attempt_failed`; words in

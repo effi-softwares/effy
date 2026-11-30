@@ -7,6 +7,16 @@ export type TokenProvider = () => Promise<string | null>;
 export interface ApiClientConfig {
   baseUrl: string;
   getToken: TokenProvider;
+  /**
+   * Paths served from another address than `baseUrl`, first match wins (124: back-office's catalogue and stock
+   * routes are on the catalogue gateway). A prefix is matched against the path as written, e.g. `/catalog/`.
+   */
+  routes?: readonly { readonly prefix: string; readonly baseUrl: string }[];
+}
+
+/** The address a path is served from: the first route whose prefix it starts with, else the default. */
+export function baseUrlFor(config: Pick<ApiClientConfig, "baseUrl" | "routes">, path: string): string {
+  return config.routes?.find((r) => path.startsWith(r.prefix))?.baseUrl ?? config.baseUrl;
 }
 
 /** The authed fetch wrapper for every web surface: attaches the Bearer access token, parses
@@ -44,7 +54,7 @@ export class ApiClient {
 
     let res: Response;
     try {
-      res = await fetch(`${this.config.baseUrl}${path}`, {
+      res = await fetch(`${baseUrlFor(this.config, path)}${path}`, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),

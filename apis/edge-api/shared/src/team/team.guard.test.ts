@@ -100,9 +100,9 @@ describe("119 - one writer of the back-office team", () => {
     expect(planted.auditEdits).toEqual(["orders/src/z.ts"]);
   });
 
-  it("(c) no staff-gateway handler reads the token's groups (the record decides, R1)", () => {
+  it("(c) no back-office-gateway handler reads the token's groups (the record decides, R1)", () => {
     const offenders = listStacks()
-      .filter((s) => s.gateway === "staff")
+      .filter((s) => s.gateway === "staff" || s.gateway === "catalogue")
       .flatMap((s) =>
         functionsOf(s).map((fn) => {
           const file = join(EDGE_API, s.dir, `${fn.handler.replace(/\.handler$/, "")}.ts`);

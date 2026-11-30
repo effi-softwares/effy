@@ -11,6 +11,8 @@ import com.effyshopping.driver.mobile.core.observability.IosAnalyticsBridge
 import com.effyshopping.driver.mobile.core.observability.IosAnalyticsDriver
 import com.effyshopping.driver.mobile.core.observability.IosCrashBridge
 import com.effyshopping.driver.mobile.core.observability.IosCrashReporter
+import com.effyshopping.driver.mobile.core.phones.IosPhoneKey
+import com.effyshopping.driver.mobile.core.phones.IosPinVerifier
 import com.effyshopping.driver.mobile.core.push.IosPushBridge
 import com.effyshopping.driver.mobile.core.push.IosPushOpen
 import com.effyshopping.driver.mobile.core.push.IosPushTokenProvider
@@ -22,6 +24,7 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
+import platform.UIKit.UIDevice
 import platform.UIKit.UIViewController
 
 /**
@@ -49,6 +52,11 @@ fun MainViewController(
         connectivity = IosConnectivity(),
         pushTokenProvider = IosPushTokenProvider(pushBridge),
         storeUpdater = IosStoreUpdater(), // 121: the App Store app on Effy Driver's page
+        // 124: an Effy phone's key and its lock. Nothing is made until back-office sets the phone up.
+        phoneKey = IosPhoneKey(),
+        pinVerifier = IosPinVerifier(),
+        phoneModel = UIDevice.currentDevice.model,
+        phoneOs = "iOS ${UIDevice.currentDevice.systemVersion}",
     )
     // A tapped notification (AppDelegate.swift) - including the one that launched the app - goes to the
     // driver's work, as on Android (DriverShell).

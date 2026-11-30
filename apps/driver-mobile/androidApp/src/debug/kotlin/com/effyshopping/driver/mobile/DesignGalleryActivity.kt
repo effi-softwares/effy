@@ -6,12 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.effyshopping.driver.mobile.core.map.GeoPoint
@@ -19,6 +19,10 @@ import com.effyshopping.driver.mobile.core.map.RunMap
 import com.effyshopping.driver.mobile.core.map.RunMapStop
 import com.effyshopping.driver.mobile.core.nav.DriverTab
 import com.effyshopping.driver.mobile.core.opening.Opening
+import com.effyshopping.driver.mobile.core.phones.Roster
+import com.effyshopping.driver.mobile.core.phones.RosterPerson
+import com.effyshopping.driver.mobile.core.phones.RosterPhone
+import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
 import com.effyshopping.driver.mobile.core.presentation.DriverTabBar
 import com.effyshopping.driver.mobile.core.theme.AppearanceMode
 import com.effyshopping.driver.mobile.core.theme.EffyTheme
@@ -67,6 +71,14 @@ import com.effyshopping.driver.mobile.features.history.presentation.HistoryUiSta
 import com.effyshopping.driver.mobile.features.manifest.domain.ClassSummary
 import com.effyshopping.driver.mobile.features.manifest.domain.ManifestLine
 import com.effyshopping.driver.mobile.features.manifest.domain.TemperatureClass
+import com.effyshopping.driver.mobile.features.phone.presentation.PhoneActions
+import com.effyshopping.driver.mobile.features.phone.presentation.PhoneReadyScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.PhoneRemovedScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.PinLink
+import com.effyshopping.driver.mobile.features.phone.presentation.PinLockedScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.PinScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.RosterScreen
+import com.effyshopping.driver.mobile.features.phone.presentation.RosterUiState
 import com.effyshopping.driver.mobile.features.today.domain.Phase
 import com.effyshopping.driver.mobile.features.today.domain.Today
 import com.effyshopping.driver.mobile.features.today.domain.TodayItem
@@ -88,7 +100,7 @@ class DesignGalleryActivity : ComponentActivity() {
         val dark = intent.getStringExtra("dark") == "true"
         setContent {
             EffyTheme(mode = if (dark) AppearanceMode.Dark else AppearanceMode.Light) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { Gallery(screen) }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Gallery(screen) }
             }
         }
     }
@@ -247,10 +259,10 @@ private fun Gallery(screen: String) {
             "Carlton hub", noop, { _, _ -> }, noop, {}, nextRun = "Your delivery run opens at 3:15 pm" to "Today, 4 pm – 6 pm · 7 drops · it's on Today.",
         )
         "delivery-run" -> DeliveryRunScreen(DeliveryUiState(run = deliveryRun), "Carlton hub", noop, {}, noop, { _, _ -> }, {})
-        "drop" -> DropScreen(DeliveryUiState(run = deliveryRun, drop = drop), "Carlton hub", noop, {}, {}, { _, _, _, _ -> }, { _, _ -> }, noop, noop, noop, noop, noop)
-        "door-scan" -> DropScreen(DeliveryUiState(run = deliveryRun, drop = drop), "Carlton hub", noop, {}, {}, { _, _, _, _ -> }, { _, _ -> }, noop, noop, noop, noop, noop, startScanning = true)
-        "delivered" -> DropScreen(DeliveryUiState(run = deliveryRun, drop = drop, delivered = true, deliveredWith = ProofMethod.CONTACTLESS, deliveredAtEpochMillis = now, deliveredNote = "Left at: Front door"), "Carlton hub", noop, {}, {}, { _, _, _, _ -> }, { _, _ -> }, noop, noop, noop, noop, noop)
-        "not-delivered" -> DropScreen(DeliveryUiState(run = deliveryRun, drop = drop, failed = true, failedReason = FailureReason.OTHER, failedNote = "Building locked, no answer on intercom.", deliveredAtEpochMillis = now), "Carlton hub", noop, {}, {}, { _, _, _, _ -> }, { _, _ -> }, noop, noop, noop, noop, noop)
+        "drop" -> DropScreen(DeliveryUiState(run = deliveryRun, drop = drop), "Carlton hub", noop, {}, {}, { _, _, _, _ -> }, { _, _, _ -> }, noop, noop, noop, noop, noop)
+        "door-scan" -> DropScreen(DeliveryUiState(run = deliveryRun, drop = drop), "Carlton hub", noop, {}, {}, { _, _, _, _ -> }, { _, _, _ -> }, noop, noop, noop, noop, noop, startScanning = true)
+        "delivered" -> DropScreen(DeliveryUiState(run = deliveryRun, drop = drop, delivered = true, deliveredWith = ProofMethod.CONTACTLESS, deliveredAtEpochMillis = now, deliveredNote = "Left at: Front door"), "Carlton hub", noop, {}, {}, { _, _, _, _ -> }, { _, _, _ -> }, noop, noop, noop, noop, noop)
+        "not-delivered" -> DropScreen(DeliveryUiState(run = deliveryRun, drop = drop, failed = true, failedReason = FailureReason.OTHER, failedNote = "Building locked, no answer on intercom.", deliveredAtEpochMillis = now), "Carlton hub", noop, {}, {}, { _, _, _, _ -> }, { _, _, _ -> }, noop, noop, noop, noop, noop)
         "return" -> ReturnHubScreen(
             DeliveryUiState(run = deliveryRun.copy(toReturn = ParcelsToReturn("run-d", 2, listOf("EF-20466"), listOf(ReturnParcel("EF-20466-1", "AAAAA1", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA1")), ReturnParcel("EF-20466-2", "AAAAA2", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA2")))))),
             "Carlton hub", "Today", false, noop, {}, {},
@@ -292,6 +304,31 @@ private fun Gallery(screen: String) {
             }
             DriverTabBar(DriverTab.ACCOUNT, {})
         }
+        "account-shared" -> Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {}, phone = PhoneActions("Van 3 phone", noop, noop, {}))
+            }
+            DriverTabBar(DriverTab.ACCOUNT, {})
+        }
+        // 124: Effy phones
+        "roster" -> RosterScreen(RosterUiState(Roster(RosterPhone("p", "Van 3 phone"), null, people), loading = false), "Van 3 phone", {}, noop, noop)
+        "roster-loading" -> RosterScreen(RosterUiState(), "Van 3 phone", {}, noop, noop)
+        "roster-offline" -> RosterScreen(RosterUiState(loading = false, failed = SharedPhoneWords.of("error.offline")), "Van 3 phone", {}, noop, noop)
+        "pin" -> PinScreen(
+            "482", {}, {}, SharedPhoneWords.of("pin.enter"), title = "Sam R.", initials = "SR", phoneName = "Van 3 phone", onBack = noop,
+            problem = SharedPhoneWords.triesLeft(3), footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) },
+        )
+        "pin-locked" -> PinLockedScreen(people[2], "Van 3 phone", noop, noop)
+        "choose" -> PinScreen("", {}, {}, SharedPhoneWords.of("choose.text"), title = SharedPhoneWords.of("choose.title"), phoneName = "Van 3 phone")
+        "ready" -> PhoneReadyScreen("Van 3 phone", noop)
+        "removed" -> PhoneRemovedScreen(noop)
         else -> Box(Modifier.fillMaxWidth())
     }
 }
+
+private val people = listOf(
+    RosterPerson("d1", "Sam R.", "SR", "Collection run, 2:00 pm", true, false, "today"),
+    RosterPerson("d2", "Priya K.", "PK", "Delivery run, 4 pm – 6 pm", true, false, "today"),
+    RosterPerson("d3", "Alex M.", "AM", "Delivery run, 6:30 pm", true, true, "today"),
+    RosterPerson("d4", "Jo T.", "JT", "Yesterday, 5:40 pm", false, false, "recent"),
+)

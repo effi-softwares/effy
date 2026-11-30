@@ -29,8 +29,9 @@ provider:
     project: effy
     slice: 054-product-inventory
     service: inventory-staff
+  # 124 (constitution v4.1.0): the catalogue gateway, back-office only, beside the staff gateway.
   httpApi:
-    id: ${ssm:/effy/${sls:stage}/staff/http_api_id}
+    id: ${ssm:/effy/${sls:stage}/catalogue/http_api_id}
   environment:
     EFFY_ENV: ${sls:stage}
     LOG_LEVEL: ${param:logLevel}
@@ -101,7 +102,7 @@ functions:
           path: /inventory/v1/admin/shops/{shopId}/variants/{variantId}/stock
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   adminLowStockGetV1:
     handler: src/functions/admin-low-stock-v1-get.handler
@@ -112,7 +113,7 @@ functions:
           path: /inventory/v1/admin/shops/{shopId}/low-stock
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   adminStockPutV1:
     handler: src/functions/admin-stock-v1-put.handler
@@ -123,7 +124,7 @@ functions:
           path: /inventory/v1/admin/shops/{shopId}/variants/{variantId}/stock
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   adminStockTrackingPutV1:
     handler: src/functions/admin-stock-tracking-v1-put.handler
@@ -134,7 +135,7 @@ functions:
           path: /inventory/v1/admin/shops/{shopId}/variants/{variantId}/stock/tracking
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   adminSettingsPutV1:
     handler: src/functions/admin-settings-v1-put.handler
@@ -145,4 +146,4 @@ functions:
           path: /inventory/v1/admin/shops/{shopId}/settings
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}

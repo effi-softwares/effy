@@ -47,11 +47,11 @@ class SyncCoordinator(
 
     /** Attempt to flush every pending action. Safe to call repeatedly; a no-op when nothing waits. */
     suspend fun flush() {
-        if (queue.count == 0 && proofs?.pending?.value.isNullOrEmpty()) return
+        if (queue.waiting == 0 && proofs?.mine().isNullOrEmpty()) return
         lock.withLock {
             val settled = drainQueue()
             val proofsBefore = proofs?.pending?.value?.size ?: 0
-            if (queue.count == 0) sendProofs()
+            if (queue.waiting == 0) sendProofs()
             val proofsSent = proofsBefore - (proofs?.pending?.value?.size ?: 0)
             if (settled > 0 || proofsSent > 0) onDelivered()
         }

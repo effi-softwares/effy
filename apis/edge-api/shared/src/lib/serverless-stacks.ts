@@ -14,7 +14,10 @@ export const EDGE_API_DIR = resolve(here, "../../..");
 export const INFRA_DEV_DIR = resolve(EDGE_API_DIR, "../../infra/envs/dev");
 
 /** Which HTTP gateway a stack attaches its routes to. `null`: it has none (a worker). */
-export type Gateway = "shared" | "staff";
+export type Gateway = "shared" | "staff" | "catalogue";
+
+/** The two back-office gateways (124): each carries only its own back-office authorizer. */
+export const BACK_OFFICE_GATEWAYS: readonly Gateway[] = ["staff", "catalogue"];
 
 export interface Stack {
   /** The directory under `apis/edge-api/`, e.g. `inventory`. */
@@ -50,6 +53,7 @@ export interface StackRoute {
 const GATEWAY_PARAM: Record<string, Gateway> = {
   "/edge/http_api_id": "shared",
   "/staff/http_api_id": "staff",
+  "/catalogue/http_api_id": "catalogue",
 };
 
 function gatewayOf(file: string, yml: string): Gateway | null {
@@ -60,7 +64,7 @@ function gatewayOf(file: string, yml: string): Gateway | null {
     return null;
   }
   const gateway = GATEWAY_PARAM[m[1]!];
-  if (!gateway) throw new Error(`${file}: provider.httpApi.id reads ${m[1]}, which is neither gateway's parameter`);
+  if (!gateway) throw new Error(`${file}: provider.httpApi.id reads ${m[1]}, which is no gateway's parameter`);
   return gateway;
 }
 

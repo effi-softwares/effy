@@ -19,7 +19,9 @@
     "./catalog": "./src/catalog/index.ts",
     "./tours": "./src/tours/index.ts",
     "./notifications": "./src/notifications/index.ts",
-    "./team": "./src/team/index.ts"
+    "./team": "./src/team/index.ts",
+    "./phones": "./src/phones/index.ts",
+    "./phone-ticket": "./src/phones/ticket.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 const here = dirname(fileURLToPath(import.meta.url));
 const serviceRoot = resolve(here, "..");
 const yaml = readFileSync(resolve(serviceRoot, "serverless.yml"), "utf8");
-/** The back-office half is a second stack (`serverless.staff.yml`) on the staff gateway. */
+/** The back-office half is a second stack (`serverless.staff.yml`) on the catalogue gateway (124). */
 const staffYaml = readFileSync(resolve(serviceRoot, "serverless.staff.yml"), "utf8");
 
 function readServerlessEnvKeys(yaml: string): Set<string> {
@@ -67,10 +67,11 @@ describe("inventory service deployment contract", () => {
     expect([...readServerlessEnvKeys(staffYaml)].sort()).toEqual([...readServerlessEnvKeys(yaml)].sort());
   });
 
-  it("the shop stack attaches to the SHARED HTTP API, the staff stack to the STAFF one", () => {
+  it("the shop stack attaches to the SHARED HTTP API, the staff stack to the CATALOGUE one (124)", () => {
     expect(yaml).toMatch(/httpApi:\s*\n\s+id: \$\{ssm:\/effy\/\$\{sls:stage\}\/edge\/http_api_id\}/);
-    expect(staffYaml).toMatch(/httpApi:\s*\n\s+id: \$\{ssm:\/effy\/\$\{sls:stage\}\/staff\/http_api_id\}/);
+    expect(staffYaml).toMatch(/httpApi:\s*\n\s+id: \$\{ssm:\/effy\/\$\{sls:stage\}\/catalogue\/http_api_id\}/);
     expect(yaml).not.toContain("/staff/");
+    expect(yaml).not.toContain("/catalogue/");
     expect(staffYaml).not.toContain("/edge/");
   });
 
@@ -98,8 +99,8 @@ describe("inventory service deployment contract", () => {
 
     for (const fn of adminFns) {
       const block = blockFor(fn, staffYaml);
-      expect(block, `${fn} must use the STAFF gateway's back-office authorizer`).toContain(
-        "/staff/authorizer/back-office_id",
+      expect(block, `${fn} must use the CATALOGUE gateway's back-office authorizer`).toContain(
+        "/catalogue/authorizer/back-office_id",
       );
       expect(block, `${fn} must NOT carry the shop authorizer`).not.toContain("shop_id");
     }

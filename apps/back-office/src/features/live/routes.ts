@@ -42,5 +42,10 @@ export const LIVE_ROUTES: Partial<Record<LiveKind, readonly QueryKey[]>> = {
   stock: [PRODUCTS, SHOP_STOCK],
   // A team member was added or changed, or the sign-in check ran (119): the list, every person page, and your own
   // record (a change to you is in force on your next request - the shell follows it).
-  team: [["back-office", "team"], ["back-office", "me"]],
+  // An Effy phone, a sign-in on one, or a driver's PIN changed (124): the phone screens, a waiting code, driver pages.
+  phones: [["phones"], DRIVERS],
+  team: [
+    ["back-office", "team"],
+    ["back-office", "me"],
+  ],
 }

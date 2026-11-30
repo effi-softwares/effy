@@ -37,6 +37,11 @@ const DRIVER_WORDS: Record<string, string> = {
   "driver.proof.viewed": "Proof of delivery opened",
   "driver.capability_granted": "Clearance given",
   "driver.capability_revoked": "Clearance taken away",
+  "driver.pin_set": "PIN set",
+  "driver.pin_changed": "PIN changed",
+  "driver.pin_cleared": "PIN cleared",
+  "driver.pin_locked": "PIN locked after 5 wrong tries",
+  "driver.pin_unlocked": "PIN unlocked",
 };
 
 const DRIVER_KIND = `CASE
@@ -44,6 +49,7 @@ const DRIVER_KIND = `CASE
   WHEN a.action = 'driver.status_changed' THEN 'status'
   WHEN a.action LIKE 'driver.capability_%' THEN 'clearance'
   WHEN a.action = 'driver.proof.viewed' THEN 'proof'
+  WHEN a.action LIKE 'driver.pin_%' THEN 'pin'
   ELSE 'work' END`;
 
 const FUNCTION_WORDS: Record<string, string> = { collection: "Collection", delivery: "Delivery" };
@@ -75,6 +81,7 @@ function driverEntry(r: ActivityRow) {
       return { title, detail: [fn ? (FUNCTION_WORDS[fn] ?? fn) : null, zone].filter(Boolean).join(" · ") || null, tone: "primary" as const };
     }
     case "driver.capability_revoked":
+    case "driver.pin_locked":
       return { title, tone: "problem" as const };
     default:
       return { title };

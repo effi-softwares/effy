@@ -76,11 +76,33 @@ class AmplifyAuthDriver : AuthDriver {
         // presenting the challenge (amplify-android #2331/#2566); there is no password to verify anyway.
         // The `null` password is Amplify's positional overload and stays inside this driver: the
         // interface has no password parameter and must not grow one.
-        val options = AWSCognitoAuthSignInOptions.builder()
-            .authFlowType(AuthFlowType.CUSTOM_AUTH_WITHOUT_SRP)
-            .build()
-        mapSignIn(Amplify.Auth.signIn(email, null, options))
+        val first = Amplify.Auth.signIn(email, null, codeOptions)
+        // 124: a PIN sign-in that was given up on can leave its ticket for this person for a few seconds, and then no code
+        // was emailed. A ticket is offered once, so asking again sends the code.
+        mapSignIn(if (isTicket(first)) Amplify.Auth.signIn(email, null, codeOptions) else first)
     }
+
+    override suspend fun signInWithTicket(username: String, ticket: String): AuthStep = step {
+        val first = Amplify.Auth.signIn(username, null, codeOptions)
+        when {
+            first.nextStep.signInStep == AuthSignInStep.DONE -> sessionOrFail()
+            // No ticket was waiting (it lapsed): a code was emailed instead. Never ask for it here - the PIN is asked again.
+            !isTicket(first) -> AuthStep.Failed(AuthError.CodeExpired)
+            else -> when (val answered = mapSignIn(Amplify.Auth.confirmSignIn(ticket))) {
+                is AuthStep.Done -> answered
+                is AuthStep.Failed -> answered
+                is AuthStep.NeedsOtp -> AuthStep.Failed(AuthError.CodeIncorrect)
+            }
+        }
+    }
+
+    private val codeOptions
+        get() = AWSCognitoAuthSignInOptions.builder().authFlowType(AuthFlowType.CUSTOM_AUTH_WITHOUT_SRP).build()
+
+    /** Whether Cognito is asking for a PIN's ticket rather than an emailed code. */
+    private fun isTicket(result: AuthSignInResult): Boolean =
+        result.nextStep.signInStep == AuthSignInStep.CONFIRM_SIGN_IN_WITH_CUSTOM_CHALLENGE &&
+            result.nextStep.additionalInfo?.get("kind") == "ticket"
 
     override suspend fun confirmOtp(code: String): AuthStep = step {
         mapSignIn(Amplify.Auth.confirmSignIn(code))

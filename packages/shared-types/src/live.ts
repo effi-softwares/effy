@@ -33,6 +33,11 @@ export const LIVE_KINDS = [
   "housekeeping",
   // A back-office team member was added or changed, or the sign-in check ran (119). Back-office only.
   "team",
+  // A registered Effy phone, a sign-in on one, or a driver's PIN changed (124). Back-office only.
+  "phones",
+  // This driver's sign-in was ended from back-office, or their phone removed (124). The driver's own channel: the app
+  // re-reads and is refused, so a removed phone signs out at once.
+  "phone",
 ] as const;
 
 export type LiveKind = (typeof LIVE_KINDS)[number];

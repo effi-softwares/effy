@@ -23,12 +23,12 @@ describe("requireDriver — the access decision is the record, not the token (Pr
 
   it("returns the record for an active provisioned driver", async () => {
     vi.spyOn(repo, "findBySubject").mockResolvedValue(ACTIVE);
-    await expect(requireDriver("sub-1")).resolves.toEqual(ACTIVE);
+    await expect(requireDriver("sub-1", 1_796_025_600)).resolves.toEqual(ACTIVE);
   });
 
   it("refuses a token with no provisioned record (no JIT create — research I2)", async () => {
     vi.spyOn(repo, "findBySubject").mockResolvedValue(null);
-    await expect(requireDriver("ghost")).rejects.toMatchObject({
+    await expect(requireDriver("ghost", 1_796_025_600)).rejects.toMatchObject({
       name: "DriverAccessError",
       kind: "not_provisioned",
     });
@@ -39,12 +39,30 @@ describe("requireDriver — the access decision is the record, not the token (Pr
     "refuses a %s driver even with a valid token",
     async (status) => {
       vi.spyOn(repo, "findBySubject").mockResolvedValue({ ...ACTIVE, status });
-      await expect(requireDriver("sub-1")).rejects.toMatchObject({
+      await expect(requireDriver("sub-1", 1_796_025_600)).rejects.toMatchObject({
         name: "DriverAccessError",
         kind: "not_active",
       });
     },
   );
+});
+
+describe("requireDriver - a sign-in back-office ended (124)", () => {
+  beforeEach(() => vi.restoreAllMocks());
+  const ended = new Date("2026-12-03T02:00:00Z");
+  const at = ended.getTime() / 1000;
+  it.each([
+    ["issued before it", at - 1],
+    ["issued in the same second", at],
+    ["that does not say when it began", null],
+  ])("refuses a token %s", async (_what, authTime) => {
+    vi.spyOn(repo, "findBySubject").mockResolvedValue({ ...ACTIVE, signedOutBefore: ended });
+    await expect(requireDriver("sub-1", authTime)).rejects.toMatchObject({ kind: "signed_out" });
+  });
+  it("accepts the next sign-in", async () => {
+    vi.spyOn(repo, "findBySubject").mockResolvedValue({ ...ACTIVE, signedOutBefore: ended });
+    await expect(requireDriver("sub-1", at + 1)).resolves.toBeTruthy();
+  });
 });
 
 describe("toMeDTO — the identity read shows no currency and a hub label", () => {

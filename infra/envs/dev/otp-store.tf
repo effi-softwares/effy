@@ -7,6 +7,9 @@
 #
 # The code itself is never stored: it lives in the inbox and as a keyed hash in Cognito's challenge
 # metadata. This holds a counter keyed on a hash of the address.
+#
+# 124: it also holds a driver's PIN ticket for thirty seconds (`pk = pin#<pool>#<sub>`, a digest, offered once) - for
+# the same second reason: the Cognito trigger that reads it has no Postgres. The driver service may only PutItem there.
 
 resource "aws_dynamodb_table" "otp_issuance" {
   name = "${module.shared.name_prefix}-otp-issuance"

@@ -537,7 +537,29 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 | 4 | Cleared for | Clearances | Each clearance is one kind of work in one area, or everywhere. Without one, nothing can be assigned to them. | |
 | 5 | Grant clearance | Granting work | Choose the work and where. "Everywhere" includes areas added later. | Admin or manager |
 | 6 | Employment | Employment | When they started, and if they have left. A leaver's sign-in closes for good; their history is kept. | |
-| 7 | Driver activity | Driver activity | Every change to this driver, with who made it. | |
+| 7 | Signing in on Effy phones | PIN | Whether they have a PIN for Effy phones. After 5 wrong tries it locks; unlock or clear it here. | |
+| 8 | Driver activity | Driver activity | Every change to this driver, with who made it. | |
+
+### EP - Phones
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | Effy phones | Phones drivers share. On these, a driver signs in by tapping their name and entering their own PIN. | |
+| 2 | Phone views | Views | Phones in use, or ones that have been removed. | |
+| 3 | Search phones | Search | Find a phone by its name, or by the driver signed in on it. | |
+| 4 | Signed in now column | Signed in now | Who is using each phone, since when, and whether they signed in with a PIN or an email code. | There are rows |
+| 5 | Last reached Effy column | Last reached Effy | A phone not seen for a week is marked. Check it is still at the hub. | There are rows |
+| 6 | Add a phone | Add a phone | Name it, then scan the code with the phone. The code works once, for 10 minutes. | Admin or manager |
+
+### EQ - A phone (needs a record)
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Phone heading | This phone | Its name, and whether it is still an Effy phone. | |
+| 2 | Sign-ins on this phone | Sign-ins | Every driver who used this phone, how they signed in and why each sign-in ended. | |
+| 3 | Now | Now | Who is signed in and when the phone last reached Effy. | |
+| 4 | Remove | Remove a phone | For a lost or retired phone. Whoever is signed in is signed out of every phone, and no PIN works on it again. | Admin or manager |
+| 5 | Phone activity | Phone activity | Every change to this phone, with who made it. | |
 
 ### VL - Vehicles
 

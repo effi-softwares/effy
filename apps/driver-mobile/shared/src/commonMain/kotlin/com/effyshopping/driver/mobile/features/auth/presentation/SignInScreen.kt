@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
 import com.effyshopping.driver.mobile.core.presentation.DriverAlert
 import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
@@ -47,6 +48,7 @@ import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_chevron_left
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_lock
+import com.effyshopping.driver.mobile.resources.lucide_scan_line
 import com.effyshopping.mobile.kit.ui.OtpInput
 
 /**
@@ -65,6 +67,10 @@ fun SignInScreen(
     onBack: () -> Boolean,
     @Suppress("UNUSED_PARAMETER") reducedMotion: Boolean = false,
     otpInputOverride: (@Composable () -> Unit)? = null,
+    /** 124: set this phone up as an Effy phone; null where it already is one. */
+    onSetUp: (() -> Unit)? = null,
+    /** 124: back to who's driving, on an Effy phone. */
+    onBackToRoster: (() -> Unit)? = null,
 ) {
     BackHandler(enabled = state.stage == AuthStage.Code && !state.isBusy) { onBack() }
     val code = state.stage == AuthStage.Code
@@ -74,6 +80,13 @@ fun SignInScreen(
                 Box(
                     Modifier.size(DriverSize.target).clip(CircleShape).clickable(enabled = !state.isBusy, role = Role.Button) { onDifferentEmail() }
                         .semantics { contentDescription = "Back to email" },
+                    contentAlignment = Alignment.Center,
+                ) { DriverIcon(Res.drawable.lucide_chevron_left, size = 26.dp, tint = MaterialTheme.colorScheme.primary) }
+            }
+            if (!code && onBackToRoster != null) {
+                Box(
+                    Modifier.size(DriverSize.target).clip(CircleShape).clickable(enabled = !state.isBusy, role = Role.Button, onClick = onBackToRoster)
+                        .semantics { contentDescription = SharedPhoneWords.of("pin.back") },
                     contentAlignment = Alignment.Center,
                 ) { DriverIcon(Res.drawable.lucide_chevron_left, size = 26.dp, tint = MaterialTheme.colorScheme.primary) }
             }
@@ -103,6 +116,16 @@ fun SignInScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (!code && onSetUp != null) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(SharedPhoneWords.of("setup.prompt"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                    Text(SharedPhoneWords.of("setup.explain"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    DriverButton(
+                        SharedPhoneWords.of("setup.button"), onClick = onSetUp, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_scan_line,
+                        enabled = !state.isBusy, tall = false, modifier = Modifier.fillMaxWidth().testTag("auth_set_up_phone"),
+                    )
+                }
+            }
             if (!code) {
                 Text(
                     "No account? Driver accounts are set up by your manager.",

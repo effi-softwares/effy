@@ -6,9 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.driver.mobile.app.AppContainer
 
-/** Composition wiring only: the ViewModel receives explicit use cases and the session authority. */
+/**
+ * Composition wiring only: the ViewModel receives explicit use cases and the session authority. [onSetUp] (a personal
+ * phone) sets this phone up as an Effy phone; [onBackToRoster] (an Effy phone) goes back to who's driving (124).
+ */
 @Composable
-fun SignInFlow(container: AppContainer, reducedMotion: Boolean = false) {
+fun SignInFlow(container: AppContainer, reducedMotion: Boolean = false, onSetUp: (() -> Unit)? = null, onBackToRoster: (() -> Unit)? = null) {
     val viewModel = viewModel {
         AuthViewModel(
             requestSignInCode = container.requestSignInCode,
@@ -31,5 +34,7 @@ fun SignInFlow(container: AppContainer, reducedMotion: Boolean = false) {
         onDifferentEmail = viewModel::backToEmail,
         onBack = viewModel::onBack,
         reducedMotion = reducedMotion,
+        onSetUp = onSetUp,
+        onBackToRoster = onBackToRoster,
     )
 }

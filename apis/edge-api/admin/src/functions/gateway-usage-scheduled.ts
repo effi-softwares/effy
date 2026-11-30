@@ -17,9 +17,12 @@ export function gatewayUsageHandler(reader: GatewayReader) {
 
     const shared = process.env.SHARED_HTTP_API_ID
     const staff = process.env.STAFF_HTTP_API_ID
-    if (!shared || !staff) throw new Error("SHARED_HTTP_API_ID and STAFF_HTTP_API_ID must both be configured - the gateway usage check cannot run")
+    const catalogue = process.env.CATALOGUE_HTTP_API_ID
+    if (!shared || !staff || !catalogue) {
+      throw new Error("SHARED_HTTP_API_ID, STAFF_HTTP_API_ID and CATALOGUE_HTTP_API_ID must all be configured - the gateway usage check cannot run")
+    }
 
-    const readings = await measure(reader, { shared, staff })
+    const readings = await measure(reader, { shared, staff, catalogue })
     for (const r of readings) {
       emitMetric(NAMESPACE, "GatewayUsagePercent", r.percent, { gateway: r.gateway, limit: r.limit })
     }

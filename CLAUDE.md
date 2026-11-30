@@ -220,9 +220,11 @@ for `shop-web` only.
     live-update connections. It is a pay-per-use managed service, not compute of ours; an update
     carries only the KIND of thing that changed, clients never publish, and holding connections
     in anything the platform runs is still prohibited.
+  - ⚠ **ONE BACKEND, THREE GATEWAYS (075, 124).** 124 (constitution v4.1.0) added the **catalogue** gateway
+    (`catalogue-api.<zone>`, back-office only) and moved `catalog` and `inventory-staff` to it; the rest below still holds.
   - ⚠ **ONE BACKEND, TWO GATEWAYS (075).** The **shared** gateway (`edge-api.<zone>`) serves
     customers, shops, drivers and public routes; the **staff** gateway (`staff-api.<zone>`) serves
-    back-office only - `admin`, `fleet`, `orders`, `catalog` and `inventory-staff` - and carries
+    back-office only - `admin`, `fleet` and `orders` (their stacks) - and carries
     **only** the back-office authorizer, while the shared one carries none for back-office. ⚠ Why:
     an HTTP API holds at most **300 integrations, a limit the provider does not raise**, and on
     2026-10-08 the shared gateway was full (074's deploy was refused). A plan states which gateway a
@@ -427,7 +429,9 @@ Discipline: specs have ZERO tech. A gap found later sends you BACK to fix the ea
 AWS Cognito, **four isolated pools**: customer / driver / shop / admin. **Credentials are
 per-audience** (constitution v1.7.0, amended by 011):
 - **Driver / shop / admin** - **strictly passwordless email one-time code**, admin-provisioned (no
-  self-signup). **There are no passwords on the platform's internal audiences.** ⚠ Since **035** the
+  self-signup). ⚠ **Except (constitution v4.1.0, 124): a DRIVER on an Effy-registered phone may sign in with a
+  personal six-digit PIN** - only on a phone that proves itself with a key it cannot export, limited on the server, the
+  email code still the root (setup, reset, every other phone). **There are no passwords on the platform's internal audiences.** ⚠ Since **035** the
   code is **issued by the platform itself** (a Cognito custom challenge), not by Cognito's managed
   `EMAIL_OTP` factor - whose length is fixed at **eight** digits and configurable by nothing. Every
   code on the platform is now **six** digits (constitution v1.11.1: the phrase names the credential,
@@ -455,6 +459,13 @@ reads `cognito:groups`; an Administrator (or the break-glass `make create-first-
 `@effy/edge-shared/team`, which mirrors the role into the pool group. Frontends authenticate against Cognito directly via Amplify; backends
 validate JWTs per pool and pin the issuer - there is **no auth proxy**, and a token issued for one
 pool is structurally rejected by services scoped to another.
+
+⚠ **AN EFFY PHONE (124)** - the PIN is checked by the driver service, which writes a 30-second ticket the Cognito challenge
+offers ONCE in place of the emailed code; a phone proves itself by signing each request with a key it cannot export. ONE writer:
+`@effy/edge-shared/phones` (`phones.guard.test.ts`). ⚠ **A PIN OR PHONE REFUSAL IS NEVER 401 OR 403** (the app's HTTP client ends a
+sign-in on those). ⚠ Whether a token began by PIN is `phone_pin_grant`'s word, never the app's. In the app, `HandOver` is the only way
+off an Effy phone, every queued step has an `owner`, and a new per-driver store goes in `AppContainer.clearDriver`
+(`DriverStoresGuardTest`). Words: `shared-phones.ts` and its Kotlin twin.
 
 ⚠ **DELETING AN ACCOUNT (122)** - closes at once, erased after 30 days. A refused account is never guessed at: `/me` answers one
 uniform 403 and the client reads `GET /customer/v1/closure` to learn whether it is closing (date + Restore) or barred (contact us,
@@ -699,6 +710,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
+- **124-shared-driver-phones** - Shared Driver Phones (back-office registers a phone with a code; on it a driver taps their name and enters their own six-digit PIN; locks after 10 minutes away, unlocks offline; End shift / Switch driver send their work first; a third gateway, `catalogue-api`) - built 2026-11-30; not applied, migrated, deployed or walked
 - **123-notifications-redesign** - Notifications Redesign (one row per order or run, settings as one answer per kind - no switches - header icons; drivers told 14 things in words that name the run, a settings page and a test notification) - built 2026-11-29; not migrated, deployed or walked; new consent sentence is a draft
 - **122-account-deletion-store-ready** - Account Deletion, Ready for the Stores (three steps and a done screen; signing in during the 30 days shows the date and Restore in the app and on the website, never the barred screen; emails at closing, restoring and erasure - the last leaves no trace; one statement of what is erased and kept in `account-deletion.ts`, held against privacy policy v3; delivery photos at 180 days, analytics, every stored file version, `make reapply-erasures`; no new routes) - built 2026-11-29; not applied, migrated, deployed or walked
 - **121-in-app-updates** - App Updates Inside the App (before Home, each app reads `media.<zone>/app-updates/<app>.json`: below `minimum` a full screen, below `recommended` a sheet every launch, below `latest` once; Android updates through Play in-app, iPhone opens the App Store; settings in `config/app-updates/<env>/<app>.json`, `make app-updates ENV=<env>`; no back-office page; Android and iOS numbered independently) - signed off 2026-11-13: applied and published in dev, walked on Android and iPhone; store-only checks wait for the listings
@@ -797,5 +809,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/123-notifications-redesign/plan.md
+at specs/124-shared-driver-phones/plan.md
 <!-- SPECKIT END -->

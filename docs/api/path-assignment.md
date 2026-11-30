@@ -1,8 +1,9 @@
 # Service Assignment Rule - which service does a new endpoint belong to?
 
 Effy has **one backend**: serverless TypeScript services under `apis/edge-api/`, reached through
-**two HTTP gateways** - the **shared** gateway (customer, shop, driver, public) and the **staff**
-gateway (back-office only) (constitution v3.2.0, Principle III; feature 075). Every endpoint is
+**three HTTP gateways** - the **shared** gateway (customer, shop, driver, public), the **staff**
+gateway (back-office) and the **catalogue** gateway (back-office catalogue and stock: `catalog`,
+`inventory-staff`) (constitution v4.1.0, Principle III; features 075 and 124). Every endpoint is
 assigned to exactly **one service**, every service stack to exactly **one gateway**, and the owning
 feature's `plan.md` records both and why.
 
@@ -19,7 +20,7 @@ Ask, in order:
 
    | Credential | Gateway |
    |---|---|
-   | back-office staff | **staff** |
+   | back-office staff | **staff** (the catalogue and back-office stock: **catalogue**, 124) |
    | customer, shop, driver, or none (public) | **shared** |
 
    A service holds one audience where it can. An authorizer is per-route and all-or-nothing, and the
@@ -149,16 +150,25 @@ See the numbers: `make gateway-usage ENV=<env>` (deployed) · `pnpm --filter @ef
 > that may change the back-office sign-in pool (`team.guard.test.ts`). Staff 240 → **253/300 (84%)**. ⚠ **The next
 > feature that adds staff routes MUST first amend the constitution for a third gateway** (112's plan: move `catalog` and
 > `inventory-staff`). No route was merged to fit.
+>
+> **124 - shared driver phones, and the third gateway.** Constitution v4.1.0 added the **catalogue** gateway
+> (`catalogue-api.<zone>`, back-office authorizer only); `catalog` (38) and `inventory-staff` (7) moved to it, so
+> staff 258 → **213/300** and catalogue **45/300**. Back-office sends `/catalog/…` and `/inventory/v1/admin/…` there
+> (`VITE_CATALOGUE_API_URL`). Then a new stack `fleet-phones` (staff, from `fleet`'s source) added 11 routes (staff
+> 213 → **224/300**), and `driver` (shared) seven under `/driver/v1/phone…` and `/driver/v1/pin…` - three of them
+> PUBLIC (`phone/register`, `phone/roster`, `phone/sign-in`): no authorizer, the phone's signature is the credential
+> (`verifyPhoneRequest`). Shared 192 → **199/300**. `gateway-capacity.contract.test.ts` now also holds staff ≤ 270.
 | `driver` | shared | driver | driver app |
 | `admin` | **staff** | back-office | staff, shops, delivery configuration |
 | `admin-promotions` (same source as `admin`, 095) | **staff** | back-office | promotions, display groups, skins and pictures (`/admin/v1/promotions…`, `/admin/v1/promotion-groups…`, `/admin/v1/promotion-skins…`) - split out at CloudFormation's 500-resource limit |
 | `admin-messages` (same source as `admin`, 112) | **staff** | back-office | back-office messages to customers, drivers and shops (`/admin/v1/messages…`) |
 | `admin-team` (same source as `admin`, 119) | **staff** | back-office | the back-office team: Settings › Team and access (`/admin/v1/staff…`, `PATCH /admin/v1/me`); the one writer of the team is `@effy/edge-shared/team` |
-| `catalog` | **staff** | back-office | the catalogue taxonomy (categories, attribute library, attachments, `/catalog/v1/taxonomy/…`), extra placements, product review and margin (101 moved the taxonomy here from `admin`); every shop's products, holds, Effy-created products and imports (`/catalog/v1/products…`, `/catalog/v1/imports…`, 102) |
+| `catalog` | **catalogue** (124) | back-office | the catalogue taxonomy (categories, attribute library, attachments, `/catalog/v1/taxonomy/…`), extra placements, product review and margin (101 moved the taxonomy here from `admin`); every shop's products, holds, Effy-created products and imports (`/catalog/v1/products…`, `/catalog/v1/imports…`, 102) |
 | `fleet` | **staff** | back-office | drivers, wave planning, delivery slots and days |
+| `fleet-phones` (same source as `fleet`, 124) | **staff** | back-office | Fleet › Phones: registered shared phones, registration codes, sign-ins on a phone, a driver's PIN unlock/clear (`/fleet/v1/phones…`, `/fleet/v1/drivers/{id}/pin/…`); the hourly close of sign-ins past 03:00. The one writer is `@effy/edge-shared/phones` |
 | `orders` | **staff** | back-office | order console, handovers, arrivals, refunds, cancellation; the clean-ups page (113) |
 | `notifications` | shared | none (workers) | push and receipt drains; the back-office message sender (112); old phone registrations removed by the purge (113) |
-| `auth` | none | none (Cognito triggers) | one-time-code issuance |
+| `auth` | none | none (Cognito triggers) | one-time-code issuance; the driver pool's PIN ticket (124) |
 | `live` | none | none (invoked by the live channel) - all four audiences, by necessity | the live-update channel's authorizer (071). No route. Each audience's own service carries its `GET /…/v1/live` |
 
 ## Rules that follow from having one backend

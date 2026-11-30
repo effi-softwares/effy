@@ -241,6 +241,22 @@ variable "staff_api_subdomain" {
   }
 }
 
+variable "catalogue_api_subdomain" {
+  description = "Single label for the CATALOGUE gateway (back-office catalogue and stock, 124) under this env's namespace → catalogue-api.dev.effyshopping.com. One label (the wildcard certificate matches exactly one), never the same as the other two."
+  type        = string
+  default     = "catalogue-api"
+
+  validation {
+    condition     = can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", var.catalogue_api_subdomain))
+    error_message = "catalogue_api_subdomain must be ONE lowercase DNS label (letters, digits, hyphens) - the wildcard certificate matches exactly one."
+  }
+
+  validation {
+    condition     = var.catalogue_api_subdomain != var.api_subdomain && var.catalogue_api_subdomain != var.staff_api_subdomain
+    error_message = "catalogue_api_subdomain must differ from api_subdomain and staff_api_subdomain - three gateways on three hostnames."
+  }
+}
+
 variable "dmarc_rua" {
   description = "Address receiving this namespace's DMARC aggregate reports (037 FR-017). Without it, monitor mode collects nothing and there is never evidence on which to tighten the policy."
   type        = string

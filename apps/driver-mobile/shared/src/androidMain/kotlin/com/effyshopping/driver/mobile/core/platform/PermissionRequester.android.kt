@@ -26,3 +26,9 @@ actual fun rememberCorePermissionRequester(onDone: () -> Unit): () -> Unit {
 
     return { launcher.launch(permissions) }
 }
+
+@Composable
+actual fun rememberCameraPermissionRequester(onDone: () -> Unit): () -> Unit {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> onDone() }
+    return { launcher.launch(Manifest.permission.CAMERA) }
+}

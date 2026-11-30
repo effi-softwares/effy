@@ -8,6 +8,7 @@
 
 // A wire integer; the definition lives in cart.ts.
 import type { WireInt } from "./cart";
+import type { DriverPhoneSession, DriverPinState } from "./shared-phones";
 import type { HandoverPreference } from "./delivery-instructions";
 import type { DeliveryWindow } from "./delivery-window";
 import type { LabelReadDTO, ParcelDTO, ParcelHandover, ParcelMissing } from "./parcels";
@@ -811,6 +812,10 @@ export interface AdminDriverProfile {
   /** Everything this driver is cleared for. */
   capabilities: DriverCapability[];
   accountState: DriverAccountState;
+  /** Their PIN for Effy phones - never the PIN (124). */
+  pin: DriverPinState;
+  /** The Effy phone they are signed in on now, or null (124). */
+  phoneSession: DriverPhoneSession | null;
   /** The optimistic-concurrency token: a PATCH echoes what it loaded; a stale one is a named 409. */
   updatedAt: string;
 }

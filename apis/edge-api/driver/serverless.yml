@@ -41,6 +41,11 @@ provider:
     DB_SECRET_ARN: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
     # Proof media under `proof/` in the shared media bucket, which the Terraform lifecycle rule archives.
     S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
+    # 124: the PIN's pepper (a secret's ARN, never its value), and 035's table, where a PIN sign-in leaves its ticket.
+    PIN_PEPPER_SECRET_ARN: ${ssm:/effy/${sls:stage}/driver/pin_pepper_arn}
+    OTP_TABLE_NAME: ${ssm:/effy/${sls:stage}/auth/otp/table_name}
+    DRIVER_USER_POOL_ID: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_id}
+    METRIC_NAMESPACE: Effy/Driver
   iam:
     role:
       statements:
@@ -50,6 +55,17 @@ provider:
         - Effect: Allow
           Action: secretsmanager:GetSecretValue
           Resource: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource: ${ssm:/effy/${sls:stage}/driver/pin_pepper_arn}
+        # Writing a ticket only, and only under a PIN ticket's own keys: never a code's counter.
+        - Effect: Allow
+          Action: dynamodb:PutItem
+          Resource: ${ssm:/effy/${sls:stage}/auth/otp/table_arn}
+          Condition:
+            ForAllValues:StringLike:
+              dynamodb:LeadingKeys:
+                - pin#*
         # Presigned PUT and GET for proof, on the bucket's objects only (no listing).
         - Effect: Allow
           Action:
@@ -405,6 +421,79 @@ functions:
       - httpApi:
           method: PATCH
           path: /driver/v1/notifications/{id}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  # Shared driver phones (124). The first three take NO token: the registered phone's signature is the credential
+  # (`verifyPhoneRequest`), checked before anything else. The PIN functions hash with scrypt, so they get more memory.
+  phoneRegisterV1:
+    handler: src/functions/driver-phone-register-v1-post.handler
+    description: 124 - set up a phone as an Effy phone. Public; back-office's code and the phone's own signature.
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/phone/register
+
+  phoneRosterV1:
+    handler: src/functions/driver-phone-roster-v1-get.handler
+    description: 124 - who's driving. Phone-signed.
+    events:
+      - httpApi:
+          method: GET
+          path: /driver/v1/phone/roster
+
+  phoneSignInV1:
+    handler: src/functions/driver-phone-sign-in-v1-post.handler
+    description: 124 - a driver signs in with their PIN. Phone-signed.
+    memorySize: 1024
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/phone/sign-in
+
+  phoneSessionV1:
+    handler: src/functions/driver-phone-session-v1-post.handler
+    description: 124 - a driver signed in on an Effy phone. Token and phone-signed.
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/phone/session
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  phoneSessionEndV1:
+    handler: src/functions/driver-phone-session-end-v1-post.handler
+    description: 124 - end shift, switch driver, overnight. Token and phone-signed.
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/phone/session/end
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  pinPutV1:
+    handler: src/functions/driver-pin-v1-put.handler
+    description: 124 - choose or change your PIN.
+    memorySize: 1024
+    events:
+      - httpApi:
+          method: PUT
+          path: /driver/v1/pin
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  pinCheckV1:
+    handler: src/functions/driver-pin-check-v1-post.handler
+    description: 124 - check your own PIN. Token and phone-signed.
+    memorySize: 1024
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/pin/check
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}

@@ -64,6 +64,8 @@ provider:
             - cognito-idp:AdminGetUser
             - cognito-idp:AdminDisableUser
             - cognito-idp:AdminEnableUser
+            # 124: a suspended or leaving driver's refresh tokens end with the record.
+            - cognito-idp:AdminUserGlobalSignOut
           Resource: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_arn}
         # Pilot fix 26: read (never write) a failed drop's photo, for a signed link on Exceptions.
         - Effect: Allow

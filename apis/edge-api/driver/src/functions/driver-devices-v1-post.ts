@@ -4,11 +4,12 @@ import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda";
 
 import { logger, makeDevicePostHandler, subject, withTransaction, type AuthedEvent } from "@effy/edge-shared";
 
+import { gated } from "../driver/guard";
 import { catchUpNotice } from "../devices/catch-up";
 
 const register = makeDevicePostHandler("driver");
 
-export const handler = async (event: AuthedEvent, context: Context): Promise<APIGatewayProxyStructuredResultV2> => {
+export const handler = gated(async (event: AuthedEvent, context: Context): Promise<APIGatewayProxyStructuredResultV2> => {
   const res = await register(event, context);
   const sub = subject(event);
   if (sub && (res.statusCode ?? 500) < 300) {
@@ -19,4 +20,4 @@ export const handler = async (event: AuthedEvent, context: Context): Promise<API
     }
   }
   return res;
-};
+});

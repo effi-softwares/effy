@@ -24,3 +24,7 @@ actual fun rememberCorePermissionRequester(onDone: () -> Unit): () -> Unit {
         }
     }
 }
+
+/** iOS asks for the camera itself, when the reader opens it. */
+@Composable
+actual fun rememberCameraPermissionRequester(onDone: () -> Unit): () -> Unit = onDone

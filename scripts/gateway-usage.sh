@@ -24,11 +24,11 @@ count() { # <get-routes|get-integrations> <id field> <api id>
 pct() { echo $(( ($1 * 100 + CEILING - 1) / CEILING )); } # rounded UP, as the hourly metric is
 
 worst=0
-printf '\n  %-8s %-14s %-14s %s\n' "gateway" "routes" "integrations" "fullest"
+printf '\n  %-10s %-14s %-14s %s\n' "gateway" "routes" "integrations" "fullest"
 printf '  %-8s %-14s %-14s %s\n' "-------" "------" "------------" "-------"
 
-for gw in shared staff; do
-  [ "${gw}" = "shared" ] && key="edge" || key="staff"
+for gw in shared staff catalogue; do
+  case "${gw}" in shared) key="edge" ;; *) key="${gw}" ;; esac
   id="$(param "/effy/${ENV}/${key}/http_api_id")"
   if [ -z "${id}" ] || [ "${id}" = "None" ]; then
     printf '  %-8s (no such gateway in %s yet - /effy/%s/%s/http_api_id is not published)\n' "${gw}" "${ENV}" "${ENV}" "${key}"

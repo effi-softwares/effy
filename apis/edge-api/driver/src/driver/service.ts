@@ -1,6 +1,7 @@
 // A valid driver-pool token is necessary but not sufficient: the record must exist and be active.
 
 import { CUSTODY_BY_DRIVER, query } from "@effy/edge-shared";
+import { tokenIsEnded } from "@effy/edge-shared/phones";
 import type { DriverMeDTO, DutyResponse, RunMapPoint } from "@effy/shared-types";
 
 import * as repo from "./repository";
@@ -10,12 +11,13 @@ const HUB_LABEL = "Effy Hub";
 
 /**
  * Absent → not_provisioned; anything but `active` → not_active. Names the permitted state, so a new
- * status refuses by default.
+ * status refuses by default. A token from before back-office ended it → signed_out (124).
  */
-export async function requireDriver(sub: string): Promise<DriverRecord> {
+export async function requireDriver(sub: string, authTime: number | null): Promise<DriverRecord> {
   const record = await repo.findBySubject(sub);
   if (!record) throw new DriverAccessError("not_provisioned");
   if (record.status !== "active") throw new DriverAccessError("not_active");
+  if (tokenIsEnded(authTime, record.signedOutBefore ?? null)) throw new DriverAccessError("signed_out");
   return record;
 }
 

@@ -80,6 +80,8 @@ locals {
     VITE_COGNITO_USER_POOL_ID = module.back_office_pool.user_pool_id
     VITE_COGNITO_CLIENT_ID    = module.back_office_pool.app_client_id
     VITE_API_BASE_URL         = local.back_office_api_base_url
+    # 124: the catalogue gateway (catalog, inventory-staff).
+    VITE_CATALOGUE_API_URL = local.catalogue_api_url
   }, local.telemetry_env)
 }
 

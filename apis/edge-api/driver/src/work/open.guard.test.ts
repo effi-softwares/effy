@@ -36,6 +36,12 @@ const EXEMPT: Record<string, string> = {
   "POST /driver/v1/notifications/seen": "the driver's own inbox, opened (110); changes no round",
   "POST /driver/v1/notifications/read-all": "the driver's own inbox, all read (110); changes no round",
   "PATCH /driver/v1/notifications/{id}": "archives or restores one of the driver's own notifications (110); changes no round",
+  "POST /driver/v1/phone/register": "sets a phone up as an Effy phone (124); changes no round",
+  "POST /driver/v1/phone/sign-in": "a driver's PIN (124); changes no round",
+  "POST /driver/v1/phone/session": "a driver signed in on an Effy phone (124); changes no round",
+  "POST /driver/v1/phone/session/end": "a driver handed an Effy phone over (124); changes no round",
+  "PUT /driver/v1/pin": "the driver's own PIN (124); changes no round",
+  "POST /driver/v1/pin/check": "the driver's own PIN (124); changes no round",
 };
 
 /** Every `METHOD path` the service declares, read from serverless.yml. */

@@ -11,6 +11,8 @@ import com.effyshopping.driver.mobile.core.offline.DirectoryProofFiles
 import com.effyshopping.driver.mobile.core.platform.AndroidConnectivity
 import com.effyshopping.driver.mobile.core.observability.AndroidCrashReporter
 import com.effyshopping.driver.mobile.core.observability.PostHogAnalyticsDriver
+import com.effyshopping.driver.mobile.core.phones.AndroidPhoneKey
+import com.effyshopping.driver.mobile.core.phones.AndroidPinVerifier
 import com.effyshopping.driver.mobile.core.push.FirebasePushTokenProvider
 import com.effyshopping.driver.mobile.core.push.ensureNotificationChannels
 
@@ -40,6 +42,11 @@ class EffyApp : Application() {
             connectivity = AndroidConnectivity(applicationContext),
             // 121: Play In-App Updates. MainActivity attaches itself (the result launcher must be registered there).
             storeUpdater = AndroidStoreUpdater(applicationContext),
+            // 124: an Effy phone's key and its lock. Nothing is made until back-office sets the phone up.
+            phoneKey = AndroidPhoneKey(),
+            pinVerifier = AndroidPinVerifier(applicationContext),
+            phoneModel = listOf(android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }, android.os.Build.MODEL).joinToString(" "),
+            phoneOs = "Android ${android.os.Build.VERSION.RELEASE}",
         )
     }
 

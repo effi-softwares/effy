@@ -2,7 +2,19 @@ import { useState } from "react"
 
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { BadgeCheck, Car, IdCard, Inbox, Mail, Pencil, Send, ShieldCheck, Truck, UserRound, Warehouse } from "lucide-react"
+import {
+  BadgeCheck,
+  Car,
+  IdCard,
+  Inbox,
+  Mail,
+  Pencil,
+  Send,
+  ShieldCheck,
+  Truck,
+  UserRound,
+  Warehouse,
+} from "lucide-react"
 
 import {
   Avatar,
@@ -40,6 +52,7 @@ import { useSessionRoles } from "@/features/auth/useSessionRoles"
 import { api } from "@/lib/api"
 
 import { CapabilityEditor } from "./components/CapabilityEditor"
+import { DriverPinPanel } from "./components/DriverPinPanel"
 import { ProfileEditForm } from "./components/ProfileEditForm"
 import { StatusControl } from "./components/StatusControl"
 import { canManageDrivers } from "./access"
@@ -135,8 +148,21 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
             </span>
             <MoreActions
               actions={[
-                { label: "Send message", icon: Send, onSelect: () => setMessaging(true), disabled: d.status !== "active", hint: "Not active" },
-                { label: "Messages received", icon: Inbox, onSelect: () => { setLog("messages"); openLog() } },
+                {
+                  label: "Send message",
+                  icon: Send,
+                  onSelect: () => setMessaging(true),
+                  disabled: d.status !== "active",
+                  hint: "Not active",
+                },
+                {
+                  label: "Messages received",
+                  icon: Inbox,
+                  onSelect: () => {
+                    setLog("messages")
+                    openLog()
+                  },
+                },
               ]}
             />
           </>
@@ -284,6 +310,7 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
               {canManage ? <StatusControl driver={d} /> : null}
             </div>
           </Panel>
+          <DriverPinPanel driver={d} canManage={canManage} />
           <Panel title="Today">
             <div className="space-y-3">
               {onDuty ? <StatusWord tone="moving">On duty</StatusWord> : <StatusWord tone="quiet">Off duty</StatusWord>}
@@ -319,17 +346,19 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
         />
       ) : null}
       <DirectMessageDialog audience="driver" id={d.id} name={d.name} open={messaging} onOpenChange={setMessaging} />
-      {log === "driver" ? <ActivityLogDrawer
-        key="driver"
-        app="back-office"
-        log="bo-driver"
-        title="Driver activity"
-        description={`${d.name} - who changed what: profile, status, clearances, duty and work.`}
-        api={api}
-        path={`/fleet/v1/drivers/${d.id}/audit`}
-        queryKey={driverKeys.detail(d.id)}
-        fileName={`driver-${d.name}-activity`}
-      /> : null}
+      {log === "driver" ? (
+        <ActivityLogDrawer
+          key="driver"
+          app="back-office"
+          log="bo-driver"
+          title="Driver activity"
+          description={`${d.name} - who changed what: profile, status, clearances, duty and work.`}
+          api={api}
+          path={`/fleet/v1/drivers/${d.id}/audit`}
+          queryKey={driverKeys.detail(d.id)}
+          fileName={`driver-${d.name}-activity`}
+        />
+      ) : null}
     </>
   )
 }
@@ -378,6 +407,9 @@ function DriverSkeleton() {
               <Bone kind="chip" />
               <DetailRowsSkeleton tight labels={["Since", "Reason", "Started on", "Notes"]} />
             </div>
+          </PanelSkeleton>
+          <PanelSkeleton title="Signing in on Effy phones">
+            <DetailRowsSkeleton tight labels={["PIN", "Signed in on"]} />
           </PanelSkeleton>
           <PanelSkeleton title="Today">
             <div className="space-y-3">

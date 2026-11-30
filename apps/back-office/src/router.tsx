@@ -76,6 +76,7 @@ import {
   teamMemberRoute,
 } from "./routes/settings"
 import { shopDetailRoute, shopsIndexRoute } from "./routes/shops"
+import { phoneRecordRoute, phonesIndexRoute } from "./routes/phones"
 import { vehicleDetailRoute, vehiclesIndexRoute } from "./routes/vehicles"
 
 const routeTree = rootRoute.addChildren([
@@ -94,6 +95,8 @@ const routeTree = rootRoute.addChildren([
     driverDetailRoute,
     vehiclesIndexRoute,
     vehicleDetailRoute,
+    phonesIndexRoute,
+    phoneRecordRoute,
     exceptionsRoute,
     hubRoute,
     exportsReportRoute,

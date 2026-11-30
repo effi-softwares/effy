@@ -43,6 +43,7 @@ actual fun PackageScanner(
     torchOn: Boolean,
     onCode: (String) -> Unit,
     onUnavailable: (ScannerUnavailable) -> Unit,
+    parse: (String) -> String?,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -55,7 +56,7 @@ actual fun PackageScanner(
         return
     }
 
-    val handle = rememberLabelReads(onCode)
+    val handle = rememberLabelReads(onCode, parse)
     val previewView = remember { PreviewView(context) }
     var camera by remember { mutableStateOf<Camera?>(null) }
 

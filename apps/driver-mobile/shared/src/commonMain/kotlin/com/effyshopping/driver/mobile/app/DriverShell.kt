@@ -84,7 +84,9 @@ import kotlinx.coroutines.launch
 import com.effyshopping.mobile.kit.live.LiveState
 import com.effyshopping.driver.mobile.core.presentation.DriverBannerState
 import com.effyshopping.driver.mobile.core.presentation.DriverBanners
+import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
+import com.effyshopping.driver.mobile.core.presentation.DriverIconButton
 import com.effyshopping.driver.mobile.core.presentation.DriverTabBar
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,6 +96,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import com.effyshopping.driver.mobile.core.presentation.rememberLivePaused
 import com.effyshopping.driver.mobile.features.today.domain.TodayItem
 import com.effyshopping.driver.mobile.resources.lucide_history
+import com.effyshopping.driver.mobile.resources.lucide_lock
 import com.effyshopping.driver.mobile.resources.lucide_truck
 import com.effyshopping.driver.mobile.resources.lucide_user_round
 import kotlinx.coroutines.flow.map
@@ -112,6 +115,8 @@ fun DriverShell(
     // The OS-level reduced-motion preference, honoured by skeleton shimmer and the
     // idle pulse. Already plumbed to the sign-in flow since 049; the shell never received it.
     reducedMotion: Boolean = false,
+    /** 124: what may be asked of an Effy phone; null on a personal one. */
+    phone: com.effyshopping.driver.mobile.features.phone.presentation.PhoneActions? = null,
 ) {
     val tabs = rememberTabBackStacks(
         tabs = DriverTab.entries.toList(),
@@ -240,7 +245,10 @@ fun DriverShell(
                         banners = {
                             ConnectionBanners(container, offline = state.offline, syncedAt = state.syncedAtEpochMillis, onRefresh = vm::refresh, onDial = mapLauncher::dial)
                         },
-                        bell = { InboxBell(inboxCount, onClick = { tabs.push(InboxRoute) }) },
+                        bell = {
+                            phone?.let { DriverIconButton(Res.drawable.lucide_lock, SharedPhoneWords.of("account.lock"), it.lock) }
+                            InboxBell(inboxCount, onClick = { tabs.push(InboxRoute) })
+                        },
                     )
                 }
 
@@ -497,6 +505,7 @@ fun DriverShell(
                         onToggleAnalytics = { container.setAnalyticsConsent(!analyticsOn) },
                         onOpenDuty = { tabs.selectTab(DriverTab.TODAY) },
                         onOpenNotifications = { tabs.push(NotificationSettingsRoute) },
+                        phone = phone,
                         onSignOut = {
                             if (!signingOut) {
                                 signingOut = true

@@ -32,6 +32,44 @@ describe("driver deployment contract — serverless.yml declares what the servic
     }
   });
 
+  /** 124: three routes take no token because the phone's signature is the credential; no other /driver/v1 route may. */
+  it("leaves only the phone-signed routes without an authorizer, and each of those verifies the phone", () => {
+    const keys = [...yaml.slice(yaml.indexOf("\nfunctions:")).matchAll(/\n {2}([A-Za-z]\w*):\n/g)].map((m) => m[1]!);
+    const open = keys.filter((k) => /path: \/driver\/v1\//.test(functionBlock(k)) && !functionBlock(k).includes("authorizer"));
+    expect(open.sort()).toEqual(["phoneRegisterV1", "phoneRosterV1", "phoneSignInV1"]);
+    for (const k of open) {
+      const file = /handler: (\S+)\.handler/.exec(functionBlock(k))![1]!;
+      expect(readFileSync(resolve(serviceRoot, `${file}.ts`), "utf8"), k).toMatch(/phoneSigned\(|verifyNewPhone\(/);
+    }
+  });
+
+  /** 124: shared handlers know only the token's subject, so each goes through the driver check first. */
+  it("puts the driver check in front of every authenticated route", () => {
+    const keys = [...yaml.slice(yaml.indexOf("\nfunctions:")).matchAll(/\n {2}([A-Za-z]\w*):\n/g)].map((m) => m[1]!);
+    const unchecked = keys
+      .filter((k) => functionBlock(k).includes("authorizer/driver_id"))
+      .filter((k) => {
+        const file = /handler: (\S+)\.handler/.exec(functionBlock(k))![1]!;
+        return !/\b(authenticate|gated)\(/.test(readFileSync(resolve(serviceRoot, `${file}.ts`), "utf8"));
+      });
+    // Forgetting a push registration is the one thing an ended sign-in may still do.
+    expect(unchecked).toEqual(["driverDevicesV1IdDelete"]);
+  });
+
+  /** 124: the app's client takes any 401 or 403 to mean the sign-in is over. A mistyped PIN is not that. */
+  it("answers a PIN or a phone's refusal with neither 401 nor 403", () => {
+    const keys = [...yaml.slice(yaml.indexOf("\nfunctions:")).matchAll(/\n {2}((?:phone|pin)\w*):\n/g)].map((m) => m[1]!);
+    expect(keys.length).toBe(7);
+    const files = keys.map((k) => `${/handler: (\S+)\.handler/.exec(functionBlock(k))![1]!}.ts`).concat("src/phone/handler-support.ts");
+    for (const f of files) expect(readFileSync(resolve(serviceRoot, f), "utf8"), f).not.toMatch(/refused\(\s*scope,\s*40[13]\b/);
+  });
+
+  it("may only write a PIN ticket to the sign-in table (124)", () => {
+    expect(yaml).toContain("dynamodb:PutItem");
+    expect(yaml).not.toMatch(/dynamodb:(GetItem|UpdateItem|Scan|Query|DeleteItem|\*)/);
+    expect(yaml).toContain("- pin#*");
+  });
+
   it("keeps the health probes PUBLIC (no authorizer)", () => {
     for (const fn of ["healthz", "readyz"]) {
       expect(functionBlock(fn), `${fn} must stay public`).not.toContain("authorizer");

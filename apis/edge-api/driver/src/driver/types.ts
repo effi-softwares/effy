@@ -16,6 +16,8 @@ export interface DriverRecord {
   vehicleLabel?: string | null;
   vehicleCheck?: "none" | "ok" | "due" | "unsafe";
   status: DriverStatus;
+  /** A token from before this was ended by back-office (124: a phone removed, the driver suspended). */
+  signedOutBefore?: Date | null;
   dutyStatus: DutyStatus;
   onDutySince: string | null;
   /** null: the driver did not say when they expect to finish. */
@@ -23,8 +25,9 @@ export interface DriverRecord {
 }
 
 /** No record, or not active. One kind, so the refusal never says whether someone was suspended or offboarded. */
+/** `signed_out` is the token's end, not the person's: they sign in again. */
 export class DriverAccessError extends Error {
-  constructor(readonly kind: "not_provisioned" | "not_active") {
+  constructor(readonly kind: "not_provisioned" | "not_active" | "signed_out") {
     super(kind);
     this.name = "DriverAccessError";
   }

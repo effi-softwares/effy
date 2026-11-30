@@ -92,7 +92,7 @@ provider:
         - Effect: Allow
           Action: appsync:EventPublish
           Resource: ${ssm:/effy/${sls:stage}/live/api_arn}/channelNamespace/*
-        # Gateway usage: read-only, the two lists counted, on this environment's two gateways only.
+        # Gateway usage: read-only, the two lists counted, on this environment's three gateways only (124).
         - Effect: Allow
           Action: apigateway:GET
           Resource:
@@ -100,6 +100,8 @@ provider:
             - arn:aws:apigateway:${aws:region}::/apis/${ssm:/effy/${sls:stage}/edge/http_api_id}/integrations
             - arn:aws:apigateway:${aws:region}::/apis/${ssm:/effy/${sls:stage}/staff/http_api_id}/routes
             - arn:aws:apigateway:${aws:region}::/apis/${ssm:/effy/${sls:stage}/staff/http_api_id}/integrations
+            - arn:aws:apigateway:${aws:region}::/apis/${ssm:/effy/${sls:stage}/catalogue/http_api_id}/routes
+            - arn:aws:apigateway:${aws:region}::/apis/${ssm:/effy/${sls:stage}/catalogue/http_api_id}/integrations
         # Feedback replies: the identity and the configuration set, or the send is denied.
         - Effect: Allow
           Action: ses:SendEmail
@@ -367,12 +369,13 @@ functions:
   # Gateway usage: no route, so it is not itself an integration. Alarms in background-functions.tf and gateway-usage.tf.
   gatewayUsage:
     handler: src/functions/gateway-usage-scheduled.handler
-    description: Hourly count of routes and integrations on both API gateways → Effy/Platform GatewayUsagePercent (075)
+    description: Hourly count of routes and integrations on all three API gateways → Effy/Platform GatewayUsagePercent (075, 124)
     timeout: 30
     environment:
-      # The one stack that reads both gateways' ids; it attaches only to staff.
+      # The one stack that reads every gateway's id; it attaches only to staff.
       SHARED_HTTP_API_ID: ${ssm:/effy/${sls:stage}/edge/http_api_id}
       STAFF_HTTP_API_ID: ${ssm:/effy/${sls:stage}/staff/http_api_id}
+      CATALOGUE_HTTP_API_ID: ${ssm:/effy/${sls:stage}/catalogue/http_api_id}
     events:
       - schedule: rate(1 hour)
 

@@ -13,6 +13,7 @@ const ACTIVITY_ROUTES = [
   "/orders/v1/orders/{orderId}/activity",
   "/admin/v1/shops/{shopId}/audit",
   "/fleet/v1/drivers/{driverId}/audit",
+  "/fleet/v1/phones/{phoneId}/activity",
   "/fleet/v1/vehicles/{vehicleId}/activity",
   "/catalog/v1/products/{productId}/activity",
   "/admin/v1/promotions/{id}/audit",

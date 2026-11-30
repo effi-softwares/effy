@@ -178,7 +178,7 @@ const PROFILE_SELECT = `
 /** `accountState` is filled in by the service. */
 export async function getDriver(
   id: string,
-): Promise<(Omit<AdminDriverProfile, "accountState"> & { workEmail: string }) | null> {
+): Promise<(Omit<AdminDriverProfile, "accountState" | "pin" | "phoneSession"> & { workEmail: string }) | null> {
   const res = await query<ProfileRow>(PROFILE_SELECT, [id]);
   const r = res.rows[0];
   if (!r) return null;

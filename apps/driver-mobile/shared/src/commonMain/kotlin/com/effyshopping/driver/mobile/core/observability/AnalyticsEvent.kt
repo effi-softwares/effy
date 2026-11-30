@@ -28,6 +28,15 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
     class AppUpdateCompleted(fromBuild: Int, toBuild: Int) :
         AnalyticsEvent("app_update_completed", mapOf("fromBuild" to fromBuild.toString(), "toBuild" to toBuild.toString()))
 
+    // 124 - Effy phones (driver-events.md). Bounded values only: never a name, a PIN, a code or a phone's id.
+    /** A driver signed in on an Effy phone. `method` = pin | email_code. */
+    class PhoneSignedIn(method: String) : AnalyticsEvent("phone_signed_in", mapOf("method" to method))
+    /** An Effy phone was handed over. `reason` = end_shift | switch_driver | overnight | pin_tries | phone_removed. */
+    class PhoneHandedOver(reason: String, dropped: Int = 0) :
+        AnalyticsEvent("phone_handed_over", mapOf("reason" to reason, "dropped" to dropped.toString()))
+    /** A hand-over waited for a connection: work was still to be sent. */
+    class PhoneHandoverBlocked(waiting: Int) : AnalyticsEvent("phone_handover_blocked", mapOf("waiting" to waiting.toString()))
+
     // Driver workflow (driver-events.md)
     class DutyToggled(on: Boolean) : AnalyticsEvent("driver_duty_toggled", mapOf("on" to on.toString()))
     class CollectionRunOpened(runId: String) : AnalyticsEvent("collection_run_opened", mapOf("runId" to runId))

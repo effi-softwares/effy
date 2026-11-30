@@ -9,3 +9,7 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 expect fun rememberCorePermissionRequester(onDone: () -> Unit): () -> Unit
+
+/** The camera alone, for a screen that needs it before sign-in (124: scanning an Effy phone's code). Answered at once if it was. */
+@Composable
+expect fun rememberCameraPermissionRequester(onDone: () -> Unit): () -> Unit

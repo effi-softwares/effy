@@ -96,6 +96,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         subs: [
           { key: "drivers", label: "Drivers", to: "/drivers" },
           { key: "vehicles", label: "Vehicles", to: "/vehicles" },
+          { key: "phones", label: "Phones", to: "/phones" },
         ],
       },
       { key: "shops", label: "Shops", to: "/shops", icon: Store },

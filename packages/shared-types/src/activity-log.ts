@@ -67,7 +67,12 @@ export const ACTIVITY_LOGS = {
       work: "Duty and work",
       clearance: "Clearances",
       proof: "Proof viewed",
+      pin: "PIN",
     },
+    subject: null,
+  },
+  "bo-phone": {
+    kinds: { phone: "Phone", pin: "PINs" },
     subject: null,
   },
   "bo-vehicle": {

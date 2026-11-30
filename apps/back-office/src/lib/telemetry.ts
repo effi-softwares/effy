@@ -38,6 +38,10 @@ type AnalyticsEvent =
   | { name: "taxonomy_category_created"; categoryId: string; depth: number }
   | { name: "taxonomy_attribute_created"; attributeId: string }
   | { name: "driver_created"; driverId: string }
+  // 124: an Effy phone or a driver's PIN - what was done, never a name, a code or a PIN.
+  | { name: "phone_registered" }
+  | { name: "phone_changed"; action: "renamed" | "removed" }
+  | { name: "driver_pin_changed"; action: "unlocked" | "cleared" }
   // 119: a back-office team change - the action and the role only, never a name or an email.
   | { name: "team_member_added"; role: string }
   | { name: "team_member_changed"; action: string; role?: string }

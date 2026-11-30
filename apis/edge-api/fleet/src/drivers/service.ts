@@ -10,7 +10,8 @@ import type {
   DriverEmploymentStatus,
 } from "@effy/shared-types";
 import type { FieldError, RequestScope } from "@effy/edge-shared";
-import { offsetListPage } from "@effy/edge-shared";
+import { offsetListPage, pooled } from "@effy/edge-shared";
+import { endDriverSessions, openPhoneSession, pinState, type SignedOutDriver } from "@effy/edge-shared/phones";
 
 import { auditDetail, recordAudit } from "../shared/audit";
 import { conflict, notFound, validationError } from "../shared/errors";
@@ -21,6 +22,7 @@ import {
   enableDriverUser,
   lookupDriverUser,
 } from "./cognito";
+import { finishSignOut } from "../phones/service";
 import { heldByDriver } from "../holdings/repository";
 import type { DriverListRequest } from "./list";
 import * as repo from "./repository";
@@ -92,7 +94,8 @@ export async function getDriver(id: string, scope?: RequestScope): Promise<Admin
       "fleet: identity lookup failed; account state unverified",
     );
   }
-  return { ...row, accountState };
+  const [pin, phoneSession] = await Promise.all([pinState(pooled, id), openPhoneSession(pooled, id)]);
+  return { ...row, accountState, pin, phoneSession };
 }
 
 /** A work email already in use is refused, naming the existing driver, so a re-hire is a conscious choice. */
@@ -246,7 +249,10 @@ export async function setStatus(
     }
   }
 
+  let signedOut: SignedOutDriver[] = [];
   const email = await repo.setStatus(id, status, trimmedReason, async (tx, driverId) => {
+    // 124: a suspended or leaving driver is signed out of every phone, not only refused at their next request.
+    if (status !== "active") signedOut = await endDriverSessions(tx, [driverId], "driver_suspended");
     await recordAudit(
       {
         actorSub,
@@ -271,5 +277,6 @@ export async function setStatus(
     );
   }
 
+  await finishSignOut(signedOut);
   return { profile: await getDriver(id, scope) };
 }

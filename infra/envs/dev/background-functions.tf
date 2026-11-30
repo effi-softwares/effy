@@ -41,6 +41,13 @@ locals {
       threshold = 1
       stops     = "109 - old notifications and delivery records are no longer being removed (customers 180 days, staff 90 days, deliveries 30 days), and an erased customer's notifications stay behind."
     }
+    phone-sessions-close = {
+      function  = "effy-edge-fleet-phones-${var.env}-phoneSessionsClose"
+      period    = 3600
+      periods   = 3
+      threshold = 1
+      stops     = "124 - sign-ins left open on Effy phones past 03:00 are not being closed in the record (a phone still signs itself out when opened), and old PIN attempts and request traces are no longer cleared."
+    }
     notification-drain = {
       function  = "effy-edge-notifications-${var.env}-drain"
       period    = 300

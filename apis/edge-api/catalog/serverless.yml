@@ -28,8 +28,9 @@ provider:
     project: effy
     slice: 067-product-approval-margin
     service: catalog
+  # 124 (constitution v4.1.0): the catalogue gateway, back-office only, beside the staff gateway.
   httpApi:
-    id: ${ssm:/effy/${sls:stage}/staff/http_api_id}
+    id: ${ssm:/effy/${sls:stage}/catalogue/http_api_id}
   environment:
     EFFY_ENV: ${sls:stage}
     LOG_LEVEL: ${param:logLevel}
@@ -107,7 +108,7 @@ functions:
           path: /catalog/v1/taxonomy/categories
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyCategoriesCreateV1:
     handler: src/functions/taxonomy-categories-create-v1-post.handler
@@ -118,7 +119,7 @@ functions:
           path: /catalog/v1/taxonomy/categories
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyCategoriesUpdateV1:
     handler: src/functions/taxonomy-categories-update-v1-patch.handler
@@ -129,7 +130,7 @@ functions:
           path: /catalog/v1/taxonomy/categories/{id}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyCategoriesMoveV1:
     handler: src/functions/taxonomy-categories-move-v1-post.handler
@@ -140,7 +141,7 @@ functions:
           path: /catalog/v1/taxonomy/categories/{id}/move
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyCategoriesStatusV1:
     handler: src/functions/taxonomy-categories-status-v1-post.handler
@@ -151,7 +152,7 @@ functions:
           path: /catalog/v1/taxonomy/categories/{id}/status
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyCategoriesImageV1:
     handler: src/functions/taxonomy-categories-image-v1-post.handler
@@ -162,7 +163,7 @@ functions:
           path: /catalog/v1/taxonomy/categories/{id}/image
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyCategoryFormV1:
     handler: src/functions/taxonomy-category-form-v1-get.handler
@@ -173,7 +174,7 @@ functions:
           path: /catalog/v1/taxonomy/categories/{id}/form
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyCategoryAttributePutV1:
     handler: src/functions/taxonomy-category-attribute-put-v1-put.handler
@@ -184,7 +185,7 @@ functions:
           path: /catalog/v1/taxonomy/categories/{id}/attributes/{attributeId}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyCategoryAttributeDeleteV1:
     handler: src/functions/taxonomy-category-attribute-delete-v1-delete.handler
@@ -195,7 +196,7 @@ functions:
           path: /catalog/v1/taxonomy/categories/{id}/attributes/{attributeId}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyAttributesListV1:
     handler: src/functions/taxonomy-attributes-list-v1-get.handler
@@ -206,7 +207,7 @@ functions:
           path: /catalog/v1/taxonomy/attributes
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyAttributesGetV1:
     handler: src/functions/taxonomy-attributes-get-v1-get.handler
@@ -217,7 +218,7 @@ functions:
           path: /catalog/v1/taxonomy/attributes/{id}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyAttributesCreateV1:
     handler: src/functions/taxonomy-attributes-create-v1-post.handler
@@ -228,7 +229,7 @@ functions:
           path: /catalog/v1/taxonomy/attributes
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyAttributesUpdateV1:
     handler: src/functions/taxonomy-attributes-update-v1-patch.handler
@@ -239,7 +240,7 @@ functions:
           path: /catalog/v1/taxonomy/attributes/{id}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   taxonomyAttributesStatusV1:
     handler: src/functions/taxonomy-attributes-status-v1-post.handler
@@ -250,7 +251,7 @@ functions:
           path: /catalog/v1/taxonomy/attributes/{id}/status
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productPlacementsV1:
     handler: src/functions/product-placements-v1-put.handler
@@ -261,7 +262,7 @@ functions:
           path: /catalog/v1/products/{productId}/placements
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productsMissingDetailsV1:
     handler: src/functions/products-missing-details-v1-get.handler
@@ -272,7 +273,7 @@ functions:
           path: /catalog/v1/products/missing-details
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   reviewListV1:
     handler: src/functions/review-list-v1-get.handler
@@ -283,7 +284,7 @@ functions:
           path: /catalog/v1/review
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   reviewMarginNotSetV1:
     handler: src/functions/review-margin-not-set-v1-get.handler
@@ -294,7 +295,7 @@ functions:
           path: /catalog/v1/review/margin-not-set
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   reviewItemV1:
     handler: src/functions/review-item-v1-get.handler
@@ -305,7 +306,7 @@ functions:
           path: /catalog/v1/review/items/{productId}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   reviewApproveV1:
     handler: src/functions/review-approve-v1-post.handler
@@ -316,7 +317,7 @@ functions:
           path: /catalog/v1/review/items/{productId}/approve
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   reviewSendBackV1:
     handler: src/functions/review-send-back-v1-post.handler
@@ -327,7 +328,7 @@ functions:
           path: /catalog/v1/review/items/{productId}/send-back
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productMarginV1:
     handler: src/functions/product-margin-v1-post.handler
@@ -338,7 +339,7 @@ functions:
           path: /catalog/v1/products/{productId}/margin
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   # 102 — every shop's products for back-office.
   productsListV1:
@@ -350,7 +351,7 @@ functions:
           path: /catalog/v1/products
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productGetV1:
     handler: src/functions/product-get-v1-get.handler
@@ -361,7 +362,7 @@ functions:
           path: /catalog/v1/products/{productId}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productActivityV1:
     handler: src/functions/product-activity-v1-get.handler
@@ -372,7 +373,7 @@ functions:
           path: /catalog/v1/products/{productId}/activity
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productHoldV1:
     handler: src/functions/product-hold-v1-post.handler
@@ -383,7 +384,7 @@ functions:
           path: /catalog/v1/products/{productId}/hold
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productReleaseV1:
     handler: src/functions/product-release-v1-post.handler
@@ -394,7 +395,7 @@ functions:
           path: /catalog/v1/products/{productId}/release
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productVariantStateV1:
     handler: src/functions/product-variant-state-v1-post.handler
@@ -405,7 +406,7 @@ functions:
           path: /catalog/v1/products/{productId}/variants/{variantId}/state
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productsBulkV1:
     handler: src/functions/products-bulk-v1-post.handler
@@ -417,7 +418,7 @@ functions:
           path: /catalog/v1/products/bulk
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productCreateV1:
     handler: src/functions/product-create-v1-post.handler
@@ -428,7 +429,7 @@ functions:
           path: /catalog/v1/products
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productUpdateV1:
     handler: src/functions/product-update-v1-patch.handler
@@ -439,7 +440,7 @@ functions:
           path: /catalog/v1/products/{productId}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   productMediaV1:
     handler: src/functions/product-media-v1-post.handler
@@ -450,7 +451,7 @@ functions:
           path: /catalog/v1/products/{productId}/media
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   importsStartV1:
     handler: src/functions/imports-start-v1-post.handler
@@ -461,7 +462,7 @@ functions:
           path: /catalog/v1/imports
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   importsListV1:
     handler: src/functions/imports-list-v1-get.handler
@@ -472,7 +473,7 @@ functions:
           path: /catalog/v1/imports
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   importsTemplateV1:
     handler: src/functions/imports-template-v1-get.handler
@@ -483,7 +484,7 @@ functions:
           path: /catalog/v1/imports/template
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   importGetV1:
     handler: src/functions/import-get-v1-get.handler
@@ -494,7 +495,7 @@ functions:
           path: /catalog/v1/imports/{importId}
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   importCreateV1:
     handler: src/functions/import-create-v1-post.handler
@@ -505,7 +506,7 @@ functions:
           path: /catalog/v1/imports/{importId}/create
           authorizer:
             type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+            id: ${ssm:/effy/${sls:stage}/catalogue/authorizer/back-office_id}
 
   # No route: one step of one import per message. 15 minutes covers 500 rows and their pictures.
   productImportWorker:

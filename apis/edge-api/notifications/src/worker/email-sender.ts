@@ -3,7 +3,7 @@
 import { logger, pooled, type Queryable } from "@effy/edge-shared";
 import { customerCompensationOf } from "@effy/edge-shared/delivery";
 import { customerWords, type EntryKind } from "@effy/edge-shared/points";
-import { compensationLine, courierEstimateSentence, customerWebUrlFor, DELIVERY_TYPE_WORDS, formatArrival, movedLines, OPERATING_TZ } from "@effy/shared-types";
+import { compensationLine, courierEstimateSentence, customerWebUrlFor, DELIVERY_TYPE_WORDS, DRIVER_PIN_EMAILS, formatArrival, movedLines, OPERATING_TZ } from "@effy/shared-types";
 import { emailRecipientOf, isSuppressed, messageEmailVars, type MessageEmail } from "@effy/edge-shared/notifications";
 import { identityFromEnv, MailConfigError } from "@effy/email-kit";
 import { sendEmail } from "@effy/email-kit/send";
@@ -28,6 +28,10 @@ const EMAIL_TEMPLATES = {
   points_expiring: "points-expiring",
   order_with_courier: "order-with-courier",
   order_delivery_changed: "order-delivery-changed",
+  // 124.
+  driver_pin_set: "driver-pin",
+  driver_pin_changed: "driver-pin",
+  driver_pin_cleared: "driver-pin",
 } as const satisfies Partial<Record<NotificationType, string>>;
 
 export { loadOutForDelivery, loadRefunded, loadCancelled, loadUnavailable, loadDeliveryFailed, loadRunningLate };
@@ -353,7 +357,9 @@ export function createEmailSender(opts: EmailSenderOptions) {
 
       const site = opts.siteUrl.replace(/\/$/, "");
       let res: Awaited<ReturnType<typeof sendEmail>>;
-      if (type === "points_credited" || type === "points_expiring") {
+      if (type === "driver_pin_set" || type === "driver_pin_changed" || type === "driver_pin_cleared") {
+        res = await sendEmail("driver-pin", { ...DRIVER_PIN_EMAILS[type] }, { to, audience: "driver" }, logger);
+      } else if (type === "points_credited" || type === "points_expiring") {
         // 116: the points page the app also opens (the old `/account?tab=points` was never an app page).
         const pointsUrl = customerWebUrlFor(site, { kind: "points" });
         if (type === "points_credited") {

@@ -16,6 +16,7 @@ function usage() {
   const rows: Record<Gateway, { routes: number; integrations: number; stacks: Record<string, number> }> = {
     shared: { routes: 0, integrations: 0, stacks: {} },
     staff: { routes: 0, integrations: 0, stacks: {} },
+    catalogue: { routes: 0, integrations: 0, stacks: {} },
   };
   for (const stack of listStacks()) {
     if (!stack.gateway) continue;
@@ -30,7 +31,7 @@ function usage() {
   return rows;
 }
 
-describe("gateway capacity - neither gateway is asked to hold more than it can", () => {
+describe("gateway capacity - no gateway is asked to hold more than it can", () => {
   const rows = usage();
 
   it("prints how full each gateway would be", () => {
@@ -46,11 +47,17 @@ describe("gateway capacity - neither gateway is asked to hold more than it can",
     expect(rows.shared.routes).toBeGreaterThan(0);
   });
 
-  it.each(["shared", "staff"] as const)("%s gateway: routes and integrations are within the ceiling", (gateway) => {
+  it.each(["shared", "staff", "catalogue"] as const)("%s gateway: routes and integrations are within the ceiling", (gateway) => {
     const r = rows[gateway];
     const where = `the ${gateway} gateway would hold`;
     const what = "- the deployment WILL be refused. See docs/api/path-assignment.md, \"When a gateway nears its ceiling\".";
     expect(r.routes, `${where} ${r.routes} routes of ${GATEWAY_CEILING} ${what}`).toBeLessThanOrEqual(GATEWAY_CEILING);
     expect(r.integrations, `${where} ${r.integrations} integrations of ${GATEWAY_CEILING} ${what}`).toBeLessThanOrEqual(GATEWAY_CEILING);
+  });
+
+  // 124: the staff gateway was moved below the 75% warning by the catalogue gateway (constitution v4.1.0). The
+  // next back-office feature plans where it goes from here; this keeps the move from being spent silently.
+  it("the staff gateway stays at or under 270 (90%), the line where adding routes stops", () => {
+    expect(Math.max(rows.staff.routes, rows.staff.integrations)).toBeLessThanOrEqual(270);
   });
 });

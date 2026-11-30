@@ -42,7 +42,13 @@ enum class LiveKind(val wire: String) {
     HOUSEKEEPING("housekeeping"),
 
     /** A back-office team member changed (119). Back-office only; the apps never receive it. */
-    TEAM("team");
+    TEAM("team"),
+
+    /** An Effy phone, a sign-in on one, or a driver's PIN changed (124). Back-office only; the apps never receive it. */
+    PHONES("phones"),
+
+    /** This driver's sign-in was ended by the office, or their phone removed (124). The driver's own channel. */
+    PHONE("phone");
 
     companion object {
         /** `null` for a kind this build has never heard of (a newer backend). */

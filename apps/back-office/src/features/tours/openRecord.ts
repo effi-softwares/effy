@@ -23,6 +23,7 @@ const KINDS: Record<string, Kind> = {
   feedback: { to: "/feedback", href: /^\/feedback\/[^/]+$/, noun: "feedback" },
   driver: { to: "/drivers", href: /^\/drivers\/[^/]+$/, noun: "driver" },
   vehicle: { to: "/vehicles", href: /^\/vehicles\/[^/]+$/, noun: "vehicle" },
+  phone: { to: "/phones", href: /^\/phones\/[^/]+$/, noun: "phone" },
   shop: { to: "/shops", href: /^\/shops\/[^/]+$/, noun: "shop" },
   product: { to: "/products", href: /^\/products\/(?!new$|imports)[^/]+$/, noun: "product" },
   finish: { to: "/products", href: /^\/products\/[^/]+\/finish$/, noun: "product Effy is setting up" },

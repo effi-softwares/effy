@@ -1,0 +1,209 @@
+# Fleet › Phones (124): the same src/ deployed as a second stack beside fleet, as admin's team routes are beside admin -
+# fleet is near CloudFormation's resource limit. Staff gateway, back-office authorizer. Every write goes through
+# @effy/edge-shared/phones, the one writer of phones, codes, PINs and phone sessions (phones.guard.test.ts).
+service: effy-edge-fleet-phones
+frameworkVersion: "3"
+
+plugins:
+  - serverless-esbuild
+  - serverless-offline
+
+params:
+  default:
+    logLevel: info
+    secretsExtensionArn: arn:aws:lambda:ap-southeast-2:665172237481:layer:AWS-Parameters-and-Secrets-Lambda-Extension-Arm64:90
+  dev:
+    logLevel: debug
+
+provider:
+  name: aws
+  region: ap-southeast-2
+  stage: ${opt:stage, 'dev'}
+  runtime: nodejs22.x
+  architecture: arm64
+  memorySize: 256
+  timeout: 10
+  logRetentionInDays: 30
+  versionFunctions: false
+  tags:
+    project: effy
+    slice: 124-shared-driver-phones
+    service: fleet-phones
+  httpApi:
+    id: ${ssm:/effy/${sls:stage}/staff/http_api_id}
+  environment:
+    EFFY_ENV: ${sls:stage}
+    LOG_LEVEL: ${param:logLevel}
+    # No default: a deploy before the live channel exists must fail, not go quiet.
+    LIVE_HTTP_HOST: ${ssm:/effy/${sls:stage}/live/http_host}
+    DB_HOST: ${ssm:/effy/${sls:stage}/db/endpoint}
+    DB_PORT: ${ssm:/effy/${sls:stage}/db/port}
+    DB_NAME: ${ssm:/effy/${sls:stage}/db/name}
+    DB_USER: ${ssm:/effy/${sls:stage}/db/master_username}
+    DB_SECRET_ARN: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
+    # The driver pool; it defines no rbac groups.
+    DRIVER_USER_POOL_ID: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_id}
+    METRIC_NAMESPACE: Effy/Fleet
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action: appsync:EventPublish
+          Resource: ${ssm:/effy/${sls:stage}/live/api_arn}/channelNamespace/*
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
+        # Ending a removed phone's sign-ins, on the driver pool only.
+        - Effect: Allow
+          Action: cognito-idp:AdminUserGlobalSignOut
+          Resource: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_arn}
+  layers:
+    - ${param:secretsExtensionArn}
+  # No provider.vpc: without NAT an in-VPC Lambda cannot reach AWS APIs (dev only).
+
+custom:
+  esbuild:
+    bundle: true
+    # Build-time: baked into the bundle, so a change takes a deploy. No default on purpose.
+    define:
+      process.env.OPERATING_TZ: '"${ssm:/effy/${sls:stage}/operating_tz}"'
+    minify: false
+    sourcemap: true
+    platform: node
+    target: node22
+    format: esm
+    outputFileExtension: .mjs
+    banner:
+      js: import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+
+package:
+  individually: true
+
+functions:
+  phonesListV1:
+    handler: src/functions/phones-list-v1-get.handler
+    description: Effy phones (103; search, registered or removed, signed in) - 124
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/phones
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneCodeCreateV1:
+    handler: src/functions/phone-code-create-v1-post.handler
+    description: Make a one-time registration code - 124
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/phones/codes
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneCodeV1:
+    handler: src/functions/phone-code-v1-get.handler
+    description: Has a registration code been used? - 124
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/phones/codes/{codeId}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneCodeCancelV1:
+    handler: src/functions/phone-code-cancel-v1-post.handler
+    description: Cancel a registration code - 124
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/phones/codes/{codeId}/cancel
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneGetV1:
+    handler: src/functions/phone-get-v1-get.handler
+    description: One Effy phone - 124
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/phones/{phoneId}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneRenameV1:
+    handler: src/functions/phone-rename-v1-patch.handler
+    description: Rename an Effy phone - 124
+    events:
+      - httpApi:
+          method: PATCH
+          path: /fleet/v1/phones/{phoneId}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneRemoveV1:
+    handler: src/functions/phone-remove-v1-post.handler
+    description: Remove an Effy phone and sign out whoever is on it - 124
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/phones/{phoneId}/remove
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneSessionsV1:
+    handler: src/functions/phone-sessions-v1-get.handler
+    description: Sign-ins on one phone - 124
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/phones/{phoneId}/sessions
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneActivityV1:
+    handler: src/functions/phone-activity-v1-get.handler
+    description: What happened to one phone (104) - 124
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/phones/{phoneId}/activity
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  driverPinUnlockV1:
+    handler: src/functions/driver-pin-unlock-v1-post.handler
+    description: Unlock a driver's PIN - 124
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/drivers/{driverId}/pin/unlock
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  driverPinClearV1:
+    handler: src/functions/driver-pin-clear-v1-post.handler
+    description: Clear a driver's PIN - 124
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/drivers/{driverId}/pin/clear
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  phoneSessionsClose:
+    handler: src/functions/phone-sessions-close-scheduled.handler
+    description: Hourly - close sign-ins left open past 03:00, and clear old PIN traces - 124
+    timeout: 30
+    events:
+      - schedule: rate(1 hour)

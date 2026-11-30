@@ -18,7 +18,7 @@ locals {
   }
 
   gateway_usage_alarms = {
-    for pair in setproduct(["shared", "staff"], keys(local.gateway_usage_levels)) :
+    for pair in setproduct(["shared", "staff", "catalogue"], keys(local.gateway_usage_levels)) :
     "${pair[0]}-${pair[1]}" => { gateway = pair[0], level = pair[1] }
   }
 }

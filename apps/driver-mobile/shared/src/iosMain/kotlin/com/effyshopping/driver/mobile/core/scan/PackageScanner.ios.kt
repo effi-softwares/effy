@@ -50,6 +50,7 @@ actual fun PackageScanner(
     torchOn: Boolean,
     onCode: (String) -> Unit,
     onUnavailable: (ScannerUnavailable) -> Unit,
+    parse: (String) -> String?,
 ) {
     val unavailable by rememberUpdatedState(onUnavailable)
     val status = remember { AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo) }
@@ -63,7 +64,7 @@ actual fun PackageScanner(
         return
     }
 
-    val handle = rememberLabelReads(onCode)
+    val handle = rememberLabelReads(onCode, parse)
     // Held for the composable's life: the output keeps only a weak reference to its delegate.
     val delegate = remember { LabelMetadataDelegate { handle(it) } }
     val session = remember { AVCaptureSession() }
