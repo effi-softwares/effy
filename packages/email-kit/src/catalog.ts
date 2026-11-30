@@ -182,6 +182,20 @@ export const CATALOG = {
     onSendFailure: "swallow",
   },
 
+  // Pilot fix 14: an Effy order has left the hub on a van. Never a parcel, shop or driver name.
+  "order-out-for-delivery": {
+    vars: {
+      orderNumber: "string",
+      arrival: "string",
+      orderUrl: "string",
+    },
+    subject: (v, p) => `Your ${p.productName} order ${v.orderNumber} is out for delivery`,
+    preheader: () => "It's on the van and on its way to you.",
+    audiences: CUSTOMER_ONLY,
+    sentBy: "platform",
+    onSendFailure: "swallow",
+  },
+
   "order-with-courier": {
     vars: {
       orderNumber: "string",

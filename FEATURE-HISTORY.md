@@ -4,6 +4,15 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Pilot fix 14 - "Out for delivery" by email** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 14). ✅ **BUILT
+2026-11-30; NOT DEPLOYED.** `tellCustomersOutForDelivery` (`driver/src/work/load.ts`) now sends `["push", "email"]` with
+the customer's email snapshotted (as "delivered" does). New email-kit template `order-out-for-delivery` (vars
+`orderNumber`, `arrival`, `orderUrl` only; `dist/` regenerated with `pnpm email:gen`), rendered by the notifications
+worker's `loadOutForDelivery`: an Effy order's window via `formatArrival` when sold a time (`window`, or NULL before
+085), else "Today". Tests: email-kit 102, `out-for-delivery-email.test.ts`, driver container 150 (the 110 test now
+expects one email and one push delivery). ⚠ Deploy `notifications` BEFORE `driver`: an email row the worker has no
+template for fails as `no_email_template` and is not retried.
+
 **Pilot fix 13 - "Your order is packed" once per order** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 13). ✅
 **BUILT 2026-11-30; NOT DEPLOYED.** `transition` (`shop/src/fulfillments/repository.ts`) notified `order_ready` per part
 (dedupe scope = the part), so a two-shop order pushed it twice - telling the customer there were two suppliers. Now

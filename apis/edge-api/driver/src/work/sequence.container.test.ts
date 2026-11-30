@@ -228,6 +228,20 @@ d("093 — the order of a driver's work", () => {
 
     await hubCheckin(collection.roundId, driverId);
     await expect(loadRun(delivery.roundId, driverId, change())).resolves.toMatchObject({ loadedDropIds: [delivery.drops[0]!.dropId] });
+
+    // Pilot fix 14: the customer is told "out for delivery" by push AND by email, to the address on their account.
+    const told = (
+      await pool.query<{ channel: string; recipient_email: string | null; email: string }>(
+        `SELECT d.channel, d.recipient_email, c.email
+           FROM public.notification n
+           JOIN public.notification_delivery d ON d.notification_id = n.id
+           JOIN public.customer c ON c.cognito_sub = n.recipient_sub
+          WHERE n.type = 'order_out_for_delivery'
+          ORDER BY d.channel`,
+      )
+    ).rows;
+    expect(told.map((r) => r.channel)).toEqual(["email", "push"]);
+    expect(told[0]!.recipient_email).toBe(told[0]!.email);
   });
 
   it("loading waits for failed parcels to be returned — unless a dispatcher waives it for that run", async () => {

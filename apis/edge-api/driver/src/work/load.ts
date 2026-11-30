@@ -125,20 +125,22 @@ export async function loadRun(
  */
 async function tellCustomersOutForDelivery(tx: any, stopIds: string[]): Promise<void> {
   const { rows } = await tx.query(
-    `SELECT DISTINCT o.id::text AS order_id, c.cognito_sub AS sub
+    `SELECT DISTINCT o.id::text AS order_id, c.cognito_sub AS sub, c.email
        FROM public.round_stop rs
        JOIN public."order" o ON o.id = rs.order_id
        JOIN public.customer c ON c.id = o.customer_id
       WHERE rs.id = ANY($1::uuid[]) AND rs.kind = 'customer_drop' AND o.delivery_type = 'effy' AND c.cognito_sub IS NOT NULL`,
     [stopIds],
   );
-  for (const r of rows as { order_id: string; sub: string }[]) {
+  for (const r of rows as { order_id: string; sub: string; email: string | null }[]) {
     await notify(tx, {
       type: "order_out_for_delivery",
-      recipients: [{ sub: r.sub }],
+      // The address snapshotted now, like "delivered".
+      recipients: [{ sub: r.sub, email: r.email }],
       subject: { entityId: r.order_id },
       dedupeScope: r.order_id,
-      channels: ["push"],
+      // Pilot fix 14: by email too, so a customer with no app hears between the receipt and "delivered".
+      channels: ["push", "email"],
     });
   }
 }

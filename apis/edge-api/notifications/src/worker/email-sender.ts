@@ -17,11 +17,14 @@ const TZ = OPERATING_TZ;
 /** `order_paid` must never appear: its email is the receipt, via `receipt_dispatch`. */
 const EMAIL_TEMPLATES = {
   order_delivered: "order-delivered",
+  order_out_for_delivery: "order-out-for-delivery",
   points_credited: "points-credited",
   points_expiring: "points-expiring",
   order_with_courier: "order-with-courier",
   order_delivery_changed: "order-delivery-changed",
 } as const satisfies Partial<Record<NotificationType, string>>;
+
+export { loadOutForDelivery };
 
 export function hasEmailTemplate(type: NotificationType): boolean {
   return type in EMAIL_TEMPLATES;
@@ -45,6 +48,33 @@ async function loadDelivered(orderId: string, db: Queryable): Promise<DeliveredR
     [orderId],
   );
   return res.rows[0] ?? null;
+}
+
+/**
+ * Pilot fix 14: an Effy order that has just left the hub. "Arriving" is its window today when it was sold a time (085:
+ * `window`, or NULL from before then), else just "Today" - a day-only or "as soon as possible" order was never told hours,
+ * and the van delivers on the day it leaves. Selects nothing about the shop, the driver or the parcels.
+ */
+async function loadOutForDelivery(orderId: string, db: Queryable, now = new Date()) {
+  const row = (
+    await db.query<{ order_number: string; promise: string | null; window_start: Date | null; window_end: Date | null }>(
+      `SELECT o.order_number, o.delivery_promise AS promise, d.window_start, d.window_end
+         FROM public."order" o
+         LEFT JOIN LATERAL (
+           SELECT window_start, window_end FROM public.order_package_delivery
+            WHERE order_id = o.id AND window_start IS NOT NULL AND window_end IS NOT NULL
+            ORDER BY window_start LIMIT 1
+         ) d ON true
+        WHERE o.id = $1 AND o.delivery_type = 'effy'`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!row) return null;
+  const timed = (row.promise === null || row.promise === "window") && row.window_start && row.window_end;
+  const arrival = timed
+    ? formatArrival({ promisedFrom: null, promisedTo: null, windowStart: row.window_start!.toISOString(), windowEnd: row.window_end!.toISOString() }, now)
+    : "Today";
+  return { orderNumber: row.order_number, arrival };
 }
 
 /** A date, never a time: the timestamp is a button press, not the doorbell. */
@@ -207,6 +237,15 @@ export function createEmailSender(opts: EmailSenderOptions) {
         if (!c) return { ok: false, prune: false, errorClass: "delivery_override_not_found" };
         const { orderId, ...vars } = c;
         res = await sendEmail("order-delivery-changed", { ...vars, orderUrl: customerWebUrlFor(site, { kind: "order", orderId }) }, { to, audience: "customer" }, logger);
+      } else if (type === "order_out_for_delivery") {
+        const loaded = await loadOutForDelivery(entityId, db);
+        if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
+        res = await sendEmail(
+          "order-out-for-delivery",
+          { ...loaded, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: entityId }) },
+          { to, audience: "customer" },
+          logger,
+        );
       } else if (type === "order_with_courier") {
         const c = await loadWithCourier(entityId, db);
         if (!c) return { ok: false, prune: false, errorClass: "consignment_not_found" };

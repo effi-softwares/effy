@@ -24,7 +24,7 @@ environment are out of scope. Items are in order, simplest first.
 | 11 | Delivery photo actually uploaded | Development ✅ built 2026-11-30 |
 | 12 | Hub address for drivers | Development ✅ built 2026-11-30 |
 | 13 | One "packed" message per order | Development ✅ built 2026-11-30 |
-| 14 | "Out for delivery" by email | Development |
+| 14 | "Out for delivery" by email | Development ✅ built 2026-11-30 |
 | 15 | Unfulfilled shop part no longer freezes the order | Development |
 | 16 | "Delivery attempt failed" status | Development |
 | 17 | Real product weights | Development |
@@ -207,6 +207,13 @@ twice. Deploy: `make edge-deploy ENV=dev SERVICE=shop`. No migration, no app or 
 
 **Why:** It is push only (`apis/edge-api/driver/src/work/load.ts:136`). A website-only customer gets the confirmation,
 then nothing until "delivered".
+
+**Status: ✅ built 2026-11-30, not deployed.** New email `order-out-for-delivery` (email-kit: template, text part,
+fixture, catalogue entry, tests): the order number, "Arriving: Today, 4 pm – 6 pm" for an order sold a time (just
+"Today" for a day-only or as-soon-as-possible order, which was never told hours), a "keep your phone nearby" line and a
+link to the order. Nothing about shops, parcels or the driver. The van load now notifies by push and email, still once
+per order. The customer's "Order updates" email choice is respected. Deploy: `make edge-deploy ENV=dev
+SERVICE=notifications` first (so the worker can render it), then `SERVICE=driver`. No migration.
 
 ## 15. Unfulfilled shop part no longer freezes the order: Development
 

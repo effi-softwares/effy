@@ -84,6 +84,11 @@
     "htmlChars": 16394,
     "textBytes": 475
   },
+  "order-out-for-delivery": {
+    "htmlBytes": 16001,
+    "htmlChars": 16001,
+    "textBytes": 495
+  },
   "order-with-courier": {
     "htmlBytes": 17699,
     "htmlChars": 17699,

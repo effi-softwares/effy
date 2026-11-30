@@ -346,14 +346,19 @@ d("064 fix — a drop advances through every state the app sends", () => {
       (await pool.query(
         `SELECT n.title, n.destination, d.channel FROM public.notification n
            LEFT JOIN public.notification_delivery d ON d.notification_id = n.id
-          WHERE n.type = 'order_out_for_delivery' AND n.entity_id = $1`,
+          WHERE n.type = 'order_out_for_delivery' AND n.entity_id = $1
+          ORDER BY d.channel`,
         [orderId],
       )).rows;
     await loadRun(roundId, driverId, crypto.randomUUID());
-    expect(await told()).toEqual([{ title: "Out for delivery", destination: { kind: "order", orderId }, channel: "push" }]);
+    // Pilot fix 14: by email as well as push - one notification, one delivery per channel.
+    expect(await told()).toEqual([
+      { title: "Out for delivery", destination: { kind: "order", orderId }, channel: "email" },
+      { title: "Out for delivery", destination: { kind: "order", orderId }, channel: "push" },
+    ]);
     await pool.query(`UPDATE public.round_stop SET status = 'pending' WHERE id = $1`, [dropId]);
     await loadRun(roundId, driverId, crypto.randomUUID());
-    expect(await told()).toHaveLength(1);
+    expect(await told()).toHaveLength(2);
   });
 
   it("110 — a load that is refused tells no one", async () => {
