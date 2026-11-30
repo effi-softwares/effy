@@ -35,11 +35,14 @@ import {
   usePutSettings,
 } from "./queries"
 
+/** `delivery_settings_hub_address_ck`. */
+const HUB_ADDRESS_MAX = 200
+
 const SECTION = {
   hub: {
     title: "Where the hub is",
     description:
-      "Every postcode's distance is measured from here. Moving it recalculates the distances the platform worked out, and flags the ones entered by hand for another look.",
+      "Every postcode's distance is measured from here, and drivers are sent here. Moving it recalculates the distances the platform worked out, and flags the ones entered by hand for another look.",
   },
   timing: {
     title: "Getting parcels ready",
@@ -95,7 +98,7 @@ export function HubScreen() {
   )
 }
 
-type Draft = { lat: string; lng: string; buffer: string; turnaround: string }
+type Draft = { lat: string; lng: string; address: string; buffer: string; turnaround: string }
 
 function hubMoveSummary(d: { recomputed: number; unchanged: number; manualFlagged: number }): string {
   const parts = [`${d.recomputed} distance${d.recomputed === 1 ? "" : "s"} recalculated`]
@@ -110,7 +113,7 @@ function HubForm({
   canManage,
   children,
 }: {
-  hub: { hubLatitude: string | null; hubLongitude: string | null; samedayPrepBufferMin: number | null }
+  hub: { hubLatitude: string | null; hubLongitude: string | null; hubAddress: string | null; samedayPrepBufferMin: number | null }
   turnaround: number
   days: () => ReturnType<typeof daysInput>
   canManage: boolean
@@ -122,6 +125,7 @@ function HubForm({
   const form = useSettingsDraft<Draft>({
     lat: hub.hubLatitude ?? "",
     lng: hub.hubLongitude ?? "",
+    address: hub.hubAddress ?? "",
     buffer: hub.samedayPrepBufferMin != null ? String(hub.samedayPrepBufferMin) : "",
     turnaround: String(turnaround),
   })
@@ -140,6 +144,7 @@ function HubForm({
         ? await putHub.mutateAsync({
             hubLatitude: d.lat.trim(),
             hubLongitude: d.lng.trim(),
+            hubAddress: d.address.trim() || null,
             samedayPrepBufferMin: toWhole(d.buffer),
           })
         : null
@@ -161,6 +166,22 @@ function HubForm({
     <>
       <SettingsSection tour="hub-setup.location" {...SECTION.hub}>
         <SettingsList>
+          <SettingsRow
+            htmlFor="hub-address"
+            label="Street address"
+            hint="What drivers see, and where their maps go if the point below isn't set."
+          >
+            <Input
+              id="hub-address"
+              autoComplete="street-address"
+              maxLength={HUB_ADDRESS_MAX}
+              className="w-80"
+              value={d.address}
+              onChange={(e) => form.set("address", e.target.value)}
+              placeholder="12 Example St, Suburb VIC 3000"
+              disabled={!canManage}
+            />
+          </SettingsRow>
           <SettingsRow htmlFor="hub-lat" label="Latitude" hint="Decimal degrees, south is negative.">
             <Input
               id="hub-lat"
@@ -345,6 +366,7 @@ function HubSkeleton() {
       <SettingsPage>
         <SettingsSection {...SECTION.hub}>
           <SettingsList>
+            {row("Street address")}
             {row("Latitude")}
             {row("Longitude")}
           </SettingsList>

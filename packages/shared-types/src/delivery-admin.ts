@@ -133,6 +133,8 @@ export interface CollectionRunDTO {
 export interface DeliverySettingsDTO {
   hubLatitude: string;
   hubLongitude: string;
+  /** The hub's street address, shown to drivers; null (or blank, on a save) when not set. At most 200 characters. */
+  hubAddress: string | null;
   samedayPrepBufferMin: number;
   /** On the answer to a save that moved the hub: worked-out distances recalculated, hand-entered ones flagged. */
   distances?: HubRecomputeDTO;

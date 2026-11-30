@@ -20,6 +20,8 @@ export class DeliveryError extends Error {
 export interface Settings {
   hubLatitude: string;
   hubLongitude: string;
+  /** The hub's street address, for drivers; null until staff type it. */
+  hubAddress: string | null;
   samedayPrepBufferMin: number;
   /** Set after a save that moved the hub. */
   distances?: { recomputed: number; unchanged: number; manualFlagged: number };

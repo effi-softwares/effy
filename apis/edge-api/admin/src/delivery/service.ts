@@ -15,10 +15,26 @@ export async function putSettings(input: Settings, sub: string): Promise<Setting
   if (!Number.isInteger(input.samedayPrepBufferMin) || input.samedayPrepBufferMin < 0) {
     throw new DeliveryError("invalid_zone", "prep buffer must be a non-negative whole number of minutes");
   }
-  const saved = await repo.upsertSettings(input, sub);
+  const hubAddress = hubAddressOf(input.hubAddress);
+  const saved = await repo.upsertSettings({ ...input, hubAddress }, sub);
   // A hub move changed distances: an open Coverage screen re-reads.
   if (saved.distances) await announce([{ scope: "ops", kind: "coverage" }]);
   return saved;
+}
+
+/** The longest hub address kept (`delivery_settings_hub_address_ck`). */
+export const HUB_ADDRESS_MAX = 200;
+
+/** Trimmed; blank is "not set" (null). Not sent at all is also null: there is no other writer to keep a value for. */
+function hubAddressOf(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "string") throw new DeliveryError("invalid_zone", "hub address must be text", { field: "hubAddress" });
+  const text = raw.trim().replace(/\s+/g, " ");
+  if (text === "") return null;
+  if (text.length > HUB_ADDRESS_MAX) {
+    throw new DeliveryError("invalid_zone", `Keep the hub address to ${HUB_ADDRESS_MAX} characters.`, { field: "hubAddress" });
+  }
+  return text;
 }
 
 export async function listCollectionRuns() {

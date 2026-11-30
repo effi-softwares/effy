@@ -120,7 +120,15 @@ fun AccountScreen(
                 DriverSectionLabel("Your work")
                 DriverGroup {
                     // A field the record does not have is left out, never filled with a stand-in.
-                    driver.hub?.takeIf { it.isNotBlank() }?.let { WorkRow(Res.drawable.lucide_map_pin, "Hub", it) }
+                    driver.hub?.takeIf { it.isNotBlank() }?.let { hub ->
+                        // The street address under the hub's name (pilot fix 12): a long line does not fit a trailing value.
+                        DriverRow(
+                            title = "Hub",
+                            meta = driver.hubAddress,
+                            leading = { DriverIcon(Res.drawable.lucide_map_pin, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            trailing = { Text(hub, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        )
+                    }
                     driver.vehicleLabel()?.let { WorkRow(Res.drawable.lucide_truck, "Vehicle", it) }
                     val on = driver.dutyStatus == DutyStatus.ON_DUTY
                     DriverRow(

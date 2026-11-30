@@ -3,10 +3,13 @@ package com.effyshopping.driver.mobile.features.driver
 import com.effyshopping.driver.mobile.contract.DriverDutyStatus
 import com.effyshopping.driver.mobile.contract.DriverMeDTO
 import com.effyshopping.driver.mobile.contract.DriverVehicle
+import com.effyshopping.driver.mobile.contract.RunMapPoint
+import com.effyshopping.driver.mobile.core.map.GeoPoint
 import com.effyshopping.driver.mobile.features.driver.data.toDomain
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DriverMapperTest {
@@ -46,6 +49,27 @@ class DriverMapperTest {
         )
         assertEquals("sam@effyshopping.com", dto.toDomain().display)
         assertEquals(DutyStatus.OFF_DUTY, dto.toDomain().dutyStatus)
+    }
+
+    private fun me(hubAddress: String?, hubPoint: RunMapPoint?) = DriverMeDTO(
+        dutyStatus = DriverDutyStatus.OnDuty, hub = "Effy Hub", hubAddress = hubAddress, hubPoint = hubPoint,
+        id = "d3", name = "Ari", vehicle = DriverVehicle(plate = null, type = null), workEmail = "ari@effyshopping.com", zone = null,
+    )
+
+    @Test
+    fun pilot_fix_12_the_hub_is_navigated_to_by_its_point_and_read_by_its_address() {
+        val driver = me(" 4 Depot Rd, Example VIC 3000 ", RunMapPoint(lat = -37.81, lng = 144.96)).toDomain()
+        assertEquals("4 Depot Rd, Example VIC 3000", driver.hubAddress)
+        assertEquals(GeoPoint(-37.81, 144.96), driver.hubPoint)
+        assertEquals("-37.81,144.96", driver.hubDestination)
+    }
+
+    @Test
+    fun pilot_fix_12_with_no_point_the_address_is_the_destination_and_with_neither_there_is_none() {
+        assertEquals("4 Depot Rd", me("4 Depot Rd", null).toDomain().hubDestination)
+        val unset = me("   ", null).toDomain()
+        assertNull(unset.hubAddress)
+        assertNull(unset.hubDestination)
     }
 
     @Test

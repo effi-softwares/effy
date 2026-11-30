@@ -19,12 +19,21 @@ const PLACES = `
     ) p ON TRUE
 `;
 
-const HUB = `SELECT hub_latitude::float8 AS lat, hub_longitude::float8 AS lng FROM public.delivery_settings WHERE id = 1`;
+const HUB = `SELECT hub_latitude::float8 AS lat, hub_longitude::float8 AS lng, hub_address AS address
+  FROM public.delivery_settings WHERE id = 1`;
+
+/** Where the hub is, for a driver: its point and its street address, each null when not set. */
+export async function hubPlace(): Promise<{ point: RunMapPoint | null; address: string | null }> {
+  const r = (await query<{ lat: number | null; lng: number | null; address: string | null }>(HUB)).rows[0];
+  return {
+    point: r && r.lat !== null && r.lng !== null ? { lat: Number(r.lat), lng: Number(r.lng) } : null,
+    address: r?.address ?? null,
+  };
+}
 
 /** null when the hub is not set. */
 export async function hubPoint(): Promise<RunMapPoint | null> {
-  const r = (await query<{ lat: number | null; lng: number | null }>(HUB)).rows[0];
-  return r && r.lat !== null && r.lng !== null ? { lat: Number(r.lat), lng: Number(r.lng) } : null;
+  return (await hubPlace()).point;
 }
 
 /**

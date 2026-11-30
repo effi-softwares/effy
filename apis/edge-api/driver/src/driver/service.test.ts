@@ -49,18 +49,25 @@ describe("requireDriver — the access decision is the record, not the token (Pr
 
 describe("toMeDTO — the identity read shows no currency and a hub label", () => {
   it("maps the record and never exposes an internal id path or money", () => {
-    const dto = toMeDTO(ACTIVE);
+    const dto = toMeDTO(ACTIVE, { point: { lat: -37.8, lng: 144.9 }, address: "4 Depot Rd, Example VIC 3000" });
     expect(dto).toEqual({
       id: "d1",
       name: "Jomo Ondiek",
       workEmail: "jomo@effyshopping.com",
       zone: "Inner North",
       hub: "Effy Hub",
+      // Pilot fix 12: where the hub is, so the app can show it and send the driver there.
+      hubAddress: "4 Depot Rd, Example VIC 3000",
+      hubPoint: { lat: -37.8, lng: 144.9 },
       vehicle: { type: "Van", plate: "1QZ 4KP" },
       dutyStatus: "off_duty",
       // No check state on this record: nothing to check.
       vehicleCheck: { state: "none", vehicleLabel: null },
     });
     expect(JSON.stringify(dto)).not.toMatch(/\$|amount|price|fee/i);
+  });
+
+  it("pilot fix 12 - a hub not yet set is said as null, never a guess", () => {
+    expect(toMeDTO(ACTIVE, { point: null, address: null })).toMatchObject({ hubAddress: null, hubPoint: null });
   });
 });

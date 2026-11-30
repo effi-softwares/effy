@@ -22,7 +22,7 @@ environment are out of scope. Items are in order, simplest first.
 | 9 | Legal identifiers and consent wording | Config change |
 | 10 | Licence expiry on Effy's clock | Development ✅ built 2026-11-30 |
 | 11 | Delivery photo actually uploaded | Development ✅ built 2026-11-30 |
-| 12 | Hub address for drivers | Development |
+| 12 | Hub address for drivers | Development ✅ built 2026-11-30 |
 | 13 | One "packed" message per order | Development |
 | 14 | "Out for delivery" by email | Development |
 | 15 | Unfulfilled shop part no longer freezes the order | Development |
@@ -173,6 +173,19 @@ driver app, plus a "Navigate to hub" action for return trips and check-in.
 
 **Why:** The driver service sends only the fixed label `"Effy Hub"` (`apis/edge-api/driver/src/driver/service.ts:9`), so
 the app cannot give directions to the hub.
+
+**Status: ✅ built 2026-11-30, not deployed.** Correction to the above: "Navigate to the hub" already existed, but only
+through the run map, which is left out when a run has fewer than two known places, so the button could silently vanish.
+Now:
+- Back-office › Settings › Hub and runs has a **Street address** field (new column `delivery_settings.hub_address`,
+  ≤ 200 characters, blank = not set, audited).
+- The driver's profile (`GET /driver/v1/me`) carries `hubAddress` and `hubPoint`. The app shows the address on Account,
+  on hub check-in, on Return to hub and on Today's return step, and every "Navigate to the hub" button goes to the
+  hub's point (else its address) whether or not the run map is there.
+
+Deploy in order: `make db-up ENV=dev` (migration `20261202090000_hub_address.sql`), then `SERVICE=admin`, then
+`SERVICE=driver`, then push for back-office, then a new driver app build (`make dm-apk`). Then type the hub's address
+on the Hub and runs page.
 
 ## 13. One "packed" message per order: Development
 

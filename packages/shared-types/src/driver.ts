@@ -36,6 +36,13 @@ export interface DriverMeDTO {
    */
   zone: string | null;
   hub: string | null;
+  /** The hub's street address, as staff typed it (Settings › Hub and runs); null until set. */
+  hubAddress: string | null;
+  /**
+   * Where "Navigate to the hub" goes: the hub's own point, whatever the run map shows (the map is left out when a run
+   * has too few known places). Null when the hub is not set; the app then navigates to `hubAddress`.
+   */
+  hubPoint: RunMapPoint | null;
   vehicle: DriverVehicle;
   dutyStatus: DriverDutyStatus;
   /** Today's pre-trip vehicle check: `due` until answered (no work until then), `unsafe` until a dispatcher clears it, `none` with no vehicle. */

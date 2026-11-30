@@ -1,5 +1,7 @@
 package com.effyshopping.driver.mobile.features.driver.domain
 
+import com.effyshopping.driver.mobile.core.map.GeoPoint
+
 /** Platform-owned driver lifecycle. A disabled driver is refused (Principle IV). */
 enum class DriverStatus { ACTIVE, DISABLED }
 
@@ -24,7 +26,15 @@ data class Driver(
     /** Today's check of the vehicle they hold, and its name for the check screen. */
     val vehicleCheck: VehicleCheckStatus = VehicleCheckStatus.NONE,
     val vehicleLabel: String? = null,
+    /** The hub's street address, as staff typed it; null until set (pilot fix 12). */
+    val hubAddress: String? = null,
+    /** The hub's own point, independent of any run map. */
+    val hubPoint: GeoPoint? = null,
 ) {
     /** What the shell greets them as - never a raw subject id. */
     val display: String get() = name.trim().ifBlank { workEmail }
+
+    /** Where "Navigate to the hub" goes: its point, else its address; null when neither is set. */
+    val hubDestination: String?
+        get() = hubPoint?.let { "${it.lat},${it.lng}" } ?: hubAddress?.trim()?.takeIf { it.isNotEmpty() }
 }

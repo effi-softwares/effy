@@ -72,7 +72,7 @@ beforeEach(() => {
   repo.putDeliveryDays.mockResolvedValue(DAYS)
   repo.addNonDeliveryDate.mockResolvedValue({ day: "2026-11-03", label: null, affectedOrders: 0 })
   repo.removeNonDeliveryDate.mockResolvedValue(undefined)
-  repo.getSettings.mockResolvedValue({ hubLatitude: "-37.8142", hubLongitude: "144.9632", samedayPrepBufferMin: 60 })
+  repo.getSettings.mockResolvedValue({ hubLatitude: "-37.8142", hubLongitude: "144.9632", hubAddress: null, samedayPrepBufferMin: 60 })
   repo.putSettings.mockResolvedValue({ hubLatitude: "-37.8142", hubLongitude: "144.9632", samedayPrepBufferMin: 45 })
   repo.listCollectionRuns.mockResolvedValue([{ id: "r1", runTime: "14:00", label: "Afternoon run", status: "active" }])
 })
@@ -191,10 +191,35 @@ describe("Settings › Hub and runs", () => {
       expect(repo.putSettings).toHaveBeenCalledWith({
         hubLatitude: "-37.9",
         hubLongitude: "144.9632",
+        hubAddress: null,
         samedayPrepBufferMin: 60,
       }),
     )
     expect(repo.putDeliveryDays).not.toHaveBeenCalled()
+  })
+
+  it("pilot fix 12 - the street address drivers see is saved with the hub, trimmed", async () => {
+    show(HubScreen)
+    await retype("Street address", "  4 Depot Rd, Example VIC 3000 ")
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+      expect(repo.putSettings).toHaveBeenCalledWith({
+        hubLatitude: "-37.8142",
+        hubLongitude: "144.9632",
+        hubAddress: "4 Depot Rd, Example VIC 3000",
+        samedayPrepBufferMin: 60,
+      }),
+    )
+  })
+
+  it("pilot fix 12 - clearing the address saves it as not set", async () => {
+    repo.getSettings.mockResolvedValue({ hubLatitude: "-37.8142", hubLongitude: "144.9632", hubAddress: "4 Depot Rd", samedayPrepBufferMin: 60 })
+    show(HubScreen)
+    const input = await screen.findByLabelText("Street address")
+    expect(input).toHaveValue("4 Depot Rd")
+    await userEvent.clear(input)
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(repo.putSettings).toHaveBeenCalledWith(expect.objectContaining({ hubAddress: null })))
   })
 })
 

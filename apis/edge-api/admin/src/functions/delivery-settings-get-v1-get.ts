@@ -11,7 +11,7 @@ export const handler = async (event: AuthedEvent, context: Context): Promise<API
   const g = await guard(event, scope, "read");
   if ("deny" in g) return g.deny;
   try {
-    return json(200, (await getSettings()) ?? { hubLatitude: null, hubLongitude: null, samedayPrepBufferMin: null }, scope);
+    return json(200, (await getSettings()) ?? { hubLatitude: null, hubLongitude: null, hubAddress: null, samedayPrepBufferMin: null }, scope);
   } catch (err) {
     return mapDeliveryError(err, scope);
   }

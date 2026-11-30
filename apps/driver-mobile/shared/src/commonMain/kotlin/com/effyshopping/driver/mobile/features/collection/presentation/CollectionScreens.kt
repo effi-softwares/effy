@@ -625,6 +625,9 @@ fun HubCheckinScreen(
     onNavigate: (String) -> Unit,
     /** The driver's next delivery run, as Today holds it: (title, detail); null when there is none. */
     nextRun: Pair<String, String>? = null,
+    /** The hub's street address and where "Navigate to the hub" goes, from the driver's profile (pilot fix 12). */
+    hubAddress: String? = null,
+    hubTo: String? = null,
 ) {
     val split = state.hubSplit
     var scanning by rememberSaveable { mutableStateOf(false) }
@@ -720,7 +723,7 @@ fun HubCheckinScreen(
                 }
                 state.checkInSending -> Sending()
                 else -> {
-                    Confirm(run, hubName, onNavigate)
+                    Confirm(run, hubName, onNavigate, hubAddress, hubTo)
                     if (run != null && run.stops.any { it.bagCodes.isNotEmpty() }) {
                         DriverButton("Scan bags off the van", onClick = { scanning = true }, icon = Res.drawable.lucide_scan_line, modifier = Modifier.fillMaxWidth())
                         DriverAlert(
@@ -749,16 +752,17 @@ fun HubCheckinScreen(
 }
 
 @Composable
-private fun Confirm(run: CollectionRun?, hubName: String?, onNavigate: (String) -> Unit) {
+private fun Confirm(run: CollectionRun?, hubName: String?, onNavigate: (String) -> Unit, hubAddress: String?, hubTo: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(hubName?.takeIf { it.isNotBlank() } ?: "The hub", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+        hubAddress?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Text(
             listOfNotNull("Last stop on this run", run?.dueLabel?.let { "finish by $it" }).joinToString(" · "),
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    run?.map?.hub?.let { hub ->
-        DriverButton("Navigate to the hub", onClick = { onNavigate("${hub.lat},${hub.lng}") }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.fillMaxWidth())
+    (hubTo ?: run?.map?.hub?.let { "${it.lat},${it.lng}" })?.let { to ->
+        DriverButton("Navigate to the hub", onClick = { onNavigate(to) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.fillMaxWidth())
     }
     val collected = run?.stops?.filter { it.status.done }.orEmpty()
     if (collected.isNotEmpty()) {

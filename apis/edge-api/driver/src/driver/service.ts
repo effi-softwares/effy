@@ -1,7 +1,7 @@
 // A valid driver-pool token is necessary but not sufficient: the record must exist and be active.
 
 import { CUSTODY_BY_DRIVER, query } from "@effy/edge-shared";
-import type { DriverMeDTO, DutyResponse } from "@effy/shared-types";
+import type { DriverMeDTO, DutyResponse, RunMapPoint } from "@effy/shared-types";
 
 import * as repo from "./repository";
 import { DriverAccessError, type DriverRecord } from "./types";
@@ -19,13 +19,21 @@ export async function requireDriver(sub: string): Promise<DriverRecord> {
   return record;
 }
 
-export function toMeDTO(record: DriverRecord): DriverMeDTO {
+/** The hub as a driver needs it (`hubPlace`): its point to navigate to and its street address to read. */
+export interface HubForDriver {
+  point: RunMapPoint | null;
+  address: string | null;
+}
+
+export function toMeDTO(record: DriverRecord, hub: HubForDriver): DriverMeDTO {
   return {
     id: record.id,
     name: record.name,
     workEmail: record.workEmail,
     zone: record.coverageLabel,
     hub: HUB_LABEL,
+    hubAddress: hub.address,
+    hubPoint: hub.point,
     vehicle: { type: record.vehicleType, plate: record.vehiclePlate },
     dutyStatus: record.dutyStatus,
     vehicleCheck: { state: record.vehicleCheck ?? "none", vehicleLabel: record.vehicleLabel ?? null },

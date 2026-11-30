@@ -4,12 +4,17 @@ import { query, withTransaction } from "@effy/edge-shared";
 import type { Settings } from "./types";
 
 export async function readSettings(): Promise<Settings | null> {
-  const res = await query<{ hub_latitude: string; hub_longitude: string; sameday_prep_buffer_min: number }>(
-    `SELECT hub_latitude::text, hub_longitude::text, sameday_prep_buffer_min FROM public.delivery_settings WHERE id = 1`,
+  const res = await query<{ hub_latitude: string; hub_longitude: string; hub_address: string | null; sameday_prep_buffer_min: number }>(
+    `SELECT hub_latitude::text, hub_longitude::text, hub_address, sameday_prep_buffer_min FROM public.delivery_settings WHERE id = 1`,
   );
   const r = res.rows[0];
   if (!r) return null;
-  return { hubLatitude: r.hub_latitude, hubLongitude: r.hub_longitude, samedayPrepBufferMin: r.sameday_prep_buffer_min };
+  return {
+    hubLatitude: r.hub_latitude,
+    hubLongitude: r.hub_longitude,
+    hubAddress: r.hub_address,
+    samedayPrepBufferMin: r.sameday_prep_buffer_min,
+  };
 }
 
 /**
@@ -24,18 +29,27 @@ export async function upsertSettings(input: Settings, actorSub: string): Promise
       )
     ).rows[0];
     await client.query(
-      `INSERT INTO public.delivery_settings (id, hub_latitude, hub_longitude, sameday_prep_buffer_min, updated_by)
-       VALUES (1, $1::numeric, $2::numeric, $3, $4)
+      `INSERT INTO public.delivery_settings (id, hub_latitude, hub_longitude, hub_address, sameday_prep_buffer_min, updated_by)
+       VALUES (1, $1::numeric, $2::numeric, $3, $4, $5)
        ON CONFLICT (id) DO UPDATE
          SET hub_latitude = EXCLUDED.hub_latitude, hub_longitude = EXCLUDED.hub_longitude,
+             hub_address = EXCLUDED.hub_address,
              sameday_prep_buffer_min = EXCLUDED.sameday_prep_buffer_min,
              updated_by = EXCLUDED.updated_by, updated_at = now()`,
-      [input.hubLatitude, input.hubLongitude, input.samedayPrepBufferMin, actorSub],
+      [input.hubLatitude, input.hubLongitude, input.hubAddress, input.samedayPrepBufferMin, actorSub],
     );
     await client.query(
       `INSERT INTO admin.audit_log (actor_sub, action, target_type, target_id, detail)
        VALUES ($1, 'delivery_settings.update', 'delivery_settings', NULL, $2::jsonb)`,
-      [actorSub, JSON.stringify({ hubLatitude: input.hubLatitude, hubLongitude: input.hubLongitude, samedayPrepBufferMin: input.samedayPrepBufferMin })],
+      [
+        actorSub,
+        JSON.stringify({
+          hubLatitude: input.hubLatitude,
+          hubLongitude: input.hubLongitude,
+          hubAddress: input.hubAddress,
+          samedayPrepBufferMin: input.samedayPrepBufferMin,
+        }),
+      ],
     );
 
     const after = (

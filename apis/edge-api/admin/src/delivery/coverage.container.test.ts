@@ -224,11 +224,11 @@ describe.skipIf(!RUN)("076 - the coverage console, against real PostgreSQL", () 
     const before = Object.fromEntries((await q<{ postcode: string; km: string }>(`SELECT postcode, distance_km::text AS km FROM public.delivery_zone_postcode`)).map((r) => [r.postcode, r.km]));
 
     // Saved without moving: nothing is recalculated, nothing is reported.
-    const same = await putSettings({ hubLatitude: "-37.8136", hubLongitude: "144.9631", samedayPrepBufferMin: 60 }, SUB);
+    const same = await putSettings({ hubLatitude: "-37.8136", hubLongitude: "144.9631", hubAddress: null, samedayPrepBufferMin: 60 }, SUB);
     expect(same.distances).toBeUndefined();
     expect(holder.announced).toEqual([]);
 
-    const moved = await putSettings({ hubLatitude: "-37.900000", hubLongitude: "145.100000", samedayPrepBufferMin: 60 }, SUB);
+    const moved = await putSettings({ hubLatitude: "-37.900000", hubLongitude: "145.100000", hubAddress: null, samedayPrepBufferMin: 60 }, SUB);
     expect(moved.distances).toEqual({ recomputed: 1, unchanged: 0, manualFlagged: 2 });
     expect(holder.announced).toEqual([{ scope: "ops", kind: "coverage" }]);
 
@@ -247,7 +247,29 @@ describe.skipIf(!RUN)("076 - the coverage console, against real PostgreSQL", () 
     // A person saving the flagged distance clears the flag.
     await svc.patchPostcodes({ postcodes: ["3900"], distance: { source: "manual", km: "21" } }, SUB);
     expect((await svc.list({})).counts.needsReview).toBe(0);
-    await putSettings({ hubLatitude: HUB.lat, hubLongitude: HUB.lon, samedayPrepBufferMin: 60 }, SUB);
+    await putSettings({ hubLatitude: HUB.lat, hubLongitude: HUB.lon, hubAddress: null, samedayPrepBufferMin: 60 }, SUB);
+  });
+
+  it("pilot fix 12 - the hub's street address is saved tidied, cleared by blank, refused past 200, and audited", async () => {
+    const save = (hubAddress: unknown) =>
+      putSettings({ hubLatitude: HUB.lat, hubLongitude: HUB.lon, hubAddress: hubAddress as string | null, samedayPrepBufferMin: 60 }, SUB);
+
+    expect((await save("  4 Depot  Rd,\tExample VIC 3000 ")).hubAddress).toBe("4 Depot Rd, Example VIC 3000");
+    expect((await q(`SELECT hub_address FROM public.delivery_settings WHERE id = 1`))[0]).toEqual({ hub_address: "4 Depot Rd, Example VIC 3000" });
+    expect((await audits("delivery_settings.update")).at(-1)?.detail).toMatchObject({ hubAddress: "4 Depot Rd, Example VIC 3000" });
+    // Saving the address alone is not a hub move.
+    expect((await save("4 Depot Rd, Example VIC 3000")).distances).toBeUndefined();
+
+    await expect(save("x".repeat(201))).rejects.toMatchObject({ code: "invalid_zone" });
+    await expect(save(42)).rejects.toMatchObject({ code: "invalid_zone" });
+    expect((await q(`SELECT hub_address FROM public.delivery_settings WHERE id = 1`))[0]).toEqual({ hub_address: "4 Depot Rd, Example VIC 3000" });
+
+    expect((await save("   ")).hubAddress).toBeNull();
+    expect((await save("x".repeat(200))).hubAddress).toHaveLength(200);
+    // The column refuses what the service would never write.
+    await expect(q(`UPDATE public.delivery_settings SET hub_address = ' padded ' WHERE id = 1`)).rejects.toThrow(/hub_address_ck/);
+    await expect(q(`UPDATE public.delivery_settings SET hub_address = '' WHERE id = 1`)).rejects.toThrow(/hub_address_ck/);
+    await save(null);
   });
 
   it("P9 / 079 P20 - courier needs a fee table and an estimate; its settings; exclusions", async () => {

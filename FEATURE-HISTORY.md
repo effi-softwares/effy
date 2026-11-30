@@ -4,6 +4,16 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Pilot fix 12 - Drivers know where the hub is** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 12). ✅ **BUILT
+2026-11-30; NOT MIGRATED OR DEPLOYED.** New nullable `delivery_settings.hub_address` (`delivery_settings_hub_address_ck`:
+trimmed, non-empty, ≤ 200), written by the admin settings PUT (tidied; blank or absent = NULL; in the audit detail) and
+typed on back-office › Hub and runs. `DriverMeDTO` gained `hubAddress` + `hubPoint` (`hubPlace()` in `run-map.ts`;
+Kotlin regenerated). ⚠ "Navigate to the hub" existed but read `map.hub`, and the run map is NULL with fewer than two known
+points: every hub button now goes to `Driver.hubDestination` (point, else address) first. The address shows on Account,
+hub check-in, Return to hub and Today's return step. `hub` stays the label "Effy Hub". Tests: admin container 29/29 (local
+Postgres), driver unit 91 + container 150, back-office 474, app host tests (`DriverMapperTest`). Deploy: db-up → admin →
+driver → back-office → driver app.
+
 **Pilot fix 11 - A delivery photo must really be stored** ([docs/pilot-readiness.md](docs/pilot-readiness.md) item 11). ✅
 **BUILT 2026-11-30; NOT DEPLOYED.** `submitProof` (`driver/src/proof/service.ts`) accepted any non-empty `mediaKey`. It now
 refuses a key that is not this drop's slot (`isProofKeyFor` in `proof-prefix.ts`, the exact shape `presignUpload` makes) and

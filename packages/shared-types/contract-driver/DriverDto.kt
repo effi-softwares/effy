@@ -1274,6 +1274,19 @@ data class LoadStep (
 data class DriverMeDTO (
     val dutyStatus: DriverDutyStatus,
     val hub: String? = null,
+
+    /**
+     * The hub's street address, as staff typed it (Settings › Hub and runs); null until set.
+     */
+    val hubAddress: String? = null,
+
+    /**
+     * Where "Navigate to the hub" goes: the hub's own point, whatever the run map shows (the
+     * map is left out when a run has too few known places). Null when the hub is not set; the
+     * app then navigates to `hubAddress`.
+     */
+    val hubPoint: RunMapPoint? = null,
+
     val id: String,
     val name: String,
     val vehicle: DriverVehicle,

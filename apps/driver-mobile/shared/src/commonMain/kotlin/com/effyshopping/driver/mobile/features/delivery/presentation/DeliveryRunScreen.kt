@@ -365,6 +365,9 @@ fun ReturnHubScreen(
     onBack: () -> Unit,
     onNavigate: (String) -> Unit,
     onReturn: (List<HandedOver>) -> Unit,
+    /** The hub's street address and where "Navigate to the hub" goes, from the driver's profile (pilot fix 12). */
+    hubAddress: String? = null,
+    hubTo: String? = null,
 ) {
     val ret = state.run?.toReturn
     var scanning by rememberSaveable { mutableStateOf(startScanning) }
@@ -402,10 +405,11 @@ fun ReturnHubScreen(
             state.message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(hubName?.takeIf { it.isNotBlank() } ?: "The hub", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+                hubAddress?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                 Text("Last step of today's delivery run", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            state.run?.map?.hub?.let { hub ->
-                DriverButton("Navigate to the hub", onClick = { onNavigate("${hub.lat},${hub.lng}") }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.fillMaxWidth())
+            (hubTo ?: state.run?.map?.hub?.let { "${it.lat},${it.lng}" })?.let { to ->
+                DriverButton("Navigate to the hub", onClick = { onNavigate(to) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.fillMaxWidth())
             }
             if (ret == null) {
                 DriverState(Res.drawable.lucide_circle_check, "Nothing to return", "Every parcel from this run is back at the hub or delivered.")

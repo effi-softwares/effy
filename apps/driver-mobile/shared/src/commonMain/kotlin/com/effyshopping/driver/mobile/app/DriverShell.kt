@@ -361,6 +361,8 @@ fun DriverShell(
                         state = st,
                         hubName = session.driver.hub,
                         nextRun = todaySt.today?.nextDeliveryRun(route.runId),
+                        hubAddress = session.driver.hubAddress,
+                        hubTo = session.driver.hubDestination,
                         onNavigate = { address -> mapLauncher.navigateTo(address) },
                         onBack = { tabs.pop() },
                         onCheckIn = { handed, missing ->
@@ -402,6 +404,8 @@ fun DriverShell(
                         onBack = { tabs.pop() },
                         onNavigate = { address -> mapLauncher.navigateTo(address) },
                         onReturn = { handed -> vm.returnParcels(handed) },
+                        hubAddress = session.driver.hubAddress,
+                        hubTo = session.driver.hubDestination,
                     )
                 }
                 is DropRoute -> {

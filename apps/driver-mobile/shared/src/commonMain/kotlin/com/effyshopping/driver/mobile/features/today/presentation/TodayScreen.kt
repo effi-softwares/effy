@@ -161,7 +161,7 @@ fun TodayScreen(
                             description = "Dispatch has been told. You'll get work once it's fixed and cleared.",
                         )
                     }
-                    OnDuty(today, driver.hub, state.isReturning, onOpenRun, onOpenItem, onOpenReturn, onNavigate)
+                    OnDuty(today, driver.hub, state.isReturning, onOpenRun, onOpenItem, onOpenReturn, onNavigate, hubTo = driver.hubDestination, hubAddress = driver.hubAddress)
                 }
             }
         }
@@ -233,15 +233,18 @@ private fun OnDuty(
     onOpenItem: (TodayItem, Boolean) -> Unit,
     onOpenReturn: (String, Boolean) -> Unit,
     onNavigate: (String) -> Unit,
+    /** Where "Navigate" goes for the hub, from the driver's profile - the run map may be absent. */
+    hubTo: String? = null,
+    hubAddress: String? = null,
 ) {
     val runId = today.activeRunId
     val active = today.active
     val toReturn = today.toReturn
     when {
-        runId != null && active != null -> CurrentRun(today, runId, active, hub, onOpenRun, onOpenItem, onNavigate)
+        runId != null && active != null -> CurrentRun(today, runId, active, hub, onOpenRun, onOpenItem, onNavigate, hubTo)
         // A delivery run not yet loaded has one next step, before any drop.
         today.loadStep != null -> LoadStepCard(today, today.loadStep, onOpenRun)
-        toReturn != null -> ReturnStep(today, onOpenReturn, onNavigate, returning)
+        toReturn != null -> ReturnStep(today, onOpenReturn, onNavigate, returning, hubTo, hubAddress)
         else -> {
             DriverState(
                 Res.drawable.lucide_inbox,
@@ -312,6 +315,7 @@ private fun CurrentRun(
     onOpenRun: (String, Phase) -> Unit,
     onOpenItem: (TodayItem, Boolean) -> Unit,
     onNavigate: (String) -> Unit,
+    hubTo: String? = null,
 ) {
     val collection = today.phase == Phase.COLLECTION
     val open = rememberIsOpen(today.opening)
@@ -348,7 +352,7 @@ private fun CurrentRun(
             onClick = { onOpenRun(runId, today.phase) },
         )
     }
-    RunCard(today, runId, active, hub, collection, open, onOpenRun, onOpenItem, onNavigate)
+    RunCard(today, runId, active, hub, collection, open, onOpenRun, onOpenItem, onNavigate, hubTo)
     if (today.upNext.isNotEmpty()) {
         Column {
             DriverSectionLabel("Up next", Modifier.padding(top = 8.dp))
@@ -401,6 +405,7 @@ private fun RunCard(
     onOpenRun: (String, Phase) -> Unit,
     onOpenItem: (TodayItem, Boolean) -> Unit,
     onNavigate: (String) -> Unit,
+    hubTo: String? = null,
 ) {
     val shape = EffyStorefrontShape.banner
     val hubStop = active.kind == TodayItem.Kind.HUB_CHECKIN
@@ -467,7 +472,7 @@ private fun RunCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val address = when {
-                    hubStop -> today.map?.hub?.let { "${it.lat},${it.lng}" }
+                    hubStop -> hubTo ?: today.map?.hub?.let { "${it.lat},${it.lng}" }
                     collection -> active.place
                     else -> listOfNotNull(active.street, active.place).joinToString(", ").ifBlank { null }
                 }
@@ -545,7 +550,14 @@ private fun LoadStepCard(today: Today, step: com.effyshopping.driver.mobile.feat
 }
 
 @Composable
-private fun ReturnStep(today: Today, onOpenReturn: (String, Boolean) -> Unit, onNavigate: (String) -> Unit, returning: Boolean) {
+private fun ReturnStep(
+    today: Today,
+    onOpenReturn: (String, Boolean) -> Unit,
+    onNavigate: (String) -> Unit,
+    returning: Boolean,
+    hubTo: String? = null,
+    hubAddress: String? = null,
+) {
     val toReturn = today.toReturn ?: return
     RunHead(today, collection = false)
     val shape = EffyStorefrontShape.banner
@@ -562,12 +574,13 @@ private fun ReturnStep(today: Today, onOpenReturn: (String, Boolean) -> Unit, on
                 listOfNotNull(
                     first?.place?.let { "Not delivered at $it" + (first.reason?.let { r -> " - ${reasonWords(r)}" } ?: "") + "." },
                     "Check ${if (toReturn.count == 1) "it" else "them"} back in and the run is done.",
+                    hubAddress?.let { "The hub is at $it." },
                 ).joinToString(" "),
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val hubPoint = today.map?.hub?.let { "${it.lat},${it.lng}" }
+            val hubPoint = hubTo ?: today.map?.hub?.let { "${it.lat},${it.lng}" }
             DriverButton("To the hub", onClick = { hubPoint?.let(onNavigate) }, enabled = hubPoint != null, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.weight(1f))
             DriverButton(
                 if (toReturn.bagCodes.isNotEmpty()) "Scan in" else "Check in",

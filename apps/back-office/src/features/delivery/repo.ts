@@ -47,6 +47,7 @@ export function simulateFee(body: FeeSimulationRequest): Promise<FeeSimulationDT
 type SettingsRead = {
   hubLatitude: string | null
   hubLongitude: string | null
+  hubAddress: string | null
   samedayPrepBufferMin: number | null
 }
 export function getSettings(): Promise<SettingsRead> {
