@@ -13,6 +13,8 @@
 	     storyboarded. ⚠ Conflicts with INFOPLIST_KEY_UILaunchScreen_Generation, which is NO in
 	     project.pbxproj in the same change. The status bar is light on the dark splash; after launch the
 	     intro keeps it light, then the app sets it to its appearance. -->
+	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<false/>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleLightContent</string>
 	<key>UILaunchScreen</key>

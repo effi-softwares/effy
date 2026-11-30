@@ -56,6 +56,8 @@ fun EffyTheme(
  * - [link] the blue that is READ: links, back chevrons, icons. `colorScheme.primary` is the fill under white type, too dark on dark.
  * - [problem] rose, read: what went wrong, and what is refused. [problemMuted] the tint it sits on, [problemFill] under white type.
  *   Never decoration, and never alone: the words and a glyph say it too.
+ * - [attention] orange: time pressure only (due now). [attentionMuted] its tint.
+ * - [blockOff] … the grounds Today's block says the driver's state with. The same in both appearances, under white type.
  * - [scrim] the backdrop behind a sheet.
  */
 object EffyRoles {
@@ -69,7 +71,17 @@ object EffyRoles {
     val problemMuted: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.destructiveMuted, EffyColor.Dark.destructiveMuted)
     val problemFill: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.destructiveFill, EffyColor.Dark.destructiveFill)
     val onProblemFill: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.destructiveForeground, EffyColor.Dark.destructiveForeground)
+    val attention: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.attention, EffyColor.Dark.attention)
+    val attentionMuted: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.attentionMuted, EffyColor.Dark.attentionMuted)
     val scrim: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.scrim, EffyColor.Dark.scrim)
+
+    val blockOff: Color get() = EffyColor.Dark.card
+    val blockReady: Color get() = EffyColor.Light.brand
+    val blockRun: Color get() = EffyColor.Light.primaryFill
+    val blockDue: Color get() = EffyColor.Light.attention
+    val blockLate: Color get() = EffyColor.Light.destructive
+    val blockInk: Color get() = EffyColor.Light.primaryForeground
+    val blockOn: Color get() = EffyColor.Light.brandMuted
 
     /** The launch splash's fixed ground (#09090B, packages/brand SPLASH_GROUND) and its ink. No appearance. */
     val splashGround: Color get() = EffyColor.Light.foreground

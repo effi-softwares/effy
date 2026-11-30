@@ -62,7 +62,7 @@ fun PermissionPrimingScreen(firstName: String?, onContinue: () -> Unit) {
 private fun Reason(icon: DrawableResource, title: String, body: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(44.dp).clip(EffyStorefrontShape.card).background(EffyRoles.primaryMuted), contentAlignment = Alignment.Center) {
-            DriverIcon(icon, size = 22.dp, tint = MaterialTheme.colorScheme.primary)
+            DriverIcon(icon, size = 22.dp, tint = EffyRoles.link)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))

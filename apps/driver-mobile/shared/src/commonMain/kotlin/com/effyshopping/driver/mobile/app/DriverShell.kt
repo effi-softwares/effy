@@ -84,9 +84,7 @@ import kotlinx.coroutines.launch
 import com.effyshopping.mobile.kit.live.LiveState
 import com.effyshopping.driver.mobile.core.presentation.DriverBannerState
 import com.effyshopping.driver.mobile.core.presentation.DriverBanners
-import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
-import com.effyshopping.driver.mobile.core.presentation.DriverIconButton
 import com.effyshopping.driver.mobile.core.presentation.DriverTabBar
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,7 +94,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import com.effyshopping.driver.mobile.core.presentation.rememberLivePaused
 import com.effyshopping.driver.mobile.features.today.domain.TodayItem
 import com.effyshopping.driver.mobile.resources.lucide_history
-import com.effyshopping.driver.mobile.resources.lucide_lock
 import com.effyshopping.driver.mobile.resources.lucide_truck
 import com.effyshopping.driver.mobile.resources.lucide_user_round
 import kotlinx.coroutines.flow.map
@@ -213,6 +210,8 @@ fun DriverShell(
                     // Fallback only - the driver's own writes already re-read Today (`WorkChanges`); this
                     // catches anything that slipped past it (a write made before the app last closed, say).
                     LaunchedEffect(Unit) { vm.shown() }
+                    val pendingSteps by container.offlineQueue.pending.collectAsState()
+                    val pendingProofs by container.proofOutbox.pending.collectAsState()
                     TodayScreen(
                         driver = session.driver,
                         state = state,
@@ -246,9 +245,10 @@ fun DriverShell(
                             ConnectionBanners(container, offline = state.offline, syncedAt = state.syncedAtEpochMillis, onRefresh = vm::refresh, onDial = mapLauncher::dial)
                         },
                         bell = {
-                            phone?.let { DriverIconButton(Res.drawable.lucide_lock, SharedPhoneWords.of("account.lock"), it.lock) }
                             InboxBell(inboxCount, onClick = { tabs.push(InboxRoute) })
                         },
+                        phone = phone,
+                        pendingUpdates = pendingSteps.size + pendingProofs.size,
                     )
                 }
 
@@ -504,6 +504,10 @@ fun DriverShell(
                         analyticsOn = analyticsOn,
                         onToggleAnalytics = { container.setAnalyticsConsent(!analyticsOn) },
                         onOpenDuty = { tabs.selectTab(DriverTab.TODAY) },
+                        onGoOnDuty = {
+                            container.analyticsDriver.capture(AnalyticsEvent.DutyToggled(on = true))
+                            todayVm.toggleDuty()
+                        },
                         onOpenNotifications = { tabs.push(NotificationSettingsRoute) },
                         phone = phone,
                         onSignOut = {
@@ -582,6 +586,7 @@ private fun newTodayVm(container: AppContainer, session: SessionState.SignedIn) 
     initialVehicleLabel = session.driver.vehicleLabel,
     submitCheck = { changeId, answers -> container.submitVehicleCheck(changeId, answers) },
     readMe = { container.readMe() },
+    getHistory = { container.getHistory() },
 )
 
 /**

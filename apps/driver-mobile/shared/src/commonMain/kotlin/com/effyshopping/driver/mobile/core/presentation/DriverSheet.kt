@@ -49,7 +49,7 @@ fun DriverSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         sheetMaxWidth = 640.dp,
         shape = EffyStorefrontShape.sheetTop,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.surface,
         scrimColor = EffyRoles.scrim,
         dragHandle = {
             Box(
@@ -72,15 +72,15 @@ fun DriverSheet(
                     contentAlignment = androidx.compose.ui.Alignment.Center,
                 ) {
                     Box(
-                        Modifier.size(56.dp).clip(com.effyshopping.driver.mobile.design.EffyStorefrontShape.banner).background(MaterialTheme.colorScheme.surfaceVariant),
+                        Modifier.size(76.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = androidx.compose.ui.Alignment.Center,
-                    ) { DriverIcon(icon, size = 26.dp) }
+                    ) { DriverIcon(icon, size = 32.dp) }
                 }
             }
             if (title != null) {
                 Text(
                     title,
-                    fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold,
+                    fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold,
                     textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null,
                     modifier = Modifier.fillMaxWidth().padding(top = if (centred) 0.dp else 8.dp).semantics { heading() },
                 )

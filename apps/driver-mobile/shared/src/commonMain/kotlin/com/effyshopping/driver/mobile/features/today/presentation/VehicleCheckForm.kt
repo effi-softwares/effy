@@ -26,17 +26,10 @@ import com.effyshopping.driver.mobile.features.driver.domain.VehicleCheckAnswer
  * clears it - the driver is told that before they send.
  */
 @Composable
-fun VehicleCheckForm(vehicleLabel: String?, working: Boolean, onSubmit: (List<VehicleCheckAnswer>) -> Unit) {
+fun VehicleCheckForm(working: Boolean, onSubmit: (List<VehicleCheckAnswer>) -> Unit) {
     val answers = remember { mutableStateMapOf<CheckItem, CheckAnswer>() }
     val notes = remember { mutableStateMapOf<CheckItem, String>() }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Check your vehicle", fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                listOfNotNull(vehicleLabel, "Once a day, before you take work.").joinToString(" · "),
-                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         CheckItem.entries.forEach { item ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.label, style = MaterialTheme.typography.titleMedium)

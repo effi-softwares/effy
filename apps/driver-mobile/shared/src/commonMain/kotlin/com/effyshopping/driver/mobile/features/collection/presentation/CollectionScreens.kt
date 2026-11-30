@@ -520,7 +520,7 @@ private fun PackageRow(
                         }
                     }
                 }
-                val routeTint = if (p.goesToCourier) scheme.primary else EffyRoles.brand
+                val routeTint = if (p.goesToCourier) EffyRoles.link else EffyRoles.brand
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     DriverIcon(if (p.goesToCourier) Res.drawable.lucide_package else Res.drawable.lucide_truck, size = 15.dp, tint = routeTint)
                     Text(coverage(p), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = routeTint)
@@ -547,7 +547,7 @@ private fun PackageRow(
                             Text(
                                 "Undo", softWrap = false,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                color = scheme.primary, textDecoration = TextDecoration.Underline,
+                                color = EffyRoles.link, textDecoration = TextDecoration.Underline,
                                 modifier = Modifier.clickable(role = Role.Button, onClick = onUndo).padding(vertical = 8.dp),
                             )
                         }
@@ -820,8 +820,8 @@ private fun CheckedIn(split: HubSplit, nextRun: Pair<String, String>?) {
     if (split.toCourier > 0) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                DriverIcon(Res.drawable.lucide_package, size = 16.dp, tint = MaterialTheme.colorScheme.primary)
-                Text("Courier · ${split.toCourier}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                DriverIcon(Res.drawable.lucide_package, size = 16.dp, tint = EffyRoles.link)
+                Text("Courier · ${split.toCourier}", color = EffyRoles.link, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
             }
             DriverGroup {
                 DriverRow(
@@ -858,9 +858,9 @@ private fun SortTag(word: String, strong: Boolean, count: Int) {
 private fun Sending() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(64.dp).clip(CircleShape).background(EffyRoles.primaryMuted), contentAlignment = Alignment.Center) {
-            DriverIcon(Res.drawable.lucide_refresh_ccw, size = 28.dp, tint = MaterialTheme.colorScheme.primary)
+            DriverIcon(Res.drawable.lucide_refresh_ccw, size = 28.dp, tint = EffyRoles.link)
         }
-        Text("Saved on this phone", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.primary)
+        Text("Saved on this phone", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.link)
         Text("Checked in - sending", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
         Text(
             "You're offline. Your check-in sends as soon as there's signal. Where each parcel goes will show then - hand them all to the hub team now.",

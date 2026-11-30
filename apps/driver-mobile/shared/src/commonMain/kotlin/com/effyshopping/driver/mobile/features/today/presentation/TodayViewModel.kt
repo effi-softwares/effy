@@ -1,6 +1,9 @@
 package com.effyshopping.driver.mobile.features.today.presentation
 
 import com.effyshopping.driver.mobile.core.error.isFinal
+import com.effyshopping.driver.mobile.core.platform.localDateIso
+import com.effyshopping.driver.mobile.features.history.domain.History
+import com.effyshopping.driver.mobile.features.history.domain.HistoryDay
 import com.effyshopping.driver.mobile.core.offline.WriteOutcome
 import com.effyshopping.driver.mobile.core.offline.ActionIds
 import androidx.lifecycle.ViewModel
@@ -49,6 +52,8 @@ data class TodayUiState(
     val vehicleCheck: VehicleCheckStatus = VehicleCheckStatus.NONE,
     val vehicleLabel: String? = null,
     val isSubmittingCheck: Boolean = false,
+    /** What was finished today, read from History once nothing is in hand. Null until it is known. */
+    val doneToday: HistoryDay? = null,
 )
 
 /**
@@ -73,6 +78,8 @@ class TodayViewModel(
     initialVehicleLabel: String? = null,
     private val submitCheck: (suspend (changeId: String, answers: List<VehicleCheckAnswer>) -> VehicleCheckStatus)? = null,
     private val readMe: (suspend () -> Driver)? = null,
+    private val getHistory: (suspend () -> History)? = null,
+    private val todayIso: () -> String = { localDateIso(nowEpochMillis()) },
 ) : ViewModel() {
     private val ids = ActionIds(newChangeId)
     private val _state = MutableStateFlow(
@@ -107,7 +114,15 @@ class TodayViewModel(
                     syncedAtEpochMillis = if (fresh.stale) it.syncedAtEpochMillis else now(),
                 )
             }
+            readDoneToday(fresh)
         }
+    }
+
+    /** Nothing in hand: what was finished today, from the record. A failed read says nothing. */
+    private suspend fun readDoneToday(fresh: Today) {
+        if (fresh.activeRunId != null || fresh.loadStep != null || fresh.toReturn != null || fresh.stale) return
+        val read = getHistory ?: return
+        runCatching { read() }.onSuccess { h -> _state.update { it.copy(doneToday = h.days.firstOrNull { d -> d.date == todayIso() }) } }
     }
 
     /**
@@ -133,6 +148,7 @@ class TodayViewModel(
                         syncedAtEpochMillis = if (fresh.stale) it.syncedAtEpochMillis else now(),
                     )
                 }
+                readDoneToday(fresh)
             } catch (e: AppException) {
                 // With nothing to show, a failed read is the error screen. It used to fall through
                 // to the idle body, which told a driver whose run did not load "You're all caught up".

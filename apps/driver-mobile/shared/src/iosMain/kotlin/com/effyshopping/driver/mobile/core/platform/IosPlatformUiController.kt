@@ -6,7 +6,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import platform.Foundation.NSNotificationCenter
 import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 import platform.UIKit.UIAccessibilityReduceMotionStatusDidChangeNotification
+import platform.UIKit.UIApplication
+import platform.UIKit.UIStatusBarStyleDarkContent
+import platform.UIKit.UIStatusBarStyleLightContent
 import platform.UIKit.UIUserInterfaceStyle
+import platform.UIKit.setStatusBarStyle
 import platform.UIKit.UIViewController
 import platform.darwin.NSObjectProtocol
 
@@ -31,7 +35,16 @@ class IosPlatformUiController : PlatformUiController {
             } else {
                 UIUserInterfaceStyle.UIUserInterfaceStyleLight
             }
-        viewController?.setNeedsStatusBarAppearanceUpdate()
+    }
+
+    /**
+     * The app's, not a view controller's (`UIViewControllerBasedStatusBarAppearance` is off in Info.plist): SwiftUI's host
+     * owns the root and never asks the Compose one it holds.
+     */
+    override fun statusBarOn(dark: Boolean) {
+        UIApplication.sharedApplication.setStatusBarStyle(
+            if (dark) UIStatusBarStyleLightContent else UIStatusBarStyleDarkContent, animated = true,
+        )
     }
 
     override fun dispose() {

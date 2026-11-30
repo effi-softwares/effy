@@ -220,8 +220,8 @@ internal fun ProofReview(
                 Modifier.clickable(role = Role.Button, onClick = onRetake).padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                DriverIcon(Res.drawable.lucide_rotate_ccw, size = 18.dp, tint = MaterialTheme.colorScheme.primary)
-                Text("Retake", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
+                DriverIcon(Res.drawable.lucide_rotate_ccw, size = 18.dp, tint = EffyRoles.link)
+                Text("Retake", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.link, textDecoration = TextDecoration.Underline)
             }
             if (contactless) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -428,13 +428,13 @@ internal fun DeliveredView(
                 Modifier.size(64.dp).clip(CircleShape).background(if (offline) EffyRoles.primaryMuted else EffyRoles.brandMuted),
                 contentAlignment = Alignment.Center,
             ) {
-                DriverIcon(if (offline) Res.drawable.lucide_refresh_ccw else Res.drawable.lucide_check, size = 30.dp, tint = if (offline) MaterialTheme.colorScheme.primary else EffyRoles.brand)
+                DriverIcon(if (offline) Res.drawable.lucide_refresh_ccw else Res.drawable.lucide_check, size = 30.dp, tint = if (offline) EffyRoles.link else EffyRoles.brand)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (offline) "Saved - sending when you're back online" else "Proof recorded · customer told",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = if (offline) MaterialTheme.colorScheme.primary else EffyRoles.brand,
+                    color = if (offline) EffyRoles.link else EffyRoles.brand,
                 )
                 Text("Delivered", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
                 Text(

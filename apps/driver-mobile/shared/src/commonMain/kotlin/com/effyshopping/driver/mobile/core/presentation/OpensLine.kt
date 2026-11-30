@@ -1,5 +1,8 @@
 package com.effyshopping.driver.mobile.core.presentation
 
+import com.effyshopping.driver.mobile.features.delivery.domain.windowStateAt
+import com.effyshopping.driver.mobile.features.delivery.domain.WindowState
+import com.effyshopping.driver.mobile.features.delivery.domain.DeliveryWindow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -42,3 +45,31 @@ fun rememberIsOpen(opening: Opening?): Boolean {
     return open
 }
 
+
+/** How many whole minutes until [opening], rounded up; null once it has come. A clock: it re-words an instant already held. */
+@Composable
+fun rememberMinutesUntil(opening: Opening?): Int? {
+    fun left(): Int? = opening?.let { ((it.atEpochMillis - nowMillis()) + 59_999) / 60_000 }?.takeIf { it > 0 }?.toInt()
+    val minutes by produceState(initialValue = left(), opening) {
+        value = left()
+        while (value != null) {
+            delay(15_000)
+            value = left()
+        }
+    }
+    return minutes
+}
+
+/** Where the window stands now, re-judged while the screen stays up. A clock, as above. */
+@Composable
+fun rememberWindowState(window: DeliveryWindow?): WindowState? {
+    fun at(): WindowState? = window?.let { windowStateAt(nowMillis(), it) }
+    val state by produceState(initialValue = at(), window) {
+        value = at()
+        while (window != null) {
+            delay(15_000)
+            value = at()
+        }
+    }
+    return state
+}

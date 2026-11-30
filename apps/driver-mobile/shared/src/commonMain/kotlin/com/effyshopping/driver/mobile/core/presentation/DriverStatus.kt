@@ -1,7 +1,6 @@
 package com.effyshopping.driver.mobile.core.presentation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -12,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +26,7 @@ import com.effyshopping.driver.mobile.resources.lucide_store
 
 /**
  * Every status a driver screen says - "one word, one look" (the canvas's Foundations). Green only means
- * done; blue is the next thing to do; a problem is rose, with its word and glyph.
+ * done; blue is the next thing to do; orange is due now; a problem is rose, with its word and glyph.
  */
 enum class DriverStatus(val word: String) {
     Next("Next"),
@@ -58,13 +56,13 @@ private fun DriverStatus.icon(): org.jetbrains.compose.resources.DrawableResourc
     DriverStatus.Last -> null
 }
 
-private enum class Look { Blue, Green, Grey, Outline, Black, Rose }
+private enum class Look { Blue, Green, Grey, Orange, Black, Rose }
 
 private fun DriverStatus.look(): Look = when (this) {
     DriverStatus.Next, DriverStatus.OutForDelivery -> Look.Blue
     DriverStatus.Collected, DriverStatus.Delivered, DriverStatus.CheckedIn -> Look.Green
     DriverStatus.ToCollect, DriverStatus.Later -> Look.Grey
-    DriverStatus.DueNow -> Look.Outline
+    DriverStatus.DueNow -> Look.Orange
     DriverStatus.Late, DriverStatus.Short, DriverStatus.NotDelivered -> Look.Rose
     DriverStatus.Last -> Look.Black
 }
@@ -77,7 +75,7 @@ fun DriverStatusPill(status: DriverStatus, modifier: Modifier = Modifier, label:
         Look.Blue -> EffyRoles.primaryMuted to EffyRoles.link
         Look.Green -> EffyRoles.brandMuted to EffyRoles.brand
         Look.Grey -> scheme.surfaceVariant to scheme.onSurface
-        Look.Outline -> Color.Transparent to scheme.onSurface
+        Look.Orange -> EffyRoles.attentionMuted to EffyRoles.attention
         Look.Black -> scheme.onSurface to scheme.surface
         Look.Rose -> EffyRoles.problemMuted to EffyRoles.problem
     }
@@ -86,7 +84,6 @@ fun DriverStatusPill(status: DriverStatus, modifier: Modifier = Modifier, label:
             // The redesign's badges are small rounded rectangles (6 dp), not capsules.
             .clip(com.effyshopping.driver.mobile.design.EffyStorefrontShape.control)
             .background(bg)
-            .then(if (status.look() == Look.Outline) Modifier.border(1.dp, scheme.outline, com.effyshopping.driver.mobile.design.EffyStorefrontShape.control) else Modifier)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,

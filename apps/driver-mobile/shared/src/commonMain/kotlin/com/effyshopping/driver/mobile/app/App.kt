@@ -1,5 +1,7 @@
 package com.effyshopping.driver.mobile.app
 
+import com.effyshopping.driver.mobile.core.presentation.StatusBarGround
+import com.effyshopping.driver.mobile.core.presentation.LocalStatusBarGround
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.lifecycle.Lifecycle
@@ -72,7 +74,12 @@ fun App(
     // it owns the status bar (light on the dark splash); after, the theme does. `remember`, not saved:
     // a rotation does not replay it, a new process does.
     var introDone by remember { mutableStateOf(false) }
+    var introDark by remember { mutableStateOf(true) }
+    val statusBar = remember { StatusBarGround() }
     EffyTheme(mode = appearanceMode, onResolvedAppearance = { if (introDone) platformUiController.applyAppearance(it) }) {
+        val themeDark = LocalEffyDark.current
+        val barDark = if (introDone) statusBar.dark ?: themeDark else introDark
+        LaunchedEffect(barDark) { platformUiController.statusBarOn(barDark) }
         val session by container.session.state.collectAsState()
         val scope = rememberCoroutineScope()
         // Hold the live channel exactly while in the foreground and signed in.
@@ -135,6 +142,7 @@ fun App(
         }
 
         androidx.compose.runtime.CompositionLocalProvider(
+            LocalStatusBarGround provides statusBar,
             com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion provides platformState.reducedMotion,
         ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -204,7 +212,7 @@ fun App(
                 ready = session !is SessionState.Restoring && updateState != GateState.Checking,
                 darkTheme = LocalEffyDark.current,
                 reducedMotion = platformState.reducedMotion,
-                onDarkGround = platformUiController::applyAppearance,
+                onDarkGround = { introDark = it },
                 onFinished = { introDone = true },
             )
         }

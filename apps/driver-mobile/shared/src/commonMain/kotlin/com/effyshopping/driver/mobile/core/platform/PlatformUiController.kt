@@ -9,6 +9,8 @@ data class PlatformUiState(val reducedMotion: Boolean = false)
 interface PlatformUiController {
     val state: StateFlow<PlatformUiState>
     fun applyAppearance(isDark: Boolean)
+    /** The clock and signal: light on a dark ground, dark on a light one. Not always the theme's - Today's block has its own. */
+    fun statusBarOn(dark: Boolean)
     fun dispose()
 }
 
@@ -16,5 +18,6 @@ class NoOpPlatformUiController : PlatformUiController {
     private val mutableState = MutableStateFlow(PlatformUiState())
     override val state: StateFlow<PlatformUiState> = mutableState.asStateFlow()
     override fun applyAppearance(isDark: Boolean) = Unit
+    override fun statusBarOn(dark: Boolean) = Unit
     override fun dispose() = Unit
 }

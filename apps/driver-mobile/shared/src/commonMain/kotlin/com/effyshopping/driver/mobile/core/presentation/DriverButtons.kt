@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import org.jetbrains.compose.resources.DrawableResource
@@ -94,7 +95,7 @@ fun DriverButton(
         } else if (icon != null) {
             DriverIcon(icon, tint = fg, size = 18.dp)
         }
-        Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = fg, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false).padding(vertical = 6.dp))
         if (trailingIcon != null && !loading) DriverIcon(trailingIcon, tint = fg, size = 18.dp)
     }
 }

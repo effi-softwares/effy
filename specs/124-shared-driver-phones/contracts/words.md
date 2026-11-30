@@ -40,8 +40,8 @@ by tests on both sides. The design canvas is the reference for layout; these are
 | locked.offline | No connection. You can still unlock. |
 | locked.switch | Switch driver |
 | account.phone | Shared Effy phone |
-| account.lock / lockHint | Lock now / Locks by itself after 10 minutes away |
-| account.changePin | Change your PIN |
+| account.lock / lockHint | Lock phone / Locks by itself after 10 minutes away |
+| account.changePin | Change PIN |
 | endShift.button / hint | End shift / Signs you out of this phone for the next driver. |
 | endShift.title / text | End your shift? / You'll be signed out of {phone}. The next driver signs in with their own PIN. |
 | endShift.work | You still have work on {run}. It stays yours until dispatch moves it. |

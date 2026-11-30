@@ -148,7 +148,7 @@ fun DriverChoice(
                     Text(
                         tag,
                         style = MaterialTheme.typography.labelSmall,
-                        color = scheme.primary,
+                        color = EffyRoles.link,
                         modifier = Modifier.clip(EffyStorefrontShape.control).background(com.effyshopping.driver.mobile.core.theme.EffyRoles.primaryMuted).padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }

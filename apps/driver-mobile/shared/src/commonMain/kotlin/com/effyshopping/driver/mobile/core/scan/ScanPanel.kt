@@ -265,7 +265,7 @@ fun ScanPanel(
                 Text(listTitle(scanned.size, total), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text(
                     "Type a code",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = EffyRoles.link,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                     textDecoration = TextDecoration.Underline,
                     modifier = Modifier.padding(start = 12.dp, top = 4.dp).clickable(role = Role.Button) { typing = true },
@@ -568,7 +568,7 @@ private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, last: Bo
                 item.meta?.let { meta ->
                     val (tint, icon) = when (item.tone) {
                         RouteTone.Effy -> EffyRoles.brand to Res.drawable.lucide_truck
-                        RouteTone.Courier -> scheme.primary to Res.drawable.lucide_package
+                        RouteTone.Courier -> EffyRoles.link to Res.drawable.lucide_package
                         RouteTone.None -> scheme.onSurfaceVariant to null
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {

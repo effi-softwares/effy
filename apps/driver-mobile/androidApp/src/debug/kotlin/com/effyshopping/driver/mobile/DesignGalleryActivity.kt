@@ -1,5 +1,11 @@
 package com.effyshopping.driver.mobile
 
+import com.effyshopping.driver.mobile.core.presentation.LocalStatusBarGround
+import com.effyshopping.driver.mobile.core.presentation.StatusBarGround
+import com.effyshopping.driver.mobile.core.platform.AndroidPlatformUiController
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import android.graphics.Color
 import android.os.Bundle
@@ -109,7 +115,13 @@ class DesignGalleryActivity : ComponentActivity() {
         val dark = intent.getStringExtra("dark") == "true"
         setContent {
             EffyTheme(mode = if (dark) AppearanceMode.Dark else AppearanceMode.Light) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Gallery(screen) }
+                val bar = remember { StatusBarGround() }
+                val ui = remember { AndroidPlatformUiController(this, window) }
+                val onDark = bar.dark ?: dark
+                LaunchedEffect(onDark) { ui.applyAppearance(dark); ui.statusBarOn(onDark) }
+                CompositionLocalProvider(LocalStatusBarGround provides bar) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Gallery(screen) }
+                }
             }
         }
     }
@@ -235,27 +247,46 @@ private val drop = Drop(
 private fun Gallery(screen: String) {
     val noop: () -> Unit = {}
     when (screen) {
-        "today", "today-delivery", "today-off", "today-return" -> Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
-                TodayScreen(
-                    driver = driver,
-                    state = when (screen) {
-                        "today-off" -> TodayUiState(dutyStatus = DutyStatus.OFF_DUTY)
-                        "today-return" -> TodayUiState(
-                            dutyStatus = DutyStatus.ON_DUTY,
-                            today = Today(
-                                Phase.DELIVERY, "run-d", null, emptyList(), 0, dueLabel = "6 pm",
-                                toReturn = ParcelsToReturn("run-d", 2, listOf("EF-20466"), listOf(ReturnParcel("EF-20466-1", "AAAAA1", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA1")))),
-                                progress = TodayProgress(done = 7, total = 7, delivered = 6, notDelivered = 1),
-                            ),
-                        )
-                        else -> TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = today(if (screen == "today") Phase.COLLECTION else Phase.DELIVERY))
-                    },
-                    onToggleDuty = noop, onRefresh = noop, onOpenRun = { _, _ -> }, onOpenItem = { _, _ -> }, onOpenReturn = { _, _ -> }, onNavigate = {},
-                )
+        "today", "today-delivery", "today-late", "today-early", "today-off", "today-return", "today-opens", "today-load", "today-none", "today-done", "today-loading", "today-failed", "today-check", "today-changed" ->
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
+                    val d = today(Phase.DELIVERY)
+                    val idle = Today(Phase.IDLE, null, null, emptyList(), 0)
+                    fun on(t: Today?) = TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = t)
+                    TodayScreen(
+                        driver = driver.copy(hubAddress = "12 Example St, Carlton VIC 3053"),
+                        state = when (screen) {
+                            "today-off" -> TodayUiState(dutyStatus = DutyStatus.OFF_DUTY)
+                            "today-return" -> on(
+                                Today(
+                                    Phase.DELIVERY, "run-d", null, emptyList(), 0, dueLabel = "6 pm",
+                                    toReturn = ParcelsToReturn("run-d", 2, listOf("EF-20466"), listOf(ReturnParcel("EF-20466-1", "AAAAA1", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA1")))),
+                                    progress = TodayProgress(done = 7, total = 7, delivered = 6, notDelivered = 1),
+                                ),
+                            )
+                            "today-late" -> on(d.copy(active = d.active!!.copy(street = "27 Rathdowne St", window = window("Today, 2 pm – 4 pm", -200, 120)), progress = TodayProgress(4, 7, 3, 1)))
+                            "today-early" -> on(d.copy(active = d.active!!.copy(window = window("Today, 4 pm – 6 pm", 60, 120))))
+                            "today-opens" -> on(d.copy(opening = Opening(now + 28 * 60_000L, "3:15 pm"), progress = TodayProgress(0, 7)))
+                            "today-load" -> on(d.copy(active = null, loadStep = com.effyshopping.driver.mobile.features.today.domain.LoadStep("run-d", 12, 7), progress = TodayProgress(0, 7)))
+                            "today-none" -> on(idle)
+                            "today-done" -> on(idle).copy(
+                                doneToday = HistoryDay(
+                                    "x", listOf(HistoryRunRow("r1", "collection", "2026-11-30T00:48:00Z", 5, 17), HistoryRunRow("r2", "delivery", "2026-11-30T06:52:00Z", 7, 12)),
+                                    (1..7).map { HistoryDropRow("d$it", "EF", "Carlton", "", true, failureReason = if (it == 3) "nobody_home" else null) },
+                                ),
+                            )
+                            "today-loading" -> on(null)
+                            "today-failed" -> on(null).copy(loadFailed = true)
+                            "today-check" -> on(null).copy(vehicleCheck = com.effyshopping.driver.mobile.features.driver.domain.VehicleCheckStatus.DUE, vehicleLabel = "Van · ABC-123")
+                            "today-changed" -> on(today(Phase.COLLECTION).copy(changedNote = "Northcote and Thornbury are now at the end."))
+                            else -> on(today(if (screen == "today") Phase.COLLECTION else Phase.DELIVERY))
+                        },
+                        onToggleDuty = noop, onRefresh = noop, onOpenRun = { _, _ -> }, onOpenItem = { _, _ -> }, onOpenReturn = { _, _ -> }, onNavigate = {},
+                        bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, noop) }, phone = PhoneActions("Van 3 phone", noop, noop, {}),
+                    )
+                }
+                DriverTabBar(DriverTab.TODAY, {})
             }
-            DriverTabBar(DriverTab.TODAY, {})
-        }
         "collection-run" -> CollectionRunScreen(CollectionUiState(run = collectionRun), "Carlton hub", noop, {}, noop, noop)
         "shop-stop" -> ShopStopScreen(
             CollectionUiState(run = collectionRun, stop = shopStop, confirmedPackageIds = setOf("EF-20481-2", "EF-20514-1"), reportedPackages = mapOf("EF-20530-1" to PackageProblem("Missing", null))),

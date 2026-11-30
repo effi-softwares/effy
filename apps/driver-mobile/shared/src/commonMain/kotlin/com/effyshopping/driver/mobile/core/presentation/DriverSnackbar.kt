@@ -97,7 +97,7 @@ fun DriverSnackbar(
             if (s.actionLabel != null && s.onAction != null) {
                 Text(
                     s.actionLabel,
-                    color = scheme.primary,
+                    color = EffyRoles.link,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     modifier = Modifier
                         .heightIn(min = DriverSize.target)

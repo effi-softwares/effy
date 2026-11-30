@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.core.presentation
 
+import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,8 +78,8 @@ fun DriverInlineBar(
                 .padding(end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DriverIcon(Res.drawable.lucide_chevron_left, size = 28.dp, tint = MaterialTheme.colorScheme.primary)
-            Text(backLabel, color = MaterialTheme.colorScheme.primary, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            DriverIcon(Res.drawable.lucide_chevron_left, size = 28.dp, tint = EffyRoles.link)
+            Text(backLabel, color = EffyRoles.link, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
             title,
@@ -94,7 +95,7 @@ fun DriverInlineBar(
         } else if (actionLabel != null && onAction != null) {
             Text(
                 actionLabel,
-                color = MaterialTheme.colorScheme.primary,
+                color = EffyRoles.link,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.align(Alignment.CenterEnd).heightIn(min = DriverSize.target).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 12.dp, vertical = 12.dp),

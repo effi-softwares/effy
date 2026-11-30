@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.effyshopping.driver.mobile.core.presentation.StatusBarOn
 import com.effyshopping.driver.mobile.core.theme.LocalEffyDark
 
 /** A dialog window that reaches every edge of the screen: no strip of anything else above or below it. */
@@ -21,6 +22,7 @@ internal expect fun WindowBars(dark: Boolean)
 fun FullScreenWindow(onBack: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = { onBack?.invoke() }, properties = fullScreenWindow(dismissOnBack = onBack != null)) {
         WindowBars(LocalEffyDark.current)
+        StatusBarOn(LocalEffyDark.current)
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { content() }
     }
 }

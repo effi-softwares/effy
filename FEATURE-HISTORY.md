@@ -32,6 +32,12 @@ Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 12
   `FullScreenWindow` for the lock (edge to edge on both platforms), `EffyRoles.link` for blue that is read. (3) The keypad lost a digit
   when two landed in one frame. Not yet on a real phone. (4) The operator removed "no red" (constitution
   v4.2.0): problems in the whole driver app are rose (`EffyRoles.problem*`, `destructiveMuted` added to the generated themes).
+- **Driver app redesign, stage 1 (2026-11-30).** Canvas "Effy Driver - app redesign", page "Home B, refined" (option 1) and the Account
+  row. Today is one coloured block (`HomeBlock.kt`, pure, `HomeBlockTest`): black off duty, green waiting/done, blue working, orange due,
+  rose late; one button; duty pill, lock and bell small on top. "Run done" is read from History (`readDoneToday`), never guessed.
+  ⚠ The status bar is said by `StatusBarOn` (last speaker wins), apart from `applyAppearance`; on iOS it is the app's
+  (`UIViewControllerBasedStatusBarAppearance` = NO). Alerts, rows and tabs lost their boxes (`DriverAlert`, `DriverListRow`,
+  `DriverStopRow`). `attention` (orange) added to the generated themes. Not yet: runs, stops, scanning, proof, hub, History, inbox, Help.
 - **Known failures not from this work:** `package-status.guard`; fleet `driver-told.container` "dispatch's answers"
   (`vehicle_papers_expired`, 957d7ac2); `check-no-telemetry-pii.sh` (the word `email(` in `drain.ts`).
 

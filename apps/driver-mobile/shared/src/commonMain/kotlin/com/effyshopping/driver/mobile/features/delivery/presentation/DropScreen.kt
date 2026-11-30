@@ -202,7 +202,7 @@ private fun OpenDrop(
                     ).joinToString(" · ")
                     if (note.isNotEmpty()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            DriverIcon(Res.drawable.lucide_house, size = 18.dp, tint = MaterialTheme.colorScheme.primary)
+                            DriverIcon(Res.drawable.lucide_house, size = 18.dp, tint = EffyRoles.link)
                             Text(note, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -373,7 +373,7 @@ private fun InstructionCallout(drop: Drop) {
     ) {
         DriverIcon(
             if (drop.handover == Handover.MeetAtDoor) Res.drawable.lucide_hand else Res.drawable.lucide_house,
-            size = 20.dp, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp),
+            size = 20.dp, tint = EffyRoles.link, modifier = Modifier.padding(top = 2.dp),
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             drop.handover?.let { h ->

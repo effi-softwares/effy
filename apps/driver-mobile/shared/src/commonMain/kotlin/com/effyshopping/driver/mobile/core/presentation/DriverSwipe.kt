@@ -101,7 +101,7 @@ fun DriverSwipeToConfirm(
             val offset = remember { Animatable(0f) }
             LaunchedEffect(enabled) { if (enabled && !committed) offset.snapTo(0f) }
             val progress = if (maxPx > 0f) (offset.value / maxPx).coerceIn(0f, 1f) else 0f
-            val ink = if (!enabled) scheme.onSurfaceVariant else if (committed) EffyRoles.brand else scheme.primary
+            val ink = if (!enabled) scheme.onSurfaceVariant else if (committed) EffyRoles.brand else EffyRoles.link
             Text(
                 label,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
