@@ -216,6 +216,7 @@ B sees none of A's inbox, history or run, and a notification sent to A does not 
 - **A driver is suspended or offboarded while signed in**: their session ends on every phone as today; on a locked phone the PIN no longer
   unlocks once the phone reaches Effy.
 - **Two drivers share a first name and initial**: both are shown with their full name.
+- **A first name that is only an initial ("T Van Driver")**: shown with the full name, so a name is never only letters (operator, 2026-12-01).
 - **A registration code is shown on a screen someone photographs**: it works once, for 10 minutes, and the registration is
   in the activity log under the staff member who made it.
 
@@ -361,7 +362,7 @@ B sees none of A's inbox, history or run, and a notification sent to A does not 
   reset it). Shop and back-office sign-in are unchanged.
 - **Driver management (056)**: drivers' status (active, suspended, offboarded), name, contact phone and the driver's page
   in back-office. Drivers have one name field; "first name and last initial" is its first and last words. There is no
-  driver photo, so the avatar is the initials.
+  driver photo; since 125 the avatar is the one the driver chose, or the parcel box until they have.
 - **Notifications (109-123)**: push delivery follows the signed-in driver.
 
 ## Out of Scope

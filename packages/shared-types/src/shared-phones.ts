@@ -178,10 +178,12 @@ function words(name: string): string[] {
 function short(name: string): string {
   const w = words(name)
   if (w.length <= 1) return w[0] ?? ""
+  // "T D." would be only letters: someone entered with an initial for a first name keeps all of it.
+  if (w[0]!.replace(/\./g, "").length < 2) return w.join(" ")
   return `${w[0]} ${w[w.length - 1]![0]!.toUpperCase()}.`
 }
 
-/** "Priya Sharma" → "Priya S."; the full name when another listed person has the same short name; one word → itself. */
+/** "Priya Sharma" → "Priya S."; never only letters ("T Van Driver" stays whole); the full name when another listed person has the same short name; one word → itself. */
 export function shortName(name: string, others: readonly string[] = []): string {
   const mine = short(name)
   const clash = others.some((o) => o.trim() !== name.trim() && short(o) === mine)

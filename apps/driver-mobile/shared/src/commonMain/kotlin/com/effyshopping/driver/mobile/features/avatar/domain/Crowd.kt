@@ -57,6 +57,10 @@ class Crowd(val count: Int) {
         /** One grid step, and the picture in the middle, in design units (a 346-wide stage). */
         const val STEP = 86f
         const val PICTURE = 200f
+        const val MIDDLE = 0.9f
+        /** The circle behind the one in the middle, its centre this much lower. */
+        const val CIRCLE = 106f
+        const val CIRCLE_DROP = 8f
         /** A thumb's travel is eased: the crowd moves a little less than the thumb. */
         const val TRAVEL = 0.62f
         /** The part of a picture that is not empty edge. */
@@ -68,10 +72,10 @@ class Crowd(val count: Int) {
         /** How far from the middle, in design units, for someone [n] steps from it. */
         fun reach(n: Float): Float = 72f * n + 94f * (1f - exp(-(n / 0.58f) * (n / 0.58f)))
 
-        /** How big, 1 in the middle. */
+        /** How much of [PICTURE] is drawn: in the middle, small enough that nobody touches the circle they stand on. */
         fun size(n: Float): Float {
             val q = min(1f, n / 0.86f)
-            return 1f - 0.61f * (q * q * (3f - 2f * q)) - 0.035f * (n - 1f).coerceIn(0f, 3f)
+            return MIDDLE - (MIDDLE - 0.39f) * (q * q * (3f - 2f * q)) - 0.035f * (n - 1f).coerceIn(0f, 3f)
         }
 
         fun strength(n: Float): Float = if (n < 0.5f) 1f else max(0.5f, 1.12f - 0.55f * min(n, 1.1f))

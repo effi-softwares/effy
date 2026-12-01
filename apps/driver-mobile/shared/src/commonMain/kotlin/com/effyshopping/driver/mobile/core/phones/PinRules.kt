@@ -21,7 +21,12 @@ private fun nameWords(name: String): List<String> = name.trim().split(Regex("\\s
 
 private fun short(name: String): String {
     val w = nameWords(name)
-    return if (w.size <= 1) w.firstOrNull().orEmpty() else "${w.first()} ${w.last().first().uppercase()}."
+    return when {
+        w.size <= 1 -> w.firstOrNull().orEmpty()
+        // "T D." would be only letters: someone entered with an initial for a first name keeps all of it.
+        w.first().replace(".", "").length < 2 -> w.joinToString(" ")
+        else -> "${w.first()} ${w.last().first().uppercase()}."
+    }
 }
 
 /** "Priya Sharma" → "Priya S."; the full name when another listed person shortens to the same. */
@@ -29,15 +34,6 @@ fun shortName(name: String, others: List<String> = emptyList()): String {
     val mine = short(name)
     val clash = others.any { it.trim() != name.trim() && short(it) == mine }
     return if (clash) nameWords(name).joinToString(" ") else mine
-}
-
-fun initialsOf(name: String): String {
-    val w = nameWords(name)
-    return when (w.size) {
-        0 -> ""
-        1 -> w[0].first().uppercase()
-        else -> "${w.first().first()}${w.last().first()}".uppercase()
-    }
 }
 
 /** The registration code in what was scanned or typed, or null. Spaces and case are forgiven; nothing else is. */

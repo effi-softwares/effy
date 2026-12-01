@@ -47,7 +47,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
-import com.effyshopping.driver.mobile.core.phones.initialsOf
 import com.effyshopping.driver.mobile.core.platform.rememberTurnOnNotifications
 import com.effyshopping.driver.mobile.core.presentation.DriverAlert
 import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
@@ -134,11 +133,13 @@ fun AccountScreen(
     val on = driver.dutyStatus == DutyStatus.ON_DUTY
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp + LocalBarRoom.current)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Box(
-                Modifier.size(136.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Change it", onClick = onChangeAvatar).semantics { contentDescription = "Your avatar" },
-                contentAlignment = Alignment.Center,
-            ) {
-                DriverPortrait(driver.avatar, initialsOf(driver.name.ifBlank { driver.workEmail.substringBefore("@") }), if (driver.avatar != null) 128.dp else 100.dp)
+            Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
+                // Pressed as a circle, but nothing of the picture is cut to one.
+                Box(
+                    Modifier.fillMaxSize().clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Change it", onClick = onChangeAvatar)
+                        .semantics { contentDescription = "Your avatar" },
+                )
+                DriverPortrait(driver.avatar, 124.dp)
                 Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(36.dp).clip(CircleShape).background(scheme.background).padding(3.dp).clip(CircleShape).background(scheme.surfaceVariant), contentAlignment = Alignment.Center) {
                     DriverIcon(Res.drawable.lucide_pencil, size = 15.dp)
                 }

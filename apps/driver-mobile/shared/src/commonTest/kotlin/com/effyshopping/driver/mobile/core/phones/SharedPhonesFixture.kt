@@ -235,6 +235,20 @@ internal const val SHARED_PHONES_FIXTURE = """{
       "initials": "TR"
     },
     {
+      "name": "T Van Driver",
+      "others": [],
+      "short": "T Van Driver",
+      "initials": "TD"
+    },
+    {
+      "name": "J. Reid",
+      "others": [
+        "Priya Sharma"
+      ],
+      "short": "J. Reid",
+      "initials": "JR"
+    },
+    {
       "name": "",
       "others": [],
       "short": "",

@@ -12,7 +12,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,17 +48,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,45 +76,40 @@ import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
 import com.effyshopping.driver.mobile.core.presentation.driverStep
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.resources.Res
-import com.effyshopping.driver.mobile.resources.lucide_check
 import com.effyshopping.driver.mobile.resources.lucide_chevron_left
 import com.effyshopping.driver.mobile.resources.lucide_delete
 import com.effyshopping.driver.mobile.resources.lucide_smartphone
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** The driver while the platform answers: an arc goes round as it checks, and they turn into a green tick when it says yes. */
+/**
+ * The driver, above their PIN. Nothing is drawn round them: they bob with the dots while it is checked, give one small hop
+ * when it is right, and shake their head when it is not. With reduced motion they stand still and the dots say it.
+ */
 @Composable
-private fun CheckedPortrait(avatar: String?, initials: String, size: Dp, checking: Boolean, good: Boolean) {
+private fun PinPortrait(avatar: String?, size: Dp, checking: Boolean, good: Boolean, wrongTimes: Int) {
     val still = LocalReducedMotion.current
-    val link = EffyRoles.link
-    val brand = EffyRoles.brandFill
-    val ring by animateFloatAsState(if (checking || good) 1f else 0f, tween(200), label = "ring")
-    val turn = if (checking && !still) {
-        rememberInfiniteTransition(label = "checking").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "turn").value
+    val hop = remember { Animatable(0f) }
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(good) {
+        if (!good || still) return@LaunchedEffect
+        hop.animateTo(-14f, tween(140))
+        hop.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 320f))
+    }
+    LaunchedEffect(wrongTimes) { if (wrongTimes > 0 && !still) for (x in listOf(5f, -5f, 4f, -3f, 0f)) shake.animateTo(x, tween(60)) }
+    val bob = if (checking && !still) {
+        rememberInfiniteTransition(label = "bob").animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "bob")
     } else {
-        0f
+        null
     }
-    val ground by animateFloatAsState(if (good) 1f else 0f, tween(220), label = "ground")
-    Box(Modifier.size(size + 14.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = 3.dp.toPx()
-            if (ring > 0f) {
-                drawArc(
-                    if (good) brand else link, turn - 90f, if (good || still) 360f else 100f, false,
-                    Offset(w / 2, w / 2), Size(this.size.width - w, this.size.height - w), alpha = ring, style = Stroke(w, cap = StrokeCap.Round),
-                )
-            }
-        }
-        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ground }.clip(CircleShape).background(brand))
-            AnimatedContent(good, transitionSpec = { driverStep(forward = true, still = true) }, label = "tick") { done ->
-                if (done) DriverIcon(Res.drawable.lucide_check, size = size * 0.46f, tint = EffyRoles.brandForeground)
-                // Inside the arc, with room all round.
-                else DriverPortrait(avatar, initials, if (avatar != null) size * 0.94f else size)
-            }
-        }
-    }
+    DriverPortrait(
+        avatar, size,
+        Modifier.padding(bottom = 4.dp).graphicsLayer {
+            translationY = (hop.value + (bob?.let { -4f * sin(PI * it.value).toFloat() } ?: 0f)).dp.toPx()
+            rotationZ = shake.value
+            transformOrigin = TransformOrigin(0.5f, 1f)
+        },
+    )
 }
 
 /** Which phone this is, quietly, at the top of every screen before work. */
@@ -160,7 +153,7 @@ private fun StepBars(step: Int, modifier: Modifier = Modifier) {
  * shake once and go rose when it is not. With reduced motion they only fill, and the words alone say the rest.
  */
 @Composable
-private fun PinDots(filled: Int, wrongTimes: Int, checking: Boolean, good: Boolean, wrong: Boolean) {
+private fun PinDots(filled: Int, wrongTimes: Int, checking: Boolean, good: Boolean, wrong: Boolean, spoken: String?) {
     val shift = remember { Animatable(0f) }
     val still = LocalReducedMotion.current
     val haptics = LocalHapticFeedback.current
@@ -178,7 +171,11 @@ private fun PinDots(filled: Int, wrongTimes: Int, checking: Boolean, good: Boole
     val scheme = MaterialTheme.colorScheme
     val on = if (good) EffyRoles.brand else EffyRoles.link
     Row(
-        Modifier.offset(x = shift.value.dp).clearAndSetSemantics { contentDescription = "$filled of $PIN_LENGTH digits entered" },
+        Modifier.offset(x = shift.value.dp).clearAndSetSemantics {
+            // Said, not shown: the dots and the name are all there is to see.
+            contentDescription = listOfNotNull(spoken, if (checking || good) null else "$filled of $PIN_LENGTH digits entered").joinToString(". ")
+            if (checking) liveRegion = LiveRegionMode.Polite
+        },
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         repeat(PIN_LENGTH) { i ->
@@ -250,12 +247,13 @@ fun PinScreen(
     pin: String,
     onPinChange: (String) -> Unit,
     onComplete: (String) -> Unit,
-    prompt: String,
+    /** A sentence under the title; null where the name and the dots say enough ([spoken] then says it to a screen reader). */
+    prompt: String?,
     modifier: Modifier = Modifier,
     title: String? = null,
-    initials: String? = null,
-    /** The avatar they chose, in place of [initials]. */
-    avatar: String? = null,
+    spoken: String? = null,
+    /** Whose PIN it is: their avatar, or the parcel box. Absent where a PIN is being chosen. */
+    portrait: Portrait? = null,
     phoneName: String? = null,
     backLabel: String? = null,
     onBack: (() -> Unit)? = null,
@@ -288,6 +286,8 @@ fun PinScreen(
                 phoneName?.let { PhoneName(it, Modifier.align(Alignment.CenterEnd)) }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // What the name, the dots and a line of words leave: on a short phone the picture gives way, and nothing scrolls.
+                val picture = (maxHeight - 188.dp).coerceIn(48.dp, 132.dp)
                 val words = rememberScrollState()
                 // What went wrong is never below the fold.
                 LaunchedEffect(said, words.maxValue) { if (said != null) words.animateScrollTo(words.maxValue) }
@@ -295,7 +295,7 @@ fun PinScreen(
                     Modifier.fillMaxWidth().verticalScroll(words).heightIn(min = maxHeight).padding(horizontal = 28.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 ) {
-                    initials?.let { CheckedPortrait(avatar, it, if (key > 70.dp) 96.dp else 64.dp, checking = busy && !good, good = good) }
+                    portrait?.let { PinPortrait(it.avatar, picture, checking = busy && !good, good = good, wrongTimes = wrongTimes) }
                     AnimatedContent(
                         Triple(step ?: 0, title, prompt), contentKey = { it.first },
                         transitionSpec = { driverStep(forward = targetState.first > initialState.first, still = still) }, label = "step",
@@ -307,13 +307,15 @@ fun PinScreen(
                                     textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() },
                                 )
                             }
-                            Text(
-                                p, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 340.dp),
-                            )
+                            p?.let {
+                                Text(
+                                    it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 340.dp),
+                                )
+                            }
                         }
                     }
-                    Box(Modifier.padding(top = 18.dp, bottom = 12.dp)) { PinDots(pin.length, wrongTimes, busy, good, wrong = said?.problem == true) }
+                    Box(Modifier.padding(top = 18.dp, bottom = 12.dp)) { PinDots(pin.length, wrongTimes, busy, good, wrong = said?.problem == true, spoken = spoken) }
                     // Room kept for a line, so the dots do not jump when one is said.
                     Box(Modifier.fillMaxWidth().heightIn(min = 30.dp)) { DriverMessage(said) }
                 }
@@ -340,6 +342,9 @@ fun PinScreen(
         }
     }
 }
+
+/** Whose picture is above a PIN. */
+class Portrait(val avatar: String?)
 
 private class Typed(var value: String)
 

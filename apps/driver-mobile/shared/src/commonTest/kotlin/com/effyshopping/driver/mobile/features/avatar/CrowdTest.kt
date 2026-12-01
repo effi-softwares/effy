@@ -1,8 +1,10 @@
 package com.effyshopping.driver.mobile.features.avatar
 
 import com.effyshopping.driver.mobile.features.avatar.domain.Crowd
+import com.effyshopping.driver.mobile.features.avatar.domain.DEFAULT_AVATAR
 import com.effyshopping.driver.mobile.features.avatar.domain.DRIVER_AVATARS
 import com.effyshopping.driver.mobile.features.avatar.domain.Spot
+import com.effyshopping.driver.mobile.features.avatar.domain.shownAvatar
 import com.effyshopping.driver.mobile.features.avatar.presentation.asksForAvatar
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
@@ -76,5 +78,12 @@ class CrowdTest {
         // One from a newer server, with no picture here: they have chosen.
         assertFalse(asksForAvatar(ada.copy(avatar = "z99"), offline = false))
         assertNotNull(DRIVER_AVATARS.firstOrNull { it.id == "m01" })
+    }
+
+    @Test
+    fun aDriverWithNoneIsShownAsTheParcelBoxAndStillAsked() {
+        for (none in listOf(null, "", "z99")) assertEquals(DEFAULT_AVATAR, shownAvatar(none).id)
+        assertEquals("m05", shownAvatar("m05").id)
+        assertTrue(asksForAvatar(ada, offline = false))
     }
 }

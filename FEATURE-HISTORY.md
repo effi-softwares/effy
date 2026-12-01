@@ -19,6 +19,14 @@ DEPLOYED OR WALKED.** A driver chooses one of 72 3D avatars; it replaces the ini
   Android debug build, iOS Kotlin compile; on an emulator in light and dark, a small screen with large text, drag, throw, tap, offline.
   **Not verified:** iPhone, TalkBack / VoiceOver, the haptic tick, a real save against the API. Known before this: the
   `package-status.guard` failure (099's).
+- **After the first phone test (2026-12-01).** (1) For a frame or two the avatar arriving in the middle was drawn with the LAST one's large
+  picture: `produceState` keeps its old value when its key changes. The picture is now remembered for its id. (2) Avatars touched the
+  circle: the middle one is drawn at 0.9 (`Crowd.MIDDLE`), two wide ones smaller; every picture measured, at least 8 units clear. (3) Account cut the
+  shoulders to a circle.
+- **The PIN page and the default (2026-12-01, operator).** Until a driver chooses they are shown as the parcel box (`DEFAULT_AVATAR`; still asked), so
+  no screen draws initials. The PIN page has no ring, no tick and no sentence: the avatar bobs with the dots, hops when right, shakes its head when
+  wrong; what was written is said to a screen reader. `shortName` never gives only letters ("T Van Driver" stays whole; both
+  twins and the fixture) - the list needs `driver` deployed.
 
 **124 - Shared Driver Phones** ([specs/124-shared-driver-phones](specs/124-shared-driver-phones/spec.md)). ✅ **BUILT
 2026-11-30; APPLIED, SEEDED AND DEPLOYED TO DEV (operator, same day); NOT WALKED.** Constitution **v4.1.0** (operator, 2026-11-30): a driver PIN on

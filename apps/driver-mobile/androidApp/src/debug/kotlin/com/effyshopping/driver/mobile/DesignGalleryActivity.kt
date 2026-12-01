@@ -370,11 +370,12 @@ private fun Gallery(screen: String) {
         "roster-loading" -> RosterScreen(RosterUiState(), "Van 3 phone", {}, noop, noop)
         "roster-offline" -> RosterScreen(RosterUiState(loading = false, failed = SharedPhoneWords.of("error.offline")), "Van 3 phone", {}, noop, noop)
         "pin" -> PinScreen(
-            "482", {}, {}, SharedPhoneWords.of("pin.enter"), title = "Sam R.", initials = "SR", avatar = "w12", phoneName = "Van 3 phone", onBack = noop,
+            "482", {}, {}, null, title = "Sam R.", portrait = com.effyshopping.driver.mobile.features.phone.presentation.Portrait("w12"), phoneName = "Van 3 phone", onBack = noop,
             said = DriverSaid(SharedPhoneWords.triesLeft(3)), footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) },
         )
-        "pin-checking" -> PinScreen("482913", {}, {}, SharedPhoneWords.of("pin.signingIn"), title = "Sam R.", initials = "SR", avatar = "w12", phoneName = "Van 3 phone", onBack = noop, busy = true, footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) })
-        "pin-good" -> PinScreen("482913", {}, {}, SharedPhoneWords.of("pin.signingIn"), title = "Sam R.", initials = "SR", avatar = "w12", phoneName = "Van 3 phone", onBack = noop, busy = true, good = true)
+        "pin-checking" -> PinScreen("482913", {}, {}, null, title = "Sam R.", portrait = com.effyshopping.driver.mobile.features.phone.presentation.Portrait("w12"), phoneName = "Van 3 phone", onBack = noop, busy = true, footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) })
+        "pin-none" -> PinScreen("48", {}, {}, null, title = "T Van Driver", portrait = com.effyshopping.driver.mobile.features.phone.presentation.Portrait(null), phoneName = "Van 3 phone", onBack = noop, footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) })
+        "pin-good" -> PinScreen("482913", {}, {}, null, title = "Sam R.", portrait = com.effyshopping.driver.mobile.features.phone.presentation.Portrait("w12"), phoneName = "Van 3 phone", onBack = noop, busy = true, good = true)
         "pin-locked" -> PinLockedScreen(people[2], "Van 3 phone", noop, noop)
         "pin-paused" -> PinPausedScreen(Pause("11:24", 0.76f), "Van 3 phone", noop, noop)
         "choose" -> ChoosePin("Van 3 phone", onBack = null, onChosen = { kotlinx.coroutines.delay(2_500); PhoneAnswer.Ok(Unit) }, onDone = noop, onSwitch = noop)
@@ -410,7 +411,7 @@ private fun Gallery(screen: String) {
             var who by remember { mutableStateOf<RosterPerson?>(null) }
             com.effyshopping.driver.mobile.core.presentation.DriverSteps(who ?: "list", depth = { if (it == "list") 0 else 1 }) { at ->
                 if (at is RosterPerson) {
-                    PinScreen("", {}, {}, SharedPhoneWords.of("pin.enter"), title = at.shortName, initials = at.initials, phoneName = "Van 3 phone", onBack = { who = null })
+                    PinScreen("", {}, {}, null, title = at.shortName, portrait = com.effyshopping.driver.mobile.features.phone.presentation.Portrait(at.avatar), phoneName = "Van 3 phone", onBack = { who = null })
                 } else {
                     RosterScreen(RosterUiState(Roster(RosterPhone("p", "Van 3 phone"), null, people), loading = false), "Van 3 phone", { who = it }, noop, noop, arriving = false)
                 }

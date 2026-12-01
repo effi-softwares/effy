@@ -129,6 +129,9 @@ fun ChooseAvatarScreen(
     }
 }
 
+/** Two whose ears and flaps reach past everyone else's shoulders: drawn smaller, so they stand clear of the circle too. */
+private val WIDE = mapOf("a14" to 0.86f, "a02" to 0.92f)
+
 /** The drawn size of the stage the crowd was designed on; everything scales from it. */
 private const val STAGE_WIDE = 346f
 private const val STAGE_TALL = 452f
@@ -222,12 +225,12 @@ private fun AvatarCrowd(crowd: Crowd, people: List<DriverAvatar>, chosen: Int, e
         val drawn = (0 until crowd.cells).map { it to crowd.from(here, it) }.sortedByDescending { it.second.length }
         // How settled it is: the circle behind the chosen one draws in while the crowd moves.
         val off = min(1f, drawn.last().second.length * 1.6f)
-        drawCircle(ground, 106f * unit * (1f - 0.22f * off), center + Offset(0f, 8f * unit), alpha = 1f - 0.6f * off)
+        drawCircle(ground, Crowd.CIRCLE * unit * (1f - 0.22f * off), center + Offset(0f, Crowd.CIRCLE_DROP * unit), alpha = 1f - 0.6f * off)
         for ((cell, d) in drawn) {
             val n = d.length
             val p = Crowd.drawnAt(d)
             val c = center + Offset(p.x, p.y) * unit
-            val side = Crowd.PICTURE * Crowd.size(n) * unit
+            val side = Crowd.PICTURE * Crowd.size(n) * unit * (WIDE[people[crowd.who(cell)].id] ?: 1f)
             if (c.x < -side || c.x > size.width + side || c.y < -side || c.y > size.height + side) continue
             // Nobody is cut off at the top or the bottom: they have faded by then.
             val edge = max(0f, min(1f, min(c.y - side * 0.1f, size.height - c.y - side * 0.1f) / (46f * unit)))

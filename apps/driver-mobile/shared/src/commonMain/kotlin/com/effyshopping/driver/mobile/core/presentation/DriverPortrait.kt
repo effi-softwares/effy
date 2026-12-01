@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,12 +20,10 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
-import com.effyshopping.driver.mobile.features.avatar.domain.knownAvatar
+import com.effyshopping.driver.mobile.features.avatar.domain.shownAvatar
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.allDrawableResources
 import kotlinx.coroutines.CancellationException
@@ -37,27 +35,20 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.imageResource
 
 /**
- * The driver, wherever they are shown (125): the avatar they chose, or their initials in a circle until they have chosen.
- * [quiet] is someone who cannot be chosen right now; [badge] is a small glyph on the edge (a lock). Decoration: whoever
- * shows it says the name.
+ * The driver, wherever they are shown (125): the avatar they chose, or the parcel box until they have. [quiet] is someone who
+ * cannot be chosen right now; [badge] is a small glyph on the edge (a lock). Decoration: whoever shows it says the name.
  */
 @Composable
-fun DriverPortrait(avatar: String?, initials: String, size: Dp, modifier: Modifier = Modifier, quiet: Boolean = false, badge: DrawableResource? = null) {
+fun DriverPortrait(avatar: String?, size: Dp, modifier: Modifier = Modifier, quiet: Boolean = false, badge: DrawableResource? = null) {
     val scheme = MaterialTheme.colorScheme
-    val known = knownAvatar(avatar)
+    val shown = shownAvatar(avatar)
     Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        if (known != null) {
-            // Nothing is larger than it needs to be: a list of drivers never decodes the large pictures.
-            val large = if (size > SMALL_UP_TO) rememberLargeAvatar(known.id) else null
-            Image(
-                large ?: smallAvatar(known.id), null,
-                Modifier.fillMaxSize().graphicsLayer { scaleX = 1.1f; scaleY = 1.1f; alpha = if (quiet) 0.45f else 1f }, filterQuality = FilterQuality.Medium,
-            )
-        } else {
-            Box(Modifier.fillMaxSize().clip(CircleShape).background(if (quiet) scheme.surfaceVariant else EffyRoles.primaryMuted), contentAlignment = Alignment.Center) {
-                Text(initials, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.SemiBold, color = if (quiet) scheme.onSurfaceVariant else EffyRoles.link)
-            }
-        }
+        // Nothing is larger than it needs to be: a list of drivers never decodes the large pictures.
+        val large = if (size > SMALL_UP_TO) rememberLargeAvatar(shown.id) else null
+        Image(
+            large ?: smallAvatar(shown.id), null,
+            Modifier.fillMaxSize().graphicsLayer { scaleX = 1.1f; scaleY = 1.1f; alpha = if (quiet) 0.45f else 1f }, filterQuality = FilterQuality.Medium,
+        )
         badge?.let {
             Box(
                 Modifier.align(Alignment.BottomEnd).offset(size * 0.06f, size * 0.06f).size(size * 0.36f).clip(CircleShape).background(scheme.background).padding(size * 0.035f)
@@ -78,8 +69,10 @@ fun smallAvatar(id: String): ImageBitmap = imageResource(Res.allDrawableResource
 /** 800 pixels, 2.5 MB once decoded: only for one shown large, and only the last few are kept. Null until it is read. */
 @Composable
 fun rememberLargeAvatar(id: String): ImageBitmap? {
-    val bitmap by produceState(LargeAvatars.kept(id), id) { value = LargeAvatars.kept(id) ?: LargeAvatars.read(id) }
-    return bitmap
+    // Kept FOR this id: a state that outlived it (produceState's does) would show the last person's picture until the new one is read.
+    val bitmap = remember(id) { mutableStateOf(LargeAvatars.kept(id)) }
+    LaunchedEffect(id) { if (bitmap.value == null) bitmap.value = LargeAvatars.read(id) }
+    return bitmap.value
 }
 
 private object LargeAvatars {

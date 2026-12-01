@@ -22,10 +22,7 @@ class SharedPhoneWordsTest {
     @Test fun every_pin_is_judged_as_the_platform_judges_it() =
         f.pins.forEach { assertEquals(it.problem, pinProblem(it.pin, it.phone)?.wire, "${it.pin} / ${it.phone}") }
 
-    @Test fun every_name_is_shortened_the_same() = f.names.forEach {
-        assertEquals(it.short, shortName(it.name, it.others))
-        assertEquals(it.initials, initialsOf(it.name))
-    }
+    @Test fun every_name_is_shortened_the_same() = f.names.forEach { assertEquals(it.short, shortName(it.name, it.others)) }
 
     @Test fun every_code_is_read_the_same() = f.codes.forEach { assertEquals(it.code, PhoneCode.parse(it.input), it.input) }
 

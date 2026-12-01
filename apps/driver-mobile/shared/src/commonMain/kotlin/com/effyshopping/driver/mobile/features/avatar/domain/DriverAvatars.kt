@@ -80,3 +80,9 @@ val DRIVER_AVATARS: List<DriverAvatar> = listOf(
 
 /** One this build has a picture for, or null: a newer server may name one it does not. */
 fun knownAvatar(id: String?): DriverAvatar? = DRIVER_AVATARS.firstOrNull { it.id == id }
+
+/** Who a driver is shown as until they choose: the parcel box. Showing it is not choosing it - they are still asked. */
+const val DEFAULT_AVATAR = "a14"
+
+/** The avatar to draw for [id], whatever it is. */
+fun shownAvatar(id: String?): DriverAvatar = knownAvatar(id) ?: DRIVER_AVATARS.first { it.id == DEFAULT_AVATAR }
