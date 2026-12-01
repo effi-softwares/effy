@@ -8,6 +8,8 @@
 # 4. No map tab, no activity feed. Removed by the redesign; they must not come back by accident.
 # 5. Screens change only through DriverStage / DriverSteps (opaque, whole-width). A screen's own AnimatedContent or Crossfade lets
 # one screen be seen through another. The two files named move words INSIDE a screen, on its own ground.
+# 6. One way to draw a line (2026-12-01, DriverLines.kt): a hairline is DriverRows / DriverDivider / driverFrame, never a
+# HorizontalDivider or an outlineVariant border of a screen's own - so a list is never boxed and no hairline differs.
 #
 # Run: scripts/driver-guard.sh
 set -euo pipefail
@@ -41,6 +43,10 @@ HITS="$(grep -rnE '\b(AnimatedContent|Crossfade)[[:space:]]*\(' --include='*.kt'
 
 HITS="$(grep -rnE '\bModalBottomSheet[[:space:]]*\(' --include='*.kt' "$SRC/commonMain" 2>/dev/null | grep -v '/core/presentation/DriverSheet.kt:' || true)"
 [ -n "$HITS" ] && fail "a sheet of its own - use DriverSheet, which keeps the room above and below (SheetSpace):" "$HITS"
+
+HITS="$(grep -rnE '\b(HorizontalDivider|VerticalDivider)[[:space:]]*\(|border\([^)]*outlineVariant' --include='*.kt' "$SRC/commonMain" 2>/dev/null \
+  | grep -v '/core/presentation/DriverLines.kt:' || true)"
+[ -n "$HITS" ] && fail "a line of its own - use DriverRows, DriverDivider or driverFrame (DriverLines.kt):" "$HITS"
 
 if [ "$FAIL" -eq 0 ]; then echo "✓ driver-guard: theme colours only, no money, three tabs"; fi
 exit "$FAIL"

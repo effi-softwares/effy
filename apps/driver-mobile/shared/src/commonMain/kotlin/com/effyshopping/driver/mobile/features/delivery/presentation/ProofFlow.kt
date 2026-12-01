@@ -1,7 +1,8 @@
 package com.effyshopping.driver.mobile.features.delivery.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverDivider
+import com.effyshopping.driver.mobile.core.presentation.DriverLine
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
-import androidx.compose.material3.HorizontalDivider
 import com.effyshopping.driver.mobile.resources.lucide_truck
 import com.effyshopping.driver.mobile.resources.lucide_arrow_right
 import androidx.compose.ui.text.style.TextDecoration
@@ -267,7 +268,7 @@ private fun SpotChip(label: String, selected: Boolean, onClick: () -> Unit, modi
         modifier = modifier
             .clip(shape)
             .background(if (selected) EffyRoles.primaryMuted else scheme.background)
-            .border(if (selected) 2.dp else 1.dp, if (selected) scheme.primary else scheme.outlineVariant, shape)
+            .border(if (selected) 2.dp else DriverLine.width, if (selected) scheme.primary else scheme.outline, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(horizontal = 14.dp, vertical = 16.dp),
@@ -455,12 +456,12 @@ internal fun DeliveredView(
             }
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 DriverGroup {
-                    DriverDetailRow("Proof", how, last = state.deliveredAtEpochMillis == null && runTotal == 0)
+                    DriverDetailRow("Proof", how)
                     state.deliveredAtEpochMillis?.let { at ->
                         val inWindow = drop.window?.let { at in it.startEpochMillis..it.endEpochMillis } == true
-                        DriverDetailRow("Time", localTimeText(at, withDay = false) + if (inWindow) " · in the window" else "", last = runTotal == 0)
+                        DriverDetailRow("Time", localTimeText(at, withDay = false) + if (inWindow) " · in the window" else "")
                     }
-                    if (runTotal > 0) DriverDetailRow("This run", "$runDone of $runTotal done", last = true)
+                    if (runTotal > 0) DriverDetailRow("This run", "$runDone of $runTotal done")
                 }
                 if (runTotal > 0) DriverProgress(runDone.toFloat() / runTotal, done = true)
             }
@@ -512,8 +513,7 @@ internal fun NotDeliveredView(
                     style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant,
                 )
             }
-            val shape = EffyStorefrontShape.card
-            Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, scheme.outlineVariant, shape).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DriverIcon(Res.drawable.lucide_truck, size = 20.dp, modifier = Modifier.padding(top = 2.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -528,7 +528,7 @@ internal fun NotDeliveredView(
                     }
                 }
                 if (n > 0) {
-                    HorizontalDivider(color = scheme.outlineVariant, modifier = Modifier.padding(vertical = 14.dp))
+                    DriverDivider(Modifier.padding(vertical = 14.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         drop.packages.forEachIndexed { i, p ->
                             Row {

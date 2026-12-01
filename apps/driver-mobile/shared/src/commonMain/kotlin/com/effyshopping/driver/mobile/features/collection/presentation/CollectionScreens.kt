@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.collection.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverRows
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -199,7 +199,6 @@ private fun RunBody(run: CollectionRun, hubName: String?, open: Boolean, next: C
             DriverRow(
                 title = hubName?.takeIf { it.isNotBlank() } ?: "The hub",
                 meta = "Check in every package · ends the run",
-                last = true,
                 onClick = if (run.allCollected && open) onCheckIn else null,
                 leading = {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
@@ -403,15 +402,13 @@ fun ShopStopScreen(
                     Text(packages(stop.packages.size), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     if (!alreadyCollected) Text("Tick each as it goes in the van", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                val shape = EffyStorefrontShape.banner
-                Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
-                    stop.packages.forEachIndexed { i, p ->
+                DriverRows {
+                    stop.packages.forEach { p ->
                         PackageRow(
                             p,
                             ticked = p.key in state.confirmedPackageIds,
                             problem = state.reportedPackages[p.key]?.kind,
                             enabled = open && !alreadyCollected,
-                            last = i == stop.packages.lastIndex,
                             onToggle = { onTogglePackage(p.key) },
                             onReport = { reporting = p.key },
                             onUndo = { onWithdrawReport(p.key) },
@@ -474,7 +471,6 @@ private fun PackageRow(
     ticked: Boolean,
     problem: String?,
     enabled: Boolean,
-    last: Boolean,
     onToggle: () -> Unit,
     onReport: () -> Unit,
     onUndo: () -> Unit,
@@ -488,7 +484,7 @@ private fun PackageRow(
                 .clickable(enabled = enabled && problem == null, role = Role.Checkbox, onClick = onToggle)
                 .semantics { stateDescription = if (problem != null) "Reported" else if (ticked) "Ticked" else "Not ticked" }
                 .heightIn(min = DriverSize.rowTall)
-                .padding(start = 16.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
+                .padding(top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
@@ -564,7 +560,6 @@ private fun PackageRow(
                 ) { DriverIcon(Res.drawable.lucide_ellipsis, tint = scheme.onSurface) }
             }
         }
-        if (!last) HorizontalDivider(color = scheme.outlineVariant)
     }
 }
 
@@ -793,10 +788,9 @@ private fun Confirm(run: CollectionRun?, hubName: String?, onNavigate: (String) 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("${packages(collected.sumOf { it.packageCount })} in the van", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
             DriverGroup {
-                collected.forEachIndexed { i, s ->
+                collected.forEach { s ->
                     DriverRow(
                         s.shopName,
-                        last = i == collected.lastIndex,
                         leading = { DriverIcon(Res.drawable.lucide_store, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                         trailing = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -830,11 +824,10 @@ private fun CheckedIn(split: HubSplit, nextRun: Pair<String, String>?) {
                 Text("Effy delivers · ${split.effyCount}", color = EffyRoles.brand, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
             }
             DriverGroup {
-                split.effy.forEachIndexed { i, g ->
+                split.effy.forEach { g ->
                     DriverRow(
                         g.label,
                         meta = if (g.dueToday) "Goes out today" else "A later day",
-                        last = i == split.effy.lastIndex,
                         trailing = { SortTag(if (g.dueToday) "Load now" else "Shelve", strong = g.dueToday, count = g.count) },
                     )
                 }
@@ -851,7 +844,6 @@ private fun CheckedIn(split: HubSplit, nextRun: Pair<String, String>?) {
                 DriverRow(
                     "Courier parcels",
                     meta = split.nextCourierPickupLabel?.let { "Next courier pickup $it" },
-                    last = true,
                     trailing = { SortTag("Courier bay", strong = false, count = split.toCourier) },
                 )
             }

@@ -1,5 +1,7 @@
 package com.effyshopping.driver.mobile.core.scan
 
+import com.effyshopping.driver.mobile.core.presentation.DriverLine
+import com.effyshopping.driver.mobile.core.presentation.DriverRows
 import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.RepeatMode
@@ -35,7 +37,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -278,21 +279,19 @@ fun ScanPanel(
                 )
             }
             listSub?.let { Text(it(scanned.size, total), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            val shape = EffyStorefrontShape.banner
-            Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
+            DriverRows {
                 if (grouped) {
                     val groups = items.mapNotNull { it.group }.distinctBy { it.key }
-                    groups.forEachIndexed { i, g ->
+                    groups.forEach { g ->
                         val inGroup = items.filter { it.group?.key == g.key }
-                        GroupRow(g, inGroup.count { it.code in scanned }, inGroup.size, last = i == groups.lastIndex)
+                        GroupRow(g, inGroup.count { it.code in scanned }, inGroup.size)
                     }
                 } else {
-                    items.forEachIndexed { i, item ->
+                    items.forEach { item ->
                         ItemRow(
                             item,
                             done = item.code in scanned,
                             method = methods[item.code],
-                            last = i == items.lastIndex,
                             onTick = {
                                 if (item.code in scanned) {
                                     session.forget(item.code); methods.remove(item.code); order.remove(item.code); completed = false; version++
@@ -544,13 +543,13 @@ private fun SortCard(sort: ScanSort) {
 }
 
 @Composable
-private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, last: Boolean, onTick: () -> Unit) {
+private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, onTick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Checkbox, onClick = onTick)
                 .semantics { stateDescription = if (done) "Scanned" else "To scan" }
-                .heightIn(min = DriverSize.rowTall).padding(horizontal = 16.dp, vertical = 12.dp),
+                .heightIn(min = DriverSize.rowTall).padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -593,17 +592,16 @@ private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, last: Bo
                 style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
             )
         }
-        if (!last) HorizontalDivider(color = scheme.outlineVariant)
     }
 }
 
 @Composable
-private fun GroupRow(g: ScanGroup, scanned: Int, total: Int, last: Boolean) {
+private fun GroupRow(g: ScanGroup, scanned: Int, total: Int) {
     val scheme = MaterialTheme.colorScheme
     val full = scanned == total && total > 0
     Column {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = DriverSize.rowTall).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().heightIn(min = DriverSize.rowTall).padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -637,7 +635,6 @@ private fun GroupRow(g: ScanGroup, scanned: Int, total: Int, last: Boolean) {
                 color = if (g.number != null) (if (full) EffyRoles.brand else scheme.onSurfaceVariant) else scheme.onSurface,
             )
         }
-        if (!last) HorizontalDivider(color = scheme.outlineVariant)
     }
 }
 
@@ -727,7 +724,7 @@ private fun TypeCodeSheet(
                                 if (active && code.length < 6) CodeCaret()
                                 Text(code.getOrNull(i)?.toString() ?: "", fontFamily = effyMonoFontFamily(), fontSize = 26.sp, fontWeight = FontWeight.Medium)
                             }
-                            if (i < 5) Box(Modifier.width(1.dp).height(60.dp).background(scheme.outlineVariant))
+                            if (i < 5) Box(Modifier.width(DriverLine.width).height(60.dp).background(scheme.outline))
                         }
                     }
                 }

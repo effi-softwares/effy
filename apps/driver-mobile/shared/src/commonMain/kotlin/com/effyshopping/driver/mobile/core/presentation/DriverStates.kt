@@ -136,7 +136,7 @@ private fun SkeletonGroupRows(rows: Int, numbered: Boolean) {
     DriverGroup {
         repeat(rows) { i ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = DriverSize.rowTall).padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().heightIn(min = DriverSize.rowTall).padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

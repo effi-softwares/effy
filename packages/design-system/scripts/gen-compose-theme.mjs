@@ -25,6 +25,9 @@ const TARGETS = [
     resPkg: "com.effyshopping.driver.mobile.resources",
     // The driver app's charcoal dark ground (2026-12-01), laid over `.dark`.
     darkOverride: ".driver-dark",
+    // Two kinds of line (2026-12-01): `outlineVariant` is the hairline between rows (--border), `outline`
+    // the edge of a control - a field, an outline button, a radio ring (--input).
+    m3Overrides: { outline: "input" },
   },
 ];
 
@@ -155,8 +158,8 @@ function colorObject(name, tokens) {
   return `    object ${name} {\n${lines.join("\n")}\n    }`;
 }
 
-function colorScheme(fnName, valName, objName) {
-  const args = M3_MAP.map(([tok, slot]) => `    ${slot} = EffyColor.${objName}.${tok},`);
+function colorScheme(fnName, valName, objName, m3Overrides = {}) {
+  const args = M3_MAP.map(([tok, slot]) => `    ${slot} = EffyColor.${objName}.${m3Overrides[slot] ?? tok},`);
   return `val ${valName}: ColorScheme = ${fnName}(\n${args.join("\n")}\n)`;
 }
 
@@ -200,9 +203,9 @@ ${colorObject("Light", light)}
 ${colorObject("Dark", dark)}
 }
 
-${colorScheme("lightColorScheme", "EffyLightColorScheme", "Light")}
+${colorScheme("lightColorScheme", "EffyLightColorScheme", "Light", target.m3Overrides)}
 
-${colorScheme("darkColorScheme", "EffyDarkColorScheme", "Dark")}
+${colorScheme("darkColorScheme", "EffyDarkColorScheme", "Dark", target.m3Overrides)}
 `;
 
   mkdirSync(dirname(target.out), { recursive: true });

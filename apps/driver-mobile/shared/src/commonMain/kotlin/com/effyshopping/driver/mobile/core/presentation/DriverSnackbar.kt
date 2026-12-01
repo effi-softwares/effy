@@ -81,7 +81,7 @@ fun DriverSnackbar(
                 .shadow(8.dp, EffyStorefrontShape.card, clip = false)
                 .clip(EffyStorefrontShape.card)
                 .background(scheme.background)
-                .border(1.dp, scheme.outlineVariant, EffyStorefrontShape.card)
+                .driverFrame(EffyStorefrontShape.card)
                 .heightIn(min = 52.dp)
                 .padding(start = 16.dp, end = 4.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },

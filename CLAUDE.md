@@ -584,7 +584,7 @@ SC-004 web-px == mobile-dp parity, which 057 broke for shop-web, is **restored**
   neutral-grey ground; ⚠ the new hues (`--brand-*`, `--accent2`, `--violet`, `--teal`, `--warning`) are
   **web-only** for it. ⚠ **THE DRIVER APP WEARS THE STOREFRONT IDENTITY (092, constitution v3.5.0)** - like
   the customer app below: generated from `tokens.css`, Geist, Lucide, blue actions, green only for
-  done, rose for problems (`EffyRoles.problem*`; constitution v4.2.0 removed "no red", operator 2026-11-30), light and dark - ⚠ its dark ground is CHARCOAL (zinc-900), not near-black: `.driver-dark` in `tokens.css`, laid over `.dark` for the driver target only (operator, 2026-12-01); its kit is `apps/driver-mobile/.../core/presentation/`
+  done, rose for problems (`EffyRoles.problem*`; constitution v4.2.0 removed "no red", operator 2026-11-30), light and dark - ⚠ its dark ground is CHARCOAL (zinc-900), not near-black: `.driver-dark` in `tokens.css`, laid over `.dark` for the driver target only (operator, 2026-12-01); ⚠ ONE WAY TO DRAW A LINE (`DriverLines.kt`): a list is never boxed - `DriverRows` draws the hairlines (zinc-800), a control's edge is `outline` (zinc-700); `driver-guard.sh` fails a `HorizontalDivider` or `outlineVariant` border elsewhere; its kit is `apps/driver-mobile/.../core/presentation/`
   and `scripts/driver-guard.sh` holds it. Mobile must still feel native (iOS HIG / Android
   Material); fat-finger targets + micro-animations are requirements. Design refs: Uber / Bolt /
   foodpanda / eBay.

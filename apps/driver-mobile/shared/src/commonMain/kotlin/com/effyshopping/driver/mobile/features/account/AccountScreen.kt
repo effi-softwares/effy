@@ -56,6 +56,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverEdge
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverListLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverListRow
+import com.effyshopping.driver.mobile.core.presentation.DriverRows
 import com.effyshopping.driver.mobile.core.presentation.DriverPortrait
 import com.effyshopping.driver.mobile.core.presentation.DriverSheet
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
@@ -174,31 +175,37 @@ fun AccountScreen(
         val vehicle = driver.vehicleLabel()
         if (hub != null || vehicle != null) {
             DriverListLabel("Your work", Modifier.padding(top = 18.dp))
-            hub?.let { DriverListRow(it, Res.drawable.lucide_map_pin, meta = driver.hubAddress) }
-            vehicle?.let { DriverListRow(it, Res.drawable.lucide_truck, meta = "Wrong hub or vehicle? Ask dispatch to change it.") }
+            DriverRows(inset = DriverEdge) {
+                hub?.let { DriverListRow(it, Res.drawable.lucide_map_pin, meta = driver.hubAddress) }
+                vehicle?.let { DriverListRow(it, Res.drawable.lucide_truck, meta = "Wrong hub or vehicle? Ask dispatch to change it.") }
+            }
         }
 
         DriverListLabel("This phone", Modifier.padding(top = 18.dp))
-        phone?.let { DriverListRow(SharedPhoneWords.of("account.phone"), Res.drawable.lucide_smartphone, meta = SharedPhoneWords.of("account.lockHint"), value = it.phoneName) }
         val turnOn = rememberTurnOnNotifications()
-        DriverListRow(
-            "Notifications", Res.drawable.lucide_bell, meta = if (turnOn != null) "Off - you won't hear about new work" else null,
-            value = if (turnOn != null) "Off" else "On", tint = if (turnOn != null) EffyRoles.problem else null, onClick = onOpenNotifications,
-        )
-        if (analyticsOn != null) {
+        DriverRows(inset = DriverEdge) {
+            phone?.let { DriverListRow(SharedPhoneWords.of("account.phone"), Res.drawable.lucide_smartphone, meta = SharedPhoneWords.of("account.lockHint"), value = it.phoneName) }
             DriverListRow(
-                "Usage analytics", Res.drawable.lucide_info, meta = "Helps us improve the app. Never your location.", value = if (analyticsOn) "On" else "Off",
-                chevron = false, onClick = onToggleAnalytics,
+                "Notifications", Res.drawable.lucide_bell, meta = if (turnOn != null) "Off - you won't hear about new work" else null,
+                value = if (turnOn != null) "Off" else "On", tint = if (turnOn != null) EffyRoles.problem else null, onClick = onOpenNotifications,
             )
+            if (analyticsOn != null) {
+                DriverListRow(
+                    "Usage analytics", Res.drawable.lucide_info, meta = "Helps us improve the app. Never your location.", value = if (analyticsOn) "On" else "Off",
+                    chevron = false, onClick = onToggleAnalytics,
+                )
+            }
         }
         DriverListLabel("Appearance", Modifier.padding(top = 18.dp, bottom = 6.dp))
         AppearanceSegments(appearanceMode, onAppearanceChange, Modifier.padding(horizontal = DriverEdge))
 
         DriverListLabel("Help", Modifier.padding(top = 24.dp))
-        if (updateAvailable) DriverListRow(AppUpdateWords.AVAILABLE, Res.drawable.lucide_refresh_cw, meta = "A new version of Effy Driver is ready", onClick = onUpdate)
-        if (phone != null) hubDeskPhone?.let { DriverListRow("Call the hub desk", Res.drawable.lucide_warehouse, meta = hub, onClick = { onDial(it) }) }
-        handbookUrl?.let { DriverListRow("Driver handbook", Res.drawable.lucide_file_text, meta = "Opens in your browser", onClick = { onOpenLink(it) }) }
-        DriverListRow("Help and common questions", Res.drawable.lucide_circle_help, onClick = onOpenHelp)
+        DriverRows(inset = DriverEdge) {
+            if (updateAvailable) DriverListRow(AppUpdateWords.AVAILABLE, Res.drawable.lucide_refresh_cw, meta = "A new version of Effy Driver is ready", onClick = onUpdate)
+            if (phone != null) hubDeskPhone?.let { DriverListRow("Call the hub desk", Res.drawable.lucide_warehouse, meta = hub, onClick = { onDial(it) }) }
+            handbookUrl?.let { DriverListRow("Driver handbook", Res.drawable.lucide_file_text, meta = "Opens in your browser", onClick = { onOpenLink(it) }) }
+            DriverListRow("Help and common questions", Res.drawable.lucide_circle_help, onClick = onOpenHelp)
+        }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             DriverButton(

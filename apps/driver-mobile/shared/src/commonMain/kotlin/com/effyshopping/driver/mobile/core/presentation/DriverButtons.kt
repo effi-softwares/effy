@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,7 +107,7 @@ fun DriverButton(
 @Composable
 fun DriverActionBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        DriverDivider()
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = DriverSize.gutter, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

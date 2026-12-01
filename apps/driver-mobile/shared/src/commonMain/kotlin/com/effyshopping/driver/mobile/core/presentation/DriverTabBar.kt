@@ -82,7 +82,7 @@ fun DriverTabBar(selected: DriverTab, onSelect: (DriverTab) -> Unit, modifier: M
         BoxWithConstraints(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().height(TrackHeight)
                 .dropShadow(CircleShape, Shadow(radius = 6.dp, color = Color.Black, offset = DpOffset(0.dp, 1.dp), alpha = 0.03f))
-                .clip(CircleShape).background(scheme.background).border(1.dp, scheme.outlineVariant, CircleShape).padding(7.dp),
+                .clip(CircleShape).background(scheme.background).driverFrame(CircleShape).padding(7.dp),
         ) {
             // The current tab is two parts of the track, the others one each.
             val part = maxWidth / (tabs.size + 1)

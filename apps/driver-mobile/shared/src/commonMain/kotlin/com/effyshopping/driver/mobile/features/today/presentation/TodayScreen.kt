@@ -65,6 +65,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverEdge
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverListLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverListRow
+import com.effyshopping.driver.mobile.core.presentation.DriverRows
 import com.effyshopping.driver.mobile.core.presentation.DriverLoading
 import com.effyshopping.driver.mobile.core.presentation.DriverMessage
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
@@ -369,12 +370,14 @@ private fun TodaySkeleton() = DriverLoading(label = "Loading today") {
 
 @Composable
 private fun WhereYouWork(driver: Driver, hubTo: String?, onNavigate: (String) -> Unit, onCallDispatch: (() -> Unit)?) {
-    driver.hub?.takeIf { it.isNotBlank() }?.let { hub ->
-        DriverListRow(hub, Res.drawable.lucide_map_pin, meta = driver.hubAddress, onClick = hubTo?.let { to -> { onNavigate(to) } })
+    DriverRows(inset = DriverEdge) {
+        driver.hub?.takeIf { it.isNotBlank() }?.let { hub ->
+            DriverListRow(hub, Res.drawable.lucide_map_pin, meta = driver.hubAddress, onClick = hubTo?.let { to -> { onNavigate(to) } })
+        }
+        listOfNotNull(driver.vehicle.type, driver.vehicle.plate).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
+            ?.let { DriverListRow(it, Res.drawable.lucide_truck) }
+        onCallDispatch?.let { DriverListRow("Call dispatch", Res.drawable.lucide_phone, onClick = it) }
     }
-    listOfNotNull(driver.vehicle.type, driver.vehicle.plate).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
-        ?.let { DriverListRow(it, Res.drawable.lucide_truck) }
-    onCallDispatch?.let { DriverListRow("Call dispatch", Res.drawable.lucide_phone, onClick = it) }
 }
 
 /** What comes after the one thing to do now. */
@@ -426,12 +429,14 @@ private fun UnderTheBlock(
     val later = if (runId == null) today.upcoming.drop(1) else today.upcoming
     if (later.isNotEmpty()) {
         DriverListLabel("Later today", Modifier.padding(top = 14.dp))
-        later.forEach { r ->
-            val collection = r.phase == Phase.COLLECTION
-            DriverListRow(
-                if (collection) "Collection run" else "Delivery run", if (collection) Res.drawable.lucide_store else Res.drawable.lucide_truck,
-                meta = laterWords(r), onClick = { onOpenRun(r.runId, r.phase) },
-            )
+        DriverRows(inset = DriverEdge) {
+            later.forEach { r ->
+                val collection = r.phase == Phase.COLLECTION
+                DriverListRow(
+                    if (collection) "Collection run" else "Delivery run", if (collection) Res.drawable.lucide_store else Res.drawable.lucide_truck,
+                    meta = laterWords(r), onClick = { onOpenRun(r.runId, r.phase) },
+                )
+            }
         }
     }
     val idle = runId == null && today.upcoming.isEmpty()

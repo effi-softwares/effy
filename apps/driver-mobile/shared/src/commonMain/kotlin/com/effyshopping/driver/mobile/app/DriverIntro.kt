@@ -73,8 +73,8 @@ internal fun DriverIntro(ready: Boolean, darkTheme: Boolean, reducedMotion: Bool
 
     val ios = remember { platformTag() == "ios" }
     // From the splash's fixed colours to the app's: white ground + black word on the light theme; on the
-    // dark theme the ground stays near-black and the word white.
-    val dark = EffyRoles.splashGround // #09090B - the splash ground (packages/brand SPLASH_GROUND)
+    // dark theme the ground stays charcoal and the word white.
+    val dark = EffyRoles.splashGround // #18181B - the splash ground (packages/brand SPLASH_GROUND)
     val light = MaterialTheme.colorScheme.background
     val splashInk = EffyRoles.splashInk
     val appInk = MaterialTheme.colorScheme.onSurface

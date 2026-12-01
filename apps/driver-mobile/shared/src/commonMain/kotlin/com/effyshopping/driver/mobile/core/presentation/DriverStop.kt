@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -208,7 +207,8 @@ fun DriverStop(
     bare: Boolean = false,
     top: (@Composable () -> Unit)? = null,
     hero: @Composable () -> Unit,
-    more: (@Composable ColumnScope.() -> Unit)? = null,
+    /** A plain list under the words - [DriverPlainLine]s, hairlines between them. */
+    more: (@Composable () -> Unit)? = null,
     actions: @Composable ColumnScope.() -> Unit,
 ) {
     Column(if (bare) modifier.fillMaxWidth() else modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -226,19 +226,18 @@ fun DriverStop(
                 text?.let {
                     Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 360.dp).driverEnter(2))
                 }
-                more?.let { Column(Modifier.fillMaxWidth().padding(top = 12.dp).driverEnter(3), content = it) }
+                more?.let { DriverRows(Modifier.padding(top = 12.dp).driverEnter(3), content = it) }
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = actions)
     }
 }
 
-/** A line in a plain list: a glyph and what it is, a hairline beneath all but the last. */
+/** A line in a plain list ([DriverStop]'s `more`): a glyph and what it is. The list draws the hairlines. */
 @Composable
-fun DriverPlainLine(text: String, icon: DrawableResource, last: Boolean, problem: Boolean = false) {
+fun DriverPlainLine(text: String, icon: DrawableResource, problem: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         DriverIcon(icon, size = 20.dp, tint = if (problem) EffyRoles.problem else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
-    if (!last) HorizontalDivider(Modifier.padding(start = 34.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }

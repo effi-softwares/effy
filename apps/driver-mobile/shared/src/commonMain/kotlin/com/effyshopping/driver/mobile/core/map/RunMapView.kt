@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.core.map
 
+import com.effyshopping.driver.mobile.core.presentation.driverFrame
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -139,7 +140,7 @@ fun RunMapView(
             .fillMaxWidth()
             .height(height)
             .clip(shape)
-            .then(if (flush) Modifier else Modifier.border(1.dp, scheme.outlineVariant, shape))
+            .then(if (flush) Modifier else Modifier.driverFrame(shape))
             .background(ground)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics {

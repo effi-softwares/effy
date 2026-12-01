@@ -96,7 +96,7 @@ fun HoldingScreen(items: List<String>, onBack: () -> Unit, onAnyway: () -> Unit)
     DriverStop(
         title = SharedPhoneWords.holding(items.size), text = SharedPhoneWords.of("endShift.holdingText"),
         hero = { DriverHero(DriverGlyph.Package, DriverHeroTone.Problem) },
-        more = { items.forEachIndexed { i, l -> DriverPlainLine(l, Res.drawable.lucide_package, last = i == items.lastIndex) } },
+        more = { items.forEach { l -> DriverPlainLine(l, Res.drawable.lucide_package) } },
     ) {
         DriverButton(SharedPhoneWords.of("handover.back"), onClick = onBack, modifier = Modifier.fillMaxWidth())
         DriverButton(SharedPhoneWords.of("endShift.anyway"), onClick = onAnyway, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())

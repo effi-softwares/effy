@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.delivery.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverRows
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -405,15 +405,14 @@ private fun PackagesList(drop: Drop) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val shape = EffyStorefrontShape.banner
-        Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
-            drop.packages.forEachIndexed { i, p -> PackageRow(drop.dropId, p, i + 1, n, last = i == n - 1) }
+        DriverRows {
+            drop.packages.forEachIndexed { i, p -> PackageRow(drop.dropId, p, i + 1, n) }
         }
     }
 }
 
 @Composable
-private fun PackageRow(dropId: String, p: DropPackage, position: Int, of: Int, last: Boolean) {
+private fun PackageRow(dropId: String, p: DropPackage, position: Int, of: Int) {
     var open by rememberSaveable("$dropId-$position") { mutableStateOf(position == 1) }
     val report = LocalManifestOpened.current
     Column {
@@ -426,7 +425,7 @@ private fun PackageRow(dropId: String, p: DropPackage, position: Int, of: Int, l
                 }
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
                 .heightIn(min = 60.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -444,8 +443,7 @@ private fun PackageRow(dropId: String, p: DropPackage, position: Int, of: Int, l
             Box(Modifier.weight(1f))
             DriverIcon(if (open) Res.drawable.lucide_chevron_up else Res.drawable.lucide_chevron_down, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (open) com.effyshopping.driver.mobile.features.manifest.presentation.ManifestBox(p.items, Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp))
-        if (!last) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (open) com.effyshopping.driver.mobile.features.manifest.presentation.ManifestBox(p.items, Modifier.padding(bottom = 14.dp))
     }
 }
 

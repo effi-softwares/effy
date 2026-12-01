@@ -47,7 +47,7 @@ fun DriverListLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A row the width of the screen: a glyph, what it is, and what it is now. No box and no hairline; the room around it separates it. */
+/** A row the width of the screen: a glyph, what it is, and what it is now. No box; put rows in [DriverRows] (inset [DriverEdge]) for the hairlines between them. */
 @Composable
 fun DriverListRow(
     title: String,

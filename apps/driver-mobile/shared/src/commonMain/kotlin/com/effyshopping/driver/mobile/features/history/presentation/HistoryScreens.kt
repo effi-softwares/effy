@@ -132,15 +132,13 @@ private fun Day(day: HistoryDay, onOpenDrop: (String) -> Unit, onOpenRun: (Strin
             val entries = (day.drops.map { it.completedAt to it } + day.runs.map { (it.completedAt ?: "") to it })
                 .sortedByDescending { it.first }
                 .map { it.second }
-            entries.forEachIndexed { i, e ->
-                val last = i == entries.lastIndex
+            entries.forEach { e ->
                 when (e) {
                     is HistoryDropRow -> {
                         val came = e.failureReason != null
                         DriverRow(
                             title = listOfNotNull(e.street, e.customerSuburb.takeIf { it.isNotBlank() }).joinToString(", ").ifBlank { e.orderRef },
                             meta = listOfNotNull(timeText(e.completedAt), if (came) failureWords(e.failureReason) else e.proofMethod?.let(::methodShort)).joinToString(" · "),
-                            last = last,
                             onClick = { onOpenDrop(e.dropId) },
                             leading = { RowIcon(if (came) RowLook.Returned else RowLook.Done) },
                             trailing = {
@@ -165,7 +163,6 @@ private fun Day(day: HistoryDay, onOpenDrop: (String) -> Unit, onOpenRun: (Strin
                                 if (collection) e.packageCount.takeIf { it > 0 }?.let { if (it == 1) "1 package" else "$it packages" } else null,
                                 e.completedAt?.let { "done ${timeText(it)}" },
                             ).joinToString(" · "),
-                            last = last,
                             onClick = { onOpenRun(e.runId, title) },
                             leading = { RowIcon(RowLook.Run) },
                             trailing = { Chevron() },
@@ -270,14 +267,13 @@ private fun PastRun(detail: HistoryDetail, title: String, hubName: String?, onOp
     if (detail.stops.isNotEmpty()) Column {
         DriverSectionLabel(if (drops) "Drops" else "Stops")
         DriverGroup {
-            detail.stops.forEachIndexed { i, s ->
+            detail.stops.forEach { s ->
                 DriverRow(
                     title = s.title,
                     meta = listOfNotNull(
                         s.completedAt?.let { timeText(it) },
                         if (s.failureReason != null) failureWords(s.failureReason) else s.proofMethod?.let(::methodShort),
                     ).joinToString(" · ").ifBlank { null },
-                    last = i == detail.stops.lastIndex,
                     onClick = if (s.kind == "drop") ({ onOpenDrop(s.stopId) }) else null,
                     leading = {
                         Text(
@@ -316,8 +312,8 @@ private fun PastDrop(detail: HistoryDetail) {
     }
     detail.proof?.let { Proof(it, detail.packageCount) }
     if (came) DriverGroup {
-        DriverDetailRow("What happened", detail.failureReason?.let { failureWords(it).replaceFirstChar { c -> c.uppercase() } } ?: "Not delivered", last = detail.packageCount <= 0)
-        if (detail.packageCount > 0) DriverDetailRow("Packages", "${detail.packageCount} · back at the hub", last = true)
+        DriverDetailRow("What happened", detail.failureReason?.let { failureWords(it).replaceFirstChar { c -> c.uppercase() } } ?: "Not delivered")
+        if (detail.packageCount > 0) DriverDetailRow("Packages", "${detail.packageCount} · back at the hub")
     }
     Text(
         listOfNotNull(
@@ -348,11 +344,11 @@ private fun Proof(proof: ProofRecord, packageCount: Int) {
             }
         }
         DriverGroup(Modifier.padding(top = 20.dp)) {
-            DriverDetailRow("Method", methodWords(proof.method), last = leftAt == null && note == null && packageCount <= 0)
-            leftAt?.let { DriverDetailRow("Left at", it, last = note == null && packageCount <= 0) }
-            if (packageCount > 0) DriverDetailRow("Packages", "$packageCount", last = note == null)
+            DriverDetailRow("Method", methodWords(proof.method))
+            leftAt?.let { DriverDetailRow("Left at", it) }
+            if (packageCount > 0) DriverDetailRow("Packages", "$packageCount")
             note?.let {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                     Text("Your note", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(it, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
                 }

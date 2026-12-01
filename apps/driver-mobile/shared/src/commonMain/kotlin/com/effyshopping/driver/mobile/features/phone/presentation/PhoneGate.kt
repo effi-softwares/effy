@@ -313,7 +313,7 @@ fun LeavingScreen(count: Int?, labels: List<String>, onRetry: () -> Unit, onBack
         title = if (count == 0) SharedPhoneWords.of("error.offline") else SharedPhoneWords.waiting(count),
         text = if (count == 0) null else SharedPhoneWords.of("handover.text"),
         hero = { DriverHero(Res.drawable.lucide_wifi_off, waiting = true) },
-        more = if (count == 0) null else ({ labels.forEachIndexed { i, l -> DriverPlainLine(l, Res.drawable.lucide_clock, last = i == labels.lastIndex) } }),
+        more = if (count == 0) null else ({ labels.forEach { l -> DriverPlainLine(l, Res.drawable.lucide_clock) } }),
     ) {
         DriverButton(SharedPhoneWords.of("handover.retry"), onClick = onRetry, icon = Res.drawable.lucide_refresh_cw, modifier = Modifier.fillMaxWidth())
         onBack?.let { DriverButton(SharedPhoneWords.of("handover.back"), onClick = it, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth()) }
@@ -326,6 +326,6 @@ fun RefusedWorkScreen(labels: List<String>, onContinue: () -> Unit) {
     DriverStop(
         title = SharedPhoneWords.of("refused.title"), text = SharedPhoneWords.of("refused.text"),
         hero = { DriverHero(DriverGlyph.Alert, DriverHeroTone.Problem) },
-        more = { labels.forEachIndexed { i, l -> DriverPlainLine(l, Res.drawable.lucide_circle_alert, last = i == labels.lastIndex, problem = true) } },
+        more = { labels.forEach { l -> DriverPlainLine(l, Res.drawable.lucide_circle_alert, problem = true) } },
     ) { DriverButton(SharedPhoneWords.of("refused.continue"), onClick = onContinue, modifier = Modifier.fillMaxWidth()) }
 }

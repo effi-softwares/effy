@@ -117,7 +117,7 @@ fun DriverChoice(
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clip(shape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) scheme.primary else scheme.outlineVariant, shape)
+            .border(if (selected) 2.dp else DriverLine.width, if (selected) scheme.primary else scheme.outline, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

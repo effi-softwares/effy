@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,7 +97,6 @@ fun HelpScreen(
                         meta = if (handbookUrl != null) "Opens in your browser" else "Not set up yet - ask your manager",
                         onClick = handbookUrl?.let { { onOpenLink(it) } },
                         leading = { DriverIcon(Res.drawable.lucide_file_text, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        last = true,
                     )
                 }
             }
@@ -106,7 +104,7 @@ fun HelpScreen(
                 DriverSectionLabel("Common questions")
                 DriverGroup {
                     HELP_QUESTIONS.forEachIndexed { i, (q, a) ->
-                        Question(q, a, startOpen = i == 0, last = i == HELP_QUESTIONS.lastIndex)
+                        Question(q, a, startOpen = i == 0)
                     }
                 }
             }
@@ -115,7 +113,7 @@ fun HelpScreen(
 }
 
 @Composable
-private fun Question(question: String, answer: String, startOpen: Boolean, last: Boolean) {
+private fun Question(question: String, answer: String, startOpen: Boolean) {
     var open by rememberSaveable(question) { mutableStateOf(startOpen) }
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         Row(
@@ -124,15 +122,14 @@ private fun Question(question: String, answer: String, startOpen: Boolean, last:
                 .clickable(role = Role.Button) { open = !open }
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
                 .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(question, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
             DriverIcon(if (open) Res.drawable.lucide_chevron_up else Res.drawable.lucide_chevron_down, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) {
-            Text(answer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+            Text(answer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 14.dp))
         }
-        if (!last) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

@@ -81,8 +81,8 @@ object EffyRoles {
     val blockInk: Color get() = EffyColor.Light.primaryForeground
     val blockOn: Color get() = EffyColor.Light.brandMuted
 
-    /** The launch splash's fixed ground (#09090B, packages/brand SPLASH_GROUND) and its ink. No appearance. */
-    val splashGround: Color get() = EffyColor.Light.foreground
+    /** The launch splash's fixed ground - charcoal, the dark ground (#18181B, packages/brand SPLASH_GROUND) - and its ink. No appearance. */
+    val splashGround: Color get() = EffyColor.Dark.background
     val splashInk: Color get() = EffyColor.Light.background
     /** The driver mark's full stop on the splash: Effy blue (packages/brand colourways.driver.dot). */
     val splashDot: Color get() = EffyColor.Light.primary

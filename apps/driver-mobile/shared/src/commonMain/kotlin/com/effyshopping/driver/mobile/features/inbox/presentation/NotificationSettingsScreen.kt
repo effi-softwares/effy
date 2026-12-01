@@ -84,7 +84,6 @@ fun NotificationSettingsScreen(
                         title = "Sound and vibration",
                         meta = "In your phone's settings",
                         onClick = soundSettings,
-                        last = true,
                         leading = { DriverIcon(Res.drawable.lucide_volume_2, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                         trailing = { DriverIcon(Res.drawable.lucide_chevron_right, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     )

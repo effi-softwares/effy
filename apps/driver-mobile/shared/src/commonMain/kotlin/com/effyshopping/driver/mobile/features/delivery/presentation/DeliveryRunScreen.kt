@@ -286,8 +286,8 @@ private fun RunBody(
         DriverSectionLabel("Drops, in order")
         DriverGroup {
             val now = rememberNow()
-            run.drops.sortedBy { it.sequence }.forEachIndexed { i, d ->
-                DropRow(d, isNext = d.dropId == next?.dropId, now = now, last = i == run.drops.lastIndex, onClick = { onOpenDrop(d.dropId) })
+            run.drops.sortedBy { it.sequence }.forEach { d ->
+                DropRow(d, isNext = d.dropId == next?.dropId, now = now, onClick = { onOpenDrop(d.dropId) })
             }
         }
     }
@@ -311,7 +311,7 @@ private fun VanLoaded(packages: Int) {
 }
 
 @Composable
-private fun DropRow(d: DropSummary, isNext: Boolean, now: Long, last: Boolean, onClick: () -> Unit) {
+private fun DropRow(d: DropSummary, isNext: Boolean, now: Long, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (fill, ink) = when {
         d.status == DropStatus.DELIVERED -> EffyRoles.brandMuted to EffyRoles.brand
@@ -337,7 +337,6 @@ private fun DropRow(d: DropSummary, isNext: Boolean, now: Long, last: Boolean, o
     DriverRow(
         title = d.street ?: d.customerSuburb,
         meta = meta,
-        last = last,
         onClick = onClick,
         leading = { DriverNumberCircle(d.sequence, fill, ink, size = 40.dp) },
         trailing = {
@@ -418,9 +417,9 @@ fun ReturnHubScreen(
                     Text("${if (ret.count == 1) "1 parcel" else "${ret.count} parcels"} coming back", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
                     DriverGroup {
                         val rows = ret.parcels.ifEmpty { ret.orders.map { com.effyshopping.driver.mobile.features.delivery.domain.ReturnParcel(it, "", null, null) } }
-                        rows.forEachIndexed { i, p ->
+                        rows.forEach { p ->
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                Modifier.fillMaxWidth().padding(vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 DriverIcon(Res.drawable.lucide_package, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -431,7 +430,6 @@ fun ReturnHubScreen(
                                 }
                                 DriverStatusPill(DriverStatus.NotDelivered, showIcon = false)
                             }
-                            if (i < rows.lastIndex) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                     Text("Dispatch decides when they go out again - you don't need to do anything else with them.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
