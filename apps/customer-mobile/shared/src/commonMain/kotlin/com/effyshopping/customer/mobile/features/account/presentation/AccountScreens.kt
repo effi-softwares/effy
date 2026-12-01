@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.effyFrame
 import com.effyshopping.customer.mobile.resources.lucide_refresh_cw
 import com.effyshopping.customer.mobile.features.appupdate.AppUpdateWords
 import androidx.compose.foundation.selection.selectableGroup
@@ -41,7 +42,6 @@ import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffyRowIcon
-import com.effyshopping.customer.mobile.core.presentation.EffyGroupDivider
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyCard
 import com.effyshopping.customer.mobile.core.presentation.EffyChevron
@@ -65,7 +65,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -400,7 +399,7 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
             EffyGroup(caption = "Shopping") {
                 AccountRow("Address book", Res.drawable.lucide_map_pin) { nav.push(CustomerNavKey.AddressBook) }
                 AccountRow("Payment methods", Res.drawable.lucide_credit_card) { nav.push(CustomerNavKey.PaymentMethods) }
-                AccountRow("Effy points", Res.drawable.lucide_coins, last = true) { nav.push(CustomerNavKey.Points) }
+                AccountRow("Effy points", Res.drawable.lucide_coins) { nav.push(CustomerNavKey.Points) }
             }
             EffyGroup(caption = "Account") {
                 AccountRow("Security", Res.drawable.lucide_shield) { nav.push(CustomerNavKey.Security) }
@@ -413,18 +412,17 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
                     onClick = { choosingAppearance = true },
                     leading = { EffyRowIcon(Res.drawable.lucide_sun_moon) },
                     trailingText = appearance.label,
-                    divider = false,
                 )
             }
             EffyGroup(caption = "Help") {
                 // One help page (Help board): answers, contact, and a way to report an order.
                 AccountRow("Help", Res.drawable.lucide_circle_help) { nav.push(CustomerNavKey.HelpCenter) }
                 // Give feedback (guest or signed-in).
-                AccountRow("Give feedback", Res.drawable.lucide_message_square, last = true) { nav.push(CustomerNavKey.Feedback) }
+                AccountRow("Give feedback", Res.drawable.lucide_message_square) { nav.push(CustomerNavKey.Feedback) }
             }
             if (updateAvailable && updateOffered) {
                 EffyGroup(caption = "App") {
-                    AccountRow(AppUpdateWords.AVAILABLE, Res.drawable.lucide_refresh_cw, last = true) {
+                    AccountRow(AppUpdateWords.AVAILABLE, Res.drawable.lucide_refresh_cw) {
                         container.analyticsDriver.capture(AnalyticsEvent.AppUpdateAction("available", "update"))
                         container.appUpdateGate.updateNow()
                     }
@@ -432,7 +430,7 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
             }
             // The one entry to the full legal list (About is inside it).
             EffyGroup(caption = "Legal") {
-                AccountRow("Legal & policies", Res.drawable.lucide_file_text, last = true) { nav.push(CustomerNavKey.LegalIndex) }
+                AccountRow("Legal & policies", Res.drawable.lucide_file_text) { nav.push(CustomerNavKey.LegalIndex) }
             }
 
             // No sign-out control on this screen; it lives on Security.
@@ -459,7 +457,7 @@ private fun AccountShortcut(label: String, icon: DrawableResource, onClick: () -
             .heightIn(min = 80.dp)
             .effyPress(interactions, 0.96f)
             .clip(EffyStorefrontShape.card)
-            .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.card)
+            .effyFrame(EffyStorefrontShape.card)
             .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
             .padding(vertical = EffySpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -472,9 +470,8 @@ private fun AccountShortcut(label: String, icon: DrawableResource, onClick: () -
 
 /** One row in an account group. */
 @Composable
-private fun AccountRow(label: String, icon: DrawableResource, last: Boolean = false, onClick: () -> Unit) {
-    EffyNavRow(label, onClick = onClick, leading = { EffyRowIcon(icon) }, divider = false)
-    if (!last) EffyGroupDivider()
+private fun AccountRow(label: String, icon: DrawableResource, onClick: () -> Unit) {
+    EffyNavRow(label, onClick = onClick, leading = { EffyRowIcon(icon) })
 }
 
 /**
@@ -507,7 +504,6 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
                     trailingText = if (customer.hasPassword) "Change" else "Add",
                     onClick = { nav.push(CustomerNavKey.Password(setFirst = !customer.hasPassword)) },
                     showChevron = false,
-                    divider = false,
                 )
             }
 
@@ -518,16 +514,13 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
                     leading = { EffyRowIcon(Res.drawable.lucide_log_out) },
                     onClick = { vm.signOut() },
                     showChevron = false,
-                    divider = false,
                 )
-                EffyGroupDivider()
                 EffyNavRow(
                     "Sign out on all devices",
                     leading = { EffyRowIcon(Res.drawable.lucide_smartphone) },
                     supporting = "Ends every session, including this one",
                     onClick = { confirmingSignOutAll = true },
                     showChevron = false,
-                    divider = false,
                 )
             }
 
@@ -580,9 +573,7 @@ private fun PrivacyScreen(container: AppContainer) {
                     "Privacy policy",
                     leading = { EffyRowIcon(Res.drawable.lucide_file_text) },
                     onClick = { nav.push(CustomerNavKey.LegalDocument("privacy-policy")) },
-                    divider = false,
                 )
-                EffyGroupDivider()
                 // The standing analytics opt-in/out control (crash reporting unaffected).
                 EffySwitchRow(
                     label = "Share usage analytics",
@@ -600,7 +591,7 @@ private fun PrivacyScreen(container: AppContainer) {
                 EffyGroup(caption = "Developer - observability test") {
                     EffyNavRow("Fire test analytics event", onClick = { container.analyticsDriver.capture(AnalyticsEvent.ScreenViewed("debug_test")) }, showChevron = false)
                     EffyNavRow("Log non-fatal error", onClick = { container.crashReporter.logNonFatal(RuntimeException("Effy test non-fatal (050)")) }, showChevron = false)
-                    EffyNavRow("Force crash", onClick = { throw RuntimeException("Effy test crash (050)") }, showChevron = false, divider = false)
+                    EffyNavRow("Force crash", onClick = { throw RuntimeException("Effy test crash (050)") }, showChevron = false)
                 }
             }
 
@@ -612,7 +603,6 @@ private fun PrivacyScreen(container: AppContainer) {
                     supporting = "Permanently remove your account and personal data",
                     onClick = { nav.push(CustomerNavKey.DeleteAccount) },
                     destructive = true,
-                    divider = false,
                 )
             }
         }

@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.onboarding.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,7 +98,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             }
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        EffyHairline(inset = false)
         // One size on every page (operator, 2026-10-15): the panel's height followed the body's line
         // count and whether "Skip" was there, so the green area jumped between pages. The body always
         // takes three lines and "Skip" keeps its space on the last page (hidden, not removed).

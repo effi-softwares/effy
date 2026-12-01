@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyRows
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import org.jetbrains.compose.resources.painterResource
@@ -140,17 +141,10 @@ private fun PromotionSkeleton() {
                 EffySkeletonBlock(Modifier.width(150.dp).height(EffyMinTouchTarget), radius = EffyStorefrontShape.md)
             }
             EffyHairline()
-            Column(
-                Modifier
-                    .padding(EffySpacing.lg)
-                    .fillMaxWidth()
-                    .clip(EffyStorefrontShape.card)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.card),
-            ) {
-                listOf("Conditions", "Availability").forEachIndexed { i, label ->
-                    if (i > 0) EffyHairline(inset = false)
+            EffyRows(Modifier.padding(EffySpacing.lg)) {
+                listOf("Conditions", "Availability").forEach { label ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
+                        Modifier.fillMaxWidth().padding(vertical = EffySpacing.md),
                         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
                     ) {
                         Text(label, Modifier.weight(1f), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -246,16 +240,9 @@ private fun PromotionBody(
 
             EffyHairline()
 
-            // 087 (Offer board) - the terms as a bordered two-row table.
-            Column(
-                Modifier
-                    .padding(EffySpacing.lg)
-                    .fillMaxWidth()
-                    .clip(EffyStorefrontShape.card)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.card),
-            ) {
+            // 087 (Offer board) - the terms as two rows with a hairline between (2026-12-01: no box).
+            EffyRows(Modifier.padding(vertical = EffySpacing.lg), inset = EffySpacing.lg) {
                 DetailRow(label = "Conditions", value = promotion.terms ?: "No minimum spend")
-                EffyHairline(inset = false)
                 DetailRow(label = "Availability", value = promotion.validity ?: "No end date")
             }
 

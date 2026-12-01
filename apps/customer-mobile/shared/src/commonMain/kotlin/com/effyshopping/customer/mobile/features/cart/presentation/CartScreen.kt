@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -187,10 +187,10 @@ fun CartScreen(
                             EffyGhostButton("Empty cart", onClick = { confirmingClear = true }, leading = Res.drawable.lucide_trash_2)
                         }
                     }
-                    items(lines, key = { it.variantId }) { line ->
+                    itemsIndexed(lines, key = { _, it -> it.variantId }) { i, line ->
                         Column(Modifier.animateItem()) {
+                            if (i > 0) EffyHairline(inset = false)
                             CartRow(line, container, ::onRemoved)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                     if (lines.any { it.ageRestricted }) {

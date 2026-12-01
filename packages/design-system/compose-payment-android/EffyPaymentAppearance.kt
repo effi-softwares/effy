@@ -28,8 +28,8 @@ object EffyPaymentAppearance {
 
     private val Dark = PaymentSheet.Colors(
         primary = Color(0xFF2563EB.toInt()), // the pay button: white type in both appearances
-        surface = Color(0xFF09090B.toInt()),
-        component = Color(0xFF09090B.toInt()),
+        surface = Color(0xFF18181B.toInt()),
+        component = Color(0xFF18181B.toInt()),
         componentBorder = Color(0xFF3F3F46.toInt()),
         componentDivider = Color(0xFF27272A.toInt()),
         onComponent = Color(0xFFFAFAFA.toInt()),

@@ -22,9 +22,10 @@ export const TILE_RADIUS = 0.22
  * `values-night/` `splash_background` colours are hand-maintained and must equal it. Not a design token.
  */
 export const SPLASH_GROUND = {
-  // The customer app uses the tile's own ground, so its launcher icon opens into the splash without a colour change.
-  "customer-mobile": "#09090b",
-  "driver-mobile": "#18181b", // charcoal (operator, 2026-12-01): the driver app's dark ground, not the icon tile
+  // Charcoal (operator, 2026-12-01): the apps' dark ground (tokens.css `.dark --background`), so the
+  // splash opens into the app without a change of colour. No longer the icon tile's near-black.
+  "customer-mobile": "#18181b",
+  "driver-mobile": "#18181b",
 }
 
 export function splashGroundFor(app) {

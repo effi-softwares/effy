@@ -65,7 +65,7 @@ private fun EffySnackbar(data: SnackbarData) {
                 .shadow(10.dp, EffyStorefrontShape.card, ambientColor = Color.Black.copy(alpha = 0.1f), spotColor = Color.Black.copy(alpha = 0.1f))
                 .clip(EffyStorefrontShape.card)
                 .background(MaterialTheme.colorScheme.background)
-                .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.card)
+                .effyFrame(EffyStorefrontShape.card)
                 .padding(start = EffySpacing.lg, end = EffySpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),

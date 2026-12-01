@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -37,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -246,7 +246,7 @@ private fun OrdersSkeleton() {
                     Row(Modifier.padding(top = EffySpacing.md), horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                         repeat(3) { EffySkeletonBlock(Modifier.size(44.dp)) }
                     }
-                    HorizontalDivider(Modifier.padding(vertical = EffySpacing.md), color = MaterialTheme.colorScheme.outlineVariant)
+                    EffyHairline(Modifier.padding(vertical = EffySpacing.md), inset = false)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EffySkeletonText(type.bodyMedium, Modifier.weight(1f), widthFraction = 0.4f)
                         EffySkeletonText(type.labelLarge, Modifier.width(140.dp))
@@ -308,7 +308,7 @@ private fun OrderRow(order: OrderSummary, onOpen: (String) -> Unit, onReorder: (
                 }
             }
         }
-        HorizontalDivider(Modifier.padding(vertical = EffySpacing.md), color = MaterialTheme.colorScheme.outlineVariant)
+        EffyHairline(Modifier.padding(vertical = EffySpacing.md), inset = false)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${order.itemCount} item${if (order.itemCount == 1) "" else "s"} · ${orderMoney(order.grandTotalAmount, order.currency)}",

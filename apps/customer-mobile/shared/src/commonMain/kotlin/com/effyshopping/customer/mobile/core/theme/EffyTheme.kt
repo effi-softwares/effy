@@ -67,8 +67,8 @@ object EffyRoles {
     val promoGround: Color get() = EffyColor.Light.brand
     val promoBlue: Color get() = EffyColor.Light.primary
 
-    /** The launch splash's ground (#09090B, packages/brand SPLASH_GROUND) and its ink - fixed. */
-    val splashGround: Color get() = EffyColor.Light.foreground
+    /** The launch splash's ground - charcoal, the dark ground (#18181B, packages/brand SPLASH_GROUND) - and its ink. Fixed. */
+    val splashGround: Color get() = EffyColor.Dark.background
     val splashInk: Color get() = EffyColor.Light.background
 
     @Composable

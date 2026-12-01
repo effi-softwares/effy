@@ -43,11 +43,11 @@ import kotlinx.coroutines.flow.first
  * the app.
  *
  * The first frame is the native splash, pixel for pixel, so the swap is invisible. The splash is the
- * brand's "e." mark (packages/brand `logo.svg`) on #09090B: the wordmark's own "e" and full stop, ×5,
+ * brand's "e." mark (packages/brand `logo.svg`) on charcoal #18181B: the wordmark's own "e" and full stop, ×5,
  * centred in an 836.67-unit canvas that the platform draws at 192pt (iOS `LaunchLogo`, centred in the
  * safe area) or 288dp (Android's splash icon, centred in the window). This draws the same letter shapes
  * - outlined from Geist Bold in `packages/brand/src/wordmark.svg`, copied below - at the same size, in
- * the same place, on the same ground (`--foreground`, which IS #09090B).
+ * the same place, on the same ground (the dark `--background`, which IS #18181B).
  *
  * Then the full stop leads: e. → ef. → eff. → effy. - in three steps the dot slides right and drags the
  * next letter out from behind the previous one (clipped at that letter's right edge, so nothing shows
@@ -87,8 +87,8 @@ internal fun EffyIntro(ready: Boolean, darkTheme: Boolean, onFinished: () -> Uni
 
     val ios = remember { platformTag() == "ios" }
     // From the splash's fixed colours to the app's: white ground + black word on the light theme; on the
-    // dark theme the ground stays near-black and the word white.
-    val dark = EffyRoles.splashGround // #09090B - the splash ground (packages/brand SPLASH_GROUND)
+    // dark theme the ground stays charcoal and the word white.
+    val dark = EffyRoles.splashGround // #18181B - the splash ground (packages/brand SPLASH_GROUND)
     val light = MaterialTheme.colorScheme.background
     val splashInk = EffyRoles.splashInk
     val appInk = MaterialTheme.colorScheme.onSurface

@@ -139,11 +139,6 @@ function checkAppearance(vars, label) {
 }
 checkAppearance(light, "");
 checkAppearance(dark, ".dark: ");
-// The driver app's dark ground (gen-compose-theme.mjs lays it over .dark): it may only change
-// tokens .dark declares, and the merged set meets every rule the dark block does.
-const driverDark = block("\\.driver-dark");
-for (const k of Object.keys(driverDark)) if (!(k in dark)) err(`.driver-dark: --${k} is not a .dark token`);
-checkAppearance({ ...dark, ...driverDark }, ".driver-dark: ");
 
 const remPx = (name) => {
   const m = css.match(new RegExp(`${name}\\s*:\\s*([\\d.]+)rem`));

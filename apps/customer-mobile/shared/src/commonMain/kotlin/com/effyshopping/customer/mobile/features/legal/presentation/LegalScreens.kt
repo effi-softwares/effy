@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.legal.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyRows
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,22 +37,21 @@ fun LegalIndexScreen(container: AppContainer) {
         EffyAppBar(title = "Legal", onBack = { nav.pop() })
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             LegalSectionHeader("Policies & agreements")
-            documents.filter { it.category == "legal" }.forEach { doc ->
-                // 087 (Legal board) - each policy says when it last changed.
-                EffyNavRow(
-                    doc.title,
-                    supporting = "Updated ${legalDate(doc.effectiveDate)}",
-                    onClick = { nav.push(CustomerNavKey.LegalDocument(doc.slug)) },
-                )
+            EffyRows(inset = EffySpacing.lg) {
+                documents.filter { it.category == "legal" }.forEach { doc ->
+                    // 087 (Legal board) - each policy says when it last changed.
+                    EffyNavRow(
+                        doc.title,
+                        supporting = "Updated ${legalDate(doc.effectiveDate)}",
+                        onClick = { nav.push(CustomerNavKey.LegalDocument(doc.slug)) },
+                    )
+                }
             }
             LegalSectionHeader("About")
-            val info = documents.filter { it.category == "info" }
-            info.forEachIndexed { i, doc ->
-                EffyNavRow(
-                    doc.title,
-                    onClick = { nav.push(CustomerNavKey.LegalDocument(doc.slug)) },
-                    divider = i < info.lastIndex, // no trailing divider under the last row
-                )
+            EffyRows(inset = EffySpacing.lg) {
+                documents.filter { it.category == "info" }.forEach { doc ->
+                    EffyNavRow(doc.title, onClick = { nav.push(CustomerNavKey.LegalDocument(doc.slug)) })
+                }
             }
             // No "Delete account" here. Deletion is an action, not a document - it lives in
             // Account → Privacy & data → Delete account (which satisfies Apple 5.1.1(v) / Google).

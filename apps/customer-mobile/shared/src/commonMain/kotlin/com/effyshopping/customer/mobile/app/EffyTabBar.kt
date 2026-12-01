@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.app
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -78,7 +78,7 @@ internal fun EffyTabBar(
     onSelect: (CustomerNavKey) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        EffyHairline(inset = false)
         // A fixed height, never "fill". The navigation layout measures the bar with the whole screen
         // as its maximum, so anything that fills (fillMaxHeight, an unbounded BoxWithConstraints)
         // becomes a full-screen tab bar with the page squeezed out - the first 087 build did exactly that.

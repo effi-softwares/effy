@@ -71,11 +71,10 @@ For each app (customer → `compose/`, driver → `compose-driver/`) it writes:
   - Which colour fills which Material 3 slot is the `M3_MAP` list. For example, `primaryFill` →
     `primary`, `primaryMuted` → `primaryContainer`, `card` → `surface`. Every slot is filled, so no
     Material default colour appears in the app.
-  - The driver app's dark colours are `.dark` with the `.driver-dark` block laid over it (a target's
-    `darkOverride`): a charcoal ground (zinc-900) instead of near-black (2026-12-01). The block may only
-    change tokens `.dark` declares, and `check-tokens.mjs` checks the merged set like `.dark`. The
-    customer app and the web are unchanged. The driver target also maps Material `outline` to `--input`
-    (`m3Overrides`), so a control's edge is one step stronger than the hairline between rows (`outlineVariant`).
+  - There is one dark palette - the `.dark` block - for every app that has a dark appearance (the two
+    consoles, the customer app, the driver app; customer-web is light only). Since 2026-12-01 its ground
+    is charcoal (zinc-900), not near-black. Material `outline` is `--input` (a control's edge) and
+    `outlineVariant` is `--border` (the hairline), the same two kinds of line the web draws.
   - A few Kotlin names have no token of their own and borrow one through `ALIASES`. For example,
     `success` uses `--brand` and `placeholder` uses `--muted-foreground`.
 - **`EffyLayoutTokens.kt`**: the radius and spacing scale (`EffyRadius`, `EffySpacing`) and the

@@ -78,11 +78,16 @@
 }
 
 .dark {
-  --background: #09090b;
+  /* Charcoal, not near-black (operator, 2026-12-01) - one dark for every app that has one: the two
+     consoles, the customer app and the driver app (customer-web is light only). Ground zinc-900 = --card
+     (cards are bordered, never shadowed, so a card needs no lighter fill), menus zinc-800. Two kinds of
+     line: --border (zinc-800, a quiet hairline between rows and round a card) and --input (zinc-700, the
+     edge of a control - a field, an outline button, a choice). */
+  --background: #18181b;
   --foreground: #fafafa;
   --card: #18181b;
   --card-foreground: #fafafa;
-  --popover: #18181b;
+  --popover: #27272a;
   --popover-foreground: #fafafa;
   --muted: #27272a;
   --muted-foreground: #a1a1aa;
@@ -154,16 +159,6 @@
   --scrim: rgba(0, 0, 0, 0.6);
 
   color-scheme: dark;
-}
-/* The driver app's dark ground (operator, 2026-12-01): charcoal, not near-black. Read ONLY by
-   gen-compose-theme.mjs for the driver target, laid over the dark block above; no web element carries
-   this class. Ground zinc-900 (= --card, so sheets sit on the ground and a scrim sets them apart),
-   menus zinc-800. Lines keep the dark block's values: hairlines (--border) zinc-800, a quiet 1.2:1
-   line on this ground, and control edges (--input, the driver's Material `outline`) zinc-700.
-   check-tokens.mjs holds the merged set to every pair the dark block is held to. */
-.driver-dark {
-  --background: #18181b;
-  --popover: #27272a;
 }
 
 :root {

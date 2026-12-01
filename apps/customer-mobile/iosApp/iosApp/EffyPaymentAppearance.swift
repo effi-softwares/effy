@@ -12,8 +12,8 @@ enum EffyPaymentAppearance {
         EffyFonts.registerOnce()
         var a = PaymentSheet.Appearance()
         a.colors.primary = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.1451, green: 0.3882, blue: 0.9216, alpha: 1) : UIColor(red: 0.1451, green: 0.3882, blue: 0.9216, alpha: 1) }
-        a.colors.background = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.0353, green: 0.0353, blue: 0.0431, alpha: 1) : UIColor(red: 1.0000, green: 1.0000, blue: 1.0000, alpha: 1) }
-        a.colors.componentBackground = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.0353, green: 0.0353, blue: 0.0431, alpha: 1) : UIColor(red: 1.0000, green: 1.0000, blue: 1.0000, alpha: 1) }
+        a.colors.background = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.0941, green: 0.0941, blue: 0.1059, alpha: 1) : UIColor(red: 1.0000, green: 1.0000, blue: 1.0000, alpha: 1) }
+        a.colors.componentBackground = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.0941, green: 0.0941, blue: 0.1059, alpha: 1) : UIColor(red: 1.0000, green: 1.0000, blue: 1.0000, alpha: 1) }
         a.colors.componentBorder = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.2471, green: 0.2471, blue: 0.2745, alpha: 1) : UIColor(red: 0.8941, green: 0.8941, blue: 0.9059, alpha: 1) }
         a.colors.componentDivider = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.1529, green: 0.1529, blue: 0.1647, alpha: 1) : UIColor(red: 0.8941, green: 0.8941, blue: 0.9059, alpha: 1) }
         a.colors.text = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.9804, green: 0.9804, blue: 0.9804, alpha: 1) : UIColor(red: 0.0353, green: 0.0353, blue: 0.0431, alpha: 1) }

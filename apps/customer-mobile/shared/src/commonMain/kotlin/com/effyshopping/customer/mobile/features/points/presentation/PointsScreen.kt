@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.points.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -29,9 +30,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -119,10 +119,10 @@ fun PointsScreen(container: AppContainer, onBack: () -> Unit) {
                         item(key = "history") {
                             Text("History", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = EffySpacing.s))
                         }
-                        items(state.lines, key = { it.id }) { line ->
+                        itemsIndexed(state.lines, key = { _, it -> it.id }) { i, line ->
                             Column(Modifier.animateItem()) {
+                                if (i > 0) EffyHairline(inset = false)
                                 LineRow(line)
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                         if (state.nextCursor != null) {

@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.account.presentation.deletion
 
+import com.effyshopping.customer.mobile.core.presentation.EffyRows
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -222,9 +223,8 @@ private fun ErasedList(items: List<ErasedItem>) {
 
 @Composable
 private fun KeptList(items: List<KeptItem>) {
-    Column {
-        items.forEachIndexed { i, item ->
-            if (i > 0) EffyHairline(inset = false)
+    EffyRows {
+        items.forEach { item ->
             Row(Modifier.padding(vertical = EffySpacing.md), horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
                 ItemIcon(item.key)
                 Column(Modifier.weight(1f)) {
@@ -319,14 +319,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.BlockedStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         EffyGroup {
-            preview.blockers.forEachIndexed { i, blocker ->
+            preview.blockers.forEach { blocker ->
                 EffyNavRow(
                     "Order ${blocker.reference}",
                     leading = { EffyRowIcon(Res.drawable.lucide_package) },
                     onClick = { onViewOrder?.invoke(blocker.orderId) },
                     enabled = onViewOrder != null,
                     showChevron = onViewOrder != null,
-                    divider = i < preview.blockers.lastIndex,
                 )
             }
         }

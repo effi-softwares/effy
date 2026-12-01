@@ -1,12 +1,10 @@
 package com.effyshopping.customer.mobile.core.presentation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -37,17 +34,18 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * A group - white, 1dp hairline border, 8dp corners, with an optional caption above (Account,
- * Security, Checkout boards). Rows inside are separated by hairlines via [EffyGroupDivider].
- *
- * Card layouts are permitted on the storefront identity (constitution v3.3.0); a group is the
- * storefront's sectioned list, not a dashboard tile.
+ * A group: an optional caption, then its rows on the ground - no box (2026-12-01, as the driver app), a
+ * hairline between each two ([EffyRows]). It sits inside a screen padded by the gutter and reaches past it,
+ * so its rows (which carry the gutter themselves, as [EffyNavRow] does) line up with the caption and the
+ * hairlines run gutter to gutter.
  */
 @Composable
 fun EffyGroup(
     modifier: Modifier = Modifier,
     caption: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    /** A sentence under the caption, above the rows - words, not a row. */
+    note: String? = null,
+    content: @Composable () -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (caption != null) {
@@ -55,28 +53,24 @@ fun EffyGroup(
                 caption,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = EffySpacing.xs, bottom = EffySpacing.s),
+                modifier = Modifier.padding(bottom = EffySpacing.xs),
             )
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(EffyStorefrontShape.card)
-                .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.card)
-                .background(MaterialTheme.colorScheme.background),
-            content = content,
-        )
+        if (note != null) {
+            Text(
+                note,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = EffySpacing.xs),
+            )
+        }
+        EffyRows(inset = EffySpacing.lg, bleed = EffySpacing.lg, content = content)
     }
 }
 
-/** The hairline between two rows in a group. */
-@Composable
-fun EffyGroupDivider() {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-}
-
 /**
- * A navigation row - icon, label, optional second line, chevron. 60dp (64 with a second line).
+ * A navigation row - icon, label, optional second line, chevron. 60dp (64 with a second line). It carries
+ * the gutter itself; put rows in an [EffyGroup] or [EffyRows] for the hairlines between them.
  *
  * [destructive] keeps the storefront rule: no red. The label is black and semibold with the word
  * itself saying what it does ("Delete account"); the icon carries the rest.
@@ -90,42 +84,38 @@ fun EffyNavRow(
     supporting: String? = null,
     destructive: Boolean = false,
     showChevron: Boolean = true,
-    divider: Boolean = true,
     trailingText: String? = null,
     enabled: Boolean = true,
 ) {
     val tint = if (enabled) MaterialTheme.colorScheme.onSurface else EffyDisabled.label
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-        ) {
-            if (leading != null) {
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { leading() }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = if (destructive) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = tint,
-                )
-                if (supporting != null) {
-                    Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (trailingText != null) {
-                Text(trailingText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (showChevron) EffyChevron()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        if (leading != null) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { leading() }
         }
-        if (divider) EffyHairline()
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (destructive) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = tint,
+            )
+            if (supporting != null) {
+                Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (trailingText != null) {
+            Text(trailingText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (showChevron) EffyChevron()
     }
 }
 

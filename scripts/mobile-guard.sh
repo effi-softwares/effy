@@ -197,6 +197,16 @@ if [ -n "$PUSHED_CART" ]; then
   FAIL=1
 fi
 
+# One way to draw a line (2026-12-01, EffyLines.kt): a hairline is EffyRows / EffyHairline / effyFrame - never a
+# HorizontalDivider or an outlineVariant border of a screen's own - so a list is never boxed and no hairline differs.
+OWN_LINES="$( (grep -rnE '\b(HorizontalDivider|VerticalDivider)[[:space:]]*\(|border\([^)]*outlineVariant' --include='*.kt' "$CM_SRC" 2>/dev/null || true) \
+  | (grep -vE '/core/presentation/(EffyLines|EffyFoundation)\.kt:' || true) | strip_comments)"
+if [ -n "$OWN_LINES" ]; then
+  echo "✗ mobile-guard [apps/customer-mobile]: a line of its own - use EffyRows, EffyHairline or effyFrame (EffyLines.kt):"
+  echo "$OWN_LINES" | sed 's/^/    /'
+  FAIL=1
+fi
+
 if [ -n "$REPORT_087" ]; then
   if [ "$ENFORCE_087" -eq 1 ]; then
     echo "✗ mobile-guard [apps/customer-mobile]: the storefront frame was broken (087):$REPORT_087"

@@ -168,11 +168,15 @@ fun EffySectionHeader(
     }
 }
 
-/** The hairline between rows and sections. */
+/**
+ * A hairline across the width it is given ([EffyLine]): between two sections (inset to the gutter), or
+ * with `inset = false` under or over a bar. Between rows of a list, use [EffyRows] instead.
+ */
 @Composable
 fun EffyHairline(modifier: Modifier = Modifier, inset: Boolean = true) {
     HorizontalDivider(
         modifier = if (inset) modifier.padding(horizontal = EffySpacing.lg) else modifier,
+        thickness = EffyLine.width,
         color = MaterialTheme.colorScheme.outlineVariant,
     )
 }

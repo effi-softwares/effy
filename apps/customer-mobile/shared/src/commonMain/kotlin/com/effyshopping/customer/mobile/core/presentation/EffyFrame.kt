@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -283,7 +282,7 @@ fun EffyPinnedBar(
                 .shadow(8.dp, ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.06f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.06f))
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            EffyHairline(inset = false)
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = EffySize.gutter, vertical = EffySpacing.md),
                 verticalArrangement = Arrangement.spacedBy(EffySpacing.s),

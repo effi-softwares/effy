@@ -72,7 +72,7 @@ object EffyRoles {
     val attentionMuted: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.attentionMuted, EffyColor.Dark.attentionMuted)
     val scrim: Color @Composable @ReadOnlyComposable get() = pick(EffyColor.Light.scrim, EffyColor.Dark.scrim)
 
-    /** zinc-800: one step above the dark ground (#18181B, `.driver-dark`), so the off-shift block still shows in dark. */
+    /** zinc-800: one step above the dark ground (#18181B, the `.dark` ground), so the off-shift block still shows in dark. */
     val blockOff: Color get() = EffyColor.Dark.muted
     val blockReady: Color get() = EffyColor.Light.brand
     val blockRun: Color get() = EffyColor.Light.primaryFill

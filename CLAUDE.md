@@ -475,6 +475,7 @@ against it) - never restated. Files are deleted with `deleteMediaVersions` (the 
 A new table or file holding a customer's data must be added to erasure (`erasure.container.test.ts` scans every text column).
 
 ## Design system (one source of truth)
+⚠ **ONE DARK PALETTE, CHARCOAL (operator, 2026-12-01).** The `.dark` block's ground is zinc-900 `#18181b` (= `--card`; menus `--popover` zinc-800) for the consoles, the customer app and the driver app alike - no per-app override; the mobile splash grounds match it (`SPLASH_GROUND`). Two kinds of line everywhere: `--border` the hairline, `--input` a control's edge (Material `outlineVariant` / `outline`). Both mobile apps draw lists unboxed with hairlines between rows only (`EffyLines.kt` / `DriverLines.kt`, held by `mobile-guard.sh` / `driver-guard.sh`).
 ⚠ **ONE THEME FOR EVERY APP (constitution v4.0.0, 2026-10-25).** `packages/design-system/src/tokens.css` is the
 only token file: customer-web imports it, the consoles import it through `console.css`, and the customer and driver
 apps, the emails and the Stripe card fields are generated from it. Every colour is a **Tailwind palette value** (zinc,
@@ -584,7 +585,7 @@ SC-004 web-px == mobile-dp parity, which 057 broke for shop-web, is **restored**
   neutral-grey ground; ⚠ the new hues (`--brand-*`, `--accent2`, `--violet`, `--teal`, `--warning`) are
   **web-only** for it. ⚠ **THE DRIVER APP WEARS THE STOREFRONT IDENTITY (092, constitution v3.5.0)** - like
   the customer app below: generated from `tokens.css`, Geist, Lucide, blue actions, green only for
-  done, rose for problems (`EffyRoles.problem*`; constitution v4.2.0 removed "no red", operator 2026-11-30), light and dark - ⚠ its dark ground is CHARCOAL (zinc-900), not near-black: `.driver-dark` in `tokens.css`, laid over `.dark` for the driver target only (operator, 2026-12-01); ⚠ ONE WAY TO DRAW A LINE (`DriverLines.kt`): a list is never boxed - `DriverRows` draws the hairlines (zinc-800), a control's edge is `outline` (zinc-700); `driver-guard.sh` fails a `HorizontalDivider` or `outlineVariant` border elsewhere; its kit is `apps/driver-mobile/.../core/presentation/`
+  done, rose for problems (`EffyRoles.problem*`; constitution v4.2.0 removed "no red", operator 2026-11-30), light and dark - ⚠ ONE WAY TO DRAW A LINE (`DriverLines.kt`): a list is never boxed - `DriverRows` draws the hairlines (zinc-800), a control's edge is `outline` (zinc-700); `driver-guard.sh` fails a `HorizontalDivider` or `outlineVariant` border elsewhere; its kit is `apps/driver-mobile/.../core/presentation/`
   and `scripts/driver-guard.sh` holds it. Mobile must still feel native (iOS HIG / Android
   Material); fat-finger targets + micro-animations are requirements. Design refs: Uber / Bolt /
   foodpanda / eBay.

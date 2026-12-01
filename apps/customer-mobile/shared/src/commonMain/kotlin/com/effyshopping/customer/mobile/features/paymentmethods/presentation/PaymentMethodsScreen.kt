@@ -16,7 +16,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import com.effyshopping.customer.mobile.core.presentation.EffyConfirmSheet
 import com.effyshopping.customer.mobile.core.presentation.EffyNotice
-import com.effyshopping.customer.mobile.core.presentation.EffyGroupDivider
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffyEmptyState
@@ -90,9 +89,8 @@ fun PaymentMethodsScreen(container: AppContainer, onBack: () -> Unit) {
                 state.error?.let { message -> item(key = "error") { EffyInlineError(message) } }
                 item(key = "cards") {
                     EffyGroup {
-                        state.cards.forEachIndexed { index, card ->
+                        state.cards.forEach { card ->
                             CardRow(card = card, removing = state.removing == card.id, onRemove = { confirming = card })
-                            if (index < state.cards.lastIndex) EffyGroupDivider()
                         }
                     }
                 }
@@ -129,7 +127,7 @@ private fun CardsSkeleton() {
     EffyLoading(Modifier.fillMaxSize(), label = "Loading your cards") {
         Column(Modifier.fillMaxSize().padding(EffySpacing.lg)) {
             EffyGroup {
-                repeat(2) { i ->
+                repeat(2) {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = EffySize.rowWithSubtitle).padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
                         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
@@ -141,7 +139,6 @@ private fun CardsSkeleton() {
                             EffySkeletonText(type.bodySmall, Modifier.fillMaxWidth(), widthFraction = 0.3f)
                         }
                     }
-                    if (i == 0) EffyGroupDivider()
                 }
             }
         }

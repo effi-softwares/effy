@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -209,7 +208,7 @@ private fun EffySheetBody(
             content = content,
         )
         if (footer != null) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            EffyHairline(inset = false)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

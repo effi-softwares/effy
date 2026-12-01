@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,9 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,11 +70,12 @@ fun CategoryBrowseScreen(
                 s.level.parent?.let { parent ->
                     item(key = "all") {
                         BrowseRow(name = "All in ${parent.name}", count = parent.productCount, icon = parent.icon, onClick = { onProducts(parent) }, emphasis = true)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
-                items(s.level.children, key = { it.key }) { c ->
+                itemsIndexed(s.level.children, key = { _, it -> it.key }) { i, c ->
                     val target = vm.targetOf(c)
+                    // A hairline between two rows, gutter to gutter; none under the last.
+                    if (i > 0 || s.level.parent != null) EffyHairline()
                     BrowseRow(
                         name = c.name,
                         count = c.productCount,
@@ -87,7 +88,6 @@ fun CategoryBrowseScreen(
                             }
                         },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }

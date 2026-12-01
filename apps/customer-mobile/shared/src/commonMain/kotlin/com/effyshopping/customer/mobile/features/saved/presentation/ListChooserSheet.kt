@@ -1,5 +1,7 @@
 package com.effyshopping.customer.mobile.features.saved.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyRows
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffyField
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,9 +99,10 @@ fun ListChooserSheet(
 
             is ListChooserState.Ready -> {
                 val idle = s.pending == null
-                s.lists.forEach { list ->
-                    ListRow(list = list, enabled = idle, onToggle = { vm.toggle(list) })
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                EffyRows {
+                    s.lists.forEach { list ->
+                        ListRow(list = list, enabled = idle, onToggle = { vm.toggle(list) })
+                    }
                 }
                 s.error?.let { EffyInlineError(it, modifier = Modifier.padding(top = EffySpacing.s)) }
 

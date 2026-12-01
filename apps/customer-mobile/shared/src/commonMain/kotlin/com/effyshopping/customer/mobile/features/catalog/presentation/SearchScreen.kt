@@ -1,5 +1,7 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.effyFrame
+import com.effyshopping.customer.mobile.core.presentation.EffyRows
 import com.effyshopping.customer.mobile.core.observability.AnalyticsEvent
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,7 +24,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyBadge
 import com.effyshopping.customer.mobile.core.presentation.EffyChevron
 import com.effyshopping.customer.mobile.core.presentation.EffyGhostButton
 import org.jetbrains.compose.resources.painterResource
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
@@ -496,7 +497,7 @@ private fun SearchStart(
                 }
             }
             item(key = "recent-list", span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.offset(y = (-EffySpacing.md))) {
+                EffyRows(Modifier.offset(y = (-EffySpacing.md))) {
                     recents.forEach { recent ->
                         Row(
                             modifier = Modifier
@@ -510,7 +511,6 @@ private fun SearchStart(
                             Text(recent.text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             EffyChevron()
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -550,7 +550,7 @@ private fun SearchStart(
                     .heightIn(min = 72.dp)
                     .effyPress(interactions, 0.97f)
                     .clip(EffyStorefrontShape.card)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.card)
+                    .effyFrame(EffyStorefrontShape.card)
                     .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClickLabel = aisle.name) { onAisle(aisle) }
                     .padding(horizontal = EffySpacing.md, vertical = EffySpacing.s),
                 verticalAlignment = Alignment.CenterVertically,

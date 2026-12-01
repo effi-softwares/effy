@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.effyFrame
 import com.effyshopping.customer.mobile.core.observability.AnalyticsEvent
 import com.effyshopping.customer.mobile.core.presentation.UnitPriceText
 import com.effyshopping.customer.mobile.core.presentation.VariantChips
@@ -27,7 +28,6 @@ import com.effyshopping.customer.mobile.core.delivery.Coverage
 import com.effyshopping.customer.mobile.core.delivery.CoverageWords
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.core.presentation.effyBump
-import com.effyshopping.customer.mobile.core.presentation.EffyGroupDivider
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffySecondaryButton
 import com.effyshopping.customer.mobile.core.presentation.EffySaleBadge
@@ -88,7 +88,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -397,7 +396,6 @@ private fun ProductBody(
                     )
                 }
                 context.points?.let { p ->
-                    if (address != null && coverageWords != null) EffyGroupDivider()
                     ProductInfoRow(
                         icon = Res.drawable.lucide_coins,
                         iconTint = MaterialTheme.colorScheme.primary,
@@ -434,12 +432,11 @@ private fun ProductBody(
         sections.forEach { (title, rows) ->
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = EffySpacing.xxxl, bottom = EffySpacing.md))
             EffyGroup {
-                rows.forEachIndexed { index, (label, value) ->
-                    Row(modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = EffySpacing.md, vertical = EffySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                rows.forEach { (label, value) ->
+                    Row(modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     }
-                    if (index < rows.lastIndex) EffyGroupDivider()
                 }
             }
         }
@@ -447,7 +444,7 @@ private fun ProductBody(
         // Allergens: the physical label is the authority; this points there (Product board card).
         Text("Allergens & safety", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = EffySpacing.xxxl, bottom = EffySpacing.md))
         EffyGroup {
-            Row(modifier = Modifier.padding(EffySpacing.md), horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
+            Row(modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md), horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
                 Icon(painterResource(Res.drawable.lucide_info), contentDescription = null, modifier = Modifier.padding(top = 2.dp).size(18.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Always read the label", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
@@ -485,7 +482,7 @@ private fun ProductBody(
 /** One row of the delivery & points card: an icon, a line, and a muted second line. */
 @Composable
 private fun ProductInfoRow(icon: DrawableResource, iconTint: androidx.compose.ui.graphics.Color, title: androidx.compose.ui.text.AnnotatedString, body: String?) {
-    Row(modifier = Modifier.fillMaxWidth().padding(EffySpacing.md), horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
+    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md), horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
         Icon(painterResource(icon), contentDescription = null, tint = iconTint, modifier = Modifier.padding(top = 2.dp).size(20.dp))
         Column {
             Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
@@ -517,7 +514,7 @@ private fun ProductGallery(product: ProductDetail, name: String) {
                     modifier = Modifier.align(Alignment.BottomEnd).padding(EffySpacing.md)
                         .clip(EffyStorefrontShape.small)
                         .background(MaterialTheme.colorScheme.background)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.small)
+                        .effyFrame(EffyStorefrontShape.small)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) { Text("${pagerState.currentPage + 1} / ${urls.size}", style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")) }
             }

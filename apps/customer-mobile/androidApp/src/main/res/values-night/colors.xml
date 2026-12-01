@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The dark ground MATCHES the light one - the splash ground is the brand mark's tile colour (see
-     values/colors.xml). This file stays rather than being deleted so the value is declared, not
-     inherited by accident. -->
+<!-- Splash ground. Charcoal since 2026-12-01 (operator): the apps' dark ground, so the splash opens into
+     the app without a change of colour (no longer the icon tile's near-black). Hand-maintained; it MUST
+     equal SPLASH_GROUND in packages/brand/src/compositions.mjs, which the iOS launch colour is generated from.
+
+     ⚠ Asset-local - NOT a design token and NOT a UI accent; the app's own theme is untouched.
+     ⚠ values-night/ carries the SAME value: the splash has no appearance variant. -->
 <resources>
-    <color name="splash_background">#09090B</color>
+    <color name="splash_background">#18181B</color>
 </resources>

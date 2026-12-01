@@ -1,9 +1,9 @@
 package com.effyshopping.customer.mobile.features.legal.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -239,10 +239,10 @@ private fun LegalBlockView(block: LegalBlock, onLink: (String) -> Unit) {
         }
         is LegalBlock.Table -> Column(modifier = Modifier.padding(vertical = EffySpacing.s)) {
             TableRow(block.header, onLink, header = true)
-            HorizontalDivider()
+            EffyHairline(inset = false)
             block.rows.forEach { row ->
                 TableRow(row, onLink, header = false)
-                HorizontalDivider()
+                EffyHairline(inset = false)
             }
         }
     }

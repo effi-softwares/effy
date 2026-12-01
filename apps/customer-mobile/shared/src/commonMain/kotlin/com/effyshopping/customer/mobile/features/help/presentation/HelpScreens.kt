@@ -15,7 +15,6 @@ import com.effyshopping.customer.mobile.core.presentation.effyDuration
 import com.effyshopping.customer.mobile.core.presentation.EffyStorefrontMotion
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import com.effyshopping.customer.mobile.core.presentation.EffyRowIcon
-import com.effyshopping.customer.mobile.core.presentation.EffyGroupDivider
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -103,24 +102,16 @@ fun HelpScreen(onOpenOrders: () -> Unit) = HelpScaffold("Help") {
     Column(modifier = Modifier.padding(EffySpacing.lg), verticalArrangement = Arrangement.spacedBy(EffySpacing.xl)) {
         EffyDisplay("How can we help?", size = DisplaySize.Section)
         EffyGroup {
-            FAQS.forEachIndexed { i, faq ->
+            FAQS.forEach { faq ->
                 FaqRow(faq)
-                if (i < FAQS.lastIndex) EffyGroupDivider()
             }
         }
-        EffyGroup(caption = "Send us a message") {
-            Text(
-                "We'll get back to you as quickly as we can.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
-            )
+        EffyGroup(caption = "Send us a message", note = "We'll get back to you as quickly as we can.") {
             EffyNavRow(
                 "Email us",
                 leading = { EffyRowIcon(Res.drawable.lucide_mail) },
                 supporting = SUPPORT_EMAIL,
                 onClick = { uri.openUri("mailto:$SUPPORT_EMAIL") },
-                divider = false,
             )
         }
         EffyGroup(caption = "Something wrong with an order?") {
@@ -129,7 +120,6 @@ fun HelpScreen(onOpenOrders: () -> Unit) = HelpScaffold("Help") {
                 leading = { EffyRowIcon(Res.drawable.lucide_package) },
                 supporting = "Open the order and choose Report a problem.",
                 onClick = onOpenOrders,
-                divider = false,
             )
         }
     }

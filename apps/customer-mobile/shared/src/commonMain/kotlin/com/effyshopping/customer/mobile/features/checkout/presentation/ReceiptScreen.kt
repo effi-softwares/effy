@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.runtime.LaunchedEffect
 import com.effyshopping.customer.mobile.features.notifications.offers.OffersAskSheet
 import com.effyshopping.customer.mobile.core.error.AppError
@@ -54,7 +55,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -394,7 +394,7 @@ private fun ReceiptBody(
             )
         }
 
-        HorizontalDivider(Modifier.padding(vertical = EffySpacing.s), color = MaterialTheme.colorScheme.outlineVariant)
+        EffyHairline(Modifier.padding(vertical = EffySpacing.s), inset = false)
 
         // Every line must add up: items − discount + delivery = total = what was charged.
         SummaryRow("Items subtotal", money(receipt.itemSubtotalAmount, receipt.currency))
@@ -753,7 +753,7 @@ private fun ReceiptSkeleton() {
                         EffySkeletonText(type.bodyMedium, Modifier.width(56.dp))
                     }
                 }
-                HorizontalDivider(Modifier.padding(vertical = EffySpacing.s), color = MaterialTheme.colorScheme.outlineVariant)
+                EffyHairline(Modifier.padding(vertical = EffySpacing.s), inset = false)
                 listOf("Items subtotal", "Delivery", "Total paid").forEachIndexed { i, label ->
                     val style = if (i == 2) type.titleMedium else type.bodyMedium
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -853,7 +853,6 @@ private fun CancelOrderRow(container: AppContainer, orderId: String, currency: S
             leading = { EffyRowIcon(Res.drawable.lucide_x) },
             onClick = { if (state !is CancelUiState.Cancelling) state = CancelUiState.Confirming },
             showChevron = false,
-            divider = false,
         )
     }
     (state as? CancelUiState.Message)?.let { EffyInlineError(it.text) }

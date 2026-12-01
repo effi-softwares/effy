@@ -23,11 +23,6 @@ const TARGETS = [
     typographyOut: resolve(here, "../compose-driver/EffyTypography.kt"),
     shapeOut: resolve(here, "../compose-driver/EffyStorefrontShape.kt"),
     resPkg: "com.effyshopping.driver.mobile.resources",
-    // The driver app's charcoal dark ground (2026-12-01), laid over `.dark`.
-    darkOverride: ".driver-dark",
-    // Two kinds of line (2026-12-01): `outlineVariant` is the hairline between rows (--border), `outline`
-    // the edge of a control - a field, an outline button, a radio ring (--input).
-    m3Overrides: { outline: "input" },
   },
 ];
 
@@ -125,7 +120,8 @@ const M3_MAP = [
   ["destructiveForeground", "onError"],
   ["destructive", "errorContainer"],
   ["destructiveForeground", "onErrorContainer"],
-  ["border", "outline"],
+  // Two kinds of line (2026-12-01), as the web's: a control's edge (--input) and the hairline (--border).
+  ["input", "outline"],
   ["border", "outlineVariant"],
   ["scrim", "scrim"],
   ["card", "surfaceBright"],
@@ -158,8 +154,8 @@ function colorObject(name, tokens) {
   return `    object ${name} {\n${lines.join("\n")}\n    }`;
 }
 
-function colorScheme(fnName, valName, objName, m3Overrides = {}) {
-  const args = M3_MAP.map(([tok, slot]) => `    ${slot} = EffyColor.${objName}.${m3Overrides[slot] ?? tok},`);
+function colorScheme(fnName, valName, objName) {
+  const args = M3_MAP.map(([tok, slot]) => `    ${slot} = EffyColor.${objName}.${tok},`);
   return `val ${valName}: ColorScheme = ${fnName}(\n${args.join("\n")}\n)`;
 }
 
@@ -170,10 +166,7 @@ function generate(target) {
   const css = stripComments(readFileSync(CONSOLE_CSS, "utf8"));
   const colorCss = stripComments(readFileSync(STOREFRONT_CSS, "utf8"));
   const light = parseBlock(colorCss, ":root");
-  const dark = {
-    ...parseBlock(colorCss, ".dark"),
-    ...(target.darkOverride ? parseBlock(colorCss, target.darkOverride) : {}),
-  };
+  const dark = parseBlock(colorCss, ".dark");
 
   const radiusRem = (name) => {
     const m = css.match(new RegExp(`${name}\\s*:\\s*([\\d.]+)rem`));
@@ -203,9 +196,9 @@ ${colorObject("Light", light)}
 ${colorObject("Dark", dark)}
 }
 
-${colorScheme("lightColorScheme", "EffyLightColorScheme", "Light", target.m3Overrides)}
+${colorScheme("lightColorScheme", "EffyLightColorScheme", "Light")}
 
-${colorScheme("darkColorScheme", "EffyDarkColorScheme", "Dark", target.m3Overrides)}
+${colorScheme("darkColorScheme", "EffyDarkColorScheme", "Dark")}
 `;
 
   mkdirSync(dirname(target.out), { recursive: true });

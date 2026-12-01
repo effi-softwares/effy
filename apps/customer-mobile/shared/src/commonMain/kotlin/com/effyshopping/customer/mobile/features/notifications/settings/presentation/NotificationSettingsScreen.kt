@@ -1,5 +1,7 @@
 package com.effyshopping.customer.mobile.features.notifications.settings.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyRows
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -92,25 +93,27 @@ fun NotificationSettingsScreen(container: AppContainer, snackbar: SnackbarHostSt
             prefs == null -> SettingsSkeleton()
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = EffySpacing.xl)) {
                 if (turnOn != null) PhoneOffNotice(turnOn)
-                for (policy in NotificationCategoryPolicy.CUSTOMER) {
-                    if (policy.required) continue
-                    val choice = prefs.categories.firstOrNull { it.category == policy.category } ?: continue
-                    EffyNavRow(
-                        policy.label,
-                        onClick = { open = policy.category },
-                        leading = { EffyRowIcon(InboxCategories.icon(policy.category)) },
-                        trailingText = answerOf(prefs, choice).words,
-                    )
-                }
-                FixedRow()
-                // How they arrive - sound, banners, the lock screen - is the phone's. Off says so at the top instead.
-                if (turnOn == null) {
-                    EffyNavRow(
-                        "Sound and banners",
-                        onClick = phoneSettings,
-                        leading = { EffyRowIcon(Res.drawable.lucide_volume_2) },
-                        supporting = "In your phone's settings",
-                    )
+                EffyRows(inset = EffySpacing.lg) {
+                    for (policy in NotificationCategoryPolicy.CUSTOMER) {
+                        if (policy.required) continue
+                        val choice = prefs.categories.firstOrNull { it.category == policy.category } ?: continue
+                        EffyNavRow(
+                            policy.label,
+                            onClick = { open = policy.category },
+                            leading = { EffyRowIcon(InboxCategories.icon(policy.category)) },
+                            trailingText = answerOf(prefs, choice).words,
+                        )
+                    }
+                    FixedRow()
+                    // How they arrive - sound, banners, the lock screen - is the phone's. Off says so at the top instead.
+                    if (turnOn == null) {
+                        EffyNavRow(
+                            "Sound and banners",
+                            onClick = phoneSettings,
+                            leading = { EffyRowIcon(Res.drawable.lucide_volume_2) },
+                            supporting = "In your phone's settings",
+                        )
+                    }
                 }
                 if (email != null) {
                     Text(
@@ -202,7 +205,6 @@ private fun FixedRow() {
         )
         Text("Always on", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    HorizontalDivider(Modifier.padding(start = EffySpacing.lg), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** Four answers, one of them marked; under them what the answer means. Choosing one is the whole action. */
@@ -210,9 +212,8 @@ private fun FixedRow() {
 private fun AnswerSheet(policy: CategoryPolicy, current: PreferenceAnswer, onAnswer: (PreferenceAnswer) -> Unit, onDismiss: () -> Unit) {
     EffySheet(title = policy.label, onDismiss = onDismiss, cancelLabel = null) {
         Text(policy.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(Modifier.fillMaxWidth().selectableGroup()) {
+        EffyRows(Modifier.selectableGroup()) {
             for (answer in PreferenceAnswer.entries) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -232,7 +233,6 @@ private fun AnswerSheet(policy: CategoryPolicy, current: PreferenceAnswer, onAns
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         Text(
             if (policy.marketing) MarketingConsent.footnote else OFF_NOTE,
@@ -246,7 +246,7 @@ private fun AnswerSheet(policy: CategoryPolicy, current: PreferenceAnswer, onAns
 @Composable
 private fun SettingsSkeleton() {
     EffyLoading(label = "Loading your notification settings") {
-        Column(Modifier.fillMaxSize()) {
+        EffyRows(inset = EffySpacing.lg) {
             for (policy in NotificationCategoryPolicy.CUSTOMER.filterNot { it.required }) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = EffySize.row).padding(horizontal = EffySpacing.lg),
@@ -257,7 +257,6 @@ private fun SettingsSkeleton() {
                     Text(policy.label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
                     Box(Modifier.size(width = 96.dp, height = 20.dp)) { EffySkeletonText(MaterialTheme.typography.bodyMedium, widthFraction = 1f) }
                 }
-                HorizontalDivider(Modifier.padding(start = EffySpacing.lg), color = MaterialTheme.colorScheme.outlineVariant)
             }
             FixedRow()
         }

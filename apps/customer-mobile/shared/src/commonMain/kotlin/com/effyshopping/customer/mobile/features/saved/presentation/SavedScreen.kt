@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.saved.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import com.effyshopping.customer.mobile.core.presentation.UnitPriceText
 import com.effyshopping.customer.mobile.core.presentation.EffySnackbarHost
 import com.effyshopping.customer.mobile.resources.lucide_heart
@@ -23,10 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -366,7 +367,8 @@ fun SavedScreen(
                                 }
                             }
 
-                            items(shown, key = { it.productId }) { item ->
+                            itemsIndexed(shown, key = { _, it -> it.productId }) { i, item ->
+                                if (i > 0) EffyHairline(inset = false)
                                 SavedRow(
                                     item = item,
                                     cartQuantity = inCart[item.productId] ?: 0,
@@ -382,14 +384,13 @@ fun SavedScreen(
                                         { chooserFor = item.productId }
                                     },
                                 )
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
 
                     // The one committing action, pinned within the thumb's reach like the cart's checkout bar.
                     if (anyPurchasable) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        EffyHairline(inset = false)
                         Column(modifier = Modifier.padding(EffySpacing.lg)) {
                             // The bar answers the same question the rows do. When everything
                             // available is already in the cart, "Add everything available to cart" is

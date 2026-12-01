@@ -51,11 +51,11 @@ object EffyColor {
     }
 
     object Dark {
-        val background = Color(0xFF09090B)
+        val background = Color(0xFF18181B)
         val foreground = Color(0xFFFAFAFA)
         val card = Color(0xFF18181B)
         val cardForeground = Color(0xFFFAFAFA)
-        val popover = Color(0xFF18181B)
+        val popover = Color(0xFF27272A)
         val popoverForeground = Color(0xFFFAFAFA)
         val primary = Color(0xFF60A5FA)
         val primaryForeground = Color(0xFFFFFFFF)
@@ -115,7 +115,7 @@ val EffyLightColorScheme: ColorScheme = lightColorScheme(
     onError = EffyColor.Light.destructiveForeground,
     errorContainer = EffyColor.Light.destructive,
     onErrorContainer = EffyColor.Light.destructiveForeground,
-    outline = EffyColor.Light.border,
+    outline = EffyColor.Light.input,
     outlineVariant = EffyColor.Light.border,
     scrim = EffyColor.Light.scrim,
     surfaceBright = EffyColor.Light.card,
@@ -166,7 +166,7 @@ val EffyDarkColorScheme: ColorScheme = darkColorScheme(
     onError = EffyColor.Dark.destructiveForeground,
     errorContainer = EffyColor.Dark.destructive,
     onErrorContainer = EffyColor.Dark.destructiveForeground,
-    outline = EffyColor.Dark.border,
+    outline = EffyColor.Dark.input,
     outlineVariant = EffyColor.Dark.border,
     scrim = EffyColor.Dark.scrim,
     surfaceBright = EffyColor.Dark.card,
