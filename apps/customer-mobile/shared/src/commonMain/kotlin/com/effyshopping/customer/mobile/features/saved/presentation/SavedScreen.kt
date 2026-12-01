@@ -1,5 +1,8 @@
 package com.effyshopping.customer.mobile.features.saved.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
+import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
+import androidx.compose.foundation.layout.Arrangement
 import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import com.effyshopping.customer.mobile.core.presentation.UnitPriceText
 import com.effyshopping.customer.mobile.core.presentation.EffySnackbarHost
@@ -12,7 +15,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.features.saved.domain.DEFAULT_LIST_ID
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,15 +30,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,7 +55,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyEmptyState
 import com.effyshopping.mobile.kit.ui.EffyPullToRefresh
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
-import com.effyshopping.customer.mobile.core.presentation.EffySegmentedToggle
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.ProductImage
@@ -68,11 +65,9 @@ import com.effyshopping.customer.mobile.features.saved.domain.SavedAddToCartOutc
 import com.effyshopping.customer.mobile.features.saved.domain.SavedItem
 import com.effyshopping.customer.mobile.features.saved.domain.SavedVerdict
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.ic_delete_outlined
 import com.effyshopping.mobile.design.EffyRadius
 import com.effyshopping.mobile.design.EffySpacing
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import com.effyshopping.customer.mobile.core.presentation.EffyChip
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -222,15 +217,11 @@ fun SavedScreen(
     // a transient message.
     Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize()) {
-        EffyAppBar(title = "Saved items", onBack = onBack)
-        // Named lists need an account; `lists` is empty for a guest, so this is not offered. 087: a
-        // header holds only title, Back and the bell, so "New list" moved into the page.
+        // The Account pages' style (2026-12-01): the page is "Saved", as Account's shortcut names it.
+        EffyAppBar(title = "Saved", onBack = onBack)
+        // Named lists need an account; `lists` is empty for a guest, so neither the lists nor a new one is offered. A new
+        // list is the last chip of the lists bar - where the lists are.
         if (lists.isNotEmpty()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = EffySpacing.xs), horizontalArrangement = Arrangement.End) {
-                EffyTextLink("New list", onClick = { naming = Naming.New })
-            }
-        }
-        if (lists.size > 1 || !isDefault) {
             SavedListsBar(
                 lists = lists,
                 selectedId = selectedId,
@@ -240,6 +231,7 @@ fun SavedScreen(
                 },
                 onRename = { naming = Naming.Rename },
                 onDelete = { deleting = true },
+                onNew = { naming = Naming.New },
             )
         }
 
@@ -266,13 +258,7 @@ fun SavedScreen(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    EffyEmptyState(
-                        title = "We couldn't load your saved items",
-                        body = "Check your connection and try again.",
-                        icon = Res.drawable.lucide_heart,
-                        actionLabel = "Try again",
-                        onAction = vm::retry,
-                    )
+                    EffyErrorState(title = "We couldn't load your saved items", onRetry = vm::retry)
                 }
             }
 
@@ -390,8 +376,7 @@ fun SavedScreen(
 
                     // The one committing action, pinned within the thumb's reach like the cart's checkout bar.
                     if (anyPurchasable) {
-                        EffyHairline(inset = false)
-                        Column(modifier = Modifier.padding(EffySpacing.lg)) {
+                        EffyPinnedBar {
                             // The bar answers the same question the rows do. When everything
                             // available is already in the cart, "Add everything available to cart" is
                             // an invitation to buy two of each - the bulk add is not idempotent across

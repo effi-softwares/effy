@@ -16,18 +16,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import com.effyshopping.customer.mobile.features.saved.domain.SavedList
 import com.effyshopping.customer.mobile.features.saved.domain.listNameRemaining
 import com.effyshopping.mobile.design.EffySpacing
@@ -43,6 +38,8 @@ fun SavedListsBar(
     onSelect: (String) -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    /** A new list, at the end of the chips - where the lists are, not a link floating above the page. */
+    onNew: () -> Unit,
 ) {
     val index = lists.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     // 087 (Saved board) - a scrolling row of list chips, the selected one in the light-blue tint.
@@ -55,9 +52,10 @@ fun SavedListsBar(
             // Plain text. A list name is the shopper's own and is never interpreted.
             EffyChip("${list.label} (${list.count})", selected = list.id == selectedId, onClick = { onSelect(list.id) })
         }
+        item(key = "new") { EffyChip("+ New list", selected = false, onClick = onNew) }
     }
     if (lists.getOrNull(index)?.isDefault == false) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = EffySpacing.xs)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = EffySpacing.xs), horizontalArrangement = Arrangement.End) {
             EffyTextLink("Rename list", onClick = onRename)
             EffyTextLink("Delete list", onClick = onDelete)
         }

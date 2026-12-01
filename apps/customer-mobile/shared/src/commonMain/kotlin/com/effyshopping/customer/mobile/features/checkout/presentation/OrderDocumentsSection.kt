@@ -1,5 +1,7 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,18 +50,17 @@ internal fun OrderDocumentsSection(container: AppContainer, orderId: String) {
     LaunchedEffect(orderId) { vm.load() }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Documents", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            val ready = state as? OrderDocumentsViewModel.State.Ready
-            if (ready != null) {
-                // 48dp tall - the minimum target.
-                EffyTextLink(
-                    if (ready.downloading) "Getting PDF…" else "Delivery note PDF",
-                    enabled = !ready.downloading,
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    onClick = { vm.download { bytes, name -> share(bytes, name, "application/pdf") } },
-                )
-            }
+        // The heading is the page's ("Documents"); the PDF sits at the end of its first line.
+        val ready = state as? OrderDocumentsViewModel.State.Ready
+        if (ready != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Delivery note", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            // 48dp tall - the minimum target.
+            EffyTextLink(
+                if (ready.downloading) "Getting PDF…" else "PDF",
+                enabled = !ready.downloading,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp).semantics { contentDescription = "Delivery note PDF" },
+                onClick = { vm.download { bytes, name -> share(bytes, name, "application/pdf") } },
+            )
         }
         when (val s = state) {
             OrderDocumentsViewModel.State.Loading -> Text("Loading…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -75,7 +76,6 @@ internal fun OrderDocumentsSection(container: AppContainer, orderId: String) {
             )
             is OrderDocumentsViewModel.State.Ready -> {
                 LaunchedEffect(s.note.orderNumber) { container.analyticsDriver.capture(AnalyticsEvent.DeliveryNoteViewed) }
-                Text("Delivery note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 s.note.lines.forEach { line ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         Text(line.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))

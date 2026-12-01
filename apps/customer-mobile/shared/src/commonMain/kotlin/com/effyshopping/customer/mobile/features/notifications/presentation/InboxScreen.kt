@@ -1,5 +1,7 @@
 package com.effyshopping.customer.mobile.features.notifications.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
@@ -180,14 +182,19 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
                         .collect { vm.loadMore() }
                 }
                 val groups = remember(state.items, now) { InboxGrouping.group(state.rows, now) }
+                // The Account pages' style (2026-12-01): captioned sections - what is important first, then each day - and a
+                // hairline between two rows, none above the first or below the last.
                 LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    items(state.pinned, key = { "p-${it.id}" }) { item ->
-                        EffySwipeRow(onSwiped = { archive(InboxRow(item)) }) { ImportantRow(item, now, onClick = { tap(item) }) }
+                    if (state.pinned.isNotEmpty()) {
+                        item(key = "h-important") { DayHeading("Important") }
+                        itemsIndexed(state.pinned, key = { _, it -> "p-${it.id}" }) { i, item ->
+                            Ruled(i) { EffySwipeRow(onSwiped = { archive(InboxRow(item)) }) { ImportantRow(item, now, onClick = { tap(item) }) } }
+                        }
                     }
                     for (group in groups) {
                         item(key = "h-${group.heading}") { DayHeading(group.heading) }
-                        items(group.rows, key = { it.key }) { row ->
-                            EffySwipeRow(onSwiped = { archive(row) }) { InboxThreadRow(row, now, onClick = { tap(row.lead) }) }
+                        itemsIndexed(group.rows, key = { _, it -> it.key }) { i, row ->
+                            Ruled(i) { EffySwipeRow(onSwiped = { archive(row) }) { InboxThreadRow(row, now, onClick = { tap(row.lead) }) } }
                         }
                     }
                     item(key = "end") {
@@ -237,17 +244,27 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
     }
 }
 
+/** A section's caption ("Important", "Today", "Earlier"), as every group under Account is captioned. */
 @Composable
 private fun DayHeading(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+        style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.lg, bottom = EffySpacing.xs)
             .semantics { heading() },
     )
+}
+
+/** A row with the hairline that separates it from the one before it in its section ([index] 0 has none). */
+@Composable
+private fun Ruled(index: Int, row: @Composable () -> Unit) {
+    Column {
+        if (index > 0) EffyHairline()
+        row()
+    }
 }
 
 /** The kind's icon in a quiet circle - or the message's own picture - with a mark on its corner while it is unread. */
@@ -390,24 +407,24 @@ private fun EarlierUpdates(row: InboxRow, now: Long) {
     }
 }
 
-/** An important item still pinned: set apart on a quiet ground with its icon in ink, until it is read or its time ends. */
+/**
+ * An important item still pinned, until it is read or its time ends: in its own section at the top, its icon in ink - set
+ * apart by where it is and how it is marked, not by a box.
+ */
 @Composable
 private fun ImportantRow(item: InboxItem, now: Long, onClick: () -> Unit) {
     val time = InboxGrouping.timeLabel(item, now)
-    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = EffySpacing.lg, vertical = EffySpacing.xs)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(EffySpacing.md)
-                .semantics(mergeDescendants = true) { contentDescription = "Important. ${spoken(item, time, !item.read)}" },
-            horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-        ) {
-            RowTile(item, unread = false, important = true)
-            RowWords(item, time, unread = true, modifier = Modifier.weight(1f))
-        }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md)
+            .semantics(mergeDescendants = true) { contentDescription = "Important. ${spoken(item, time, !item.read)}" },
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        RowTile(item, unread = false, important = true)
+        RowWords(item, time, unread = true, modifier = Modifier.weight(1f))
     }
 }
 
@@ -416,7 +433,7 @@ private fun ImportantRow(item: InboxItem, now: Long, onClick: () -> Unit) {
 private fun InboxSkeleton() {
     Column(Modifier.fillMaxWidth()) {
         DayHeading("Today")
-        repeat(6) { Column(Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md)) { RowSkeleton() } }
+        repeat(6) { i -> Ruled(i) { Column(Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md)) { RowSkeleton() } } }
     }
 }
 

@@ -13,7 +13,13 @@ a tinted box). Nothing boxed: no `EffyCard` / `EffyNotice` / `Surface` panels; g
 password pages (kit's pinned bar, button spinner; no Material `Scaffold`), Notification settings (phone-off as a hero), Effy points
 (balance as the hero), Payment methods, Address book (no `Scaffold`; "Default" as a word, not a filled chip), Help, Give feedback
 (Send pinned; a dead `if (…) null else null` removed), Legal & policies (titles now match the Account rows). App-only: a customer app
-build. **Round 2 next:** Orders, Order details, Saved, the Notifications inbox.
+build. **Round 2 BUILT (2026-12-01):** Orders - no Ongoing/Completed toggle: one list, "In progress" then "Past orders", each
+order an unboxed row (arrival or delivery first, beside its stage; number · placed · who delivers; pictures; items · total and Buy again;
+the row opens it). Order details (also the checkout confirmation) - the order number as the hero (confirmation keeps its tick and Thank
+you); the five cards are captioned sections (Delivery, Items, Payment, Delivering to, Delivery instructions, Billing, Documents, Refunds);
+"Need help with this order?" is one group of rows (Report a problem, Cancel this order); every word kept. Saved - titled "Saved"; "+ New
+list" is the lists bar's last chip; the bulk add is the kit's pinned bar. Notifications - captions for Important and each day, hairlines
+between rows, Important unboxed in its own section. App-only.
 
 **Customer Account redesign + avatars** (2026-12-01, operator direction, no spec folder; follows 125). **BUILT; NOT MIGRATED, DEPLOYED OR
 WALKED.** The customer app's Account takes the driver app's layout, and customers get the drivers' avatars.
