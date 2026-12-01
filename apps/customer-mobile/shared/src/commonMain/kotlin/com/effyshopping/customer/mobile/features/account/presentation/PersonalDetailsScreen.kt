@@ -1,16 +1,15 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyPage
+import com.effyshopping.customer.mobile.core.presentation.EffyGroup
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import com.effyshopping.customer.mobile.resources.Res
+import com.effyshopping.customer.mobile.resources.lucide_info
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,11 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
-import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyField
-import com.effyshopping.customer.mobile.core.presentation.EffyHairline
-import com.effyshopping.customer.mobile.core.presentation.EffyMinTouchTarget
-import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
 import com.effyshopping.customer.mobile.core.presentation.EffyValueRow
 import com.effyshopping.customer.mobile.core.session.SessionWriter
@@ -123,55 +118,43 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
     var draft by rememberSaveable { mutableStateOf("") }
     var emailNoted by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        EffyAppBar(title = "Personal info", onBack = { container.navigator.pop() })
-
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    // The Account pages' style (2026-12-01): two captioned groups of rows on the ground; each row opens its own sheet.
+    EffyPage(title = "Your details") {
+        EffyGroup(caption = "Your name") {
             EffyValueRow("First name", customer.name.given, {
                 draft = customer.name.given.orEmpty(); editing = EditableDetail.GIVEN
             })
-            EffyHairline()
             EffyValueRow("Last name", customer.name.family, {
                 draft = customer.name.family.orEmpty(); editing = EditableDetail.FAMILY
             })
-            EffyHairline()
-
-            // No verified indicator. The value is self-asserted and this feature never
-            // verifies it, so a tick would be a claim the platform cannot support - and one a shopper
-            // would reasonably rely on.
-            EffyValueRow("Phone number", customer.phone, {
-                draft = customer.phone.orEmpty(); editing = EditableDetail.PHONE
-            })
-            EffyHairline()
-
-            // Shown, not editable, and activating it explains why. A row that silently
-            // ignores a tap is indistinguishable from a broken one: the shopper taps twice, then
-            // reports a bug. Changing an email is an identity operation, not a profile edit.
-            EffyValueRow(
-                label = "Email",
-                value = customer.email,
-                onClick = { emailNoted = true },
-                editable = false,
-                trailingNote = "Can't be changed",
-            )
-            // 087 (Personal info board) - the reason is said up front, under the row, not only on a tap.
-            Text(
-                "Your email is how you sign in. To change it, contact us.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = EffySpacing.lg).padding(bottom = EffySpacing.s),
-            )
-            EffyHairline()
-
-            if (emailNoted) {
-                Text(
-                    "Your email address is how you sign in, so it can't be changed here. " +
-                        "Contact support if you need to move your account to a different address.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+            EffyGroup(caption = "Contact") {
+                // No verified indicator. The value is self-asserted and this feature never verifies it, so a tick would be a
+                // claim the platform cannot support - and one a shopper would reasonably rely on.
+                EffyValueRow("Phone number", customer.phone, {
+                    draft = customer.phone.orEmpty(); editing = EditableDetail.PHONE
+                })
+                // Shown, not editable, and activating it explains more. A row that silently ignores a tap is
+                // indistinguishable from a broken one. Changing an email is an identity operation, not a profile edit.
+                EffyValueRow(
+                    label = "Email",
+                    value = customer.email,
+                    onClick = { emailNoted = true },
+                    editable = false,
+                    trailingNote = "Can't be changed",
                 )
             }
+            // The reason is said up front, under the rows, not only on a tap.
+            EffyNote(
+                if (emailNoted) {
+                    "Your email address is how you sign in, so it can't be changed here. " +
+                        "Contact support if you need to move your account to a different address."
+                } else {
+                    "Your email is how you sign in. To change it, contact us."
+                },
+                icon = Res.drawable.lucide_info,
+            )
         }
     }
 

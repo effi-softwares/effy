@@ -4,6 +4,17 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Customer Account pages, round 1** (2026-12-01, operator: "improve all of them in the same style"; no spec folder). **BUILT; NOT ON A
+PHONE YET.** The pages under Account in the Account screen's (the driver app's) style - one way to lay a page out, in
+`core/presentation/EffyPage.kt`: `EffyPage` (bar, scrolling body, the one action pinned), `EffyPageContent` (the body alone, for
+pages with loading/error states), `EffyPageHero` (what a page is about, large and centred), `EffyNote` (a note as a quiet line - never
+a tinted box). Nothing boxed: no `EffyCard` / `EffyNotice` / `Surface` panels; groups captioned. Round 1: Your details (was
+"Personal info"), Security (password date in words), Privacy & data, Delete account (cards gone, words unchanged), the three
+password pages (kit's pinned bar, button spinner; no Material `Scaffold`), Notification settings (phone-off as a hero), Effy points
+(balance as the hero), Payment methods, Address book (no `Scaffold`; "Default" as a word, not a filled chip), Help, Give feedback
+(Send pinned; a dead `if (…) null else null` removed), Legal & policies (titles now match the Account rows). App-only: a customer app
+build. **Round 2 next:** Orders, Order details, Saved, the Notifications inbox.
+
 **Customer Account redesign + avatars** (2026-12-01, operator direction, no spec folder; follows 125). **BUILT; NOT MIGRATED, DEPLOYED OR
 WALKED.** The customer app's Account takes the driver app's layout, and customers get the drivers' avatars.
 - **Deploy.** `make db-up` (`20261205090000_customer_avatar.sql`) → `SERVICE=customer` → a customer app build. ⚠ `customer` reads the new column

@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.paymentmethods.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
@@ -15,7 +16,6 @@ import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import com.effyshopping.customer.mobile.core.presentation.EffyConfirmSheet
-import com.effyshopping.customer.mobile.core.presentation.EffyNotice
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffyEmptyState
@@ -31,17 +31,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
@@ -83,19 +78,19 @@ fun PaymentMethodsScreen(container: AppContainer, onBack: () -> Unit) {
 
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(EffySpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
+                contentPadding = PaddingValues(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.s, bottom = EffySpacing.xl),
+                verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
             ) {
                 state.error?.let { message -> item(key = "error") { EffyInlineError(message) } }
                 item(key = "cards") {
-                    EffyGroup {
+                    EffyGroup(caption = SAVED_CARDS) {
                         state.cards.forEach { card ->
                             CardRow(card = card, removing = state.removing == card.id, onRemove = { confirming = card })
                         }
                     }
                 }
                 item(key = "note") {
-                    EffyNotice(
+                    EffyNote(
                         "Effy never sees or stores your card number - only the last four digits, so you can tell your cards apart.",
                         icon = Res.drawable.lucide_lock,
                     )
@@ -125,8 +120,8 @@ fun PaymentMethodsScreen(container: AppContainer, onBack: () -> Unit) {
 private fun CardsSkeleton() {
     val type = MaterialTheme.typography
     EffyLoading(Modifier.fillMaxSize(), label = "Loading your cards") {
-        Column(Modifier.fillMaxSize().padding(EffySpacing.lg)) {
-            EffyGroup {
+        Column(Modifier.fillMaxSize().padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s)) {
+            EffyGroup(caption = SAVED_CARDS) {
                 repeat(2) {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = EffySize.rowWithSubtitle).padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
@@ -171,6 +166,9 @@ private fun CardRow(card: KeptCard, removing: Boolean, onRemove: () -> Unit) {
         EffyTextLink(if (removing) "Removing…" else "Remove", onClick = onRemove, enabled = !removing)
     }
 }
+
+/** The caption over the cards, loaded or not. */
+private const val SAVED_CARDS = "Saved cards"
 
 /** "visa" → "Visa". The provider's brand words, title-cased; unknown brands read as "Card". */
 private fun brandName(brand: String?): String = when (brand?.lowercase()) {

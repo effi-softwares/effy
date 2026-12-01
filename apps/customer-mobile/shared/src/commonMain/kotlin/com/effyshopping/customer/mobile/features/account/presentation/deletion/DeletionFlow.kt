@@ -1,5 +1,9 @@
 package com.effyshopping.customer.mobile.features.account.presentation.deletion
 
+import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
+import com.effyshopping.customer.mobile.core.presentation.EffyPageContent
+import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
+import com.effyshopping.customer.mobile.resources.lucide_trash_2
 import com.effyshopping.customer.mobile.core.presentation.EffyRows
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,10 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
-import com.effyshopping.customer.mobile.core.presentation.DisplaySize
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
-import com.effyshopping.customer.mobile.core.presentation.EffyCard
-import com.effyshopping.customer.mobile.core.presentation.EffyDisplay
 import com.effyshopping.customer.mobile.core.presentation.EffyGhostButton
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyIconChip
@@ -45,7 +44,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffySecondaryButton
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonText
 import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
-import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import com.effyshopping.customer.mobile.features.account.domain.ClosurePreview
 import com.effyshopping.customer.mobile.features.account.domain.DeletionStage
 import com.effyshopping.customer.mobile.features.account.domain.ErasedItem
@@ -112,17 +110,10 @@ fun DeletionFlow(
     }
 }
 
+/** A group's caption, as every group under Account is captioned. */
 @Composable
-private fun Scrolling(modifier: Modifier, content: @Composable () -> Unit) {
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(EffySpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.lg),
-    ) { content() }
-}
-
-@Composable
-private fun StepTitle(text: String) =
-    EffyDisplay(text, size = DisplaySize.Section, modifier = Modifier.semantics { heading() })
+private fun Caption(text: String) =
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { heading() })
 
 // ── Review (board 1) ─────────────────────────────────────────────────────────
 
@@ -135,12 +126,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReviewStep(
 ) {
     var showKept by remember { mutableStateOf(false) }
 
-    Scrolling(Modifier.weight(1f)) {
-        StepTitle("Here's what will happen")
-        EffyCard { DeletionTimeline(deletionTimeline(DeletionStage.REVIEW, preview.closesOn, preview.eraseOn)) }
+    // The Account pages' style (2026-12-01): a headline, then the dates, the points and what is erased on the ground - no cards.
+    EffyPageContent(Modifier.weight(1f)) {
+        EffyPageHero(title = "Here's what will happen", icon = Res.drawable.lucide_trash_2)
+        DeletionTimeline(deletionTimeline(DeletionStage.REVIEW, preview.closesOn, preview.eraseOn))
         preview.pointsHeld?.let { PointsNote(it, preview.pointsValueAmount) }
         Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            Text("What's erased", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            Caption("What's erased")
             ErasedList(preview.erased)
             // The link carries its own padding for touch; its words line up with the list above.
             EffyTextLink("What we keep, and why", onClick = { showKept = true }, modifier = Modifier.offset(x = -EffySpacing.md))
@@ -162,18 +154,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReviewStep(
     }
 }
 
+/** The points that go with the account: said beside their glyph, on the ground. */
 @Composable
 private fun PointsNote(points: Long, value: String?) {
-    EffyCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.md), verticalAlignment = Alignment.Top) {
-            EffyIconChip(Res.drawable.lucide_coins, size = 40.dp)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "You'll lose ${grouped(points)} points" + (value?.let { " (\$$it)" } ?: ""),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text("They can't be moved or paid out.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.md), verticalAlignment = Alignment.Top) {
+        EffyIconChip(Res.drawable.lucide_coins, size = 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(
+                "You'll lose ${grouped(points)} points" + (value?.let { " (\$$it)" } ?: ""),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text("They can't be moved or paid out.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -309,16 +300,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.BlockedStep(
     val many = preview.blockers.size > 1
     // One date for all of them: the latest any of them can still block.
     val latest = preview.blockers.maxOf { it.clearsOn }
-    Scrolling(Modifier.weight(1f)) {
-        EffyIconChip(Res.drawable.lucide_package, size = 64.dp)
-        StepTitle(if (many) "You have orders on their way" else "You have an order on its way")
-        Text(
-            "You can delete your account once ${if (many) "they're" else "it's"} delivered, or from " +
+    EffyPageContent(Modifier.weight(1f)) {
+        EffyPageHero(
+            title = if (many) "You have orders on their way" else "You have an order on its way",
+            icon = Res.drawable.lucide_package,
+            body = "You can delete your account once ${if (many) "they're" else "it's"} delivered, or from " +
                 "${deletionDate(latest, preview.closesOn)} at the latest.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        EffyGroup {
+        EffyGroup(caption = if (many) "Your orders on their way" else "Your order on its way") {
             preview.blockers.forEach { blocker ->
                 EffyNavRow(
                     "Order ${blocker.reference}",
@@ -345,25 +334,25 @@ private fun androidx.compose.foundation.layout.ColumnScope.BlockedStep(
 @Composable
 private fun ReviewSkeleton() {
     EffyLoading(label = "Checking your account") {
-        Column(Modifier.padding(EffySpacing.lg), verticalArrangement = Arrangement.spacedBy(EffySpacing.lg)) {
-            StepTitle("Here's what will happen")
-            EffyCard {
+        EffyPageContent {
+            EffyPageHero(title = "Here's what will happen", icon = Res.drawable.lucide_trash_2)
+            Column {
                 repeat(3) {
                     EffySkeletonText(MaterialTheme.typography.labelMedium, Modifier.fillMaxWidth(), widthFraction = 0.3f)
                     EffySkeletonText(MaterialTheme.typography.titleSmall, Modifier.fillMaxWidth(), widthFraction = 0.55f)
                     EffySkeletonText(MaterialTheme.typography.bodySmall, Modifier.fillMaxWidth().padding(bottom = EffySpacing.md), widthFraction = 0.75f)
                 }
             }
-            Text("What's erased", style = MaterialTheme.typography.titleSmall)
-            repeat(3) { EffySkeletonText(MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.8f) }
+            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                Caption("What's erased")
+                repeat(3) { EffySkeletonText(MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.8f) }
+            }
         }
     }
 }
 
+/** The preview could not be read: the page's error, as every page under Account says one. */
 @Composable
 private fun LoadFailed(message: String, onRetry: () -> Unit) {
-    Column(Modifier.padding(EffySpacing.lg), verticalArrangement = Arrangement.spacedBy(EffySpacing.lg)) {
-        EffyInlineError(message)
-        EffySecondaryButton("Try again", onClick = onRetry)
-    }
+    EffyErrorState(title = "We couldn't check your account", body = message, onRetry = onRetry)
 }

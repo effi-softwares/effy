@@ -1,15 +1,18 @@
 package com.effyshopping.customer.mobile.features.feedback.presentation
 
-import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import com.effyshopping.customer.mobile.core.presentation.EffyPageContent
+import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
+import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
+import com.effyshopping.customer.mobile.resources.Res
+import com.effyshopping.customer.mobile.resources.lucide_check
+import com.effyshopping.customer.mobile.resources.lucide_message_square
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,10 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.unit.dp
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyChip
-import com.effyshopping.customer.mobile.core.presentation.EffyDisplay
 import com.effyshopping.customer.mobile.core.presentation.EffyEmptyState
 import com.effyshopping.customer.mobile.core.presentation.EffyField
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
@@ -38,12 +39,24 @@ import com.effyshopping.mobile.design.EffySpacing
 fun FeedbackScreen(viewModel: FeedbackViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
 
+    // The Account pages' style (2026-12-01): a headline, the form's parts spaced on the ground, Send pinned at the bottom.
     Column(Modifier.fillMaxSize()) {
-        EffyAppBar(title = "Give us feedback", onBack = onBack)
+        EffyAppBar(title = "Give feedback", onBack = onBack)
 
         when (val result = state.result) {
             is SubmitFeedbackResult.Ok -> FeedbackConfirmation(result.referenceCode)
-            else -> FeedbackForm(state, viewModel)
+            else -> {
+                FeedbackForm(state, viewModel, Modifier.weight(1f))
+                EffyPinnedBar {
+                    EffyPrimaryButton(
+                        label = "Send feedback",
+                        onClick = viewModel::submit,
+                        enabled = state.canSubmit,
+                        loading = state.submitting,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
     }
 }
@@ -53,24 +66,20 @@ private fun FeedbackConfirmation(referenceCode: String) {
     EffyEmptyState(
         title = "Thanks - we've got it",
         body = "A real person will read what you sent. If it needs a reply, we'll email you back.\n\nYour reference: $referenceCode",
+        icon = Res.drawable.lucide_check,
     )
 }
 
 @Composable
-private fun FeedbackForm(state: FeedbackUiState, viewModel: FeedbackViewModel) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(EffySpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.lg),
-    ) {
-        EffyDisplay(text = "What's on your mind?")
+private fun FeedbackForm(state: FeedbackUiState, viewModel: FeedbackViewModel, modifier: Modifier) {
+    EffyPageContent(modifier) {
+        EffyPageHero(title = "What's on your mind?", icon = Res.drawable.lucide_message_square)
 
-        Text("What kind of feedback is this?", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            FeedbackCategory.entries.forEach { c ->
-                EffyChip(label = c.label, selected = state.category == c, onClick = { viewModel.setCategory(c) })
+        Question("What kind of feedback is this?") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                FeedbackCategory.entries.forEach { c ->
+                    EffyChip(label = c.label, selected = state.category == c, onClick = { viewModel.setCategory(c) })
+                }
             }
         }
 
@@ -84,14 +93,15 @@ private fun FeedbackForm(state: FeedbackUiState, viewModel: FeedbackViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Text("How would you rate your experience? (optional)", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            (1..5).forEach { n ->
-                EffyChip(
-                    label = n.toString(),
-                    selected = state.rating == n,
-                    onClick = { viewModel.setRating(if (state.rating == n) null else n) },
-                )
+        Question("How would you rate your experience? (optional)") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                (1..5).forEach { n ->
+                    EffyChip(
+                        label = n.toString(),
+                        selected = state.rating == n,
+                        onClick = { viewModel.setRating(if (state.rating == n) null else n) },
+                    )
+                }
             }
         }
 
@@ -105,38 +115,34 @@ private fun FeedbackForm(state: FeedbackUiState, viewModel: FeedbackViewModel) {
 
         // Signed-in shoppers don't see this - the authed route uses their verified profile email.
         if (!state.signedIn) {
-            EffyField(
-                label = "Your email (optional)",
-                value = state.email,
-                onValueChange = viewModel::setEmail,
-                placeholder = "you@example.com",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                error = if (state.result is SubmitFeedbackResult.Invalid && state.result.field == null) null else null,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                "Leave it if you'd like a reply. We won't use it for anything else.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                EffyField(
+                    label = "Your email (optional)",
+                    value = state.email,
+                    onValueChange = viewModel::setEmail,
+                    placeholder = "you@example.com",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                EffyNote("Leave it if you'd like a reply. We won't use it for anything else.")
+            }
         }
 
-        val errorMessage = when (val r = state.result) {
+        val errorMessage = when (state.result) {
             is SubmitFeedbackResult.Invalid -> "Please check the highlighted fields and try again."
             SubmitFeedbackResult.RateLimited -> "You've sent us a few messages just now - please wait a little before sending another."
             SubmitFeedbackResult.Error -> "We couldn't send that just now. Your message is still here - try again in a moment."
             is SubmitFeedbackResult.Ok, null -> null
         }
-        if (errorMessage != null) {
-            EffyInlineError(errorMessage)
-        }
+        if (errorMessage != null) EffyInlineError(errorMessage)
+    }
+}
 
-        EffyPrimaryButton(
-            label = "Send feedback",
-            onClick = viewModel::submit,
-            enabled = state.canSubmit,
-            loading = state.submitting,
-            modifier = Modifier.fillMaxWidth(),
-        )
+/** A question the form asks, in a field label's type, and its answers under it. */
+@Composable
+private fun Question(text: String, answers: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+        Text(text, style = MaterialTheme.typography.labelMedium)
+        answers()
     }
 }

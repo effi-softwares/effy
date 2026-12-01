@@ -1,5 +1,11 @@
 package com.effyshopping.customer.mobile.features.addresses.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
+import com.effyshopping.customer.mobile.resources.lucide_map_pin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.core.presentation.EffyGhostButton
 import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
@@ -11,23 +17,15 @@ import com.effyshopping.customer.mobile.core.delivery.Coverage
 import com.effyshopping.customer.mobile.core.delivery.CoverageWords
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyEmptyState
 import com.effyshopping.customer.mobile.core.presentation.EffyLoading
@@ -39,25 +37,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
-import androidx.compose.foundation.layout.navigationBarsPadding
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.ui.draw.rotate
 import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import com.effyshopping.customer.mobile.core.presentation.EffyMinTouchTarget
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.ic_arrow_back
-import org.jetbrains.compose.resources.painterResource
-import androidx.compose.foundation.layout.size
 
 /**
  * The address book. A LazyColumn of addresses (never cards - Principle V), the default clearly
@@ -75,63 +66,43 @@ fun AddressBookScreen(container: AppContainer, onBack: () -> Unit) {
     }
     val state by vm.state.collectAsState()
 
-    // A bottom-anchored full-width button, not a FAB: a FAB covers the last row (where a new address lands)
-    // and out-shouts Edit, and nudging shoppers to add rather than edit leaves stale addresses to pick
-    // wrongly at checkout. The row body is the edit target.
-    Scaffold(
-        bottomBar = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
-            ) {
-                EffyPrimaryButton(label = "Add address", onClick = { vm.openAdd() })
-            }
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            // The source's app bar - a real back affordance instead of a "Back" text button
-            // floating opposite the title (025 FR-030 banned improvised text-link navigation, and
-            // this screen was the last place one survived).
-            EffyAppBar(title = "Address book", onBack = onBack)
+    // The Account pages' style (2026-12-01): the book's rows on the ground under a caption, and "Add address" pinned at the
+    // bottom - a full-width button, not a FAB: a FAB covers the last row (where a new address lands) and out-shouts Edit, and
+    // nudging shoppers to add rather than edit leaves stale addresses to pick wrongly at checkout. The row body is the edit target.
+    Column(Modifier.fillMaxSize()) {
+        EffyAppBar(title = "Address book", onBack = onBack)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 state.loading -> AddressBookSkeleton()
 
                 state.addresses.isEmpty() -> EffyEmptyState(
                     title = "No saved addresses",
                     body = "Add a delivery address and it’ll be ready at checkout.",
+                    icon = Res.drawable.lucide_map_pin,
                     actionLabel = "Add address",
                     onAction = { vm.openAdd() },
                 )
 
-                else ->
-                    LazyColumn(Modifier.fillMaxSize()) {
-                        // 087 (Address book board) - what this list is for, once, above it.
-                        item(key = "intro") {
-                            Text(
-                                "Where we deliver. Each address shows who can deliver there.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
-                            )
-                        }
-                        state.error?.let { err ->
-                            item {
-                                EffyInlineError(err, modifier = Modifier.padding(EffySpacing.lg))
-                            }
-                        }
-                        items(state.addresses, key = { it.id }) { address ->
-                            AddressRow(
-                                address = address,
-                                onEdit = { vm.openEdit(address.id) },
-                                onSetDefault = { vm.makeDefault(address.id) },
-                                onDelete = { vm.askDelete(address.id) },
-                            )
-                            EffyHairline()
-                        }
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = EffySpacing.s, bottom = EffySpacing.xl)) {
+                    item(key = "intro") { BookIntro() }
+                    state.error?.let { err ->
+                        item(key = "error") { EffyInlineError(err, modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s)) }
                     }
+                    itemsIndexed(state.addresses, key = { _, it -> it.id }) { i, address ->
+                        // A hairline between two rows, gutter to gutter, none above the first or below the last.
+                        if (i > 0) EffyHairline()
+                        AddressRow(
+                            address = address,
+                            onEdit = { vm.openEdit(address.id) },
+                            onSetDefault = { vm.makeDefault(address.id) },
+                            onDelete = { vm.askDelete(address.id) },
+                        )
+                    }
+                }
             }
+        }
+        if (!state.loading && state.addresses.isNotEmpty()) {
+            EffyPinnedBar { EffyPrimaryButton(label = "Add address", onClick = { vm.openAdd() }) }
         }
     }
 
@@ -195,14 +166,10 @@ fun AddressBookScreen(container: AppContainer, onBack: () -> Unit) {
 private fun AddressBookSkeleton() {
     val type = MaterialTheme.typography
     EffyLoading(Modifier.fillMaxSize(), label = "Loading your addresses") {
-        Column(Modifier.fillMaxSize()) {
-            Text(
-                "Where we deliver. Each address shows who can deliver there.",
-                style = type.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
-            )
+        Column(Modifier.fillMaxSize().padding(top = EffySpacing.s)) {
+            BookIntro()
             repeat(3) { i ->
+                if (i > 0) EffyHairline()
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
                     verticalArrangement = Arrangement.spacedBy(EffySpacing.xs),
@@ -212,7 +179,6 @@ private fun AddressBookSkeleton() {
                     EffySkeletonText(type.bodySmall, Modifier.fillMaxWidth(), widthFraction = 0.75f)
                     EffySkeletonText(type.bodySmall, Modifier.fillMaxWidth(), widthFraction = 0.35f)
                 }
-                EffyHairline()
             }
         }
     }
@@ -305,19 +271,21 @@ private fun AddressRow(
     }
 }
 
+/**
+ * "Default" beside the label: the word carries the meaning (a colour-only marker is invisible to a shopper who cannot tell
+ * it apart), in the action blue - no filled chip, as nothing on these pages is boxed.
+ */
 @Composable
 private fun DefaultBadge() {
-    // The word "Default", not a coloured dot. Under a monochrome palette a
-    // colour-only marker is a lightness difference and nothing more - invisible to a shopper who
-    // cannot distinguish it, and nearly invisible to everyone else. The word carries the meaning; the
-    // fill is only emphasis.
-    Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small) {
-        Text(
-            "Default",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.padding(horizontal = EffySpacing.s, vertical = 2.dp),
-        )
+    Text("Default", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
+}
+
+/** The caption over the book and what it is for, said once - loaded or not. */
+@Composable
+private fun BookIntro() {
+    Column(Modifier.padding(horizontal = EffySpacing.lg).padding(bottom = EffySpacing.xs), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
+        Text("Saved addresses", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        EffyNote("Where we deliver. Each address shows who can deliver there.")
     }
 }
 

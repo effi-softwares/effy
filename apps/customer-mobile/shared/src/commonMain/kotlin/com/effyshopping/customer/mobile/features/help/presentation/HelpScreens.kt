@@ -1,15 +1,14 @@
 package com.effyshopping.customer.mobile.features.help.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyPage
+import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
+import com.effyshopping.customer.mobile.resources.lucide_circle_help
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import com.effyshopping.customer.mobile.resources.lucide_mail
-import com.effyshopping.customer.mobile.resources.lucide_lock
-import com.effyshopping.customer.mobile.resources.lucide_user_round
-import com.effyshopping.customer.mobile.resources.lucide_credit_card
-import com.effyshopping.customer.mobile.resources.lucide_truck
 import com.effyshopping.customer.mobile.resources.lucide_chevron_down
 import com.effyshopping.customer.mobile.core.presentation.effyDuration
 import com.effyshopping.customer.mobile.core.presentation.EffyStorefrontMotion
@@ -20,15 +19,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,16 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
-import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
-import com.effyshopping.customer.mobile.core.presentation.EffyHairline
-import com.effyshopping.customer.mobile.core.presentation.EffyMinTouchTarget
 import com.effyshopping.customer.mobile.core.presentation.EffyNavRow
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.ic_arrow_back
 import com.effyshopping.mobile.design.EffySpacing
 import org.jetbrains.compose.resources.painterResource
-import com.effyshopping.customer.mobile.core.presentation.EffyDisplay
-import com.effyshopping.customer.mobile.core.presentation.DisplaySize
 import com.effyshopping.customer.mobile.resources.lucide_package
 
 /**
@@ -97,42 +86,28 @@ private val FAQS = listOf(
  * us) that each held a fragment of this; their routes all open it.
  */
 @Composable
-fun HelpScreen(onOpenOrders: () -> Unit) = HelpScaffold("Help") {
+fun HelpScreen(onOpenOrders: () -> Unit) = EffyPage(title = "Help") {
     val uri = LocalUriHandler.current
-    Column(modifier = Modifier.padding(EffySpacing.lg), verticalArrangement = Arrangement.spacedBy(EffySpacing.xl)) {
-        EffyDisplay("How can we help?", size = DisplaySize.Section)
-        EffyGroup {
-            FAQS.forEach { faq ->
-                FaqRow(faq)
-            }
-        }
-        EffyGroup(caption = "Send us a message", note = "We'll get back to you as quickly as we can.") {
-            EffyNavRow(
-                "Email us",
-                leading = { EffyRowIcon(Res.drawable.lucide_mail) },
-                supporting = SUPPORT_EMAIL,
-                onClick = { uri.openUri("mailto:$SUPPORT_EMAIL") },
-            )
-        }
-        EffyGroup(caption = "Something wrong with an order?") {
-            EffyNavRow(
-                "Your orders",
-                leading = { EffyRowIcon(Res.drawable.lucide_package) },
-                supporting = "Open the order and choose Report a problem.",
-                onClick = onOpenOrders,
-            )
+    EffyPageHero(title = "How can we help?", icon = Res.drawable.lucide_circle_help)
+    EffyGroup(caption = "Common questions") {
+        FAQS.forEach { faq ->
+            FaqRow(faq)
         }
     }
-}
-
-/** A pushed help screen: a fixed app bar (title and back arrow) over a scrolling body. */
-@Composable
-private fun HelpScaffold(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        EffyAppBar(title = title)
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-            content = content,
+    EffyGroup(caption = "Send us a message", note = "We'll get back to you as quickly as we can.") {
+        EffyNavRow(
+            "Email us",
+            leading = { EffyRowIcon(Res.drawable.lucide_mail) },
+            supporting = SUPPORT_EMAIL,
+            onClick = { uri.openUri("mailto:$SUPPORT_EMAIL") },
+        )
+    }
+    EffyGroup(caption = "Something wrong with an order?") {
+        EffyNavRow(
+            "Your orders",
+            leading = { EffyRowIcon(Res.drawable.lucide_package) },
+            supporting = "Open the order and choose Report a problem.",
+            onClick = onOpenOrders,
         )
     }
 }

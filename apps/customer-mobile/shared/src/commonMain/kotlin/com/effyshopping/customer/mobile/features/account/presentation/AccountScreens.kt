@@ -1,5 +1,7 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
+import com.effyshopping.customer.mobile.core.presentation.EffyPage
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -96,7 +98,6 @@ import com.effyshopping.customer.mobile.features.account.domain.SetPassword
 import com.effyshopping.customer.mobile.features.account.domain.SignOutEverywhere
 import com.effyshopping.customer.mobile.features.account.presentation.deletion.DeletionFlow
 import com.effyshopping.customer.mobile.features.auth.presentation.PASSWORD_MIN_LENGTH
-import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffySecondaryButton
 import com.effyshopping.customer.mobile.core.config.AppConfig
 import com.effyshopping.customer.mobile.core.observability.AnalyticsEvent
@@ -495,41 +496,35 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
     val nav = container.navigator
     var confirmingSignOutAll by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        EffyAppBar(title = "Security")
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(EffySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
-        ) {
-            // A password row OR an invitation to set one. Never both.
-            EffyGroup(caption = "Signing in") {
-                EffyNavRow(
-                    "Password",
-                    leading = { EffyRowIcon(Res.drawable.lucide_key_round) },
-                    supporting = if (customer.hasPassword) {
-                        customer.passwordSetAtIso?.let { "Last changed ${it.take(10)}" } ?: "Set"
-                    } else {
-                        "Not set - add one for another way to sign in"
-                    },
-                    trailingText = if (customer.hasPassword) "Change" else "Add",
-                    onClick = { nav.push(CustomerNavKey.Password(setFirst = !customer.hasPassword)) },
-                    showChevron = false,
-                )
-            }
-
-            // Signing out here is on Account; this is the one that ends every session.
-            EffyGroup(caption = "Sessions") {
-                EffyNavRow(
-                    "Sign out on all devices",
-                    leading = { EffyRowIcon(Res.drawable.lucide_smartphone) },
-                    supporting = "Ends every session, including this one",
-                    onClick = { confirmingSignOutAll = true },
-                    showChevron = false,
-                )
-            }
-
-            state.error?.let { EffyInlineError(it) }
+    EffyPage(title = "Security") {
+        // A password row OR an invitation to set one. Never both.
+        EffyGroup(caption = "Signing in") {
+            EffyNavRow(
+                "Password",
+                leading = { EffyRowIcon(Res.drawable.lucide_key_round) },
+                supporting = if (customer.hasPassword) {
+                    customer.passwordSetAtIso?.let(::lastChanged) ?: "Set"
+                } else {
+                    "Not set - add one for another way to sign in"
+                },
+                trailingText = if (customer.hasPassword) "Change" else "Add",
+                onClick = { nav.push(CustomerNavKey.Password(setFirst = !customer.hasPassword)) },
+                showChevron = false,
+            )
         }
+
+        // Signing out here is on Account; this is the one that ends every session.
+        EffyGroup(caption = "Sessions") {
+            EffyNavRow(
+                "Sign out on all devices",
+                leading = { EffyRowIcon(Res.drawable.lucide_smartphone) },
+                supporting = "Ends every session, including this one",
+                onClick = { confirmingSignOutAll = true },
+                showChevron = false,
+            )
+        }
+
+        state.error?.let { EffyInlineError(it) }
     }
 
     // Confirmation for all devices only. 087: a bottom sheet with its actions pinned
@@ -559,56 +554,50 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
 private fun PrivacyScreen(container: AppContainer) {
     val nav = container.navigator
     var analyticsOn by remember { mutableStateOf(container.analyticsConsent() == ConsentState.GRANTED) }
-    Column(modifier = Modifier.fillMaxSize()) {
-        EffyAppBar(title = "Privacy & data")
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(EffySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
-        ) {
-            Text(
-                "See how we use your data, and what happens to it if you delete your account.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    EffyPage(title = "Privacy & data") {
+        Text(
+            "See how we use your data, and what happens to it if you delete your account.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        EffyGroup(caption = "Privacy") {
+            // An in-app privacy policy link is required by both stores and belongs here.
+            EffyNavRow(
+                "Privacy policy",
+                leading = { EffyRowIcon(Res.drawable.lucide_file_text) },
+                onClick = { nav.push(CustomerNavKey.LegalDocument("privacy-policy")) },
             )
+            // The standing analytics opt-in/out control (crash reporting unaffected).
+            EffySwitchRow(
+                label = "Share usage analytics",
+                supporting = analyticsConsentSubtitle(if (analyticsOn) ConsentState.GRANTED else ConsentState.DENIED),
+                checked = analyticsOn,
+                onCheckedChange = { on ->
+                    analyticsOn = on
+                    container.setAnalyticsConsent(on)
+                },
+            )
+        }
 
-            EffyGroup(caption = "Privacy") {
-                // An in-app privacy policy link is required by both stores and belongs here.
-                EffyNavRow(
-                    "Privacy policy",
-                    leading = { EffyRowIcon(Res.drawable.lucide_file_text) },
-                    onClick = { nav.push(CustomerNavKey.LegalDocument("privacy-policy")) },
-                )
-                // The standing analytics opt-in/out control (crash reporting unaffected).
-                EffySwitchRow(
-                    label = "Share usage analytics",
-                    supporting = analyticsConsentSubtitle(if (analyticsOn) ConsentState.GRANTED else ConsentState.DENIED),
-                    checked = analyticsOn,
-                    onCheckedChange = { on ->
-                        analyticsOn = on
-                        container.setAnalyticsConsent(on)
-                    },
-                )
+        // Debug-only observability test panel (DEBUG_TOOLS=true only, never in prod).
+        if (AppConfig.debugTools) {
+            EffyGroup(caption = "Developer - observability test") {
+                EffyNavRow("Fire test analytics event", onClick = { container.analyticsDriver.capture(AnalyticsEvent.ScreenViewed("debug_test")) }, showChevron = false)
+                EffyNavRow("Log non-fatal error", onClick = { container.crashReporter.logNonFatal(RuntimeException("Effy test non-fatal (050)")) }, showChevron = false)
+                EffyNavRow("Force crash", onClick = { throw RuntimeException("Effy test crash (050)") }, showChevron = false)
             }
+        }
 
-            // Debug-only observability test panel (DEBUG_TOOLS=true only, never in prod).
-            if (AppConfig.debugTools) {
-                EffyGroup(caption = "Developer - observability test") {
-                    EffyNavRow("Fire test analytics event", onClick = { container.analyticsDriver.capture(AnalyticsEvent.ScreenViewed("debug_test")) }, showChevron = false)
-                    EffyNavRow("Log non-fatal error", onClick = { container.crashReporter.logNonFatal(RuntimeException("Effy test non-fatal (050)")) }, showChevron = false)
-                    EffyNavRow("Force crash", onClick = { throw RuntimeException("Effy test crash (050)") }, showChevron = false)
-                }
-            }
-
-            // The last item on the screen. Black, with its own icon and words - no red.
-            EffyGroup {
-                EffyNavRow(
-                    "Delete account",
-                    leading = { EffyRowIcon(Res.drawable.lucide_trash_2) },
-                    supporting = "Permanently remove your account and personal data",
-                    onClick = { nav.push(CustomerNavKey.DeleteAccount) },
-                    destructive = true,
-                )
-            }
+        // The last item on the screen. Black, with its own icon and words - no red.
+        EffyGroup {
+            EffyNavRow(
+                "Delete account",
+                leading = { EffyRowIcon(Res.drawable.lucide_trash_2) },
+                supporting = "Permanently remove your account and personal data",
+                onClick = { nav.push(CustomerNavKey.DeleteAccount) },
+                destructive = true,
+            )
         }
     }
 }
@@ -619,3 +608,6 @@ private fun FormColumn(content: @Composable () -> Unit) = Column(
     verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
 ) { content() }
 
+/** "Last changed Mon 30 Nov", on Effy's clock; the stored date as it is if it cannot be read. */
+private fun lastChanged(iso: String): String =
+    "Last changed " + (DeliveryWindowText.epochMillisOrNull(iso)?.let { DeliveryWindowText.formatDay(DeliveryWindowText.melbourneDay(it)) } ?: iso.take(10))

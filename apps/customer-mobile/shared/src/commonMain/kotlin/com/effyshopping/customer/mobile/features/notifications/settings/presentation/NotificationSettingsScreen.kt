@@ -1,7 +1,11 @@
 package com.effyshopping.customer.mobile.features.notifications.settings.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyGroup
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import com.effyshopping.customer.mobile.core.presentation.EffyPageContent
+import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
+import com.effyshopping.customer.mobile.resources.lucide_mail
 import com.effyshopping.customer.mobile.core.presentation.EffyRows
-import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,11 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -28,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,22 +91,28 @@ fun NotificationSettingsScreen(container: AppContainer, snackbar: SnackbarHostSt
         when {
             prefs == null && state.loadFailed -> EffyErrorState(title = "We couldn't load your settings", onRetry = vm::load)
             prefs == null -> SettingsSkeleton()
-            else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = EffySpacing.xl)) {
-                if (turnOn != null) PhoneOffNotice(turnOn)
-                EffyRows(inset = EffySpacing.lg) {
-                    for (policy in NotificationCategoryPolicy.CUSTOMER) {
-                        if (policy.required) continue
-                        val choice = prefs.categories.firstOrNull { it.category == policy.category } ?: continue
-                        EffyNavRow(
-                            policy.label,
-                            onClick = { open = policy.category },
-                            leading = { EffyRowIcon(InboxCategories.icon(policy.category)) },
-                            trailingText = answerOf(prefs, choice).words,
-                        )
+            // The Account pages' style (2026-12-01): what Effy sends, then this phone, in captioned groups on the ground.
+            else -> EffyPageContent(Modifier.fillMaxSize()) {
+                if (turnOn != null) PhoneOff(turnOn)
+                Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                    EffyGroup(caption = "What Effy sends you") {
+                        for (policy in NotificationCategoryPolicy.CUSTOMER) {
+                            if (policy.required) continue
+                            val choice = prefs.categories.firstOrNull { it.category == policy.category } ?: continue
+                            EffyNavRow(
+                                policy.label,
+                                onClick = { open = policy.category },
+                                leading = { EffyRowIcon(InboxCategories.icon(policy.category)) },
+                                trailingText = answerOf(prefs, choice).words,
+                            )
+                        }
+                        FixedRow()
                     }
-                    FixedRow()
-                    // How they arrive - sound, banners, the lock screen - is the phone's. Off says so at the top instead.
-                    if (turnOn == null) {
+                    if (email != null) EffyNote("Email goes to $email.", icon = Res.drawable.lucide_mail)
+                }
+                // How they arrive - sound, banners, the lock screen - is the phone's. Off says so at the top instead.
+                if (turnOn == null) {
+                    EffyGroup(caption = "On this phone") {
                         EffyNavRow(
                             "Sound and banners",
                             onClick = phoneSettings,
@@ -114,14 +120,6 @@ fun NotificationSettingsScreen(container: AppContainer, snackbar: SnackbarHostSt
                             supporting = "In your phone's settings",
                         )
                     }
-                }
-                if (email != null) {
-                    Text(
-                        "Email goes to $email.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
-                    )
                 }
             }
         }
@@ -163,28 +161,15 @@ fun NotificationSettingsScreen(container: AppContainer, snackbar: SnackbarHostSt
 private fun answerOf(prefs: NotificationPreferences, choice: CategoryChoice) =
     PreferenceAnswer.of(choice, prefs.consent(choice.category)?.granted == true)
 
+/** Off on this phone: said first, large, with the one thing to do about it - no tinted panel. */
 @Composable
-private fun PhoneOffNotice(turnOn: () -> Unit) {
-    Column(
-        Modifier
-            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(EffySpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-            Icon(painterResource(Res.drawable.lucide_bell_off), contentDescription = null, modifier = Modifier.padding(top = 2.dp).size(20.dp))
-            Column {
-                Text("Notifications are off on this phone", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Your choices are saved, but nothing will show here until you turn them on.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+private fun PhoneOff(turnOn: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.lg)) {
+        EffyPageHero(
+            title = "Notifications are off on this phone",
+            icon = Res.drawable.lucide_bell_off,
+            body = "Your choices are saved, but nothing will show here until you turn them on.",
+        )
         EffySecondaryButton(label = "Open settings", onClick = turnOn, modifier = Modifier.fillMaxWidth())
     }
 }
@@ -246,19 +231,21 @@ private fun AnswerSheet(policy: CategoryPolicy, current: PreferenceAnswer, onAns
 @Composable
 private fun SettingsSkeleton() {
     EffyLoading(label = "Loading your notification settings") {
-        EffyRows(inset = EffySpacing.lg) {
-            for (policy in NotificationCategoryPolicy.CUSTOMER.filterNot { it.required }) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = EffySize.row).padding(horizontal = EffySpacing.lg),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-                ) {
-                    Icon(painterResource(InboxCategories.icon(policy.category)), contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(policy.label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
-                    Box(Modifier.size(width = 96.dp, height = 20.dp)) { EffySkeletonText(MaterialTheme.typography.bodyMedium, widthFraction = 1f) }
+        EffyPageContent {
+            EffyGroup(caption = "What Effy sends you") {
+                for (policy in NotificationCategoryPolicy.CUSTOMER.filterNot { it.required }) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = EffySize.row).padding(horizontal = EffySpacing.lg),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+                    ) {
+                        Icon(painterResource(InboxCategories.icon(policy.category)), contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(policy.label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
+                        Box(Modifier.size(width = 96.dp, height = 20.dp)) { EffySkeletonText(MaterialTheme.typography.bodyMedium, widthFraction = 1f) }
+                    }
                 }
+                FixedRow()
             }
-            FixedRow()
         }
     }
 }

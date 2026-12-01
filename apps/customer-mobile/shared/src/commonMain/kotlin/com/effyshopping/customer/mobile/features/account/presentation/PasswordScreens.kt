@@ -1,23 +1,23 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
-import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
+import com.effyshopping.customer.mobile.core.presentation.EffyPageContent
+import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
+import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
+import com.effyshopping.customer.mobile.core.theme.EffyRoles
+import com.effyshopping.customer.mobile.resources.Res
+import com.effyshopping.customer.mobile.resources.lucide_check
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.mobile.kit.ui.OTP_LENGTH
 import com.effyshopping.mobile.kit.ui.OtpInput
 import com.effyshopping.mobile.kit.ui.OtpVariant
 import com.effyshopping.mobile.kit.ui.isCompleteOtp
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,8 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -56,16 +54,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.remember
-import androidx.compose.ui.text.input.VisualTransformation
-import com.effyshopping.customer.mobile.core.presentation.EffyMinTouchTarget
-import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.ic_visibility
-import com.effyshopping.customer.mobile.resources.ic_visibility_off
-import org.jetbrains.compose.resources.painterResource
 
 /**
  * The password journeys, chosen only by the platform-owned `hasPassword` (never by how the shopper signed in):
@@ -241,37 +229,15 @@ private fun PasswordStepScaffold(
     error: String?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Scaffold(
-        bottomBar = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
-            ) {
-                EffyPrimaryButton(actionLabel, onClick = onAction, enabled = actionEnabled && !loading)
-            }
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            EffyAppBar(title = title, onBack = onBack)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
-                verticalArrangement = Arrangement.spacedBy(EffySpacing.lg),
-            ) {
-                Text(
-                    supporting,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                content()
-                error?.let { EffyInlineError(it) }
-                if (loading) CircularProgressIndicator()
-            }
+    Column(Modifier.fillMaxSize()) {
+        EffyAppBar(title = title, onBack = onBack)
+        EffyPageContent(Modifier.weight(1f)) {
+            Text(supporting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
+            error?.let { EffyInlineError(it) }
         }
+        // The button carries its own spinner, so the wait is shown where the shopper is looking.
+        EffyPinnedBar { EffyPrimaryButton(actionLabel, onClick = onAction, enabled = actionEnabled && !loading, loading = loading) }
     }
 }
 
@@ -301,35 +267,11 @@ private fun PasswordDoneScreen(staySignedIn: Boolean, onContinue: () -> Unit) {
         "Your password is updated. For your security this signed you out everywhere - sign in with " +
             "your new password."
     }
-    Scaffold(
-        bottomBar = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
-            ) {
-                EffyPrimaryButton(
-                    if (staySignedIn) "Back to account" else "Sign in",
-                    onClick = onContinue,
-                )
-            }
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.xxxl),
-            verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
-        ) {
-            Text("Password updated", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = EffySpacing.lg), contentAlignment = Alignment.Center) {
+            EffyPageHero(title = "Password updated", icon = Res.drawable.lucide_check, iconTint = EffyRoles.brand, body = message)
         }
+        EffyPinnedBar { EffyPrimaryButton(if (staySignedIn) "Back to account" else "Sign in", onClick = onContinue) }
     }
 }
 
