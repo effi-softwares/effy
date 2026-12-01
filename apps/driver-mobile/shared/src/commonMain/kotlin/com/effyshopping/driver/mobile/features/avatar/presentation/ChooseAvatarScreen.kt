@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -102,7 +101,7 @@ fun ChooseAvatarScreen(
     val start = rememberSaveable { offered.indexOfFirst { it.id == current }.takeIf { it >= 0 } ?: Random.nextInt(offered.size) }
     var chosen by rememberSaveable { mutableIntStateOf(start) }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(if (onBack != null) 56.dp else 24.dp).padding(start = 4.dp)) { onBack?.let { BackChevron("Back to Account", !state.saving, it) } }
+        Box(Modifier.fillMaxWidth().height(if (onBack != null) 48.dp else 24.dp).padding(start = 4.dp)) { onBack?.let { BackChevron("Back to Account", !state.saving, it) } }
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "Choose your avatar", fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
@@ -111,7 +110,8 @@ fun ChooseAvatarScreen(
             Text("You can change it any time.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         AvatarCrowd(
-            crowd, offered, chosen, enabled = !state.saving && !state.saved, modifier = Modifier.weight(1f).fillMaxWidth(),
+            crowd, offered, chosen, enabled = !state.saving && !state.saved, // Room of its own under the words and over the button: the crowd never runs up to either.
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp, bottom = 28.dp),
             onChosen = { if (it != chosen) { chosen = it; onMoved() } },
         )
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -134,7 +134,7 @@ private val WIDE = mapOf("a14" to 0.86f, "a02" to 0.92f)
 
 /** The drawn size of the stage the crowd was designed on; everything scales from it. */
 private const val STAGE_WIDE = 346f
-private const val STAGE_TALL = 452f
+private const val STAGE_TALL = 490f
 
 @Composable
 private fun AvatarCrowd(crowd: Crowd, people: List<DriverAvatar>, chosen: Int, enabled: Boolean, onChosen: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -174,7 +174,8 @@ private fun AvatarCrowd(crowd: Crowd, people: List<DriverAvatar>, chosen: Int, e
 
     val ground = MaterialTheme.colorScheme.surfaceVariant
     Canvas(
-        modifier.clipToBounds()
+        // Not clipped: the outermost have faded by the edge, and nobody is cut in half there.
+        modifier
             .clearAndSetSemantics {
                 contentDescription = "Avatar"
                 stateDescription = "${people[chosen].description}. ${chosen + 1} of ${people.size}"
