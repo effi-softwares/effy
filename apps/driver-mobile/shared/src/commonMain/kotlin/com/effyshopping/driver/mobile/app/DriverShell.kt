@@ -82,6 +82,8 @@ import com.effyshopping.driver.mobile.features.phone.presentation.LeavingWindows
 import com.effyshopping.driver.mobile.features.phone.presentation.rememberLeaving
 import com.effyshopping.driver.mobile.features.today.domain.Phase
 import com.effyshopping.driver.mobile.features.today.domain.TodayItem
+import com.effyshopping.driver.mobile.features.today.presentation.mark
+import com.effyshopping.driver.mobile.features.today.presentation.rememberHomeNow
 import com.effyshopping.driver.mobile.features.today.presentation.TodayScreen
 import com.effyshopping.driver.mobile.features.today.presentation.TodayViewModel
 import com.effyshopping.mobile.kit.live.LiveKind
@@ -184,6 +186,8 @@ fun DriverShell(
 
     // A shift is started, and ended: there is nothing between. On an Effy phone ending it also hands the phone over.
     val shiftVm = viewModel(key = "today") { newTodayVm(container, session) }
+    val shift by shiftVm.state.collectAsState()
+    val home = rememberHomeNow(session.driver, shift)
     val personal = rememberLeaving(container::endShiftHere, onDone = shiftVm::shiftEnded)
     val endShift: () -> Unit = {
         container.analyticsDriver.capture(AnalyticsEvent.DutyToggled(on = false))
@@ -196,8 +200,7 @@ fun DriverShell(
         if (route != TodayRoot) StatusBarOn(LocalEffyDark.current)
         when (route) {
             TodayRoot -> {
-                val vm = viewModel(key = "today") { newTodayVm(container, session) }
-                val state by vm.state.collectAsState()
+                val vm = shiftVm
                 // Fallback only - the driver's own writes already re-read Today (`WorkChanges`); this
                 // catches anything that slipped past it (a write made before the app last closed, say).
                 LaunchedEffect(Unit) { vm.shown() }
@@ -205,7 +208,8 @@ fun DriverShell(
                 val pendingProofs by container.proofOutbox.pending.collectAsState()
                 TodayScreen(
                     driver = session.driver,
-                    state = state,
+                    state = shift,
+                    home = home,
                     onStartShift = {
                         container.analyticsDriver.capture(AnalyticsEvent.DutyToggled(on = true))
                         vm.startShift()
@@ -232,7 +236,7 @@ fun DriverShell(
                         )
                     },
                     banners = {
-                        ConnectionBanners(container, offline = state.offline, syncedAt = state.syncedAtEpochMillis, onRefresh = vm::refresh, onDial = mapLauncher::dial)
+                        ConnectionBanners(container, offline = shift.offline, syncedAt = shift.syncedAtEpochMillis, onRefresh = vm::refresh, onDial = mapLauncher::dial)
                     },
                     bell = {
                         InboxBell(inboxCount, onClick = { tabs.push(InboxRoute) })
@@ -538,7 +542,7 @@ fun DriverShell(
     Box(Modifier.fillMaxSize()) {
         DriverStage(
             StageFrame(tabs.currentTab.ordinal, tabs.currentStack.size, tabs.currentRoute),
-            bar = { DriverTabBar(selected = tabs.currentTab, onSelect = tabs::selectTab) },
+            bar = { DriverTabBar(selected = tabs.currentTab, onSelect = tabs::selectTab, today = home.block.tone.mark()) },
             screen = screen,
         )
         LeavingWindows(personal)

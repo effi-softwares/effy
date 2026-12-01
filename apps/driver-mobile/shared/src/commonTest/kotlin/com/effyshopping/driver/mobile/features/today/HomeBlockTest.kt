@@ -19,6 +19,8 @@ import com.effyshopping.driver.mobile.features.today.domain.UpcomingRound
 import com.effyshopping.driver.mobile.features.today.presentation.HomeAction
 import com.effyshopping.driver.mobile.features.today.presentation.HomeBlock
 import com.effyshopping.driver.mobile.features.today.presentation.HomeTone
+import com.effyshopping.driver.mobile.features.today.presentation.mark
+import com.effyshopping.driver.mobile.core.presentation.DriverTabMark
 import com.effyshopping.driver.mobile.features.today.presentation.TodayUiState
 import com.effyshopping.driver.mobile.features.today.presentation.homeBlock
 import kotlin.test.Test
@@ -44,6 +46,10 @@ class HomeBlockTest {
         assertEquals(HomeTone.Off, b.tone)
         assertEquals(HomeAction.StartShift, b.action)
         assertNull(b.navigateTo)
+    }
+
+    @Test fun the_tab_bar_calls_a_driver_back_only_for_a_drop_that_is_due_or_late() {
+        assertEquals(listOf(HomeTone.Due to DriverTabMark.Due, HomeTone.Late to DriverTabMark.Late), HomeTone.entries.mapNotNull { t -> t.mark()?.let { t to it } })
     }
 
     @Test fun a_drop_is_blue_before_its_window_orange_in_it_and_rose_after() {

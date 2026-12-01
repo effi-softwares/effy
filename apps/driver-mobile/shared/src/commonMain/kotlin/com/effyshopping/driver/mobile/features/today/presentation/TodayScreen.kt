@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
-import com.effyshopping.driver.mobile.core.platform.localDateIso
 import com.effyshopping.driver.mobile.core.platform.rememberTurnOnNotifications
 import com.effyshopping.driver.mobile.core.presentation.DriverAlert
 import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
@@ -75,12 +74,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverStopRow
 import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
 import com.effyshopping.driver.mobile.core.presentation.StatusBarOn
-import com.effyshopping.driver.mobile.core.presentation.dayText
 import com.effyshopping.driver.mobile.core.presentation.driverStep
-import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
-import com.effyshopping.driver.mobile.core.presentation.rememberIsOpen
-import com.effyshopping.driver.mobile.core.presentation.rememberMinutesUntil
-import com.effyshopping.driver.mobile.core.presentation.rememberWindowState
 import com.effyshopping.driver.mobile.core.presentation.timeText
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.design.EffyStorefrontShape
@@ -141,16 +135,13 @@ fun TodayScreen(
     onCallDispatch: (() -> Unit)? = null,
     /** Steps saved on this phone and not sent yet. */
     pendingUpdates: Int = 0,
+    /** Handed down by the shell, which marks the tab bar with it. */
+    home: HomeNow = rememberHomeNow(driver, state),
 ) {
     var sheet by remember { mutableStateOf<TodaySheet?>(null) }
     val today = state.today
     val onDuty = state.dutyStatus == DutyStatus.ON_DUTY
-    val open = rememberIsOpen(today?.opening)
-    val hubTo = driver.hubDestination ?: today?.map?.hub?.let { "${it.lat},${it.lng}" }
-    val block = homeBlock(
-        driver, state, date = dayText(localDateIso(nowEpochMillis())), open = open, minutes = rememberMinutesUntil(waitedFor(today)),
-        window = rememberWindowState(today?.active?.window), hubTo = hubTo,
-    )
+    val (block, open, hubTo) = home
     val working = state.isStartingShift || state.isReturning
     val act: (HomeAction) -> Unit = { a ->
         when (a) {
@@ -208,14 +199,6 @@ fun TodayScreen(
 }
 
 private enum class TodaySheet { Shift, EndShift }
-
-private fun HomeTone.ground(): Color = when (this) {
-    HomeTone.Off -> EffyRoles.blockOff
-    HomeTone.Ready -> EffyRoles.blockReady
-    HomeTone.Run -> EffyRoles.blockRun
-    HomeTone.Due -> EffyRoles.blockDue
-    HomeTone.Late -> EffyRoles.blockLate
-}
 
 private val BlockShape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
 private val KeyShape = RoundedCornerShape(20.dp)

@@ -104,6 +104,7 @@ import com.effyshopping.driver.mobile.features.today.domain.TodayItem
 import com.effyshopping.driver.mobile.features.today.domain.TodayProgress
 import com.effyshopping.driver.mobile.features.today.domain.UpcomingRound
 import com.effyshopping.driver.mobile.features.today.presentation.TodayScreen
+import com.effyshopping.driver.mobile.features.today.presentation.mark
 import com.effyshopping.driver.mobile.features.today.presentation.TodayUiState
 
 /**
@@ -252,39 +253,41 @@ private fun Gallery(screen: String) {
     val noop: () -> Unit = {}
     when (screen) {
         "today", "today-delivery", "today-late", "today-early", "today-off", "today-return", "today-opens", "today-load", "today-none", "today-done", "today-loading", "today-failed", "today-check", "today-changed" ->
-            WithBar(DriverTab.TODAY) {
-                Box {
-                    val d = today(Phase.DELIVERY)
-                    val idle = Today(Phase.IDLE, null, null, emptyList(), 0)
-                    fun on(t: Today?) = TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = t)
+            run {
+                val d = today(Phase.DELIVERY)
+                val idle = Today(Phase.IDLE, null, null, emptyList(), 0)
+                fun on(t: Today?) = TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = t)
+                val state = when (screen) {
+                    "today-off" -> TodayUiState(dutyStatus = DutyStatus.OFF_DUTY)
+                    "today-return" -> on(
+                        Today(
+                            Phase.DELIVERY, "run-d", null, emptyList(), 0, dueLabel = "6 pm",
+                            toReturn = ParcelsToReturn("run-d", 2, listOf("EF-20466"), listOf(ReturnParcel("EF-20466-1", "AAAAA1", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA1")))),
+                            progress = TodayProgress(done = 7, total = 7, delivered = 6, notDelivered = 1),
+                        ),
+                    )
+                    "today-late" -> on(d.copy(active = d.active!!.copy(street = "27 Rathdowne St", window = window("Today, 2 pm – 4 pm", -200, 120)), progress = TodayProgress(4, 7, 3, 1)))
+                    "today-early" -> on(d.copy(active = d.active!!.copy(window = window("Today, 4 pm – 6 pm", 60, 120))))
+                    "today-opens" -> on(d.copy(opening = Opening(now + 28 * 60_000L, "3:15 pm"), progress = TodayProgress(0, 7)))
+                    "today-load" -> on(d.copy(active = null, loadStep = com.effyshopping.driver.mobile.features.today.domain.LoadStep("run-d", 12, 7), progress = TodayProgress(0, 7)))
+                    "today-none" -> on(idle)
+                    "today-done" -> on(idle).copy(
+                        doneToday = HistoryDay(
+                            "x", listOf(HistoryRunRow("r1", "collection", "2026-11-30T00:48:00Z", 5, 17), HistoryRunRow("r2", "delivery", "2026-11-30T06:52:00Z", 7, 12)),
+                            (1..7).map { HistoryDropRow("d$it", "EF", "Carlton", "", true, failureReason = if (it == 3) "nobody_home" else null) },
+                        ),
+                    )
+                    "today-loading" -> on(null)
+                    "today-failed" -> on(null).copy(loadFailed = true)
+                    "today-check" -> on(null).copy(vehicleCheck = com.effyshopping.driver.mobile.features.driver.domain.VehicleCheckStatus.DUE, vehicleLabel = "Van · ABC-123")
+                    "today-changed" -> on(today(Phase.COLLECTION).copy(changedNote = "Northcote and Thornbury are now at the end."))
+                    else -> on(today(if (screen == "today") Phase.COLLECTION else Phase.DELIVERY))
+                }
+                val who = driver.copy(hubAddress = "12 Example St, Carlton VIC 3053")
+                val home = com.effyshopping.driver.mobile.features.today.presentation.rememberHomeNow(who, state)
+                WithBar(DriverTab.TODAY, home.block.tone.mark()) {
                     TodayScreen(
-                        driver = driver.copy(hubAddress = "12 Example St, Carlton VIC 3053"),
-                        state = when (screen) {
-                            "today-off" -> TodayUiState(dutyStatus = DutyStatus.OFF_DUTY)
-                            "today-return" -> on(
-                                Today(
-                                    Phase.DELIVERY, "run-d", null, emptyList(), 0, dueLabel = "6 pm",
-                                    toReturn = ParcelsToReturn("run-d", 2, listOf("EF-20466"), listOf(ReturnParcel("EF-20466-1", "AAAAA1", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA1")))),
-                                    progress = TodayProgress(done = 7, total = 7, delivered = 6, notDelivered = 1),
-                                ),
-                            )
-                            "today-late" -> on(d.copy(active = d.active!!.copy(street = "27 Rathdowne St", window = window("Today, 2 pm – 4 pm", -200, 120)), progress = TodayProgress(4, 7, 3, 1)))
-                            "today-early" -> on(d.copy(active = d.active!!.copy(window = window("Today, 4 pm – 6 pm", 60, 120))))
-                            "today-opens" -> on(d.copy(opening = Opening(now + 28 * 60_000L, "3:15 pm"), progress = TodayProgress(0, 7)))
-                            "today-load" -> on(d.copy(active = null, loadStep = com.effyshopping.driver.mobile.features.today.domain.LoadStep("run-d", 12, 7), progress = TodayProgress(0, 7)))
-                            "today-none" -> on(idle)
-                            "today-done" -> on(idle).copy(
-                                doneToday = HistoryDay(
-                                    "x", listOf(HistoryRunRow("r1", "collection", "2026-11-30T00:48:00Z", 5, 17), HistoryRunRow("r2", "delivery", "2026-11-30T06:52:00Z", 7, 12)),
-                                    (1..7).map { HistoryDropRow("d$it", "EF", "Carlton", "", true, failureReason = if (it == 3) "nobody_home" else null) },
-                                ),
-                            )
-                            "today-loading" -> on(null)
-                            "today-failed" -> on(null).copy(loadFailed = true)
-                            "today-check" -> on(null).copy(vehicleCheck = com.effyshopping.driver.mobile.features.driver.domain.VehicleCheckStatus.DUE, vehicleLabel = "Van · ABC-123")
-                            "today-changed" -> on(today(Phase.COLLECTION).copy(changedNote = "Northcote and Thornbury are now at the end."))
-                            else -> on(today(if (screen == "today") Phase.COLLECTION else Phase.DELIVERY))
-                        },
+                        driver = who, state = state, home = home,
                         onStartShift = noop, onEndShift = noop, onRefresh = noop, onOpenRun = { _, _ -> }, onOpenItem = { _, _ -> }, onOpenReturn = { _, _ -> }, onNavigate = {},
                         bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, noop) }, phone = PhoneActions("Van 3 phone", noop, noop, {}), onCallDispatch = noop,
                     )
@@ -310,7 +313,7 @@ private fun Gallery(screen: String) {
             DeliveryUiState(run = deliveryRun.copy(toReturn = ParcelsToReturn("run-d", 2, listOf("EF-20466"), listOf(ReturnParcel("EF-20466-1", "AAAAA1", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA1")), ReturnParcel("EF-20466-2", "AAAAA2", "8 Scotchmer St, Fitzroy North", FailureReason.NOBODY_HOME, bags("AAAAA2")))))),
             "Carlton hub", "Today", false, noop, {}, {},
         )
-        "history" -> WithBar(DriverTab.HISTORY) {
+        "history" -> WithBar(DriverTab.HISTORY, com.effyshopping.driver.mobile.core.presentation.DriverTabMark.Due) {
             Box {
                 HistoryScreen(
                     HistoryUiState(
@@ -340,7 +343,7 @@ private fun Gallery(screen: String) {
             HistoryUiState(detail = HistoryDetail(emptyList(), null, null, stops = drops.map { HistoryStopRow(it.dropId, it.sequence, "drop", "${it.street}, ${it.customerSuburb}", it.status != DropStatus.FAILED, "2026-10-16T06:09:00Z", "photo") }, map = deliveryMap.copy(stops = deliveryMap.stops.map { it.copy(status = RunMapStop.Status.DONE) }))),
             "Delivery run", "run", noop,
         )
-        "account" -> WithBar(DriverTab.ACCOUNT) {
+        "account" -> WithBar(DriverTab.ACCOUNT, com.effyshopping.driver.mobile.core.presentation.DriverTabMark.Late) {
             Box {
                 AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {})
             }
@@ -376,7 +379,7 @@ private fun Gallery(screen: String) {
             var deep by remember { mutableStateOf(false) }
             com.effyshopping.driver.mobile.core.presentation.DriverStage(
                 com.effyshopping.driver.mobile.core.presentation.StageFrame(tab.ordinal, if (deep) 2 else 1, if (deep) "inbox" else tab.name),
-                bar = { DriverTabBar(tab, { tab = it }) },
+                bar = { DriverTabBar(tab, { tab = it }, today = com.effyshopping.driver.mobile.core.presentation.DriverTabMark.Late) },
             ) { route ->
                 if (route != DriverTab.TODAY.name) com.effyshopping.driver.mobile.core.presentation.StatusBarOn(com.effyshopping.driver.mobile.core.theme.LocalEffyDark.current)
                 when (route) {
@@ -425,8 +428,8 @@ private val people = listOf(
 
 /** A tab's own screen as the app shows it: on the stage, under the floating bar. */
 @Composable
-private fun WithBar(tab: DriverTab, content: @Composable () -> Unit) {
+private fun WithBar(tab: DriverTab, mark: com.effyshopping.driver.mobile.core.presentation.DriverTabMark? = null, content: @Composable () -> Unit) {
     com.effyshopping.driver.mobile.core.presentation.DriverStage(
-        com.effyshopping.driver.mobile.core.presentation.StageFrame(tab.ordinal, 1, tab.name), bar = { DriverTabBar(tab, {}) },
+        com.effyshopping.driver.mobile.core.presentation.StageFrame(tab.ordinal, 1, tab.name), bar = { DriverTabBar(tab, {}, today = mark) },
     ) { content() }
 }

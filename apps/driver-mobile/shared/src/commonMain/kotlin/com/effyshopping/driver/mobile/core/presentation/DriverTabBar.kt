@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
@@ -36,7 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,17 +57,24 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.nav.DriverTab
+import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_history
 import com.effyshopping.driver.mobile.resources.lucide_truck
 import com.effyshopping.driver.mobile.resources.lucide_user_round
 
+/** A drop that needs the driver back on Today. Read out, as well as coloured. */
+enum class DriverTabMark(val words: String) { Due("a drop is due now"), Late("a drop is late") }
+
 /**
- * The tab bar, over the page and not beside it ([LocalBarRoom]): a floating track with a hairline and a barely-there shadow, and a blue capsule that slides to the tab tapped
+ * The tab bar, over the page and not beside it ([LocalBarRoom]): a floating track with a hairline and a barely-there shadow, and a capsule that slides to the tab tapped
  * and opens to show its name. The others are their glyphs alone; a screen reader hears every name. Shown on tab roots only.
+ *
+ * The capsule is the primary colour and never changes: it says where you are and nothing else. [today] is the one thing said here about
+ * the work, as a dot on Today's glyph while another tab is up; a dot on this bar always means "go and look at Today".
  */
 @Composable
-fun DriverTabBar(selected: DriverTab, onSelect: (DriverTab) -> Unit, modifier: Modifier = Modifier) {
+fun DriverTabBar(selected: DriverTab, onSelect: (DriverTab) -> Unit, modifier: Modifier = Modifier, today: DriverTabMark? = null) {
     val scheme = MaterialTheme.colorScheme
     val still = LocalReducedMotion.current
     val tabs = DriverTab.entries
@@ -84,6 +95,7 @@ fun DriverTabBar(selected: DriverTab, onSelect: (DriverTab) -> Unit, modifier: M
             Row(Modifier.fillMaxSize().selectableGroup()) {
                 tabs.forEach { tab ->
                     val on = tab == selected
+                    val mark = today.takeIf { tab == DriverTab.TODAY && !on }
                     val share by animateFloatAsState(if (on) 2f else 1f, if (still) snap() else spring(dampingRatio = 1f, stiffness = 340f), label = "share")
                     val ink by animateColorAsState(if (on) scheme.onPrimary else scheme.onSurfaceVariant, tween(200), label = "ink")
                     val hop = remember { Animatable(1f) }
@@ -96,17 +108,20 @@ fun DriverTabBar(selected: DriverTab, onSelect: (DriverTab) -> Unit, modifier: M
                     Row(
                         Modifier.weight(share).fillMaxHeight().clip(CircleShape)
                             .selectable(selected = on, role = Role.Tab, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onSelect(tab) })
-                            .semantics { contentDescription = tab.label },
+                            .semantics { contentDescription = mark?.let { "${tab.label}, ${it.words}" } ?: tab.label },
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        DriverIcon(
-                            when (tab) {
-                                DriverTab.TODAY -> Res.drawable.lucide_truck
-                                DriverTab.HISTORY -> Res.drawable.lucide_history
-                                DriverTab.ACCOUNT -> Res.drawable.lucide_user_round
-                            },
-                            size = 26.dp, tint = ink, modifier = Modifier.graphicsLayer { scaleX = hop.value; scaleY = hop.value },
-                        )
+                        Box {
+                            DriverIcon(
+                                when (tab) {
+                                    DriverTab.TODAY -> Res.drawable.lucide_truck
+                                    DriverTab.HISTORY -> Res.drawable.lucide_history
+                                    DriverTab.ACCOUNT -> Res.drawable.lucide_user_round
+                                },
+                                size = 26.dp, tint = ink, modifier = Modifier.graphicsLayer { scaleX = hop.value; scaleY = hop.value },
+                            )
+                            MarkDot(mark, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-5).dp))
+                        }
                         AnimatedVisibility(
                             on,
                             enter = if (still) fadeIn(snap()) else fadeIn(tween(200, delayMillis = 60)) + expandHorizontally(tween(300, easing = DriverArrive)),
@@ -119,6 +134,23 @@ fun DriverTabBar(selected: DriverTab, onSelect: (DriverTab) -> Unit, modifier: M
             }
         }
     }
+}
+
+/** The dot, cut out of the glyph by a ring of the bar's own ground. It grows in, and shrinks away with the colour it had. */
+@Composable
+private fun MarkDot(mark: DriverTabMark?, modifier: Modifier) {
+    val still = LocalReducedMotion.current
+    var last by remember { mutableStateOf(mark) }
+    if (mark != null) last = mark
+    val size by animateFloatAsState(if (mark != null) 1f else 0f, if (still) snap() else spring(dampingRatio = 0.6f, stiffness = 420f), label = "dot")
+    val colour by animateColorAsState(
+        if (last == DriverTabMark.Late) EffyRoles.problemFill else EffyRoles.attention, if (still) snap() else tween(420), label = "dotColour",
+    )
+    if (size <= 0f) return
+    Box(
+        modifier.graphicsLayer { scaleX = size; scaleY = size }.size(15.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background)
+            .padding(2.5.dp).clip(CircleShape).background(colour),
+    )
 }
 
 private val TrackHeight = 76.dp
