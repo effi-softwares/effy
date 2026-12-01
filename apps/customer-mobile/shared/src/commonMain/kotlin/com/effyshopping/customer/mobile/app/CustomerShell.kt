@@ -31,16 +31,13 @@ import androidx.compose.foundation.layout.Arrangement
 import com.effyshopping.customer.mobile.core.presentation.EffySnackbarHost
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.rememberUpdatedState
 import com.effyshopping.mobile.kit.ui.NavigationPresentation
 import com.effyshopping.mobile.kit.ui.navigationPresentationFor
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,13 +88,9 @@ import com.effyshopping.customer.mobile.features.help.presentation.HelpScreen
 import com.effyshopping.customer.mobile.features.legal.presentation.LegalDocumentScreen
 import com.effyshopping.customer.mobile.features.legal.presentation.LegalIndexScreen
 import com.effyshopping.customer.mobile.features.notifications.presentation.InboxScreen
-import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.mobile.kit.shell.ResponsiveDestination
 import com.effyshopping.mobile.kit.shell.ResponsiveNavigation
 import com.effyshopping.mobile.kit.ui.AdaptiveContent
-import com.effyshopping.mobile.kit.ui.MotionRole
-import com.effyshopping.mobile.kit.ui.rememberMotionSpec
-import org.jetbrains.compose.resources.DrawableResource
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 

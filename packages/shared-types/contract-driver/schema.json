@@ -761,7 +761,7 @@
       "description": "GET /driver/v1/me: the record-backed identity. Display strings only.",
       "properties": {
         "avatar": {
-          "description": "The picture they chose (`DRIVER_AVATARS`, 125); null until they have.",
+          "description": "The picture they chose (`AVATARS`, 125); null until they have.",
           "type": [
             "string",
             "null"

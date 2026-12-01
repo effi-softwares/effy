@@ -27,9 +27,7 @@ import com.effyshopping.customer.mobile.core.nav.CustomerNavState
 internal fun rememberBottomInsetDecorator(navState: CustomerNavState, barAtBottom: State<Boolean>): NavEntryDecorator<NavKey> =
     remember(navState, barAtBottom) {
         NavEntryDecorator { entry ->
-            // The same identity check as `rememberBackAffordanceDecorator`.
-            val isStackRoot = entry.contentKey == navState.currentStack.firstOrNull()?.toString()
-            val barBelow = isStackRoot && barAtBottom.value
+            val barBelow = navState.isStackRoot(entry.contentKey) && barAtBottom.value
             Box(
                 Modifier.fillMaxSize().then(
                     if (barBelow) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),

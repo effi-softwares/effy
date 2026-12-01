@@ -1292,7 +1292,7 @@ data class LoadStep (
 @Serializable
 data class DriverMeDTO (
     /**
-     * The picture they chose (`DRIVER_AVATARS`, 125); null until they have.
+     * The picture they chose (`AVATARS`, 125); null until they have.
      */
     val avatar: String? = null,
 

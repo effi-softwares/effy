@@ -197,18 +197,17 @@ describe("the closure gate (034 FR-041)", () => {
 })
 
 describe("chooseCustomerAvatar", () => {
-  it("stores an offered avatar and answers with the fresh record", async () => {
-    vi.mocked(findByCognitoSub).mockResolvedValue(row())
+  it("stores an offered avatar in one write and answers with the fresh record", async () => {
     vi.mocked(setAvatar).mockResolvedValue(row({ avatar: "w04" }))
 
     const dto = await chooseCustomerAvatar("sub-1", "w04")
 
     expect(setAvatar).toHaveBeenCalledWith("sub-1", "w04")
+    expect(findByCognitoSub).not.toHaveBeenCalled()
     expect(dto.avatar).toBe("w04")
   })
 
   it("takes the shopping bag, the customer's default, which is on the list", async () => {
-    vi.mocked(findByCognitoSub).mockResolvedValue(row())
     vi.mocked(setAvatar).mockResolvedValue(row({ avatar: "u01" }))
     expect((await chooseCustomerAvatar("sub-1", "u01")).avatar).toBe("u01")
   })
@@ -220,13 +219,19 @@ describe("chooseCustomerAvatar", () => {
     expect(setAvatar).not.toHaveBeenCalled()
   })
 
-  it("refuses a barred or closing customer before writing", async () => {
+  it("says why nothing was written for a barred, closing or unknown customer", async () => {
+    vi.mocked(setAvatar).mockResolvedValue(null)
     vi.mocked(findByCognitoSub).mockResolvedValue(row({ status: "barred" }))
     await expect(chooseCustomerAvatar("sub-1", "w04")).rejects.toBeInstanceOf(CustomerBarredError)
     vi.mocked(findByCognitoSub).mockResolvedValue(row({ closure_state: "closing" }))
     await expect(chooseCustomerAvatar("sub-1", "w04")).rejects.toBeInstanceOf(CustomerClosingError)
     vi.mocked(findByCognitoSub).mockResolvedValue(null)
     await expect(chooseCustomerAvatar("sub-1", "w04")).rejects.toBeInstanceOf(CustomerNotFoundError)
-    expect(setAvatar).not.toHaveBeenCalled()
+  })
+
+  it("never answers 'saved' when nothing was written", async () => {
+    vi.mocked(setAvatar).mockResolvedValue(null)
+    vi.mocked(findByCognitoSub).mockResolvedValue(row())
+    await expect(chooseCustomerAvatar("sub-1", "w04")).rejects.toThrow("changed while")
   })
 })

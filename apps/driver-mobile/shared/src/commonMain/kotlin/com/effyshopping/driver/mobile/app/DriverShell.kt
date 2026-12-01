@@ -60,7 +60,8 @@ import com.effyshopping.driver.mobile.core.session.SessionState
 import com.effyshopping.driver.mobile.core.theme.LocalEffyDark
 import com.effyshopping.driver.mobile.features.account.AccountScreen
 import com.effyshopping.driver.mobile.features.account.HelpScreen
-import com.effyshopping.driver.mobile.features.avatar.presentation.AvatarViewModel
+import com.effyshopping.driver.mobile.features.avatar.presentation.avatarProblemOf
+import com.effyshopping.mobile.kit.avatar.rememberAvatarChoice
 import com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen
 import com.effyshopping.driver.mobile.features.collection.presentation.CollectionRunScreen
 import com.effyshopping.driver.mobile.features.collection.presentation.CollectionViewModel
@@ -304,13 +305,10 @@ fun DriverShell(
             }
 
             AvatarRoute -> {
-                val vm = viewModel(key = "avatar") { AvatarViewModel(container.chooseAvatar, container.session::onRecord) }
+                val vm = rememberAvatarChoice("avatar", save = { container.session.onRecord(container.chooseAvatar(it)) }, problemOf = ::avatarProblemOf)
                 val st by vm.state.collectAsState()
-                LaunchedEffect(st.saved) {
-                    if (!st.saved) return@LaunchedEffect
-                    vm.done()
-                    tabs.pop()
-                }
+                // Saved: back to Account, which already shows it. Leaving resets the choice (rememberAvatarChoice).
+                LaunchedEffect(st.saved) { if (st.saved) tabs.pop() }
                 ChooseAvatarScreen(session.driver.avatar, st, onChoose = vm::choose, onMoved = vm::clearProblem, onBack = { tabs.pop() })
             }
 

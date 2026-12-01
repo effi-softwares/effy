@@ -69,3 +69,14 @@ already `@Serializable` `AppNavKey`s, so a later Nav3 migration is a contained p
 `commonTest` (`apps/shop-mobile/shared/src/commonTest/.../com/effyshopping/mobile/kit/`): `WindowSizeTest`,
 `NavKeySerializationTest` (the polymorphic route round-trip that de-risks iOS restore), and
 `TabBackStacksTest` (per-tab history / switch-preserves / re-tap-to-root / sign-out reset).
+
+### `common/avatar/` - avatars (125), for both apps
+
+The one Kotlin list (`Avatars.kt`, twin of `@effy/shared-types` `avatars.ts`, held by `avatars.test.ts`), the crowd's geometry
+(`Crowd.kt`), the chooser's drag-the-crowd canvas (`AvatarCrowd`, `rememberChosenAvatar`), the large-picture cache
+(`rememberLargeAvatar`) and saving a choice (`AvatarChoiceViewModel` via `rememberAvatarChoice`, which resets it whenever the
+page leaves - its ViewModel outlives the page). The **pictures are not here**: they are each app's compose resources
+(`drawable/avatar_<id>.webp` 256 px, `files/avatars/<id>.webp` 800 px), handed in as `small` / `large` / `read`. Each app keeps
+only its default (`DEFAULT_AVATAR`: driver `a14`, customer `u01`), its portrait and its page around the crowd. Tests in
+`commonTest/avatar/` run in both apps.
+

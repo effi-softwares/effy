@@ -82,16 +82,20 @@ export class AvatarNotOfferedError extends Error {
   }
 }
 
-/** The picture the customer is shown as: one of those offered now, and nothing else about them changes. */
+/**
+ * The picture the customer is shown as: one of those offered now, and nothing else about them changes. Barred or closing
+ * customers may not change their profile: the write itself refuses them (one statement); only then is the record read, to
+ * say why.
+ */
 export async function chooseCustomerAvatar(cognitoSub: string, avatar: unknown): Promise<CustomerDTO> {
   if (!isOfferedAvatar(avatar)) throw new AvatarNotOfferedError()
-  // Barred or closing customers may not change their profile: refused before anything is written.
+  const row = await setAvatar(cognitoSub, avatar)
+  if (row) return toDTO(row)
   const current = await findByCognitoSub(cognitoSub)
   if (!current) throw new CustomerNotFoundError()
   assertActive(current)
-  const row = await setAvatar(cognitoSub, avatar)
-  if (!row) throw new CustomerNotFoundError()
-  return toDTO(row)
+  // Usable now, but not when written: it changed in between. Nothing was saved; the client says so and can try again.
+  throw new Error("customer record changed while the avatar was written")
 }
 
 /** Trim, bound, empty as absent. No format check: it is unverified and stored as entered. */

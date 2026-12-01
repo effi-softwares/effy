@@ -1,4 +1,4 @@
-package com.effyshopping.customer.mobile.features.avatar.domain
+package com.effyshopping.mobile.kit.avatar
 
 import kotlin.math.abs
 import kotlin.math.exp
@@ -14,7 +14,8 @@ data class Spot(val x: Float, val y: Float) {
 }
 
 /**
- * Where everyone stands when the whole crowd is dragged about under one thumb (125; the customer app since 2026-12-01). A hexagonal grid that wraps both ways,
+ * Where everyone stands when the whole crowd is dragged about under one thumb (125; both apps' avatar choosers, drawn by
+ * [AvatarCrowd]). A hexagonal grid that wraps both ways,
  * so it has no edge. How far from the middle someone is drawn, and how big, follows only from their distance to it: the one
  * in the middle clears a space around itself, and nobody is ever drawn over it.
  */

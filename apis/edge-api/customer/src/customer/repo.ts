@@ -74,13 +74,19 @@ export async function updateProfile(
   return res.rows[0] ?? null
 }
 
-/** The picture they are shown as; the service has already checked it is offered. Never touches anything else. */
+/**
+ * The picture they are shown as; the service has already checked it is offered. Written only for a customer who may use their
+ * account - active, and not closing or erased (the same rule as `assertActive`) - in the one statement, so nothing is written
+ * for one who may not, however the two race. Null when nothing was written. Never touches anything else.
+ */
 export async function setAvatar(cognitoSub: string, avatar: string): Promise<CustomerRow | null> {
   const res = await query<CustomerRow>(
     `UPDATE public.customer
         SET avatar     = $2,
             updated_at = now()
       WHERE cognito_sub = $1
+        AND status = 'active'
+        AND closure_state NOT IN ('closing', 'erased')
       RETURNING ${CUSTOMER_COLUMNS}`,
     [cognitoSub, avatar],
   )

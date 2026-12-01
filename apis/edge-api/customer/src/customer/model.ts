@@ -17,7 +17,7 @@ export interface CustomerRow {
   closure_state: ClosureState | "erased"
   has_password: boolean
   password_updated_at: Date | null
-  /** An id from `DRIVER_AVATARS` (one list for both apps); null until chosen. */
+  /** An id from `AVATARS` (one list for both apps); null until chosen. */
   avatar: string | null
   created_at: Date
   updated_at: Date

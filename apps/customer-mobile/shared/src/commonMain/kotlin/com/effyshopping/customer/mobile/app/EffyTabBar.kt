@@ -64,19 +64,17 @@ import com.effyshopping.customer.mobile.core.presentation.effyFrame
 import com.effyshopping.customer.mobile.core.presentation.effyMotionFull
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_house
-import com.effyshopping.customer.mobile.resources.lucide_package
 import com.effyshopping.customer.mobile.resources.lucide_search
 import com.effyshopping.customer.mobile.resources.lucide_shopping_cart
 import com.effyshopping.customer.mobile.resources.lucide_user_round
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-/** One tab's glyph (Tab bar board). Orders is no longer a tab but keeps its glyph for the Account shortcut and the rail. */
+/** One tab's glyph, in the bar and on the rail (Tab bar board). */
 internal fun tabIcon(tab: CustomerNavKey): DrawableResource = when (tab) {
     CustomerNavKey.Home -> Res.drawable.lucide_house
     CustomerNavKey.Search -> Res.drawable.lucide_search
     CustomerNavKey.Cart -> Res.drawable.lucide_shopping_cart
-    CustomerNavKey.Orders -> Res.drawable.lucide_package
     CustomerNavKey.Account -> Res.drawable.lucide_user_round
     else -> error("$tab is not a tab root")
 }

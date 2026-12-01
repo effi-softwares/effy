@@ -1,16 +1,17 @@
-// The pictures a driver or a customer may be shown as (125; customers since 2026-12-01) - ONE list, offered whole in both apps,
-// in the order they are offered (the avatar kit's `order`). A new avatar goes into this list, for every app. The person chooses; Effy stores the
-// id and nothing else (no gender). A released id is permanent: never reused for, or redrawn as, somebody else. Retire one with
-// `retired`: it is no longer offered, and whoever has it keeps it. Both apps' Kotlin twins and pictures are held to this list by
-// driver-avatars.test.ts. The words are what a screen reader says: what is seen, never a guess at gender or background.
-export interface DriverAvatar {
+// The pictures a person may be shown as (125) - drivers and customers alike: ONE list, offered whole in both apps, in the
+// order they are offered (the avatar kit's `order`). A new avatar goes into this list, for every app. The person chooses;
+// Effy stores the id and nothing else (no gender). A released id is permanent: never reused for, or redrawn as, somebody
+// else. Retire one with `retired`: it is no longer offered, and whoever has it keeps it. The words are what a screen reader
+// says: what is seen, never a guess at gender or background. Its one Kotlin twin (mobile-kit `Avatars.kt`), both apps'
+// pictures and both apps' defaults are held to this file by avatars.test.ts.
+export interface Avatar {
   id: string
   description: string
   retired?: true
 }
 
 /** The crowd is a grid of 9 across; its rows must be even in number, or the half step breaks where it wraps: 90 = 9 x 10. Add 18 at a time. */
-export const DRIVER_AVATARS: readonly DriverAvatar[] = [
+export const AVATARS: readonly Avatar[] = [
   { id: "m01", description: "Person with a blue cap and a blue polo shirt" },
   { id: "w02", description: "Person with a black afro and an orange hi-vis vest" },
   { id: "m18", description: "Person with a black quiff, square glasses and a blue striped top" },
@@ -105,5 +106,11 @@ export const DRIVER_AVATARS: readonly DriverAvatar[] = [
 
 /** May this be chosen now? */
 export function isOfferedAvatar(id: unknown): id is string {
-  return typeof id === "string" && DRIVER_AVATARS.some((a) => a.id === id && !a.retired)
+  return typeof id === "string" && AVATARS.some((a) => a.id === id && !a.retired)
 }
+
+/** Who a driver is shown as until they choose: the parcel box. On the list; showing it is not choosing it. */
+export const DRIVER_DEFAULT_AVATAR = "a14"
+
+/** Who a customer is shown as until they choose: the paper shopping bag. On the list; never stored until chosen. */
+export const CUSTOMER_DEFAULT_AVATAR = "u01"

@@ -1,28 +1,18 @@
-package com.effyshopping.driver.mobile.features.avatar
+package com.effyshopping.mobile.kit.avatar
 
-import com.effyshopping.driver.mobile.features.avatar.domain.Crowd
-import com.effyshopping.driver.mobile.features.avatar.domain.DEFAULT_AVATAR
-import com.effyshopping.driver.mobile.features.avatar.domain.DRIVER_AVATARS
-import com.effyshopping.driver.mobile.features.avatar.domain.Spot
-import com.effyshopping.driver.mobile.features.avatar.domain.shownAvatar
-import com.effyshopping.driver.mobile.features.avatar.presentation.asksForAvatar
-import com.effyshopping.driver.mobile.features.driver.domain.Driver
-import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
-import com.effyshopping.driver.mobile.features.driver.domain.Vehicle
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** The crowd both apps' avatar choosers stand on (125). */
 class CrowdTest {
-    private val crowd = Crowd(DRIVER_AVATARS.size)
+    private val crowd = Crowd(OFFERED_AVATARS.size)
 
     @Test
     fun everyoneHasTheirOwnPlaceAndIsTheMiddleWhenTheCrowdIsOnIt() {
-        assertEquals(DRIVER_AVATARS.size, crowd.cells)
+        assertEquals(OFFERED_AVATARS.size, crowd.cells)
         assertEquals(crowd.cells, (0 until crowd.cells).map(crowd::home).toSet().size)
         for (cell in 0 until crowd.cells) assertEquals(cell, crowd.nearest(crowd.home(cell)))
     }
@@ -66,25 +56,5 @@ class CrowdTest {
             assertEquals(0, (c.cells / Crowd.COLUMNS) % 2)
             assertEquals((0 until n).toSet(), (0 until c.cells).map(c::who).toSet())
         }
-    }
-
-    private val ada = Driver("d1", "Ada", "ada@effyshopping.com", null, null, Vehicle(null, null), DutyStatus.OFF_DUTY)
-
-    @Test
-    fun onlyADriverWithNoAvatarIsAskedAndNeverWhileTheyWork() {
-        assertTrue(asksForAvatar(ada, offline = false))
-        assertFalse(asksForAvatar(ada, offline = true))
-        assertFalse(asksForAvatar(ada.copy(dutyStatus = DutyStatus.ON_DUTY), offline = false))
-        assertFalse(asksForAvatar(ada.copy(avatar = "m01"), offline = false))
-        // One from a newer server, with no picture here: they have chosen.
-        assertFalse(asksForAvatar(ada.copy(avatar = "z99"), offline = false))
-        assertNotNull(DRIVER_AVATARS.firstOrNull { it.id == "m01" })
-    }
-
-    @Test
-    fun aDriverWithNoneIsShownAsTheParcelBoxAndStillAsked() {
-        for (none in listOf(null, "", "z99")) assertEquals(DEFAULT_AVATAR, shownAvatar(none).id)
-        assertEquals("m05", shownAvatar("m05").id)
-        assertTrue(asksForAvatar(ada, offline = false))
     }
 }

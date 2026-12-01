@@ -28,6 +28,14 @@ class CustomerNavState internal constructor(
     /** The destination on screen right now. */
     val current: CustomerNavKey get() = currentStack.last() as CustomerNavKey
 
+    /**
+     * Is the page with this Nav3 `contentKey` the bottom of the active stack? The one identity check behind the back arrow
+     * (`rememberBackAffordanceDecorator`) and the bottom inset (`rememberBottomInsetDecorator`). `NavEntry.key` is private;
+     * `contentKey` is the public identity Nav3 itself uses, and for our keys it is `key.toString()` (Nav3's
+     * `defaultContentKey`) - `CustomerNavKeyContentKeyTest` pins that every route stays distinguishable under it.
+     */
+    fun isStackRoot(contentKey: Any): Boolean = contentKey == currentStack.firstOrNull()?.toString()
+
     /** The bottom bar shows only at a tab's root, falling out of the per-tab stack with no per-screen flag. */
     val showBottomBar: Boolean get() = currentStack.size == 1
 

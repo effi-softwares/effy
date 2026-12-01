@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.effyshopping.mobile.kit.avatar.rememberAvatarChoice
 import com.effyshopping.driver.mobile.app.AppContainer
 import com.effyshopping.driver.mobile.core.presentation.DriverSteps
 import com.effyshopping.driver.mobile.core.presentation.StatusBarOn
@@ -34,7 +34,7 @@ fun AvatarGate(container: AppContainer, session: SessionState.SignedIn, content:
             return@DriverSteps
         }
         StatusBarOn(LocalEffyDark.current)
-        val vm = viewModel(key = "avatar-first") { AvatarViewModel(container.chooseAvatar, container.session::onRecord) }
+        val vm = rememberAvatarChoice("avatar-first", save = { container.session.onRecord(container.chooseAvatar(it)) }, problemOf = ::avatarProblemOf)
         val st by vm.state.collectAsState()
         ChooseAvatarScreen(current = null, state = st, onChoose = vm::choose, onMoved = vm::clearProblem, onLater = { later = true })
     }

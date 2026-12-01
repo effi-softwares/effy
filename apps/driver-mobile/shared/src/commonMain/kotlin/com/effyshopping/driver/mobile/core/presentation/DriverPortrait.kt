@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,13 +23,10 @@ import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.features.avatar.domain.shownAvatar
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.allDrawableResources
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.ExperimentalResourceApi
-import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.imageResource
+import com.effyshopping.mobile.kit.avatar.rememberLargeAvatar
 
 /**
  * The driver, wherever they are shown (125): the avatar they chose, or the parcel box until they have. [quiet] is someone who
@@ -44,7 +38,7 @@ fun DriverPortrait(avatar: String?, size: Dp, modifier: Modifier = Modifier, qui
     val shown = shownAvatar(avatar)
     Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         // Nothing is larger than it needs to be: a list of drivers never decodes the large pictures.
-        val large = if (size > SMALL_UP_TO) rememberLargeAvatar(shown.id) else null
+        val large = if (size > SMALL_UP_TO) largeAvatar(shown.id) else null
         Image(
             large ?: smallAvatar(shown.id), null,
             Modifier.fillMaxSize().graphicsLayer { scaleX = 1.1f; scaleY = 1.1f; alpha = if (quiet) 0.45f else 1f }, filterQuality = FilterQuality.Medium,
@@ -61,36 +55,12 @@ fun DriverPortrait(avatar: String?, size: Dp, modifier: Modifier = Modifier, qui
 
 private val SMALL_UP_TO = 64.dp
 
-/** 256 pixels: a list, and the crowd. A 1 by 1 picture for the moment it is being read. */
+/** 256 pixels: a list, and the crowd. */
 @OptIn(ExperimentalResourceApi::class)
 @Composable
 fun smallAvatar(id: String): ImageBitmap = imageResource(Res.allDrawableResources.getValue("avatar_$id"))
 
-/** 800 pixels, 2.5 MB once decoded: only for one shown large, and only the last few are kept. Null until it is read. */
+/** 800 pixels, for one shown large; null until read (mobile-kit keeps the last few decoded). */
+@OptIn(ExperimentalResourceApi::class)
 @Composable
-fun rememberLargeAvatar(id: String): ImageBitmap? {
-    // Kept FOR this id: a state that outlived it (produceState's does) would show the last person's picture until the new one is read.
-    val bitmap = remember(id) { mutableStateOf(LargeAvatars.kept(id)) }
-    LaunchedEffect(id) { if (bitmap.value == null) bitmap.value = LargeAvatars.read(id) }
-    return bitmap.value
-}
-
-private object LargeAvatars {
-    private const val KEPT = 3
-    private val recent = LinkedHashMap<String, ImageBitmap>()
-
-    fun kept(id: String): ImageBitmap? = recent[id]
-
-    /** On the main thread but for the decoding itself, so [recent] needs no lock. */
-    @OptIn(ExperimentalResourceApi::class)
-    suspend fun read(id: String): ImageBitmap? = try {
-        withContext(Dispatchers.Default) { Res.readBytes("files/avatars/$id.webp").decodeToImageBitmap() }.also {
-            recent[id] = it
-            while (recent.size > KEPT) recent.remove(recent.keys.first())
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null // the small one stays
-    }
-}
+fun largeAvatar(id: String): ImageBitmap? = rememberLargeAvatar(id) { Res.readBytes("files/avatars/$it.webp") }

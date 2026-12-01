@@ -9,7 +9,6 @@ import com.effyshopping.customer.mobile.core.platform.StatusBarIcons
 import androidx.compose.ui.unit.sp
 import com.effyshopping.customer.mobile.resources.lucide_wifi_off
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffyGhostButton
 import com.effyshopping.customer.mobile.core.presentation.EffyIconChip
 import com.effyshopping.customer.mobile.core.presentation.EffyWordmark
@@ -24,11 +23,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect

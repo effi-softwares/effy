@@ -225,9 +225,9 @@ enum class CredentialRoute(val value: String) {
 @Serializable
 data class CustomerDTO (
     /**
-     * The picture the customer chose to be shown as - an id from `DRIVER_AVATARS`, the one list
-     * both apps offer. `null` until they choose; the app then shows the shopping bag (`u01`),
-     * which is on the list too.
+     * The picture the customer chose to be shown as - an id from `AVATARS`, the one list both
+     * apps offer. `null` until they choose; the app then shows `CUSTOMER_DEFAULT_AVATAR`, the
+     * shopping bag, which is on the list too.
      */
     val avatar: String? = null,
 

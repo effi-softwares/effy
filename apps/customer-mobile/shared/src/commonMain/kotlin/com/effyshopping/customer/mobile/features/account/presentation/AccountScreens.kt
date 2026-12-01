@@ -18,14 +18,11 @@ import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.resources.lucide_pencil
 import com.effyshopping.customer.mobile.resources.lucide_sun
 import com.effyshopping.customer.mobile.resources.lucide_user_round
-import com.effyshopping.customer.mobile.core.presentation.effyFrame
 import com.effyshopping.customer.mobile.resources.lucide_refresh_cw
 import com.effyshopping.customer.mobile.features.appupdate.AppUpdateWords
 import androidx.compose.foundation.selection.selectableGroup
 import com.effyshopping.customer.mobile.resources.lucide_sun_moon
 import com.effyshopping.customer.mobile.core.theme.AppearanceMode
-import com.effyshopping.customer.mobile.core.presentation.EffyRadioRow
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
 import com.effyshopping.customer.mobile.features.points.presentation.formatPoints
 import com.effyshopping.customer.mobile.resources.lucide_trash_2
 import com.effyshopping.customer.mobile.resources.lucide_smartphone
@@ -34,17 +31,13 @@ import com.effyshopping.customer.mobile.resources.lucide_key_round
 import com.effyshopping.customer.mobile.core.presentation.EffySwitchRow
 import com.effyshopping.customer.mobile.core.presentation.EffyConfirmSheet
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.produceState
 import com.effyshopping.customer.mobile.resources.lucide_file_text
 import com.effyshopping.customer.mobile.resources.lucide_message_square
-import com.effyshopping.customer.mobile.resources.lucide_mail
-import com.effyshopping.customer.mobile.resources.lucide_info
 import com.effyshopping.customer.mobile.resources.lucide_circle_help
 import com.effyshopping.customer.mobile.resources.lucide_lock
 import com.effyshopping.customer.mobile.resources.lucide_settings
@@ -61,15 +54,8 @@ import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffyRowIcon
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
-import com.effyshopping.customer.mobile.core.presentation.EffyCard
-import com.effyshopping.customer.mobile.core.presentation.EffyChevron
-import com.effyshopping.customer.mobile.core.presentation.effyPress
 import com.effyshopping.customer.mobile.core.presentation.EffySize
-import com.effyshopping.customer.mobile.core.presentation.rememberEffyCollapse
-import com.effyshopping.customer.mobile.core.presentation.EffyLargeTitleBar
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -79,16 +65,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -98,8 +78,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -119,9 +97,6 @@ import com.effyshopping.customer.mobile.features.account.domain.SignOutEverywher
 import com.effyshopping.customer.mobile.features.account.presentation.deletion.DeletionFlow
 import com.effyshopping.customer.mobile.features.auth.presentation.PASSWORD_MIN_LENGTH
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
-import com.effyshopping.customer.mobile.core.presentation.EffyField
-import com.effyshopping.customer.mobile.core.presentation.EffyDetailRow
-import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
 import com.effyshopping.customer.mobile.core.presentation.EffySecondaryButton
 import com.effyshopping.customer.mobile.core.config.AppConfig
 import com.effyshopping.customer.mobile.core.observability.AnalyticsEvent
@@ -132,26 +107,13 @@ import com.effyshopping.customer.mobile.features.help.presentation.HelpScreen
 import com.effyshopping.customer.mobile.features.avatar.presentation.ChooseAvatarRoute
 import com.effyshopping.customer.mobile.features.avatar.presentation.AvatarPicture
 import com.effyshopping.mobile.design.EffySpacing
-import com.effyshopping.mobile.kit.ui.EffyPrimaryAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import com.effyshopping.customer.mobile.core.presentation.EffyHairline
-import com.effyshopping.customer.mobile.core.presentation.EffyMinTouchTarget
-import com.effyshopping.customer.mobile.core.presentation.EffySheet
-import com.effyshopping.customer.mobile.core.presentation.EffyValueRow
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
-import androidx.compose.ui.draw.rotate
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.ic_arrow_back
-import com.effyshopping.customer.mobile.resources.ic_favorite_outlined
-import com.effyshopping.customer.mobile.resources.ic_notifications_outlined
-import com.effyshopping.customer.mobile.resources.ic_orders_outlined
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -451,7 +413,7 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
     if (confirmingSignOut) {
         EffyConfirmSheet(
             title = "Sign out of Effy?",
-            body = "Your cart and saved details on this phone are cleared. Sign in again any time.",
+            body = "This phone stops getting your notifications and forgets your cart and saved items. Sign in again to get them back.",
             confirmLabel = "Sign out",
             cancelLabel = "Stay signed in",
             icon = Res.drawable.lucide_log_out,

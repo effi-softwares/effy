@@ -60,8 +60,8 @@ async function seedCustomer(opts: { barred?: boolean; due?: boolean } = {}): Pro
   }
   const sub = `erase-sub-${n}`
   const customerId = await id(
-    `INSERT INTO public.customer (cognito_sub, email, given_name, family_name, phone, status, closure_state, stripe_customer_id)
-     VALUES ($1, $2, $3, 'Marks', $4, $5, 'closing', $6) RETURNING id::text AS id`,
+    `INSERT INTO public.customer (cognito_sub, email, given_name, family_name, phone, status, closure_state, stripe_customer_id, avatar)
+     VALUES ($1, $2, $3, 'Marks', $4, $5, 'closing', $6, 'w04') RETURNING id::text AS id`,
     [sub, marks.email, marks.name, marks.phone, opts.barred ? "barred" : "active", `cus_${n}`],
   )
   const requestId = await id(
@@ -354,11 +354,11 @@ describe.skipIf(!RUN)("113 - account erasure against real PostgreSQL", () => {
 
     expect(
       await one(
-        `SELECT email, given_name, family_name, phone, stripe_customer_id, closure_state, (erased_at IS NOT NULL) AS erased
+        `SELECT email, given_name, family_name, phone, stripe_customer_id, avatar, closure_state, (erased_at IS NOT NULL) AS erased
            FROM public.customer WHERE id = $1`,
         [c.customerId],
       ),
-    ).toEqual({ email: null, given_name: null, family_name: null, phone: null, stripe_customer_id: null, closure_state: "erased", erased: true })
+    ).toEqual({ email: null, given_name: null, family_name: null, phone: null, stripe_customer_id: null, avatar: null, closure_state: "erased", erased: true })
     expect(await one(`SELECT (erased_at IS NOT NULL) AS erased FROM public.customer_closure_request WHERE id = $1`, [c.requestId])).toEqual({
       erased: true,
     })

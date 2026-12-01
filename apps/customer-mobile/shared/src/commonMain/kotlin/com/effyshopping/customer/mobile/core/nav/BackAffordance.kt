@@ -32,12 +32,7 @@ val LocalNavBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 fun rememberBackAffordanceDecorator(navState: CustomerNavState): NavEntryDecorator<NavKey> =
     remember(navState) {
         NavEntryDecorator { entry ->
-            // `NavEntry.key` is private; `contentKey` is the public identity Nav3 itself uses, and for
-            // our keys it is `key.toString` (Nav3's `defaultContentKey`). Comparing through the same
-            // transformation is what makes this an identity check rather than a string coincidence
-            // `CustomerNavKeyContentKeyTest` pins that every route stays distinguishable under it.
-            val rootContentKey = navState.currentStack.firstOrNull()?.toString()
-            val isStackRoot = entry.contentKey == rootContentKey
+            val isStackRoot = navState.isStackRoot(entry.contentKey)
             // `pop`'s Boolean says whether it had anywhere to go; a back arrow that exists only
             // because we are above the root always does, so the result is deliberately discarded.
             val back: (() -> Unit)? = if (isStackRoot) null else ({ navState.pop() })

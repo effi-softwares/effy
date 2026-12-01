@@ -355,10 +355,10 @@ private fun Gallery(screen: String) {
             }
         }
         // 125: choosing an avatar - the first time, changing it, and when it would not save.
-        "avatar" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen(null, com.effyshopping.driver.mobile.features.avatar.presentation.AvatarUiState(), {}, noop)
-        "avatar-change" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen("a01", com.effyshopping.driver.mobile.features.avatar.presentation.AvatarUiState(), {}, noop, onBack = noop)
+        "avatar" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen(null, com.effyshopping.mobile.kit.avatar.AvatarChoiceState(), {}, noop)
+        "avatar-change" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen("a01", com.effyshopping.mobile.kit.avatar.AvatarChoiceState(), {}, noop, onBack = noop)
         "avatar-offline" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen(
-            "m03", com.effyshopping.driver.mobile.features.avatar.presentation.AvatarUiState(problem = com.effyshopping.driver.mobile.features.avatar.presentation.AvatarProblem.OFFLINE), {}, noop, onLater = noop,
+            "m03", com.effyshopping.mobile.kit.avatar.AvatarChoiceState(problem = com.effyshopping.mobile.kit.avatar.AvatarProblem.OFFLINE), {}, noop, onLater = noop,
         )
         "account-none" -> WithBar(DriverTab.ACCOUNT) { Box { AccountScreen(driver.copy(avatar = null), AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {}) } }
         "account-shared" -> WithBar(DriverTab.ACCOUNT) {

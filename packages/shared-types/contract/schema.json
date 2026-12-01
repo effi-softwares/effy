@@ -316,7 +316,7 @@
       "description": "The platform's own record of a customer, authoritative for access: a `barred` customer is refused whatever their credential. No `role`: the customer pool has no groups (which also keeps the session cookies under the browser's size limit).",
       "properties": {
         "avatar": {
-          "description": "The picture the customer chose to be shown as - an id from `DRIVER_AVATARS`, the one list both apps offer. `null` until they choose; the app then shows the shopping bag (`u01`), which is on the list too.",
+          "description": "The picture the customer chose to be shown as - an id from `AVATARS`, the one list both apps offer. `null` until they choose; the app then shows `CUSTOMER_DEFAULT_AVATAR`, the shopping bag, which is on the list too.",
           "type": [
             "string",
             "null"

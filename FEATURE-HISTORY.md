@@ -17,6 +17,14 @@ WALKED.** The customer app's Account takes the driver app's layout, and customer
   fills the crowd's grid with no repeats; add 18 at a time. Order = the kit's `avatars.json` `order`. Defaults, both on the list: drivers
   the parcel box (`a14`), customers the bag (`u01`). Pictures in both apps (256 + 800 px, ~3.6 MB each), held by `driver-avatars.test.ts`.
   ⚠ The driver app's 18 new pictures need a driver app build too; no driver service change.
+- **Review (2026-12-01, operator: "no hacks").** (1) Everything both apps did twice is written once in `packages/mobile-kit/common/avatar/`:
+  the list, the crowd, its canvas, the large-picture cache, saving a choice; each app keeps its default, portrait and page. (2) The list is
+  `@effy/shared-types/avatars.ts` (`AVATARS`, `DRIVER_DEFAULT_AVATAR`, `CUSTOMER_DEFAULT_AVATAR`), was `driver-avatars.ts`. (3) The driver
+  app had the customer's defect in a quieter form: its chooser's state was cleared only after a save, so after Back with a save still
+  running the page would close itself when next opened, and an old error stayed. `rememberAvatarChoice` resets on leaving, in both apps.
+  Any failure is now "didn't save", never a crash. (4) The customer route writes in ONE guarded UPDATE (active, not closing/erased) and reads
+  only to say why nothing was written; database tests for it, and erasure is checked to clear it (65 customer container tests, local
+  Postgres). (5) Sign-out wording made exact; dead code and 49 unused imports removed; one stack-root check for the back arrow and the inset.
 - **Account:** avatar, name, email, a points pill; Orders · Saved · Notifications as circles; Shopping / Your account / Help lists unboxed;
   Appearance inline (Auto / Light / Dark); Sign out (with a confirmation) moved here from Security, which keeps "Sign out on all devices".
   No large title or bell on this page.
