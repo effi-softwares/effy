@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -81,13 +82,11 @@ import kotlin.random.Random
 /** Account › the avatar: the chooser, saved through the customer service; the fresh record goes to the session, then Back. */
 @Composable
 fun ChooseAvatarRoute(container: AppContainer, customer: Customer) {
-    val vm = viewModel {
-        AvatarViewModel(container.chooseAvatar) { saved ->
-            container.session.setAuthenticated(saved)
-            container.navigator.pop()
-        }
-    }
+    val vm = viewModel { AvatarViewModel(container.chooseAvatar) { saved -> container.session.setAuthenticated(saved) } }
     val state by vm.state.collectAsState()
+    // Saved: back to Account, which already shows it. Whichever way the page goes, it starts over next time.
+    LaunchedEffect(state.saved) { if (state.saved) container.navigator.pop() }
+    DisposableEffect(vm) { onDispose { vm.done() } }
     ChooseAvatarScreen(current = customer.avatar, state = state, onChoose = vm::choose, onMoved = vm::clearProblem)
 }
 
