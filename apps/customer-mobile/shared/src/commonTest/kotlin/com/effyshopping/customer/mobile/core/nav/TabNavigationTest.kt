@@ -9,11 +9,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The five-tab bar.
+ * The four-tab bar (Home · Search · Cart · Account; Orders is a page in Account).
  *
- * Two rules: the cart is a TAB (every way into it selects the tab, so it has one back stack and one
+ * Three rules: the cart is a TAB (every way into it selects the tab, so it has one back stack and one
  * place in the bar), and tapping the tab you are already in returns it to its root (the iOS
- * convention). Everything else about the per-tab stacks is unchanged and covered by
+ * convention), and every way to the orders opens them in Account. Everything else about the per-tab stacks is unchanged and covered by
  * [CustomerNavStateTest].
  */
 class TabNavigationTest {
@@ -24,11 +24,28 @@ class TabNavigationTest {
     )
 
     @Test
-    fun `the cart is a tab root, between Search and Orders`() {
+    fun `the cart is a tab root, between Search and Account`() {
         val i = CUSTOMER_TAB_ROOTS.indexOf(CustomerNavKey.Cart)
         assertTrue(i >= 0, "Cart must be a tab root")
         assertEquals(CustomerNavKey.Search, CUSTOMER_TAB_ROOTS[i - 1])
-        assertEquals(CustomerNavKey.Orders, CUSTOMER_TAB_ROOTS[i + 1])
+        assertEquals(CustomerNavKey.Account, CUSTOMER_TAB_ROOTS[i + 1])
+    }
+
+    @Test
+    fun `orders open in Account, the order on top of the list`() {
+        val nav = state(active = CustomerNavKey.Search)
+        nav.push(CustomerNavKey.Product("p1"))
+
+        nav.openOrders("o1")
+
+        assertEquals(CustomerNavKey.Account, nav.activeTab)
+        assertEquals(
+            listOf<NavKey>(CustomerNavKey.Account, CustomerNavKey.Orders, CustomerNavKey.OrderDetail("o1")),
+            nav.currentStack.toList(),
+        )
+        assertFalse(nav.showBottomBar)
+        nav.selectTab(CustomerNavKey.Search)
+        assertEquals(CustomerNavKey.Search, nav.current, "the tab left behind is returned to its root")
     }
 
     @Test
@@ -61,8 +78,8 @@ class TabNavigationTest {
         val nav = state(active = CustomerNavKey.Home)
         nav.push(CustomerNavKey.Product("p1"))
 
-        nav.tapTab(CustomerNavKey.Orders)
-        assertEquals(CustomerNavKey.Orders, nav.activeTab)
+        nav.tapTab(CustomerNavKey.Cart)
+        assertEquals(CustomerNavKey.Cart, nav.activeTab)
 
         nav.tapTab(CustomerNavKey.Home)
         assertEquals(CustomerNavKey.Product("p1"), nav.current, "switching tabs is not a reset")

@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -182,7 +185,7 @@ fun App(container: AppContainer) {
                         // behind it). Accept loads analytics; decline records the refusal. No SDK loads
                         // until accept (Principle VII). Shown after onboarding so the two don't stack.
                         Box(modifier = Modifier.fillMaxSize()) {
-                            Inset { CustomerShell(container, s) }
+                            ShellInset { CustomerShell(container, s) }
                             if (consent == ConsentState.UNKNOWN) {
                                 AnalyticsConsentBanner(
                                     onAccept = { container.setAnalyticsConsent(true); consent = ConsentState.GRANTED },
@@ -298,6 +301,21 @@ private fun UnreachableScreen(container: AppContainer) {
 @Composable
 private fun Inset(content: @Composable () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { content() }
+}
+
+/**
+ * [Inset] for the shell, less the bottom: the tab bar reaches down to just clear of the home indicator or gesture line
+ * (the driver app's bar), so the shell leaves that inset to whoever draws the bottom of the screen - the bar on a tab's
+ * own page, the page itself above it ([rememberBottomInsetDecorator]). The keyboard is still kept clear of here, so
+ * a page with a field is lifted above it as before.
+ */
+@Composable
+private fun ShellInset(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom)),
+    ) { content() }
 }
 
 @Composable

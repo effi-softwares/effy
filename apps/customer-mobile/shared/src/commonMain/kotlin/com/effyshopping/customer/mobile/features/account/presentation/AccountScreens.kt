@@ -295,7 +295,7 @@ fun AccountRoutes(container: AppContainer, route: CustomerNavKey, session: Sessi
         // The new screens. Each is presentational and carries no session requirement of its
         // own; reaching them via Account is what already gates them.
         CustomerNavKey.Faqs, CustomerNavKey.HelpCenter, CustomerNavKey.CustomerService ->
-            HelpScreen(onOpenOrders = { container.navigator.selectTab(CustomerNavKey.Orders) })
+            HelpScreen(onOpenOrders = { container.navigator.openOrders() })
         else -> {}
     }
 }

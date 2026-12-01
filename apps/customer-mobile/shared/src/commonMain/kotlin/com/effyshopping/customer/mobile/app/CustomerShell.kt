@@ -32,6 +32,10 @@ import com.effyshopping.customer.mobile.core.presentation.EffySnackbarHost
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.rememberUpdatedState
+import com.effyshopping.mobile.kit.ui.NavigationPresentation
+import com.effyshopping.mobile.kit.ui.navigationPresentationFor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -113,7 +117,6 @@ private fun tabLabel(key: CustomerNavKey): String = when (key) {
     CustomerNavKey.Home -> "Home"
     CustomerNavKey.Search -> "Search"
     CustomerNavKey.Cart -> "Cart"
-    CustomerNavKey.Orders -> "Orders"
     CustomerNavKey.Account -> "Account"
     else -> error("$key is not a tab root")
 }
@@ -190,13 +193,14 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
     }
     /**
      * An item tapped in the inbox (110): pushed onto the current tab so Back returns to the inbox. A destination that is
-     * a tab's own root (orders, home, sale…) selects that tab instead, as a push does. The inbox records its own event.
+     * a tab's own root (home…) selects that tab instead, as a push does. Only the screen itself is pushed: an order
+     * opens over the inbox, not over a list of orders first. The inbox records its own event.
      */
     fun openFromInbox(destination: CustomerDestination?) {
         val steps = pushNavSteps(destination)
         val pushes = steps.filterIsInstance<PushNavStep.Push>()
         if (pushes.isNotEmpty()) {
-            pushes.forEach { navState.push(it.key) }
+            navState.push(pushes.last().key)
         } else {
             for (step in steps) {
                 when (step) {
@@ -302,7 +306,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
      * or Account asked to sign in again until the app was restarted.
      */
     fun selectTabOrAskToSignIn(tab: CustomerNavKey) {
-        val gated = tab == CustomerNavKey.Orders || tab == CustomerNavKey.Account
+        val gated = tab == CustomerNavKey.Account
         val signedInNow = container.session.state.value is SessionState.Authenticated
         if (gated && !signedInNow) requireSignIn(returnTo = tab) else navState.tapTab(tab)
     }
@@ -323,7 +327,9 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
         LocalInboxCount provides inboxCount,
         LocalIsIos provides (platformTag() == "ios"),
     ) {
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Whether the bar (not the rail) is in use - it then keeps a tab's own page clear of the phone's bottom edge.
+    val barAtBottom = rememberUpdatedState(navigationPresentationFor(maxWidth) == NavigationPresentation.BottomBar)
     ResponsiveNavigation(
         destinations = CUSTOMER_TAB_ROOTS.map { root ->
             ResponsiveDestination(
@@ -335,7 +341,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
         selectedTab = navState.activeTab,
         onSelectTab = { selectTabOrAskToSignIn(it) },
         showNavigation = navState.showBottomBar,
-        // The storefront tab bar: five generous tabs, the cart's count on Cart.
+        // The storefront tab bar: the driver app's, four tabs, the cart's count on Cart.
         bottomBar = {
             EffyTabBar(
                 tabs = CUSTOMER_TAB_ROOTS,
@@ -371,6 +377,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberBackAffordanceDecorator(navState),
+                rememberBottomInsetDecorator(navState, barAtBottom),
             ),
             transitionSpec = {
                 when {
@@ -664,12 +671,8 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                             navState.resetToRoot()
                             navState.selectTab(CustomerNavKey.Home)
                         },
-                        // This order's details, on the Orders tab, where it will be found again.
-                        onTrack = {
-                            navState.resetToRoot()
-                            navState.selectTab(CustomerNavKey.Orders)
-                            navState.push(CustomerNavKey.OrderDetail(key.orderId))
-                        },
+                        // This order's details, in Account › Orders, where it will be found again.
+                        onTrack = { navState.openOrders(key.orderId) },
                     )
                 }
 
@@ -684,8 +687,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                         // An order this shopper can no longer open (a stale notification, a list from before): back to
                         // their orders with one short sentence, never an error screen (109 FR-015).
                         onGone = {
-                            navState.selectTab(CustomerNavKey.Orders)
-                            navState.resetToRoot()
+                            navState.openOrders()
                             pushScope.launch { shellSnackbar.showSnackbar(ORDER_GONE) }
                         },
                     )
@@ -740,9 +742,9 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 }
                 // Three routes, one help page (Help board). The old keys stay so a restored back
                 // stack still resolves.
-                entry<CustomerNavKey.Faqs> { HelpScreen(onOpenOrders = { navState.selectTab(CustomerNavKey.Orders) }) }
-                entry<CustomerNavKey.HelpCenter> { HelpScreen(onOpenOrders = { navState.selectTab(CustomerNavKey.Orders) }) }
-                entry<CustomerNavKey.CustomerService> { HelpScreen(onOpenOrders = { navState.selectTab(CustomerNavKey.Orders) }) }
+                entry<CustomerNavKey.Faqs> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
+                entry<CustomerNavKey.HelpCenter> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
+                entry<CustomerNavKey.CustomerService> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
                 entry<CustomerNavKey.Feedback> {
                     val vm = remember { container.feedbackViewModel() }
                     FeedbackScreen(viewModel = vm, onBack = { navState.pop() })
@@ -787,7 +789,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
         }
     }
     // A shell-wide message, over the tab bar: what a fallback says (109 FR-015).
-    EffySnackbarHost(shellSnackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+    EffySnackbarHost(shellSnackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = customerTabBarHeight() + 8.dp))
     }
     }
 }

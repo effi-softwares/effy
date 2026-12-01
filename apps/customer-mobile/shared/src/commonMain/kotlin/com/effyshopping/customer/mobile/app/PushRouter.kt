@@ -18,10 +18,16 @@ sealed interface PushNavStep {
  */
 fun pushNavSteps(destination: CustomerDestination?): List<PushNavStep> = when (destination) {
     null, CustomerDestination.Home -> listOf(PushNavStep.SelectTab(CustomerNavKey.Home), PushNavStep.ResetToRoot)
-    CustomerDestination.Orders -> listOf(PushNavStep.SelectTab(CustomerNavKey.Orders), PushNavStep.ResetToRoot)
-    is CustomerDestination.Order -> listOf(
-        PushNavStep.SelectTab(CustomerNavKey.Orders),
+    // Orders is a page in Account, not a tab: the list on Account's root, the order on top of it.
+    CustomerDestination.Orders -> listOf(
+        PushNavStep.SelectTab(CustomerNavKey.Account),
         PushNavStep.ResetToRoot,
+        PushNavStep.Push(CustomerNavKey.Orders),
+    )
+    is CustomerDestination.Order -> listOf(
+        PushNavStep.SelectTab(CustomerNavKey.Account),
+        PushNavStep.ResetToRoot,
+        PushNavStep.Push(CustomerNavKey.Orders),
         PushNavStep.Push(CustomerNavKey.OrderDetail(destination.orderId)),
     )
     CustomerDestination.Points -> listOf(

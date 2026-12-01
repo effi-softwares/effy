@@ -188,7 +188,8 @@ val CUSTOMER_TAB_ROOTS: List<CustomerNavKey> = listOf(
     // nav"). Its key is unchanged, so saved stacks and the serializer are unaffected; it is simply a
     // tab root now instead of a pushed route, and every way into it selects this tab.
     CustomerNavKey.Cart,
-    CustomerNavKey.Orders,
+    // Orders is not a tab (the driver-style bar holds four): it is a page in Account, opened by
+    // `CustomerNavState.openOrders`, which every way to an order goes through.
     CustomerNavKey.Account,
 )
 

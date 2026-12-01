@@ -10,17 +10,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** The primary destinations: five tabs (Home · Search · Cart · Orders · Account). Pinned: changing it is a navigation change, not a restyle. */
+/** The primary destinations: four tabs (Home · Search · Cart · Account; Orders is a page in Account). Pinned: changing it is a navigation change, not a restyle. */
 class ScreenInventoryTest {
 
     @Test
-    fun `the five primary destinations are stable`() {
+    fun `the four primary destinations are stable`() {
         assertEquals(
             listOf(
                 CustomerNavKey.Home,
                 CustomerNavKey.Search,
                 CustomerNavKey.Cart,
-                CustomerNavKey.Orders,
                 CustomerNavKey.Account,
             ),
             CUSTOMER_TAB_ROOTS,

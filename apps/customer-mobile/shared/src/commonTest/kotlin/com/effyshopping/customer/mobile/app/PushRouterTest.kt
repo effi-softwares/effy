@@ -11,9 +11,14 @@ class PushRouterTest {
     private fun opens(vararg steps: PushNavStep) = steps.toList()
 
     @Test
-    fun anOrderOpensThatOrderUnderOrders() {
+    fun anOrderOpensThatOrderOverTheOrdersInAccount() {
         assertEquals(
-            opens(PushNavStep.SelectTab(CustomerNavKey.Orders), PushNavStep.ResetToRoot, PushNavStep.Push(CustomerNavKey.OrderDetail("o1"))),
+            opens(
+                PushNavStep.SelectTab(CustomerNavKey.Account),
+                PushNavStep.ResetToRoot,
+                PushNavStep.Push(CustomerNavKey.Orders),
+                PushNavStep.Push(CustomerNavKey.OrderDetail("o1")),
+            ),
             pushNavSteps(CustomerDestination.Order("o1")),
         )
     }
@@ -27,8 +32,11 @@ class PushRouterTest {
     }
 
     @Test
-    fun theOrdersListAndHomeOpenTheirTabRoots() {
-        assertEquals(opens(PushNavStep.SelectTab(CustomerNavKey.Orders), PushNavStep.ResetToRoot), pushNavSteps(CustomerDestination.Orders))
+    fun theOrdersListOpensInAccountAndHomeOnItsRoot() {
+        assertEquals(
+            opens(PushNavStep.SelectTab(CustomerNavKey.Account), PushNavStep.ResetToRoot, PushNavStep.Push(CustomerNavKey.Orders)),
+            pushNavSteps(CustomerDestination.Orders),
+        )
         assertEquals(opens(PushNavStep.SelectTab(CustomerNavKey.Home), PushNavStep.ResetToRoot), pushNavSteps(CustomerDestination.Home))
     }
 

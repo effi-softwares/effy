@@ -601,7 +601,7 @@ SC-004 web-px == mobile-dp parity, which 057 broke for shop-web, is **restored**
   `docs/reference-screens/Effy Customer Mobile/`. ⚠ **No centred dialogs and no drop-down menus** -
   every overlay is `EffySheet` / `EffyConfirmSheet`; `scripts/mobile-guard.sh` enforces it, plus no
   colour literal in a screen, no raw Material control the kit replaces, no Effy address but `hello@`,
-  and no package count in cart/checkout. Five tabs: Home · Search · Cart · Orders · Account.
+  and no package count in cart/checkout. Four tabs on the driver app's floating bar (2026-12-01): Home · Search · Cart · Account - Orders is a page in Account, opened only through `CustomerNavState.openOrders`; the shell leaves the bottom inset to the bar on a tab's page and to `rememberBottomInsetDecorator` on every other.
 
 **Design reference & layout doctrine (constitution v1.9.0, Principle V):**
 - **Reference platforms** - Effy is **"Uber Eats + eBay, food-first."** For any feature's business

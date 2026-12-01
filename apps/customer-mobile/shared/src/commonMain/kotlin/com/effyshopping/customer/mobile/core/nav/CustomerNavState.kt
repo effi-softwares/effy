@@ -91,6 +91,20 @@ class CustomerNavState internal constructor(
     }
 
     /**
+     * Open the shopper's orders - a page in Account, not a tab - and, given [orderId], that order on top of
+     * them, so Back goes order → orders → Account. The one way to the orders list: a notification, the
+     * order confirmation's "Track", Help and a gone order all come here. The tab being left is returned to
+     * its own root first, so nothing half-done is left in it.
+     */
+    fun openOrders(orderId: String? = null) {
+        resetToRoot()
+        selectTab(CustomerNavKey.Account)
+        resetToRoot()
+        push(CustomerNavKey.Orders)
+        if (orderId != null) push(CustomerNavKey.OrderDetail(orderId))
+    }
+
+    /**
      * Pop within the active tab.
      *
      * Returns false at a tab root, so the caller decides what "back" means there - this app returns
@@ -185,6 +199,11 @@ class CustomerNavigator {
 
     fun selectTab(tab: CustomerNavKey) {
         state?.selectTab(tab)
+    }
+
+    /** The shopper's orders, in Account - see [CustomerNavState.openOrders]. */
+    fun openOrders() {
+        state?.openOrders()
     }
 
     /** Ask Search to open focused - see [CustomerNavState.requestSearchFocus]. */
