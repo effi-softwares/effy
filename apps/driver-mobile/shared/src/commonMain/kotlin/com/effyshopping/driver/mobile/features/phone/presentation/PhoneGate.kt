@@ -3,12 +3,10 @@ package com.effyshopping.driver.mobile.features.phone.presentation
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,10 +43,8 @@ import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverPlainLine
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
 import com.effyshopping.driver.mobile.core.presentation.DriverStop
-import com.effyshopping.driver.mobile.core.presentation.DriverWordmark
-import com.effyshopping.driver.mobile.core.presentation.driverEnter
+import com.effyshopping.driver.mobile.core.presentation.DriverWorking
 import com.effyshopping.driver.mobile.core.session.SessionState
-import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_clock
@@ -102,7 +98,7 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
     val driver = session.driver
     val who = shortName(driver.name.ifBlank { driver.workEmail })
     when (val g = gate) {
-        Gate.Starting -> WaitingScreen()
+        Gate.Starting -> DriverWorking()
         is Gate.StartFailed -> StartFailedScreen(
             g.offline,
             onRetry = { scope.launch { phones.onSignedIn(driver.id) } },
@@ -125,17 +121,6 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
         FullScreenWindow { LockedScreen(container, who, driver.avatar, name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) }, onEnded = { leave(HandOverReason.PIN_TRIES) }) }
     }
     LeavingWindows(leaving)
-}
-
-/** A moment while the app finds out, or hands over: nothing of anybody's is on the screen. */
-@Composable
-private fun WaitingScreen() {
-    Column(
-        Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-    ) {
-        DriverWordmark(Modifier.driverEnter())
-        CircularProgressIndicator(Modifier.size(22.dp), color = EffyRoles.link, trackColor = MaterialTheme.colorScheme.surfaceVariant, strokeWidth = 2.5.dp)
-    }
 }
 
 @Composable
@@ -321,7 +306,7 @@ private fun LockedScreen(container: AppContainer, who: String, avatar: String?, 
 @Composable
 fun LeavingScreen(count: Int?, labels: List<String>, onRetry: () -> Unit, onBack: (() -> Unit)?) {
     if (count == null) {
-        WaitingScreen()
+        DriverWorking()
         return
     }
     DriverStop(

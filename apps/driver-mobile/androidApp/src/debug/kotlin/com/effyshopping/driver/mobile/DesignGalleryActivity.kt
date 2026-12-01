@@ -374,6 +374,7 @@ private fun Gallery(screen: String) {
             said = DriverSaid(SharedPhoneWords.triesLeft(3)), footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) },
         )
         "pin-checking" -> PinScreen("482913", {}, {}, null, title = "Sam R.", portrait = com.effyshopping.driver.mobile.features.phone.presentation.Portrait("w12"), phoneName = "Van 3 phone", onBack = noop, busy = true, footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) })
+        "working" -> com.effyshopping.driver.mobile.core.presentation.DriverWorking()
         "pin-none" -> PinScreen("48", {}, {}, null, title = "T Van Driver", portrait = com.effyshopping.driver.mobile.features.phone.presentation.Portrait(null), phoneName = "Van 3 phone", onBack = noop, footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) })
         "pin-good" -> PinScreen("482913", {}, {}, null, title = "Sam R.", portrait = com.effyshopping.driver.mobile.features.phone.presentation.Portrait("w12"), phoneName = "Van 3 phone", onBack = noop, busy = true, good = true)
         "pin-locked" -> PinLockedScreen(people[2], "Van 3 phone", noop, noop)

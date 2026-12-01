@@ -27,6 +27,9 @@ DEPLOYED OR WALKED.** A driver chooses one of 72 3D avatars; it replaces the ini
   no screen draws initials. The PIN page has no ring, no tick and no sentence: the avatar bobs with the dots, hops when right, shakes its head when
   wrong; what was written is said to a screen reader. `shortName` never gives only letters ("T Van Driver" stays whole; both
   twins and the fixture) - the list needs `driver` deployed.
+- **The loading screen (2026-12-01, operator chose "Road").** `DriverWorking` replaces the small spinner while an Effy phone starts and while work is sent
+  before it is handed over: the splash's mark in the splash's place (`DriverMark.kt`, shared with `DriverIntro`), its wheel steering, a
+  road going by. It starts to move after 0.3 s, and after 8 s says "Still working. Your signal may be weak."
 
 **124 - Shared Driver Phones** ([specs/124-shared-driver-phones](specs/124-shared-driver-phones/spec.md)). ✅ **BUILT
 2026-11-30; APPLIED, SEEDED AND DEPLOYED TO DEV (operator, same day); NOT WALKED.** Constitution **v4.1.0** (operator, 2026-11-30): a driver PIN on
