@@ -1,5 +1,7 @@
 package com.effyshopping.driver.mobile.features.today.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.ShiftDot
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -293,7 +295,7 @@ private fun DutyPill(onDuty: Boolean, busy: Boolean, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) { if (onDuty) contentDescription = "On shift. Tap to end it." }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(if (onDuty) EffyRoles.blockOn else EffyRoles.blockInk.copy(alpha = 0.6f)))
+        ShiftDot(onDuty, if (onDuty) EffyRoles.blockOn else EffyRoles.blockInk.copy(alpha = 0.8f))
         Text(if (onDuty) "On shift" else "Off shift", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockInk)
     }
 }
@@ -464,7 +466,7 @@ private fun TextLink(label: String, onClick: () -> Unit) {
 @Composable
 private fun ShiftSheet(driver: Driver, phone: PhoneActions?, onEndShift: () -> Unit, onDismiss: () -> Unit) {
     DriverSheet(
-        title = "You're on shift", icon = Res.drawable.lucide_truck,
+        title = "You're on shift", glyph = DriverGlyph.Truck,
         description = listOfNotNull(
             driver.hub?.takeIf { it.isNotBlank() }, listOfNotNull(driver.vehicle.type, driver.vehicle.plate).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null },
         ).joinToString(" · ").ifEmpty { null },

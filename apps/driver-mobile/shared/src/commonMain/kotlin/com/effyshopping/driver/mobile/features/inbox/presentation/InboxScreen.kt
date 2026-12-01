@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.inbox.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -197,7 +198,7 @@ fun InboxScreen(
     }
 
     detail?.let { item ->
-        DriverSheet(title = item.title, onDismiss = { detail = null }) {
+        DriverSheet(title = item.title, onDismiss = { detail = null }, glyph = DriverGlyph.Bell, beside = true) {
             item.imageUrl?.let { url ->
                 AsyncImage(
                     model = url,

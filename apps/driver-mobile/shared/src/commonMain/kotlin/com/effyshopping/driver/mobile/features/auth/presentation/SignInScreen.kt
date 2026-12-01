@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.auth.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import com.effyshopping.driver.mobile.core.presentation.DriverHeroTone
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -248,6 +249,6 @@ fun RefusedScreen(onSignOut: () -> Unit) {
     DriverStop(
         title = "This account can't be used",
         text = "Your driver account is switched off or not set up yet. If you think this is a mistake, talk to your manager.",
-        hero = { DriverHero(Res.drawable.lucide_circle_alert, DriverHeroTone.Problem) },
+        hero = { DriverHero(DriverGlyph.Alert, DriverHeroTone.Problem) },
     ) { DriverButton("Sign out", onClick = onSignOut, style = DriverButtonStyle.Secondary, modifier = Modifier.fillMaxWidth()) }
 }

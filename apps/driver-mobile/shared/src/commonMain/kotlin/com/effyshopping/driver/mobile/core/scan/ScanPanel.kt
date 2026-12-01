@@ -1,5 +1,11 @@
 package com.effyshopping.driver.mobile.core.scan
 
+import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.animation.core.Animatable
@@ -669,6 +675,13 @@ private fun AutoCompleteBar(count: Int, verb: String, working: Boolean, onUndo: 
     }
 }
 
+/** Where the next character goes: a text cursor, blinking. */
+@Composable
+private fun CodeCaret() {
+    val blink = if (LocalReducedMotion.current) null else rememberInfiniteTransition(label = "caret").animateFloat(1f, 0f, infiniteRepeatable(tween(560), RepeatMode.Reverse), label = "blink")
+    Box(Modifier.width(2.dp).height(26.dp).graphicsLayer { alpha = blink?.value ?: 1f }.background(MaterialTheme.colorScheme.primary))
+}
+
 /** Type the code from a torn or unreadable label (redesign `05 Type the code`): six boxes, a live match. */
 @Composable
 private fun TypeCodeSheet(
@@ -711,6 +724,7 @@ private fun TypeCodeSheet(
                                     .then(if (active) Modifier.border(2.dp, scheme.primary, EffyStorefrontShape.control) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                if (active && code.length < 6) CodeCaret()
                                 Text(code.getOrNull(i)?.toString() ?: "", fontFamily = effyMonoFontFamily(), fontSize = 26.sp, fontWeight = FontWeight.Medium)
                             }
                             if (i < 5) Box(Modifier.width(1.dp).height(60.dp).background(scheme.outlineVariant))

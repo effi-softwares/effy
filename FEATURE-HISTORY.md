@@ -39,6 +39,10 @@ Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 12
   (`UIViewControllerBasedStatusBarAppearance` = NO). Alerts, rows and tabs lost their boxes (`DriverAlert`, `DriverListRow`,
   `DriverStopRow`). `attention` (orange) added to the generated themes. Not yet: runs, stops, scanning, proof, hub, History, inbox, Help. ⚠ Every screen change is
   `DriverStage` (opaque screens, whole-width slide, the bar travels with the tabs' pane); never another `AnimatedContent` in the shell.
+- **Small movement (2026-12-01)**: `DriverGlyph` - Lucide's lines moved part by part in code (no Lottie), played twice inside five
+  seconds and then still; `DriverSheet(glyph = …, beside = …)`. `ShiftDot`: a full dot that beats on shift, a hollow one that dims off it.
+  The bell rings for a new notification. The tab bar's pill stays primary; a dot on Today (`HomeTone.mark`) when a drop is due or late.
+  All of it is off with reduced motion. `DriverGlyphTest` holds each to ending exactly as drawn.
 - **The room around a sheet (2026-11-30).** Both apps added a margin ON TOP of the home indicator's (50 below, 29 above, on an iPhone).
   One rule now, `packages/mobile-kit/common/ui/SheetSpace.kt` (`sheetBottomPadding`): an indicator's room IS the margin; only a bar with
   buttons (`tappableElement`) is cleared and then given one. `DriverSheet` / `EffySheet` own both ends; content adds none.

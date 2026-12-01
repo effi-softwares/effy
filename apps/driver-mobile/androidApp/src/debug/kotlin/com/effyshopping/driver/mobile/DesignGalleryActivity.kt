@@ -19,6 +19,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -406,6 +411,18 @@ private fun Gallery(screen: String) {
         }
         "over" -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.inverseSurface)) {
             com.effyshopping.driver.mobile.core.platform.FullScreenWindow { ChoosePin("Van 3 phone", onBack = noop, onChosen = { PhoneAnswer.Ok(Unit) }, onDone = noop) }
+        }
+        // Every moving glyph, ten moments of each.
+        "glyphs" -> Column(Modifier.fillMaxSize().padding(top = 60.dp)) {
+            com.effyshopping.driver.mobile.core.presentation.DriverGlyph.entries.forEach { g ->
+                Row {
+                    (0..10).forEach { i ->
+                        Box(Modifier.padding(1.dp).size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            com.effyshopping.driver.mobile.core.presentation.DriverGlyphAt(g, { i / 10f }, size = 18.dp)
+                        }
+                    }
+                }
+            }
         }
         "leaving" -> LeavingScreen(2, listOf("Delivered 14 Smith Street", "Vehicle check"), noop, noop)
         "holding" -> HoldingScreen(listOf("EF-20466 - Fitzroy store", "EF-20514 - Brunswick store"), noop, noop)

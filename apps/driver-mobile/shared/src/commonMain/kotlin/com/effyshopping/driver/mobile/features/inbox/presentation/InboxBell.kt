@@ -1,5 +1,12 @@
 package com.effyshopping.driver.mobile.features.inbox.presentation
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import com.effyshopping.driver.mobile.core.presentation.DriverMovingIcon
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,13 +31,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.resources.Res
-import com.effyshopping.driver.mobile.resources.lucide_bell
 
 /** The bell on Today (110 R17): a 48 dp target, the unseen count on it when there is one. */
 @Composable
 fun InboxBell(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // It rings for a notification that was not there before, and only then.
+    var known by remember { mutableIntStateOf(count) }
+    var rung by remember { mutableIntStateOf(0) }
+    LaunchedEffect(count) {
+        if (count > known) rung++
+        known = count
+    }
     // On Today's block: white, on a veil of white.
-
     Box(
         modifier
             .size(48.dp)
@@ -38,7 +50,7 @@ fun InboxBell(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(EffyRoles.blockInk.copy(alpha = 0.18f)).clickable(role = Role.Button, onClick = onClick))
-        DriverIcon(Res.drawable.lucide_bell, size = 21.dp, tint = EffyRoles.blockInk)
+        DriverMovingIcon(DriverGlyph.Bell, size = 21.dp, tint = EffyRoles.blockInk, play = rung, times = 1)
         if (count > 0) {
             Box(
                 Modifier

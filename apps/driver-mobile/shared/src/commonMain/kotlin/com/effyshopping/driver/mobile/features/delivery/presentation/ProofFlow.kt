@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.delivery.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.material3.HorizontalDivider
 import com.effyshopping.driver.mobile.resources.lucide_truck
 import com.effyshopping.driver.mobile.resources.lucide_arrow_right
@@ -78,7 +79,6 @@ import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_camera
 import com.effyshopping.driver.mobile.resources.lucide_check
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
-import com.effyshopping.driver.mobile.resources.lucide_circle_x
 import com.effyshopping.driver.mobile.resources.lucide_house
 import com.effyshopping.driver.mobile.resources.lucide_package
 import com.effyshopping.driver.mobile.resources.lucide_pen_line
@@ -100,7 +100,7 @@ private fun ProofMethod.title(): String = when (this) {
 @Composable
 internal fun ProofChooser(drop: Drop, selected: ProofMethod, onSelect: (ProofMethod) -> Unit, onContinue: () -> Unit, onDismiss: () -> Unit) {
     DriverSheet(
-        title = "How did you hand it over?",
+        title = "How did you hand it over?", glyph = DriverGlyph.PutDown, beside = true,
         description = "${splitAddress(drop.addressFull).first} · ${packages(drop.packages.size)}",
         onDismiss = onDismiss,
     ) {

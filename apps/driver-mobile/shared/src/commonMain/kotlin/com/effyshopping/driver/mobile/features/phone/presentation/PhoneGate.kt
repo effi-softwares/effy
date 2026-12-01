@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.phone.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,7 +143,7 @@ private fun WaitingScreen() {
 fun StartFailedScreen(offline: Boolean, onRetry: () -> Unit, onSignOut: () -> Unit) {
     DriverStop(
         title = SharedPhoneWords.of("signIn.failed"), text = SharedPhoneWords.of(if (offline) "error.offline" else "error.failed"),
-        hero = { DriverHero(if (offline) Res.drawable.lucide_wifi_off else Res.drawable.lucide_circle_alert, if (offline) DriverHeroTone.Quiet else DriverHeroTone.Problem, waiting = offline) },
+        hero = { if (offline) DriverHero(Res.drawable.lucide_wifi_off, waiting = true) else DriverHero(DriverGlyph.Alert, DriverHeroTone.Problem) },
     ) {
         DriverButton(SharedPhoneWords.of("handover.retry"), onClick = onRetry, icon = Res.drawable.lucide_refresh_cw, modifier = Modifier.fillMaxWidth())
         DriverButton(SharedPhoneWords.of("pin.back"), onClick = onSignOut, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
@@ -340,7 +341,7 @@ fun LeavingScreen(count: Int?, labels: List<String>, onRetry: () -> Unit, onBack
 fun RefusedWorkScreen(labels: List<String>, onContinue: () -> Unit) {
     DriverStop(
         title = SharedPhoneWords.of("refused.title"), text = SharedPhoneWords.of("refused.text"),
-        hero = { DriverHero(Res.drawable.lucide_circle_alert, DriverHeroTone.Problem) },
+        hero = { DriverHero(DriverGlyph.Alert, DriverHeroTone.Problem) },
         more = { labels.forEachIndexed { i, l -> DriverPlainLine(l, Res.drawable.lucide_circle_alert, last = i == labels.lastIndex, problem = true) } },
     ) { DriverButton(SharedPhoneWords.of("refused.continue"), onClick = onContinue, modifier = Modifier.fillMaxWidth()) }
 }

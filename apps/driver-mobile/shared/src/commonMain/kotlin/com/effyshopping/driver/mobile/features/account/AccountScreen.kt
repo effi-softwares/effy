@@ -1,5 +1,8 @@
 package com.effyshopping.driver.mobile.features.account
 
+import com.effyshopping.driver.mobile.core.presentation.ShiftDot
+import com.effyshopping.driver.mobile.core.presentation.DriverMovingIcon
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -65,7 +68,6 @@ import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
 import com.effyshopping.driver.mobile.features.phone.presentation.PhoneActions
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_bell
-import com.effyshopping.driver.mobile.resources.lucide_circle_check
 import com.effyshopping.driver.mobile.resources.lucide_circle_help
 import com.effyshopping.driver.mobile.resources.lucide_file_text
 import com.effyshopping.driver.mobile.resources.lucide_info
@@ -142,7 +144,7 @@ fun AccountScreen(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 val ink = if (on) EffyRoles.brand else scheme.onSurfaceVariant
-                Box(Modifier.size(9.dp).clip(CircleShape).background(ink))
+                ShiftDot(on, ink)
                 Text(if (on) "On shift" else "Off shift", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
             }
         }
@@ -266,7 +268,7 @@ private fun AppearanceSegments(mode: AppearanceMode, onChange: (AppearanceMode) 
 @Composable
 private fun SignOutSheet(phoneName: String?, pendingUpdates: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     DriverSheet(
-        title = "Sign out of Effy Driver?", icon = Res.drawable.lucide_log_out,
+        title = "Sign out of Effy Driver?", glyph = DriverGlyph.Leave,
         description = if (phoneName != null) SharedPhoneWords.of("endShift.text", "phone" to phoneName) else "You'll stop getting work notifications on this phone.",
         onDismiss = onDismiss,
     ) {
@@ -299,7 +301,7 @@ internal fun EndShiftSheet(
     onDismiss: () -> Unit,
 ) {
     DriverSheet(
-        title = SharedPhoneWords.of("endShift.title"), icon = Res.drawable.lucide_log_out,
+        title = SharedPhoneWords.of("endShift.title"), glyph = DriverGlyph.Leave,
         description = if (phoneName != null) SharedPhoneWords.of("endShift.text", "phone" to phoneName) else SharedPhoneWords.of("endShift.personal"),
         onDismiss = onDismiss,
     ) {
@@ -322,7 +324,7 @@ internal fun EndShiftSheet(
             DriverAlert(DriverAlertKind.Muted, Res.drawable.lucide_refresh_ccw, title = SharedPhoneWords.waiting(pendingUpdates), description = SharedPhoneWords.of("endShift.sendsFirst"))
         } else {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                DriverIcon(Res.drawable.lucide_circle_check, size = 22.dp, tint = EffyRoles.brand)
+                DriverMovingIcon(DriverGlyph.Check, size = 22.dp, tint = EffyRoles.brand, waitMillis = 450)
                 Text(SharedPhoneWords.of("endShift.sent"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.brand)
             }
         }

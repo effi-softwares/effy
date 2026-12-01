@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.core.presentation
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
@@ -109,7 +110,16 @@ enum class DriverHeroTone { Quiet, Info, Done, Problem }
 
 /** The one picture on a screen that stops the driver: a glyph in a soft circle that arrives with a little spring. */
 @Composable
-fun DriverHero(icon: DrawableResource, tone: DriverHeroTone = DriverHeroTone.Quiet, size: Dp = 96.dp, waiting: Boolean = false) {
+fun DriverHero(icon: DrawableResource, tone: DriverHeroTone = DriverHeroTone.Quiet, size: Dp = 96.dp, waiting: Boolean = false) =
+    HeroCircle(tone, size, waiting) { ink -> DriverIcon(icon, size = size * 0.4f, tint = ink) }
+
+/** The same, with a glyph that does what it means. */
+@Composable
+fun DriverHero(glyph: DriverGlyph, tone: DriverHeroTone = DriverHeroTone.Quiet, size: Dp = 96.dp) =
+    HeroCircle(tone, size, waiting = false) { ink -> DriverMovingIcon(glyph, size = size * 0.4f, tint = ink, waitMillis = 450) }
+
+@Composable
+private fun HeroCircle(tone: DriverHeroTone, size: Dp, waiting: Boolean, picture: @Composable (Color) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (ground, ink) = when (tone) {
         DriverHeroTone.Quiet -> scheme.surfaceVariant to scheme.onBackground
@@ -134,7 +144,7 @@ fun DriverHero(icon: DrawableResource, tone: DriverHeroTone = DriverHeroTone.Qui
         Box(
             Modifier.size(size).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(ground),
             contentAlignment = Alignment.Center,
-        ) { DriverIcon(icon, size = size * 0.4f, tint = ink) }
+        ) { picture(ink) }
     }
 }
 

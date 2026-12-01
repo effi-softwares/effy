@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.core.scan
 
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,7 +56,7 @@ fun AccountSheet(
             is Accounted.Missing -> (reasons.isEmpty() || a.reason != null) && (a.reason != otherKey || !a.note.isNullOrBlank())
         }
     }
-    DriverSheet(title = title, onDismiss = onDismiss, description = description) {
+    DriverSheet(title = title, onDismiss = onDismiss, description = description, glyph = DriverGlyph.Scan, beside = true) {
         unscanned.forEach { u ->
             val a = answers[u.code]
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

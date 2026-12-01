@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.phone.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +21,6 @@ import com.effyshopping.driver.mobile.core.presentation.DriverHeroTone
 import com.effyshopping.driver.mobile.core.presentation.DriverPlainLine
 import com.effyshopping.driver.mobile.core.presentation.DriverStop
 import com.effyshopping.driver.mobile.resources.Res
-import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_package
 import com.effyshopping.driver.mobile.resources.lucide_refresh_cw
 import kotlinx.coroutines.CoroutineScope
@@ -95,7 +95,7 @@ fun LeavingWindows(leaving: Leaving) {
 fun HoldingScreen(items: List<String>, onBack: () -> Unit, onAnyway: () -> Unit) {
     DriverStop(
         title = SharedPhoneWords.holding(items.size), text = SharedPhoneWords.of("endShift.holdingText"),
-        hero = { DriverHero(Res.drawable.lucide_package, DriverHeroTone.Problem) },
+        hero = { DriverHero(DriverGlyph.Package, DriverHeroTone.Problem) },
         more = { items.forEachIndexed { i, l -> DriverPlainLine(l, Res.drawable.lucide_package, last = i == items.lastIndex) } },
     ) {
         DriverButton(SharedPhoneWords.of("handover.back"), onClick = onBack, modifier = Modifier.fillMaxWidth())
@@ -107,7 +107,7 @@ fun HoldingScreen(items: List<String>, onBack: () -> Unit, onAnyway: () -> Unit)
 fun NotEndedScreen(onRetry: () -> Unit, onBack: () -> Unit) {
     DriverStop(
         title = SharedPhoneWords.of("endShift.failed"), text = SharedPhoneWords.of("endShift.failedText"),
-        hero = { DriverHero(Res.drawable.lucide_circle_alert, DriverHeroTone.Problem) },
+        hero = { DriverHero(DriverGlyph.Alert, DriverHeroTone.Problem) },
     ) {
         DriverButton(SharedPhoneWords.of("handover.retry"), onClick = onRetry, icon = Res.drawable.lucide_refresh_cw, modifier = Modifier.fillMaxWidth())
         DriverButton(SharedPhoneWords.of("handover.back"), onClick = onBack, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())

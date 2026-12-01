@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.collection.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -456,7 +457,7 @@ fun ShopStopScreen(
             DriverSheet(
                 title = if (unticked.size == 1) "1 package isn't ticked" else "${unticked.size} packages aren't ticked",
                 description = "${first.ref} · ${coverage(first)} · to ${first.destinationSuburb}. Is it in the van?",
-                icon = Res.drawable.lucide_package,
+                glyph = DriverGlyph.Package,
                 onDismiss = { checking = false; swipeKey++ },
             ) {
                 DriverButton(if (unticked.size == 1) "Yes, it's in the van - collect" else "Yes, they're all in the van - collect", onClick = { checking = false; onCollect() }, modifier = Modifier.fillMaxWidth())
@@ -571,7 +572,7 @@ private fun PackageRow(
 private fun ReportSheet(p: CollectionPackage, onDismiss: () -> Unit, onLeave: (kind: String, note: String?) -> Unit) {
     var problem by rememberSaveable(p.key) { mutableStateOf(Problem.Missing) }
     var note by rememberSaveable(p.key) { mutableStateOf("") }
-    DriverSheet(title = "Report a problem", onDismiss = onDismiss) {
+    DriverSheet(title = "Report a problem", onDismiss = onDismiss, glyph = DriverGlyph.Alert, beside = true) {
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontFamily = effyMonoFontFamily(), color = MaterialTheme.colorScheme.onSurface)) { append(p.ref) }

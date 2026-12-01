@@ -1,5 +1,13 @@
 package com.effyshopping.driver.mobile.core.presentation
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,8 +50,9 @@ fun DriverSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
-    /** A centred icon above a centred title (the confirm sheets: end shift, sign out). */
-    icon: org.jetbrains.compose.resources.DrawableResource? = null,
+    /** What the sheet is about, moving: over a centred title (the sheets that ask one thing), or [beside] it (the ones filled in). */
+    glyph: DriverGlyph? = null,
+    beside: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -67,25 +76,25 @@ fun DriverSheet(
                 .padding(horizontal = 20.dp).padding(top = SheetSpace.top),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val centred = icon != null
-            if (icon != null) {
+            val centred = glyph != null && !beside
+            if (glyph != null && centred) {
                 Box(
                     Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     contentAlignment = androidx.compose.ui.Alignment.Center,
                 ) {
-                    Box(
-                        Modifier.size(76.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = androidx.compose.ui.Alignment.Center,
-                    ) { DriverIcon(icon, size = 32.dp) }
+                    GlyphCircle(glyph, 76.dp, 32.dp)
                 }
             }
             if (title != null) {
-                Text(
-                    title,
-                    fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold,
-                    textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null,
-                    modifier = Modifier.fillMaxWidth().semantics { heading() },
-                )
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (glyph != null && beside) GlyphCircle(glyph, 48.dp, 22.dp)
+                    Text(
+                        title,
+                        fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold,
+                        textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                }
             }
             if (description != null) {
                 Text(
@@ -97,4 +106,16 @@ fun DriverSheet(
             content()
         }
     }
+}
+
+/** The glyph in its soft circle, which springs in with the sheet. What leaves the circle is gone: the truck drives out of it. */
+@Composable
+private fun GlyphCircle(glyph: DriverGlyph, circle: Dp, size: Dp) {
+    val still = LocalReducedMotion.current
+    val pop = remember { Animatable(if (still) 1f else 0.8f) }
+    LaunchedEffect(Unit) { if (!still) pop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+    Box(
+        Modifier.size(circle).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { DriverMovingIcon(glyph, size = size) }
 }
