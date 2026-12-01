@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import com.effyshopping.driver.mobile.core.auth.AuthDriver
 import com.effyshopping.driver.mobile.core.error.AppError
 import com.effyshopping.driver.mobile.core.error.AppException
+import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.GetDriverIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -99,6 +100,12 @@ class SessionManager(
             val still = _state.value
             if (still is SessionState.SignedIn && !still.offline && still.driver != fresh) _state.value = still.copy(driver = fresh)
         }
+    }
+
+    /** The driver's own change came back with their fresh record (125). */
+    fun onRecord(fresh: Driver) {
+        val now = _state.value
+        if (now is SessionState.SignedIn && now.driver.id == fresh.id) _state.value = now.copy(driver = fresh)
     }
 
     /** After a successful email → code sign-in. */

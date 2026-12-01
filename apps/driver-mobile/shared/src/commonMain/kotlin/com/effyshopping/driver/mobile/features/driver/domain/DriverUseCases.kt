@@ -20,6 +20,11 @@ class StartShift(private val repository: DriverRepository) {
     suspend operator fun invoke(changeId: String): Driver = repository.startShift(changeId)
 }
 
+/** The avatar the driver is shown as (125). */
+class ChooseAvatar(private val repository: DriverRepository) {
+    suspend operator fun invoke(avatar: String): Driver = repository.chooseAvatar(avatar)
+}
+
 /** How ending a shift was answered. */
 sealed interface ShiftEnd {
     data object Ended : ShiftEnd

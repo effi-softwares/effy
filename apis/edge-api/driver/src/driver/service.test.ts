@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { requireDriver, toMeDTO } from "./service";
+import { chooseAvatar, requireDriver, toMeDTO } from "./service";
 import { type DriverRecord } from "./types";
 import * as repo from "./repository";
 
@@ -16,6 +16,7 @@ const ACTIVE: DriverRecord = {
   dutyStatus: "off_duty",
   onDutySince: null,
   expectedEndAt: null,
+  avatar: null,
 };
 
 describe("requireDriver — the access decision is the record, not the token (Principle IV)", () => {
@@ -81,11 +82,29 @@ describe("toMeDTO — the identity read shows no currency and a hub label", () =
       dutyStatus: "off_duty",
       // No check state on this record: nothing to check.
       vehicleCheck: { state: "none", vehicleLabel: null },
+      avatar: null,
     });
     expect(JSON.stringify(dto)).not.toMatch(/\$|amount|price|fee/i);
   });
 
   it("pilot fix 12 - a hub not yet set is said as null, never a guess", () => {
     expect(toMeDTO(ACTIVE, { point: null, address: null })).toMatchObject({ hubAddress: null, hubPoint: null });
+  });
+});
+
+describe("chooseAvatar (125)", () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it("keeps one that is offered and answers the driver with it", async () => {
+    const write = vi.spyOn(repo, "setAvatar").mockResolvedValue();
+    const chosen = await chooseAvatar(ACTIVE, "w07");
+    expect(write).toHaveBeenCalledWith("d1", "w07");
+    expect(toMeDTO(chosen!, { point: null, address: null }).avatar).toBe("w07");
+  });
+
+  it.each([["one not on the list", "m99"], ["a link", "https://example.com/x.png"], ["nothing", undefined], ["not text", 7]])("writes nothing for %s", async (_what, avatar) => {
+    const write = vi.spyOn(repo, "setAvatar").mockResolvedValue();
+    expect(await chooseAvatar(ACTIVE, avatar)).toBeNull();
+    expect(write).not.toHaveBeenCalled();
   });
 });

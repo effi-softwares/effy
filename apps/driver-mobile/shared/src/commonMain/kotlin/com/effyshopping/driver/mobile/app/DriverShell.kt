@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.driver.mobile.core.config.AppConfig
 import com.effyshopping.driver.mobile.core.nav.AccountRoot
+import com.effyshopping.driver.mobile.core.nav.AvatarRoute
 import com.effyshopping.driver.mobile.core.nav.CollectionRunRoute
 import com.effyshopping.driver.mobile.core.nav.DeliveryRunRoute
 import com.effyshopping.driver.mobile.core.nav.DriverTab
@@ -59,6 +60,8 @@ import com.effyshopping.driver.mobile.core.session.SessionState
 import com.effyshopping.driver.mobile.core.theme.LocalEffyDark
 import com.effyshopping.driver.mobile.features.account.AccountScreen
 import com.effyshopping.driver.mobile.features.account.HelpScreen
+import com.effyshopping.driver.mobile.features.avatar.presentation.AvatarViewModel
+import com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen
 import com.effyshopping.driver.mobile.features.collection.presentation.CollectionRunScreen
 import com.effyshopping.driver.mobile.features.collection.presentation.CollectionViewModel
 import com.effyshopping.driver.mobile.features.collection.presentation.HubCheckinScreen
@@ -300,6 +303,17 @@ fun DriverShell(
                 )
             }
 
+            AvatarRoute -> {
+                val vm = viewModel(key = "avatar") { AvatarViewModel(container.chooseAvatar, container.session::onRecord) }
+                val st by vm.state.collectAsState()
+                LaunchedEffect(st.saved) {
+                    if (!st.saved) return@LaunchedEffect
+                    vm.done()
+                    tabs.pop()
+                }
+                ChooseAvatarScreen(session.driver.avatar, st, onChoose = vm::choose, onMoved = vm::clearProblem, onBack = { tabs.pop() })
+            }
+
             is CollectionRunRoute -> {
                 val vm = viewModel(key = "coll-${route.runId}") { newCollectionVm(container, route.runId) }
                 val st by vm.state.collectAsState()
@@ -506,6 +520,7 @@ fun DriverShell(
                     onEndShift = endShift,
                     packagesInVan = todaySt.today?.progress?.packagesInVan ?: 0,
                     onOpenNotifications = { tabs.push(NotificationSettingsRoute) },
+                    onChangeAvatar = { tabs.push(AvatarRoute) },
                     phone = phone,
                     onSignOut = {
                         if (!signingOut) {

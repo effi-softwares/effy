@@ -15,6 +15,7 @@ interface DriverRow {
   cognito_sub: string;
   name: string;
   work_email: string;
+  avatar: string | null;
   cov_every: boolean | null;
   cov_names: string[] | null;
   cov_n: string;
@@ -34,6 +35,7 @@ const SELECT_BY_SUB = `
          d.cognito_sub,
          d.name,
          d.work_email,
+         d.avatar,
          -- Coverage is DERIVED from clearances, not read from a column.
          cov.every AS cov_every,
          cov.names AS cov_names,
@@ -68,6 +70,7 @@ function mapRow(row: DriverRow): DriverRecord {
     subject: row.cognito_sub,
     name: row.name,
     workEmail: row.work_email,
+    avatar: row.avatar,
     coverageLabel: coverageLabel({ every: row.cov_every, names: row.cov_names, n: row.cov_n }),
     vehicleType: row.vehicle_type,
     vehiclePlate: row.vehicle_plate,
@@ -109,3 +112,6 @@ export async function goOffDuty(driverId: string): Promise<void> {
   );
 }
 
+export async function setAvatar(driverId: string, avatar: string): Promise<void> {
+  await query(`UPDATE public.driver SET avatar = $2, updated_at = now() WHERE id = $1`, [driverId, avatar]);
+}

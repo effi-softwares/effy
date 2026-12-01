@@ -24,6 +24,8 @@ data class RosterPerson(
     val hasPin: Boolean,
     val pinLocked: Boolean,
     val group: String,
+    /** The avatar they chose (125); null until they have. */
+    val avatar: String? = null,
 )
 
 @Serializable

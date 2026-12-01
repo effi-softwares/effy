@@ -63,6 +63,10 @@ data object InboxRoute : AppNavKey
 @Serializable
 data object NotificationSettingsRoute : AppNavKey
 
+/** The driver changes their avatar (125), from Account. */
+@Serializable
+data object AvatarRoute : AppNavKey
+
 /** Recovery when a permission the app needs was refused (design screen `perm-denied`). */
 @Serializable
 data object PermissionDeniedRoute : AppNavKey
@@ -99,6 +103,7 @@ val driverNavJson: Json = Json {
         subclass(ReturnHubRoute::class, ReturnHubRoute.serializer())
         subclass(PermissionDeniedRoute::class, PermissionDeniedRoute.serializer())
         subclass(InboxRoute::class, InboxRoute.serializer())
+        subclass(AvatarRoute::class, AvatarRoute.serializer())
         subclass(NotificationSettingsRoute::class, NotificationSettingsRoute.serializer())
     }
 }

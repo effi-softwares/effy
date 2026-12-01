@@ -12,6 +12,7 @@ export const ROSTER_RECENT_MAX = 12;
 interface Row {
   id: string;
   name: string;
+  avatar: string | null;
   has_pin: boolean;
   pin_locked: boolean;
   /** The first round today, or null. */
@@ -33,7 +34,7 @@ const PEOPLE = `
     SELECT driver_id, max(started_at) AS last_here FROM public.phone_session
      WHERE phone_id = $1 AND started_at > now() - make_interval(days => $3) GROUP BY driver_id
   )
-  SELECT d.id::text AS id, d.name, p.pin_hash IS NOT NULL AS has_pin, p.locked_at IS NOT NULL AS pin_locked,
+  SELECT d.id::text AS id, d.name, d.avatar, p.pin_hash IS NOT NULL AS has_pin, p.locked_at IS NOT NULL AS pin_locked,
          today.kind, today.at, here.last_here,
          (now() AT TIME ZONE $2)::date - (here.last_here AT TIME ZONE $2)::date AS days_ago
     FROM public.driver d
@@ -74,6 +75,7 @@ export async function roster(db: Queryable, phone: VerifiedPhone): Promise<Roste
       driverId: r.id,
       shortName: shortName(r.name, names),
       initials: initialsOf(r.name),
+      avatar: r.avatar,
       line: lineOf(r),
       hasPin: r.has_pin,
       pinLocked: r.pin_locked,

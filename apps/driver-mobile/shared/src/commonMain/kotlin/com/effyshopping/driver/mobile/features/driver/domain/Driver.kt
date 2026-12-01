@@ -30,6 +30,8 @@ data class Driver(
     val hubAddress: String? = null,
     /** The hub's own point, independent of any run map. */
     val hubPoint: GeoPoint? = null,
+    /** The avatar they chose (125); null until they have. */
+    val avatar: String? = null,
 ) {
     /** What the shell greets them as - never a raw subject id. */
     val display: String get() = name.trim().ifBlank { workEmail }

@@ -333,7 +333,9 @@ d("shared driver phones (124, container)", () => {
         }
         await saved.query(`INSERT INTO public.phone_session (phone_id, driver_id, method, started_at, ends_at, ended_at, end_reason)
                            VALUES ($1, $2, 'pin', now() - interval '31 days', now(), now(), 'end_shift')`, [p, tomorrow.id]);
+        await saved.query(`UPDATE public.driver SET avatar = 'w07' WHERE id = $1`, [today.id]);
         const r = await roster(single, { id: p, name: "P" });
+        expect(r.people.map((x) => x.avatar)).toEqual(["w07", null]);
         expect(r.people.map((x) => [x.shortName, x.group])).toEqual([["Priya S.", "today"], ["Sam R.", "recent"]]);
         expect(r.people[0]!.line).toMatch(/^Collection run · \d\d:\d\d$/);
         expect(JSON.stringify(r)).not.toMatch(/example\.test|drv-/);

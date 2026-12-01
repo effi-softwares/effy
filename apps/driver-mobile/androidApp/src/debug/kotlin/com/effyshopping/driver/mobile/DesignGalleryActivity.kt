@@ -141,7 +141,7 @@ private val now = System.currentTimeMillis()
 private fun window(label: String, startOffsetMin: Int, lengthMin: Int) =
     DeliveryWindow(now + startOffsetMin * 60_000L, now + (startOffsetMin + lengthMin) * 60_000L, label)
 
-private val driver = Driver("d1", "Sam R.", "sam@example.com", null, "Carlton hub", Vehicle("Van", "ABC-123"), DutyStatus.ON_DUTY)
+private val driver = Driver("d1", "Sam R.", "sam@example.com", null, "Carlton hub", Vehicle("Van", "ABC-123"), DutyStatus.ON_DUTY, avatar = "m02")
 
 private val hub = GeoPoint(-37.800, 144.967)
 private val collectionMap = RunMap(
@@ -353,6 +353,13 @@ private fun Gallery(screen: String) {
                 AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {})
             }
         }
+        // 125: choosing an avatar - the first time, changing it, and when it would not save.
+        "avatar" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen(null, com.effyshopping.driver.mobile.features.avatar.presentation.AvatarUiState(), {}, noop)
+        "avatar-change" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen("a01", com.effyshopping.driver.mobile.features.avatar.presentation.AvatarUiState(), {}, noop, onBack = noop)
+        "avatar-offline" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen(
+            "m03", com.effyshopping.driver.mobile.features.avatar.presentation.AvatarUiState(problem = com.effyshopping.driver.mobile.features.avatar.presentation.AvatarProblem.OFFLINE), {}, noop, onLater = noop,
+        )
+        "account-none" -> WithBar(DriverTab.ACCOUNT) { Box { AccountScreen(driver.copy(avatar = null), AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {}) } }
         "account-shared" -> WithBar(DriverTab.ACCOUNT) {
             Box {
                 AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {}, phone = PhoneActions("Van 3 phone", noop, noop, {}))
@@ -363,11 +370,11 @@ private fun Gallery(screen: String) {
         "roster-loading" -> RosterScreen(RosterUiState(), "Van 3 phone", {}, noop, noop)
         "roster-offline" -> RosterScreen(RosterUiState(loading = false, failed = SharedPhoneWords.of("error.offline")), "Van 3 phone", {}, noop, noop)
         "pin" -> PinScreen(
-            "482", {}, {}, SharedPhoneWords.of("pin.enter"), title = "Sam R.", initials = "SR", phoneName = "Van 3 phone", onBack = noop,
+            "482", {}, {}, SharedPhoneWords.of("pin.enter"), title = "Sam R.", initials = "SR", avatar = "w12", phoneName = "Van 3 phone", onBack = noop,
             said = DriverSaid(SharedPhoneWords.triesLeft(3)), footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) },
         )
-        "pin-checking" -> PinScreen("482913", {}, {}, SharedPhoneWords.of("pin.signingIn"), title = "Sam R.", initials = "SR", phoneName = "Van 3 phone", onBack = noop, busy = true, footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) })
-        "pin-good" -> PinScreen("482913", {}, {}, SharedPhoneWords.of("pin.signingIn"), title = "Sam R.", initials = "SR", phoneName = "Van 3 phone", onBack = noop, busy = true, good = true)
+        "pin-checking" -> PinScreen("482913", {}, {}, SharedPhoneWords.of("pin.signingIn"), title = "Sam R.", initials = "SR", avatar = "w12", phoneName = "Van 3 phone", onBack = noop, busy = true, footer = { PinLink(SharedPhoneWords.of("pin.forgot"), noop) })
+        "pin-good" -> PinScreen("482913", {}, {}, SharedPhoneWords.of("pin.signingIn"), title = "Sam R.", initials = "SR", avatar = "w12", phoneName = "Van 3 phone", onBack = noop, busy = true, good = true)
         "pin-locked" -> PinLockedScreen(people[2], "Van 3 phone", noop, noop)
         "pin-paused" -> PinPausedScreen(Pause("11:24", 0.76f), "Van 3 phone", noop, noop)
         "choose" -> ChoosePin("Van 3 phone", onBack = null, onChosen = { kotlinx.coroutines.delay(2_500); PhoneAnswer.Ok(Unit) }, onDone = noop, onSwitch = noop)
@@ -437,9 +444,9 @@ private fun Gallery(screen: String) {
 }
 
 private val people = listOf(
-    RosterPerson("d1", "Sam R.", "SR", "Collection run, 2:00 pm", true, false, "today"),
-    RosterPerson("d2", "Priya K.", "PK", "Delivery run, 4 pm – 6 pm", true, false, "today"),
-    RosterPerson("d3", "Alex M.", "AM", "Delivery run, 6:30 pm", true, true, "today"),
+    RosterPerson("d1", "Sam R.", "SR", "Collection run, 2:00 pm", true, false, "today", avatar = "w12"),
+    RosterPerson("d2", "Priya K.", "PK", "Delivery run, 4 pm – 6 pm", true, false, "today", avatar = "m05"),
+    RosterPerson("d3", "Alex M.", "AM", "Delivery run, 6:30 pm", true, true, "today", avatar = "a01"),
     RosterPerson("d4", "Jo T.", "JT", "Yesterday, 5:40 pm", false, false, "recent"),
 )
 

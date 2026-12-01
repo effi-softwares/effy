@@ -2,6 +2,19 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "AvatarRequest": {
+      "additionalProperties": false,
+      "description": "PUT /driver/v1/avatar: answered with the fresh `DriverMeDTO`.",
+      "properties": {
+        "avatar": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "avatar"
+      ],
+      "type": "object"
+    },
     "ClassSummary": {
       "additionalProperties": false,
       "description": "Units in the bag per class, counting only supplied lines. Every field is present; clients omit zeros.",
@@ -747,6 +760,13 @@
       "additionalProperties": false,
       "description": "GET /driver/v1/me: the record-backed identity. Display strings only.",
       "properties": {
+        "avatar": {
+          "description": "The picture they chose (`DRIVER_AVATARS`, 125); null until they have.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "dutyStatus": {
           "$ref": "#/definitions/DriverDutyStatus"
         },
@@ -814,7 +834,8 @@
         "hubAddress",
         "hubPoint",
         "vehicle",
-        "dutyStatus"
+        "dutyStatus",
+        "avatar"
       ],
       "type": "object"
     },
@@ -2900,6 +2921,9 @@
   },
   "description": "Codegen entry only. Every field forces a type into the schema.",
   "properties": {
+    "avatarRequest": {
+      "$ref": "#/definitions/AvatarRequest"
+    },
     "collectRequest": {
       "$ref": "#/definitions/CollectRequest"
     },
@@ -3102,6 +3126,7 @@
     "inboxArchiveRequest",
     "inboxArchive",
     "me",
+    "avatarRequest",
     "dutyRequest",
     "dutyResponse",
     "today",

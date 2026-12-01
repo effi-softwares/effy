@@ -49,6 +49,7 @@ import com.effyshopping.driver.mobile.core.session.SessionState
 import com.effyshopping.driver.mobile.core.theme.AppearanceMode
 import com.effyshopping.driver.mobile.core.theme.EffyTheme
 import com.effyshopping.driver.mobile.core.theme.LocalEffyDark
+import com.effyshopping.driver.mobile.features.avatar.presentation.AvatarGate
 import com.effyshopping.driver.mobile.features.phone.presentation.PhoneGate
 import com.effyshopping.driver.mobile.features.phone.presentation.SharedPhoneEntry
 import com.effyshopping.driver.mobile.features.onboarding.PermissionPrimingScreen
@@ -186,7 +187,7 @@ fun App(
                     } else {
                         // 124: an Effy phone's gate; a personal phone goes straight through.
                         ScopedTo(s.driver.id) {
-                            PhoneGate(container, s) { phone -> DriverShell(container, s, mapLauncher, phone) }
+                            PhoneGate(container, s) { phone -> AvatarGate(container, s) { DriverShell(container, s, mapLauncher, phone) } }
                         }
                     }
                 }

@@ -72,3 +72,4 @@ export * from "./account-deletion";
 export * from "./order-stage";
 export * from "./shop-opening";
 export * from "./shared-phones";
+export * from "./driver-avatars";

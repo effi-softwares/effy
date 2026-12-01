@@ -116,4 +116,13 @@ describe.skipIf(!RUN)("driver record read against real PostgreSQL", () => {
     await holder.pool!.query(`UPDATE public.vehicle_holding SET ended_at = now()`);
     expect((await repo.findBySubject("sub-1"))!.vehiclePlate).toBeNull();
   });
+
+  // 125: the picture they chose.
+  it("keeps the avatar a driver chose, and refuses one of another shape", async () => {
+    const d = await seedDriver();
+    expect((await repo.findBySubject("sub-1"))!.avatar).toBeNull();
+    await repo.setAvatar(d, "a01");
+    expect((await repo.findBySubject("sub-1"))!.avatar).toBe("a01");
+    await expect(repo.setAvatar(d, "https://example.com/x.png")).rejects.toThrow();
+  });
 });

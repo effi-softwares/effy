@@ -207,6 +207,8 @@ export interface RosterPerson {
   driverId: string
   shortName: string
   initials: string
+  /** The picture they chose (125), or null: their initials stand in. */
+  avatar: string | null
   /** Already in words: "Collection run · 08:30", "Here yesterday". */
   line: string
   hasPin: boolean

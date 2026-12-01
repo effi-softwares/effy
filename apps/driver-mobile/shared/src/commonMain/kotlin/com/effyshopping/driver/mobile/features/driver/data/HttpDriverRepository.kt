@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.driver.data
 
+import com.effyshopping.driver.mobile.contract.AvatarRequest
 import com.effyshopping.driver.mobile.contract.DriverMeDTO
 import com.effyshopping.driver.mobile.contract.DutyRequest
 import com.effyshopping.driver.mobile.core.error.AppError
@@ -21,6 +22,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.util.network.UnresolvedAddressException
 import kotlinx.coroutines.CancellationException
@@ -60,6 +62,12 @@ class HttpDriverRepository(
         driverApi.post("driver/v1/duty") {
             setBody(DutyRequest(onDuty = false, changeID = changeId, acknowledgeHeldPackages = if (despiteHolding) true else null))
         }.ensureSuccess()
+    }
+
+    override suspend fun chooseAvatar(avatar: String): Driver = request {
+        val dto = driverApi.put("driver/v1/avatar") { setBody(AvatarRequest(avatar)) }.ensureSuccess().body<DriverMeDTO>()
+        lastCopies?.put(LastCopies.ME, effyJson.encodeToString(DriverMeDTO.serializer(), dto))
+        dto.toDomain()
     }
 
     override suspend fun submitVehicleCheck(changeId: String, answers: List<VehicleCheckAnswer>): VehicleCheckStatus = request {

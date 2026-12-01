@@ -22,6 +22,8 @@ export interface DriverRecord {
   onDutySince: string | null;
   /** null: the driver did not say when they expect to finish. */
   expectedEndAt: string | null;
+  /** The picture they chose (125). */
+  avatar: string | null;
 }
 
 /** No record, or not active. One kind, so the refusal never says whether someone was suspended or offboarded. */

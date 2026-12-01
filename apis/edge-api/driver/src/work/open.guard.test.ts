@@ -40,6 +40,7 @@ const EXEMPT: Record<string, string> = {
   "POST /driver/v1/phone/sign-in": "a driver's PIN (124); changes no round",
   "POST /driver/v1/phone/session": "a driver signed in on an Effy phone (124); changes no round",
   "POST /driver/v1/phone/session/end": "a driver handed an Effy phone over (124); changes no round",
+  "PUT /driver/v1/avatar": "the driver's own picture (125); changes no round",
   "PUT /driver/v1/pin": "the driver's own PIN (124); changes no round",
   "POST /driver/v1/pin/check": "the driver's own PIN (124); changes no round",
 };

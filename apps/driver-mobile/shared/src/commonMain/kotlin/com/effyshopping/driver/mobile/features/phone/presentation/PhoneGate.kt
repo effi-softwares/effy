@@ -109,7 +109,7 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
             onRetry = { scope.launch { phones.onSignedIn(driver.id) } },
             onSignOut = { scope.launch { container.session.signOutLocally() } },
         )
-        is Gate.Pin -> OwedPin(container, g.needs, who, initialsOf(driver.name), name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) })
+        is Gate.Pin -> OwedPin(container, g.needs, who, initialsOf(driver.name), driver.avatar, name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) })
         Gate.Open, Gate.Locked, Gate.Covered -> Box(Modifier.fillMaxSize()) {
             content(PhoneActions(name, lock = phones::lock, changePin = { changingPin = true }, leave = { onShift -> leaving.start(LeaveAsk(HandOverReason.END_SHIFT, endsShift = onShift)) }))
             // Under the full-screen window, so no strip of work shows behind the system bars.
@@ -123,7 +123,7 @@ fun PhoneGate(container: AppContainer, session: SessionState.SignedIn, content: 
     }
     if (gate == Gate.Covered) FullScreenWindow { }
     if (gate == Gate.Locked) {
-        FullScreenWindow { LockedScreen(container, who, initialsOf(driver.name), name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) }, onEnded = { leave(HandOverReason.PIN_TRIES) }) }
+        FullScreenWindow { LockedScreen(container, who, initialsOf(driver.name), driver.avatar, name, onSwitch = { leave(HandOverReason.SWITCH_DRIVER) }, onEnded = { leave(HandOverReason.PIN_TRIES) }) }
     }
     LeavingWindows(leaving)
 }
@@ -164,7 +164,7 @@ private fun pinAnswerSaid(a: PhoneAnswer<*>): DriverSaid = when (a) {
 
 /** After an email code: a first PIN, or the one they have - with the way to replace one they have forgotten. */
 @Composable
-private fun OwedPin(container: AppContainer, needs: NeedsPin, who: String, initials: String, phoneName: String, onSwitch: () -> Unit) {
+private fun OwedPin(container: AppContainer, needs: NeedsPin, who: String, initials: String, avatar: String?, phoneName: String, onSwitch: () -> Unit) {
     var choosing by remember(needs) { mutableStateOf(needs == NeedsPin.CHOOSE) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { container.analyticsDriver.capture(AnalyticsEvent.PhoneSignedIn("email_code")) }
@@ -190,7 +190,7 @@ private fun OwedPin(container: AppContainer, needs: NeedsPin, who: String, initi
                 }
             }
         },
-        title = who, initials = initials, prompt = SharedPhoneWords.of("afterEmail.text"), phoneName = phoneName, said = said, wrongTimes = wrong, busy = busy,
+        title = who, initials = initials, avatar = avatar, prompt = SharedPhoneWords.of("afterEmail.text"), phoneName = phoneName, said = said, wrongTimes = wrong, busy = busy,
         footer = {
             PinLink(SharedPhoneWords.of("afterEmail.forgot"), onClick = { choosing = true }, enabled = !busy)
             PinLink(SharedPhoneWords.of("locked.switch"), onClick = onSwitch, enabled = !busy)
@@ -281,7 +281,7 @@ private fun ChangePin(container: AppContainer, phoneName: String, onDone: () -> 
 
 /** Locked: who, and their PIN. No work, no inbox, nothing of theirs. */
 @Composable
-private fun LockedScreen(container: AppContainer, who: String, initials: String, phoneName: String, onSwitch: () -> Unit, onEnded: () -> Unit) {
+private fun LockedScreen(container: AppContainer, who: String, initials: String, avatar: String?, phoneName: String, onSwitch: () -> Unit, onEnded: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var said by remember { mutableStateOf<DriverSaid?>(null) }
     var wrong by remember { mutableIntStateOf(0) }
@@ -305,7 +305,7 @@ private fun LockedScreen(container: AppContainer, who: String, initials: String,
                 }
             }
         },
-        title = who, initials = initials, prompt = SharedPhoneWords.of("locked.prompt"), phoneName = phoneName,
+        title = who, initials = initials, avatar = avatar, prompt = SharedPhoneWords.of("locked.prompt"), phoneName = phoneName,
         said = said ?: if (online) null else DriverSaid(SharedPhoneWords.of("locked.offline"), icon = Res.drawable.lucide_wifi_off, problem = false),
         wrongTimes = wrong, busy = busy,
         topStart = {

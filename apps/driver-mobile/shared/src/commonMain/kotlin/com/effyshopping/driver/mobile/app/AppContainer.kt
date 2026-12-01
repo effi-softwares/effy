@@ -224,6 +224,7 @@ class AppContainer(
     val getDriverIdentity by lazy { GetDriverIdentity(driver) }
     val startShift by lazy { StartShift(driver) }
     private val endShift by lazy { EndShift(driver) }
+    val chooseAvatar by lazy { com.effyshopping.driver.mobile.features.driver.domain.ChooseAvatar(driver) }
     // The daily vehicle check, and the record read that tells when a dispatcher has cleared it.
     val submitVehicleCheck by lazy { com.effyshopping.driver.mobile.features.driver.domain.SubmitVehicleCheck(driver) }
     suspend fun readMe() = driver.me()

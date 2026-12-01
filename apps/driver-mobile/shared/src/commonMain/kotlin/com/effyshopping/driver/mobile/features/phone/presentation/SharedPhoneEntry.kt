@@ -59,6 +59,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverHero
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverLoading
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
+import com.effyshopping.driver.mobile.core.presentation.DriverPortrait
 import com.effyshopping.driver.mobile.core.presentation.DriverSectionLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverSkeletonText
 import com.effyshopping.driver.mobile.core.presentation.DriverSteps
@@ -253,7 +254,7 @@ private fun RosterFlow(container: AppContainer, phoneName: String, onEmail: () -
             is Shown.Paused -> PinPausedScreen(paused ?: Pause("0:00", 0f), phoneName, onEmail = onEmail, onBack = vm::back)
             is Shown.Pin -> PinScreen(
                 pin = s.pin, onPinChange = vm::onPin, onComplete = vm::submit,
-                title = now.person.shortName, initials = now.person.initials, phoneName = phoneName,
+                title = now.person.shortName, initials = now.person.initials, avatar = now.person.avatar, phoneName = phoneName,
                 prompt = SharedPhoneWords.of(if (s.busy) "pin.signingIn" else "pin.enter"),
                 backLabel = SharedPhoneWords.of("pin.back"), onBack = vm::back,
                 said = s.problem?.let { DriverSaid(it) }, wrongTimes = s.wrongTimes, busy = s.busy, good = s.signedIn,
@@ -363,7 +364,7 @@ private fun PersonRow(p: RosterPerson, modifier: Modifier, onClick: () -> Unit) 
         modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 76.dp).padding(horizontal = 24.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Initials(p.initials, 56.dp, quiet = p.pinLocked || !p.hasPin, badge = if (p.pinLocked) Res.drawable.lucide_lock else null)
+        DriverPortrait(p.avatar, p.initials, 56.dp, quiet = p.pinLocked || !p.hasPin, badge = if (p.pinLocked) Res.drawable.lucide_lock else null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(p.shortName, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -389,7 +390,7 @@ private fun RosterSkeleton() {
                     Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 24.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Initials("", 56.dp, quiet = true)
+                    DriverPortrait(null, "", 56.dp, quiet = true)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         DriverSkeletonText(MaterialTheme.typography.bodyLarge, widthFraction = 0.4f)
                         DriverSkeletonText(MaterialTheme.typography.bodyMedium, widthFraction = 0.7f)
@@ -416,7 +417,7 @@ private fun StopBar(phoneName: String, onBack: () -> Unit) {
 fun PinLockedScreen(person: RosterPerson, phoneName: String, onEmail: () -> Unit, onBack: () -> Unit) {
     DriverStop(
         title = SharedPhoneWords.of("pin.locked.title"), text = SharedPhoneWords.of("pin.locked.text"),
-        top = { StopBar(phoneName, onBack) }, hero = { Initials(person.initials, 104.dp, quiet = true, badge = Res.drawable.lucide_lock) },
+        top = { StopBar(phoneName, onBack) }, hero = { DriverPortrait(person.avatar, person.initials, 104.dp, quiet = true, badge = Res.drawable.lucide_lock) },
     ) {
         DriverButton(SharedPhoneWords.of("pin.locked.email"), onClick = onEmail, icon = Res.drawable.lucide_mail, modifier = Modifier.fillMaxWidth())
         DriverButton(SharedPhoneWords.of("pin.back"), onClick = onBack, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())

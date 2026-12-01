@@ -9,6 +9,14 @@ import kotlinx.serialization.json.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
+/**
+ * PUT /driver/v1/avatar: answered with the fresh `DriverMeDTO`.
+ */
+@Serializable
+data class AvatarRequest (
+    val avatar: String
+)
+
 @Serializable
 data class CollectRequest (
     @SerialName("changeId")
@@ -1283,6 +1291,11 @@ data class LoadStep (
  */
 @Serializable
 data class DriverMeDTO (
+    /**
+     * The picture they chose (`DRIVER_AVATARS`, 125); null until they have.
+     */
+    val avatar: String? = null,
+
     val dutyStatus: DriverDutyStatus,
     val hub: String? = null,
 

@@ -304,6 +304,17 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
 
+  driverAvatarV1:
+    handler: src/functions/driver-avatar-v1-put.handler
+    description: 125 — the driver chooses the picture they are shown as; answers with the fresh driver record.
+    events:
+      - httpApi:
+          method: PUT
+          path: /driver/v1/avatar
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
   driverDutyV1:
     handler: src/functions/driver-duty-v1-post.handler
     description: Go on/off duty — opens/closes a duty session; gates assignment (049).

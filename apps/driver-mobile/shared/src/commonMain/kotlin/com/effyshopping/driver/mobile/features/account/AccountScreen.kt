@@ -7,7 +7,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -40,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
+import com.effyshopping.driver.mobile.core.phones.initialsOf
 import com.effyshopping.driver.mobile.core.platform.rememberTurnOnNotifications
 import com.effyshopping.driver.mobile.core.presentation.DriverAlert
 import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
@@ -56,6 +57,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverEdge
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverListLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverListRow
+import com.effyshopping.driver.mobile.core.presentation.DriverPortrait
 import com.effyshopping.driver.mobile.core.presentation.DriverSheet
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
 import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
@@ -76,6 +78,7 @@ import com.effyshopping.driver.mobile.resources.lucide_lock
 import com.effyshopping.driver.mobile.resources.lucide_log_out
 import com.effyshopping.driver.mobile.resources.lucide_map_pin
 import com.effyshopping.driver.mobile.resources.lucide_package
+import com.effyshopping.driver.mobile.resources.lucide_pencil
 import com.effyshopping.driver.mobile.resources.lucide_phone
 import com.effyshopping.driver.mobile.resources.lucide_power
 import com.effyshopping.driver.mobile.resources.lucide_refresh_ccw
@@ -115,6 +118,8 @@ fun AccountScreen(
     onOpenDuty: () -> Unit = {},
     /** 123: the notification settings page. */
     onOpenNotifications: () -> Unit = {},
+    /** 125: their avatar was tapped. */
+    onChangeAvatar: () -> Unit = {},
     /** 121 (FR-021): an optional update or a notice applies (shown even after Later), and Update now can do something. */
     updateAvailable: Boolean = false,
     onUpdate: () -> Unit = {},
@@ -129,9 +134,14 @@ fun AccountScreen(
     val on = driver.dutyStatus == DutyStatus.ON_DUTY
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp + LocalBarRoom.current)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val ring by animateColorAsState(if (on) EffyRoles.brandFill else scheme.outlineVariant, tween(320), label = "ring")
-            Box(Modifier.size(102.dp).border(3.dp, ring, CircleShape).padding(7.dp).clip(CircleShape).background(EffyRoles.primaryMuted), contentAlignment = Alignment.Center) {
-                Text(driver.initials(), fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.link)
+            Box(
+                Modifier.size(136.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Change it", onClick = onChangeAvatar).semantics { contentDescription = "Your avatar" },
+                contentAlignment = Alignment.Center,
+            ) {
+                DriverPortrait(driver.avatar, initialsOf(driver.name.ifBlank { driver.workEmail.substringBefore("@") }), if (driver.avatar != null) 128.dp else 100.dp)
+                Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(36.dp).clip(CircleShape).background(scheme.background).padding(3.dp).clip(CircleShape).background(scheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                    DriverIcon(Res.drawable.lucide_pencil, size = 15.dp)
+                }
             }
             Text(
                 driver.display, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
@@ -335,13 +345,3 @@ internal fun EndShiftSheet(
 
 private fun Driver.vehicleLabel(): String? =
     listOfNotNull(vehicle.type, vehicle.plate).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
-
-private fun Driver.initials(): String {
-    val source = name.trim().ifBlank { workEmail.substringBefore("@") }
-    val parts = source.split('.', '_', '-', ' ').filter { it.isNotBlank() }
-    return when {
-        parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}"
-        source.length >= 2 -> source.take(2)
-        else -> "DR"
-    }.uppercase()
-}

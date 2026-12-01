@@ -4,6 +4,7 @@
  * `--expose all`. No admin provisioning DTOs: the app never calls /admin/*.
  */
 import type {
+  AvatarRequest,
   DriverMeDTO,
   DutyRequest,
   DutyResponse,
@@ -72,6 +73,7 @@ export interface DriverContract {
   inboxArchiveRequest: InboxArchiveRequest;
   inboxArchive: InboxArchiveDTO;
   me: DriverMeDTO;
+  avatarRequest: AvatarRequest;
   dutyRequest: DutyRequest;
   dutyResponse: DutyResponse;
   today: TodayDTO;

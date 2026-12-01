@@ -48,6 +48,13 @@ export interface DriverMeDTO {
   dutyStatus: DriverDutyStatus;
   /** Today's pre-trip vehicle check: `due` until answered (no work until then), `unsafe` until a dispatcher clears it, `none` with no vehicle. */
   vehicleCheck?: DriverVehicleCheckState | null;
+  /** The picture they chose (`DRIVER_AVATARS`, 125); null until they have. */
+  avatar: string | null;
+}
+
+/** PUT /driver/v1/avatar: answered with the fresh `DriverMeDTO`. */
+export interface AvatarRequest {
+  avatar: string;
 }
 
 /** The state of the driver's vehicle check today. */

@@ -2,7 +2,7 @@
 
 import { CUSTODY_BY_DRIVER, query } from "@effy/edge-shared";
 import { tokenIsEnded } from "@effy/edge-shared/phones";
-import type { DriverMeDTO, DutyResponse, RunMapPoint } from "@effy/shared-types";
+import { isOfferedAvatar, type DriverMeDTO, type DutyResponse, type RunMapPoint } from "@effy/shared-types";
 
 import * as repo from "./repository";
 import { DriverAccessError, type DriverRecord } from "./types";
@@ -39,7 +39,15 @@ export function toMeDTO(record: DriverRecord, hub: HubForDriver): DriverMeDTO {
     vehicle: { type: record.vehicleType, plate: record.vehiclePlate },
     dutyStatus: record.dutyStatus,
     vehicleCheck: { state: record.vehicleCheck ?? "none", vehicleLabel: record.vehicleLabel ?? null },
+    avatar: record.avatar,
   };
+}
+
+/** The picture they are shown as (125). One that is not offered is refused; the caller has already checked the driver. */
+export async function chooseAvatar(record: DriverRecord, avatar: unknown): Promise<DriverRecord | null> {
+  if (!isOfferedAvatar(avatar)) return null;
+  await repo.setAvatar(record.id, avatar);
+  return { ...record, avatar };
 }
 
 /** Carries the items, not a count, so the driver can go and find them. */

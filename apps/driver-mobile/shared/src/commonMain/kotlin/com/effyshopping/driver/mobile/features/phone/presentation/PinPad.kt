@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.phones.PIN_LENGTH
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
+import com.effyshopping.driver.mobile.core.presentation.DriverPortrait
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverMessage
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
@@ -81,34 +82,12 @@ import com.effyshopping.driver.mobile.resources.lucide_check
 import com.effyshopping.driver.mobile.resources.lucide_chevron_left
 import com.effyshopping.driver.mobile.resources.lucide_delete
 import com.effyshopping.driver.mobile.resources.lucide_smartphone
-import org.jetbrains.compose.resources.DrawableResource
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** The circle that stands for a driver: their initials. [badge] is a small glyph on its edge (a lock). */
+/** The driver while the platform answers: an arc goes round as it checks, and they turn into a green tick when it says yes. */
 @Composable
-internal fun Initials(text: String, size: Dp, quiet: Boolean = false, badge: DrawableResource? = null) {
-    val scheme = MaterialTheme.colorScheme
-    Box(Modifier.size(size).clearAndSetSemantics {}) {
-        Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(if (quiet) scheme.surfaceVariant else EffyRoles.primaryMuted),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.SemiBold, color = if (quiet) scheme.onSurfaceVariant else EffyRoles.link)
-        }
-        badge?.let {
-            Box(
-                Modifier.align(Alignment.BottomEnd).offset(size * 0.06f, size * 0.06f).size(size * 0.36f).clip(CircleShape).background(scheme.background).padding(size * 0.035f)
-                    .clip(CircleShape).background(EffyRoles.problemFill),
-                contentAlignment = Alignment.Center,
-            ) { DriverIcon(it, size = size * 0.17f, tint = EffyRoles.onProblemFill) }
-        }
-    }
-}
-
-/** Their initials while the platform answers: an arc goes round as it checks, and they turn into a green tick when it says yes. */
-@Composable
-private fun CheckedInitials(text: String, size: Dp, checking: Boolean, good: Boolean) {
+private fun CheckedPortrait(avatar: String?, initials: String, size: Dp, checking: Boolean, good: Boolean) {
     val still = LocalReducedMotion.current
     val link = EffyRoles.link
     val brand = EffyRoles.brandFill
@@ -118,7 +97,7 @@ private fun CheckedInitials(text: String, size: Dp, checking: Boolean, good: Boo
     } else {
         0f
     }
-    val ground by animateColorAsState(if (good) brand else EffyRoles.primaryMuted, tween(220), label = "ground")
+    val ground by animateFloatAsState(if (good) 1f else 0f, tween(220), label = "ground")
     Box(Modifier.size(size + 14.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = 3.dp.toPx()
@@ -129,10 +108,12 @@ private fun CheckedInitials(text: String, size: Dp, checking: Boolean, good: Boo
                 )
             }
         }
-        Box(Modifier.size(size).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ground }.clip(CircleShape).background(brand))
             AnimatedContent(good, transitionSpec = { driverStep(forward = true, still = true) }, label = "tick") { done ->
                 if (done) DriverIcon(Res.drawable.lucide_check, size = size * 0.46f, tint = EffyRoles.brandForeground)
-                else Text(text, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.SemiBold, color = link)
+                // Inside the arc, with room all round.
+                else DriverPortrait(avatar, initials, if (avatar != null) size * 0.94f else size)
             }
         }
     }
@@ -273,6 +254,8 @@ fun PinScreen(
     modifier: Modifier = Modifier,
     title: String? = null,
     initials: String? = null,
+    /** The avatar they chose, in place of [initials]. */
+    avatar: String? = null,
     phoneName: String? = null,
     backLabel: String? = null,
     onBack: (() -> Unit)? = null,
@@ -312,7 +295,7 @@ fun PinScreen(
                     Modifier.fillMaxWidth().verticalScroll(words).heightIn(min = maxHeight).padding(horizontal = 28.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 ) {
-                    initials?.let { CheckedInitials(it, if (key > 70.dp) 80.dp else 56.dp, checking = busy && !good, good = good) }
+                    initials?.let { CheckedPortrait(avatar, it, if (key > 70.dp) 96.dp else 64.dp, checking = busy && !good, good = good) }
                     AnimatedContent(
                         Triple(step ?: 0, title, prompt), contentKey = { it.first },
                         transitionSpec = { driverStep(forward = targetState.first > initialState.first, still = still) }, label = "step",

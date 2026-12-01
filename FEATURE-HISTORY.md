@@ -4,6 +4,22 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**125 - Driver Avatars** (built directly from the operator's design choices, no spec folder). **BUILT 2026-12-01; NOT MIGRATED,
+DEPLOYED OR WALKED.** A driver chooses one of 72 3D avatars; it replaces the initials circle in all six places.
+- **Deploy.** `make db-up` (`20261204090000_driver_avatar.sql`) → `driver` → a driver app build. ⚠ `driver` reads the new column: migrate first.
+- **What it does.** `PUT /driver/v1/avatar` (shared 199/300) keeps an id in `driver.avatar`; `/me` and the roster carry it. No gender is stored. `AvatarGate`
+  (inside `PhoneGate`, so after a PIN) asks a driver with none, decided once on the way in: never offline, never on shift; "Not now"
+  appears only after a save fails. Account → tap the avatar changes it.
+- **One list:** `@effy/shared-types/driver-avatars.ts`; the Kotlin twin and both pictures of every one are held to it. A released id
+  is permanent; `retired` hides one. An id the build has no picture for shows initials and is not asked again.
+- **Pictures:** 256 px (`drawable/avatar_*.webp`, lists and the crowd) and 800 px (`files/avatars/`, one shown large; three kept decoded).
+  2.9 MB in the app. Made in Blender by code, outside this repo (the operator's avatar kit).
+- **The crowd** is `Crowd.kt` (pure, tested: nothing overlaps wherever it settles) drawn on one canvas by `ChooseAvatarScreen`.
+- **Verified:** shared-types, driver and phones tests, container tests on local Postgres (driver 158, phones 24), driver app host tests,
+  Android debug build, iOS Kotlin compile; on an emulator in light and dark, a small screen with large text, drag, throw, tap, offline.
+  **Not verified:** iPhone, TalkBack / VoiceOver, the haptic tick, a real save against the API. Known before this: the
+  `package-status.guard` failure (099's).
+
 **124 - Shared Driver Phones** ([specs/124-shared-driver-phones](specs/124-shared-driver-phones/spec.md)). ✅ **BUILT
 2026-11-30; APPLIED, SEEDED AND DEPLOYED TO DEV (operator, same day); NOT WALKED.** Constitution **v4.1.0** (operator, 2026-11-30): a driver PIN on
 Effy-registered phones only, and a third (**catalogue**) gateway. Canvas: the 124 design artifact; words: `shared-phones.ts`.

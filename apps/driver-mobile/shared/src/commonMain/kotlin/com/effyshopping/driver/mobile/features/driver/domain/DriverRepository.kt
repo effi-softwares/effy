@@ -24,6 +24,10 @@ interface DriverRepository {
     suspend fun endShift(changeId: String, despiteHolding: Boolean): Unit =
         throw UnsupportedOperationException("ending a shift not supported by this repository")
 
+    /** `PUT /driver/v1/avatar` (125): the avatar they are shown as. Answers with the fresh record. */
+    suspend fun chooseAvatar(avatar: String): Driver =
+        throw UnsupportedOperationException("choosing an avatar not supported by this repository")
+
     /** `POST /driver/v1/vehicle-check`: today's check of the vehicle held. Answers OK or unsafe. */
     suspend fun submitVehicleCheck(changeId: String, answers: List<VehicleCheckAnswer>): VehicleCheckStatus =
         throw UnsupportedOperationException("vehicle check not supported by this repository")
