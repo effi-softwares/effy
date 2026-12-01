@@ -19,4 +19,5 @@ internal fun CustomerDTO.toDomain(): Customer = Customer(
     hasPassword = hasPassword,
     passwordSetAtIso = passwordUpdatedAt,
     createdAtIso = createdAt,
+    avatar = avatar,
 )

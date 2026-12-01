@@ -752,6 +752,9 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 entry<CustomerNavKey.MyDetails> {
                     AccountRoutes(container, CustomerNavKey.MyDetails, session)
                 }
+                entry<CustomerNavKey.ChooseAvatar> {
+                    AccountRoutes(container, CustomerNavKey.ChooseAvatar, session)
+                }
                 entry<CustomerNavKey.Password> { key -> AccountRoutes(container, key, session) }
 
                 // A route needs four registrations, not three, and this is the fourth.

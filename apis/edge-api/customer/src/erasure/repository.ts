@@ -205,7 +205,7 @@ export async function eraseCustomer(
   // 5. The row stays, emptied, so orders, points and refunds keep their owner.
   await tx.query(
     `UPDATE public.customer
-        SET email = NULL, given_name = NULL, family_name = NULL, phone = NULL, stripe_customer_id = NULL,
+        SET email = NULL, given_name = NULL, family_name = NULL, phone = NULL, stripe_customer_id = NULL, avatar = NULL,
             email_unsubscribe_token = NULL,
             has_password = false, password_updated_at = NULL,
             closure_state = 'erased', erased_at = $2, updated_at = now()

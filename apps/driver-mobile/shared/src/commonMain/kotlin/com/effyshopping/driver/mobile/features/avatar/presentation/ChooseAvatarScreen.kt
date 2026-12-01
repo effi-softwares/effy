@@ -129,8 +129,8 @@ fun ChooseAvatarScreen(
     }
 }
 
-/** Two whose ears and flaps reach past everyone else's shoulders: drawn smaller, so they stand clear of the circle too. */
-private val WIDE = mapOf("a14" to 0.86f, "a02" to 0.92f)
+/** Those whose ears, flaps, handles or corners reach past everyone else's shoulders: drawn smaller, so they stand clear of the circle too. */
+private val WIDE = mapOf("a14" to 0.86f, "u01" to 0.9f, "t10" to 0.9f, "t17" to 0.92f, "a02" to 0.92f)
 
 /** The drawn size of the stage the crowd was designed on; everything scales from it. */
 private const val STAGE_WIDE = 346f

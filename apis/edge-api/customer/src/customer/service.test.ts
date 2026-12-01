@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("./repo", () => ({
   upsertCustomer: vi.fn(),
   updateProfile: vi.fn(),
+  findByCognitoSub: vi.fn(),
+  setAvatar: vi.fn(),
 }))
 
-import { upsertCustomer, updateProfile } from "./repo"
+import { findByCognitoSub, setAvatar, upsertCustomer, updateProfile } from "./repo"
 import {
+  AvatarNotOfferedError,
+  chooseCustomerAvatar,
   CustomerBarredError,
   CustomerClosingError,
   CustomerNotFoundError,
@@ -30,6 +34,7 @@ const row = (over: Partial<CustomerRow> = {}): CustomerRow => ({
   // Platform-owned password state; `false`/`null` (never had one) is a complete state.
   has_password: false,
   password_updated_at: null,
+  avatar: null,
   created_at: new Date("2026-07-14T00:00:00Z"),
   updated_at: new Date("2026-07-14T00:00:00Z"),
   ...over,
@@ -63,6 +68,8 @@ describe("getOrCreateCustomer", () => {
       passwordUpdatedAt: null,
       // No outcome recorded: absence of evidence is not failure.
       emailDelivery: "reachable",
+      // Not chosen yet: the app shows its own default.
+      avatar: null,
       createdAt: "2026-07-14T00:00:00.000Z",
     })
   })
@@ -186,5 +193,40 @@ describe("the closure gate (034 FR-041)", () => {
 
     vi.mocked(upsertCustomer).mockResolvedValue(row({ closure_state: "closing" }))
     await expect(getOrCreateCustomer(identity)).rejects.not.toBeInstanceOf(CustomerBarredError)
+  })
+})
+
+describe("chooseCustomerAvatar", () => {
+  it("stores an offered avatar and answers with the fresh record", async () => {
+    vi.mocked(findByCognitoSub).mockResolvedValue(row())
+    vi.mocked(setAvatar).mockResolvedValue(row({ avatar: "w04" }))
+
+    const dto = await chooseCustomerAvatar("sub-1", "w04")
+
+    expect(setAvatar).toHaveBeenCalledWith("sub-1", "w04")
+    expect(dto.avatar).toBe("w04")
+  })
+
+  it("takes the shopping bag, the customer's default, which is on the list", async () => {
+    vi.mocked(findByCognitoSub).mockResolvedValue(row())
+    vi.mocked(setAvatar).mockResolvedValue(row({ avatar: "u01" }))
+    expect((await chooseCustomerAvatar("sub-1", "u01")).avatar).toBe("u01")
+  })
+
+  it("refuses anything not offered, and writes nothing", async () => {
+    for (const no of ["m99", "t99", "", null, undefined, 7, "W04"]) {
+      await expect(chooseCustomerAvatar("sub-1", no)).rejects.toBeInstanceOf(AvatarNotOfferedError)
+    }
+    expect(setAvatar).not.toHaveBeenCalled()
+  })
+
+  it("refuses a barred or closing customer before writing", async () => {
+    vi.mocked(findByCognitoSub).mockResolvedValue(row({ status: "barred" }))
+    await expect(chooseCustomerAvatar("sub-1", "w04")).rejects.toBeInstanceOf(CustomerBarredError)
+    vi.mocked(findByCognitoSub).mockResolvedValue(row({ closure_state: "closing" }))
+    await expect(chooseCustomerAvatar("sub-1", "w04")).rejects.toBeInstanceOf(CustomerClosingError)
+    vi.mocked(findByCognitoSub).mockResolvedValue(null)
+    await expect(chooseCustomerAvatar("sub-1", "w04")).rejects.toBeInstanceOf(CustomerNotFoundError)
+    expect(setAvatar).not.toHaveBeenCalled()
   })
 })

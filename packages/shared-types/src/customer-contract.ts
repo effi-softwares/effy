@@ -9,6 +9,7 @@ import type {
   ClosureState,
   CustomerDTO,
   UpdateCustomerDTO,
+  CustomerAvatarRequestDTO,
   CredentialRoute,
   SetPasswordDTO,
   ChangePasswordDTO,
@@ -39,6 +40,7 @@ export type {
   ClosureState,
   CustomerDTO,
   UpdateCustomerDTO,
+  CustomerAvatarRequestDTO,
   CredentialRoute,
   SetPasswordDTO,
   ChangePasswordDTO,
@@ -79,6 +81,7 @@ export interface CustomerContract {
   closureState: ClosureState;
   customer: CustomerDTO;
   updateCustomer: UpdateCustomerDTO;
+  customerAvatarRequest: CustomerAvatarRequestDTO;
   credentialRoute: CredentialRoute;
   setPassword: SetPasswordDTO;
   changePassword: ChangePasswordDTO;

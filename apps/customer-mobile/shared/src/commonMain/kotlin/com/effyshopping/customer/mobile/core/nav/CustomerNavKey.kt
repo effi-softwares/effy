@@ -142,6 +142,9 @@ sealed interface CustomerNavKey : NavKey {
 
     @Serializable data object MyDetails : CustomerNavKey
 
+    /** Choose the picture they are shown as (the driver app's crowd), from Account. */
+    @Serializable data object ChooseAvatar : CustomerNavKey
+
     // The account centre's new destinations
     /** How you sign in - composed from the credentials the account actually holds. */
     @Serializable data object Security : CustomerNavKey
@@ -233,6 +236,7 @@ val customerNavSavedState: SavedStateConfiguration = SavedStateConfiguration {
             subclass(CustomerNavKey.CustomerService::class, CustomerNavKey.CustomerService.serializer())
             subclass(CustomerNavKey.Feedback::class, CustomerNavKey.Feedback.serializer())
             subclass(CustomerNavKey.MyDetails::class, CustomerNavKey.MyDetails.serializer())
+            subclass(CustomerNavKey.ChooseAvatar::class, CustomerNavKey.ChooseAvatar.serializer())
             subclass(CustomerNavKey.Security::class, CustomerNavKey.Security.serializer())
             subclass(CustomerNavKey.Privacy::class, CustomerNavKey.Privacy.serializer())
             subclass(CustomerNavKey.DeleteAccount::class, CustomerNavKey.DeleteAccount.serializer())
@@ -277,6 +281,7 @@ val ALL_CUSTOMER_ROUTES: List<CustomerNavKey> = listOf(
     CustomerNavKey.CustomerService,
     CustomerNavKey.Feedback,
     CustomerNavKey.MyDetails,
+    CustomerNavKey.ChooseAvatar,
     CustomerNavKey.Security,
     CustomerNavKey.Privacy,
     CustomerNavKey.DeleteAccount,

@@ -1,8 +1,8 @@
-import type { CustomerDTO } from "@effy/shared-types"
+import { isOfferedAvatar, type CustomerDTO } from "@effy/shared-types"
 
 import { markIfMatchesErasedBarred } from "../erasure/match"
 import { toDTO, type CustomerRow } from "./model"
-import { updateProfile, upsertCustomer } from "./repo"
+import { findByCognitoSub, setAvatar, updateProfile, upsertCustomer } from "./repo"
 
 /** Distinguished so the handler can answer 403. */
 export class CustomerBarredError extends Error {
@@ -71,6 +71,26 @@ export async function updateCustomerProfile(
 
   // Barred or closing customers may not edit their profile.
   assertActive(row)
+  return toDTO(row)
+}
+
+/** Asked for a picture that is not offered (or not a picture at all): the handler answers 422. */
+export class AvatarNotOfferedError extends Error {
+  constructor() {
+    super("avatar not offered")
+    this.name = "AvatarNotOfferedError"
+  }
+}
+
+/** The picture the customer is shown as: one of those offered now, and nothing else about them changes. */
+export async function chooseCustomerAvatar(cognitoSub: string, avatar: unknown): Promise<CustomerDTO> {
+  if (!isOfferedAvatar(avatar)) throw new AvatarNotOfferedError()
+  // Barred or closing customers may not change their profile: refused before anything is written.
+  const current = await findByCognitoSub(cognitoSub)
+  if (!current) throw new CustomerNotFoundError()
+  assertActive(current)
+  const row = await setAvatar(cognitoSub, avatar)
+  if (!row) throw new CustomerNotFoundError()
   return toDTO(row)
 }
 

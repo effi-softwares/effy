@@ -57,6 +57,12 @@ export interface CustomerDTO {
    */
   emailDelivery: EmailDeliveryState;
 
+  /**
+   * The picture the customer chose to be shown as - an id from `DRIVER_AVATARS`, the one list both apps offer. `null` until they
+   * choose; the app then shows the shopping bag (`u01`), which is on the list too.
+   */
+  avatar: string | null;
+
   createdAt: string;
 }
 
@@ -86,6 +92,11 @@ export interface UpdateCustomerDTO {
 
   /** Send `""` to clear, never `null`: the mobile client drops nulls, so `null` reads as "not sent". */
   phone: string | null;
+}
+
+/** PUT /customer/v1/avatar: one of the offered avatars (`isOfferedAvatar`); answered with the fresh `CustomerDTO`. */
+export interface CustomerAvatarRequestDTO {
+  avatar: string;
 }
 
 /** How a customer proved who they are. Telemetry and UI only, never an authorization input. */

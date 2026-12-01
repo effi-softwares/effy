@@ -19,6 +19,7 @@ const row: CustomerRow = {
   has_password: true,
   email_delivery: null,
   password_updated_at: new Date("2026-08-01T00:00:00Z"),
+  avatar: null,
   created_at: new Date("2026-07-14T00:00:00Z"),
   updated_at: new Date("2026-07-14T00:00:00Z"),
 }
@@ -28,6 +29,7 @@ describe("CustomerDTO wire contract", () => {
   it("emits exactly the agreed keys, in the agreed spelling", () => {
     expect(Object.keys(toDTO(row)).sort()).toEqual(
       [
+        "avatar",
         "closureState",
         "createdAt",
         "email",

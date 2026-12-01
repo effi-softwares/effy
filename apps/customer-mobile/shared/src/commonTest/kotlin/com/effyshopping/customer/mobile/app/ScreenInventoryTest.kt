@@ -38,7 +38,8 @@ class CustomerNavKeySerializationTest {
         assertEquals(
             // 051 US6 adds PaymentMethods (33 → 34); wiring the payment screen adds Payment (34 → 35);
             // Adds Points (35 → 36). 101 adds CategoryBrowse (36 → 37). 111 adds NotificationSettings (37 → 38).
-            38,
+            // Choosing an avatar (2026-12-01) adds ChooseAvatar (38 → 39).
+            39,
             ALL_CUSTOMER_ROUTES.size,
             "A route was added or removed - update ALL_CUSTOMER_ROUTES *and* customerNavSavedState.",
         )

@@ -17,6 +17,8 @@ export interface CustomerRow {
   closure_state: ClosureState | "erased"
   has_password: boolean
   password_updated_at: Date | null
+  /** An id from `DRIVER_AVATARS` (one list for both apps); null until chosen. */
+  avatar: string | null
   created_at: Date
   updated_at: Date
 
@@ -26,7 +28,7 @@ export interface CustomerRow {
 
 /** One column list for every query, so a column cannot be half-added. */
 export const CUSTOMER_COLUMNS = `id, cognito_sub, email, given_name, family_name, phone, status,
-          closure_state, has_password, password_updated_at, created_at, updated_at,
+          closure_state, has_password, password_updated_at, avatar, created_at, updated_at,
           (SELECT s.state FROM public.email_delivery_status s
             WHERE s.address = customer.email) AS email_delivery`
 
@@ -57,6 +59,9 @@ export function toDTO(row: CustomerRow): CustomerDTO {
     // Authenticated surfaces only: shown on a sign-in screen it would reveal whether an address has an
     // account. null reads as reachable.
     emailDelivery: row.email_delivery ?? "reachable",
+
+    // null until they choose: the app shows its own default then, which is never stored.
+    avatar: row.avatar,
 
     createdAt: row.created_at.toISOString(),
   }

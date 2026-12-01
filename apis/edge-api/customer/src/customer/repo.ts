@@ -74,6 +74,19 @@ export async function updateProfile(
   return res.rows[0] ?? null
 }
 
+/** The picture they are shown as; the service has already checked it is offered. Never touches anything else. */
+export async function setAvatar(cognitoSub: string, avatar: string): Promise<CustomerRow | null> {
+  const res = await query<CustomerRow>(
+    `UPDATE public.customer
+        SET avatar     = $2,
+            updated_at = now()
+      WHERE cognito_sub = $1
+      RETURNING ${CUSTOMER_COLUMNS}`,
+    [cognitoSub, avatar],
+  )
+  return res.rows[0] ?? null
+}
+
 /** The authoritative write, called only by set-password, change-password and recovery-confirm. */
 export async function markPasswordSet(cognitoSub: string): Promise<CustomerRow | null> {
   const res = await query<CustomerRow>(

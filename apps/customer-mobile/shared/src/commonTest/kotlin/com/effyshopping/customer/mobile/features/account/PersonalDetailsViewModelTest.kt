@@ -82,6 +82,7 @@ class PersonalDetailsViewModelTest {
             )
         }
 
+        override suspend fun chooseAvatar(avatar: String): Customer = error("not used")
         override suspend fun requestPasswordChallenge(): String = error("not used")
         override suspend fun setPassword(code: String, newPassword: String): Customer = error("not used")
         override suspend fun changePassword(current: String, newPassword: String): Customer = error("not used")

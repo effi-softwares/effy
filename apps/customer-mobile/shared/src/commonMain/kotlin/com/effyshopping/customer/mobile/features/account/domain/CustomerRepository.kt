@@ -24,6 +24,9 @@ interface CustomerRepository {
      */
     suspend fun updateProfile(given: String?, family: String?, phone: String?): Customer
 
+    /** Choose the picture the customer is shown as - an offered avatar's id. Answers with the fresh record. */
+    suspend fun chooseAvatar(avatar: String): Customer
+
     /** Email a step-up code for setting a first password. Returns the masked destination. */
     suspend fun requestPasswordChallenge(): String
 

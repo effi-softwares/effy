@@ -101,6 +101,7 @@ class SessionManagerTest {
         private val repository = object : CustomerRepository {
             override suspend fun me(seedPassword: Boolean) = records.next()
             override suspend fun updateProfile(given: String?, family: String?, phone: String?) = unused<Customer>()
+            override suspend fun chooseAvatar(avatar: String) = unused<Customer>()
             override suspend fun requestPasswordChallenge() = unused<String>()
             override suspend fun setPassword(code: String, newPassword: String) = unused<Customer>()
             override suspend fun changePassword(current: String, newPassword: String) = unused<Customer>()

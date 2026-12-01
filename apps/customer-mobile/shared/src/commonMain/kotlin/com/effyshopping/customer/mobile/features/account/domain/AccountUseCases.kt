@@ -24,6 +24,11 @@ class UpdateProfile(private val customers: CustomerRepository) {
 }
 
 /** Email a step-up code for setting a first password. Returns the masked destination. */
+/** The picture the customer is shown as. */
+class ChooseAvatar(private val customers: CustomerRepository) {
+    suspend operator fun invoke(avatar: String): Customer = customers.chooseAvatar(avatar)
+}
+
 class RequestPasswordChallenge(private val customers: CustomerRepository) {
     suspend operator fun invoke(): String = customers.requestPasswordChallenge()
 }

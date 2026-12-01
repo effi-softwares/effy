@@ -73,6 +73,7 @@ import com.effyshopping.customer.mobile.features.account.domain.PreviewAccountCl
 import com.effyshopping.customer.mobile.features.account.domain.RequestClosureCode
 import com.effyshopping.customer.mobile.features.account.domain.RestoreAccount
 import com.effyshopping.customer.mobile.features.account.domain.UpdateProfile
+import com.effyshopping.customer.mobile.features.account.domain.ChooseAvatar
 import com.effyshopping.customer.mobile.features.account.data.HttpClosureRepository
 import com.effyshopping.customer.mobile.features.addresses.data.HttpAddressRepository
 import com.effyshopping.customer.mobile.features.addresses.domain.SaveAddressInstructions
@@ -403,6 +404,7 @@ class AppContainer(
 
     val getCustomer by lazy { GetCustomer(customers) }
     val updateProfile by lazy { UpdateProfile(customers) }
+    val chooseAvatar by lazy { ChooseAvatar(customers) }
 
     // Account closure. Same cold-path client; a separate repository because closure is a
     // different capability from the profile, not a fifth method on it.

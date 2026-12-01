@@ -45,7 +45,8 @@ class CrowdTest {
 
     @Test
     fun itWrapsBothWays() {
-        val far = Spot(Crowd.COLUMNS * 3f + 0.2f, 8 * Crowd.ROW * -2f)
+        val rows = crowd.cells / Crowd.COLUMNS
+        val far = Spot(Crowd.COLUMNS * 3f + 0.2f, rows * Crowd.ROW * -2f)
         assertEquals(0, crowd.nearest(far))
         assertTrue(crowd.from(far, 0).length < 0.3f)
     }

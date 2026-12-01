@@ -225,6 +225,13 @@ enum class CredentialRoute(val value: String) {
 @Serializable
 data class CustomerDTO (
     /**
+     * The picture the customer chose to be shown as - an id from `DRIVER_AVATARS`, the one list
+     * both apps offer. `null` until they choose; the app then shows the shopping bag (`u01`),
+     * which is on the list too.
+     */
+    val avatar: String? = null,
+
+    /**
      * Has this customer asked to be deleted? Not a value of `status`, which is a platform
      * sanction the customer cannot influence (a customer can be barred and closing). An erased
      * account (113) is never served: its row stays, emptied, only so orders and points keep
@@ -307,6 +314,15 @@ enum class CustomerStatus(val value: String) {
     @SerialName("active") Active("active"),
     @SerialName("barred") Barred("barred");
 }
+
+/**
+ * PUT /customer/v1/avatar: one of the offered avatars (`isOfferedAvatar`); answered with
+ * the fresh `CustomerDTO`.
+ */
+@Serializable
+data class CustomerAvatarRequestDTO (
+    val avatar: String
+)
 
 /**
  * GET /customer/v1/points: the balance and a page of history in one answer (every points

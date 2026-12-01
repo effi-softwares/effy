@@ -1,5 +1,23 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import com.effyshopping.customer.mobile.core.presentation.effyMotionFull
+import com.effyshopping.customer.mobile.core.theme.EffyRoles
+import com.effyshopping.customer.mobile.resources.lucide_pencil
+import com.effyshopping.customer.mobile.resources.lucide_sun
+import com.effyshopping.customer.mobile.resources.lucide_user_round
 import com.effyshopping.customer.mobile.core.presentation.effyFrame
 import com.effyshopping.customer.mobile.resources.lucide_refresh_cw
 import com.effyshopping.customer.mobile.features.appupdate.AppUpdateWords
@@ -111,6 +129,8 @@ import com.effyshopping.customer.mobile.core.observability.ConsentState
 import com.effyshopping.customer.mobile.core.observability.analyticsConsentSubtitle
 import com.effyshopping.customer.mobile.core.presentation.EffyNavRow
 import com.effyshopping.customer.mobile.features.help.presentation.HelpScreen
+import com.effyshopping.customer.mobile.features.avatar.presentation.ChooseAvatarRoute
+import com.effyshopping.customer.mobile.features.avatar.presentation.AvatarPicture
 import com.effyshopping.mobile.design.EffySpacing
 import com.effyshopping.mobile.kit.ui.EffyPrimaryAction
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -277,6 +297,7 @@ fun AccountRoutes(container: AppContainer, route: CustomerNavKey, session: Sessi
     when (route) {
         CustomerNavKey.Account -> AccountScreen(container, vm, customer)
         CustomerNavKey.MyDetails -> PersonalDetailsScreen(container, customer)
+        CustomerNavKey.ChooseAvatar -> ChooseAvatarRoute(container, customer)
         CustomerNavKey.Security -> SecurityScreen(container, vm, customer)
         CustomerNavKey.Privacy -> PrivacyScreen(container)
         CustomerNavKey.DeleteAccount -> DeletionFlow(
@@ -304,167 +325,194 @@ fun AccountRoutes(container: AppContainer, route: CustomerNavKey, session: Sessi
 private fun AccountScreen(container: AppContainer, vm: AccountViewModel, customer: Customer) {
     val state by vm.state.collectAsState()
     val nav = container.navigator
-    val collapse = rememberEffyCollapse()
+    val scheme = MaterialTheme.colorScheme
     val appearance by container.appearance.collectAsState()
-    var choosingAppearance by remember { mutableStateOf(false) }
+    var confirmingSignOut by remember { mutableStateOf(false) }
     // 121 (FR-021): an optional update or a notice applies - shown here even after Later.
     val updateAvailable by container.appUpdateGate.available.collectAsState()
     val updateOffered by container.appUpdateGate.updateOffered.collectAsState()
-    if (choosingAppearance) {
-        EffySheet(title = "Appearance", onDismiss = { choosingAppearance = false }, cancelLabel = "Done") {
-            Column(Modifier.selectableGroup()) {
-                AppearanceMode.entries.forEach { mode ->
-                    EffyRadioRow(
-                        label = mode.label,
-                        supporting = if (mode == AppearanceMode.System) "Light or dark, as your phone is set" else null,
-                        selected = mode == appearance,
-                        onClick = { container.setAppearance(mode) },
-                    )
-                }
-            }
-        }
-    }
-    // 087 (Account board) - the points card at the top. A failed read shows the card without numbers
-    // rather than an error: points are a shortcut here, the Points page owns the failure.
+    // The points pill under the name. A failed read shows the pill without numbers rather than an error: points are a
+    // shortcut here, the Points page owns the failure.
     val points by produceState<PointsBalance?>(null, customer.id) {
         value = runCatching { container.getPoints().first }.getOrNull()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        EffyLargeTitleBar(title = "Account", collapse = collapse)
+    // The driver app's Account (2026-12-01): who they are at the top - their avatar, their name - then the few things done
+    // often, then the lists, unboxed.
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = EffySpacing.lg)) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .nestedScroll(collapse.connection)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
+            Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
+                // Pressed as a circle, but nothing of the picture is cut to one.
+                Box(
+                    Modifier.fillMaxSize().clip(CircleShape)
+                        .clickable(role = Role.Button, onClickLabel = "Change it") { nav.push(CustomerNavKey.ChooseAvatar) }
+                        .semantics { contentDescription = "Your avatar" },
+                )
+                AvatarPicture(customer.avatar, 124.dp)
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(6.dp).size(36.dp).clip(CircleShape).background(scheme.background)
+                        .padding(3.dp).clip(CircleShape).background(scheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(Res.drawable.lucide_pencil), contentDescription = null, modifier = Modifier.size(15.dp), tint = scheme.onSurface)
+                }
+            }
+            Text(
+                customer.name.display.ifBlank { "Your account" },
+                fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 10.dp).semantics { heading() },
+            )
+            Text(customer.email, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            // Effy points - a way of paying, said in blue (the storefront's points colour).
+            Row(
+                Modifier.padding(top = 10.dp).heightIn(min = 44.dp).clip(CircleShape).background(EffyRoles.primaryMuted)
+                    .clickable(role = Role.Button, onClickLabel = "Open Effy points") { nav.push(CustomerNavKey.Points) }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Icon(painterResource(Res.drawable.lucide_coins), contentDescription = null, modifier = Modifier.size(18.dp), tint = scheme.primary)
+                val p = points
+                Text(
+                    if (p != null) "${formatPoints(p.points)} · ${money(p.valueAmount, "AUD")}" else "Effy points",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    color = scheme.primary,
+                )
+            }
+        }
+
+        // The few things done often (each with its name under it).
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 22.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            Quick("Orders", Res.drawable.lucide_package) { nav.push(CustomerNavKey.Orders) }
+            Quick("Saved", Res.drawable.lucide_heart) { nav.push(CustomerNavKey.Saved) }
+            Quick("Notifications", Res.drawable.lucide_bell) { nav.push(CustomerNavKey.Notifications) }
+        }
+
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg).padding(top = 18.dp),
             verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
         ) {
-            // The header is the tap target for personal info; there is no separate row.
-            val interactions = remember { MutableInteractionSource() }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = EffySize.rowWithSubtitle)
-                    .effyPress(interactions, 0.98f)
-                    .clickable(interactionSource = interactions, indication = null, role = Role.Button) { nav.push(CustomerNavKey.MyDetails) },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-            ) {
-                InitialsAvatar(customer.name.initials)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        customer.name.display.takeIf { it.isNotBlank() }?.let { "Hi ${customer.name.given ?: it}" } ?: "Your account",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(customer.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                EffyChevron()
-            }
-
-            // Effy points - a way of paying, said in blue (the storefront's points colour).
-            EffyCard(onClick = { nav.push(CustomerNavKey.Points) }, selected = false) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("EFFY POINTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val p = points
-                        Text(
-                            if (p != null) formatPoints(p.points) else "Your points",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        if (p != null) {
-                            Text(
-                                buildString {
-                                    append("worth ${money(p.valueAmount, "AUD")}")
-                                    p.nextExpiry?.let { append(" · ${formatPoints(it.points)} can be used until ${DeliveryWindowText.formatDay(it.date)}") }
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Icon(painterResource(Res.drawable.lucide_coins), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-                }
-            }
-
-            // Three shortcuts (FR-004/FR-005 - each with a visible label).
-            Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-                AccountShortcut("Saved", Res.drawable.lucide_heart, { nav.push(CustomerNavKey.Saved) }, Modifier.weight(1f))
-                AccountShortcut("Orders", Res.drawable.lucide_package, { nav.push(CustomerNavKey.Orders) }, Modifier.weight(1f))
-                AccountShortcut("Notifications", Res.drawable.lucide_bell, { nav.push(CustomerNavKey.Notifications) }, Modifier.weight(1f))
-            }
-
-            // Labelled groups, ≤4 groups of ≤6 rows.
             EffyGroup(caption = "Shopping") {
                 AccountRow("Address book", Res.drawable.lucide_map_pin) { nav.push(CustomerNavKey.AddressBook) }
                 AccountRow("Payment methods", Res.drawable.lucide_credit_card) { nav.push(CustomerNavKey.PaymentMethods) }
                 AccountRow("Effy points", Res.drawable.lucide_coins) { nav.push(CustomerNavKey.Points) }
             }
-            EffyGroup(caption = "Account") {
+            EffyGroup(caption = "Your account") {
+                AccountRow("Your details", Res.drawable.lucide_user_round) { nav.push(CustomerNavKey.MyDetails) }
                 AccountRow("Security", Res.drawable.lucide_shield) { nav.push(CustomerNavKey.Security) }
                 // 111: what Effy sends and how, and the offers yes/no.
                 AccountRow("Notification settings", Res.drawable.lucide_settings) { nav.push(CustomerNavKey.NotificationSettings) }
                 AccountRow("Privacy & data", Res.drawable.lucide_lock) { nav.push(CustomerNavKey.Privacy) }
-                // Light, Dark, or Match my phone; a sheet, remembered on this device.
-                EffyNavRow(
-                    "Appearance",
-                    onClick = { choosingAppearance = true },
-                    leading = { EffyRowIcon(Res.drawable.lucide_sun_moon) },
-                    trailingText = appearance.label,
-                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
+                Text("Appearance", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                // Light, Dark, or Match my phone - remembered on this device.
+                AppearanceSegments(appearance, container::setAppearance)
             }
             EffyGroup(caption = "Help") {
-                // One help page (Help board): answers, contact, and a way to report an order.
-                AccountRow("Help", Res.drawable.lucide_circle_help) { nav.push(CustomerNavKey.HelpCenter) }
-                // Give feedback (guest or signed-in).
-                AccountRow("Give feedback", Res.drawable.lucide_message_square) { nav.push(CustomerNavKey.Feedback) }
-            }
-            if (updateAvailable && updateOffered) {
-                EffyGroup(caption = "App") {
+                if (updateAvailable && updateOffered) {
                     AccountRow(AppUpdateWords.AVAILABLE, Res.drawable.lucide_refresh_cw) {
                         container.analyticsDriver.capture(AnalyticsEvent.AppUpdateAction("available", "update"))
                         container.appUpdateGate.updateNow()
                     }
                 }
-            }
-            // The one entry to the full legal list (About is inside it).
-            EffyGroup(caption = "Legal") {
+                // One help page (Help board): answers, contact, and a way to report an order.
+                AccountRow("Help", Res.drawable.lucide_circle_help) { nav.push(CustomerNavKey.HelpCenter) }
+                AccountRow("Give feedback", Res.drawable.lucide_message_square) { nav.push(CustomerNavKey.Feedback) }
+                // The one entry to the full legal list (About is inside it).
                 AccountRow("Legal & policies", Res.drawable.lucide_file_text) { nav.push(CustomerNavKey.LegalIndex) }
             }
 
-            // No sign-out control on this screen; it lives on Security.
-
             state.error?.let { EffyInlineError(it) }
-            Text(
-                // 121 (FR-021): the version and build, so a customer can tell support which one they have.
-                "Effy for iPhone and Android · Version ${AppConfig.appVersion} (${AppConfig.appBuild})",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = EffySpacing.lg),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
+                EffySecondaryButton(
+                    "Sign out", onClick = { confirmingSignOut = true }, loading = state.loading,
+                    leading = { Icon(painterResource(Res.drawable.lucide_log_out), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+                Text(
+                    // 121 (FR-021): the version and build, so a customer can tell support which one they have.
+                    "Effy for iPhone and Android · Version ${AppConfig.appVersion} (${AppConfig.appBuild})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
+    }
+
+    if (confirmingSignOut) {
+        EffyConfirmSheet(
+            title = "Sign out of Effy?",
+            body = "Your cart and saved details on this phone are cleared. Sign in again any time.",
+            confirmLabel = "Sign out",
+            cancelLabel = "Stay signed in",
+            icon = Res.drawable.lucide_log_out,
+            onConfirm = {
+                confirmingSignOut = false
+                vm.signOut()
+            },
+            onDismiss = { confirmingSignOut = false },
+        )
     }
 }
 
-/** An account shortcut - a bordered square with an icon over a visible label (Account board). */
+/** One of the few things done often: a glyph in a circle, its name under it (the driver app's Account). */
 @Composable
-private fun AccountShortcut(label: String, icon: DrawableResource, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interactions = remember { MutableInteractionSource() }
+private fun RowScope.Quick(label: String, icon: DrawableResource, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val full = effyMotionFull()
+    val scale by animateFloatAsState(if (pressed && full) 0.94f else 1f, tween(90), label = "press")
     Column(
-        modifier = modifier
-            .heightIn(min = 80.dp)
-            .effyPress(interactions, 0.96f)
-            .clip(EffyStorefrontShape.card)
-            .effyFrame(EffyStorefrontShape.card)
-            .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
-            .padding(vertical = EffySpacing.md),
+        Modifier.weight(1f).widthIn(max = 130.dp).clickable(interactionSource = press, indication = null, role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.s, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
+        Box(
+            Modifier.size(64.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
+                .background(if (pressed) EffyRoles.primaryMuted else MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface) }
+        Text(label, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    }
+}
+
+/** Match my phone / Light / Dark, inline (the driver app's), each with its glyph; remembered on this device. */
+@Composable
+private fun AppearanceSegments(mode: AppearanceMode, onChange: (AppearanceMode) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().clip(EffyStorefrontShape.card).background(scheme.surfaceVariant).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(
+            Triple(AppearanceMode.System, "Auto", Res.drawable.lucide_smartphone),
+            Triple(AppearanceMode.Light, "Light", Res.drawable.lucide_sun),
+            Triple(AppearanceMode.Dark, "Dark", Res.drawable.lucide_sun_moon),
+        ).forEach { (m, label, icon) ->
+            val on = m == mode
+            val ground by animateColorAsState(if (on) scheme.background else scheme.background.copy(alpha = 0f), tween(160), label = "segment")
+            val ink = if (on) scheme.onBackground else scheme.onSurfaceVariant
+            Row(
+                Modifier.weight(1f).heightIn(min = EffySize.target).clip(EffyStorefrontShape.control).background(ground)
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onChange(m) })
+                    .semantics { if (m == AppearanceMode.System) contentDescription = "Auto, as your phone is set" }
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(17.dp), tint = ink)
+                Text(label, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = ink, maxLines = 1)
+            }
+        }
     }
 }
 
@@ -507,14 +555,8 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
                 )
             }
 
-            // Sign-out is not destructive (you sign back in).
+            // Signing out here is on Account; this is the one that ends every session.
             EffyGroup(caption = "Sessions") {
-                EffyNavRow(
-                    "Sign out",
-                    leading = { EffyRowIcon(Res.drawable.lucide_log_out) },
-                    onClick = { vm.signOut() },
-                    showChevron = false,
-                )
                 EffyNavRow(
                     "Sign out on all devices",
                     leading = { EffyRowIcon(Res.drawable.lucide_smartphone) },
@@ -605,15 +647,6 @@ private fun PrivacyScreen(container: AppContainer) {
                     destructive = true,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun InitialsAvatar(initials: String) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(initials, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }

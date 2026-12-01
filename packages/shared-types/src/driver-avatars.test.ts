@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest"
 
 import { DRIVER_AVATARS, isOfferedAvatar } from "./driver-avatars"
 
-const app = resolve(dirname(fileURLToPath(import.meta.url)), "../../../apps/driver-mobile/shared/src/commonMain")
+const apps = resolve(dirname(fileURLToPath(import.meta.url)), "../../../apps")
+const app = resolve(apps, "driver-mobile/shared/src/commonMain")
+const customerApp = resolve(apps, "customer-mobile/shared/src/commonMain")
 
 describe("driver avatars (125)", () => {
   it("ids are unique and of the shape the column allows; every one is described in its own words", () => {
@@ -29,5 +31,23 @@ describe("driver avatars (125)", () => {
   it("the app carries both pictures of every one", () => {
     const missing = DRIVER_AVATARS.flatMap((a) => [`composeResources/files/avatars/${a.id}.webp`, `composeResources/drawable/avatar_${a.id}.webp`]).filter((f) => !existsSync(resolve(app, f)))
     expect(missing).toEqual([])
+  })
+
+  it("is one list for both apps: the customer app's is the same, in the same order", () => {
+    const kt = readFileSync(resolve(customerApp, "kotlin/com/effyshopping/customer/mobile/features/avatar/domain/Avatars.kt"), "utf8")
+    const list = kt.slice(kt.indexOf("val AVATARS"), kt.indexOf("val DEFAULT_AVATAR"))
+    const twin = [...list.matchAll(/Avatar\("([^"]+)", "([^"]+)"(, retired = true)?\)/g)].map((m) => ({ id: m[1], description: m[2], ...(m[3] ? { retired: true } : {}) }))
+    expect(twin).toEqual(DRIVER_AVATARS)
+  })
+
+  it("the customer app carries both pictures of every one", () => {
+    const missing = DRIVER_AVATARS.flatMap((a) => [`composeResources/files/avatars/${a.id}.webp`, `composeResources/drawable/avatar_${a.id}.webp`]).filter((f) => !existsSync(resolve(customerApp, f)))
+    expect(missing).toEqual([])
+  })
+
+  it("fills the crowd's grid exactly (9 across, an even number of rows), and both defaults are on the list", () => {
+    expect(DRIVER_AVATARS.length % 18).toBe(0)
+    expect(isOfferedAvatar("a14")).toBe(true) // the driver's default, the parcel box
+    expect(isOfferedAvatar("u01")).toBe(true) // the customer's default, the shopping bag
   })
 })

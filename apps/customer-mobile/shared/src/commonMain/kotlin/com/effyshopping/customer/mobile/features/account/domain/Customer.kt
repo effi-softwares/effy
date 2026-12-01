@@ -20,6 +20,8 @@ data class Customer(
     val hasPassword: Boolean,
     val passwordSetAtIso: String?, // null = never (a permanent, first-class state)
     val createdAtIso: String,
+    /** The picture they chose (`AVATARS`); null until they do, when the app shows its default. */
+    val avatar: String? = null,
 ) {
     val isBarred: Boolean get() = standing == CustomerStanding.BARRED
 

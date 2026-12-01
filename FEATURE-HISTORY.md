@@ -4,6 +4,26 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Customer Account redesign + avatars** (2026-12-01, operator direction, no spec folder; follows 125). **BUILT; NOT MIGRATED, DEPLOYED OR
+WALKED.** The customer app's Account takes the driver app's layout, and customers get the drivers' avatars.
+- **Deploy.** `make db-up` (`20261205090000_customer_avatar.sql`) → `SERVICE=customer` → a customer app build. ⚠ `customer` reads the new column
+  in every customer query (`CUSTOMER_COLUMNS`): migrate first, or every signed-in call fails.
+- **What it does.** `PUT /customer/v1/avatar` (shared gateway 201/300) keeps an offered id (`isOfferedAvatar`, the one 125 list) in
+  `customer.avatar`; refused for a barred or closing customer before anything is written; `CustomerDTO.avatar` (null until chosen). Erasure
+  clears it. No gate: a customer is never asked; Account → tap the avatar opens the same crowd as the driver app.
+- **ONE LIST FOR BOTH APPS - 90 avatars** (operator: a new avatar goes into the list for every app). The 72 people and animals, plus 18
+  things made in the avatar kit (`things.py`): `t01`-`t17` (milk carton, apple, avocado, ice-cream cone, tomato, orange, strawberry,
+  coffee, cupcake, lemon, toast, honey jar, tin can, mushroom, pear, pineapple, cheese) and `u01`, the paper shopping bag. 90 = 9 x 10
+  fills the crowd's grid with no repeats; add 18 at a time. Order = the kit's `avatars.json` `order`. Defaults, both on the list: drivers
+  the parcel box (`a14`), customers the bag (`u01`). Pictures in both apps (256 + 800 px, ~3.6 MB each), held by `driver-avatars.test.ts`.
+  ⚠ The driver app's 18 new pictures need a driver app build too; no driver service change.
+- **Account:** avatar, name, email, a points pill; Orders · Saved · Notifications as circles; Shopping / Your account / Help lists unboxed;
+  Appearance inline (Auto / Light / Dark); Sign out (with a confirmation) moved here from Security, which keeps "Sign out on all devices".
+  No large title or bell on this page.
+- **Not done:** customer-web shows no avatar yet (it receives `avatar`) - the parity gap to close next.
+- **Verified:** customer service tests, shared-types tests, gateway capacity, customer-web typecheck, customer app host tests, Android and iOS
+  Kotlin compile, mobile guard. **Not verified:** on a phone, a real save, container tests. Known before this: `UnitPriceWordsTest`, `package-status.guard`.
+
 **125 - Driver Avatars** (built directly from the operator's design choices, no spec folder). **BUILT 2026-12-01; NOT MIGRATED,
 DEPLOYED OR WALKED.** A driver chooses one of 72 3D avatars; it replaces the initials circle in all six places.
 - **Deploy.** `make db-up` (`20261204090000_driver_avatar.sql`) → `driver` → a driver app build. ⚠ `driver` reads the new column: migrate first.

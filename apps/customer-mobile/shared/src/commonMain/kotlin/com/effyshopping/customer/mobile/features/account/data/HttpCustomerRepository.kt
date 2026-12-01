@@ -5,6 +5,7 @@ import com.effyshopping.customer.mobile.contract.PasswordWriteDTO
 import com.effyshopping.customer.mobile.contract.PasswordWriteDTOMode
 import com.effyshopping.customer.mobile.contract.PasswordWriteResultDTO
 import com.effyshopping.customer.mobile.contract.CustomerDTO
+import com.effyshopping.customer.mobile.contract.CustomerAvatarRequestDTO
 import com.effyshopping.customer.mobile.contract.ResetConfirmDTO
 import com.effyshopping.customer.mobile.contract.UpdateCustomerDTO
 import com.effyshopping.customer.mobile.core.error.AppError
@@ -45,6 +46,12 @@ class HttpCustomerRepository(private val edge: HttpClient) : CustomerRepository 
             // `""` clears; `null` would be dropped by `explicitNulls = false` and the clear would
             // silently no-op. The callers pass "" for a cleared field, never null.
             setBody(UpdateCustomerDTO(familyName = family, givenName = given, phone = phone))
+        }.ensureSuccess().body<CustomerDTO>().toDomain()
+    }
+
+    override suspend fun chooseAvatar(avatar: String): Customer = request {
+        edge.put("customer/v1/avatar") {
+            setBody(CustomerAvatarRequestDTO(avatar = avatar))
         }.ensureSuccess().body<CustomerDTO>().toDomain()
     }
 
