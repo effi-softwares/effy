@@ -51,11 +51,11 @@ object EffyColor {
     }
 
     object Dark {
-        val background = Color(0xFF09090B)
+        val background = Color(0xFF18181B)
         val foreground = Color(0xFFFAFAFA)
         val card = Color(0xFF18181B)
         val cardForeground = Color(0xFFFAFAFA)
-        val popover = Color(0xFF18181B)
+        val popover = Color(0xFF27272A)
         val popoverForeground = Color(0xFFFAFAFA)
         val primary = Color(0xFF60A5FA)
         val primaryForeground = Color(0xFFFFFFFF)
@@ -76,8 +76,8 @@ object EffyColor {
         val disabled = Color(0xFF27272A)
         val disabledForeground = Color(0xFFA1A1AA)
         val placeholder = Color(0xFFA1A1AA)
-        val border = Color(0xFF27272A)
-        val input = Color(0xFF3F3F46)
+        val border = Color(0xFF3F3F46)
+        val input = Color(0xFF52525B)
         val ring = Color(0xFF60A5FA)
         val primaryMuted = Color(0xFF172554)
         val brand = Color(0xFF10B981)

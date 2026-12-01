@@ -155,6 +155,17 @@
 
   color-scheme: dark;
 }
+/* The driver app's dark ground (operator, 2026-12-01): charcoal, not near-black. Read ONLY by
+   gen-compose-theme.mjs for the driver target, laid over the dark block above; no web element carries
+   this class. Every step moves up one zinc shade: ground zinc-900, sheets keep the card value (so a
+   skeleton's base and highlight still differ), menus zinc-800, lines zinc-700, field edges zinc-600.
+   check-tokens.mjs holds the merged set to every pair the dark block is held to. */
+.driver-dark {
+  --background: #18181b;
+  --popover: #27272a;
+  --border: #3f3f46;
+  --input: #52525b;
+}
 
 :root {
   --radius: 0.5rem;

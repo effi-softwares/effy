@@ -23,6 +23,8 @@ const TARGETS = [
     typographyOut: resolve(here, "../compose-driver/EffyTypography.kt"),
     shapeOut: resolve(here, "../compose-driver/EffyStorefrontShape.kt"),
     resPkg: "com.effyshopping.driver.mobile.resources",
+    // The driver app's charcoal dark ground (2026-12-01), laid over `.dark`.
+    darkOverride: ".driver-dark",
   },
 ];
 
@@ -165,7 +167,10 @@ function generate(target) {
   const css = stripComments(readFileSync(CONSOLE_CSS, "utf8"));
   const colorCss = stripComments(readFileSync(STOREFRONT_CSS, "utf8"));
   const light = parseBlock(colorCss, ":root");
-  const dark = parseBlock(colorCss, ".dark");
+  const dark = {
+    ...parseBlock(colorCss, ".dark"),
+    ...(target.darkOverride ? parseBlock(colorCss, target.darkOverride) : {}),
+  };
 
   const radiusRem = (name) => {
     const m = css.match(new RegExp(`${name}\\s*:\\s*([\\d.]+)rem`));
