@@ -49,7 +49,10 @@ data class CollectionRun(
     /** Rev 2 - the run map. */
     val map: com.effyshopping.driver.mobile.core.map.RunMap? = null,
 ) {
-    val allCollected: Boolean get() = stops.isNotEmpty() && stops.all { it.status == StopStatus.COLLECTED || it.status == StopStatus.SHORT }
+    /** Shops still to be collected from, or said to have nothing; until there are none the hub takes nothing (093). */
+    val toCollect: List<CollectionStop> get() = stops.filterNot { it.status == StopStatus.COLLECTED || it.status == StopStatus.SHORT }
+
+    val allCollected: Boolean get() = stops.isNotEmpty() && toCollect.isEmpty()
 }
 
 data class CollectionPackage(

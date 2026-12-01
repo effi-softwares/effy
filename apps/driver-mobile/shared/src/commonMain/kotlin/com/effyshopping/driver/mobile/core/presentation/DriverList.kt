@@ -1,8 +1,5 @@
 package com.effyshopping.driver.mobile.core.presentation
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,13 +23,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
@@ -109,7 +103,8 @@ fun DriverStopRow(
     ) {
         val (ground, ink) = when {
             done -> EffyRoles.brandMuted to EffyRoles.brand
-            icon != null -> EffyRoles.primaryMuted to EffyRoles.link
+            icon != null && onClick != null -> EffyRoles.primaryMuted to EffyRoles.link
+            icon != null -> scheme.surfaceVariant to scheme.onSurfaceVariant
             else -> scheme.surfaceVariant to scheme.onBackground
         }
         Box(Modifier.size(36.dp).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
@@ -122,37 +117,6 @@ fun DriverStopRow(
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             meta?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        }
-    }
-}
-
-/**
- * How far through a run: a piece per stop, filling as each is finished - rose where one was not delivered, blue for the
- * one now. A long run is one bar, where pieces would be slivers.
- */
-@Composable
-fun DriverSegments(total: Int, done: Int, problems: Int, words: String, modifier: Modifier = Modifier, height: Dp = 8.dp) {
-    if (total <= 0) return
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val still = LocalReducedMotion.current
-    Row(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = words }, horizontalArrangement = Arrangement.spacedBy(if (total > 20) 0.dp else 4.dp)) {
-        if (total > 20) {
-            Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
-                Box(Modifier.fillMaxWidth((done.toFloat() / total).coerceIn(0f, 1f)).height(height).clip(CircleShape).background(EffyRoles.brandFill))
-            }
-        } else {
-            repeat(total) { i ->
-                val ink by animateColorAsState(
-                    when {
-                        i < done - problems -> EffyRoles.brandFill
-                        i < done -> EffyRoles.problemFill
-                        i == done -> EffyRoles.link
-                        else -> track
-                    },
-                    if (still) snap() else tween(420, easing = DriverArrive), label = "piece",
-                )
-                Box(Modifier.weight(1f).height(height).clip(CircleShape).background(ink))
-            }
         }
     }
 }

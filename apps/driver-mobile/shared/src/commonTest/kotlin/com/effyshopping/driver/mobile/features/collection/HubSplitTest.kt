@@ -1,9 +1,13 @@
 package com.effyshopping.driver.mobile.features.collection
 
+import com.effyshopping.driver.mobile.features.collection.domain.CollectionRun
+import com.effyshopping.driver.mobile.features.collection.domain.CollectionStop
 import com.effyshopping.driver.mobile.features.collection.domain.EffyGroup
 import com.effyshopping.driver.mobile.features.collection.domain.HubSplit
+import com.effyshopping.driver.mobile.features.collection.domain.StopStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -30,5 +34,16 @@ class HubSplitTest {
         val split = HubSplit(scannedTotal = 3, toCourier = 3, effy = emptyList())
         assertTrue(split.effy.isEmpty())
         assertEquals(0, split.dueToday)
+    }
+
+    /** 093: the hub takes nothing while a shop is still to come; one with nothing to give counts as done. */
+    @Test
+    fun theHubWaitsForEveryShop() {
+        fun stop(id: String, status: StopStatus) = CollectionStop(id, 1, "Shop $id", "S$id", 1, status)
+        val run = CollectionRun("r", "assigned", listOf(stop("a", StopStatus.COLLECTED), stop("b", StopStatus.ASSIGNED), stop("c", StopStatus.SHORT)))
+        assertEquals(listOf("b"), run.toCollect.map { it.stopId })
+        assertFalse(run.allCollected)
+        assertTrue(run.copy(stops = run.stops.filter { it.stopId != "b" }).allCollected)
+        assertFalse(run.copy(stops = emptyList()).allCollected)
     }
 }

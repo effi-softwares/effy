@@ -22,6 +22,7 @@ import com.effyshopping.driver.mobile.features.today.presentation.HomeTone
 import com.effyshopping.driver.mobile.features.today.presentation.mark
 import com.effyshopping.driver.mobile.core.presentation.DriverTabMark
 import com.effyshopping.driver.mobile.features.today.presentation.TodayUiState
+import com.effyshopping.driver.mobile.features.today.presentation.HomeRun
 import com.effyshopping.driver.mobile.features.today.presentation.homeBlock
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,6 +56,8 @@ class HomeBlockTest {
     @Test fun a_drop_is_blue_before_its_window_orange_in_it_and_rose_after() {
         assertEquals(HomeTone.Run, block(delivery, window = WindowState.Upcoming).tone)
         assertEquals("Drop 4 of 7", block(delivery, window = WindowState.Upcoming).kicker)
+        // The way to the whole run, its deadline and its map.
+        assertEquals(HomeRun(delivery.activeRunId!!, Phase.DELIVERY), block(delivery, window = WindowState.Upcoming).run)
         assertEquals(HomeTone.Due, block(delivery, window = WindowState.Due).tone)
         assertEquals("Drop 4 of 7 · due now", block(delivery, window = WindowState.Due).kicker)
         val late = block(delivery, window = WindowState.Late)

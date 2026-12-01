@@ -305,6 +305,7 @@ private fun Gallery(screen: String) {
         )
         "scan-shop" -> ShopStopScreen(CollectionUiState(run = collectionRun, stop = shopStop), 3, 5, noop, noop, { _, _ -> }, {}, { _, _, _ -> }, {}, noop, {}, noop, startScanning = true)
         "hub" -> HubCheckinScreen(CollectionUiState(run = collectionRun.copy(stops = stops.map { it.copy(status = StopStatus.COLLECTED) })), "Carlton hub", noop, { _, _ -> }, noop, {})
+        "hub-early" -> HubCheckinScreen(CollectionUiState(run = collectionRun), "Carlton hub", noop, { _, _ -> }, noop, {})
         "hub-done" -> HubCheckinScreen(
             CollectionUiState(run = collectionRun, hubSplit = HubSplit(17, 4, listOf(EffyGroup("Today, 4 pm – 6 pm", 8, true), EffyGroup("Today, 6:30 pm – 8:30 pm", 2, true), EffyGroup("Thu 15 Oct, 10 am – 12 pm", 3, false)), "4:00 pm")),
             "Carlton hub", noop, { _, _ -> }, noop, {}, nextRun = "Your delivery run opens at 3:15 pm" to "Today, 4 pm – 6 pm · 7 drops · it's on Today.",

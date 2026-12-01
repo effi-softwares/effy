@@ -52,7 +52,11 @@ data class HomeBlock(
     val navigateTo: String? = null,
     /** What a tap on the words opens. */
     val opens: TodayItem? = null,
+    /** The run this is part of: a tap on [kicker] opens the whole of it. */
+    val run: HomeRun? = null,
 )
+
+data class HomeRun(val id: String, val phase: Phase)
 
 private fun count(n: Int, one: String, many: String = "${one}s") = if (n == 1) "1 $one" else "$n $many"
 
@@ -87,7 +91,7 @@ fun homeBlock(
             val back = today.toReturn
             when {
                 runId != null && active != null && !open -> opens(runName(today.phase), runId, today.phase, today.opening?.label, minutes, today.dueLabel)
-                runId != null && active != null -> working(today, active, driver, window, hubTo)
+                runId != null && active != null -> working(today, active, driver, window, hubTo).copy(run = HomeRun(runId, today.phase))
                 load != null && !open -> opens("Delivery run", load.runId, Phase.DELIVERY, today.opening?.label, minutes, today.dueLabel)
                 load != null -> HomeBlock(
                     "load-${load.runId}", HomeTone.Run, "Load the van", "Delivery run · first step",
@@ -103,7 +107,7 @@ fun homeBlock(
                             "Check ${if (back.count == 1) "it" else "them"} back in and the run is done.",
                             driver.hubAddress?.let { "The hub is at $it." },
                         ),
-                        HomeAction.Return(back.runId, back.bagCodes.isNotEmpty()), navigateTo = hubTo,
+                        HomeAction.Return(back.runId, back.bagCodes.isNotEmpty()), navigateTo = hubTo, run = HomeRun(back.runId, Phase.DELIVERY),
                     )
                 }
                 today.upcoming.isNotEmpty() -> {
@@ -213,17 +217,6 @@ private fun finished(day: HistoryDay?): HomeBlock? {
 internal fun doneDrops(day: HistoryDay): String {
     val back = day.drops.count { it.failureReason != null }
     return listOfNotNull("${day.drops.size - back} delivered".takeIf { day.drops.size > back }, "$back returned to the hub".takeIf { back > 0 }).joinToString(" · ")
-}
-
-/** "3 of 7 delivered · 1 not delivered · finish by 6 pm". */
-internal fun progressWords(today: Today): String? {
-    val p = today.progress ?: return null
-    if (p.total <= 0) return null
-    return if (today.phase == Phase.COLLECTION) {
-        listOfNotNull("${p.done} of ${p.total} shops collected", "${count(p.packagesInVan, "package")} in the van", today.dueLabel?.let { "finish by $it" })
-    } else {
-        listOfNotNull("${p.delivered} of ${p.total} delivered", p.notDelivered.takeIf { it > 0 }?.let { "$it not delivered" }, today.dueLabel?.let { "finish by $it" })
-    }.joinToString(" · ")
 }
 
 internal fun laterWords(r: UpcomingRound): String {

@@ -68,7 +68,6 @@ import com.effyshopping.driver.mobile.core.presentation.DriverListRow
 import com.effyshopping.driver.mobile.core.presentation.DriverLoading
 import com.effyshopping.driver.mobile.core.presentation.DriverMessage
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
-import com.effyshopping.driver.mobile.core.presentation.DriverSegments
 import com.effyshopping.driver.mobile.core.presentation.DriverSheet
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
 import com.effyshopping.driver.mobile.core.presentation.DriverSkeleton
@@ -171,7 +170,7 @@ fun TodayScreen(
             HomeBlockView(
                 block, onDuty, Modifier.weight(1f), busy = working,
                 onDutyPill = { sheet = TodaySheet.Shift }, onLock = phone?.lock, bell = bell, onAct = act, onNavigate = onNavigate,
-                onOpen = { onOpenItem(it, false) },
+                onOpen = { onOpenItem(it, false) }, onOpenRun = onOpenRun,
             )
             Column(Modifier.fillMaxWidth().heightIn(max = under).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 4.dp + bar)) {
                 Column(Modifier.padding(horizontal = DriverEdge)) {
@@ -209,7 +208,7 @@ private val Veil: Color get() = EffyRoles.blockInk.copy(alpha = 0.18f)
 @Composable
 private fun HomeBlockView(
     block: HomeBlock, onDuty: Boolean, modifier: Modifier, busy: Boolean,
-    onDutyPill: () -> Unit, onLock: (() -> Unit)?, bell: @Composable () -> Unit, onAct: (HomeAction) -> Unit, onNavigate: (String) -> Unit, onOpen: (TodayItem) -> Unit,
+    onDutyPill: () -> Unit, onLock: (() -> Unit)?, bell: @Composable () -> Unit, onAct: (HomeAction) -> Unit, onNavigate: (String) -> Unit, onOpen: (TodayItem) -> Unit, onOpenRun: (runId: String, phase: Phase) -> Unit,
 ) {
     val still = LocalReducedMotion.current
     val ground by animateColorAsState(block.tone.ground(), if (still) snap() else tween(420), label = "ground")
@@ -240,7 +239,7 @@ private fun HomeBlockView(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    b.kicker?.let { Text(it, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockInk) }
+                    b.kicker?.let { Kicker(it, b.run?.let { run -> { onOpenRun(run.id, run.phase) } }) }
                     BigWords(b.big)
                     if (b.lines.isNotEmpty()) {
                         Text(b.lines.joinToString("\n"), fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium, color = EffyRoles.blockInk)
@@ -272,6 +271,21 @@ private fun HomeAction.words(block: HomeBlock): Pair<String, DrawableResource> =
     is HomeAction.Scan -> (if (block.key.startsWith("stop-")) "Scan packages" else "I'm here - scan") to Res.drawable.lucide_scan_line
     is HomeAction.CheckIn -> "Check in" to Res.drawable.lucide_warehouse
     is HomeAction.Return -> (if (scan) "Scan in" else "Check in") to Res.drawable.lucide_scan_line
+}
+
+/** Where in the run this is - and the way to the whole of it, with its deadline, its map and every stop. */
+@Composable
+private fun Kicker(words: String, onOpenRun: (() -> Unit)?) {
+    // A full touch target, its spare room above: the words stay close to what they introduce.
+    Box(
+        onOpenRun?.let { Modifier.clip(EffyStorefrontShape.control).clickable(role = Role.Button, onClickLabel = "Open the run", onClick = it).heightIn(min = DriverSize.target) } ?: Modifier,
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(words, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockInk)
+            if (onOpenRun != null) DriverIcon(Res.drawable.lucide_chevron_right, size = 20.dp, tint = EffyRoles.blockInk)
+        }
+    }
 }
 
 /** As big as the longest word allows, so a street name is never broken in the middle. */
@@ -391,21 +405,6 @@ private fun UnderTheBlock(
             Text("Last loaded copy - changes since then won't show.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (runId != null && open) {
-        progressWords(today)?.let { words ->
-            val p = today.progress!!
-            Column(
-                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open the run") { onOpenRun(runId, today.phase) }.padding(horizontal = DriverEdge, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                DriverSegments(p.total, p.done, p.notDelivered, words)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(words, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    DriverIcon(Res.drawable.lucide_chevron_right, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
     // Before it opens the block is the run's, not the first stop's: the first stop heads the list.
     val stops = (if (open) emptyList() else listOfNotNull(today.active)) + today.upNext
     if (stops.isNotEmpty()) {
@@ -416,9 +415,10 @@ private fun UnderTheBlock(
             DriverStopRow(
                 number = if (hubRow) null else n++,
                 title = if (hubRow) "Hub check-in" else (item.street ?: item.title),
-                meta = if (hubRow) listOfNotNull(driver.hub?.takeIf { it.isNotBlank() }, "hand over every package · ends the run").joinToString(" · ") else upNextMeta(item, collection),
+                meta = if (hubRow) "After the last shop" else upNextMeta(item, collection),
                 last = i == stops.lastIndex, icon = if (hubRow) Res.drawable.lucide_warehouse else null,
-                onClick = { onOpenItem(item, false) },
+                // The hub is only ever here while a shop is still to come; checking in then is refused. It opens from the block, in its turn.
+                onClick = if (hubRow) null else ({ onOpenItem(item, false) }),
             )
         }
     }

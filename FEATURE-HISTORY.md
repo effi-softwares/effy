@@ -30,6 +30,9 @@ DEPLOYED OR WALKED.** A driver chooses one of 72 3D avatars; it replaces the ini
 - **The loading screen (2026-12-01, operator chose "Road").** `DriverWorking` replaces the small spinner while an Effy phone starts and while work is sent
   before it is handed over: the splash's mark in the splash's place (`DriverMark.kt`, shared with `DriverIntro`), its wheel steering, a
   road going by. It starts to move after 0.3 s, and after 8 s says "Still working. Your signal may be weak."
+- **Today, less below the block (2026-12-01, operator).** The progress bar and its line are gone; the block's "Stop 1 of 1 >" opens the run.
+  The hub row under it says "After the last shop", greyed and not tappable, and the hub check-in screen says "Not yet - collect from ... first"
+  while a shop is left. The server already refused that (093, `stops_outstanding`); the app now says so before the driver tries.
 
 **124 - Shared Driver Phones** ([specs/124-shared-driver-phones](specs/124-shared-driver-phones/spec.md)). ✅ **BUILT
 2026-11-30; APPLIED, SEEDED AND DEPLOYED TO DEV (operator, same day); NOT WALKED.** Constitution **v4.1.0** (operator, 2026-11-30): a driver PIN on

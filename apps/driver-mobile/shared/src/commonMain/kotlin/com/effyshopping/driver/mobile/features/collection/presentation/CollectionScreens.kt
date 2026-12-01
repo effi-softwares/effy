@@ -640,6 +640,7 @@ fun HubCheckinScreen(
     val sortByBag = run?.hubSort.orEmpty().flatMap { hs -> hs.bagCodes.ifEmpty { listOf(hs.packageCode) }.map { it to hs } }.toMap()
     fun comingBags(s: com.effyshopping.driver.mobile.features.collection.domain.CollectionStop) =
         s.bags.filter { b -> sortByBag.isEmpty() || b.code in sortByBag }
+    val first = run?.takeIf { split == null && !state.checkInSending }?.toCollect.orEmpty()
     if (run != null && split == null && !state.checkInSending) {
         accounting?.let { scanned ->
             val done = scanned.map { it.code }.toSet()
@@ -704,6 +705,8 @@ fun HubCheckinScreen(
         )
         return
     }
+    val scannable = run?.stops.orEmpty().any { it.status.done && comingBags(it).isNotEmpty() }
+    val inVan = run?.stops.orEmpty().filter { it.status.done }.sumOf { it.packageCount }
     Column(Modifier.fillMaxSize()) {
         DriverInlineBar("Hub check-in", backLabel = "Run", onBack = onBack)
         Column(
@@ -723,9 +726,11 @@ fun HubCheckinScreen(
                     CheckedIn(split, nextRun)
                 }
                 state.checkInSending -> Sending()
+                // Too early: said here, not found out from a refusal - or, with no signal, after the driver has gone.
+                first.isNotEmpty() -> NotYet(hubName, first.map { it.shopName })
                 else -> {
                     Confirm(run, hubName, onNavigate, hubAddress, hubTo)
-                    if (run != null && run.stops.any { it.bagCodes.isNotEmpty() }) {
+                    if (scannable) {
                         DriverButton("Scan bags off the van", onClick = { scanning = true }, icon = Res.drawable.lucide_scan_line, modifier = Modifier.fillMaxWidth())
                         DriverAlert(
                             DriverAlertKind.Info, Res.drawable.lucide_info,
@@ -739,16 +744,34 @@ fun HubCheckinScreen(
         DriverActionBar {
             if (split != null || state.checkInSending) {
                 DriverButton("Back to Today", onClick = onDone, modifier = Modifier.fillMaxWidth())
+            } else if (first.isNotEmpty()) {
+                DriverButton("Back", onClick = onBack, modifier = Modifier.fillMaxWidth())
             } else {
-                val scannable = run?.stops?.any { it.bagCodes.isNotEmpty() } == true
                 DriverSwipeToConfirm(
-                    if (scannable) "Swipe to check in without scanning" else "Swipe to check in",
+                    "Swipe to check in",
                     onConfirm = { if (scannable) accounting = emptyList() else onCheckIn(emptyList(), emptyList()) },
                     enabled = !state.isWorking,
-                    note = if (scannable) "Fallback - use only if the labels won't scan" else "Hand every package to the hub team",
+                    note = when {
+                        scannable -> "Without scanning - only if the labels won't scan"
+                        run != null && inVan == 0 -> "Nothing to hand over. This ends the run."
+                        else -> "Hand every package to the hub team"
+                    },
                 )
             }
         }
+    }
+}
+
+/** A shop is still to come. */
+@Composable
+private fun NotYet(hubName: String?, shops: List<String>) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Not yet", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+        Text(
+            (if (shops.size == 1) "Collect from ${shops.single()} first." else "Collect from ${shops.size} shops first: ${shops.joinToString(", ")}.") +
+                " Then check everything in at ${hubName?.takeIf { it.isNotBlank() } ?: "the hub"}.",
+            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
