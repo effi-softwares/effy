@@ -1,5 +1,10 @@
 package com.effyshopping.customer.mobile.app
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalDensity
 import com.effyshopping.customer.mobile.features.catalog.presentation.CategoryBrowseScreen
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
 import com.effyshopping.customer.mobile.core.presentation.LocalEffySharedTransition
@@ -320,8 +325,12 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
         LocalIsIos provides (platformTag() == "ios"),
     ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    // Whether the bar (not the rail) is in use - it then keeps a tab's own page clear of the phone's bottom edge.
-    val barAtBottom = rememberUpdatedState(navigationPresentationFor(maxWidth) == NavigationPresentation.BottomBar)
+    // A phone-width window floats the tab bar over its tabs' pages (a wide one has the rail beside them). While the keyboard
+    // is up it takes the bottom of the screen, so the bar steps aside rather than ride on it. One state for both the bar and
+    // the room the pages leave for it (rememberBottomInsetDecorator).
+    val compact = navigationPresentationFor(maxWidth) == NavigationPresentation.BottomBar
+    val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val barShown = rememberUpdatedState(compact && !keyboardUp)
     ResponsiveNavigation(
         destinations = CUSTOMER_TAB_ROOTS.map { root ->
             ResponsiveDestination(
@@ -332,7 +341,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
         },
         selectedTab = navState.activeTab,
         onSelectTab = { selectTabOrAskToSignIn(it) },
-        showNavigation = navState.showBottomBar,
+        showNavigation = navState.showBottomBar && (barShown.value || !compact),
         // The storefront tab bar: the driver app's, four tabs, the cart's count on Cart.
         bottomBar = {
             EffyTabBar(
@@ -369,7 +378,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberBackAffordanceDecorator(navState),
-                rememberBottomInsetDecorator(navState, barAtBottom),
+                rememberBottomInsetDecorator(navState, barShown),
             ),
             transitionSpec = {
                 when {
@@ -600,6 +609,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                     CartScreen(
                         container = container,
                         onProductClick = { navState.push(CustomerNavKey.Product(it)) },
+                        onLineClick = { id, variantId -> navState.push(CustomerNavKey.Product(id, variantId)) },
                         onSeeAllSale = { navState.push(CustomerNavKey.Results(title = "On sale", saleOnly = true)) },
                         onCheckout = {
                             // Return them to checkout, not to a tab root.
@@ -784,7 +794,13 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
         }
     }
     // A shell-wide message, over the tab bar: what a fallback says (109 FR-015).
-    EffySnackbarHost(shellSnackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = customerTabBarHeight() + 8.dp))
+    EffySnackbarHost(
+        shellSnackbar,
+        modifier = Modifier.align(Alignment.BottomCenter).then(
+            if (navState.showBottomBar && barShown.value) Modifier.padding(bottom = customerTabBarHeight() + 8.dp)
+            else Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 8.dp),
+        ),
+    )
     }
     }
 }

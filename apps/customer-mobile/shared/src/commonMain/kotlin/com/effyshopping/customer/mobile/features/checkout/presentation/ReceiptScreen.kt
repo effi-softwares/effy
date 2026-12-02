@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.customer.mobile.core.presentation.EffyNote
 import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
 import com.effyshopping.customer.mobile.core.presentation.EffyPageHeroTitle
@@ -243,14 +244,11 @@ fun ReceiptScreen(
         ) {
             when (val s = state) {
                 ReceiptUiState.Loading -> ReceiptSkeleton()
-                ReceiptUiState.Pending -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                    Text("We’re confirming your payment", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Your order will appear in your order history shortly.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                ReceiptUiState.Pending -> EffyPageHero(
+                    title = "We’re confirming your payment",
+                    icon = Res.drawable.lucide_refresh_cw,
+                    body = "Your order will appear in your order history shortly.",
+                )
                 is ReceiptUiState.Ready -> ReceiptBody(container, s.receipt, confirmation = onDone != null)
             }
         }
@@ -275,7 +273,8 @@ fun ReceiptScreen(
             }
         }
     }
-    EffySnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+    // Above the pinned bar, and the floating tab bar under it when this is the order confirmation (a tab's own page).
+    EffySnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp + LocalBarRoom.current))
     }
 
     if (askingOffers) {

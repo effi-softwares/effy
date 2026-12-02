@@ -142,7 +142,8 @@ fun EffyEmptyState(
     onAction: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = EffySpacing.xxxl, vertical = EffySpacing.xl),
+        // Centred in what the page shows, above a floating tab bar when there is one.
+        modifier = modifier.fillMaxSize().padding(bottom = LocalBarRoom.current).padding(horizontal = EffySpacing.xxxl, vertical = EffySpacing.xl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

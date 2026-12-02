@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
 import com.effyshopping.customer.mobile.core.presentation.EffyPage
 import androidx.compose.animation.animateColorAsState
@@ -302,7 +303,7 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
 
     // The driver app's Account (2026-12-01): who they are at the top - their avatar, their name - then the few things done
     // often, then the lists, unboxed.
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = EffySpacing.lg)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = EffySpacing.lg + LocalBarRoom.current)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,

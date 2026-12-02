@@ -1,10 +1,17 @@
 package com.effyshopping.customer.mobile.features.cart.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.effyshopping.customer.mobile.resources.lucide_info
+import com.effyshopping.customer.mobile.resources.lucide_tag
 import com.effyshopping.customer.mobile.core.presentation.AgeBadge
 import com.effyshopping.customer.mobile.core.presentation.AgeWords
 import com.effyshopping.customer.mobile.core.presentation.UnitPriceText
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +55,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyGhostButton
 import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffyLargeTitleBar
-import com.effyshopping.customer.mobile.core.presentation.EffyNotice
 import com.effyshopping.customer.mobile.core.presentation.EffyNumberRoll
 import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
@@ -67,9 +72,7 @@ import com.effyshopping.customer.mobile.features.cart.domain.CartBlockedReason
 import com.effyshopping.customer.mobile.features.cart.domain.CartDiscount
 import com.effyshopping.customer.mobile.features.cart.domain.GuestCartLine
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.lucide_info
 import com.effyshopping.customer.mobile.resources.lucide_shopping_cart
-import com.effyshopping.customer.mobile.resources.lucide_tag
 import com.effyshopping.customer.mobile.resources.lucide_trash_2
 import com.effyshopping.mobile.design.EffySpacing
 import com.effyshopping.mobile.kit.ui.EffyPullToRefresh
@@ -97,6 +100,8 @@ fun CartScreen(
     onBrowse: () -> Unit = {},
     /** 087 (Cart board) - the "On sale now" rail. */
     onProductClick: (String) -> Unit = {},
+    /** A line opens its product, on the size in the cart. */
+    onLineClick: (productId: String, variantId: String) -> Unit = { id, _ -> onProductClick(id) },
     onSeeAllSale: () -> Unit = {},
 ) {
     val cart by container.cart.state.collectAsState()
@@ -176,39 +181,28 @@ fun CartScreen(
                     modifier = Modifier.fillMaxSize().nestedScroll(collapse.connection),
                     contentPadding = PaddingValues(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
                 ) {
+                    // The Account pages' style (2026-12-01): captioned parts on the ground; notes are lines, never tinted boxes.
                     item(key = "count") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "${cart.itemCount} ${if (cart.itemCount == 1) "item" else "items"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Caption("${cart.itemCount} ${if (cart.itemCount == 1) "item" else "items"}", Modifier.weight(1f))
                             EffyGhostButton("Empty cart", onClick = { confirmingClear = true }, leading = Res.drawable.lucide_trash_2)
                         }
                     }
                     itemsIndexed(lines, key = { _, it -> it.variantId }) { i, line ->
                         Column(Modifier.animateItem()) {
                             if (i > 0) EffyHairline(inset = false)
-                            CartRow(line, container, ::onRemoved)
+                            CartRow(line, container, ::onRemoved, onOpen = { onLineClick(line.productId, line.variantId) })
                         }
                     }
                     if (lines.any { it.ageRestricted }) {
-                        item(key = "age") {
-                            Text(
-                                AgeWords.CART_SENTENCE,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = EffySpacing.md),
-                            )
-                        }
+                        item(key = "age") { EffyNote(AgeWords.CART_SENTENCE, Modifier.padding(top = EffySpacing.md), icon = Res.drawable.lucide_info) }
                     }
                     item(key = "summary") {
                         Column(
                             modifier = Modifier.padding(top = EffySpacing.xl, bottom = EffySpacing.xl),
                             verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
                         ) {
-                            Text("Order summary", style = MaterialTheme.typography.titleLarge)
+                            Caption("Order summary")
                             // Promotional code - signed-in only.
                             if (signedIn) {
                                 PromoField(
@@ -224,9 +218,7 @@ fun CartScreen(
                                 EffyDetailRow(label, "−" + money(p.goodsAmount, currency), valueColor = com.effyshopping.customer.mobile.core.theme.EffyRoles.brand)
                             }
                             // Offers not applying yet, each with the one thing to do about it.
-                            cart.promotionsNotApplied.forEach { n ->
-                                Text("${n.headline}: ${n.detail}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            cart.promotionsNotApplied.forEach { n -> EffyNote("${n.headline}: ${n.detail}", icon = Res.drawable.lucide_tag) }
                             EffyDetailRow("Delivery", "Calculated at checkout")
                             EffyHairline(inset = false, modifier = Modifier.padding(vertical = EffySpacing.xs))
                             EffyDetailRow("Total", money(cart.grandTotalAmount, currency) + " + delivery", emphasised = true)
@@ -237,13 +229,11 @@ fun CartScreen(
                                 Text("Saving your changes…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             // Said only to a guest. A signed-in shopper was told this too.
-                            if (!signedIn) {
-                                EffyNotice("You’ll sign in at checkout. Your cart is kept.", icon = Res.drawable.lucide_info)
-                            }
+                            if (!signedIn) EffyNote("You’ll sign in at checkout. Your cart is kept.", icon = Res.drawable.lucide_info)
                             // 087 (Cart board) - the points the shopper holds, said before checkout.
                             // Only when they have some; a guest has none to read.
                             points?.let { p ->
-                                EffyNotice(
+                                EffyNote(
                                     "You have ${formatPoints(p.points)} points (worth ${money(p.valueAmount, currency)}). Use them to pay at checkout.",
                                     icon = Res.drawable.lucide_coins,
                                 )
@@ -256,7 +246,7 @@ fun CartScreen(
                             Column(Modifier.padding(bottom = EffySpacing.xl), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                                 // The list already has its gutter - so not EffySectionHeader, which adds one.
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("On sale now", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                    Caption("On sale now", Modifier.weight(1f))
                                     EffyTextLink("See all", onClick = onSeeAllSale, modifier = Modifier.heightIn(min = EffyMinTouchTarget))
                                 }
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
@@ -293,7 +283,8 @@ fun CartScreen(
                 EffyPrimaryButton("Go to checkout", onClick = onCheckout, enabled = cart.checkout.allowed)
             }
         }
-        EffySnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp))
+        // Above the checkout bar, and the floating tab bar under it.
+        EffySnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp + LocalBarRoom.current))
     }
 }
 
@@ -312,7 +303,7 @@ private fun PromoField(
     var busy by remember { mutableStateOf(false) }
 
     if (applied != null) {
-        EffyNotice("${applied.code} applied - ${applied.label}", icon = Res.drawable.lucide_tag, positive = true)
+        EffyNote("${applied.code} applied - ${applied.label}", icon = Res.drawable.lucide_tag)
         EffyTextLink("Remove code", enabled = !busy, onClick = {
             busy = true
             scope.launch { onRemove(); busy = false }
@@ -345,11 +336,20 @@ private fun PromoField(
     }
 }
 
-/** One cart line - picture, name, each-price, line total, stepper and Remove (Cart board). */
+/** A part's caption, as every group under Account is captioned. */
 @Composable
-private fun CartRow(line: GuestCartLine, container: AppContainer, onRemoved: (GuestCartLine) -> Unit) {
+private fun Caption(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.semantics { heading() })
+}
+
+/**
+ * One cart line - picture, name, each-price, line total, stepper and Remove (Cart board). The line opens its product ([onOpen]);
+ * the stepper and Remove are their own targets inside it.
+ */
+@Composable
+private fun CartRow(line: GuestCartLine, container: AppContainer, onRemoved: (GuestCartLine) -> Unit, onOpen: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = EffySpacing.md),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open ${line.name}", onClick = onOpen).padding(vertical = EffySpacing.md),
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
         Box(modifier = Modifier.size(72.dp).clip(EffyStorefrontShape.card).background(EffySurface.tint)) {

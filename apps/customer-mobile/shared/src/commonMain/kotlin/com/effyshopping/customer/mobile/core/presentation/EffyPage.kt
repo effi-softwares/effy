@@ -68,7 +68,7 @@ fun EffyPage(
 fun EffyPageContent(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl),
+            .padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl + LocalBarRoom.current),
         verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
         content = content,
     )

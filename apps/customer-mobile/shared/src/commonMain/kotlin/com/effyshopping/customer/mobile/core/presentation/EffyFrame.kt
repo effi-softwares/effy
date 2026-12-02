@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.core.presentation
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -68,6 +69,14 @@ import org.jetbrains.compose.resources.painterResource
 
 /** Opens Notifications from any header. Provided once by the shell, so screens never wire it. */
 val LocalOpenNotifications = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * The room the floating tab bar takes at the bottom of a tab's own page (the driver app's `LocalBarRoom`); none on a page
+ * opened on top, or while the bar is away. A tab's page runs under the bar to the bottom of the phone and ends its scroll with
+ * this much, so its last line can be brought clear of the bar. The kit's page parts ([EffyPageContent], [EffyPinnedBar],
+ * [EffyEmptyState]) leave it by themselves; a page with its own list adds it to the list's bottom padding.
+ */
+val LocalBarRoom = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /** How many notifications the shopper has not seen (110): the number on the bell. Provided once by the shell. */
 val LocalInboxCount = androidx.compose.runtime.compositionLocalOf { 0 }
@@ -288,6 +297,9 @@ fun EffyPinnedBar(
                 verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
                 content = content,
             )
+            // On a tab's own page the floating tab bar lies over the bottom of this bar: its ground runs on under the tab bar,
+            // its actions stay above it.
+            Spacer(Modifier.height(LocalBarRoom.current))
         }
     }
 }

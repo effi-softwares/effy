@@ -1,5 +1,12 @@
 package com.effyshopping.mobile.kit.shell
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,18 +65,19 @@ data class ResponsiveDestination<T>(
 )
 
 /**
- * The adaptive navigation shell: a bottom bar on a compact window, a side rail on a wide one, animated
- * away on destinations that ask. Built on `NavigationSuiteScaffoldLayout` (the library's documented
- * escape hatch): the bar's look is ours ([NavigationButton]: an underline and a heavier label, which
- * `NavigationBarItem`'s pill cannot express), but the layout and its animation are the library's, which
- * animates the component's layout contribution continuously so content never jumps. Below
- * [MotionLevel.Full] it snaps.
+ * The adaptive navigation shell: on a compact window the caller's [bottomBar] FLOATS over the page (the page runs to the bottom
+ * of the phone and leaves room for it - mobile-kit's [FloatingTabBar]), on a wide one a side rail stands beside it. Either is
+ * animated away on destinations that ask ([showNavigation]): the bar slides down over the page, so the page never changes size
+ * under it; the rail's layout and animation are `NavigationSuiteScaffoldLayout`'s, which animates its contribution continuously so
+ * content never jumps. Below [MotionLevel.Full] both snap.
  */
 @Composable
 fun <T> ResponsiveNavigation(
     destinations: List<ResponsiveDestination<T>>,
     selectedTab: T,
     onSelectTab: (T) -> Unit,
+    /** The compact window's tab bar, drawn over the page's bottom edge. */
+    bottomBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     railHeader: (@Composable () -> Unit)? = null,
     railFooter: (@Composable () -> Unit)? = null,
@@ -79,15 +86,45 @@ fun <T> ResponsiveNavigation(
      * bottom-anchored action or is a focused flow: two stacked bottom bars is broken on every platform.
      */
     showNavigation: Boolean = true,
-    /** A caller-drawn bottom bar for the compact presentation (the customer app's tab bar); the rail is still drawn from [destinations]. */
-    bottomBar: (@Composable () -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val animate = LocalMotionLevel.current == MotionLevel.Full
+
+    // The bar/rail breakpoint is ours (`navigationPresentationFor`, 600dp, unit-tested), via
+    // `BoxWithConstraints` to avoid an experimental opt-in.
+    //
+    // `clipToBounds` is load-bearing: a hidden bar (or rail) is moved just past the edge, and here (inside the safe area) that
+    // edge is not the screen's, so without clipping part of it shows in the gesture-inset strip.
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
+        when (navigationPresentationFor(maxWidth)) {
+            NavigationPresentation.BottomBar -> {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), content = content)
+                AnimatedVisibility(
+                    visible = showNavigation,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = if (animate) slideInVertically { it } + fadeIn() else EnterTransition.None,
+                    exit = if (animate) slideOutVertically { it } + fadeOut() else ExitTransition.None,
+                ) { bottomBar() }
+            }
+            NavigationPresentation.SideRail -> RailLayout(destinations, selectedTab, onSelectTab, railHeader, railFooter, showNavigation, animate, content)
+        }
+    }
+}
+
+/** The wide window: the rail beside the page, shown and hidden by the library's layout. */
+@Composable
+private fun <T> RailLayout(
+    destinations: List<ResponsiveDestination<T>>,
+    selectedTab: T,
+    onSelectTab: (T) -> Unit,
+    railHeader: (@Composable () -> Unit)?,
+    railFooter: (@Composable () -> Unit)?,
+    showNavigation: Boolean,
+    animate: Boolean,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberNavigationSuiteScaffoldState()
-    val target =
-        if (showNavigation) NavigationSuiteScaffoldValue.Visible else NavigationSuiteScaffoldValue.Hidden
-    val animate = LocalMotionLevel.current == MotionLevel.Full
-
+    val target = if (showNavigation) NavigationSuiteScaffoldValue.Visible else NavigationSuiteScaffoldValue.Hidden
     LaunchedEffect(target, animate) {
         // Guarded so a recomposition that changes nothing does not restart the spring.
         if (state.targetValue == target) return@LaunchedEffect
@@ -97,78 +134,13 @@ fun <T> ResponsiveNavigation(
             else -> state.hide()
         }
     }
-
-    // The bar/rail breakpoint is ours (`navigationPresentationFor`, 600dp, unit-tested), via
-    // `BoxWithConstraints` to avoid an experimental opt-in.
-    //
-    // `clipToBounds` is load-bearing: the layout parks the hidden component just past its edge, and
-    // here (inside the safe area) that edge is not the screen's, so without clipping part of the bar
-    // shows in the gesture-inset strip.
-    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
-        val presentation = navigationPresentationFor(maxWidth)
-        NavigationSuiteScaffoldLayout(
-            navigationSuite = {
-                when (presentation) {
-                    NavigationPresentation.BottomBar ->
-                        if (bottomBar != null) bottomBar() else BottomBar(destinations, selectedTab, onSelectTab)
-
-                    NavigationPresentation.SideRail ->
-                        SideRail(destinations, selectedTab, onSelectTab, railHeader, railFooter)
-                }
-            },
-            navigationSuiteType = when (presentation) {
-                NavigationPresentation.BottomBar -> NavigationSuiteType.NavigationBar
-                NavigationPresentation.SideRail -> NavigationSuiteType.NavigationRail
-            },
-            state = state,
-        ) {
-            // One content container for both forms.
-            Box(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                content = content,
-            )
-        }
-    }
-}
-
-@Composable
-private fun <T> BottomBar(
-    destinations: List<ResponsiveDestination<T>>,
-    selectedTab: T,
-    onSelectTab: (T) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // `background`, not `surface` (they differ in dark): the bar is part of the page. Set on the
-            // column so it also paints behind the gesture-inset strip.
-            .background(MaterialTheme.colorScheme.background),
+    NavigationSuiteScaffoldLayout(
+        navigationSuite = { SideRail(destinations, selectedTab, onSelectTab, railHeader, railFooter) },
+        navigationSuiteType = NavigationSuiteType.NavigationRail,
+        state = state,
     ) {
-        // The hairline between the bar and the page, which share one background. The `border` token
-        // (`outlineVariant`), drawn above the horizontal insets so it runs edge to edge.
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                )
-                .heightIn(min = 72.dp)
-                // As Material 3's `NavigationBar` does, so a screen reader announces each tab's position.
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            destinations.forEach { destination ->
-                NavigationButton(
-                    label = destination.label,
-                    selected = destination.tab == selectedTab,
-                    onClick = { onSelectTab(destination.tab) },
-                    icon = { destination.icon(destination.tab == selectedTab) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
+        // One content container for both forms.
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), content = content)
     }
 }
 
@@ -206,7 +178,6 @@ private fun <T> SideRail(
                     onClick = { onSelectTab(destination.tab) },
                     icon = { destination.icon(destination.tab == selectedTab) },
                     modifier = Modifier.fillMaxWidth(),
-                    edgeIndicator = true,
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -229,7 +200,6 @@ private fun NavigationButton(
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    edgeIndicator: Boolean = false,
 ) {
     val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
@@ -242,20 +212,8 @@ private fun NavigationButton(
                 contentDescription = label
             },
     ) {
-        // The selected tab is not told by colour alone: a filled icon (the caller's `icon(selected)`),
-        // a heavier label and an underline. The M3 item's pill indicator cannot do the underline.
-        if (!edgeIndicator && selected) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 12.dp)
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-        }
-        if (edgeIndicator && selected) {
+        // The selected tab is not told by colour alone: the edge indicator and a heavier label.
+        if (selected) {
             Box(
                 Modifier
                     .align(Alignment.CenterEnd)

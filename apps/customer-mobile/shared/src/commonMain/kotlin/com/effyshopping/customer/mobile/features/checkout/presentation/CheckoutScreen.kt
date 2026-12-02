@@ -1,5 +1,10 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyGroup
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Icon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.graphicsLayer
@@ -17,40 +22,30 @@ import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.core.presentation.EffySize
-import com.effyshopping.customer.mobile.core.presentation.EffyCard
 import com.effyshopping.customer.mobile.core.presentation.EffyLoading
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonText
-import com.effyshopping.customer.mobile.core.presentation.EffyNotice
 import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
 import com.effyshopping.customer.mobile.core.presentation.EffyNumberRoll
 import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffySwitchRow
-import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyCheckboxRow
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
 import com.effyshopping.customer.mobile.core.delivery.CoverageWords
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.FilterChip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.effyshopping.customer.mobile.features.checkout.domain.ChosenWindow
 import com.effyshopping.customer.mobile.features.checkout.domain.CourierDelivery
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryType
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFee
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import com.effyshopping.customer.mobile.features.deliveryinstructions.presentation.DeliveryInstructionsField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,15 +55,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.effyshopping.customer.mobile.core.nav.CustomerNavKey
 import com.effyshopping.customer.mobile.features.legal.presentation.LegalLinksText
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
@@ -86,14 +75,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.ic_arrow_back
-import com.effyshopping.mobile.kit.ui.EffyTopBar
 import org.jetbrains.compose.resources.painterResource
 import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
 import com.effyshopping.customer.mobile.features.addresses.presentation.AddressFormSheet
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
-import com.effyshopping.customer.mobile.features.cart.domain.formatCents
-import com.effyshopping.customer.mobile.features.cart.domain.parseCents
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
 import com.effyshopping.customer.mobile.core.presentation.EffyProgressBar
 import com.effyshopping.customer.mobile.core.presentation.EffyStatusPill
@@ -183,9 +168,9 @@ fun CheckoutScreen(
 }
 
 /**
- * Numbered cards (1 address, 2 who delivers and when, 3 instructions), then points, billing and the order
- * summary, with the card amount and "Pay now" pinned at the bottom. Cards are the storefront pattern here:
- * an address and a window are choosable objects. No step indicator.
+ * Numbered steps (1 address, 2 who delivers and when, 3 instructions), then points, billing and the order summary, with the
+ * card amount and "Pay now" pinned at the bottom. The Account pages' style (2026-12-01): every part on the ground, none in a
+ * card; only what is chosen - a window, a day, an address in the picker - keeps its edge, because it is a control.
  */
 @Composable
 private fun AddressAndPay(
@@ -203,10 +188,11 @@ private fun AddressAndPay(
 
     Column(modifier = Modifier.fillMaxSize()) {
     Column(
-        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(EffySpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
+        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl),
+        verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
     ) {
-        NumberedCard(
+        NumberedSection(
             number = 1,
             title = "Delivery address",
             subtitle = "Where should we bring your order?",
@@ -233,7 +219,7 @@ private fun AddressAndPay(
 
         // What the shopper tells the driver. Shown once there is an address for it to be about.
         if (s.selectedId != null) {
-            NumberedCard(3, "Delivery instructions", "Optional. Your driver sees this when they deliver.") {
+            NumberedSection(3, "Delivery instructions", "Optional. Your driver sees this when they deliver.") {
                 DeliveryInstructionsField(draft = s.instructions, onChange = vm::setInstructions, title = null, hint = null)
                 // Offered only when there is something new to save - an always-present switch is a chore.
                 if (s.instructionsDiffer) {
@@ -248,18 +234,12 @@ private fun AddressAndPay(
 
         // Effy points, only when the shopper has some.
         s.points?.let { points ->
-            EffyCard(padding = EffySpacing.md) {
+            EffyGroup(caption = "Effy points", note = "Points are a way of paying - your order total stays the same.") {
                 EffySwitchRow(
                     label = "Use my Effy points",
                     supporting = "${formatPointsCount(points.usable)} points, worth \$${points.valueAmount}. Any rest is paid by card.",
                     checked = s.usePoints,
                     onCheckedChange = vm::setUsePoints,
-                )
-                Text(
-                    "Points are a way of paying - your order total stays the same.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = EffySpacing.xs),
                 )
             }
         }
@@ -413,9 +393,14 @@ private fun fromCents(c: Long): String {
 @Composable
 private fun OrderSummaryCard(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: CheckoutAmounts, onEditCart: () -> Unit) {
     val lines = cart.lines.filter { it.available }
-    EffyCard(padding = EffySpacing.lg) {
+    Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Order summary", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                "Order summary",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
             EffyTextLink("Edit cart", onClick = onEditCart, modifier = Modifier.heightIn(min = EffyMinTouchTarget))
         }
         if (lines.isNotEmpty()) {
@@ -453,7 +438,7 @@ private fun OrderSummaryCard(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: 
         }
         val freeRemaining = s.quote?.freeDeliveryRemainingAmount?.takeIf { s.serviced }
         when {
-            fee?.free == true -> EffyNotice(DeliveryFeeWords.FREE_REACHED, icon = Res.drawable.lucide_circle_check, positive = true)
+            fee?.free == true -> EffyNote(DeliveryFeeWords.FREE_REACHED, Modifier.padding(vertical = EffySpacing.xs), icon = Res.drawable.lucide_circle_check)
             freeRemaining != null -> Column(Modifier.padding(vertical = EffySpacing.xs), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(DeliveryFeeWords.spendMore("$$freeRemaining"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // How far along the basket is: what it is, over what it is plus what is still needed.
@@ -471,23 +456,19 @@ private fun OrderSummaryCard(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: 
     }
 }
 
-/**
- * One numbered checkout section - "1. Delivery address" with its one-line purpose and an optional
- * blue action ("Change") on the right (Checkout board).
- */
-/** Checkout before the cart and addresses are read: the same numbered cards and the summary, values as bones. */
+/** Checkout before the cart and addresses are read: the same numbered steps and the summary, values as bones. */
 @Composable
 private fun CheckoutSkeleton() {
     val type = MaterialTheme.typography
     EffyLoading(Modifier.fillMaxSize(), label = "Loading checkout") {
-        Column(Modifier.fillMaxSize().padding(EffySpacing.lg), verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-            NumberedCard(number = 1, title = "Delivery address", subtitle = "Where should we bring your order?") {
+        Column(Modifier.fillMaxSize().padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s), verticalArrangement = Arrangement.spacedBy(EffySpacing.xl)) {
+            NumberedSection(number = 1, title = "Delivery address", subtitle = "Where should we bring your order?") {
                 EffySkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.5f)
                 EffySkeletonText(type.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.8f)
             }
-            NumberedCard(number = 2, title = "Delivery", subtitle = null) { DeliveryOptionsSkeleton() }
-            EffyCard(padding = EffySpacing.lg) {
-                Text("Order summary", style = type.titleMedium)
+            NumberedSection(number = 2, title = "Delivery", subtitle = null) { DeliveryOptionsSkeleton() }
+            Column {
+                Text("Order summary", style = type.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.padding(vertical = EffySpacing.s), horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                     repeat(3) { EffySkeletonBlock(Modifier.size(48.dp)) }
                 }
@@ -514,25 +495,33 @@ private fun DeliveryOptionsSkeleton() {
     }
 }
 
+/**
+ * One numbered checkout step, on the ground: its number in a quiet circle, its title and one-line purpose, an optional blue
+ * action ("Change") on the right, and what it holds beneath (Checkout board, in the Account pages' style).
+ */
 @Composable
-private fun NumberedCard(
+private fun NumberedSection(
     number: Int,
     title: String,
     subtitle: String?,
-    titleColor: androidx.compose.ui.graphics.Color? = null,
     action: String? = null,
     onAction: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    EffyCard(padding = EffySpacing.lg) {
-        Row(verticalAlignment = Alignment.Top) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$number", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("$number. $title", style = MaterialTheme.typography.titleMedium, color = titleColor ?: MaterialTheme.colorScheme.onSurface)
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (action != null) EffyTextLink(action, onClick = onAction, modifier = Modifier.heightIn(min = EffyMinTouchTarget))
         }
-        Spacer(Modifier.height(EffySpacing.md))
         Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s), content = content)
     }
 }
@@ -559,7 +548,7 @@ private fun DeliverySection(s: CheckoutUiState.Ready, vm: CheckoutViewModel) {
         type == DeliveryType.EFFY && quote.effyWindows != null -> "Choose one delivery option for the whole order."
         else -> null
     }
-    NumberedCard(2, heading, subtitle) {
+    NumberedSection(2, heading, subtitle) {
     when {
         // The options' places while the quote is worked out; who delivers is not known yet.
         s.quoting || quote == null -> EffyLoading(label = "Checking delivery") { DeliveryOptionsSkeleton() }
@@ -838,7 +827,7 @@ private fun nowEpochMillis(): Long = kotlin.time.Clock.System.now().toEpochMilli
 private fun CourierSection(courier: CourierDelivery) {
     val (partner, estimate) = DeliveryTypeWords.courierLines(courier.estimate)
     if (courier.noWindowLeft) {
-        EffyNotice("${DeliveryTypeWords.NO_WINDOWS_LEFT} ${DeliveryTypeWords.COURIER_INSTEAD_OF_WINDOWS}", icon = Res.drawable.lucide_info)
+        EffyNote("${DeliveryTypeWords.NO_WINDOWS_LEFT} ${DeliveryTypeWords.COURIER_INSTEAD_OF_WINDOWS}", icon = Res.drawable.lucide_info)
     }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
         Icon(painterResource(Res.drawable.lucide_truck), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
@@ -849,15 +838,17 @@ private fun CourierSection(courier: CourierDelivery) {
     }
 }
 
-/** Billing address: "same as shipping" ON by default; off reveals the same picker. A card. */
+/** Billing address: "same as shipping" ON by default; off reveals the same picker. A captioned group, not a card. */
 @Composable
 private fun BillingSection(s: CheckoutUiState.Ready, vm: CheckoutViewModel) {
-    EffyCard(padding = EffySpacing.md) {
-        EffySwitchRow(
-            label = "Billing address same as shipping",
-            checked = s.billingSameAsShipping,
-            onCheckedChange = vm::setBillingSameAsShipping,
-        )
+    Column(Modifier.fillMaxWidth()) {
+        EffyGroup(caption = "Billing address") {
+            EffySwitchRow(
+                label = "Billing address same as shipping",
+                checked = s.billingSameAsShipping,
+                onCheckedChange = vm::setBillingSameAsShipping,
+            )
+        }
         AnimatedVisibility(!s.billingSameAsShipping) {
             Column(Modifier.padding(top = EffySpacing.s), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                 if (s.addresses.isEmpty()) {

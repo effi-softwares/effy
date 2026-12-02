@@ -1,14 +1,16 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
-import com.effyshopping.customer.mobile.core.presentation.effyFrame
-import com.effyshopping.customer.mobile.core.presentation.EffyRows
+import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import com.effyshopping.customer.mobile.core.observability.AnalyticsEvent
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -17,11 +19,8 @@ import com.effyshopping.customer.mobile.resources.lucide_sliders_horizontal
 import com.effyshopping.customer.mobile.resources.lucide_chevron_down
 import com.effyshopping.customer.mobile.resources.lucide_chevron_right
 import com.effyshopping.customer.mobile.resources.lucide_tag
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.core.presentation.effyPress
-import com.effyshopping.customer.mobile.core.presentation.EffyBadge
-import com.effyshopping.customer.mobile.core.presentation.EffyChevron
 import com.effyshopping.customer.mobile.core.presentation.EffyGhostButton
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.material3.Icon
@@ -29,8 +28,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.produceState
 import com.effyshopping.customer.mobile.resources.lucide_x
@@ -39,7 +36,6 @@ import com.effyshopping.customer.mobile.features.catalog.domain.subAislesOf
 import com.effyshopping.customer.mobile.features.catalog.domain.aisleOf
 import com.effyshopping.customer.mobile.features.catalog.domain.RecentSearch
 import com.effyshopping.customer.mobile.features.catalog.domain.Category
-import com.effyshopping.customer.mobile.core.presentation.EffyIconButton
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
@@ -55,7 +51,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffySearchField
 import androidx.compose.foundation.selection.selectableGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyRadioRow
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
-import com.effyshopping.customer.mobile.core.presentation.EffyChip
 import com.effyshopping.customer.mobile.core.presentation.EffyScreenHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,11 +66,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -88,18 +80,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
-import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
-import com.effyshopping.customer.mobile.core.presentation.EffyButtonShape
 import com.effyshopping.customer.mobile.core.presentation.EffyEmptyState
 import com.effyshopping.customer.mobile.core.presentation.EffyProductCard
 import com.effyshopping.customer.mobile.core.presentation.EffyProductCardSkeleton
@@ -112,13 +100,9 @@ import com.effyshopping.customer.mobile.features.saved.presentation.SavedTileMes
 import com.effyshopping.customer.mobile.features.saved.presentation.TileSaveControl
 import com.effyshopping.customer.mobile.features.saved.presentation.rememberSavedTiles
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.ic_search_outlined
 import com.effyshopping.mobile.design.EffySpacing
-import com.effyshopping.mobile.kit.ui.EffyPlaceholder
-import com.effyshopping.mobile.kit.ui.EffyTopBar
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.selection.toggleable
-import com.effyshopping.customer.mobile.core.presentation.EffyHairline
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 
@@ -405,7 +389,7 @@ fun SearchScreen(
                 columns = GridCells.Fixed(2),
                 horizontalArrangement = Arrangement.spacedBy(ProductGridGutter),
                 verticalArrangement = Arrangement.spacedBy(ProductGridRowGap),
-                contentPadding = PaddingValues(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.xs, bottom = EffySpacing.lg),
+                contentPadding = PaddingValues(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.xs, bottom = EffySpacing.lg + LocalBarRoom.current),
                 modifier = Modifier.fillMaxSize().nestedScroll(collapse.connection),
             ) {
                 items(state.items, key = { it.id }) { product ->
@@ -467,9 +451,9 @@ fun SearchScreen(
 }
 
 /**
- * The Search tab's start page (Search board): recent searches (newest first, "Clear" removes them all),
- * then "Browse the aisles" - an "On sale" row in Effy green and the top-level aisles as two-up tiles
- * with their product counts.
+ * The Search tab's start page, in the Account pages' style (2026-12-01): recent searches (newest first, "Clear" removes them
+ * all), then the aisles - one captioned list of rows on the ground, "On sale" first in Effy green, each aisle with its icon and
+ * product count. No tiles and no tinted panel.
  */
 @Composable
 private fun SearchStart(
@@ -482,89 +466,99 @@ private fun SearchStart(
     onAllProducts: () -> Unit,
     onSale: () -> Unit,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+    LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.md, bottom = EffySpacing.xxxl),
-        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
+        contentPadding = PaddingValues(top = EffySpacing.md, bottom = EffySpacing.xxxl + LocalBarRoom.current),
     ) {
         if (recents.isNotEmpty()) {
-            item(key = "recent-head", span = { GridItemSpan(maxLineSpan) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recent searches", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    EffyGhostButton("Clear", onClick = onClearRecents)
-                }
+            item(key = "recent-head") {
+                StartCaption("Recent searches") { EffyGhostButton("Clear", onClick = onClearRecents) }
             }
-            item(key = "recent-list", span = { GridItemSpan(maxLineSpan) }) {
-                EffyRows(Modifier.offset(y = (-EffySpacing.md))) {
-                    recents.forEach { recent ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = EffySize.row)
-                                .clickable(role = Role.Button, onClickLabel = "Search ${recent.text}") { onPickRecent(recent.text) },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-                        ) {
-                            Icon(painterResource(Res.drawable.lucide_history), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                            Text(recent.text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            EffyChevron()
-                        }
-                    }
-                }
+            itemsIndexed(recents, key = { _, it -> "recent:${it.text}" }) { i, recent ->
+                if (i > 0) EffyHairline()
+                StartRow(
+                    label = recent.text,
+                    icon = Res.drawable.lucide_history,
+                    onClickLabel = "Search ${recent.text}",
+                    onClick = { onPickRecent(recent.text) },
+                )
             }
         }
 
-        item(key = "aisles-head", span = { GridItemSpan(maxLineSpan) }) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = if (recents.isNotEmpty()) EffySpacing.md else 0.dp)) {
-                Text("Browse the aisles", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        item(key = "aisles-head") {
+            StartCaption("Browse the aisles", Modifier.padding(top = if (recents.isNotEmpty()) EffySpacing.xl else 0.dp)) {
                 EffyTextLink("All products", onClick = onAllProducts)
             }
         }
-        item(key = "sale", span = { GridItemSpan(maxLineSpan) }) {
-            val interactions = remember { MutableInteractionSource() }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .effyPress(interactions, 0.98f)
-                    .clip(EffyStorefrontShape.card)
-                    .background(EffyRoles.brandMuted)
-                    .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onSale)
-                    .padding(horizontal = EffySpacing.lg),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-            ) {
-                Icon(painterResource(Res.drawable.lucide_tag), contentDescription = null, tint = EffyRoles.brand, modifier = Modifier.size(22.dp))
-                Text("On sale", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium), color = EffyRoles.brand, modifier = Modifier.weight(1f))
-                if (saleCount != null) Text("$saleCount", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = EffyRoles.brand)
-                Icon(painterResource(Res.drawable.lucide_chevron_right), contentDescription = null, tint = EffyRoles.brand, modifier = Modifier.size(20.dp))
-            }
+        item(key = "sale") {
+            StartRow(
+                label = "On sale",
+                icon = Res.drawable.lucide_tag,
+                tint = EffyRoles.brand,
+                value = saleCount?.let { "$it" },
+                onClick = onSale,
+            )
         }
         items(aisles, key = { it.key }) { aisle ->
-            val interactions = remember { MutableInteractionSource() }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 72.dp)
-                    .effyPress(interactions, 0.97f)
-                    .clip(EffyStorefrontShape.card)
-                    .effyFrame(EffyStorefrontShape.card)
-                    .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClickLabel = aisle.name) { onAisle(aisle) }
-                    .padding(horizontal = EffySpacing.md, vertical = EffySpacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-            ) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(EffySurface.tint), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(categoryIcon(aisle.icon)), contentDescription = null, modifier = Modifier.size(22.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(aisle.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${aisle.productCount} products", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            EffyHairline()
+            StartRow(
+                label = aisle.name,
+                icon = categoryIcon(aisle.icon),
+                supporting = "${aisle.productCount} products",
+                onClickLabel = aisle.name,
+                onClick = { onAisle(aisle) },
+            )
         }
+    }
+}
+
+/** A caption over a part of the start page, with what can be done to that part at its end. */
+@Composable
+private fun StartCaption(text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().padding(start = EffySpacing.lg, end = EffySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        action()
+    }
+}
+
+/** One row of the start page: its glyph in a quiet circle, its name, an optional second line or count, and a chevron. */
+@Composable
+private fun StartRow(
+    label: String,
+    icon: DrawableResource,
+    onClick: () -> Unit,
+    onClickLabel: String? = null,
+    supporting: String? = null,
+    value: String? = null,
+    tint: Color = Color.Unspecified,
+) {
+    val ink = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
+            .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(if (tint == Color.Unspecified) EffySurface.tint else EffyRoles.brandMuted),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        value?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = ink) }
+        Icon(painterResource(Res.drawable.lucide_chevron_right), contentDescription = null, tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else tint, modifier = Modifier.size(20.dp))
     }
 }
 

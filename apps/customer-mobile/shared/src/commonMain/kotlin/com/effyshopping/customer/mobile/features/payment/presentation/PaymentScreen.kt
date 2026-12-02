@@ -1,5 +1,12 @@
 package com.effyshopping.customer.mobile.features.payment.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyLoading
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
+import com.effyshopping.customer.mobile.core.presentation.EffyPageHeroTitle
+import com.effyshopping.customer.mobile.core.presentation.EffySkeletonText
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.backhandler.BackHandler
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.height
@@ -12,7 +19,6 @@ import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
 import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
-import com.effyshopping.customer.mobile.core.presentation.EffyCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -98,41 +104,31 @@ private fun PaymentContent(
 ) {
     val elementState by element.state.collectAsStateWithLifecycle()
 
-    // 087 (Payment board): the total in a card, the provider's element, the mandate - and Effy's own
-    // pay control pinned at the bottom above the home indicator.
+    // The Account pages' style (2026-12-01): the total is the page's headline, then the provider's element under its caption
+    // and the mandate as a note - and Effy's own pay control pinned at the bottom above the home indicator.
     Column(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.lg),
+                .padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl),
             verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
         ) {
-            EffyCard {
-                Text("Total due", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // `displaySmall` is now a defined storefront slot (30 Bold); it fell back to the
-                // platform font before.
-                Text(formatAmount(state.amount, state.currency), style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"))
-                Text(
-                    "Includes GST and delivery. This is the exact amount we will charge.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = EffySpacing.xs),
-                )
-            }
+            TotalDue(state.amount, state.currency)
 
             // The provider's method list - the only pixels it owns on this screen
-            PaymentElementContent(element, Modifier.fillMaxWidth())
+            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                PayCaption()
+                PaymentElementContent(element, Modifier.fillMaxWidth())
+            }
 
             // A shopper who cannot pay must be told why - with an icon, never red.
             elementState.error?.let { EffyInlineError(it) }
             state.error?.let { EffyInlineError(it) }
 
             // Mandate text is a compliance requirement, near the pay control; the element draws none.
-            elementState.mandateText?.let { mandate ->
-                Text(mandate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            elementState.mandateText?.let { mandate -> EffyNote(mandate) }
         }
         EffyPinnedBar {
             EffyPrimaryButton(
@@ -153,17 +149,45 @@ private fun PaymentContent(
     }
 }
 
+/** What will be charged, as the page's headline: the amount, then what it includes and that it is exact. */
+@Composable
+private fun TotalDue(amount: String, currency: String) {
+    EffyPageHero(
+        icon = Res.drawable.lucide_lock,
+        body = "Total due",
+        detail = "Includes GST and delivery. This is the exact amount we will charge.",
+    ) {
+        Text(
+            formatAmount(amount, currency),
+            style = EffyPageHeroTitle.copy(fontFeatureSettings = "tnum"),
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+}
+
+/** The caption over the provider's methods, as every part of these pages is captioned. */
+@Composable
+private fun PayCaption() {
+    Text("How you'll pay", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { heading() })
+}
+
+/** The page before the provider's element is ready: the headline's place, the caption, the element's place, and why. */
 @Composable
 private fun PreparingPayment(modifier: Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(EffySpacing.lg),
-        verticalArrangement = Arrangement.Top,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // The shape of what is coming, not a sentence on its own.
-        EffySkeletonBlock(Modifier.fillMaxWidth().height(120.dp), radius = EffyStorefrontShape.lg)
-        EffySkeletonBlock(Modifier.padding(top = EffySpacing.lg).fillMaxWidth().height(180.dp), radius = EffyStorefrontShape.lg)
-        Text("Preparing payment…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = EffySpacing.md))
+    EffyLoading(modifier.fillMaxSize(), label = "Preparing payment") {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
+        ) {
+            EffyPageHero(icon = Res.drawable.lucide_lock, body = "Total due") {
+                EffySkeletonText(EffyPageHeroTitle, Modifier.fillMaxWidth(), widthFraction = 0.35f)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                PayCaption()
+                EffySkeletonBlock(Modifier.fillMaxWidth().height(180.dp), radius = EffyStorefrontShape.lg)
+            }
+            EffyNote("Preparing payment…")
+        }
     }
 }
 

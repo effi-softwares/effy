@@ -80,3 +80,13 @@ page leaves - its ViewModel outlives the page). The **pictures are not here**: t
 only its default (`DEFAULT_AVATAR`: driver `a14`, customer `u01`), its portrait and its page around the crowd. Tests in
 `commonTest/avatar/` run in both apps.
 
+### `common/shell/FloatingTabBar.kt` - the tab bar, for both apps (2026-12-01)
+
+The driver app's floating tab bar, written once: the track, the sliding capsule, the hop, its shadow
+(`FloatingTabBarShadow` - soft, one value for both apps) and how far it sits off the bottom of the phone. It is drawn
+OVER the page: a tab's page runs to the bottom of the phone and leaves `floatingTabBarHeight()` at the end of its scroll
+(each app's `LocalBarRoom`). Each app wraps it with its own tabs, glyphs, mark (the driver's "drop due" dot, the
+customer's cart count) and reduced-motion setting (`DriverTabBar`, `EffyTabBar`). `ResponsiveNavigation` floats the
+customer app's bar over the page on a phone-width window and keeps the rail beside it on a wide one; it has no bar of
+its own any more.
+

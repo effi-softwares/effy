@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -236,7 +237,8 @@ private fun HomeBlockList(
             state = rememberLazyListState(),
             modifier = Modifier.fillMaxSize().nestedScroll(collapse.connection),
             verticalArrangement = Arrangement.spacedBy(HomeSectionGap),
-            contentPadding = PaddingValues(top = EffySpacing.s, bottom = EffySpacing.xxxl),
+            // The page runs under the floating tab bar; its end is brought clear of it.
+            contentPadding = PaddingValues(top = EffySpacing.s, bottom = EffySpacing.xxxl + LocalBarRoom.current),
         ) {
             // 087 (Main board): "Your Effy" sits under the hero - or first, when there is no hero.
             val heroFirst = blocks.firstOrNull() is HomeBlock.Offers

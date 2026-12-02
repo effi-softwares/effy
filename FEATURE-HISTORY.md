@@ -20,6 +20,20 @@ you); the five cards are captioned sections (Delivery, Items, Payment, Deliverin
 "Need help with this order?" is one group of rows (Report a problem, Cancel this order); every word kept. Saved - titled "Saved"; "+ New
 list" is the lists bar's last chip; the bulk add is the kit's pinned bar. Notifications - captions for Important and each day, hairlines
 between rows, Important unboxed in its own section. App-only.
+**Round 3 BUILT (2026-12-01): Cart, Search, Checkout, Payment.** Cart - every line opens its product on the size in the cart
+(`onLineClick`; the stepper and Remove keep their own taps); captions; notes not tinted boxes. Search - the start page's aisles are one
+captioned list of rows ("On sale" first in green) instead of framed tiles and a tinted panel; the results grid is unchanged. Checkout - the
+numbered cards are unboxed steps (number in a quiet circle, title, purpose); points and billing are captioned groups; the order summary a
+captioned section; only choices (windows, days, addresses in the picker) keep an edge. Payment - the total is the page's hero; the
+provider's element under "How you'll pay"; the mandate a note. "Confirming your payment" is a hero. Every word kept. App-only.
+**One floating tab bar for both apps (2026-12-01, operator).** `packages/mobile-kit/common/shell/FloatingTabBar.kt` is the driver
+app's bar written once (track, capsule, hop, bottom offset, shadow); `DriverTabBar` and `EffyTabBar` are thin wrappers (tabs, glyphs,
+the driver's due/late dot, the customer's cart count). The shadow was raised a touch for both - radius 6 → 10, offset 1 → 2, alpha
+0.03 → 0.06 (`FloatingTabBarShadow`). The customer bar now FLOATS like the driver's: `ResponsiveNavigation` draws a phone-width page
+full height with the bar over it (slides away on pushed pages; the rail on wide windows is unchanged; its unused built-in bar removed);
+tab pages leave `LocalBarRoom` at the end of their scroll - handed out by `rememberBottomInsetDecorator`, applied by `EffyPageContent`,
+`EffyPinnedBar` (its ground runs on under the bar) and `EffyEmptyState`, and by Home, Search and Account's own lists. The bar steps
+aside while the keyboard is up. Both apps need a build.
 
 **Customer Account redesign + avatars** (2026-12-01, operator direction, no spec folder; follows 125). **BUILT; NOT MIGRATED, DEPLOYED OR
 WALKED.** The customer app's Account takes the driver app's layout, and customers get the drivers' avatars.
