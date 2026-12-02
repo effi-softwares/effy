@@ -1,8 +1,27 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Constraints
+import coil3.compose.AsyncImage
+import coil3.decode.DataSource
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,11 +35,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -31,7 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
@@ -61,7 +77,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyBadge
 import com.effyshopping.customer.mobile.core.presentation.EffyStorefrontMotion
 import com.effyshopping.customer.mobile.core.presentation.LocalInboxCount
 import com.effyshopping.customer.mobile.core.presentation.LocalOpenNotifications
-import com.effyshopping.customer.mobile.core.presentation.ProductImage
 import com.effyshopping.customer.mobile.core.presentation.effyDuration
 import com.effyshopping.customer.mobile.core.presentation.effyMotionFull
 import com.effyshopping.customer.mobile.core.presentation.effyFrame
@@ -86,8 +101,29 @@ import org.jetbrains.compose.resources.painterResource
  * poster's colour - search and the bell - stays at the top.
  */
 
-/** The poster's height below the status bar. */
-private val PosterBody = 390.dp
+/** The poster's share of the screen's height, status bar included (operator, 2026-12-02), never outside these bounds. */
+private const val PosterScreenShare = 0.6f
+private val PosterMin = 460.dp
+private val PosterMax = 600.dp
+
+/** Room between the slide's button and the search's top edge. */
+private val SearchGap = 44.dp
+
+/** The headline's column: narrow, so a short headline breaks into short lines beside the picture. */
+private val HeadlineColumn = 206.dp
+
+/** The supporting line may run a little wider; it is drawn over the picture's edge, never under it. */
+private val SupportingColumn = 236.dp
+
+/** The picture, large, its middle level with the headline's, a quarter of it past the right edge (operator, 2026-12-02). */
+private val PictureSize = 250.dp
+private val PictureOverflow = 62.dp
+
+/** The glyph drawn when a slide has no picture: whole, inside the screen. */
+private val GlyphSize = 180.dp
+
+/** The headline's sizes, largest first: the first that fits three lines in [HeadlineColumn] is used. */
+private val HeadlineSizes = listOf(40, 36, 32, 28)
 
 /** The header row on the poster: the address (or effy.) and the bell. */
 private val PosterHeader = 64.dp
@@ -133,7 +169,7 @@ internal fun HomePoster(
 
     Box(
         Modifier.fillMaxWidth()
-            .height(statusTop + if (slides.isEmpty()) PosterHeader + PosterSearchHeight / 2 else PosterBody)
+            .height(if (slides.isEmpty()) statusTop + PosterHeader + PosterSearchHeight / 2 else posterHeight())
             .clipToBounds()
             .background(current?.groundColor ?: EffyRoles.promoBlue),
     ) {
@@ -145,74 +181,173 @@ internal fun HomePoster(
                         isTraversalGroup = true
                         contentDescription = "Featured, ${slides.size} ${if (slides.size == 1) "slide" else "slides"}"
                     },
-                ) { page -> PosterPage(slides[page], top = statusTop + PosterHeader, onSlide = onSlide) }
+                ) { page -> PosterPage(slides[page], onSlide = onSlide) }
             }
             PosterHeaderRow(address, ink, onAddress, Modifier.padding(top = statusTop))
             if (slides.size > 1) {
                 PosterDots(
                     slides.size, pager.currentPage, ink,
-                    Modifier.align(Alignment.BottomEnd).padding(end = EffySpacing.xl, bottom = PosterSearchHeight / 2 + EffySpacing.xl),
+                    // Level with the middle of the slide's button.
+                    Modifier.align(Alignment.BottomEnd).padding(end = EffySpacing.xl, bottom = WordsBottom + ButtonHeight / 2 - 3.dp),
                 )
             }
         }
     }
 }
 
-/** One slide: its colour edge to edge, its picture large on the right, and its words at the foot on the left. */
+/** The poster's height, status bar included: [PosterScreenShare] of the screen, within [PosterMin]..[PosterMax]. */
 @Composable
-private fun PosterPage(slide: HomeHeroSlide, top: Dp, onSlide: (HomeHeroSlide) -> Unit) {
+private fun posterHeight(): Dp {
+    val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return (screen * PosterScreenShare).coerceIn(PosterMin, PosterMax)
+}
+
+/** Where the words end above the poster's foot: half the search, then the room above it. */
+private val WordsBottom: Dp get() = PosterSearchHeight / 2 + SearchGap
+
+private val ButtonHeight = 48.dp
+
+/**
+ * One slide: its colour edge to edge, its words at the foot on the left, and its picture large on the right with its middle level
+ * with the headline's - drawn first, so the words are always over it.
+ */
+@Composable
+private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit) {
     val ground = slide.groundColor
     val ink = if (slide.darkInk) InkDark else Color.White
     val opens = slide.target != null
+    val density = LocalDensity.current
+    // The headline's middle, from the page's top; the picture waits for it so it never lands somewhere and then jumps.
+    var pageTop by remember { mutableStateOf<Float?>(null) }
+    var headlineMiddle by remember { mutableStateOf<Float?>(null) }
     Box(
         Modifier.fillMaxSize().background(ground)
+            .onGloballyPositioned { pageTop = it.positionInRoot().y }
             .then(if (opens) Modifier.clickable(role = Role.Button, onClickLabel = slide.button ?: slide.headline) { onSlide(slide) } else Modifier),
     ) {
-        // The slide's picture (a clear background, so it is fitted, never cropped) or its glyph, never under the words.
-        Box(
-            Modifier.align(Alignment.CenterEnd).padding(top = top).padding(end = EffySpacing.s).size(140.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        val middle = pageTop?.let { top -> headlineMiddle?.let { with(density) { (it - top).toDp() } } }
+        if (middle != null) {
             val picture = slide.pictureUrl
             if (picture != null) {
-                ProductImage(picture, "", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                HeroPicture(
+                    picture,
+                    Modifier.align(Alignment.TopEnd).offset(x = PictureOverflow, y = middle - PictureSize / 2).size(PictureSize),
+                )
             } else {
-                Box(Modifier.size(124.dp).clip(CircleShape).background(ink.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(categoryIcon(slide.glyph)), contentDescription = null, tint = ink, modifier = Modifier.size(64.dp))
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(x = -EffySpacing.lg, y = middle - GlyphSize / 2).size(GlyphSize)
+                        .clip(CircleShape).background(ink.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(categoryIcon(slide.glyph)), contentDescription = null, tint = ink, modifier = Modifier.size(88.dp))
                 }
             }
         }
         Column(
-            Modifier.align(Alignment.BottomStart)
-                .padding(start = EffySpacing.xl, end = 128.dp, bottom = PosterSearchHeight / 2 + EffySpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
+            Modifier.align(Alignment.BottomStart).padding(start = EffySpacing.xl, bottom = WordsBottom),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             slide.eyebrow?.let {
-                Text(it.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.12.em), color = ink.copy(alpha = 0.9f), maxLines = 1)
+                Text(it.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.14.em), color = ink.copy(alpha = 0.9f), maxLines = 1)
             }
-            Text(
+            HeroHeadline(
                 slide.headline,
-                style = MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.03).em),
-                color = ink,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(min = 180.dp).semantics { heading() },
+                ink,
+                Modifier.onGloballyPositioned { headlineMiddle = it.positionInRoot().y + it.size.height / 2f },
             )
             slide.supporting?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.9f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp, lineBreak = LineBreak.Paragraph),
+                    color = ink.copy(alpha = 0.9f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = SupportingColumn),
+                )
             }
             slide.button?.let { words ->
                 Row(
-                    Modifier.padding(top = EffySpacing.xs).heightIn(min = 44.dp).clip(CircleShape).background(ink).padding(horizontal = 18.dp),
+                    Modifier.padding(top = 6.dp).height(ButtonHeight).clip(CircleShape).background(ink).padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(words, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ground)
+                    Text(words, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = ground, maxLines = 1)
                     Icon(painterResource(Res.drawable.lucide_arrow_right), contentDescription = null, tint = ground, modifier = Modifier.size(16.dp))
                 }
             }
         }
     }
+}
+
+/**
+ * The headline, big and broken only between words into balanced lines - never one word left alone. The largest of [HeadlineSizes]
+ * that fits three lines in [HeadlineColumn] is used, then the column is narrowed as far as it can go without adding a line, so
+ * the lines come out even. Measured here rather than left to the platform: iOS does not balance lines.
+ */
+@Composable
+private fun HeroHeadline(text: String, ink: Color, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val base = MaterialTheme.typography.displaySmall
+    val fit = remember(text, base, density) {
+        val column = with(density) { HeadlineColumn.roundToPx() }
+        fun style(size: Int) = base.copy(
+            fontSize = size.sp, lineHeight = (size + 1).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.035).em,
+            hyphens = Hyphens.None, lineBreak = LineBreak.Heading,
+        )
+        fun lines(style: TextStyle, width: Int) = measurer.measure(text, style, constraints = Constraints(maxWidth = width)).lineCount
+        val size = HeadlineSizes.firstOrNull { lines(style(it), column) <= 3 } ?: HeadlineSizes.last()
+        val chosen = style(size)
+        val count = lines(chosen, column)
+        // The narrowest width that keeps the same number of lines: the lines even out.
+        var lo = column / 2
+        var hi = column
+        if (count > 1) {
+            while (lo < hi) {
+                val mid = (lo + hi) / 2
+                if (lines(chosen, mid) <= count) hi = mid else lo = mid + 1
+            }
+        }
+        chosen to with(density) { (if (count > 1) hi else column).toDp() }
+    }
+    Text(
+        text,
+        style = fit.first,
+        color = ink,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.width(fit.second).semantics { heading() },
+    )
+}
+
+/**
+ * A slide's picture: nothing at all until it has arrived - never a placeholder square - then it fades in while moving 14dp from
+ * the right, once. One already in memory (swiping back) is simply there; under reduced motion it appears without moving.
+ */
+@Composable
+private fun HeroPicture(url: String, modifier: Modifier) {
+    val full = effyMotionFull()
+    val shown = remember(url) { Animatable(0f) }
+    var arrived by remember(url) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(arrived) {
+        when (arrived) {
+            true -> shown.snapTo(1f)
+            false -> if (full) shown.animateTo(1f, tween(280, easing = FastOutSlowInEasing)) else shown.snapTo(1f)
+            null -> Unit
+        }
+    }
+    val shift = with(LocalDensity.current) { 14.dp.toPx() }
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        // `true` when it came from memory: shown at once.
+        onSuccess = { arrived = it.result.dataSource == DataSource.MEMORY_CACHE },
+        modifier = modifier.graphicsLayer {
+            alpha = shown.value
+            translationX = (1f - shown.value) * shift
+        },
+    )
 }
 
 /**

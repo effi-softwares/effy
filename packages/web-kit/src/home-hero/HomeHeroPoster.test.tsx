@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { HomeHeroPoster, HomeHeroPosterSkeleton, type HomeHeroPosterSlide } from "./index";
@@ -47,6 +47,22 @@ describe("HomeHeroPoster (126)", () => {
     rerender(<HomeHeroPoster slide={slide} size="phone" place="12 Smith St" />);
     expect(screen.getByText("12 Smith St")).toBeInTheDocument();
   });
+
+  it("⚠ draws nothing where the picture goes until it has loaded, then fades it in (never a placeholder square)", () => {
+    render(<HomeHeroPoster slide={{ ...slide, picture: { url: "https://media.example.test/promotions/home-hero-s/a.png", widths: [], width: 1000, height: 1000 } }} />)
+    const img = screen.getByTestId("home-hero-picture")
+    expect(img.style.opacity).toBe("0")
+    expect(img).toHaveAttribute("data-state", "waiting")
+    fireEvent.load(img)
+    expect(img.style.opacity).toBe("1")
+    expect(img.style.transform).toBe("none")
+  })
+
+  it("draws the picture under the words, and the headline in balanced lines", () => {
+    render(<HomeHeroPoster slide={{ ...slide, picture: { url: "https://media.example.test/p/a.png", widths: [], width: 1000, height: 1000 } }} size="phone" />)
+    expect(screen.getByTestId("home-hero-picture").style.zIndex).toBe("-1")
+    expect(screen.getByRole("heading").style.getPropertyValue("text-wrap")).toBe("balance")
+  })
 
   it("the skeleton is the poster's own shape", () => {
     render(<HomeHeroPosterSkeleton />);

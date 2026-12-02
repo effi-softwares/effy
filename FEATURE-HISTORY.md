@@ -37,6 +37,11 @@ in the approved "editorial poster". Constitution **v4.3.0** extends the content-
   (507), customer-web (771) suites; tours, list-screen, skeleton, activity, live and promotions guards; gateway capacity 233/300; app host
   tests (600; the one failure is the known `UnitPriceWordsTest`), Android and iOS compile, mobile guard, no-refresh-timers guard.
   Pre-existing failures untouched: 125's `driver-avatar-v1-put` announce guard, 099's shop-web status-words guard.
+- **Poster follow-up (2026-12-02, after the first build on a phone)**: the poster is 60% of the screen (460-600dp), the picture
+  250dp with its middle level with the headline's and 62dp off the right edge (always under the words), the headline 40sp in a
+  206dp column, measured into balanced lines (largest of 40/36/32/28 that fits three lines; iOS does not balance by itself), 44dp
+  between the button and the search. The picture draws nothing until it has loaded - the old shimmer was the "white square" - then
+  fades in moving 14dp (280ms; at once from memory or under reduced motion). The website and back-office's phone preview follow.
 - **Operator steps** (quickstart.md): `make db-up ENV=dev` → `SERVICE=admin-promotions` → `SERVICE=media` → `SERVICE=storefront` →
   back-office and customer-web → the app. ⚠ The app needs the storefront first (`hero` is required in its contract). Then walk checks
   1-13.
