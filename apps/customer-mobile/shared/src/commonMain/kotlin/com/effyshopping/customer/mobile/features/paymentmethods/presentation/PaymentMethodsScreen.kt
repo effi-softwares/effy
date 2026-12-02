@@ -104,7 +104,6 @@ fun PaymentMethodsScreen(container: AppContainer, onBack: () -> Unit) {
             title = "Remove this card?",
             body = "${brandName(card.brand)} ending ${card.last4} won't be offered at checkout any more. You can save it again next time you pay.",
             confirmLabel = "Remove card",
-            icon = Res.drawable.lucide_credit_card,
             destructive = true,
             onConfirm = {
                 confirming = null

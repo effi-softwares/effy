@@ -37,6 +37,9 @@ const css = readFileSync(CSS, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const light = parseBlock(css, ":root");
 const dark = parseBlock(css, ".dark");
 const shopRadius = radiusPx(css, "--radius-md");
+// The app's own main button is 52 tall (`EffySize.primary`, customer-mobile EffyFoundation.kt); the provider's Pay / Save
+// button matches it, so its card sheets read as the app's own.
+const primaryButtonHeight = 52;
 const ringWash = (hex) => `0 0 0 3px ${hex}33`;
 
 const variables = {
@@ -134,6 +137,7 @@ ${ktColors("Dark", dark)}
         primaryButton = PaymentSheet.PrimaryButton(
             shape = PaymentSheet.PrimaryButtonShape(
                 cornerRadiusDp = ${shopRadius}f,
+                heightDp = ${primaryButtonHeight}f,
             ),
         ),
     )
@@ -175,6 +179,7 @@ enum EffyPaymentAppearance {
         if let regular = UIFont(name: "Geist-Regular", size: 16) { a.font.base = regular }
         a.font.sizeScaleFactor = 1.0
         a.primaryButton.cornerRadius = ${shopRadius}
+        a.primaryButton.height = ${primaryButtonHeight}
         if let semibold = UIFont(name: "Geist-SemiBold", size: 16) { a.primaryButton.font = semibold }
         return a
     }

@@ -257,6 +257,9 @@ private fun AddressAndPay(
             primaryLabel = "Save address",
             onPrimary = vm::submitAddress,
             primaryEnabled = !sheet.saving,
+            primaryLoading = sheet.saving,
+            // The same tall sheet as Account › Addresses: below the status bar, Save pinned above the keyboard.
+            fullHeight = true,
         ) {
             AddressFormSheet(
                 form = sheet.form,
@@ -451,7 +454,7 @@ private fun BillingSheet(s: CheckoutUiState.Ready, onSelect: (String) -> Unit, o
 @Composable
 private fun WhenSheet(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onDismiss: () -> Unit) {
     val windows = s.quote?.effyWindows ?: return
-    EffySheet(title = DeliveryTypeWords.EFFY, onDismiss = onDismiss, cancelLabel = "Done", fullHeight = true) {
+    EffySheet(title = DeliveryTypeWords.EFFY, onDismiss = onDismiss, primaryLabel = "Done", onPrimary = onDismiss, cancelLabel = null, fullHeight = true) {
         Text("Choose one delivery option for the whole order.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         EffyWindowsSection(
             view = effyWindowsView(windows, nowEpochMillis()),
@@ -468,7 +471,7 @@ private fun WhenSheet(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onDismiss
 /** What the shopper tells the driver, in a sheet; saved to the address only when they ask. */
 @Composable
 private fun InstructionsSheet(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onDismiss: () -> Unit) {
-    EffySheet(title = "Delivery instructions", onDismiss = onDismiss, cancelLabel = "Done") {
+    EffySheet(title = "Delivery instructions", onDismiss = onDismiss, primaryLabel = "Done", onPrimary = onDismiss, cancelLabel = null) {
         DeliveryInstructionsField(draft = s.instructions, onChange = vm::setInstructions, title = null, hint = INSTRUCTIONS_HINT)
         // Offered only when there is something new to save - an always-present switch is a chore.
         if (s.instructionsDiffer) {

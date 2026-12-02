@@ -28,6 +28,7 @@ enum EffyPaymentAppearance {
         if let regular = UIFont(name: "Geist-Regular", size: 16) { a.font.base = regular }
         a.font.sizeScaleFactor = 1.0
         a.primaryButton.cornerRadius = 6
+        a.primaryButton.height = 52
         if let semibold = UIFont(name: "Geist-SemiBold", size: 16) { a.primaryButton.font = semibold }
         return a
     }

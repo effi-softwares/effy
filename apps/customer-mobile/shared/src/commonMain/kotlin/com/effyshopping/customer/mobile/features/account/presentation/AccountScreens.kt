@@ -418,7 +418,6 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
             body = "This phone stops getting your notifications and forgets your cart and saved items. Sign in again to get them back.",
             confirmLabel = "Sign out",
             cancelLabel = "Stay signed in",
-            icon = Res.drawable.lucide_log_out,
             onConfirm = {
                 confirmingSignOut = false
                 vm.signOut()
@@ -536,7 +535,6 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
             body = "This ends every session, including this one. You'll need to sign in again on each device.",
             confirmLabel = "Sign out everywhere",
             cancelLabel = "Stay signed in",
-            icon = Res.drawable.lucide_log_out,
             destructive = true,
             onConfirm = {
                 confirmingSignOutAll = false

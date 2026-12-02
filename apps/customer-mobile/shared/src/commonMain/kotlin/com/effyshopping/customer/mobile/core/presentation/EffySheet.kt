@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -30,34 +32,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.mobile.design.EffySpacing
 import com.effyshopping.mobile.kit.ui.SheetSpace
 import com.effyshopping.mobile.kit.ui.sheetBottomPadding
-import org.jetbrains.compose.resources.DrawableResource
 
 /**
- * The only overlay in the app: a bottom sheet. Every choice, confirmation, picker and short form is one.
+ * The only overlay in the app: a bottom sheet. Every choice, confirmation, picker and short form is one, and every one is laid
+ * out the same way (2026-12-02): a grab handle, a large title on the left, the content, then the buttons - the main one filled,
+ * the second outlined under it, both full width. There is no close button: a sheet closes by dragging down, tapping outside, the
+ * system back, or its second button.
  *
- * - A 48×5 grab handle, 16dp top corners, the storefront scrim.
- * - The content scrolls; the actions are pinned above the home indicator and the keyboard.
- * - It closes by dragging down, tapping outside or cancelling, except while [busy].
- * - A [dirty] sheet never discards silently: each of those turns its own page into "Discard your
- *  changes?" with two pinned buttons (the same sheet, not a dialog).
+ * - The content scrolls; the buttons are pinned above the home indicator and the keyboard, with a hairline over them only while
+ *   there is content under them to scroll to.
+ * - A sheet never reaches under the status bar: the tallest stops [SheetTopRoom] below it, the page still showing above.
+ * - It closes by dragging down, tapping outside or the second button, except while [busy].
+ * - A [dirty] sheet never discards silently: each of those turns its own page into "Discard your changes?" with the same two
+ *   buttons (the same sheet, not a dialog).
  *
- * The drag is intercepted by `confirmValueChange`, a key of the sheet state's `rememberSaveable`: the
- * lambda must be one stable instance reading state at call time, or the sheet dips and springs back on the
- * first keystroke. Keep it in `remember {}` with no keys.
+ * The drag is intercepted by `confirmValueChange`, a key of the sheet state's `rememberSaveable`: the lambda must be one stable
+ * instance reading state at call time, or the sheet dips and springs back on the first keystroke. Keep it in `remember {}` with
+ * no keys.
  *
- * @param footer replaces the default primary + cancel pair when a sheet needs its own actions.
+ * @param primaryLabel the main button; with [onPrimary].
+ * @param cancelLabel the second button, which closes the sheet (asking first when [dirty]); null for none.
+ * @param fullHeight the sheet takes all the height it may (a long picker, a form) instead of its content's.
+ * @param footer replaces the two buttons when a sheet needs its own.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,36 +123,23 @@ fun EffySheet(
             if (discarding) {
                 EffySheetBody(
                     title = discardTitle,
-                    centred = true,
                     fullHeight = false,
-                    content = {
-                        Text(
-                            discardBody,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    },
+                    content = { EffySheetText(discardBody) },
                     footer = {
                         EffyPrimaryButton("Discard", onClick = { confirmingDiscard = false; onDismiss() }, destructive = true)
-                        EffyGhostButton("Keep editing", onClick = { confirmingDiscard = false }, modifier = Modifier.fillMaxWidth())
+                        EffySecondaryButton("Keep editing", onClick = { confirmingDiscard = false })
                     },
                 )
             } else {
+                val main = if (primaryLabel != null && onPrimary != null) primaryLabel to onPrimary else null
                 EffySheetBody(
                     title = title,
-                    centred = false,
                     fullHeight = fullHeight,
                     content = content,
-                    footer = footer ?: if (primaryLabel != null && onPrimary != null || cancelLabel != null) {
+                    footer = footer ?: if (main != null || cancelLabel != null) {
                         {
-                            if (primaryLabel != null && onPrimary != null) {
-                                EffyPrimaryButton(primaryLabel, onClick = onPrimary, enabled = primaryEnabled, loading = primaryLoading)
-                            }
-                            if (cancelLabel != null) {
-                                EffyGhostButton(cancelLabel, onClick = requestClose, enabled = !busy, modifier = Modifier.fillMaxWidth())
-                            }
+                            if (main != null) EffyPrimaryButton(main.first, onClick = main.second, enabled = primaryEnabled, loading = primaryLoading)
+                            if (cancelLabel != null) EffySecondaryButton(cancelLabel, onClick = requestClose, enabled = !busy)
                         }
                     } else {
                         null
@@ -155,60 +150,68 @@ fun EffySheet(
     }
 }
 
-/** The sheet's grab handle: 48×5, zinc, centred. */
+/** The sheet's grab handle: 36×5, zinc, centred. */
 @Composable
 fun EffySheetHandle() {
     Box(
         modifier = Modifier
-            .padding(top = EffySpacing.s, bottom = EffySpacing.xs)
-            .size(width = 48.dp, height = 5.dp)
+            .padding(top = EffySpacing.s)
+            .size(width = 36.dp, height = 5.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.outline),
     )
 }
 
+/** How far below the status bar the tallest sheet stops, so the page behind still shows and the sheet reads as a sheet. */
+val SheetTopRoom = 12.dp
+
+/** A sheet's sentence under its title: the body text every confirmation and note uses. */
+@Composable
+fun EffySheetText(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
 /**
  * Title · scrolling content · pinned footer - the layout every sheet shares. The room above and below is `SheetSpace`'s: content
- * adds none of its own at either end.
+ * adds none of its own at either end. The hairline over the footer is there only while content runs on under it.
  */
 @Composable
 private fun EffySheetBody(
     title: String?,
-    centred: Boolean,
     fullHeight: Boolean,
     content: @Composable ColumnScope.() -> Unit,
     footer: (@Composable ColumnScope.() -> Unit)?,
 ) {
+    val scroll = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (fullHeight) Modifier.fillMaxHeight(0.92f) else Modifier)
+            .belowStatusBar()
+            .then(if (fullHeight) Modifier.fillMaxHeight() else Modifier)
             .padding(top = SheetSpace.top),
     ) {
         if (title != null) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = if (centred) TextAlign.Center else TextAlign.Start,
+                style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = EffySpacing.xl)
-                    .padding(bottom = EffySpacing.md)
+                    .padding(bottom = EffySpacing.lg)
                     .semantics { heading() },
             )
         }
         Column(
             modifier = Modifier
                 .weight(1f, fill = fullHeight)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .then(if (footer == null) Modifier.sheetBottomPadding() else Modifier.padding(bottom = EffySpacing.lg))
                 .padding(horizontal = EffySpacing.xl),
             verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
-            horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
             content = content,
         )
         if (footer != null) {
-            EffyHairline(inset = false)
+            EffyHairline(inset = false, modifier = Modifier.alpha(if (scroll.canScrollForward) 1f else 0f))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -223,9 +226,28 @@ private fun EffySheetBody(
 }
 
 /**
- * A confirmation - the sheet that replaces every "Are you sure?" dialog (Security board):
- * an icon in a zinc circle, a 20sp title, one sentence, then the pinned confirm (black when it
- * destroys something) and a quiet way out.
+ * Holds the sheet [SheetTopRoom] below the status bar. The sheet is offered the whole height above the keyboard (its handle
+ * already taken off), and with no inset of its own it would rise under the status bar; this takes the bar and the room off that
+ * height, so the tallest sheet - a long form with the keyboard up - stops short of it and scrolls instead.
+ */
+@Composable
+private fun Modifier.belowStatusBar(): Modifier {
+    val room = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + SheetTopRoom
+    return layout { measurable, constraints ->
+        val capped = if (constraints.hasBoundedHeight) {
+            val max = (constraints.maxHeight - room.roundToPx()).coerceAtLeast(0)
+            constraints.copy(maxHeight = max, minHeight = minOf(constraints.minHeight, max))
+        } else {
+            constraints
+        }
+        val placeable = measurable.measure(capped)
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+}
+
+/**
+ * A confirmation - the sheet that replaces every "Are you sure?" dialog: the same title and buttons as every sheet, one
+ * sentence, then the confirm (black when it destroys something) and the way out, outlined.
  */
 @Composable
 fun EffyConfirmSheet(
@@ -235,31 +257,22 @@ fun EffyConfirmSheet(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: DrawableResource? = null,
     destructive: Boolean = false,
     cancelLabel: String = "Cancel",
     busy: Boolean = false,
     error: String? = null,
 ) {
     EffySheet(
-        title = null,
+        title = title,
         onDismiss = onDismiss,
         modifier = modifier,
         busy = busy,
         footer = {
             EffyPrimaryButton(confirmLabel, onClick = onConfirm, destructive = destructive, loading = busy)
-            EffyGhostButton(cancelLabel, onClick = onDismiss, enabled = !busy, modifier = Modifier.fillMaxWidth())
+            EffySecondaryButton(cancelLabel, onClick = onDismiss, enabled = !busy)
         },
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
-        ) {
-            if (icon != null) EffyIconChip(icon)
-            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-            Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (error != null) EffyInlineError(error)
-        }
+        EffySheetText(body)
+        if (error != null) EffyInlineError(error)
     }
 }

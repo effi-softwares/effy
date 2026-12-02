@@ -129,16 +129,19 @@ if [ -n "$UNREACHABLE" ]; then
   FAIL=1
 fi
 
-# No sign-out control on the customer account root (one stray tap ended the session); sign-out lives on
-# Security. A guard, because the assertion is an absence.
+# Sign-out on the customer account root only from a confirmation. 034 FR-007 took it off the root (one stray tap ended the
+# session); the Account redesign (2026-12-01, the driver app's layout) put it back at the foot of the page behind an
+# EffyConfirmSheet, which is what answers that stray tap. So the root may end the session only inside a sheet's onConfirm.
 ACCOUNT_SCREENS="apps/customer-mobile/shared/src/commonMain/kotlin/com/effyshopping/customer/mobile/features/account/presentation/AccountScreens.kt"
 if [ -f "$ACCOUNT_SCREENS" ]; then
   # The account root is everything from `fun AccountScreen(` to the next top-level composable.
   ROOT_BODY="$(awk '/^private fun AccountScreen\(/{f=1} f{print} /^@Composable/{if(f && NR>1) c++; if(c>1) exit}' "$ACCOUNT_SCREENS" 2>/dev/null || true)"
-  if printf '%s' "$ROOT_BODY" | grep -qE 'vm\.signOut'; then
-    echo "✗ mobile-guard [apps/customer-mobile]: a SIGN-OUT control is on the account ROOT."
-    echo "  034 FR-007 moved both sign-out actions to the Security screen: on the root they sit one"
-    echo "  stray tap away from ordinary navigation, and a tap there ends the session."
+  UNCONFIRMED="$(printf '%s\n' "$ROOT_BODY" | awk '/onConfirm *= *\{/{c=NR} /vm\.signOut/{ if (!c || NR-c>3) print "    " $0 }')"
+  if [ -n "$UNCONFIRMED" ]; then
+    echo "✗ mobile-guard [apps/customer-mobile]: the account ROOT signs out WITHOUT a confirmation:"
+    echo "$UNCONFIRMED"
+    echo "  On the root, sign-out is one stray tap from ordinary navigation (034 FR-007): end the session only from an"
+    echo "  EffyConfirmSheet's onConfirm."
     FAIL=1
   fi
 fi

@@ -59,6 +59,7 @@ import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_bell
 import com.effyshopping.customer.mobile.resources.lucide_chevron_left
 import com.effyshopping.mobile.design.EffySpacing
+import com.effyshopping.mobile.kit.ui.sheetBottomPadding
 import org.jetbrains.compose.resources.painterResource
 
 /**
@@ -270,7 +271,12 @@ fun EffyBackArrow(
 /**
  * The pinned action bar: the primary action stays on screen while the page scrolls. A floating layer (top
  * hairline, soft shadow, white, 16dp gutter) that slides up on first appearance (instant under reduced
- * motion). The app root applies the bottom safe area.
+ * motion).
+ *
+ * Its ground runs to the bottom of the phone and its buttons sit where a sheet's do (`sheetBottomPadding`): just clear of the
+ * home indicator or gesture line, above any system buttons, 12dp above the keyboard. On a page the shell already holds clear of
+ * the bottom that inset is spent, and the same rule leaves the plain 12dp. On a tab's own page the floating tab bar lies over the
+ * bottom of this bar instead: its ground runs on under the tab bar, its actions stay above it ([LocalBarRoom]).
  */
 @Composable
 fun EffyPinnedBar(
@@ -292,14 +298,16 @@ fun EffyPinnedBar(
                 .background(MaterialTheme.colorScheme.background),
         ) {
             EffyHairline(inset = false)
+            val barRoom = LocalBarRoom.current
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = EffySize.gutter, vertical = EffySpacing.md),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (barRoom > 0.dp) Modifier.padding(bottom = EffySpacing.md) else Modifier.sheetBottomPadding())
+                    .padding(start = EffySize.gutter, end = EffySize.gutter, top = EffySpacing.md),
                 verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
                 content = content,
             )
-            // On a tab's own page the floating tab bar lies over the bottom of this bar: its ground runs on under the tab bar,
-            // its actions stay above it.
-            Spacer(Modifier.height(LocalBarRoom.current))
+            Spacer(Modifier.height(barRoom))
         }
     }
 }

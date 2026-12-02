@@ -74,6 +74,8 @@ fun EffyField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
 ) {
     val focus = remember { MutableInteractionSource() }
     val focused by focus.collectIsFocusedAsState()
@@ -110,6 +112,8 @@ fun EffyField(
                     onValueChange = onValueChange,
                     enabled = enabled,
                     singleLine = singleLine,
+                    minLines = minLines,
+                    maxLines = maxLines,
                     keyboardOptions = keyboardOptions,
                     keyboardActions = keyboardActions,
                     visualTransformation = visualTransformation,
@@ -123,6 +127,32 @@ fun EffyField(
         }
         if (error != null) EffyInlineError(error, modifier = Modifier.padding(top = EffySpacing.s))
     }
+}
+
+/**
+ * A box for a few sentences - a note for the driver, what went wrong, a message: the same field, five lines tall from the start
+ * so it reads as room to write, growing to eight and then scrolling inside itself.
+ */
+@Composable
+fun EffyTextArea(
+    label: String?,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    error: String? = null,
+) {
+    EffyField(
+        label = label,
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        placeholder = placeholder,
+        error = error,
+        singleLine = false,
+        minLines = 5,
+        maxLines = 8,
+    )
 }
 
 /**

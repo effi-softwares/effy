@@ -148,7 +148,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReviewStep(
 
     if (showKept) {
         // Board 2: a sheet, so the first screen stays short.
-        EffySheet(title = "What we keep, and why", onDismiss = { showKept = false }, primaryLabel = null, cancelLabel = "Done") {
+        EffySheet(title = "What we keep, and why", onDismiss = { showKept = false }, primaryLabel = "Done", onPrimary = { showKept = false }, cancelLabel = null) {
             KeptList(preview.kept)
         }
     }
@@ -247,7 +247,7 @@ private fun CodeSheet(state: DeletionUiState, preview: ClosurePreview, vm: Delet
                 loading = state.deleting,
                 destructive = true,
             )
-            EffyGhostButton("Keep my account", onClick = { vm.closeCode() }, enabled = !state.busy, modifier = Modifier.fillMaxWidth())
+            EffySecondaryButton("Keep my account", onClick = { vm.closeCode() }, enabled = !state.busy)
         },
     ) {
         // Never broken between the day and the month.

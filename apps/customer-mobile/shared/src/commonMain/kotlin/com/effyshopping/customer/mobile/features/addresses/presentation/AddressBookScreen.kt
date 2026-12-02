@@ -136,7 +136,6 @@ fun AddressBookScreen(container: AppContainer, onBack: () -> Unit) {
             title = "Delete this address?",
             body = "This won’t affect any past orders.",
             confirmLabel = "Delete address",
-            icon = Res.drawable.lucide_trash_2,
             destructive = true,
             onConfirm = { vm.confirmDelete() },
             onDismiss = { vm.cancelDelete() },

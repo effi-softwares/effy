@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.effyshopping.customer.mobile.core.presentation.EffyField
+import com.effyshopping.customer.mobile.core.presentation.EffyTextArea
 import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.Handover
 import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.InstructionsDraft
 import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.clampToNoteMax
@@ -105,12 +105,11 @@ fun DeliveryInstructionsField(
             }
         }
 
-        EffyField(
+        EffyTextArea(
             label = "Note for the driver",
             value = draft.note,
             onValueChange = { onChange(draft.copy(note = it.clampToNoteMax())) },
             placeholder = "Gate code, which door, where to leave it",
-            singleLine = false,
         )
         Text(
             "${draft.remaining} characters left",

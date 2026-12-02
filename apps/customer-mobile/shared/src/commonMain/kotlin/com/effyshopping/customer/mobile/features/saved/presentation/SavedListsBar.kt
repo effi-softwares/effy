@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
 import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.core.presentation.EffyChip
-import com.effyshopping.customer.mobile.resources.lucide_trash_2
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.core.presentation.EffyField
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
@@ -128,7 +127,6 @@ fun DeleteListDialog(list: SavedList, onConfirm: (onResult: (String?) -> Unit) -
         title = "Delete \"${list.label}\"?",
         body = deleteSummary(list.count, list.onlyHereCount),
         confirmLabel = "Delete list",
-        icon = Res.drawable.lucide_trash_2,
         destructive = true,
         busy = busy,
         error = error,

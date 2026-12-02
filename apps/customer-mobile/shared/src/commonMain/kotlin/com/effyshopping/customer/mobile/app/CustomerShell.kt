@@ -591,7 +591,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 }
 
                 // Commerce (bar hidden - each owns a bottom-anchored action)
-                entry<CustomerNavKey.Product> { key ->
+                entry<CustomerNavKey.Product>(metadata = PinnedBarPage) { key ->
                     ProductDetailScreen(
                         container = container,
                         productId = key.productId,
@@ -628,7 +628,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                     )
                 }
 
-                entry<CustomerNavKey.Checkout> {
+                entry<CustomerNavKey.Checkout>(metadata = PinnedBarPage) {
                     CheckoutScreen(
                         container = container,
                         // Checkout ends unpaid. It creates the order and its intent and pushes
@@ -647,7 +647,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 // `CustomerNavKey.Payment`). A null handoff means the process was killed mid-payment;
                 // the order still exists unpaid, so the honest answer is to say so and send them back
                 // to checkout rather than render a payment screen that cannot charge anything.
-                entry<CustomerNavKey.Payment> {
+                entry<CustomerNavKey.Payment>(metadata = PinnedBarPage) {
                     PaymentRoute(
                         container = container,
                         // resetTo, like the checkout receipt below - the order is paid and there is
@@ -659,7 +659,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
 
                 // The end of checkout. `resetTo` means this IS the bottom of the stack, so there is
                 // deliberately no back arrow - the order is placed and there is nothing to return to.
-                entry<CustomerNavKey.Receipt> { key ->
+                entry<CustomerNavKey.Receipt>(metadata = PinnedBarPage) { key ->
                     ReceiptScreen(
                         container,
                         key.orderId,
@@ -681,7 +681,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
 
                 // The same screen opened from order history - pushed, so the back arrow is the way
                 // out and no bottom action is needed.
-                entry<CustomerNavKey.OrderDetail> { key ->
+                entry<CustomerNavKey.OrderDetail>(metadata = PinnedBarPage) { key ->
                     ReceiptScreen(
                         container,
                         key.orderId,
@@ -723,7 +723,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                         onCart = { navState.selectTab(CustomerNavKey.Cart) },
                     )
                 }
-                entry<CustomerNavKey.AddressBook> {
+                entry<CustomerNavKey.AddressBook>(metadata = PinnedBarPage) {
                     AddressBookScreen(container, onBack = { navState.pop() })
                 }
                 entry<CustomerNavKey.Points> {
@@ -748,7 +748,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 entry<CustomerNavKey.Faqs> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
                 entry<CustomerNavKey.HelpCenter> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
                 entry<CustomerNavKey.CustomerService> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
-                entry<CustomerNavKey.Feedback> {
+                entry<CustomerNavKey.Feedback>(metadata = PinnedBarPage) {
                     val vm = remember { container.feedbackViewModel() }
                     FeedbackScreen(viewModel = vm, onBack = { navState.pop() })
                 }
@@ -758,7 +758,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 entry<CustomerNavKey.ChooseAvatar> {
                     AccountRoutes(container, CustomerNavKey.ChooseAvatar, session)
                 }
-                entry<CustomerNavKey.Password> { key -> AccountRoutes(container, key, session) }
+                entry<CustomerNavKey.Password>(metadata = PinnedBarPage) { key -> AccountRoutes(container, key, session) }
 
                 // A route needs four registrations, not three, and this is the fourth.
                 //
@@ -779,10 +779,10 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 entry<CustomerNavKey.Privacy> {
                     AccountRoutes(container, CustomerNavKey.Privacy, session)
                 }
-                entry<CustomerNavKey.DeleteAccount> {
+                entry<CustomerNavKey.DeleteAccount>(metadata = PinnedBarPage) {
                     AccountRoutes(container, CustomerNavKey.DeleteAccount, session)
                 }
-                entry<CustomerNavKey.PasswordReset> {
+                entry<CustomerNavKey.PasswordReset>(metadata = PinnedBarPage) {
                     AccountRoutes(container, CustomerNavKey.PasswordReset, session)
                 }
 

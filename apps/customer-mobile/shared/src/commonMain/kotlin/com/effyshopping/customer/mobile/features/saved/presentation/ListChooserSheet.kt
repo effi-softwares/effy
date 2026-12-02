@@ -69,7 +69,7 @@ fun ListChooserSheet(
     val state by vm.state.collectAsState()
     var name by remember { mutableStateOf("") }
 
-    EffySheet(title = "Add to a list", onDismiss = onDismiss, cancelLabel = "Done") {
+    EffySheet(title = "Add to a list", onDismiss = onDismiss, primaryLabel = "Done", onPrimary = onDismiss, cancelLabel = null) {
         when (val s = state) {
             ListChooserState.Loading -> Text(
                 "Loading your lists…",

@@ -179,7 +179,6 @@ fun CartScreen(
             body = "This removes everything you are about to buy.",
             confirmLabel = "Empty cart",
             cancelLabel = "Keep it",
-            icon = Res.drawable.lucide_trash_2,
             destructive = true,
             onConfirm = {
                 confirmingClear = false
@@ -331,16 +330,23 @@ private fun PromoSheet(
     var busy by remember { mutableStateOf(false) }
 
     if (applied != null) {
-        EffySheet(title = "Promo code", onDismiss = onDismiss, cancelLabel = "Done", busy = busy) {
+        EffySheet(
+            title = "Promo code",
+            onDismiss = onDismiss,
+            busy = busy,
+            footer = {
+                EffyPrimaryButton("Done", onClick = onDismiss, enabled = !busy)
+                EffySecondaryButton("Remove code", enabled = !busy, loading = busy, onClick = {
+                    busy = true
+                    scope.launch {
+                        val removed = onRemove()
+                        busy = false
+                        if (removed) onDismiss()
+                    }
+                })
+            },
+        ) {
             EffyNote("${applied.code} applied - ${applied.label}", icon = Res.drawable.lucide_tag)
-            EffySecondaryButton("Remove code", enabled = !busy, loading = busy, onClick = {
-                busy = true
-                scope.launch {
-                    val removed = onRemove()
-                    busy = false
-                    if (removed) onDismiss()
-                }
-            })
         }
         return
     }

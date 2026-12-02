@@ -25,6 +25,7 @@ import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyChip
 import com.effyshopping.customer.mobile.core.presentation.EffyEmptyState
 import com.effyshopping.customer.mobile.core.presentation.EffyField
+import com.effyshopping.customer.mobile.core.presentation.EffyTextArea
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
 import com.effyshopping.customer.mobile.features.feedback.domain.FeedbackCategory
 import com.effyshopping.customer.mobile.features.feedback.domain.SubmitFeedbackResult
@@ -83,12 +84,11 @@ private fun FeedbackForm(state: FeedbackUiState, viewModel: FeedbackViewModel, m
             }
         }
 
-        EffyField(
+        EffyTextArea(
             label = "Your message",
             value = state.message,
             onValueChange = viewModel::setMessage,
             placeholder = "Tell us what's on your mind…",
-            singleLine = false,
             error = if (state.result is SubmitFeedbackResult.Invalid && state.result.field == "message") "Please tell us a little about it." else null,
             modifier = Modifier.fillMaxWidth(),
         )

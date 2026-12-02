@@ -220,9 +220,10 @@ fun InboxScreen(container: AppContainer, snackbar: SnackbarHostState, onOpen: (I
         EffySheet(
             title = null,
             onDismiss = { detail = null },
-            cancelLabel = "Close",
-            primaryLabel = if (goes) (if (item.category == "offers") "See offer" else "Open") else null,
-            onPrimary = if (goes) ({ detail = null; onOpen(item) }) else null,
+            // Somewhere to go: that is the main button and Close the second. Nowhere: Done is the one button.
+            primaryLabel = if (goes) (if (item.category == "offers") "See offer" else "Open") else "Done",
+            onPrimary = if (goes) ({ detail = null; onOpen(item) }) else ({ detail = null }),
+            cancelLabel = if (goes) "Close" else null,
         ) {
             item.imageUrl?.let { url ->
                 ProductImage(

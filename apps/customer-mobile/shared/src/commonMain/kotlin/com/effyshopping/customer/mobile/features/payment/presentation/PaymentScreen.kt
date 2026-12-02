@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -141,11 +142,32 @@ private fun PaymentContent(
                 enabled = elementState.canConfirm && !state.paying,
                 loading = state.paying,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Icon(painterResource(Res.drawable.lucide_lock), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Text("Encrypted end to end. Effy never sees or stores your card number.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            }
+            SecureNote()
         }
+    }
+}
+
+/**
+ * Under Pay: the lock beside a short first line, which never wraps, and the sentence centred under it - an icon beside a wrapped,
+ * centred block sits against no line at all.
+ */
+@Composable
+private fun SecureNote() {
+    Column(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(Res.drawable.lucide_lock), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            Text("Encrypted end to end", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
+        }
+        Text(
+            "Effy never sees or stores your card number.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

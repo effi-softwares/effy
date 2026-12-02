@@ -19,7 +19,7 @@ import com.effyshopping.customer.mobile.resources.lucide_x
 import com.effyshopping.customer.mobile.resources.lucide_circle_check
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.core.presentation.EffyCheckboxRow
-import com.effyshopping.customer.mobile.core.presentation.EffyField
+import com.effyshopping.customer.mobile.core.presentation.EffyTextArea
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
 import com.effyshopping.customer.mobile.core.presentation.EffyConfirmSheet
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
@@ -837,7 +837,6 @@ private fun CancelOrderRow(container: AppContainer, orderId: String, currency: S
             body = "We'll refund everything you paid, including delivery, to your original payment method.",
             confirmLabel = "Yes, cancel it",
             cancelLabel = "Keep my order",
-            icon = Res.drawable.lucide_x,
             destructive = true,
             busy = state is CancelUiState.Cancelling,
             onDismiss = { if (state !is CancelUiState.Cancelling) state = CancelUiState.Idle },
@@ -1011,12 +1010,11 @@ private fun RequestRefundRow(container: AppContainer, receipt: Receipt) {
                 }
             },
         ) {
-            EffyField(
+            EffyTextArea(
                 label = "Tell us what happened",
                 value = message,
                 onValueChange = { message = it },
                 placeholder = "e.g. two cartons of milk were missing",
-                singleLine = false,
             )
             if (receipt.items.isNotEmpty()) {
                 // Naming items is optional - "the whole thing arrived warm" must still be askable.

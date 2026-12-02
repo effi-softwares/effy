@@ -60,6 +60,7 @@ object EffyPaymentAppearance {
         primaryButton = PaymentSheet.PrimaryButton(
             shape = PaymentSheet.PrimaryButtonShape(
                 cornerRadiusDp = 6f,
+                heightDp = 52f,
             ),
         ),
     )
