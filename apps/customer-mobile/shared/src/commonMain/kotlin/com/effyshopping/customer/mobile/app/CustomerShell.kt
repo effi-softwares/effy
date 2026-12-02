@@ -439,11 +439,9 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                         // reason saved-item features go unused. Guest saving itself lands in US3; the
                         // route is open from here so the gate never has to be re-added.
                         onSaved = { navState.push(CustomerNavKey.Saved) },
-                        // "See all" on a section, "All products" and the "Your Effy" cards: pushed onto Home, so Back returns
+                        // "See all" on a section and "All products": pushed onto Home, so Back returns
                         // there. The rail's key decides the refinement (on sale, a category, or everything).
                         onAllProducts = { navState.push(CustomerNavKey.Results(title = "All products")) },
-                        onOpenOrder = { navState.push(CustomerNavKey.OrderDetail(it)) },
-                        onPoints = { navState.push(CustomerNavKey.Points) },
                         onSeeAll = { rail ->
                             navState.push(
                                 CustomerNavKey.Results(
@@ -518,7 +516,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 // The promotion behind a banner tap. "Browse products" leads into the ordinary store
                 // the destination the banner used to jump straight to, now reached deliberately and
                 // after the shopper has the code.
-                entry<CustomerNavKey.Promotion> { key ->
+                entry<CustomerNavKey.Promotion>(metadata = PinnedBarPage) { key ->
                     PromotionScreen(
                         container = container,
                         promotionId = key.promotionId,
@@ -678,6 +676,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                         },
                         // This order's details, in Account › Orders, where it will be found again.
                         onTrack = { navState.openOrders(key.orderId) },
+                        onProductClick = { navState.push(CustomerNavKey.Product(it)) },
                     )
                 }
 
@@ -689,6 +688,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                         key.orderId,
                         title = "Order details",
                         onViewCart = { navState.selectTab(CustomerNavKey.Cart) },
+                        onProductClick = { navState.push(CustomerNavKey.Product(it)) },
                         // An order this shopper can no longer open (a stale notification, a list from before): back to
                         // their orders with one short sentence, never an error screen (109 FR-015).
                         onGone = {
@@ -699,13 +699,13 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                 }
 
                 // Auth (bar hidden - a focused flow)
-                entry<CustomerNavKey.SignIn> { key -> AuthRoutes(container, key) }
-                entry<CustomerNavKey.SignInPassword> { key -> AuthRoutes(container, key) }
-                entry<CustomerNavKey.SignUp> { AuthRoutes(container, CustomerNavKey.SignUp) }
-                entry<CustomerNavKey.SignUpPassword> { key -> AuthRoutes(container, key) }
-                entry<CustomerNavKey.ProfileName> { AuthRoutes(container, CustomerNavKey.ProfileName) }
-                entry<CustomerNavKey.VerifyOtp> { key -> AuthRoutes(container, key) }
-                entry<CustomerNavKey.Recovery> { AuthRoutes(container, CustomerNavKey.Recovery) }
+                entry<CustomerNavKey.SignIn>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
+                entry<CustomerNavKey.SignInPassword>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
+                entry<CustomerNavKey.SignUp>(metadata = PinnedBarPage) { AuthRoutes(container, CustomerNavKey.SignUp) }
+                entry<CustomerNavKey.SignUpPassword>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
+                entry<CustomerNavKey.ProfileName>(metadata = PinnedBarPage) { AuthRoutes(container, CustomerNavKey.ProfileName) }
+                entry<CustomerNavKey.VerifyOtp>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
+                entry<CustomerNavKey.Recovery>(metadata = PinnedBarPage) { AuthRoutes(container, CustomerNavKey.Recovery) }
 
                 // Account sub-screens (bar kept, except the two commit forms)
                 entry<CustomerNavKey.Saved> {

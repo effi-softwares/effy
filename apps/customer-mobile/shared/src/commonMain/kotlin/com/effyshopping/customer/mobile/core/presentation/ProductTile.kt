@@ -514,8 +514,8 @@ fun EffyOfferCard(
     val white = androidx.compose.ui.graphics.Color.White
     val interactions = remember { MutableInteractionSource() }
     Box(
+        // As wide as its place makes it (Home's promotions run the full width since 2026-12-02); always this tall.
         modifier = modifier
-            .width(300.dp)
             .height(150.dp)
             .then(if (onClick != null) Modifier.effyPress(interactions, 0.98f) else Modifier)
             .clip(EffyStorefrontShape.banner)

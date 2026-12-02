@@ -20,9 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +33,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.effyshopping.mobile.kit.ui.sheetBottomPadding
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -92,7 +95,6 @@ import com.effyshopping.mobile.kit.ui.OtpVariant
 import com.effyshopping.mobile.kit.ui.OTP_LENGTH
 import com.effyshopping.mobile.kit.ui.isCompleteOtp
 import kotlinx.coroutines.delay
-import com.effyshopping.customer.mobile.core.presentation.EffyNotice
 import com.effyshopping.customer.mobile.resources.lucide_shopping_cart
 
 const val PASSWORD_MIN_LENGTH = 12 // mirrors the platform policy (shared-types PASSWORD_MIN_LENGTH)
@@ -493,87 +495,60 @@ fun AuthRoutes(container: AppContainer, route: CustomerNavKey) {
 }
 
 /**
- * The auth layout, top to bottom: a title, a grey supporting line, the fields, the primary action, an "Or"
- * separator, the federated route, and the opposite journey linked at the bottom. One filled CTA, one
- * bordered alternative, inline links for the rest.
+ * The auth layout (2026-12-02, the rest of the app's): the back arrow, the wordmark, a title and a grey supporting line, the
+ * fields, then - at the bottom - either the screen's committing actions on the pinned bar every page uses ([bottomBar]), or,
+ * on a screen whose actions sit with its fields, only the opposite-journey link ([footer]: "Don't have an account? Join").
+ * The bar keeps its buttons just clear of the home indicator and above the keyboard, as everywhere else.
  */
 @Composable
 private fun AuthScaffold(
     title: String,
     subtitle: String,
     state: AuthUiState,
-    /**
-     * The screen's bottom group - pinned above the keyboard, in the thumb's reach.
-     *
-     * Two different things go here, and which one depends on the screen. On a screen with one
-     * committing action (the code step, the name step, a password step) it is that action. On a
-     * screen offering several routes (sign-in step 1, sign-up step 1) the actions belong with the
-     * fields they act on, and this holds only the opposite-journey link - "Don't have an account?
-     * Join" - which is genuinely a footer.
-     */
+    /** The screen's committing actions, pinned (the code step, the name step, a password step). */
     bottomBar: (@Composable ColumnScope.() -> Unit)? = null,
+    /** A screen offering several routes keeps them with its fields; this holds only the link to the opposite journey. */
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Scaffold(
-        containerColor = EffySurface.page,
-        bottomBar = {
-            if (bottomBar != null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = EffySpacing.lg)
-                        .padding(top = EffySpacing.md, bottom = EffySpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
-                    content = bottomBar,
-                )
-            }
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize().background(EffySurface.page)) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+                .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = EffySpacing.lg)
-                .padding(bottom = EffySpacing.xxxl),
+                .padding(bottom = EffySpacing.xl),
         ) {
-            // Effy is guest-first, so this is an adaptation of the source and not a copy of it. In
-            // the kit the login screen IS the app's root - nothing precedes it, so it needs no way
-            // back. Here sign-in is pushed over whatever the shopper was doing, and abandoning it
-            // must be possible: without this arrow a guest who tapped Orders was left in the flow
-            // with the tab bar hidden. It draws only when there is somewhere to return to.
+            // Sign-in is pushed over whatever the shopper was doing (Effy is guest-first), so abandoning it must be possible.
+            // The arrow draws only when there is somewhere to return to.
             EffyBackArrow()
+            Spacer(Modifier.height(EffySpacing.md))
 
-            Spacer(Modifier.height(EffySpacing.lg))
-
-            // Group 1: what this screen is
-            // Title and subtitle are one thought, so they sit at the tightest gap on the scale.
-            // 087 (Auth boards): the wordmark above a 32sp title.
-            EffyWordmark(size = 28.sp)
+            // What this screen is: the wordmark, then the title and its line - one thought, the tightest gap.
+            EffyWordmark(size = 24.sp)
             Spacer(Modifier.height(EffySpacing.xl))
-            Text(title, style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(EffySpacing.s))
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(EffySpacing.xs))
+            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            // The break between groups: 40dp (`EffySpacing.xxxl`) against 16dp (`lg`) inside them, so
-            // proximity reads as a boundary. The scale has no 24 or 32 step.
-            Spacer(Modifier.height(EffySpacing.xxxl))
+            Spacer(Modifier.height(EffySpacing.xl + EffySpacing.s))
 
-            // Group 2: what you do here
+            // What you do here. Progress lives in the pressed button, never a loose page spinner.
             Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.lg)) {
                 content()
                 // An error is black with an icon - the storefront has no red.
                 state.error?.let { EffyInlineError(it) }
                 state.info?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                // No page-level spinner. It used to sit here, loose in the column: it could not say
-                // which of two actions was running, and it appeared and disappeared in the layout
-                // flow, nudging everything below it. Progress now lives in the pressed button.
             }
+        }
+        when {
+            bottomBar != null -> EffyPinnedBar(content = bottomBar)
+            footer != null -> Column(
+                Modifier.fillMaxWidth().sheetBottomPadding().padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = footer,
+            )
         }
     }
 }
@@ -591,7 +566,7 @@ private fun SignInScreen(container: AppContainer, vm: AuthViewModel, returnTo: C
         title = "Sign in to Effy",
         subtitle = "It’s good to see you again.",
         state = state,
-        bottomBar = {
+        footer = {
             EffyInlineLink("Don’t have an account?", "Join", onClick = {
                 container.navigator.push(CustomerNavKey.SignUp)
             })
@@ -601,7 +576,7 @@ private fun SignInScreen(container: AppContainer, vm: AuthViewModel, returnTo: C
         // and where they will land. True only because sign-in really does return to checkout
         // (`returnTo`) and the guest cart is merged into the account on sign-in.
         if (returnTo == CustomerNavKey.Checkout) {
-            EffyNotice(
+            EffyNote(
                 "Your cart is saved - sign in and we'll take you straight back to checkout.",
                 icon = Res.drawable.lucide_shopping_cart,
             )
@@ -655,7 +630,7 @@ private fun SignInPasswordScreen(
         title = "Enter your password",
         subtitle = "Signing in as ${route.email}.",
         state = state,
-        bottomBar = {
+        footer = {
             EffyInlineLink("Don’t have an account?", "Join", onClick = {
                 container.navigator.push(CustomerNavKey.SignUp)
             })
@@ -695,7 +670,7 @@ private fun SignUpScreen(container: AppContainer, vm: AuthViewModel) {
         title = "Create your account",
         subtitle = "Start with your email - we’ll do the rest in a moment.",
         state = state,
-        bottomBar = {
+        footer = {
             EffyInlineLink("Already have an account?", "Sign in", onClick = {
                 container.navigator.push(CustomerNavKey.SignIn())
             })

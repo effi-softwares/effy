@@ -80,6 +80,15 @@ import com.effyshopping.customer.mobile.features.saved.presentation.SaveControl
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import org.jetbrains.compose.resources.DrawableResource
+import com.effyshopping.customer.mobile.core.presentation.EffySize
+import com.effyshopping.customer.mobile.resources.lucide_file_text
+import com.effyshopping.customer.mobile.resources.lucide_map_pin
+import com.effyshopping.customer.mobile.resources.lucide_mail
+import com.effyshopping.customer.mobile.resources.lucide_credit_card
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -198,6 +207,8 @@ fun ReceiptScreen(
     onGone: (() -> Unit)? = null,
     /** 111 - the end of checkout asks, once ever, whether the shopper wants offers. Order details never does. */
     askAboutOffers: Boolean = false,
+    /** A line's product, from the line (as the cart's lines open theirs). */
+    onProductClick: ((productId: String) -> Unit)? = null,
 ) {
     val vm = viewModel(key = orderId) { ReceiptViewModel(orderId, container.getReceipt, container.live.changes(LiveKind.ORDERS)) }
     val offersAsk = remember(orderId) { container.offersAsk() }
@@ -250,7 +261,7 @@ fun ReceiptScreen(
                     icon = Res.drawable.lucide_refresh_cw,
                     body = "Your order will appear in your order history shortly.",
                 )
-                is ReceiptUiState.Ready -> ReceiptBody(container, s.receipt, confirmation = onDone != null)
+                is ReceiptUiState.Ready -> ReceiptBody(container, s.receipt, confirmation = onDone != null, onProductClick = onProductClick)
             }
         }
         }
@@ -292,6 +303,7 @@ private fun ReceiptBody(
     receipt: Receipt,
     /** The end of checkout (Confirmation board), not a past order opened from history (Order board). */
     confirmation: Boolean,
+    onProductClick: ((String) -> Unit)?,
 ) {
     val savedIds by container.savedStore.saved.collectAsState()
     val scope = rememberCoroutineScope()
@@ -316,13 +328,17 @@ private fun ReceiptBody(
             )
         }
     } else {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-            EffyPageHero(
-                title = ReceiptText.orderTitle(receipt.orderNumber),
-                icon = Res.drawable.lucide_package,
-                body = ReceiptText.placedLine(receipt.placedAt, receipt.items.sumOf { it.quantity }),
-            )
-            stagePill(receipt.stage)?.let { (word, kind) -> EffyStatusPill(word, kind) }
+        // Order details (2026-12-02): the order itself, left-aligned - its number, when it was placed, and its stage beside it.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(ReceiptText.orderTitle(receipt.orderNumber), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                Text(
+                    ReceiptText.placedLine(receipt.placedAt, receipt.items.sumOf { it.quantity }),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            stagePill(receipt.stage)?.let { (word, kind) -> EffyStatusPill(word, kind, modifier = Modifier.padding(top = 6.dp)) }
         }
     }
 
@@ -357,6 +373,7 @@ private fun ReceiptBody(
                 ReceiptLine(
                     item = item,
                     currency = receipt.currency,
+                    onOpen = onProductClick?.let { open -> { open(item.productId) } },
                     saved = item.productId in savedIds,
                     onToggleSaved = { wanted ->
                         scope.launch {
@@ -433,30 +450,30 @@ private fun ReceiptBody(
             method != null -> "Paid with $method"
             else -> null
         }
-        paidWith?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-
-        // What this document is: no ABN, no GST amount, and it does not call itself a tax invoice. The reserved tax-invoice
-        // block is deliberately not rendered: the ABN is an unsupplied operator identifier and per-item GST treatment is unmodelled.
-        EffyNote("This is a record of payment. Prices include GST where it applies. Need a tax invoice? Ask us from Help.")
-        // Who sold this: the trading name and the customer mailbox only (no legal identifiers until the operator supplies
-        // them). Then "Send the receipt again".
-        ResendReceiptLine(container, receipt.id, sellerLine = "Sold by Effy · hello@effyshopping.com")
+        // How it was paid, then "Send the receipt again" with who sold this (the trading name and the customer mailbox only -
+        // no legal identifiers until the operator supplies them): rows under the total.
+        EffyRows(Modifier.padding(top = EffySpacing.s), bleed = EffySpacing.lg, inset = EffySpacing.lg) {
+            paidWith?.let { InfoRow(Res.drawable.lucide_credit_card, it) }
+            ResendReceiptRow(container, receipt.id, sellerLine = "Sold by Effy · hello@effyshopping.com")
+        }
     }
 
-    Section("Delivering to") {
-        Text("${receipt.recipientName} · ${receipt.addressLine}", style = MaterialTheme.typography.bodyMedium)
-    }
-    // Only when the shopper said something. No heading and no "none given" otherwise.
-    receipt.deliveryInstructions?.takeUnless { it.isEmpty }?.let { said ->
-        Section("Delivery instructions") { DeliveryInstructionsText(handover = said.handover, note = said.note) }
-    }
-    if (!confirmation) {
-        Section("Billing") {
-            Text(
-                if (receipt.billingSameAsShipping) "Same as delivery"
-                else listOfNotNull(receipt.billingRecipientName, receipt.billingAddressLine).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+    // Where it goes: the address, what the shopper told the driver (only when they said something), and the billing address.
+    Section("Delivery details") {
+        EffyRows(bleed = EffySpacing.lg, inset = EffySpacing.lg) {
+            InfoRow(Res.drawable.lucide_map_pin, receipt.recipientName, receipt.addressLine)
+            receipt.deliveryInstructions?.takeUnless { it.isEmpty }?.let { said ->
+                val note = said.note?.takeIf { it.isNotBlank() }
+                InfoRow(Res.drawable.lucide_message_square, said.handover?.label ?: note.orEmpty(), if (said.handover != null) note else null)
+            }
+            if (!confirmation) {
+                InfoRow(
+                    Res.drawable.lucide_file_text,
+                    "Billing",
+                    if (receipt.billingSameAsShipping) "Same as delivery"
+                    else listOfNotNull(receipt.billingRecipientName, receipt.billingAddressLine).joinToString(" · "),
+                )
+            }
         }
     }
 
@@ -479,6 +496,31 @@ private fun ReceiptBody(
                 if (asks) RequestRefundRow(container, receipt)
                 if (receipt.cancellable) CancelOrderRow(container, currency = receipt.currency, orderId = receipt.id)
             }
+        }
+    }
+
+    // What this document is: no ABN, no GST amount, and it does not call itself a tax invoice. The reserved tax-invoice block is
+    // deliberately not rendered: the ABN is an unsupplied operator identifier and per-item GST treatment is unmodelled. Last, quietly.
+    Text(
+        "This is a record of payment. Prices include GST where it applies. Need a tax invoice? Ask us from Help.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** A fact about the order as a row: its glyph, a line, and a quieter second line - in the list's gutter. */
+@Composable
+private fun InfoRow(icon: DrawableResource, title: String, supporting: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            supporting?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -509,63 +551,36 @@ private fun stagePill(stage: OrderStage): Pair<String, EffyStatusKind>? = when (
 }
 
 /**
- * The progress tracker (Order / Confirmation boards): Confirmed → Being packed → On the way →
- * Delivered, each with its line. Reached steps are Effy green with a tick, the current one is ringed in
- * blue. The stage is the server's - rendered, never recomputed. An unknown stage draws every
- * step as not yet reached rather than asserting progress it cannot justify.
+ * How far along the order is (2026-12-02): one segment per step - reached steps Effy green, the current one blue, the rest grey -
+ * then the current step's name and line in words. The stage is the server's, rendered, never recomputed; an unknown stage draws
+ * every segment grey and says nothing rather than asserting progress it cannot justify. A failed attempt takes "On the way"'s
+ * place in its own words.
  */
 @Composable
 private fun OrderTracker(stage: OrderStage, modifier: Modifier = Modifier) {
-    // Pilot fix 16: the shared words, five steps; a failed attempt takes "On the way"'s place in its own words.
-    val steps = OrderStageWords.TRACK.map { step ->
-        val w = if (stage == OrderStage.AttemptFailed && step == OrderStage.OnTheWay) OrderStageWords.of(OrderStage.AttemptFailed)!! else OrderStageWords.of(step)!!
-        w.label to w.note
-    }
+    val steps = OrderStageWords.TRACK
     val current = OrderStageWords.step(stage)
-    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-        steps.forEachIndexed { i, (title, line) ->
-            val done = i < current || (i == current && i == steps.lastIndex)
-            val isCurrent = i == current && !done
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                Column(Modifier.width(24.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(if (done) EffyRoles.brandFill else MaterialTheme.colorScheme.background)
-                            .border(
-                                2.dp,
-                                when {
-                                    done -> EffyRoles.brandFill
-                                    isCurrent -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.outline
-                                },
-                                CircleShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        when {
-                            done -> Icon(painterResource(Res.drawable.lucide_check), contentDescription = null, tint = EffyRoles.brandForeground, modifier = Modifier.size(13.dp))
-                            isCurrent -> Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-                        }
-                    }
-                    if (i < steps.lastIndex) {
-                        Box(
-                            Modifier
-                                .width(2.dp)
-                                .weight(1f)
-                                .background(if (i < current) EffyRoles.brand else MaterialTheme.colorScheme.outline),
-                        )
-                    }
+    val words = when {
+        current < 0 -> null
+        stage == OrderStage.AttemptFailed -> OrderStageWords.of(OrderStage.AttemptFailed)
+        else -> OrderStageWords.of(steps[current])
+    }
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            steps.indices.forEach { i ->
+                val done = i < current || (i == current && i == steps.lastIndex)
+                val fill = when {
+                    done -> EffyRoles.brandFill
+                    i == current -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.outlineVariant
                 }
-                Column(Modifier.padding(start = EffySpacing.md, bottom = if (i < steps.lastIndex) EffySpacing.md else 0.dp)) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (i <= current) FontWeight.SemiBold else FontWeight.Normal),
-                        color = if (i <= current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(fill))
+            }
+        }
+        words?.let { w ->
+            Column {
+                Text(w.label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                Text(w.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -646,16 +661,19 @@ private fun MovedNote(delivery: OrderDelivery?) {
     }
 }
 
-/** One item row: image, name, unit price × qty, line total, and the save control. */
+/** One item row: image, name, unit price × qty, line total, and the save control; the row opens its product. */
 @Composable
 private fun ReceiptLine(
     item: ReceiptItem,
     currency: String,
+    onOpen: (() -> Unit)?,
     saved: Boolean,
     onToggleSaved: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = EffySpacing.s),
+        modifier = Modifier.fillMaxWidth()
+            .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open ${item.productName}", onClick = onOpen) else Modifier)
+            .padding(vertical = EffySpacing.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
     ) {
@@ -711,9 +729,9 @@ private fun ReceiptSkeleton() {
     val type = MaterialTheme.typography
     EffyLoading(label = "Loading your receipt") {
         Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.xl)) {
-            EffyPageHero(icon = Res.drawable.lucide_package) {
-                EffySkeletonText(EffyPageHeroTitle, Modifier.fillMaxWidth(), widthFraction = 0.55f)
-                EffySkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.4f)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                EffySkeletonText(type.headlineMedium, Modifier.fillMaxWidth(), widthFraction = 0.6f)
+                EffySkeletonText(type.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.45f)
             }
             Section("Delivery") {
                 EffySkeletonText(type.titleMedium, Modifier.fillMaxWidth(), widthFraction = 0.6f)
@@ -751,45 +769,46 @@ private fun SummaryRow(label: String, value: String, bold: Boolean = false, valu
     }
 }
 
-/** "Send the receipt again": success, the limit and failure are all said in the shopper's terms. */
+/**
+ * "Send the receipt again", as a row with who sold the order under it. Success, the limit and failure are all said in the
+ * shopper's terms, under the row - a silent rate-limited tap reads as broken.
+ */
 @Composable
-private fun ResendReceiptLine(container: AppContainer, orderId: String, sellerLine: String) {
+private fun ResendReceiptRow(container: AppContainer, orderId: String, sellerLine: String) {
     var state by remember(orderId) { mutableStateOf<ResendUiState>(ResendUiState.Idle) }
     val scope = rememberCoroutineScope()
-
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(sellerLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            // 087 (Order board): "Send again" beside the seller line. 48dp tall - the minimum target,
-            // stated in the modifier (033 once shipped a 32dp control under a comment claiming otherwise).
-            EffyTextLink(
-                when (state) {
-                    is ResendUiState.Sending -> "Sending…"
-                    is ResendUiState.Sent -> "Sent"
-                    else -> "Send again"
-                },
-                enabled = state !is ResendUiState.Sending && state !is ResendUiState.Sent,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                onClick = {
-                    state = ResendUiState.Sending
-                    scope.launch {
-                        state = when (container.resendReceipt(orderId)) {
-                            ResendReceiptResult.Queued -> ResendUiState.Sent
-                            ResendReceiptResult.RateLimited -> ResendUiState.Message(
-                                "We've already sent this a few times recently. Check your inbox and spam folder, then try again later.",
-                            )
-                            ResendReceiptResult.Unavailable -> ResendUiState.Message("We can't send a receipt for this order.")
-                            ResendReceiptResult.Failed -> ResendUiState.Message("We couldn't send it just now. Please try again.")
-                        }
+    Column {
+        EffyNavRow(
+            when (state) {
+                is ResendUiState.Sending -> "Sending…"
+                is ResendUiState.Sent -> "Sent - check your inbox"
+                else -> "Send the receipt again"
+            },
+            supporting = sellerLine,
+            leading = { EffyRowIcon(Res.drawable.lucide_mail) },
+            showChevron = false,
+            enabled = state !is ResendUiState.Sending && state !is ResendUiState.Sent,
+            onClick = {
+                state = ResendUiState.Sending
+                scope.launch {
+                    state = when (container.resendReceipt(orderId)) {
+                        ResendReceiptResult.Queued -> ResendUiState.Sent
+                        ResendReceiptResult.RateLimited -> ResendUiState.Message(
+                            "We've already sent this a few times recently. Check your inbox and spam folder, then try again later.",
+                        )
+                        ResendReceiptResult.Unavailable -> ResendUiState.Message("We can't send a receipt for this order.")
+                        ResendReceiptResult.Failed -> ResendUiState.Message("We couldn't send it just now. Please try again.")
                     }
-                },
+                }
+            },
+        )
+        (state as? ResendUiState.Message)?.let {
+            Text(
+                it.text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = EffySpacing.lg, end = EffySpacing.lg, bottom = EffySpacing.s),
             )
-        }
-        // Every outcome is said out loud, refusals included - a silent rate-limited tap reads as broken.
-        when (val st = state) {
-            is ResendUiState.Sent -> Text("Sent - check your inbox", style = MaterialTheme.typography.bodySmall, color = EffyRoles.brand)
-            is ResendUiState.Message -> Text(st.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> Unit
         }
     }
 }

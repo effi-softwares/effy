@@ -40,6 +40,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.effyshopping.customer.mobile.resources.lucide_info
+import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
+import com.effyshopping.customer.mobile.core.presentation.EffyNote
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
@@ -117,36 +128,24 @@ fun PromotionScreen(
     }
 }
 
-/** The offer before it reads: artwork, title, the code row, the terms table and its fixed words, in place. */
+/** The offer before it reads, in its own shape: the artwork, the title, the code ticket, the terms rows with their fixed words. */
 @Composable
 private fun PromotionSkeleton() {
     val type = MaterialTheme.typography
     EffyLoading(Modifier.fillMaxSize(), label = "Loading the offer") {
-        Column(Modifier.fillMaxSize()) {
-            EffySkeletonBlock(Modifier.fillMaxWidth().aspectRatio(EffyBanner.ratio), radius = 0.dp)
-            Column(Modifier.padding(EffySpacing.lg), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
-                EffySkeletonText(type.headlineSmall, Modifier.fillMaxWidth(), widthFraction = 0.7f)
-                EffySkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.5f)
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(EffySpacing.lg),
+        ) {
+            EffySkeletonBlock(Modifier.fillMaxWidth().aspectRatio(EffyBanner.ratio), radius = EffyRadius.md)
+            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
+                EffySkeletonText(type.headlineMedium, Modifier.fillMaxWidth(), widthFraction = 0.75f)
+                EffySkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.55f)
             }
-            EffyHairline()
-            Row(
-                Modifier.fillMaxWidth().padding(EffySpacing.lg),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
-                    Text("Code", style = type.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    EffySkeletonBlock(Modifier.width(120.dp).height(40.dp), radius = EffyStorefrontShape.md)
-                }
-                EffySkeletonBlock(Modifier.width(150.dp).height(EffyMinTouchTarget), radius = EffyStorefrontShape.md)
-            }
-            EffyHairline()
-            EffyRows(Modifier.padding(EffySpacing.lg)) {
+            EffySkeletonBlock(Modifier.fillMaxWidth().height(76.dp), radius = EffyStorefrontShape.lg)
+            EffyRows {
                 listOf("Conditions", "Availability").forEach { label ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = EffySpacing.md),
-                        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-                    ) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = EffySpacing.md), horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
                         Text(label, Modifier.weight(1f), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         EffySkeletonText(type.bodyMedium, Modifier.weight(1f), widthFraction = 0.8f)
                     }
@@ -172,102 +171,87 @@ private fun PromotionBody(
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
 
-    EffyPullToRefresh(onRefresh = onRefresh) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        ) {
-            if (promotion.imageUrl != null) {
-                PromotionArtwork(imageUrl = promotion.imageUrl)
-            }
-
+    // The Account pages' style (2026-12-02): the artwork in the page's margins, the title, the code as a ticket with Copy inside
+    // it, the terms as rows, how to use it as one note - and the way on pinned at the bottom.
+    Column(Modifier.fillMaxSize()) {
+        EffyPullToRefresh(onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                modifier = Modifier.padding(EffySpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(EffySpacing.xs),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl),
+                verticalArrangement = Arrangement.spacedBy(EffySpacing.lg),
             ) {
-                Text(promotion.title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-                if (!promotion.subtitle.isNullOrBlank()) {
-                    Text(
-                        promotion.subtitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                if (promotion.imageUrl != null) PromotionArtwork(imageUrl = promotion.imageUrl)
+
+                Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
+                    Text(promotion.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                    if (!promotion.subtitle.isNullOrBlank()) {
+                        Text(promotion.subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-            }
 
-            EffyHairline()
+                // The code: the reason a shopper opened this screen, copyable rather than something to memorise and retype - a
+                // mistyped code reads as a refused offer, and they blame the offer.
+                CodeTicket(
+                    code = promotion.code,
+                    justCopied = justCopied,
+                    onCopy = {
+                        clipboard.setText(AnnotatedString(promotion.code))
+                        onCopied()
+                    },
+                )
 
-            // The code
-            //
-            // The reason a shopper opened this screen. It is selectable-looking and copyable rather
-            // than something to memorise and retype - a mistyped code reads to a shopper as a refused
-            // offer, and they blame the offer.
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(EffySpacing.lg),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
-                    Text(
-                        "Code",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        promotion.code,
-                        modifier = Modifier
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outline,
-                                shape = EffyStorefrontShape.control,
-                            )
-                            .padding(horizontal = EffySpacing.md, vertical = EffySpacing.s),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    )
+                // 087 (Offer board) - the terms as two rows with a hairline between (no box).
+                EffyRows {
+                    DetailRow(label = "Conditions", value = promotion.terms ?: "No minimum spend")
+                    DetailRow(label = "Availability", value = promotion.validity ?: "No end date")
                 }
-                // 087 (Offer board): Copy → "Copied" with a tick, the label change animated.
-                AnimatedContent(targetState = justCopied, label = "copied") { copied ->
-                    EffySecondaryButton(
-                        if (copied) "Copied" else "Copy code",
-                        onClick = {
-                            clipboard.setText(AnnotatedString(promotion.code))
-                            onCopied()
-                        },
-                        modifier = Modifier.width(150.dp),
-                        leading = { Icon(painterResource(if (copied) Res.drawable.lucide_check else Res.drawable.lucide_copy), contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    )
-                }
-            }
 
-            EffyHairline()
-
-            // 087 (Offer board) - the terms as two rows with a hairline between (2026-12-01: no box).
-            EffyRows(Modifier.padding(vertical = EffySpacing.lg), inset = EffySpacing.lg) {
-                DetailRow(label = "Conditions", value = promotion.terms ?: "No minimum spend")
-                DetailRow(label = "Availability", value = promotion.validity ?: "No end date")
-            }
-
-            EffyHairline()
-
-            Column(
-                modifier = Modifier.padding(EffySpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
-            ) {
-                Text("How to use it", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                Text(
-                    "Add what you want to your cart, then enter this code in the cart to apply the " +
-                        "discount before you check out.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                EffyNote(
+                    "Add what you want to your cart, then enter this code in the cart to apply the discount before you check out.",
+                    icon = Res.drawable.lucide_info,
                 )
             }
+        }
+        EffyPinnedBar {
+            EffyPrimaryButton(label = "Browse products", onClick = onBrowse)
+            EffySecondaryButton("Go to cart", onClick = onCart)
+        }
+    }
+}
 
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(EffySpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
-            ) {
-                EffyPrimaryButton(label = "Browse products", onClick = onBrowse, modifier = Modifier.fillMaxWidth())
-                EffyTextLink("Go to cart", onClick = onCart, modifier = Modifier.fillMaxWidth())
+/**
+ * The code as a ticket: a dashed edge round "Your code" and the code, with Copy inside it - "Copied" with a tick for a moment
+ * after (087 Offer board), the label change animated.
+ */
+@Composable
+private fun CodeTicket(code: String, justCopied: Boolean, onCopy: () -> Unit) {
+    val edge = MaterialTheme.colorScheme.outline
+    Row(
+        Modifier.fillMaxWidth()
+            .drawBehind {
+                val stroke = 1.5.dp.toPx()
+                drawRoundRect(
+                    color = edge,
+                    topLeft = Offset(stroke / 2, stroke / 2),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    cornerRadius = CornerRadius(EffyStorefrontShape.lg.toPx()),
+                    style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                )
             }
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Your code", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(code, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp))
+        }
+        AnimatedContent(targetState = justCopied, label = "copied") { copied ->
+            EffySecondaryButton(
+                if (copied) "Copied" else "Copy",
+                onClick = onCopy,
+                modifier = Modifier.width(120.dp),
+                leading = { Icon(painterResource(if (copied) Res.drawable.lucide_check else Res.drawable.lucide_copy), contentDescription = null, modifier = Modifier.size(16.dp)) },
+            )
         }
     }
 }

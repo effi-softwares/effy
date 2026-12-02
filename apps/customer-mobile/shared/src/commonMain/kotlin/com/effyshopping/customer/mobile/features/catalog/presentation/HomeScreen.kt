@@ -5,20 +5,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.runtime.produceState
 import com.effyshopping.customer.mobile.resources.lucide_coins
 import com.effyshopping.customer.mobile.resources.lucide_truck
-import com.effyshopping.customer.mobile.features.checkout.presentation.orderArrivalLine
-import com.effyshopping.customer.mobile.features.checkout.presentation.orderStageWord
-import com.effyshopping.customer.mobile.features.points.presentation.formatPoints
-import com.effyshopping.customer.mobile.features.points.domain.PointsBalance
-import com.effyshopping.customer.mobile.features.checkout.domain.OrderSummary
-import com.effyshopping.customer.mobile.core.session.SessionState
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.core.presentation.money
-import com.effyshopping.customer.mobile.core.presentation.EffyCard
 import com.effyshopping.customer.mobile.core.presentation.EffyOfferCard
 import com.effyshopping.customer.mobile.core.presentation.EffyHeroBanner
 import androidx.compose.foundation.layout.width
@@ -67,6 +57,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.effyshopping.customer.mobile.core.presentation.effyMotionFull
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import com.effyshopping.customer.mobile.core.presentation.EffySize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -127,8 +126,6 @@ fun HomeScreen(
     /** 087 (Main board): "All products" beside "Shop by aisle". */
     onAllProducts: () -> Unit = {},
     /** The "Your Effy" shortcuts - the order in progress and the points balance. */
-    onOpenOrder: (String) -> Unit = {},
-    onPoints: () -> Unit = {},
 ) {
     val vm = viewModel { HomeViewModel(container.getHome, container.getCategories) }
     val state by vm.state.collectAsState()
@@ -138,16 +135,6 @@ fun HomeScreen(
     val tileCart = rememberTileCart(container)
     // The large title collapses as the page scrolls (App bar board, back=false).
     val collapse = rememberEffyCollapse()
-    // 087 (Main board, "Your Effy") - signed-in only: the latest order still in progress, and points.
-    // Both are best-effort reads; a failure simply leaves the card out (Home must never fail on them).
-    val session by container.session.state.collectAsState()
-    val signedIn = session is SessionState.Authenticated
-    val yourEffy by produceState<YourEffy?>(null, signedIn) {
-        value = if (!signedIn) null else YourEffy(
-            order = runCatching { container.listOrders().firstOrNull { it.status !in setOf("delivered", "cancelled", "refunded", "failed", "pending_payment") } }.getOrNull(),
-            points = runCatching { container.getPoints().first }.getOrNull(),
-        ).takeIf { it.order != null || it.points != null }
-    }
 
     Column(modifier = Modifier.fillMaxSize().background(EffySurface.page)) {
         // 087 (Main board): the wordmark and the bell, the light-blue search entry under them, no
@@ -201,7 +188,7 @@ fun HomeScreen(
                     ) {
                         HomeBlockList(
                             blocks, savedTiles, tileCart, collapse, onProductClick, onSeeAll, onCategoryClick, onBannerClick,
-                            yourEffy = yourEffy, onAllProducts = onAllProducts, onOpenOrder = onOpenOrder, onPoints = onPoints,
+                            onAllProducts = onAllProducts,
                         )
                     }
                 }
@@ -221,10 +208,7 @@ private fun HomeBlockList(
     onSeeAll: (Rail) -> Unit,
     onCategoryClick: (CategoryShortcut) -> Unit,
     onBannerClick: (Banner) -> Unit,
-    yourEffy: YourEffy?,
     onAllProducts: () -> Unit,
-    onOpenOrder: (String) -> Unit,
-    onPoints: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthClass = widthClassFor(maxWidth)
@@ -240,17 +224,11 @@ private fun HomeBlockList(
             // The page runs under the floating tab bar; its end is brought clear of it.
             contentPadding = PaddingValues(top = EffySpacing.s, bottom = EffySpacing.xxxl + LocalBarRoom.current),
         ) {
-            // 087 (Main board): "Your Effy" sits under the hero - or first, when there is no hero.
-            val heroFirst = blocks.firstOrNull() is HomeBlock.Offers
-            if (yourEffy != null && !heroFirst) item(key = "your-effy") { YourEffyRow(yourEffy, onOpenOrder, onPoints) }
             items(blocks, key = { it.blockKey() }) { block ->
                 when (block) {
                     is HomeBlock.Categories -> CategoryRow(block.items, onCategoryClick, onAllProducts)
-                    is HomeBlock.Promo -> PromoBlock(block.banners, onBannerClick)
-                    is HomeBlock.Offers -> Column(verticalArrangement = Arrangement.spacedBy(HomeSectionGap)) {
-                        OffersSection(block.banners, onBannerClick)
-                        if (yourEffy != null) YourEffyRow(yourEffy, onOpenOrder, onPoints)
-                    }
+                    is HomeBlock.Promo -> PromoBlock(block.banner, onBannerClick)
+                    is HomeBlock.Offers -> OffersSection(block.banners, onBannerClick)
                     is HomeBlock.Section -> SectionBlock(
                         rail = block.rail,
                         tileWidth = tileWidth,
@@ -266,25 +244,12 @@ private fun HomeBlockList(
 }
 
 /**
- * The hero (Main board) - the store's current offers as a flat green panel at the top of Home, one per
- * page, swiped by hand (it never auto-advances: a shopper cannot pause a rotating carousel, Baymard).
- * One offer shows no dots. A bounded, named group for a screen reader.
+ * The hero, right under the search field (2026-12-02): the store's current offers, a full-width [BannerPager] that turns by
+ * itself every few seconds and by hand. A banner in a skin staff chose draws in it; none (or Classic) keeps the drawn hero band.
  */
 @Composable
 private fun OffersSection(banners: List<Banner>, onBannerClick: (Banner) -> Unit) {
-    if (banners.isEmpty()) return
-    val pagerState = rememberPagerState(pageCount = { banners.size })
-    HorizontalPager(
-        state = pagerState,
-        contentPadding = PaddingValues(horizontal = EffySpacing.lg),
-        pageSpacing = EffySpacing.md,
-        modifier = Modifier.semantics {
-            isTraversalGroup = true
-            contentDescription = "Offers, ${banners.size} available"
-        },
-    ) { page ->
-        val banner = banners[page]
-        // A skin staff chose for this place; none (or Classic) keeps the hero as it was.
+    BannerPager(banners, description = "Offers") { page, banner ->
         val look = banner.look?.takeIf { it.settings != null }
         if (look != null) {
             PromoSkinView(
@@ -295,78 +260,112 @@ private fun OffersSection(banners: List<Banner>, onBannerClick: (Banner) -> Unit
                 onOpen = if (banner.target != null) ({ onBannerClick(banner) }) else null,
                 banner = banner.skinWords(),
             )
-            return@HorizontalPager
-        }
-        EffyHeroBanner(
-            eyebrow = if (page == 0) "This week's offer" else "Offer",
-            title = banner.title,
-            body = listOfNotNull(banner.subtitle, banner.code?.let { "Use code $it." }).joinToString(" ").ifBlank { null },
-            icon = bannerIcon(banner),
-            onClick = if (banner.target != null) ({ onBannerClick(banner) }) else null,
-            dots = if (banners.size > 1) ({ HeroDots(banners.size, pagerState.currentPage) }) else null,
-        )
-    }
-}
-
-/** The hero's position dots, white on the green: the current one widens into a bar. */
-@Composable
-private fun HeroDots(count: Int, current: Int) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.semantics { contentDescription = "Offer ${current + 1} of $count" },
-    ) {
-        repeat(count) { index ->
-            val selected = index == current
-            val width by animateDpAsState(if (selected) 16.dp else 6.dp, tween(effyDuration(EffyStorefrontMotion.StandardMillis)), label = "heroDot")
-            Box(
-                Modifier
-                    .height(6.dp)
-                    .width(width)
-                    .clip(CircleShape)
-                    .background(androidx.compose.ui.graphics.Color.White.copy(alpha = if (selected) 1f else 0.5f)),
+        } else {
+            EffyHeroBanner(
+                eyebrow = if (page == 0) "This week's offer" else "Offer",
+                title = banner.title,
+                body = listOfNotNull(banner.subtitle, banner.code?.let { "Use code $it." }).joinToString(" ").ifBlank { null },
+                icon = bannerIcon(banner),
+                onClick = if (banner.target != null) ({ onBannerClick(banner) }) else null,
             )
         }
     }
 }
 
 /**
- * Promotions placed between sections - on the Main board an "Offers" row of coloured cards
- * that scrolls sideways, alternating Effy blue and Effy green.
+ * One promotion between sections (2026-12-02): full width, never a list - the hero is Home's one thing that scrolls sideways.
+ * Headed "Offers", or "From Effy" for an information banner (108), which offers nothing - as on the website.
  */
 @Composable
-private fun PromoBlock(banners: List<Banner>, onBannerClick: (Banner) -> Unit) {
-    if (banners.isEmpty()) return
-    Column(modifier = Modifier.semantics { isTraversalGroup = true; contentDescription = "Offers, ${banners.size} available" }) {
-        // A row of information banners only (108) offers nothing, so it is not headed "Offers" - as on the website.
-        EffySectionHeader(if (banners.all { it.information }) "From Effy" else "Offers")
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(top = EffySpacing.md),
-            horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-            contentPadding = PaddingValues(horizontal = EffySpacing.lg),
-        ) {
-            itemsIndexed(banners, key = { _, b -> b.key }) { index, banner ->
-                val look = banner.look?.takeIf { it.settings != null }
-                if (look != null) {
-                    PromoSkinView(
-                        look = look,
-                        headline = banner.title,
-                        supportingLine = banner.subtitle,
-                        code = banner.code,
-                        onOpen = if (banner.target != null) ({ onBannerClick(banner) }) else null,
-                        modifier = Modifier.width(300.dp),
-                        banner = banner.skinWords(),
-                    )
-                    return@itemsIndexed
-                }
+private fun PromoBlock(banner: Banner, onBannerClick: (Banner) -> Unit) {
+    val heading = if (banner.information) "From Effy" else "Offers"
+    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.md), modifier = Modifier.semantics { isTraversalGroup = true }) {
+        EffySectionHeader(heading)
+        Box(Modifier.padding(horizontal = EffySpacing.lg)) {
+            val look = banner.look?.takeIf { it.settings != null }
+            if (look != null) {
+                PromoSkinView(
+                    look = look,
+                    headline = banner.title,
+                    supportingLine = banner.subtitle,
+                    code = banner.code,
+                    onOpen = if (banner.target != null) ({ onBannerClick(banner) }) else null,
+                    banner = banner.skinWords(),
+                )
+            } else {
                 EffyOfferCard(
                     title = banner.title,
                     code = banner.code,
                     icon = bannerIcon(banner),
                     onClick = if (banner.target != null) ({ onBannerClick(banner) }) else null,
-                    alternate = index % 2 == 1,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
+        }
+    }
+}
+
+/**
+ * The hero's pager: banners the full width of the page, one per page, in the gutter. With several, the next one peeks in at the
+ * edge so it is plain there are more, and the position dots sit under it. It moves on by itself every few seconds - never while
+ * a finger is on it, not at all under reduced motion, and a swipe restarts the wait, so the shopper is never pulled off a banner
+ * they just chose to look at. The loop lives only while the pager is on screen. A bounded, named group for a screen reader.
+ */
+@Composable
+private fun BannerPager(
+    banners: List<Banner>,
+    description: String,
+    page: @Composable (index: Int, banner: Banner) -> Unit,
+) {
+    if (banners.isEmpty()) return
+    val pagerState = rememberPagerState(pageCount = { banners.size })
+    val many = banners.size > 1
+    val dragged by pagerState.interactionSource.collectIsDraggedAsState()
+    if (many && effyMotionFull() && !dragged) {
+        LaunchedEffect(pagerState.settledPage) {
+            delay(HeroTurnMillis)
+            pagerState.animateScrollToPage((pagerState.settledPage + 1) % banners.size)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(start = EffySpacing.lg, end = if (many) EffySpacing.lg + HeroPeek else EffySpacing.lg),
+            pageSpacing = EffySpacing.s,
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.semantics {
+                isTraversalGroup = true
+                contentDescription = "$description, ${banners.size} available"
+            },
+        ) { index -> Box { page(index, banners[index]) } }
+        if (many) HeroDots(banners.size, pagerState.currentPage, Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+/** How long each offer stays before the hero turns to the next. */
+private const val HeroTurnMillis = 5_000L
+
+/** How much of the next banner shows at a pager's edge. */
+private val HeroPeek = 24.dp
+
+/** A pager's position dots, under it: the current one widens into a bar. */
+@Composable
+private fun HeroDots(count: Int, current: Int, modifier: Modifier = Modifier) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.semantics { contentDescription = "${current + 1} of $count" },
+    ) {
+        repeat(count) { index ->
+            val selected = index == current
+            val width by animateDpAsState(if (selected) 16.dp else 6.dp, tween(effyDuration(EffyStorefrontMotion.StandardMillis)), label = "pagerDot")
+            Box(
+                Modifier
+                    .height(6.dp)
+                    .width(width)
+                    .clip(CircleShape)
+                    .background(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline),
+            )
         }
     }
 }
@@ -374,87 +373,54 @@ private fun PromoBlock(banners: List<Banner>, onBannerClick: (Banner) -> Unit) {
 /** An offer's glyph: from its words (fruit → apple, dairy → milk), else a gift. */
 private fun bannerIcon(banner: Banner) = offerIcon("${banner.title} ${banner.subtitle.orEmpty()}")
 
-/** What "Your Effy" shows: the order in progress and the points balance, either or both. */
-internal data class YourEffy(val order: OrderSummary?, val points: PointsBalance?)
-
-/** "Your Effy" (Main board) - two small cards: the order on its way, and the points to spend. */
-@Composable
-private fun YourEffyRow(data: YourEffy, onOpenOrder: (String) -> Unit, onPoints: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(horizontal = EffySpacing.lg),
-        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-    ) {
-        data.order?.let { order ->
-            EffyCard(modifier = Modifier.weight(1f).fillMaxHeight(), onClick = { onOpenOrder(order.id) }, padding = EffySpacing.md) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                    Icon(painterResource(Res.drawable.lucide_truck), contentDescription = null, tint = EffyRoles.brand, modifier = Modifier.size(14.dp))
-                    Text("Order ${order.orderNumber}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
-                Text(
-                    listOfNotNull(orderStageWord(order).first, orderArrivalLine(order)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    modifier = Modifier.padding(top = EffySpacing.xs),
-                    maxLines = 3,
-                )
-            }
-        }
-        data.points?.let { points ->
-            EffyCard(modifier = Modifier.weight(1f).fillMaxHeight(), onClick = onPoints, padding = EffySpacing.md) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                    Icon(painterResource(Res.drawable.lucide_coins), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                    Text("Effy points", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("${formatPoints(points.points)} pts") }
-                        append(" · worth ${money(points.valueAmount, "AUD")}")
-                    },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    modifier = Modifier.padding(top = EffySpacing.xs),
-                )
-            }
-        }
-    }
-}
-
 /**
- * The category shortcut row: it scrolls and carries every qualifying category, in server order (what shows
- * first is a merchandising decision, not a client reshuffle).
+ * "Shop by aisle" (2026-12-02): every qualifying category, in server order (what shows first is a merchandising decision, not a
+ * client reshuffle), in two rows that scroll sideways together - twice as many before a swipe. Not lazy: a home page's aisles are
+ * a handful of small pictures, and a lazy grid would need a fixed height that a larger text size would clip.
  */
 @Composable
 private fun CategoryRow(items: List<CategoryShortcut>, onCategoryClick: (CategoryShortcut) -> Unit, onAllProducts: () -> Unit) {
-    // 087 (Main board): headed "Shop by aisle", with "All products" on the right.
     Column {
-    EffySectionHeader("Shop by aisle", onSeeAll = onAllProducts, seeAllLabel = "All products")
-    LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            // One bounded, named group - see SectionBlock for why isTraversalGroup is the
-            // load-bearing half of this.
-            .semantics {
-                isTraversalGroup = true
-                contentDescription = "Categories, ${items.size} available"
-            },
-        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-        contentPadding = PaddingValues(horizontal = EffySpacing.lg),
-    ) {
-        items(items, key = { it.key }) { shortcut ->
-            EffyCategoryShortcut(
-                label = shortcut.label,
-                icon = categoryIcon(shortcut.icon),
-                imageUrl = shortcut.imageUrl,
-                onClick = { onCategoryClick(shortcut) },
-            )
+        EffySectionHeader("Shop by aisle", onSeeAll = onAllProducts, seeAllLabel = "All products")
+        val rows = if (items.size > AislesOneRow) 2 else 1
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = EffySpacing.lg)
+                .padding(top = EffySpacing.s)
+                // One bounded, named group (see SectionBlock for why isTraversalGroup is the load-bearing half of this).
+                .semantics {
+                    isTraversalGroup = true
+                    contentDescription = "Categories, ${items.size} available"
+                },
+            horizontalArrangement = Arrangement.spacedBy(EffySpacing.xs),
+        ) {
+            // Column by column, so reading order runs down each pair and then on.
+            items.chunked(rows).forEach { column ->
+                Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                    column.forEach { shortcut ->
+                        EffyCategoryShortcut(
+                            label = shortcut.label,
+                            icon = categoryIcon(shortcut.icon),
+                            imageUrl = shortcut.imageUrl,
+                            onClick = { onCategoryClick(shortcut) },
+                        )
+                    }
+                }
+            }
         }
     }
-    }
 }
+
+/** Up to this many aisles fit one row; past it, two rows. */
+private const val AislesOneRow = 5
 
 /** A stable identity per block, so a refresh reuses composition instead of rebuilding the screen. */
 private fun HomeBlock.blockKey(): String = when (this) {
     is HomeBlock.Categories -> "categories"
     is HomeBlock.Section -> "section:${rail.key}"
-    is HomeBlock.Promo -> "promo:${banners.joinToString(",") { it.key }}"
+    is HomeBlock.Promo -> "promo:${banner.key}"
     is HomeBlock.Offers -> "offers:${banners.joinToString(",") { it.key }}"
 }
 

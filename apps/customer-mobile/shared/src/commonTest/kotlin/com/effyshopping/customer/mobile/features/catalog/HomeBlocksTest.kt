@@ -216,7 +216,7 @@ class HomeBlocksTest {
             blocks.map {
                 when (it) {
                     is HomeBlock.Section -> "Section:${it.rail.key}"
-                    is HomeBlock.Promo -> "Promo:${it.banners.joinToString { b -> b.key }}"
+                    is HomeBlock.Promo -> "Promo:${it.banner.key}"
                     is HomeBlock.Categories -> "Categories"
                     is HomeBlock.Offers -> "Offers"
                 }
@@ -259,20 +259,39 @@ class HomeBlocksTest {
         assertTrue(blocks.single() is HomeBlock.Promo, "no sections to sit between must not mean no banner")
     }
 
-    // Several live at once → one pager, not three stacked panels
+    // One banner per gap - the hero is the only thing that scrolls sideways (2026-12-02)
 
     @Test
-    fun `banners at the same position group into one block`() {
+    fun `two banners asking for one place sit in neighbouring gaps`() {
         val blocks = composeHome(
             HomeContent(
                 banners = listOf(banner("b", position = 0), banner("a", position = 0)),
+                rails = listOf(rail("featured"), rail("on_sale")),
+            ),
+            emptyList(),
+        )
+
+        assertEquals(
+            listOf("Promo:b", "Section:featured", "Promo:a", "Section:on_sale"),
+            blocks.map { if (it is HomeBlock.Promo) "Promo:${it.banner.key}" else "Section:${(it as HomeBlock.Section).rail.key}" },
+        )
+    }
+
+    @Test
+    fun `more banners than gaps are all shown, the rest after the last section`() {
+        val blocks = composeHome(
+            HomeContent(
+                banners = listOf(banner("a", position = 1), banner("b", position = 1), banner("c", position = 1)),
                 rails = listOf(rail("featured")),
             ),
             emptyList(),
         )
 
-        val promo = blocks.filterIsInstance<HomeBlock.Promo>().single()
-        assertEquals(2, promo.banners.size, "two live promotions at one slot are one pager, not two stacked panels")
+        // Two gaps (above and after the one section): a takes its own, b the nearest free one, c follows at the end.
+        assertEquals(
+            listOf("Promo:b", "Section:featured", "Promo:a", "Promo:c"),
+            blocks.map { if (it is HomeBlock.Promo) "Promo:${it.banner.key}" else "Section:${(it as HomeBlock.Section).rail.key}" },
+        )
     }
 
     // Empty means empty
@@ -310,7 +329,7 @@ class HomeBlocksTest {
         assertEquals(1, blocks.filterIsInstance<HomeBlock.Promo>().size)
         // Exclusive. A banner in both would mean a shopper meets one offer twice on a screen.
         assertEquals(listOf("o1"), blocks.filterIsInstance<HomeBlock.Offers>().single().banners.map { it.key })
-        assertEquals(listOf("i1"), blocks.filterIsInstance<HomeBlock.Promo>().single().banners.map { it.key })
+        assertEquals("i1", blocks.filterIsInstance<HomeBlock.Promo>().single().banner.key)
     }
 
     @Test

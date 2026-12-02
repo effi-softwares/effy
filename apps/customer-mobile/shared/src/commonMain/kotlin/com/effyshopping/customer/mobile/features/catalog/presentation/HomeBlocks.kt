@@ -20,13 +20,10 @@ sealed interface HomeBlock {
     data class Section(val rail: Rail) : HomeBlock
 
     /**
-     * One or more promotions at the same point in the sequence.
-     *
-     * More than one renders as a pager with a position indicator and **never**
-     * auto-advances - mobile has no hover, so a shopper cannot pause a rotating carousel
-     * and may be navigated somewhere they did not intend.
+     * One promotion between sections, full width (operator, 2026-12-02): never a list or a pager - the offers hero at the top is
+     * Home's one thing that scrolls sideways.
      */
-    data class Promo(val banners: List<Banner>) : HomeBlock
+    data class Promo(val banner: Banner) : HomeBlock
 
     /**
      * The offers carousel, one block at a fixed point. A promotion is in it or between sections ([Promo]),
@@ -76,15 +73,7 @@ fun composeHome(home: HomeContent, categories: List<Category>): List<HomeBlock> 
         .take(MAX_OFFERS)
     val inline = home.banners.filter { it.placement == BannerPlacement.INLINE }
 
-    // Clamped, not filtered. `coerceIn` moves an out-of-range position to the nearest legal slot;
-    // dropping it instead would mean a mistyped number silently unpublishes a live promotion, and
-    // the operator would see a saved, advertised promotion that simply never appears.
-    //
-    // Grouping by the clamped slot is also what handles "several promotions live at once" - they
-    // land in one Promo block and render as a pager, rather than stacking three panels in a row.
-    val promosAt: Map<Int, List<Banner>> = inline
-        .sortedBy { it.position }
-        .groupBy { it.position.coerceIn(0, sections.size) }
+    val (promoAt, overflow) = placeInGaps(inline, gaps = sections.size + 1)
 
     return buildList {
         // 087 (Main board): the offers carousel is the hero - the first thing on Home, above the aisles.
@@ -95,12 +84,32 @@ fun composeHome(home: HomeContent, categories: List<Category>): List<HomeBlock> 
         if (shortcuts.isNotEmpty()) add(HomeBlock.Categories(shortcuts))
 
         // Position 0 sits above the first section.
-        promosAt[0]?.let { add(HomeBlock.Promo(it)) }
+        promoAt[0]?.let { add(HomeBlock.Promo(it)) }
 
         sections.forEachIndexed { index, rail ->
             add(HomeBlock.Section(rail))
             // Position n+1 sits after the (n+1)th section - this is what "between sections" means.
-            promosAt[index + 1]?.let { add(HomeBlock.Promo(it)) }
+            promoAt[index + 1]?.let { add(HomeBlock.Promo(it)) }
         }
+
+        // More promotions than gaps: the rest after the last section, one after another - shown, never dropped.
+        overflow.forEach { add(HomeBlock.Promo(it)) }
     }
+}
+
+/**
+ * One promotion per gap between sections ([gaps] of them: above the first, then after each). In position order, each takes its
+ * own gap if free, else the next free one after it, else the nearest free one before it - so two promotions asking for one place
+ * sit in neighbouring gaps rather than in a pager. A position out of range is clamped, never dropped: dropping it would mean a
+ * mistyped number silently unpublishes a live promotion. What finds no gap at all is returned as overflow, in order.
+ */
+internal fun placeInGaps(banners: List<Banner>, gaps: Int): Pair<Map<Int, Banner>, List<Banner>> {
+    val placed = mutableMapOf<Int, Banner>()
+    val overflow = mutableListOf<Banner>()
+    banners.sortedBy { it.position }.forEach { banner ->
+        val wanted = banner.position.coerceIn(0, gaps - 1)
+        val gap = (wanted until gaps).firstOrNull { it !in placed } ?: (wanted - 1 downTo 0).firstOrNull { it !in placed }
+        if (gap != null) placed[gap] = banner else overflow += banner
+    }
+    return placed to overflow
 }
