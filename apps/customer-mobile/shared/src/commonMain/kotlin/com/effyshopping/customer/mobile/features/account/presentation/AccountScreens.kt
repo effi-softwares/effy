@@ -535,7 +535,6 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
             body = "This ends every session, including this one. You'll need to sign in again on each device.",
             confirmLabel = "Sign out everywhere",
             cancelLabel = "Stay signed in",
-            destructive = true,
             onConfirm = {
                 confirmingSignOutAll = false
                 vm.signOutEverywhere()

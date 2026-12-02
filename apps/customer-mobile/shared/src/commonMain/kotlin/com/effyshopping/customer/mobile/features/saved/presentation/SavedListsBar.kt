@@ -85,7 +85,6 @@ fun ListNameDialog(
     EffySheet(
         title = title,
         onDismiss = onDismiss,
-        dirty = name != initial && name.isNotBlank(),
         busy = busy,
         primaryLabel = confirmLabel,
         primaryEnabled = !busy && name.isNotBlank() && remaining >= 0,
@@ -127,7 +126,6 @@ fun DeleteListDialog(list: SavedList, onConfirm: (onResult: (String?) -> Unit) -
         title = "Delete \"${list.label}\"?",
         body = deleteSummary(list.count, list.onlyHereCount),
         confirmLabel = "Delete list",
-        destructive = true,
         busy = busy,
         error = error,
         onConfirm = {

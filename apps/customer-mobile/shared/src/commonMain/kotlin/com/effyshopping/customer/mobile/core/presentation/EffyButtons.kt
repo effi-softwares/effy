@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -77,7 +79,10 @@ fun EffyPrimaryButton(
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (loading) EffyButtonSpinner(fg) else leading?.invoke()
+        // An icon beside the label takes the label's colour - white on the blue - unless it sets its own.
+        CompositionLocalProvider(LocalContentColor provides fg) {
+            if (loading) EffyButtonSpinner(fg) else leading?.invoke()
+        }
         Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = fg)
     }
 }
@@ -112,7 +117,9 @@ fun EffySecondaryButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-            if (loading) EffyButtonSpinner(fg) else leading?.invoke()
+            CompositionLocalProvider(LocalContentColor provides fg) {
+                if (loading) EffyButtonSpinner(fg) else leading?.invoke()
+            }
             Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
         }
     }

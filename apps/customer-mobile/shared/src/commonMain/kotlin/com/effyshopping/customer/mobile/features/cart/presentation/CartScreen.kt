@@ -179,7 +179,6 @@ fun CartScreen(
             body = "This removes everything you are about to buy.",
             confirmLabel = "Empty cart",
             cancelLabel = "Keep it",
-            destructive = true,
             onConfirm = {
                 confirmingClear = false
                 container.clearCart()
@@ -354,7 +353,6 @@ private fun PromoSheet(
     EffySheet(
         title = "Promo code",
         onDismiss = onDismiss,
-        dirty = code.isNotBlank(),
         busy = busy,
         primaryLabel = "Apply",
         primaryEnabled = !busy && code.isNotBlank(),

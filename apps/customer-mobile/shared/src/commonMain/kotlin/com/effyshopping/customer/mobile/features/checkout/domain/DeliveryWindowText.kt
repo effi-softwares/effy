@@ -95,6 +95,16 @@ object DeliveryWindowText {
         }
     }
 
+    /**
+     * When something happened, on Effy's clock: "Wed 2 Dec 2026, 4:21 pm". Null when [iso] is not an instant - a caller then says
+     * nothing rather than print what it was given.
+     */
+    fun formatStamp(iso: String, offsetAt: (Long) -> Int = ::melbourneOffsetSeconds): String? {
+        val at = wallClock(epochMillisOrNull(iso) ?: return null, offsetAt)
+        val year = civil(at.epochDay).first
+        return "${formatDay(isoDay(at.epochDay))} $year, ${clock(at.hour, at.minute)}"
+    }
+
     /** Melbourne's calendar date at an instant, yyyy-mm-dd. */
     fun melbourneDay(epochMillis: Long, offsetAt: (Long) -> Int = ::melbourneOffsetSeconds): String =
         isoDay(wallClock(epochMillis, offsetAt).epochDay)

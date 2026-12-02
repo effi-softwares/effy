@@ -508,8 +508,9 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                         entryCategoryKey = key.categoryKey,
                         entrySaleOnly = key.saleOnly,
                         entryQuery = key.query,
+                        entryBrand = key.brand,
                         // 116: each result list keeps its own state - never the Search tab's or another list's.
-                        stateKey = "results:${key.title}|${key.categoryKey}|${key.saleOnly}|${key.query}",
+                        stateKey = "results:${key.title}|${key.categoryKey}|${key.saleOnly}|${key.query}|${key.brand}",
                         title = key.title,
                     )
                 }
@@ -603,6 +604,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                         // shopper actually followed.
                         onProductClick = { navState.push(CustomerNavKey.Product(it)) },
                         onCart = { navState.selectTab(CustomerNavKey.Cart) },
+                        onBrand = { brand -> navState.push(CustomerNavKey.Results(title = brand, brand = brand)) },
                     )
                 }
 

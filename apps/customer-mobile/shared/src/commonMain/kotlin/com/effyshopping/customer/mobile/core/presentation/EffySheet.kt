@@ -56,7 +56,8 @@ import com.effyshopping.mobile.kit.ui.sheetBottomPadding
  * - A sheet never reaches under the status bar: the tallest stops [SheetTopRoom] below it, the page still showing above.
  * - It closes by dragging down, tapping outside or the second button, except while [busy].
  * - A [dirty] sheet never discards silently: each of those turns its own page into "Discard your changes?" with the same two
- *   buttons (the same sheet, not a dialog).
+ *   buttons (the same sheet, not a dialog). Only for writing that would be a loss to type again - several sentences (the
+ *   problem report); a code, a name or a single field closes without asking (operator, 2026-12-02).
  *
  * The drag is intercepted by `confirmValueChange`, a key of the sheet state's `rememberSaveable`: the lambda must be one stable
  * instance reading state at call time, or the sheet dips and springs back on the first keystroke. Keep it in `remember {}` with
@@ -126,7 +127,7 @@ fun EffySheet(
                     fullHeight = false,
                     content = { EffySheetText(discardBody) },
                     footer = {
-                        EffyPrimaryButton("Discard", onClick = { confirmingDiscard = false; onDismiss() }, destructive = true)
+                        EffyPrimaryButton("Discard", onClick = { confirmingDiscard = false; onDismiss() })
                         EffySecondaryButton("Keep editing", onClick = { confirmingDiscard = false })
                     },
                 )
@@ -247,7 +248,8 @@ private fun Modifier.belowStatusBar(): Modifier {
 
 /**
  * A confirmation - the sheet that replaces every "Are you sure?" dialog: the same title and buttons as every sheet, one
- * sentence, then the confirm (black when it destroys something) and the way out, outlined.
+ * sentence, then the confirm and the way out, outlined. The confirm is the same blue main button as every sheet's, even when it
+ * removes or cancels something (operator, 2026-12-02): the words say what it does.
  */
 @Composable
 fun EffyConfirmSheet(
@@ -257,7 +259,6 @@ fun EffyConfirmSheet(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    destructive: Boolean = false,
     cancelLabel: String = "Cancel",
     busy: Boolean = false,
     error: String? = null,
@@ -268,7 +269,7 @@ fun EffyConfirmSheet(
         modifier = modifier,
         busy = busy,
         footer = {
-            EffyPrimaryButton(confirmLabel, onClick = onConfirm, destructive = destructive, loading = busy)
+            EffyPrimaryButton(confirmLabel, onClick = onConfirm, loading = busy)
             EffySecondaryButton(cancelLabel, onClick = onDismiss, enabled = !busy)
         },
     ) {

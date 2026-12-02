@@ -47,6 +47,15 @@ class DeliveryWindowTextTest {
     private val aedt: (Long) -> Int = { 11 * 3600 }
 
     @Test
+    fun aStampIsSaidOnEffysClockAndNeverAsItCame() {
+        // What the order routes send since 2026-12-02: ISO 8601 in UTC, microseconds included.
+        assertEquals("Wed 2 Dec 2026, 4:21 pm", DeliveryWindowText.formatStamp("2026-12-02T05:21:38.461660Z", aedt))
+        // Postgres's own text form (what `::text` gave) is not an instant: nothing is said rather than that.
+        assertEquals(null, DeliveryWindowText.formatStamp("2026-12-02 05:21:38.46166+00", aedt))
+        assertEquals(null, DeliveryWindowText.formatStamp("", aedt))
+    }
+
+    @Test
     fun `a window given as UTC instants is said in Melbourne time`() {
         val got = DeliveryWindowText.formatWindow(ms("2026-10-08T06:00:00Z"), ms("2026-10-08T08:30:00Z"), aedt)
         assertEquals("5 pm – 7:30 pm", got)

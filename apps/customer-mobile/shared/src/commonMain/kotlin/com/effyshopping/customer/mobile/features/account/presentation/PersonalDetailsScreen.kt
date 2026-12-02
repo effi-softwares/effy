@@ -159,11 +159,6 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
     }
 
     editing?.let { field ->
-        val original = when (field) {
-            EditableDetail.GIVEN -> customer.name.given.orEmpty()
-            EditableDetail.FAMILY -> customer.name.family.orEmpty()
-            EditableDetail.PHONE -> customer.phone.orEmpty()
-        }
         DetailEditSheet(
             // 087 (board) - the phone sheet names the field "Mobile number" and says what it is for.
             label = if (field == EditableDetail.PHONE) "Mobile number" else null,
@@ -175,7 +170,6 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
             },
             value = draft,
             onValueChange = { draft = it },
-            original = original,
             keyboard = if (field == EditableDetail.PHONE) KeyboardType.Phone else KeyboardType.Text,
             saving = state.saving,
             error = state.error,
@@ -186,8 +180,8 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
 }
 
 /**
- * The single-field sheet. The value is hoisted to the caller so it can be `rememberSaveable` there. The
- * dirty flag goes to [EffySheet], which intercepts all three dismissal routes (drag, scrim, system back).
+ * The single-field sheet. The value is hoisted to the caller so it can be `rememberSaveable` there. Closing it drops the edit
+ * without asking: one field is no loss to type again.
  */
 @Composable
 private fun DetailEditSheet(
@@ -196,7 +190,6 @@ private fun DetailEditSheet(
     title: String,
     value: String,
     onValueChange: (String) -> Unit,
-    original: String,
     keyboard: KeyboardType,
     saving: Boolean,
     error: String?,
@@ -211,7 +204,6 @@ private fun DetailEditSheet(
     EffySheet(
         title = title,
         onDismiss = onDismiss,
-        dirty = value != original,
         primaryLabel = "Save",
         onPrimary = onSave,
         primaryEnabled = !saving,

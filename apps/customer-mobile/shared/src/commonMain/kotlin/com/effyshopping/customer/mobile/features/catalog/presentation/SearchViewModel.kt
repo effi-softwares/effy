@@ -117,6 +117,16 @@ class SearchViewModel(
         reload()
     }
 
+    /**
+     * Show one brand's products - set, never toggled: the caller is entry navigation (a product's brand), and a toggle would
+     * clear the filter on a second arrival at a list that already had it.
+     */
+    fun applyBrand(brand: String) {
+        if (_state.value.brands == listOf(brand)) return
+        _state.value = _state.value.copy(brands = listOf(brand))
+        reload()
+    }
+
     /** Toggle one brand (OR within the brand facet - 043 FR-003). */
     fun toggleBrand(value: String) {
         val current = _state.value.brands

@@ -43,6 +43,8 @@ sealed interface CustomerNavKey : NavKey {
         val saleOnly: Boolean = false,
         /** 116: search words an Effy link carried (`/search?q=…`), applied on arrival. */
         val query: String? = null,
+        /** A brand's products (the brand above a product's name): the brand filter, applied on arrival. */
+        val brand: String? = null,
     ) : CustomerNavKey
 
     /**

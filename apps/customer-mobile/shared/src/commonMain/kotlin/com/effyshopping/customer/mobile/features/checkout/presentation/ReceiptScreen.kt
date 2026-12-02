@@ -43,6 +43,7 @@ import com.effyshopping.customer.mobile.features.checkout.domain.OrderTracking
 import androidx.compose.ui.platform.LocalUriHandler
 import com.effyshopping.mobile.kit.live.LiveKind
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
+import com.effyshopping.customer.mobile.core.platform.melbourneOffsetSeconds
 import com.effyshopping.customer.mobile.features.saved.domain.ToggleOutcome
 import com.effyshopping.customer.mobile.features.saved.presentation.ListChooserSheet
 import com.effyshopping.customer.mobile.features.deliveryinstructions.presentation.DeliveryInstructionsText
@@ -371,8 +372,10 @@ private fun ReceiptBody(
 
     // The document: every line must add up - items − discount + delivery = total = what was charged.
     Section("Payment", trailing = { if (receipt.paid) EffyStatusPill("Paid", EffyStatusKind.Done) }) {
-        if (confirmation && receipt.placedAt.isNotBlank()) {
-            Text(receipt.placedAt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (confirmation) {
+            DeliveryWindowText.formatStamp(receipt.placedAt)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Column {
             SummaryRow("Items subtotal", money(receipt.itemSubtotalAmount, receipt.currency))
@@ -837,7 +840,6 @@ private fun CancelOrderRow(container: AppContainer, orderId: String, currency: S
             body = "We'll refund everything you paid, including delivery, to your original payment method.",
             confirmLabel = "Yes, cancel it",
             cancelLabel = "Keep my order",
-            destructive = true,
             busy = state is CancelUiState.Cancelling,
             onDismiss = { if (state !is CancelUiState.Cancelling) state = CancelUiState.Idle },
             onConfirm = {
@@ -1056,10 +1058,10 @@ internal fun trackingLinkLabel(t: OrderTracking.Link): String =
 internal object ReceiptText {
     fun orderTitle(orderNumber: String): String = "Order $orderNumber"
 
-    /** "Placed 12 October 2026 at 9:14 am · 11 items" - the date is left out when unknown. */
-    fun placedLine(placedAt: String, itemCount: Int): String {
+    /** "Placed Wed 2 Dec 2026, 4:21 pm · 11 items" - the date is left out when unknown, never printed as it came. */
+    fun placedLine(placedAt: String, itemCount: Int, offsetAt: (Long) -> Int = ::melbourneOffsetSeconds): String {
         val items = "$itemCount item${if (itemCount == 1) "" else "s"}"
-        return if (placedAt.isBlank()) items else "Placed $placedAt · $items"
+        return DeliveryWindowText.formatStamp(placedAt, offsetAt)?.let { "Placed $it · $items" } ?: items
     }
 
     fun discountLabel(promoCode: String?): String = promoCode?.let { "Discount ($it)" } ?: "Discount"

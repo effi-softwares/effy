@@ -155,7 +155,8 @@ export function createOrdersRepository(db: Queryable = pooled): OrdersRepository
       rows<SummaryRow>(
         `
 SELECT o.id::text AS id, o.order_number AS order_number, o.status AS status,
-       o.placed_at::text AS placed_at,
+       -- ISO 8601 in UTC, as every client parses it (a plain ::text cast gave Postgres's own "2026-12-02 05:21:38.46166+00").
+       to_char(o.placed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS placed_at,
        COALESCE((SELECT SUM(quantity) FROM public.order_item WHERE order_id = o.id), 0)::int AS item_count,
        o.grand_total_amount::text AS grand_total_amount, o.currency AS currency,
        o.delivery_type AS delivery_type, o.courier_estimate AS courier_estimate,
@@ -195,7 +196,7 @@ ORDER BY o.created_at DESC`,
           await rows<OrderRow>(
             `
 SELECT o.id::text AS id, o.order_number AS order_number, o.status AS status,
-       o.placed_at::text AS placed_at, o.delivery_address AS delivery_address,
+       to_char(o.placed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS placed_at, o.delivery_address AS delivery_address,
        o.billing_address AS billing_address,
        o.delivery_handover AS delivery_handover, o.delivery_note AS delivery_note,
        o.item_subtotal_amount::text AS item_subtotal_amount,

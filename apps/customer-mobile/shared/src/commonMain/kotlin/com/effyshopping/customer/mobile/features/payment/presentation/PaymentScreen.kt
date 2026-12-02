@@ -34,6 +34,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import com.effyshopping.customer.mobile.core.presentation.effyDuration
+import com.effyshopping.customer.mobile.core.presentation.EffyStorefrontMotion
+import com.effyshopping.customer.mobile.core.presentation.EffySize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -121,7 +129,19 @@ private fun PaymentContent(
             // The provider's method list - the only pixels it owns on this screen
             Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                 PayCaption()
-                PaymentElementContent(element, Modifier.fillMaxWidth())
+                // The element is composed from the start (it loads only while it is), and the methods' skeleton covers it until it
+                // says it is ready - or that it cannot be - so this part of the page is never empty. Then the skeleton fades.
+                val loading = !elementState.ready && elementState.error == null
+                val cover by animateFloatAsState(if (loading) 1f else 0f, tween(effyDuration(EffyStorefrontMotion.StandardMillis)), label = "methodsCover")
+                Box(Modifier.fillMaxWidth()) {
+                    PaymentElementContent(element, Modifier.fillMaxWidth())
+                    if (cover > 0f) {
+                        EffyLoading(
+                            Modifier.fillMaxWidth().graphicsLayer { alpha = cover }.background(MaterialTheme.colorScheme.background),
+                            label = "Loading payment methods",
+                        ) { MethodsSkeleton() }
+                    }
+                }
             }
 
             // A shopper who cannot pay must be told why - with an icon, never red.
@@ -206,9 +226,29 @@ private fun PreparingPayment(modifier: Modifier) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                 PayCaption()
-                EffySkeletonBlock(Modifier.fillMaxWidth().height(180.dp), radius = EffyStorefrontShape.lg)
+                MethodsSkeleton()
             }
             EffyNote("Preparing payment…")
+        }
+    }
+}
+
+/**
+ * The payment methods while they load, in their own shape: a few method rows - a card mark and its name - under one another,
+ * as the provider's list draws them.
+ */
+@Composable
+private fun MethodsSkeleton() {
+    Column(Modifier.fillMaxWidth()) {
+        listOf(0.45f, 0.6f, 0.38f).forEach { width ->
+            Row(
+                Modifier.fillMaxWidth().height(EffySize.row),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+            ) {
+                EffySkeletonBlock(Modifier.size(width = 36.dp, height = 24.dp), radius = EffyStorefrontShape.sm)
+                EffySkeletonBlock(Modifier.fillMaxWidth(width).height(16.dp))
+            }
         }
     }
 }

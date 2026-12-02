@@ -108,10 +108,7 @@ fun AddressBookScreen(container: AppContainer, onBack: () -> Unit) {
 
     // Add / edit form.
     state.sheet?.let { sheet ->
-        // On the shared EffySheet now, rather than a hand-rolled ModalBottomSheet with
-        // its own state and padding. `dirty = false` deliberately: this form's draft already lives in
-        // the ViewModel and survives dismissal, so the discard prompt would be asking about work that
-        // is not actually lost. The single-field editors, whose value dies with the sheet, pass true.
+        // No discard prompt: this form's draft lives in the ViewModel and survives the sheet closing.
         EffySheet(
             title = if (sheet.editingId != null) "Edit address" else "Add an address",
             onDismiss = { vm.dismissSheet() },
@@ -136,7 +133,6 @@ fun AddressBookScreen(container: AppContainer, onBack: () -> Unit) {
             title = "Delete this address?",
             body = "This won’t affect any past orders.",
             confirmLabel = "Delete address",
-            destructive = true,
             onConfirm = { vm.confirmDelete() },
             onDismiss = { vm.cancelDelete() },
         )

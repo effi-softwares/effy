@@ -17,7 +17,7 @@ function repoWith(over: Partial<OrdersRepository> = {}): OrdersRepository {
   return {
     list: async () => [],
     get: async () => ({
-      id: ORDER, order_number: "EFY-ABC123", status: "paid", placed_at: "2026-10-05 04:00:00+00",
+      id: ORDER, order_number: "EFY-ABC123", status: "paid", placed_at: "2026-10-05T04:00:00.000000Z",
       delivery_address: { recipientName: "A Customer", line1: "1 Test St", postalCode: "3121" }, billing_address: null,
       delivery_handover: null, delivery_note: null,
       item_subtotal_amount: "20.00", discount_amount: "0.00", promo_code: null, delivery_discount_amount: "0.00", promotions: null, delivery_fee_amount: "6.00",

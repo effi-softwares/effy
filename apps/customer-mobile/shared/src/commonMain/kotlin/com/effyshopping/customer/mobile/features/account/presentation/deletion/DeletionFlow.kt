@@ -245,7 +245,6 @@ private fun CodeSheet(state: DeletionUiState, preview: ClosurePreview, vm: Delet
                 onClick = { vm.delete() },
                 enabled = state.deleting || (!state.busy && isCompleteOtp(state.code)),
                 loading = state.deleting,
-                destructive = true,
             )
             EffySecondaryButton("Keep my account", onClick = { vm.closeCode() }, enabled = !state.busy)
         },

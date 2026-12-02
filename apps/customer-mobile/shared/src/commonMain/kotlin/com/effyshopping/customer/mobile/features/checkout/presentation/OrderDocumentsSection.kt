@@ -158,7 +158,6 @@ private fun BusinessIdentitySheet(vm: OrderDocumentsViewModel, onDone: (String) 
     EffySheet(
         title = "Business details",
         onDismiss = { onDone("") },
-        dirty = name.isNotBlank() || abn.isNotBlank(),
         primaryLabel = "Save",
         primaryLoading = saving,
         primaryEnabled = name.isNotBlank() || abn.isNotBlank(),

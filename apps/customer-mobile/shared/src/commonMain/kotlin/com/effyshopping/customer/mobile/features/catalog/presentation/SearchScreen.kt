@@ -136,6 +136,8 @@ fun SearchScreen(
     entrySaleOnly: Boolean = false,
     /** 116: search words an Effy link carried, applied once on arrival. */
     entryQuery: String? = null,
+    /** One brand's products, applied once on arrival (a product's brand link). */
+    entryBrand: String? = null,
     /**
      * 116: this screen's own state, apart from the Search tab's and every other result list's. Without it every
      * SearchScreen shared one ViewModel, so an "On sale" list left the Search tab filtered to sale.
@@ -189,9 +191,10 @@ fun SearchScreen(
     //
     // Keyed on the refinements so it applies on arrival and never fights the shopper afterwards: if
     // they clear the chip, this must not put it straight back.
-    LaunchedEffect(entryCategoryKey, entrySaleOnly, entryQuery) {
+    LaunchedEffect(entryCategoryKey, entrySaleOnly, entryQuery, entryBrand) {
         if (entryCategoryKey != null) vm.applyCategory(entryCategoryKey)
         if (entrySaleOnly) vm.applySaleOnly(true)
+        if (!entryBrand.isNullOrBlank()) vm.applyBrand(entryBrand)
         if (!entryQuery.isNullOrBlank() && vm.state.value.query != entryQuery) {
             vm.onQueryChange(entryQuery)
             field = TextFieldValue(entryQuery, TextRange(entryQuery.length))
@@ -246,7 +249,7 @@ fun SearchScreen(
                         field = it
                         vm.onQueryChange(it.text)
                     },
-                    placeholder = if (entryCategoryKey != null || entrySaleOnly) "Search in $title" else "Search groceries and essentials…",
+                    placeholder = if (entryCategoryKey != null || entrySaleOnly || entryBrand != null) "Search in $title" else "Search groceries and essentials…",
                     // The keyboard's action key gets out of the way so the results show. A
                     // blank query keeps focus - the search has already run reactively.
                     onSearch = {

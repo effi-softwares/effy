@@ -80,6 +80,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.RadioButtonDefaults
+import com.effyshopping.customer.mobile.core.presentation.EffySheetText
+import com.effyshopping.customer.mobile.core.presentation.EffyRows
+import com.effyshopping.customer.mobile.resources.lucide_plus
+import com.effyshopping.customer.mobile.resources.lucide_check
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
@@ -212,8 +219,8 @@ private fun AddressAndPay(
         }
 
         val billingReady = s.billingSameAsShipping || s.billingSelectedId != null
-        // Pay is blocked until delivery is confirmed for the address.
-        val payEnabled = !s.paying && s.selectedId != null && billingReady && s.serviced && !s.phoneNeeded
+        // Pay is blocked until delivery is confirmed for the address and, for an Effy order, a delivery time is chosen.
+        val payEnabled = !s.paying && s.selectedId != null && billingReady && s.serviced && !s.phoneNeeded && s.deliveryChosen
         EffyPinnedBar {
             // What the shopper is about to commit to on their card: the cart's total, plus the delivery fee once chosen, less the
             // points they spend. What is charged is decided at the intent (and shown, exactly, on Payment); this adds figures the
@@ -422,11 +429,11 @@ private fun PaymentGroup(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onOpen
 @Composable
 private fun AddressSheet(s: CheckoutUiState.Ready, onSelect: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
     EffySheet(title = "Delivery address", onDismiss = onDismiss, cancelLabel = null) {
-        Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+        EffyRows(Modifier.selectableGroup()) {
             s.addresses.forEach { addr ->
                 AddressPickRow(addr, selected = addr.id == s.selectedId, onSelect = { onSelect(addr.id) }, requirePhone = true)
             }
-            EffySecondaryButton("Add a new address", onClick = onAdd)
+            AddAddressRow("Add a new address", onAdd)
         }
     }
 }
@@ -435,14 +442,12 @@ private fun AddressSheet(s: CheckoutUiState.Ready, onSelect: (String) -> Unit, o
 @Composable
 private fun BillingSheet(s: CheckoutUiState.Ready, onSelect: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
     EffySheet(title = "Billing address", onDismiss = onDismiss, cancelLabel = null) {
-        Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            if (s.addresses.isEmpty()) {
-                Text("Add a billing address to continue.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        if (s.addresses.isEmpty()) EffySheetText("Add a billing address to continue.")
+        EffyRows(Modifier.selectableGroup()) {
             s.addresses.forEach { addr ->
                 AddressPickRow(addr, selected = addr.id == s.billingSelectedId, onSelect = { onSelect(addr.id) })
             }
-            EffySecondaryButton("Add a billing address", onClick = onAdd)
+            AddAddressRow("Add a billing address", onAdd)
         }
     }
 }
@@ -680,11 +685,10 @@ internal fun addAmounts(a: String, b: String): String {
 /**
  * When the order arrives, when Effy delivers it: One choice for the whole order.
  *
- *  Same-day delivery (a black "Today" badge) today's open windows, each with the time to order by;
- *  Standard delivery "Standard" (as soon as possible - its title and the business's estimate,
- *  nothing else) then the next delivery days, two tiles a row - A day is A
- *  complete choice - and, under the grid, the chosen day's optional
- *  "Need a specific time?" with that day's windows.
+ *  Same-day delivery (a "Today" mark): today's open windows as a list, each with the time to order by and what it adds;
+ *  Standard delivery: as soon as possible (its title and the business's estimate, nothing else), then the next delivery days -
+ *  a day is a complete choice - each a row with a radio (2026-12-02: rows, not tiles). Under the chosen day, indented, its
+ *  optional "Need a specific time?" with that day's windows.
  *
  * Every word is `effyWindowsView`'S and [DeliveryWindowWords]' - twins of what the website renders,
  * pinned to the same fixture. This composable only lays the words out.
@@ -720,182 +724,205 @@ private fun EffyWindowsSection(
     val timedOnActive = activeDay != null && chosen != null && activeDay.anyTime?.slotId != chosen.slotId
     val timesShown = activeDay != null && (timedOnActive || timeOpen || activeDay.anyTime == null)
 
-    Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+    // Two lists, each under its heading: today's windows, then the standard options (as soon as possible, then the days). A
+    // day that also sells times opens them under itself, indented - the choice stays one row's.
+    Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(EffySpacing.xl)) {
         view.today?.let { today ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                TodayBadge()
-                Text(view.sameDayTitle, style = MaterialTheme.typography.titleSmall)
-            }
-            EffyDayWindows(today, chosen, enabled) { slotId, date ->
-                pendingDay = null
-                timeOpen = false
-                onChoose(slotId, date)
+            Column {
+                WindowsHeading(view.sameDayTitle, today = true)
+                EffyDayWindows(today, chosen, enabled) { slotId, date ->
+                    pendingDay = null
+                    timeOpen = false
+                    onChoose(slotId, date)
+                }
             }
         }
 
         if (view.later.isNotEmpty() || view.asap != null) {
-            Text(view.standardTitle, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = EffySpacing.md))
-        }
-
-        // "Standard" first, then the days - one grid, two to a row (Checkout board).
-        val tiles: List<@Composable RowScope.() -> Unit> = buildList {
-            view.asap?.let { asap ->
-                add {
-                    ChoiceTile(
-                        selected = asapChosen,
-                        enabled = enabled,
-                        onClick = {
-                            pendingDay = null
-                            timeOpen = false
-                            onAsap()
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(asap.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+            Column {
+                WindowsHeading(view.standardTitle, today = false)
+                EffyRows {
+                    view.asap?.let { asap ->
                         // Always the business's estimate, as an estimate - never a day.
-                        Text(asap.estimate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            view.later.forEach { day ->
-                add {
-                    val unavailable = day.anyTime == null && day.windows.isEmpty()
-                    ChoiceTile(
-                        selected = activeDay?.date == day.date,
-                        enabled = enabled && !unavailable,
-                        onClick = {
-                            timeOpen = false
-                            val anyTime = day.anyTime
-                            if (anyTime != null) {
+                        ChoiceRow(
+                            title = asap.title,
+                            supporting = asap.estimate,
+                            selected = asapChosen,
+                            enabled = enabled,
+                            onClick = {
                                 pendingDay = null
-                                onChoose(anyTime.slotId, anyTime.date)
-                            } else {
-                                // No way to buy this day without a time: nothing is chosen until one is.
-                                pendingDay = day.date
-                                onClear()
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(day.label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-                        Text(
-                            when {
+                                timeOpen = false
+                                onAsap()
+                            },
+                        )
+                    }
+                    view.later.forEach { day ->
+                        val unavailable = day.anyTime == null && day.windows.isEmpty()
+                        val active = activeDay?.date == day.date
+                        ChoiceRow(
+                            title = day.label,
+                            supporting = when {
                                 // A day with neither untimed room nor a window says why.
                                 unavailable -> day.sentence.orEmpty()
                                 day.anyTime != null -> DeliveryWindowWords.ANY_TIME_DAY
                                 else -> DeliveryWindowWords.TIME_REQUIRED
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-        tiles.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                pair.forEach { it() }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-
-        // The chosen day's details open under the grid (animated - Motion board), rather than appearing.
-        AnimatedVisibility(activeDay != null) {
-            val day = activeDay ?: return@AnimatedVisibility
-            Column(modifier = Modifier.padding(top = EffySpacing.xs), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
-                val anyTime = day.anyTime
-                if (anyTime != null && day.windows.isNotEmpty()) {
-                    EffyTextLink(
-                        DeliveryWindowWords.TIME_OPTION_OPEN,
-                        enabled = enabled,
-                        onClick = {
-                            if (timesShown) {
+                            // The day itself is the choice only when its "any time" is: a time on it, or a day opened only to pick
+                            // a time, leaves its radio empty.
+                            selected = chosen != null && day.anyTime?.let { it.slotId == chosen.slotId && it.date == chosen.date } == true,
+                            enabled = enabled && !unavailable,
+                            onClick = {
                                 timeOpen = false
-                                // Closing it lets go of a time: the day alone is the choice again.
-                                if (timedOnActive) onChoose(anyTime.slotId, anyTime.date)
-                            } else {
-                                timeOpen = true
-                            }
-                        },
-                    )
-                }
-                if (timesShown && day.windows.isNotEmpty()) {
-                    if (anyTime != null) {
-                        Text(DeliveryWindowWords.TIME_OPTION_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val anyTime = day.anyTime
+                                if (anyTime != null) {
+                                    pendingDay = null
+                                    onChoose(anyTime.slotId, anyTime.date)
+                                } else {
+                                    // No way to buy this day without a time: nothing is chosen until one is.
+                                    pendingDay = day.date
+                                    onClear()
+                                }
+                            },
+                        )
+                        // The chosen day's times open under it (animated - Motion board), rather than appearing.
+                        AnimatedVisibility(active && day.windows.isNotEmpty()) {
+                            DayTimes(day, chosen, enabled, timesShown, timedOnActive, onOpenTimes = { timeOpen = it }, onChoose = onChoose)
+                        }
                     }
-                    EffyDayWindows(day.copy(sentence = null), chosen, enabled, onChoose)
                 }
             }
         }
     }
 }
 
-/** "Today" - the black badge beside Same-day delivery (Checkout board). */
+/**
+ * Under a chosen day that sells times: "Need a specific time?" when the day can be bought without one, and the day's windows,
+ * indented under it. Closing the times lets go of one: the day alone is the choice again.
+ */
+@Composable
+private fun DayTimes(
+    day: EffyDayView,
+    chosen: ChosenWindow?,
+    enabled: Boolean,
+    timesShown: Boolean,
+    timedOnActive: Boolean,
+    onOpenTimes: (Boolean) -> Unit,
+    onChoose: (String, String) -> Unit,
+) {
+    Column(modifier = Modifier.padding(start = DayTimesIndent, bottom = EffySpacing.s)) {
+        val anyTime = day.anyTime
+        if (anyTime != null) {
+            EffyTextLink(
+                DeliveryWindowWords.TIME_OPTION_OPEN,
+                enabled = enabled,
+                onClick = {
+                    if (timesShown) {
+                        onOpenTimes(false)
+                        if (timedOnActive) onChoose(anyTime.slotId, anyTime.date)
+                    } else {
+                        onOpenTimes(true)
+                    }
+                },
+            )
+        }
+        if (timesShown) {
+            if (anyTime != null) {
+                Text(DeliveryWindowWords.TIME_OPTION_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            EffyDayWindows(day.copy(sentence = null), chosen, enabled, onChoose)
+        }
+    }
+}
+
+/** How far a day's times sit in from the day: enough to read as the day's own. */
+private val DayTimesIndent = 16.dp
+
+/** A list's heading in the delivery-time sheet; today's carries its "Today" mark. */
+@Composable
+private fun WindowsHeading(title: String, today: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
+        modifier = Modifier.padding(bottom = EffySpacing.xs).semantics { heading() },
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        if (today) TodayBadge()
+    }
+}
+
+/**
+ * One choice in the delivery-time sheet: what it is, a line under it, what it adds on the right, and a radio. The whole row is
+ * the target, announced as one radio button; a choice that cannot be had is shown faded.
+ */
+@Composable
+private fun ChoiceRow(
+    title: String,
+    supporting: String?,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    trailing: String? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = EffySpacing.s)
+            .alpha(if (enabled) 1f else 0.5f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+            if (!supporting.isNullOrBlank()) {
+                Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        trailing?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = MaterialTheme.colorScheme.primary,
+                unselectedColor = MaterialTheme.colorScheme.outline,
+            ),
+        )
+    }
+}
+
+/** "Today" - the mark beside Same-day delivery: the action blue on its own tint. */
 @Composable
 private fun TodayBadge() {
     Box(
         Modifier
             .clip(EffyStorefrontShape.small)
-            .background(MaterialTheme.colorScheme.onSurface)
+            .background(EffyRoles.primaryMuted)
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
-        Text("Today", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.background)
+        Text("Today", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
     }
 }
 
-/**
- * A delivery choice: white with a hairline, or - chosen - the light-blue tint with a 2dp blue edge.
- * The whole tile is the target, announced as one radio button.
- */
-@Composable
-private fun ChoiceTile(
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .heightIn(min = EffySize.tile)
-            .clip(EffyStorefrontShape.card)
-            .background(if (selected) EffyRoles.primaryMuted else MaterialTheme.colorScheme.background)
-            .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, EffyStorefrontShape.card)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = EffySpacing.md, vertical = EffySpacing.s)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.5f },
-        verticalArrangement = Arrangement.Center,
-        content = content,
-    )
-}
-
+/** A day's windows as a list: the hours, the order-by note, and what the window adds before it is chosen. */
 @Composable
 private fun EffyDayWindows(day: EffyDayView, chosen: ChosenWindow?, enabled: Boolean, onChoose: (String, String) -> Unit) {
     day.sentence?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
-    // Two tiles per row (Checkout board).
-    day.windows.chunked(2).forEach { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            pair.forEach { w ->
-                val selected = chosen?.slotId == w.slotId && chosen.date == w.date
-                ChoiceTile(
-                    selected = selected,
-                    enabled = enabled && !w.closed,
-                    onClick = { onChoose(w.slotId, w.date) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(w.label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f, fill = false))
-                        // What this window adds, before it is chosen. Nothing when it adds nothing.
-                        w.surchargeAmount?.let { Text("  +$$it", style = MaterialTheme.typography.bodySmall) }
-                    }
-                    w.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-            }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
+    EffyRows {
+        day.windows.forEach { w ->
+            ChoiceRow(
+                title = w.label,
+                supporting = w.note,
+                selected = chosen?.slotId == w.slotId && chosen.date == w.date,
+                enabled = enabled && !w.closed,
+                onClick = { onChoose(w.slotId, w.date) },
+                // Nothing when it adds nothing.
+                trailing = w.surchargeAmount?.let { "+$$it" },
+            )
         }
     }
 }
@@ -903,22 +930,64 @@ private fun EffyDayWindows(day: EffyDayView, chosen: ChosenWindow?, enabled: Boo
 @OptIn(kotlin.time.ExperimentalTime::class)
 private fun nowEpochMillis(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
 
-/** One selectable saved address - a card, blue-edged when chosen (Checkout board). Shipping + billing. */
+/**
+ * One saved address in the address sheets (shipping and billing): a row like checkout's own Delivery row - its name, then who
+ * and where - with a blue tick on the one in use. Unboxed; the list draws the hairlines.
+ */
 @Composable
 private fun AddressPickRow(addr: SavedAddress, selected: Boolean, onSelect: () -> Unit, requirePhone: Boolean = false) {
-    ChoiceTile(selected = selected, enabled = true, onClick = onSelect, modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            Text(addr.recipientName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-            addr.label?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = EffySize.rowWithSubtitle)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(vertical = EffySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        Icon(painterResource(Res.drawable.lucide_map_pin), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                Text(
+                    addr.label?.takeIf { it.isNotBlank() } ?: addr.recipientName,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                )
+                if (addr.isDefault) Text("Default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (addr.isDefault) Text("Default", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "${addr.recipientName} · ${addr.shortSummary()}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // Delivery choices only: a billing address needs no phone.
+            if (requirePhone && !AddressPhone.callable(addr.phone)) {
+                Text(AddressPhone.SHORT, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+            }
         }
-        Text(addr.formatSummary(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Delivery choices only: a billing address needs no phone.
-        if (requirePhone && !AddressPhone.callable(addr.phone)) {
-            Text(AddressPhone.SHORT, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
-        }
+        // The tick holds its room when absent, so the text does not shift as the choice moves.
+        Icon(
+            painterResource(Res.drawable.lucide_check),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp).alpha(if (selected) 1f else 0f),
+        )
+    }
+}
+
+/** The last row of an address sheet: a new address, said in the action blue. */
+@Composable
+private fun AddAddressRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = EffySize.row)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = EffySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        Icon(painterResource(Res.drawable.lucide_plus), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.primary)
     }
 }
 
