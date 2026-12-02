@@ -19,14 +19,14 @@ val LocalNavBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
  * Supplies [LocalNavBack] to every destination from its position in the stack, so no screen decides its own
- * back arrow (several once forgot it and stranded the shopper). The same rule as the bottom bar
- * ([CustomerNavState.showBottomBar]):
+ * back arrow (several once forgot it and stranded the shopper):
  *
- *  bottom of a stack → bottom bar, no back arrow
- *  anywhere above it → back arrow, no bottom bar
+ *  bottom of a stack → no back arrow (a tab's own page also has the tab bar - [CustomerNavState.showBottomBar])
+ *  anywhere above it → back arrow, no tab bar
  *
  * A decorator, evaluated per entry, so a screen sliding off during a pop keeps its arrow all the way out.
- * The order confirmation replaces the stack, so it is the bottom and has no arrow.
+ * The order confirmation replaces the stack, so it is the bottom and has no arrow - and, being no tab's own page, no
+ * tab bar either: its way on is its own two buttons.
  */
 @Composable
 fun rememberBackAffordanceDecorator(navState: CustomerNavState): NavEntryDecorator<NavKey> =

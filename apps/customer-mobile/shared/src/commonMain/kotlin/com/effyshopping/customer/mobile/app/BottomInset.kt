@@ -18,7 +18,8 @@ import com.effyshopping.customer.mobile.core.nav.CustomerNavState
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 
 /**
- * Who keeps a page clear of the bottom of the phone. The shell leaves the bottom inset alone (`ShellInset`). A tab's own page,
+ * Who keeps a page clear of the bottom of the phone. The shell leaves the bottom inset alone (`ShellInset`). A tab's own page
+ * ([CustomerNavState.isTabPage] - never a page that replaced it, like the order confirmation),
  * while the floating tab bar is over it ([barShown]), runs to the bottom of the phone under the bar and is told how much room
  * to leave at the end of its scroll ([LocalBarRoom]) - the driver app's way. Every other page - anything opened on top, a tab's
  * page while the bar is away (the keyboard is up), or beside the rail on a wide window - is held clear of the home indicator
@@ -30,7 +31,7 @@ import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 internal fun rememberBottomInsetDecorator(navState: CustomerNavState, barShown: State<Boolean>): NavEntryDecorator<NavKey> =
     remember(navState, barShown) {
         NavEntryDecorator { entry ->
-            if (navState.isStackRoot(entry.contentKey) && barShown.value) {
+            if (navState.isTabPage(entry.contentKey) && barShown.value) {
                 CompositionLocalProvider(LocalBarRoom provides customerTabBarHeight()) {
                     Box(Modifier.fillMaxSize()) { entry.Content() }
                 }

@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.core.presentation
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,8 +87,14 @@ fun EffyNavRow(
     showChevron: Boolean = true,
     trailingText: String? = null,
     enabled: Boolean = true,
+    /** The label's colour when it is a call to act ("Choose a delivery time" in the action blue); the ink otherwise. */
+    labelColor: Color = Color.Unspecified,
 ) {
-    val tint = if (enabled) MaterialTheme.colorScheme.onSurface else EffyDisabled.label
+    val tint = when {
+        !enabled -> EffyDisabled.label
+        labelColor != Color.Unspecified -> labelColor
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -180,7 +187,7 @@ fun EffyDetailRow(
     value: String,
     modifier: Modifier = Modifier,
     emphasised: Boolean = false,
-    valueColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+    valueColor: Color = Color.Unspecified,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),

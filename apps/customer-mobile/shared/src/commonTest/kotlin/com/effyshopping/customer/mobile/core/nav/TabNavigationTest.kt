@@ -84,4 +84,24 @@ class TabNavigationTest {
         nav.tapTab(CustomerNavKey.Home)
         assertEquals(CustomerNavKey.Product("p1"), nav.current, "switching tabs is not a reset")
     }
+
+    @Test
+    fun `the order confirmation ends the flow - no tab bar, and leaving it puts the cart back`() {
+        val nav = state(active = CustomerNavKey.Cart)
+        nav.push(CustomerNavKey.Checkout)
+        nav.push(CustomerNavKey.Payment)
+
+        // Paid: the confirmation replaces the Cart tab's stack (CustomerShell's onPaid).
+        nav.resetTo(CustomerNavKey.Receipt("o1"))
+        assertFalse(nav.showBottomBar, "the end of the ordering flow, not a tab's page")
+        assertFalse(nav.isTabPage(CustomerNavKey.Receipt("o1").toString()))
+
+        // Back (or Keep shopping): Home, and the Cart tab is its own page again.
+        nav.leaveToHome()
+        assertEquals(CustomerNavKey.Home, nav.activeTab)
+        nav.selectTab(CustomerNavKey.Cart)
+        assertEquals(listOf<NavKey>(CustomerNavKey.Cart), nav.currentStack.toList())
+        assertTrue(nav.showBottomBar)
+        assertTrue(nav.isTabPage(CustomerNavKey.Cart.toString()))
+    }
 }

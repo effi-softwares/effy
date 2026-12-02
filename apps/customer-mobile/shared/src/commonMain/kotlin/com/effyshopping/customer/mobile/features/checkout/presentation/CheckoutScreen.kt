@@ -1,8 +1,26 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import com.effyshopping.customer.mobile.core.presentation.EffyNavRow
+import com.effyshopping.customer.mobile.core.presentation.EffyPageContent
+import com.effyshopping.customer.mobile.core.presentation.EffyRowIcon
+import com.effyshopping.customer.mobile.core.presentation.EffyLoading
+import com.effyshopping.customer.mobile.core.presentation.EffySkeletonText
+import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryQuote
+import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.InstructionsDraft
+import org.jetbrains.compose.resources.DrawableResource
+import com.effyshopping.customer.mobile.resources.lucide_clock
+import com.effyshopping.customer.mobile.resources.lucide_credit_card
+import com.effyshopping.customer.mobile.resources.lucide_map_pin
+import com.effyshopping.customer.mobile.resources.lucide_message_square
+import com.effyshopping.customer.mobile.resources.lucide_phone
+import com.effyshopping.customer.mobile.resources.lucide_truck
+import com.effyshopping.customer.mobile.resources.lucide_info
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyNote
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Icon
@@ -16,14 +34,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.AnimatedVisibility
 import com.effyshopping.customer.mobile.resources.lucide_circle_check
-import com.effyshopping.customer.mobile.resources.lucide_truck
-import com.effyshopping.customer.mobile.resources.lucide_info
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.core.presentation.EffySize
-import com.effyshopping.customer.mobile.core.presentation.EffyLoading
-import com.effyshopping.customer.mobile.core.presentation.EffySkeletonText
 import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
 import com.effyshopping.customer.mobile.core.presentation.EffyNumberRoll
@@ -31,7 +45,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
 import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
 import com.effyshopping.customer.mobile.core.presentation.EffySwitchRow
 import com.effyshopping.customer.mobile.core.presentation.EffyCheckboxRow
-import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
 import com.effyshopping.customer.mobile.core.delivery.CoverageWords
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
@@ -42,8 +55,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.effyshopping.customer.mobile.features.checkout.domain.ChosenWindow
-import com.effyshopping.customer.mobile.features.checkout.domain.CourierDelivery
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryType
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import com.effyshopping.customer.mobile.features.deliveryinstructions.presentation.DeliveryInstructionsField
@@ -53,8 +64,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -81,13 +90,10 @@ import com.effyshopping.customer.mobile.features.addresses.presentation.AddressF
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
 import com.effyshopping.customer.mobile.core.presentation.EffyProgressBar
-import com.effyshopping.customer.mobile.core.presentation.EffyStatusPill
-import com.effyshopping.customer.mobile.core.presentation.EffyStatusKind
 import com.effyshopping.customer.mobile.core.presentation.EffyMinTouchTarget
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.ProductImage
 import com.effyshopping.customer.mobile.resources.lucide_lock
-import com.effyshopping.customer.mobile.resources.lucide_map_pin
 import com.effyshopping.customer.mobile.features.cart.domain.CartSnapshot
 import com.effyshopping.customer.mobile.features.checkout.domain.shownLinesOf
 import com.effyshopping.customer.mobile.features.checkout.domain.CheckoutPoints
@@ -168,9 +174,9 @@ fun CheckoutScreen(
 }
 
 /**
- * Numbered steps (1 address, 2 who delivers and when, 3 instructions), then points, billing and the order summary, with the
- * card amount and "Pay now" pinned at the bottom. The Account pages' style (2026-12-01): every part on the ground, none in a
- * card; only what is chosen - a window, a day, an address in the picker - keeps its edge, because it is a control.
+ * Checkout, in the Account pages' style (2026-12-01): one short page of rows. Each says what is chosen - where, when, the
+ * instructions, how it is paid - and opens a sheet to change it; then the order summary, and the card amount with "Pay now"
+ * pinned at the bottom. Only what is chosen inside a sheet (a window, a day, an address) keeps an edge: it is a control.
  */
 @Composable
 private fun AddressAndPay(
@@ -180,134 +186,70 @@ private fun AddressAndPay(
     onEditCart: () -> Unit,
     onNavigateLegal: (String) -> Unit,
 ) {
-    var pickingAddress by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf<CheckoutSheet?>(null) }
     val selected = s.addresses.firstOrNull { it.id == s.selectedId }
     // Delivery as charged: the fee less this option's delivery offer.
     val deliveryCharged = s.deliveryFee?.let { f -> f.promotionAmount?.let { fromCents(toCents(f.totalAmount) - toCents(it)) } ?: f.totalAmount }
     val pay = checkoutAmounts(cart.grandTotalAmount, deliveryCharged, s.points?.takeIf { s.usePoints })
 
     Column(modifier = Modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl),
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
-    ) {
-        NumberedSection(
-            number = 1,
-            title = "Delivery address",
-            subtitle = "Where should we bring your order?",
-            action = if (s.addresses.isEmpty()) null else "Change",
-            onAction = { pickingAddress = true },
-        ) {
-            if (selected == null) {
-                // No saved address → a prompt that blocks pay (023 US1 scenario 3, FR-007).
-                Text("Add a delivery address to continue.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                EffySecondaryButton("Add a new address", onClick = { vm.openAddAddress(AddressTarget.SHIPPING) })
-            } else {
-                AddressSummary(selected, deliveredBy = s.quote?.takeIf { !s.quoting && it.serviced }?.deliveryType)
-                // The driver calls this number; an address saved before it was required asks for one here.
-                if (s.phoneNeeded) {
-                    Text(AddressPhone.NEEDED, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-                    EffySecondaryButton(AddressPhone.ADD, onClick = vm::openAddPhone)
-                }
-            }
+        EffyPageContent(Modifier.weight(1f)) {
+            DeliveryGroup(
+                s, selected,
+                onOpen = { open = it },
+                onAddAddress = { vm.openAddAddress(AddressTarget.SHIPPING) },
+                onAddPhone = vm::openAddPhone,
+            )
+            PaymentGroup(s, vm, onOpen = { open = it })
+            OrderSummary(cart, s, pay, onEditCart)
+            s.error?.let { EffyInlineError(it) }
+            // Point-of-sale consent - the purchase terms, at the moment of paying.
+            LegalLinksText(
+                "By placing your order you agree to our [Terms of Service](/legal/terms-of-service), " +
+                    "[Delivery Policy](/legal/delivery-policy) and [Refund & Returns Policy](/legal/refunds-returns).",
+                onNavigateSlug = onNavigateLegal,
+            )
         }
 
-        // Delivery - serviceability + the GST-inclusive fee, shown before pay (no drip). The
-        // server owns every fee.
-        DeliverySection(s, vm)
-
-        // What the shopper tells the driver. Shown once there is an address for it to be about.
-        if (s.selectedId != null) {
-            NumberedSection(3, "Delivery instructions", "Optional. Your driver sees this when they deliver.") {
-                DeliveryInstructionsField(draft = s.instructions, onChange = vm::setInstructions, title = null, hint = null)
-                // Offered only when there is something new to save - an always-present switch is a chore.
-                if (s.instructionsDiffer) {
-                    EffyCheckboxRow(
-                        label = "Save to this address for next time",
-                        checked = s.saveInstructions,
-                        onCheckedChange = vm::setSaveInstructions,
-                    )
-                }
-            }
-        }
-
-        // Effy points, only when the shopper has some.
-        s.points?.let { points ->
-            EffyGroup(caption = "Effy points", note = "Points are a way of paying - your order total stays the same.") {
-                EffySwitchRow(
-                    label = "Use my Effy points",
-                    supporting = "${formatPointsCount(points.usable)} points, worth \$${points.valueAmount}. Any rest is paid by card.",
-                    checked = s.usePoints,
-                    onCheckedChange = vm::setUsePoints,
+        val billingReady = s.billingSameAsShipping || s.billingSelectedId != null
+        // Pay is blocked until delivery is confirmed for the address.
+        val payEnabled = !s.paying && s.selectedId != null && billingReady && s.serviced && !s.phoneNeeded
+        EffyPinnedBar {
+            // What the shopper is about to commit to on their card: the cart's total, plus the delivery fee once chosen, less the
+            // points they spend. What is charged is decided at the intent (and shown, exactly, on Payment); this adds figures the
+            // platform already gave, and says "+ delivery" until there is a fee to add.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (pay.pointsAmount != null) "To pay by card" else "Total",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                EffyNumberRoll(
+                    if (pay.deliveryKnown) money(pay.cardAmount, cart.currency) else money(pay.cardAmount, cart.currency) + " + delivery",
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                 )
             }
-        }
-
-        BillingSection(s, vm)
-
-        OrderSummaryCard(cart, s, pay, onEditCart)
-
-        s.error?.let { EffyInlineError(it) }
-
-        // Point-of-sale consent - the purchase terms, at the moment of paying.
-        LegalLinksText(
-            "By placing your order you agree to our [Terms of Service](/legal/terms-of-service), " +
-                "[Delivery Policy](/legal/delivery-policy) and [Refund & Returns Policy](/legal/refunds-returns).",
-            onNavigateSlug = onNavigateLegal,
-        )
-    }
-
-    val billingReady = s.billingSameAsShipping || s.billingSelectedId != null
-    // Pay is blocked until delivery is confirmed for the address.
-    val payEnabled = !s.paying && s.selectedId != null && billingReady && s.serviced && !s.phoneNeeded
-    EffyPinnedBar {
-        // What the shopper is about to commit to on their card: the cart's total, plus the delivery fee
-        // once chosen, less the points they spend. What is charged is decided at the intent (and shown,
-        // exactly, on Payment); this adds figures the platform already gave, and says "+ delivery" until
-        // there is a fee to add.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (pay.pointsAmount != null) "To pay by card" else "Total",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            EffyNumberRoll(
-                if (pay.deliveryKnown) money(pay.cardAmount, cart.currency) else money(pay.cardAmount, cart.currency) + " + delivery",
-                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            EffyPrimaryButton(
+                if (s.paying) "Processing…" else "Pay now",
+                onClick = vm::payNow,
+                enabled = payEnabled,
+                loading = s.paying,
+                leading = { Icon(painterResource(Res.drawable.lucide_lock), contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
         }
-        EffyPrimaryButton(
-            if (s.paying) "Processing…" else "Pay now",
-            onClick = vm::payNow,
-            enabled = payEnabled,
-            loading = s.paying,
-            leading = { Icon(painterResource(Res.drawable.lucide_lock), contentDescription = null, modifier = Modifier.size(18.dp)) },
-        )
-    }
     }
 
-    // The address is one card with "Change"; the saved list opens in a sheet (Checkout board).
-    if (pickingAddress) {
-        EffySheet(title = "Delivery address", onDismiss = { pickingAddress = false }, cancelLabel = null) {
-            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                s.addresses.forEach { addr ->
-                    AddressPickRow(addr, selected = addr.id == s.selectedId, onSelect = {
-                        vm.select(addr.id)
-                        pickingAddress = false
-                    }, requirePhone = true)
-                }
-                EffySecondaryButton("Add a new address", onClick = {
-                    pickingAddress = false
-                    vm.openAddAddress(AddressTarget.SHIPPING)
-                })
-            }
-        }
+    val close = { open = null }
+    when (open) {
+        CheckoutSheet.Address -> AddressSheet(s, onSelect = { vm.select(it); close() }, onAdd = { close(); vm.openAddAddress(AddressTarget.SHIPPING) }, onDismiss = close)
+        CheckoutSheet.When -> WhenSheet(s, vm, onDismiss = close)
+        CheckoutSheet.Instructions -> InstructionsSheet(s, vm, onDismiss = close)
+        CheckoutSheet.Billing -> BillingSheet(s, onSelect = { vm.selectBilling(it); close() }, onAdd = { close(); vm.openAddAddress(AddressTarget.BILLING) }, onDismiss = close)
+        null -> Unit
     }
 
     // The shared add-address form - raised for shipping OR billing.
-    // On the shared EffySheet now, which owns the title and the Save/Cancel pair.
     s.sheet?.let { sheet ->
         EffySheet(
             title = if (sheet.editingId != null) AddressPhone.ADD else "Add an address",
@@ -325,25 +267,245 @@ private fun AddressAndPay(
     }
 }
 
-/** The selected address, as the board writes it: "Home · Default", then "Name · line, city postcode". */
+/** Which of checkout's sheets is open: each row opens one. */
+private enum class CheckoutSheet { Address, When, Instructions, Billing }
+
+/**
+ * Where and when: the address, a phone for the driver when one is missing, when it arrives (or who brings it), and the
+ * instructions - one captioned group of rows. Under it, what stops an order here: the one refusal sentence, or why a courier
+ * brings it instead of a window. No distance, ring, or shop is ever shown.
+ */
 @Composable
-private fun AddressSummary(addr: SavedAddress, deliveredBy: DeliveryType?) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            Icon(painterResource(Res.drawable.lucide_map_pin), contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(addr.label?.takeIf { it.isNotBlank() } ?: addr.recipientName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
-            if (addr.isDefault) EffyStatusPill("Default", EffyStatusKind.Inert)
+private fun DeliveryGroup(
+    s: CheckoutUiState.Ready,
+    selected: SavedAddress?,
+    onOpen: (CheckoutSheet) -> Unit,
+    onAddAddress: () -> Unit,
+    onAddPhone: () -> Unit,
+) {
+    val quote = s.quote?.takeUnless { s.quoting }
+    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+        EffyGroup(caption = "Delivery") {
+            if (selected == null) {
+                // No saved address → a prompt that blocks pay (023 US1 scenario 3, FR-007).
+                EffyNavRow(
+                    "Add a delivery address",
+                    onClick = onAddAddress,
+                    leading = { EffyRowIcon(Res.drawable.lucide_map_pin) },
+                    supporting = "Add a delivery address to continue.",
+                    labelColor = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                EffyNavRow(
+                    selected.label?.takeIf { it.isNotBlank() } ?: selected.recipientName,
+                    onClick = { onOpen(CheckoutSheet.Address) },
+                    leading = { EffyRowIcon(Res.drawable.lucide_map_pin) },
+                    supporting = "${selected.recipientName} · ${selected.shortSummary()}",
+                )
+                // The driver calls this number; an address saved before it was required asks for one here.
+                if (s.phoneNeeded) {
+                    EffyNavRow(
+                        AddressPhone.ADD,
+                        onClick = onAddPhone,
+                        leading = { EffyRowIcon(Res.drawable.lucide_phone) },
+                        supporting = AddressPhone.NEEDED,
+                        labelColor = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                WhenRow(s, quote, onOpen)
+                EffyNavRow(
+                    "Delivery instructions",
+                    onClick = { onOpen(CheckoutSheet.Instructions) },
+                    leading = { EffyRowIcon(Res.drawable.lucide_message_square) },
+                    supporting = instructionsSummary(s.instructions) ?: INSTRUCTIONS_HINT,
+                )
+            }
         }
-        Text("${addr.recipientName} · ${addr.shortSummary()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Who delivers to this address, in the shared words, once the quote has said.
-        deliveredBy?.let {
-            Text(
-                if (it == DeliveryType.EFFY) DeliveryTypeWords.EFFY else DeliveryTypeWords.COURIER,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (it == DeliveryType.EFFY) EffyRoles.brand else MaterialTheme.colorScheme.onSurfaceVariant,
+        when {
+            // The one refusal sentence (CoverageWords), the same the address book shows.
+            selected != null && quote != null && !quote.serviced -> EffyInlineError(CoverageWords.REFUSAL)
+            quote?.courier?.noWindowLeft == true ->
+                EffyNote("${DeliveryTypeWords.NO_WINDOWS_LEFT} ${DeliveryTypeWords.COURIER_INSTEAD_OF_WINDOWS}", icon = Res.drawable.lucide_info)
+        }
+    }
+}
+
+/**
+ * When it arrives, as a row. Effy delivers: the one choice for the order in `effyWindowsView`'s own words, opening the picker;
+ * "Choose a delivery time" in blue until there is one - nothing is chosen for the shopper. A courier delivers: who, and the
+ * estimate, said as an estimate - nothing to choose, so nothing to tap.
+ */
+@Composable
+private fun WhenRow(s: CheckoutUiState.Ready, quote: DeliveryQuote?, onOpen: (CheckoutSheet) -> Unit) {
+    when {
+        quote == null -> InfoRow(Res.drawable.lucide_clock, "Checking delivery…")
+        !quote.serviced -> Unit
+        quote.courier != null -> {
+            val (partner, estimate) = DeliveryTypeWords.courierLines(quote.courier.estimate)
+            InfoRow(Res.drawable.lucide_truck, partner, estimate)
+        }
+        quote.effyWindows != null -> {
+            val view = effyWindowsView(quote.effyWindows, nowEpochMillis())
+            val unavailable = view.unavailable
+            if (unavailable != null) {
+                InfoRow(Res.drawable.lucide_clock, DeliveryTypeWords.EFFY, unavailable)
+                return
+            }
+            val chosen = chosenDeliveryWords(view, s.window, s.asap)
+            EffyNavRow(
+                chosen?.label ?: "Choose a delivery time",
+                onClick = { onOpen(CheckoutSheet.When) },
+                leading = { EffyRowIcon(Res.drawable.lucide_clock) },
+                supporting = listOfNotNull(chosen?.detail, DeliveryTypeWords.EFFY).joinToString(" · "),
+                labelColor = if (chosen == null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                enabled = !s.paying,
             )
         }
     }
+}
+
+/** A row that says something and opens nothing: a glyph, what it is, and a line under it. */
+@Composable
+private fun InfoRow(icon: DrawableResource, label: String, supporting: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { EffyRowIcon(icon) }
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/** How it is paid: points (only when the shopper has some), and the billing address - a captioned group of rows. */
+@Composable
+private fun PaymentGroup(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onOpen: (CheckoutSheet) -> Unit) {
+    val billing = s.addresses.firstOrNull { it.id == s.billingSelectedId }
+    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+        EffyGroup(caption = "Payment") {
+            s.points?.let { points ->
+                EffySwitchRow(
+                    label = "Use my Effy points",
+                    supporting = "${formatPointsCount(points.usable)} points, worth \$${points.valueAmount}. Any rest is paid by card.",
+                    checked = s.usePoints,
+                    onCheckedChange = vm::setUsePoints,
+                )
+            }
+            // "Same as shipping" ON by default; off asks for the billing address from the same list.
+            EffySwitchRow(
+                label = "Billing address same as shipping",
+                checked = s.billingSameAsShipping,
+                onCheckedChange = vm::setBillingSameAsShipping,
+            )
+            if (!s.billingSameAsShipping) {
+                EffyNavRow(
+                    billing?.recipientName ?: "Choose a billing address",
+                    onClick = { onOpen(CheckoutSheet.Billing) },
+                    leading = { EffyRowIcon(Res.drawable.lucide_credit_card) },
+                    supporting = billing?.formatSummary() ?: "Add a billing address to continue.",
+                    labelColor = if (billing == null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                )
+            }
+        }
+        if (s.points != null) EffyNote("Points are a way of paying - your order total stays the same.")
+    }
+}
+
+/** The saved addresses to deliver to, the chosen one marked; and a new one. */
+@Composable
+private fun AddressSheet(s: CheckoutUiState.Ready, onSelect: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
+    EffySheet(title = "Delivery address", onDismiss = onDismiss, cancelLabel = null) {
+        Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+            s.addresses.forEach { addr ->
+                AddressPickRow(addr, selected = addr.id == s.selectedId, onSelect = { onSelect(addr.id) }, requirePhone = true)
+            }
+            EffySecondaryButton("Add a new address", onClick = onAdd)
+        }
+    }
+}
+
+/** The billing address, from the same saved list; and a new one. */
+@Composable
+private fun BillingSheet(s: CheckoutUiState.Ready, onSelect: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
+    EffySheet(title = "Billing address", onDismiss = onDismiss, cancelLabel = null) {
+        Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+            if (s.addresses.isEmpty()) {
+                Text("Add a billing address to continue.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            s.addresses.forEach { addr ->
+                AddressPickRow(addr, selected = addr.id == s.billingSelectedId, onSelect = { onSelect(addr.id) })
+            }
+            EffySecondaryButton("Add a billing address", onClick = onAdd)
+        }
+    }
+}
+
+/**
+ * The one delivery choice for the whole order, in a sheet: Same-day and Standard as the picker draws them. A choice is made
+ * by tapping it (a day that needs a time stays open for one); "Done" closes the sheet.
+ */
+@Composable
+private fun WhenSheet(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onDismiss: () -> Unit) {
+    val windows = s.quote?.effyWindows ?: return
+    EffySheet(title = DeliveryTypeWords.EFFY, onDismiss = onDismiss, cancelLabel = "Done", fullHeight = true) {
+        Text("Choose one delivery option for the whole order.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        EffyWindowsSection(
+            view = effyWindowsView(windows, nowEpochMillis()),
+            chosen = s.window,
+            asapChosen = s.asap,
+            enabled = !s.paying,
+            onChoose = vm::setWindow,
+            onClear = vm::clearWindow,
+            onAsap = vm::setAsap,
+        )
+    }
+}
+
+/** What the shopper tells the driver, in a sheet; saved to the address only when they ask. */
+@Composable
+private fun InstructionsSheet(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onDismiss: () -> Unit) {
+    EffySheet(title = "Delivery instructions", onDismiss = onDismiss, cancelLabel = "Done") {
+        DeliveryInstructionsField(draft = s.instructions, onChange = vm::setInstructions, title = null, hint = INSTRUCTIONS_HINT)
+        // Offered only when there is something new to save - an always-present switch is a chore.
+        if (s.instructionsDiffer) {
+            EffyCheckboxRow(
+                label = "Save to this address for next time",
+                checked = s.saveInstructions,
+                onCheckedChange = vm::setSaveInstructions,
+            )
+        }
+    }
+}
+
+private const val INSTRUCTIONS_HINT = "Optional. Your driver sees this when they deliver."
+
+/** "Leave at the door · Gate code 4321" - what the instructions say, or null when they say nothing. */
+internal fun instructionsSummary(draft: InstructionsDraft): String? =
+    listOfNotNull(draft.handover?.label, draft.note.trim().takeIf { it.isNotEmpty() }).joinToString(" · ").ifBlank { null }
+
+/** The chosen delivery, as the row says it: what was chosen, and a line under it. */
+internal data class DeliveryChoiceWords(val label: String, val detail: String?)
+
+/**
+ * The one choice for the order, in `effyWindowsView`'s own words only (never a new way of saying a promise): "as soon as
+ * possible" with its estimate; a window today or on a later day with its hours; a later day with no time. Null when nothing
+ * is chosen, or when the choice is no longer on offer - the shopper is then asked again, never told a choice that has gone.
+ */
+internal fun chosenDeliveryWords(view: EffyWindowsView, window: ChosenWindow?, asap: Boolean): DeliveryChoiceWords? {
+    if (asap) return view.asap?.let { DeliveryChoiceWords(it.title, it.estimate) }
+    val chosen = window ?: return null
+    view.today?.let { today ->
+        today.windows.firstOrNull { it.slotId == chosen.slotId && it.date == chosen.date }
+            ?.let { return DeliveryChoiceWords("${today.label} · ${it.label}", view.sameDayTitle) }
+    }
+    val day = view.later.firstOrNull { it.date == chosen.date } ?: return null
+    if (day.anyTime?.slotId == chosen.slotId) return DeliveryChoiceWords(day.label, DeliveryWindowWords.ANY_TIME_DAY)
+    val line = day.windows.firstOrNull { it.slotId == chosen.slotId } ?: return null
+    return DeliveryChoiceWords("${day.label} · ${line.label}", view.standardTitle)
 }
 
 /**
@@ -391,7 +553,7 @@ private fun fromCents(c: Long): String {
  * is paid by card. "Edit cart" goes back to the cart.
  */
 @Composable
-private fun OrderSummaryCard(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: CheckoutAmounts, onEditCart: () -> Unit) {
+private fun OrderSummary(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: CheckoutAmounts, onEditCart: () -> Unit) {
     val lines = cart.lines.filter { it.available }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -456,22 +618,19 @@ private fun OrderSummaryCard(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: 
     }
 }
 
-/** Checkout before the cart and addresses are read: the same numbered steps and the summary, values as bones. */
+/** Checkout before the cart and addresses are read, in its own shape: the groups and the summary with their words, values as bones. */
 @Composable
 private fun CheckoutSkeleton() {
     val type = MaterialTheme.typography
     EffyLoading(Modifier.fillMaxSize(), label = "Loading checkout") {
-        Column(Modifier.fillMaxSize().padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s), verticalArrangement = Arrangement.spacedBy(EffySpacing.xl)) {
-            NumberedSection(number = 1, title = "Delivery address", subtitle = "Where should we bring your order?") {
-                EffySkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.5f)
-                EffySkeletonText(type.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.8f)
+        EffyPageContent {
+            EffyGroup(caption = "Delivery") {
+                listOf(Res.drawable.lucide_map_pin, Res.drawable.lucide_clock, Res.drawable.lucide_message_square).forEach { BoneRow(it) }
             }
-            NumberedSection(number = 2, title = "Delivery", subtitle = null) { DeliveryOptionsSkeleton() }
-            Column {
+            EffyGroup(caption = "Payment") { BoneRow(Res.drawable.lucide_credit_card) }
+            Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                 Text("Order summary", style = type.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.padding(vertical = EffySpacing.s), horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                    repeat(3) { EffySkeletonBlock(Modifier.size(48.dp)) }
-                }
+                Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) { repeat(3) { EffySkeletonBlock(Modifier.size(48.dp)) } }
                 repeat(2) { i ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EffySkeletonText(type.bodyMedium, Modifier.weight(1f), widthFraction = if (i == 0) 0.3f else 0.25f)
@@ -483,92 +642,20 @@ private fun CheckoutSkeleton() {
     }
 }
 
-/** Step 2's choices while the quote is worked out: a two-by-two of option tiles. */
+/** A row's place while it reads: its glyph, and bones for its two lines. */
 @Composable
-private fun DeliveryOptionsSkeleton() {
-    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-        repeat(2) {
-            Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                repeat(2) { EffySkeletonBlock(Modifier.weight(1f).height(56.dp), radius = EffyStorefrontShape.md) }
-            }
+private fun BoneRow(icon: DrawableResource) {
+    val type = MaterialTheme.typography
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = EffySize.rowWithSubtitle).padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { EffyRowIcon(icon) }
+        Column(Modifier.weight(1f)) {
+            EffySkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.45f)
+            EffySkeletonText(type.bodySmall, Modifier.fillMaxWidth(), widthFraction = 0.7f)
         }
-    }
-}
-
-/**
- * One numbered checkout step, on the ground: its number in a quiet circle, its title and one-line purpose, an optional blue
- * action ("Change") on the right, and what it holds beneath (Checkout board, in the Account pages' style).
- */
-@Composable
-private fun NumberedSection(
-    number: Int,
-    title: String,
-    subtitle: String?,
-    action: String? = null,
-    onAction: () -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-            Box(
-                Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("$number", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            if (action != null) EffyTextLink(action, onClick = onAction, modifier = Modifier.heightIn(min = EffyMinTouchTarget))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s), content = content)
-    }
-}
-
-/**
- * Delivery: serviceability, then who delivers and - for Effy - when.
- * No distance, ring, or shop is ever shown.
- *
- * No slot is selected for the shopper: a window is a promise about when someone will be
- * home.
- */
-@Composable
-private fun DeliverySection(s: CheckoutUiState.Ready, vm: CheckoutViewModel) {
-    if (s.selectedId == null) return
-    val quote = s.quote
-    // The section is headed by who delivers, once the quote says.
-    val type = quote?.takeUnless { s.quoting }?.takeIf { it.serviced }?.deliveryType
-    val heading = when (type) {
-        DeliveryType.COURIER -> DeliveryTypeWords.COURIER
-        DeliveryType.EFFY -> DeliveryTypeWords.EFFY
-        null -> "Delivery"
-    }
-    val subtitle = when {
-        type == DeliveryType.EFFY && quote.effyWindows != null -> "Choose one delivery option for the whole order."
-        else -> null
-    }
-    NumberedSection(2, heading, subtitle) {
-    when {
-        // The options' places while the quote is worked out; who delivers is not known yet.
-        s.quoting || quote == null -> EffyLoading(label = "Checking delivery") { DeliveryOptionsSkeleton() }
-        // The one refusal sentence (CoverageWords), the same the address book shows. No red.
-        !quote.serviced -> EffyInlineError(CoverageWords.REFUSAL)
-        // A courier delivers: Nothing to choose.
-        quote.courier != null -> CourierSection(quote.courier)
-        // Effy delivers: the shopper picks one window for the order.
-        quote.effyWindows != null -> EffyWindowsSection(
-            view = effyWindowsView(quote.effyWindows, nowEpochMillis()),
-            chosen = s.window,
-            asapChosen = s.asap,
-            enabled = !s.paying,
-            onChoose = vm::setWindow,
-            onClear = vm::clearWindow,
-            onAsap = vm::setAsap,
-        )
-        // A serviced quote with neither block is a server fault: nothing is drawn, and nothing can be paid for.
-        else -> Unit
-    }
     }
 }
 
@@ -812,61 +899,6 @@ private fun EffyDayWindows(day: EffyDayView, chosen: ChosenWindow?, enabled: Boo
 
 @OptIn(kotlin.time.ExperimentalTime::class)
 private fun nowEpochMillis(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
-
-/**
- * The delivery section when a courier delivers the order: who, and roughly when.
- *
- * There is nothing to choose, and so nothing to tap. No window, no day, no method - a disabled
- * picker would only suggest one was meant to be there.
- * Every word is [DeliveryTypeWords]' - the twin of what the website prints. The estimate is always
- * said AS an estimate. Its fee is in the order summary, line by line.
- * When the address IS one Effy delivers to and no window is left, the shopper is told that first:
- * they were expecting a time to pick.
- */
-@Composable
-private fun CourierSection(courier: CourierDelivery) {
-    val (partner, estimate) = DeliveryTypeWords.courierLines(courier.estimate)
-    if (courier.noWindowLeft) {
-        EffyNote("${DeliveryTypeWords.NO_WINDOWS_LEFT} ${DeliveryTypeWords.COURIER_INSTEAD_OF_WINDOWS}", icon = Res.drawable.lucide_info)
-    }
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-        Icon(painterResource(Res.drawable.lucide_truck), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-        Column {
-            Text(partner, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-            Text(estimate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** Billing address: "same as shipping" ON by default; off reveals the same picker. A captioned group, not a card. */
-@Composable
-private fun BillingSection(s: CheckoutUiState.Ready, vm: CheckoutViewModel) {
-    Column(Modifier.fillMaxWidth()) {
-        EffyGroup(caption = "Billing address") {
-            EffySwitchRow(
-                label = "Billing address same as shipping",
-                checked = s.billingSameAsShipping,
-                onCheckedChange = vm::setBillingSameAsShipping,
-            )
-        }
-        AnimatedVisibility(!s.billingSameAsShipping) {
-            Column(Modifier.padding(top = EffySpacing.s), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                if (s.addresses.isEmpty()) {
-                    Text(
-                        "Add a billing address to continue.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    s.addresses.forEach { addr ->
-                        AddressPickRow(addr, selected = addr.id == s.billingSelectedId, onSelect = { vm.selectBilling(addr.id) })
-                    }
-                }
-                EffySecondaryButton("Add a billing address", onClick = { vm.openAddAddress(AddressTarget.BILLING) })
-            }
-        }
-    }
-}
 
 /** One selectable saved address - a card, blue-edged when chosen (Checkout board). Shipping + billing. */
 @Composable

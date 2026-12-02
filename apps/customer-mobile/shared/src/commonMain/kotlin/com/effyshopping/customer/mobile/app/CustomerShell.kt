@@ -308,8 +308,9 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
         if (gated && !signedInNow) requireSignIn(returnTo = tab) else navState.tapTab(tab)
     }
 
-    BackHandler(enabled = navState.canGoBack || navState.activeTab != CustomerNavKey.Home) {
-        if (!navState.pop()) navState.selectTab(CustomerNavKey.Home)
+    // Home's own page is the only one Back leaves the app from.
+    BackHandler(enabled = navState.canGoBack || !navState.showBottomBar || navState.activeTab != CustomerNavKey.Home) {
+        if (!navState.pop()) navState.leaveToHome()
     }
 
     val cart by container.cart.state.collectAsState()

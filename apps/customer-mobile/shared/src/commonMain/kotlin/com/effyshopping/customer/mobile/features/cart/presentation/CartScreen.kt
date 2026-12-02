@@ -1,5 +1,11 @@
 package com.effyshopping.customer.mobile.features.cart.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyGroup
+import com.effyshopping.customer.mobile.core.presentation.EffyNavRow
+import com.effyshopping.customer.mobile.core.presentation.EffyRowIcon
+import com.effyshopping.customer.mobile.core.presentation.EffySheet
+import com.effyshopping.customer.mobile.core.theme.EffyRoles
+import androidx.compose.ui.graphics.Color
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.customer.mobile.core.presentation.EffyNote
 import androidx.compose.foundation.clickable
@@ -155,6 +161,16 @@ fun CartScreen(
         value = runCatching { container.searchProducts(query = "", saleOnly = true).items.take(10) }.getOrDefault(emptyList())
     }
 
+    var promoOpen by remember { mutableStateOf(false) }
+    if (promoOpen) {
+        PromoSheet(
+            applied = cart.discount,
+            onApply = { code -> container.applyPromoCode(code) },
+            onRemove = { container.removePromoCode() },
+            onDismiss = { promoOpen = false },
+        )
+    }
+
     // Emptying the cart is not recoverable, so it is confirmed - in a sheet (087: no dialogs).
     var confirmingClear by remember { mutableStateOf(false) }
     if (confirmingClear) {
@@ -202,15 +218,13 @@ fun CartScreen(
                             modifier = Modifier.padding(top = EffySpacing.xl, bottom = EffySpacing.xl),
                             verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
                         ) {
-                            Caption("Order summary")
-                            // Promotional code - signed-in only.
+                            // Promotional code - signed-in only: a row, as Account's are, that opens its sheet.
                             if (signedIn) {
-                                PromoField(
-                                    applied = cart.discount,
-                                    onApply = { code -> container.applyPromoCode(code) },
-                                    onRemove = { container.removePromoCode() },
-                                )
+                                EffyGroup(caption = "Promo code", modifier = Modifier.padding(bottom = EffySpacing.lg)) {
+                                    PromoRow(applied = cart.discount, onOpen = { promoOpen = true })
+                                }
                             }
+                            Caption("Order summary")
                             EffyDetailRow("Items (${cart.itemCount})", money(cart.itemSubtotalAmount, currency))
                             // One entry per promotion applying (FR-045: its own entry, in Effy green).
                             cart.promotions.filter { it.goodsAmount != "0.00" }.forEach { p ->
@@ -288,14 +302,28 @@ fun CartScreen(
     }
 }
 
+/** The code applied, or the way to add one - a row that opens [PromoSheet]. */
+@Composable
+private fun PromoRow(applied: CartDiscount?, onOpen: () -> Unit) {
+    EffyNavRow(
+        applied?.let { "${it.code} applied" } ?: "Add a promo code",
+        onClick = onOpen,
+        leading = { EffyRowIcon(Res.drawable.lucide_tag) },
+        supporting = applied?.label,
+        labelColor = if (applied != null) EffyRoles.brand else Color.Unspecified,
+    )
+}
+
 /**
- * The promotional-code field. The refusal it shows is the platform's, verbatim.
+ * A promotional code, in a sheet: enter one and apply it, or take off the one applied. The refusal it shows is the platform's,
+ * verbatim; applied, the sheet closes.
  */
 @Composable
-private fun PromoField(
+private fun PromoSheet(
     applied: CartDiscount?,
     onApply: suspend (String) -> String?,
     onRemove: suspend () -> Boolean,
+    onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
@@ -303,35 +331,42 @@ private fun PromoField(
     var busy by remember { mutableStateOf(false) }
 
     if (applied != null) {
-        EffyNote("${applied.code} applied - ${applied.label}", icon = Res.drawable.lucide_tag)
-        EffyTextLink("Remove code", enabled = !busy, onClick = {
-            busy = true
-            scope.launch { onRemove(); busy = false }
-        })
+        EffySheet(title = "Promo code", onDismiss = onDismiss, cancelLabel = "Done", busy = busy) {
+            EffyNote("${applied.code} applied - ${applied.label}", icon = Res.drawable.lucide_tag)
+            EffySecondaryButton("Remove code", enabled = !busy, loading = busy, onClick = {
+                busy = true
+                scope.launch {
+                    val removed = onRemove()
+                    busy = false
+                    if (removed) onDismiss()
+                }
+            })
+        }
         return
     }
 
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+    EffySheet(
+        title = "Promo code",
+        onDismiss = onDismiss,
+        dirty = code.isNotBlank(),
+        busy = busy,
+        primaryLabel = "Apply",
+        primaryEnabled = !busy && code.isNotBlank(),
+        primaryLoading = busy,
+        onPrimary = {
+            busy = true
+            scope.launch {
+                error = onApply(code.trim())
+                busy = false
+                if (error == null) onDismiss()
+            }
+        },
+    ) {
         EffyField(
             label = "Promotional code",
             value = code,
             onValueChange = { code = it; error = null },
             error = error,
-            modifier = Modifier.weight(1f),
-        )
-        EffySecondaryButton(
-            "Apply",
-            enabled = !busy && code.isNotBlank(),
-            loading = busy,
-            modifier = Modifier.weight(0.4f).padding(bottom = if (error != null) 28.dp else 0.dp),
-            onClick = {
-                busy = true
-                scope.launch {
-                    error = onApply(code.trim())
-                    if (error == null) code = ""
-                    busy = false
-                }
-            },
         )
     }
 }

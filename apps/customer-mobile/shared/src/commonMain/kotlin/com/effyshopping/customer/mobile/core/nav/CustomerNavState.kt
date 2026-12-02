@@ -36,8 +36,26 @@ class CustomerNavState internal constructor(
      */
     fun isStackRoot(contentKey: Any): Boolean = contentKey == currentStack.firstOrNull()?.toString()
 
-    /** The bottom bar shows only at a tab's root, falling out of the per-tab stack with no per-screen flag. */
-    val showBottomBar: Boolean get() = currentStack.size == 1
+    /**
+     * Is the page with this `contentKey` its tab's OWN page (Home, Search, Cart, Account) at the bottom of the active stack? Not a
+     * page that replaced the stack - the order confirmation is the end of the ordering flow, not a tab's page.
+     */
+    fun isTabPage(contentKey: Any): Boolean = isStackRoot(contentKey) && contentKey == activeTab.toString()
+
+    /**
+     * The tab bar shows only on a tab's own page, falling out of the per-tab stack with no per-screen flag: never on a page
+     * opened on top, and never on a page that replaced its tab's stack (the order confirmation, which has its own way on).
+     */
+    val showBottomBar: Boolean get() = currentStack.size == 1 && currentStack.first() == activeTab
+
+    /**
+     * Back from the bottom of a stack: to Home, the tab left on its own page. A page that replaced its tab's stack (the order
+     * confirmation) is put away by this, so the tab shows its own page when it is opened again.
+     */
+    fun leaveToHome() {
+        resetToRoot()
+        selectTab(CustomerNavKey.Home)
+    }
 
     /** True when the active tab has somewhere to go back to. */
     val canGoBack: Boolean get() = currentStack.size > 1

@@ -26,6 +26,18 @@ captioned list of rows ("On sale" first in green) instead of framed tiles and a 
 numbered cards are unboxed steps (number in a quiet circle, title, purpose); points and billing are captioned groups; the order summary a
 captioned section; only choices (windows, days, addresses in the picker) keep an edge. Payment - the total is the page's hero; the
 provider's element under "How you'll pay"; the mandate a note. "Confirming your payment" is a hero. Every word kept. App-only.
+**Checkout and Cart in the Account style, for real (2026-12-02, operator: "same style as the account page").** Checkout is one short
+page of ROWS, each saying what is chosen and opening a SHEET to change it: Delivery (the address; "Add phone number" when needed; when it
+arrives - `chosenDeliveryWords` says the one choice in `effyWindowsView`'s own words, "Choose a delivery time" in blue until there is one,
+a courier as a plain row with its estimate; Delivery instructions), Payment (points switch, billing switch, billing address row), then
+the order summary and the pinned Pay now. The window/day tiles, the instructions form and the address lists live in sheets. Every word
+and rule kept; `CheckoutRowWordsTest` pins the row words (a choice no longer offered is never said). Cart: the promo code is a row that
+opens a sheet (apply / remove), above the order summary. `EffyNavRow` gained `labelColor` for a call to act. App-only.
+- **The order confirmation showed the tab bar (operator, 2026-12-02).** Payment `resetTo`s the tab's stack to the confirmation, and the bar
+  was shown at the bottom of ANY stack. Now only on a tab's own page (`showBottomBar` = the stack is just the tab's root;
+  `isTabPage` for the bar's room); Back from the confirmation is `leaveToHome`, which also puts the Cart tab back on its own page
+  (before, the confirmation stayed in the tab). `TabNavigationTest` pins both.
+
 **One floating tab bar for both apps (2026-12-01, operator).** `packages/mobile-kit/common/shell/FloatingTabBar.kt` is the driver
 app's bar written once (track, capsule, hop, bottom offset, shadow); `DriverTabBar` and `EffyTabBar` are thin wrappers (tabs, glyphs,
 the driver's due/late dot, the customer's cart count). The shadow was raised a touch for both - radius 6 → 10, offset 1 → 2, alpha
