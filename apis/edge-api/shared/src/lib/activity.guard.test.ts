@@ -17,6 +17,7 @@ const ACTIVITY_ROUTES = [
   "/fleet/v1/vehicles/{vehicleId}/activity",
   "/catalog/v1/products/{productId}/activity",
   "/admin/v1/promotions/{id}/audit",
+  "/admin/v1/home-hero/activity",
   "/orders/v1/customers/{customerId}/points/history",
   "/orders/v1/points/settings/activity",
   "/orders/v1/notifications/settings/activity",

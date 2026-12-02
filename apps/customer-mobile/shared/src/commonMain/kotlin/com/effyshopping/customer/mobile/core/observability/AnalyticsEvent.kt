@@ -26,6 +26,9 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
 
     // Commerce funnel (commerce-events.md) - product ids + counts only.
     data object StorefrontViewed : AnalyticsEvent("storefront_viewed")
+    // 126 Home hero: which slide was shown, and which was opened - its id only (a platform id, not about a person).
+    class HomeHeroViewed(slideId: String) : AnalyticsEvent("home_hero_viewed", mapOf("slideId" to slideId))
+    class HomeHeroOpened(slideId: String) : AnalyticsEvent("home_hero_opened", mapOf("slideId" to slideId))
     class ProductViewed(productId: String) : AnalyticsEvent("product_viewed", mapOf("productId" to productId))
     class ProductAddedToCart(productId: String, quantity: Int) :
         AnalyticsEvent("product_added_to_cart", mapOf("productId" to productId, "quantity" to quantity.toString()))

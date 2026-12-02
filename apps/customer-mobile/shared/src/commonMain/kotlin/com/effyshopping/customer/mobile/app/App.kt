@@ -115,6 +115,8 @@ fun App(container: AppContainer) {
         // `mutableStateOf` so dismissing the introduction re-renders into the shell immediately
         // rather than only on the next launch.
         val prefs = remember { devicePreferences() }
+        // What the shell's page on screen asks of the status-bar icons (light on a dark colour), or null to follow the theme.
+        var pageTopIcons by remember { mutableStateOf<Boolean?>(null) }
         var onboardingSeen by remember {
             mutableStateOf(prefs.getBoolean(PreferenceKeys.ONBOARDING_SEEN))
         }
@@ -182,7 +184,7 @@ fun App(container: AppContainer) {
                         // behind it). Accept loads analytics; decline records the refusal. No SDK loads
                         // until accept (Principle VII). Shown after onboarding so the two don't stack.
                         Box(modifier = Modifier.fillMaxSize()) {
-                            ShellInset { CustomerShell(container, s) }
+                            ShellInset { CustomerShell(container, s, onTopIcons = { pageTopIcons = it }) }
                             if (consent == ConsentState.UNKNOWN) {
                                 AnalyticsConsentBanner(
                                     onAccept = { container.setAnalyticsConsent(true); consent = ConsentState.GRANTED },
@@ -222,9 +224,10 @@ fun App(container: AppContainer) {
         // configuration changes on purpose - `remember`, so a rotation does not replay it, but a new
         // process does.
         var introDone by remember { mutableStateOf(false) }
-        // The status-bar icons follow the appearance (light icons on the dark theme); the intro sets
-        // them itself while it is showing.
-        if (introDone) StatusBarIcons(lightIcons = dark)
+        // The status-bar icons follow the appearance (light icons on the dark theme) - unless the page on screen draws its own
+        // colour under them (Home's offer poster) and says which it needs. The intro sets them itself while it is showing. One
+        // caller, so nothing races.
+        if (introDone) StatusBarIcons(lightIcons = pageTopIcons ?: dark)
         if (!introDone) {
             EffyIntro(
                 ready = session !is SessionState.Restoring && updateState != GateState.Checking,
@@ -301,16 +304,16 @@ private fun Inset(content: @Composable () -> Unit) {
 }
 
 /**
- * [Inset] for the shell, less the bottom: the tab bar reaches down to just clear of the home indicator or gesture line
- * (the driver app's bar), so the shell leaves that inset to whoever draws the bottom of the screen - the bar on a tab's
- * own page, the page itself above it ([rememberBottomInsetDecorator]). The keyboard is still kept clear of here, so
- * a page with a field is lifted above it as before.
+ * [Inset] for the shell, less the top and the bottom. The tab bar reaches down to just clear of the home indicator or gesture
+ * line (the driver app's bar), and Home's offer poster runs up under the status bar, so the shell leaves both to the page
+ * ([rememberPageInsetDecorator]): every other page is held clear of them there, once. The keyboard is still kept clear of here,
+ * so a page with a field is lifted above it as before.
  */
 @Composable
 private fun ShellInset(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier.fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom)),
     ) { content() }
 }

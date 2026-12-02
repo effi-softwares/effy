@@ -36,6 +36,7 @@ import {
   promotionSkinsRoute,
   promotionsIndexRoute,
 } from "./routes/promotions"
+import { createHomeHeroSlideRoute, homeHeroIndexRoute, homeHeroSlideRoute } from "./routes/home-hero"
 import {
   productDetailRoute,
   productFinishRoute,
@@ -143,6 +144,9 @@ const routeTree = rootRoute.addChildren([
     promotionSkinsRoute,
     createSkinRoute,
     promotionSkinRoute,
+    homeHeroIndexRoute,
+    createHomeHeroSlideRoute,
+    homeHeroSlideRoute,
     messagesIndexRoute,
     newMessageRoute,
     messageDetailRoute,

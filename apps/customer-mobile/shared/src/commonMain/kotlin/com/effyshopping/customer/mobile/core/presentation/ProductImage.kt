@@ -20,7 +20,7 @@ import coil3.compose.SubcomposeAsyncImageContent
  * loaded → the photograph. The plate is exactly the image's size, so nothing reflows as pictures land.
  */
 @Composable
-fun ProductImage(url: String?, name: String, modifier: Modifier = Modifier) {
+fun ProductImage(url: String?, name: String, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
     if (url.isNullOrBlank()) {
         LetterMark(name, modifier)
         return
@@ -30,7 +30,7 @@ fun ProductImage(url: String?, name: String, modifier: Modifier = Modifier) {
         model = url,
         contentDescription = name,
         modifier = modifier,
-        contentScale = ContentScale.Crop,
+        contentScale = contentScale,
     ) {
         // `collectAsState`, not `painter.state.value`. In Coil 3 `state` is a StateFlow, and
         // reading `.value` directly subscribes to nothing - the shimmer would render once and stay,

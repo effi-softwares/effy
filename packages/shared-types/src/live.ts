@@ -17,7 +17,7 @@ export const LIVE_KINDS = [
   "coverage",
   // A delivery fee plan was saved or made active. Back-office only: the intent catches a stale quote.
   "pricing",
-  // A promotion or display group changed. Back-office only: customers re-read a group whenever shown.
+  // A promotion, a display group or a Home hero slide (126) changed. Back-office only: customers re-read Home whenever shown.
   "promotions",
   // The category tree, the attribute library or an attachment changed (101). Back-office and every shop.
   "taxonomy",

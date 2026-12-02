@@ -27,10 +27,13 @@ export function LinkPicker({
   value,
   onChange,
   invalid,
+  hideKinds = false,
 }: {
   value: LinkChoice
   onChange: (link: LinkChoice) => void
   invalid?: boolean
+  /** The caller offers the kinds itself (126 Home hero adds search words and a promotion) and uses this for an aisle or product. */
+  hideKinds?: boolean
 }) {
   const [q, setQ] = useState("")
   const [categoryQ, setCategoryQ] = useState("")
@@ -55,6 +58,7 @@ export function LinkPicker({
 
   return (
     <div className="space-y-4">
+      {hideKinds ? null : (
       <ToggleGroup
         type="single"
         variant="outline"
@@ -69,6 +73,7 @@ export function LinkPicker({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      )}
 
       {value.kind === "search" ? (
         <p className="text-sm text-muted-foreground">A tap opens search, ready for the shopper to type.</p>

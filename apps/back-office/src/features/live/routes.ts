@@ -28,10 +28,11 @@ export const LIVE_ROUTES: Partial<Record<LiveKind, readonly QueryKey[]>> = {
   taxonomy: [TAXONOMY],
   // A hold, a release, an Effy-created product or an import's progress (102); a change also leaves review.
   products: [PRODUCTS, REVIEW],
-  // A promotion or a display group changed: open promotion screens re-read.
+  // A promotion, a display group or a Home hero slide (126) changed: open promotion and Home hero screens re-read.
   promotions: [
     ["back-office", "promotions"],
     ["back-office", "promotion-groups"],
+    ["back-office", "home-hero"],
   ],
   // A message was written, sent, stopped or withdrawn, or moved on while sending (112).
   messages: [["back-office", "messages"]],

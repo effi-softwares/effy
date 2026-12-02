@@ -1790,6 +1790,60 @@ export const BACK_OFFICE_TOURS = defineTours([
       { target: "skin.usage", title: "Where it's used", text: "Changing a skin changes every place that uses it." },
     ],
   },
+  // HH - Home hero (126: specs/126-home-hero/spec.md › Guided tour)
+  {
+    key: "home-hero",
+    version: 1,
+    title: "Home hero",
+    path: "/home-hero",
+    steps: [
+      {
+        target: "page-title",
+        title: "The top of Home",
+        text: "These slides fill the top of Home in the app and on the website. Shoppers see the ones that are showing, in this order.",
+      },
+      {
+        target: "home-hero.order",
+        title: "Order",
+        text: "Drag a slide by its handle, or use Move up and Move down, to change the order shoppers see.",
+        roles: ["admin", "manager"],
+        shownWhen: "Admin or manager",
+      },
+      {
+        target: "home-hero.state",
+        title: "State",
+        text: "Each slide says whether it is showing, scheduled, ended, hidden, or leads nowhere because its destination has gone.",
+        shownWhen: "There are rows",
+      },
+      {
+        target: "home-hero.new",
+        title: "New slide",
+        text: "Add a slide: a few words, a colour and a picture. The design is always the same, so every slide looks right.",
+        roles: ["admin", "manager"],
+        shownWhen: "Admin or manager",
+      },
+      {
+        target: "page-activity",
+        title: "Activity",
+        text: "Every change is recorded here: who made it, and when.",
+      },
+    ],
+  },
+  // HE - A Home hero slide (Admin or manager)
+  {
+    key: "home-hero-slide",
+    version: 1,
+    title: "A Home hero slide",
+    path: "/home-hero/new",
+    roles: ["admin", "manager"],
+    steps: [
+      {
+        target: "home-hero-slide.preview",
+        title: "Preview",
+        text: "The phone shows the slide as shoppers will see it, in light and dark, while you type.",
+      },
+    ],
+  },
   // OR - Order rules
   {
     key: "order-rules",

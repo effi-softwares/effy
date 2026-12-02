@@ -801,6 +801,22 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 | 6 | Readable? | Readable? | Every piece of text against what it sits on. A skin that can't be read is refused. | |
 | 7 | Where it's used | Where it's used | Changing a skin changes every place that uses it. | |
 
+
+### HH - Home hero (126: specs/126-home-hero/spec.md › Guided tour)
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | The top of Home | These slides fill the top of Home in the app and on the website. Shoppers see the ones that are showing, in this order. | |
+| 2 | Slides, in order | Order | Drag a slide by its handle, or use Move up and Move down, to change the order shoppers see. | Admin or manager |
+| 3 | A slide's state | State | Each slide says whether it is showing, scheduled, ended, hidden, or leads nowhere because its destination has gone. | There are rows |
+| 4 | New slide | New slide | Add a slide: a few words, a colour and a picture. The design is always the same, so every slide looks right. | Admin or manager |
+| 5 | Activity | Activity | Every change is recorded here: who made it, and when. | |
+
+### HE - A Home hero slide (Admin or manager)
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | The phone | Preview | The phone shows the slide as shoppers will see it, in light and dark, while you type. | |
 ### OR - Order rules
 
 | # | Points at | Title | Text | Shown when |

@@ -42,7 +42,7 @@ function banner(key: string): Banner {
 }
 
 function home(over: Partial<StorefrontHomeDTO> = {}): StorefrontHomeDTO {
-  return { rails: [], ...over }
+  return { rails: [], hero: [], ...over }
 }
 
 const kinds = (s: ReturnType<typeof composeSections>) =>

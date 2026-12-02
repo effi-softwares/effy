@@ -1,4 +1,5 @@
-import { pooled, productAvailableSql, type Queryable } from "@effy/edge-shared";
+import { pooled, productAvailableSql, renditionWidthsSql, type HeroPictureRow, type Queryable } from "@effy/edge-shared";
+import type { HomeHeroLinkKind } from "@effy/shared-types";
 
 import { CARD_SELECT, type CardRow } from "../lib/cards";
 import { categoryMembershipSql } from "@effy/edge-shared/catalog";
@@ -16,13 +17,44 @@ export interface RailRow extends CardRow {
 // product pages keep out-of-stock products visible and marked.
 const RAIL_WHERE = `WHERE ${productAvailableSql("p")}`;
 
+/** 126: a Home hero slide that is showing now, with its destination resolved to what clients open. */
+export interface HeroRow extends HeroPictureRow {
+  id: string;
+  eyebrow: string | null;
+  headline: string;
+  supporting: string | null;
+  button_label: string | null;
+  link_kind: HomeHeroLinkKind | null;
+  link_query: string | null;
+  category_key: string | null;
+  link_product_id: string | null;
+  link_promotion_id: string | null;
+  ground: string;
+}
+
 export interface HomeRepository {
   /** Every rail in one statement, because the pool is one connection. */
   rails(limit: number, categoryMax: number): Promise<RailRow[]>;
+  /** 126: the slides public.home_hero_slide_state() says are showing, in order - the one rule back-office lists by too. */
+  hero(): Promise<HeroRow[]>;
 }
 
 export function createHomeRepository(db: Queryable = pooled): HomeRepository {
   return {
+    async hero() {
+      return (
+        await db.query<HeroRow>(
+          `SELECT s.id::text, s.eyebrow, s.headline, s.supporting, s.button_label, s.link_kind, s.link_query,
+                  c.key AS category_key, s.link_product_id::text, s.link_promotion_id::text, s.ground,
+                  s.picture_key, s.picture_kind, s.picture_width, s.picture_height,
+                  ${renditionWidthsSql("s.picture_key")} AS widths
+             FROM public.home_hero_slide s
+             LEFT JOIN public.category c ON c.id = s.link_category_id
+            WHERE public.home_hero_slide_state(s) = 'showing'
+            ORDER BY s.position, s.created_at`,
+        )
+      ).rows;
+    },
     async rails(limit, categoryMax) {
       return (
         await db.query<RailRow>(

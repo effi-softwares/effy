@@ -10,22 +10,15 @@ import com.effyshopping.customer.mobile.resources.lucide_truck
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.core.presentation.EffyOfferCard
-import com.effyshopping.customer.mobile.core.presentation.EffyHeroBanner
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.effyshopping.customer.mobile.resources.lucide_shopping_basket
 import com.effyshopping.customer.mobile.features.cart.presentation.rememberTileCart
 import com.effyshopping.customer.mobile.features.cart.presentation.TileCart
 import com.effyshopping.customer.mobile.core.presentation.effyDuration
 import com.effyshopping.customer.mobile.core.presentation.EffyStorefrontMotion
-import com.effyshopping.customer.mobile.core.presentation.EffyCollapseState
-import com.effyshopping.customer.mobile.core.presentation.rememberEffyCollapse
 import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
-import com.effyshopping.customer.mobile.core.presentation.EffySearchField
-import com.effyshopping.customer.mobile.core.presentation.EffyLargeTitleBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,10 +49,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
+import com.effyshopping.customer.mobile.core.session.SessionState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.lazy.LazyListState
 import com.effyshopping.customer.mobile.core.presentation.effyMotionFull
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
@@ -88,7 +86,10 @@ import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.HomeSectionGap
 import com.effyshopping.customer.mobile.core.presentation.RailItemGap
 import com.effyshopping.customer.mobile.core.presentation.railTileWidthFraction
+import com.effyshopping.customer.mobile.core.observability.AnalyticsEvent
 import com.effyshopping.customer.mobile.features.catalog.domain.Banner
+import com.effyshopping.customer.mobile.features.catalog.domain.HeroTarget
+import com.effyshopping.customer.mobile.features.catalog.domain.HomeHeroSlide
 import com.effyshopping.customer.mobile.features.catalog.domain.PromoSkinRules
 import com.effyshopping.customer.mobile.features.catalog.domain.Rail
 import com.effyshopping.customer.mobile.features.saved.presentation.SavedTileMessages
@@ -121,10 +122,16 @@ fun HomeScreen(
     onSeeAll: (Rail) -> Unit = {},
     onCategoryClick: (CategoryShortcut) -> Unit = {},
     onBannerClick: (Banner) -> Unit = {},
+    /** 126: where a Home hero slide leads, with its headline (a scoped result's title). */
+    onHeroTarget: (HeroTarget, String) -> Unit = { _, _ -> },
     /** Where the list chooser sends a guest who wants a named list. */
     onRequireSignIn: (() -> Unit)? = null,
     /** 087 (Main board): "All products" beside "Shop by aisle". */
     onAllProducts: () -> Unit = {},
+    /** The address on the poster: where the shopper changes it. */
+    onAddress: () -> Unit = {},
+    /** What the poster needs of the status-bar icons (light on a dark offer), or null to follow the theme. */
+    onTopIcons: (Boolean?) -> Unit = {},
     /** The "Your Effy" shortcuts - the order in progress and the points balance. */
 ) {
     val vm = viewModel { HomeViewModel(container.getHome, container.getCategories) }
@@ -133,77 +140,126 @@ fun HomeScreen(
     // one mirror every heart on it reads - so two rails carrying the same product cannot disagree.
     val savedTiles = rememberSavedTiles(container, onRequireSignIn)
     val tileCart = rememberTileCart(container)
-    // The large title collapses as the page scrolls (App bar board, back=false).
-    val collapse = rememberEffyCollapse()
+    // Where the order goes, for the poster's header - signed-in only, the default saved address (else the first). Best-effort:
+    // without one the poster says effy.
+    val session by container.session.state.collectAsState()
+    val signedIn = session is SessionState.Authenticated
+    val address by produceState<SavedAddress?>(null, signedIn) {
+        value = if (!signedIn) null else runCatching { container.listSavedAddresses().let { list -> list.firstOrNull { it.isDefault } ?: list.firstOrNull() } }.getOrNull()
+    }
+    val listState = rememberLazyListState()
 
-    Column(modifier = Modifier.fillMaxSize().background(EffySurface.page)) {
-        // 087 (Main board): the wordmark and the bell, the light-blue search entry under them, no
-        // border. The cart is a tab now and Saved is on Account, so the header carries nothing else.
-        EffyLargeTitleBar(
-            title = "Home",
-            wordmark = true,
-            collapse = collapse,
-            search = {
-                // An affordance, not an input: one tap opens the Search tab with the keyboard up (028
-                // FR-008). A second live field here would be the one without filters, sort or paging.
-                EffySearchField(value = "", placeholder = "Search the store…", onEntryClick = onSearch)
-            },
-        )
-        // Without this a refusal - the guest cap most of all - is silent, and a heart that flips
-        // itself back looks like a bug rather than a limit.
-        SavedTileMessages(savedTiles)
+    // The poster's slides (126): the Home hero, straight from the home answer. None: the plain blue header.
+    val ready = state as? HomeUiState.Ready
+    val blocks = remember(ready) { ready?.let { composeHome(it.home, it.categories) }.orEmpty() }
+    val slides = ready?.home?.heroSlides.orEmpty()
+    val pager = rememberPagerState(pageCount = { slides.size })
+    val current = slides.getOrNull(pager.currentPage)
+    // Which slide was shown - its id only, once each time it settles.
+    val settled = slides.getOrNull(pager.settledPage)?.id
+    LaunchedEffect(settled) { settled?.let { container.analyticsDriver.capture(AnalyticsEvent.HomeHeroViewed(it)) } }
+    val openSlide: (HomeHeroSlide) -> Unit = { slide ->
+        slide.target?.let { target ->
+            container.analyticsDriver.capture(AnalyticsEvent.HomeHeroOpened(slide.id))
+            onHeroTarget(target, slide.headline)
+        }
+    }
 
-        when (val s = state) {
-            HomeUiState.Loading -> EffyHomeSkeleton(Modifier.padding(top = EffySpacing.md))
+    // The slim bar takes over once what is left of the poster is no taller than it.
+    val density = LocalDensity.current
+    val barPx = with(density) { posterBarHeight().roundToPx() }
+    val barShown by remember(listState, barPx) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 ||
+                listState.layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index == 0 && it.size - listState.firstVisibleItemScrollOffset <= barPx } == true
+        }
+    }
+    // The status-bar icons follow the poster: light on a dark ground. Once the poster has gone the bar is the page's own ground, so
+    // they follow the theme again. Given back when Home leaves the screen.
+    val lightIcons = if (barShown) null else posterNeedsLightIcons(current)
+    DisposableEffect(lightIcons) {
+        onTopIcons(lightIcons)
+        onDispose { onTopIcons(null) }
+    }
 
-            HomeUiState.Error -> EffyErrorState(
-                title = "We couldn’t load the store",
-                body = "Please try again in a moment.",
-                onRetry = vm::load,
+    // While the list sits at its very top, the slide's colour is painted behind it, so a pull to refresh - which moves the page
+    // down - opens a gap in the poster's own colour rather than the page's white. Never once the list has moved: the blocks
+    // below the poster have no ground of their own.
+    val atTop by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
+
+    Box(Modifier.fillMaxSize().background(EffySurface.page)) {
+        if (atTop && current != null) Box(Modifier.fillMaxWidth().height(PullRoom).background(current.groundColor))
+        val poster: @Composable () -> Unit = {
+            HomePoster(
+                slides = slides,
+                pager = pager,
+                address = address,
+                scroll = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0 },
+                onSlide = openSlide,
+                onAddress = onAddress,
             )
+        }
+        when {
+            ready != null && blocks.isNotEmpty() -> {
+                // Pull-to-refresh - a store whose stock and prices move needs a way to say "show me that again" that is not
+                // "kill the app"; `refresh` leaves the content in place.
+                EffyPullToRefresh(onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
+                    HomeBlockList(
+                        blocks = blocks,
+                        listState = listState,
+                        poster = poster,
+                        onSearch = onSearch,
+                        savedTiles = savedTiles,
+                        tileCart = tileCart,
+                        onProductClick = onProductClick,
+                        onSeeAll = onSeeAll,
+                        onCategoryClick = onCategoryClick,
+                        onBannerClick = onBannerClick,
+                        onAllProducts = onAllProducts,
+                    )
+                }
+            }
 
-            is HomeUiState.Ready -> {
-                val blocks = remember(s.home, s.categories) { composeHome(s.home, s.categories) }
-
-                if (blocks.isEmpty()) {
+            else -> Column(Modifier.fillMaxSize()) {
+                poster()
+                PosterSearch(onSearch)
+                // Without this a refusal - the guest cap most of all - is silent.
+                SavedTileMessages(savedTiles)
+                when (state) {
+                    HomeUiState.Loading -> EffyHomeSkeleton(Modifier.padding(top = EffySpacing.md))
+                    HomeUiState.Error -> EffyErrorState(
+                        title = "We couldn’t load the store",
+                        body = "Please try again in a moment.",
+                        onRetry = vm::load,
+                    )
                     // Exactly one empty state. Never a stack of empty section headings.
-                    EffyEmptyState(
+                    is HomeUiState.Ready -> EffyEmptyState(
                         title = "Nothing here yet",
                         body = "Our catalogue is on its way. Check back soon.",
                         icon = Res.drawable.lucide_shopping_basket,
                     )
-                } else {
-                    // Pull-to-refresh - a store whose stock and prices move needs a way
-                    // to say "show me that again" that is not "kill the app".
-                    //
-                    // Fixed two things here that must not regress: `isRefreshing` was
-                    // hard-coded `false`, so the indicator never appeared and the gesture looked
-                    // like nothing had happened; and it called `load`, which blanks the screen to
-                    // a spinner - the shopper asked for a newer version of what they were looking
-                    // at and got it taken away. The shared wrapper owns the flag, and `refresh`
-                    // leaves the content in place.
-                    EffyPullToRefresh(
-                        onRefresh = vm::refresh,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        HomeBlockList(
-                            blocks, savedTiles, tileCart, collapse, onProductClick, onSeeAll, onCategoryClick, onBannerClick,
-                            onAllProducts = onAllProducts,
-                        )
-                    }
                 }
             }
         }
+        PosterBar(shown = barShown, onSearch = onSearch)
     }
 }
 
-/** Home's vertical sequence. The gap between blocks is set once, by `verticalArrangement`, so every gap is identical. */
+/** More than a pull to refresh ever opens above the poster. */
+private val PullRoom = 160.dp
+
+/**
+ * Home's vertical sequence: the poster and its search, then the blocks. The gap between blocks is set once, by
+ * `verticalArrangement`, so every gap is identical; the poster and the search sit tight together.
+ */
 @Composable
 private fun HomeBlockList(
     blocks: List<HomeBlock>,
+    listState: LazyListState,
+    poster: @Composable () -> Unit,
+    onSearch: () -> Unit,
     savedTiles: SavedTiles,
     tileCart: TileCart,
-    collapse: EffyCollapseState,
     onProductClick: (String) -> Unit,
     onSeeAll: (Rail) -> Unit,
     onCategoryClick: (CategoryShortcut) -> Unit,
@@ -218,17 +274,25 @@ private fun HomeBlockList(
         val tileWidth = maxWidth * railTileWidthFraction(widthClass)
 
         LazyColumn(
-            state = rememberLazyListState(),
-            modifier = Modifier.fillMaxSize().nestedScroll(collapse.connection),
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(HomeSectionGap),
             // The page runs under the floating tab bar; its end is brought clear of it.
-            contentPadding = PaddingValues(top = EffySpacing.s, bottom = EffySpacing.xxxl + LocalBarRoom.current),
+            contentPadding = PaddingValues(bottom = EffySpacing.xxxl + LocalBarRoom.current),
         ) {
+            item(key = "poster") {
+                Column {
+                    poster()
+                    PosterSearch(onSearch)
+                    // Without this a refusal - the guest cap most of all - is silent.
+                    SavedTileMessages(savedTiles)
+                }
+            }
             items(blocks, key = { it.blockKey() }) { block ->
                 when (block) {
                     is HomeBlock.Categories -> CategoryRow(block.items, onCategoryClick, onAllProducts)
                     is HomeBlock.Promo -> PromoBlock(block.banner, onBannerClick)
-                    is HomeBlock.Offers -> OffersSection(block.banners, onBannerClick)
+                    // The offers are the poster's (only ever the first block); never a second time.
                     is HomeBlock.Section -> SectionBlock(
                         rail = block.rail,
                         tileWidth = tileWidth,
@@ -239,35 +303,6 @@ private fun HomeBlockList(
                     )
                 }
             }
-        }
-    }
-}
-
-/**
- * The hero, right under the search field (2026-12-02): the store's current offers, a full-width [BannerPager] that turns by
- * itself every few seconds and by hand. A banner in a skin staff chose draws in it; none (or Classic) keeps the drawn hero band.
- */
-@Composable
-private fun OffersSection(banners: List<Banner>, onBannerClick: (Banner) -> Unit) {
-    BannerPager(banners, description = "Offers") { page, banner ->
-        val look = banner.look?.takeIf { it.settings != null }
-        if (look != null) {
-            PromoSkinView(
-                look = look,
-                headline = banner.title,
-                supportingLine = banner.subtitle,
-                code = banner.code,
-                onOpen = if (banner.target != null) ({ onBannerClick(banner) }) else null,
-                banner = banner.skinWords(),
-            )
-        } else {
-            EffyHeroBanner(
-                eyebrow = if (page == 0) "This week's offer" else "Offer",
-                title = banner.title,
-                body = listOfNotNull(banner.subtitle, banner.code?.let { "Use code $it." }).joinToString(" ").ifBlank { null },
-                icon = bannerIcon(banner),
-                onClick = if (banner.target != null) ({ onBannerClick(banner) }) else null,
-            )
         }
     }
 }
@@ -301,71 +336,6 @@ private fun PromoBlock(banner: Banner, onBannerClick: (Banner) -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        }
-    }
-}
-
-/**
- * The hero's pager: banners the full width of the page, one per page, in the gutter. With several, the next one peeks in at the
- * edge so it is plain there are more, and the position dots sit under it. It moves on by itself every few seconds - never while
- * a finger is on it, not at all under reduced motion, and a swipe restarts the wait, so the shopper is never pulled off a banner
- * they just chose to look at. The loop lives only while the pager is on screen. A bounded, named group for a screen reader.
- */
-@Composable
-private fun BannerPager(
-    banners: List<Banner>,
-    description: String,
-    page: @Composable (index: Int, banner: Banner) -> Unit,
-) {
-    if (banners.isEmpty()) return
-    val pagerState = rememberPagerState(pageCount = { banners.size })
-    val many = banners.size > 1
-    val dragged by pagerState.interactionSource.collectIsDraggedAsState()
-    if (many && effyMotionFull() && !dragged) {
-        LaunchedEffect(pagerState.settledPage) {
-            delay(HeroTurnMillis)
-            pagerState.animateScrollToPage((pagerState.settledPage + 1) % banners.size)
-        }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(start = EffySpacing.lg, end = if (many) EffySpacing.lg + HeroPeek else EffySpacing.lg),
-            pageSpacing = EffySpacing.s,
-            verticalAlignment = Alignment.Top,
-            modifier = Modifier.semantics {
-                isTraversalGroup = true
-                contentDescription = "$description, ${banners.size} available"
-            },
-        ) { index -> Box { page(index, banners[index]) } }
-        if (many) HeroDots(banners.size, pagerState.currentPage, Modifier.align(Alignment.CenterHorizontally))
-    }
-}
-
-/** How long each offer stays before the hero turns to the next. */
-private const val HeroTurnMillis = 5_000L
-
-/** How much of the next banner shows at a pager's edge. */
-private val HeroPeek = 24.dp
-
-/** A pager's position dots, under it: the current one widens into a bar. */
-@Composable
-private fun HeroDots(count: Int, current: Int, modifier: Modifier = Modifier) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.semantics { contentDescription = "${current + 1} of $count" },
-    ) {
-        repeat(count) { index ->
-            val selected = index == current
-            val width by animateDpAsState(if (selected) 16.dp else 6.dp, tween(effyDuration(EffyStorefrontMotion.StandardMillis)), label = "pagerDot")
-            Box(
-                Modifier
-                    .height(6.dp)
-                    .width(width)
-                    .clip(CircleShape)
-                    .background(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline),
-            )
         }
     }
 }
@@ -421,7 +391,6 @@ private fun HomeBlock.blockKey(): String = when (this) {
     is HomeBlock.Categories -> "categories"
     is HomeBlock.Section -> "section:${rail.key}"
     is HomeBlock.Promo -> "promo:${banner.key}"
-    is HomeBlock.Offers -> "offers:${banners.joinToString(",") { it.key }}"
 }
 
 /**
@@ -471,5 +440,5 @@ private fun SectionBlock(
 }
 
 /** An information banner's words for its skin (108); null for an offer, which keeps "Offer" / "View offer". */
-private fun Banner.skinWords(): PromoSkinRules.BannerWords? =
+internal fun Banner.skinWords(): PromoSkinRules.BannerWords? =
     if (information) PromoSkinRules.BannerWords(label = label, target = target?.kindName) else null

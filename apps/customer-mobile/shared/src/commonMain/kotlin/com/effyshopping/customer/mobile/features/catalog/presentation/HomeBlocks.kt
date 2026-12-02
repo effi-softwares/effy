@@ -1,7 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
 import com.effyshopping.customer.mobile.features.catalog.domain.Banner
-import com.effyshopping.customer.mobile.features.catalog.domain.BannerPlacement
 import com.effyshopping.customer.mobile.features.catalog.domain.Category
 import com.effyshopping.customer.mobile.features.catalog.domain.HomeContent
 import com.effyshopping.customer.mobile.features.catalog.domain.Rail
@@ -20,20 +19,11 @@ sealed interface HomeBlock {
     data class Section(val rail: Rail) : HomeBlock
 
     /**
-     * One promotion between sections, full width (operator, 2026-12-02): never a list or a pager - the offers hero at the top is
-     * Home's one thing that scrolls sideways.
+     * One promotion between sections, full width (operator, 2026-12-02): never a list or a pager - the Home hero at the top is
+     * Home's one thing that scrolls sideways. (126: promotions no longer fill the top of Home.)
      */
     data class Promo(val banner: Banner) : HomeBlock
-
-    /**
-     * The offers carousel, one block at a fixed point. A promotion is in it or between sections ([Promo]),
-     * never both.
-     */
-    data class Offers(val banners: List<Banner>) : HomeBlock
 }
-
-/** How many banners the offers carousel carries: most shoppers never reach a carousel's last slide. */
-const val MAX_OFFERS = 6
 
 /**
  * One category shortcut.
@@ -66,21 +56,10 @@ fun composeHome(home: HomeContent, categories: List<Category>): List<HomeBlock> 
         .filter { it.productCount > 0 }
         .map { CategoryShortcut(key = it.key, label = it.name, icon = it.icon, imageUrl = it.imageUrl) }
 
-    // Exclusive placement: a banner is in the carousel OR between sections, never both.
-    val carousel = home.banners
-        .filter { it.placement == BannerPlacement.CAROUSEL }
-        .sortedBy { it.position }
-        .take(MAX_OFFERS)
-    val inline = home.banners.filter { it.placement == BannerPlacement.INLINE }
-
-    val (promoAt, overflow) = placeInGaps(inline, gaps = sections.size + 1)
+    // Every banner here is a between-sections promotion; the top of Home is the Home hero (126), drawn by the poster.
+    val (promoAt, overflow) = placeInGaps(home.banners, gaps = sections.size + 1)
 
     return buildList {
-        // 087 (Main board): the offers carousel is the hero - the first thing on Home, above the aisles.
-        // It answers "what is on offer?" before a shopper has to go looking. Absent entirely
-        // when empty.
-        if (carousel.isNotEmpty()) add(HomeBlock.Offers(carousel))
-
         if (shortcuts.isNotEmpty()) add(HomeBlock.Categories(shortcuts))
 
         // Position 0 sits above the first section.

@@ -56,6 +56,23 @@ provider:
             - s3:PutObject
             - s3:GetObject
           Resource: arn:aws:s3:::effy-${sls:stage}-product-media/*
+        # 126: a Home hero picture is deleted for good (the bucket is versioned) - its file and its WebP copies, those
+        # folders only. Promotion pictures are never deleted by this stack.
+        - Effect: Allow
+          Action:
+            - s3:DeleteObject
+            - s3:DeleteObjectVersion
+          Resource:
+            - arn:aws:s3:::effy-${sls:stage}-product-media/promotions/home-hero-*
+            - arn:aws:s3:::effy-${sls:stage}-product-media/renditions/promotions/home-hero-*
+        - Effect: Allow
+          Action: s3:ListBucketVersions
+          Resource: arn:aws:s3:::effy-${sls:stage}-product-media
+          Condition:
+            StringLike:
+              s3:prefix:
+                - promotions/home-hero-*
+                - renditions/promotions/home-hero-*
         - Effect: Allow
           Action: appsync:EventPublish
           Resource: ${ssm:/effy/${sls:stage}/live/api_arn}/channelNamespace/*
@@ -442,6 +459,106 @@ functions:
       - httpApi:
           method: GET
           path: /admin/v1/promotions/{id}/performance
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  # 126 Home hero: the top of the customer Home. Read: any active staff; manage: admin/manager. Every write audits.
+  homeHeroListV1:
+    handler: src/functions/home-hero-list-v1-get.handler
+    description: Every Home hero slide, in order, with its state - 126
+    events:
+      - httpApi:
+          method: GET
+          path: /admin/v1/home-hero/slides
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  homeHeroCreateV1:
+    handler: src/functions/home-hero-create-v1-post.handler
+    description: Create a Home hero slide (end of the order) - 126
+    events:
+      - httpApi:
+          method: POST
+          path: /admin/v1/home-hero/slides
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  homeHeroDetailV1:
+    handler: src/functions/home-hero-detail-v1-get.handler
+    description: One Home hero slide - 126
+    events:
+      - httpApi:
+          method: GET
+          path: /admin/v1/home-hero/slides/{id}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  homeHeroUpdateV1:
+    handler: src/functions/home-hero-update-v1-put.handler
+    description: Edit a Home hero slide (from the version edited) - 126
+    events:
+      - httpApi:
+          method: PUT
+          path: /admin/v1/home-hero/slides/{id}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  homeHeroDeleteV1:
+    handler: src/functions/home-hero-delete-v1-delete.handler
+    description: Delete a Home hero slide and its picture's files - 126
+    events:
+      - httpApi:
+          method: DELETE
+          path: /admin/v1/home-hero/slides/{id}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  homeHeroActionsV1:
+    handler: src/functions/home-hero-actions-v1-post.handler
+    description: Hide or show a Home hero slide - 126
+    events:
+      - httpApi:
+          method: POST
+          path: /admin/v1/home-hero/slides/{id}/actions
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  homeHeroPictureV1:
+    handler: src/functions/home-hero-picture-v1-post.handler
+    description: A Home hero slide's picture: upload, confirm, remove - 126
+    events:
+      - httpApi:
+          method: POST
+          path: /admin/v1/home-hero/slides/{id}/picture
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  homeHeroOrderV1:
+    handler: src/functions/home-hero-order-v1-put.handler
+    description: The Home hero slides' order, all at once - 126
+    events:
+      - httpApi:
+          method: PUT
+          path: /admin/v1/home-hero/order
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  homeHeroActivityV1:
+    handler: src/functions/home-hero-activity-v1-get.handler
+    description: Home hero activity (the activity drawer) - 126
+    events:
+      - httpApi:
+          method: GET
+          path: /admin/v1/home-hero/activity
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}

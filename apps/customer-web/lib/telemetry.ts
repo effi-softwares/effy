@@ -325,6 +325,10 @@ export type StorefrontEvent =
   // skins. The promotion and skin ids are platform ids, not about a person.
   | { name: "promotion_banner_tapped"; props: { promotionId: string; groupKey: string; skinId: string; layout: string; action: "open" | "copy" } }
 
+  // 126 Home hero: which slide was shown, and which was opened. The slide id is a platform id, not about a person.
+  | { name: "home_hero_viewed"; props: { slideId: string } }
+  | { name: "home_hero_opened"; props: { slideId: string } }
+
   // Customer lists
   //
   // Never the list's name, and not its length either. A name is the shopper's own free

@@ -11,6 +11,8 @@ import com.effyshopping.customer.mobile.commerce.contract.ProductAttributeGroupD
 import com.effyshopping.customer.mobile.commerce.contract.PromotionDTO
 import com.effyshopping.customer.mobile.commerce.contract.ProductBadge as ProductBadgeDTO
 import com.effyshopping.customer.mobile.commerce.contract.StorefrontCategoryDTO
+import com.effyshopping.customer.mobile.commerce.contract.HomeHeroInk
+import com.effyshopping.customer.mobile.commerce.contract.HomeHeroSlideDTO
 import com.effyshopping.customer.mobile.commerce.contract.StorefrontHomeDTO
 import com.effyshopping.customer.mobile.commerce.contract.StorefrontProductCardDTO
 import com.effyshopping.customer.mobile.commerce.contract.StorefrontProductDetailDTO
@@ -18,7 +20,6 @@ import com.effyshopping.customer.mobile.commerce.contract.StorefrontRailDTO
 import com.effyshopping.customer.mobile.features.catalog.domain.AttributeGroup
 import com.effyshopping.customer.mobile.features.catalog.domain.AttributeItem
 import com.effyshopping.customer.mobile.features.catalog.domain.Banner
-import com.effyshopping.customer.mobile.features.catalog.domain.BannerPlacement
 import com.effyshopping.customer.mobile.features.catalog.domain.BannerTarget
 import com.effyshopping.customer.mobile.features.catalog.domain.Category
 import com.effyshopping.customer.mobile.features.catalog.domain.Facet
@@ -26,7 +27,9 @@ import com.effyshopping.customer.mobile.features.catalog.domain.FacetControl
 import com.effyshopping.customer.mobile.features.catalog.domain.FacetOption
 import com.effyshopping.customer.mobile.features.catalog.domain.FacetRange
 import com.effyshopping.customer.mobile.features.catalog.domain.FacetSet
+import com.effyshopping.customer.mobile.features.catalog.domain.HeroTarget
 import com.effyshopping.customer.mobile.features.catalog.domain.HomeContent
+import com.effyshopping.customer.mobile.features.catalog.domain.HomeHeroSlide
 import com.effyshopping.customer.mobile.features.catalog.domain.Media
 import com.effyshopping.customer.mobile.features.catalog.domain.PriceBounds
 import com.effyshopping.customer.mobile.features.catalog.domain.ProductBadge
@@ -101,11 +104,8 @@ internal fun StorefrontRailDTO.toDomain(): Rail = Rail(
     products = products.map { it.toDomain() },
 )
 
-/**
- * A display group's promotion as a Home banner: the hero group fills the carousel, the
- * between-sections group fills the inline slots in order. Drawn, never artwork.
- */
-internal fun ShopperPromotionDTO.toBanner(placement: BannerPlacement, position: Int): Banner = Banner(
+/** A display group's promotion as a Home banner between sections, at [position] in the group's order. Drawn, never artwork. */
+internal fun ShopperPromotionDTO.toBanner(position: Int): Banner = Banner(
     key = id,
     title = headline,
     subtitle = supportingLine,
@@ -118,14 +118,57 @@ internal fun ShopperPromotionDTO.toBanner(placement: BannerPlacement, position: 
     target = target?.toDomain(),
     information = kind == PromotionKind.Banner,
     label = label,
-    placement = placement,
     look = skin?.toLook(),
 )
 
 internal fun StorefrontHomeDTO.toDomain(): HomeContent = HomeContent(
     banners = emptyList(),
     rails = rails.map { it.toDomain() },
+    heroSlides = hero.mapNotNull { it.toDomain() },
 )
+
+/**
+ * 126: a slide as the poster draws it. A colour that does not parse costs that slide, never Home; a target missing its id leads
+ * nowhere (no button), as a banner's does.
+ */
+internal fun HomeHeroSlideDTO.toDomain(): HomeHeroSlide? {
+    val argb = groundArgb(ground) ?: return null
+    val to = target?.let { t ->
+        when (t.kind) {
+            Kind.Search -> HeroTarget.Search(t.query?.takeIf { it.isNotBlank() })
+            Kind.Sale -> HeroTarget.Sale
+            Kind.Category -> t.categoryKey?.let { HeroTarget.Category(it) }
+            Kind.Product -> t.productID?.let { HeroTarget.Product(it) }
+            Kind.Promotion -> t.promotionID?.let { HeroTarget.Promotion(it) }
+        }
+    }
+    return HomeHeroSlide(
+        id = id,
+        eyebrow = eyebrow?.takeIf { it.isNotBlank() },
+        headline = headline,
+        supporting = supporting?.takeIf { it.isNotBlank() },
+        button = if (to == null) null else button,
+        target = to,
+        ground = argb,
+        darkInk = ink == HomeHeroInk.Dark,
+        glyph = glyph.value,
+        pictureUrl = picture?.let { heroPictureUrl(it.url, it.widths.map(Double::toInt)) },
+    )
+}
+
+/** `#RRGGBB` → opaque `0xFFRRGGBB`; anything else → null. */
+internal fun groundArgb(hex: String): Long? =
+    hex.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) }?.substring(1)?.toLong(16)?.or(0xFF000000L)
+
+/** The poster's picture is about 140dp: the 640 px copy where it exists (`renditionUrl`'s rule), else the address given. */
+internal fun heroPictureUrl(url: String, widths: List<Int>): String {
+    if (640 !in widths) return url
+    val scheme = url.indexOf("://")
+    val slash = if (scheme < 0) -1 else url.indexOf('/', scheme + 3)
+    if (slash < 0) return url
+    val stem = url.substring(slash + 1).substringBeforeLast('.')
+    return "${url.substring(0, slash)}/renditions/$stem/w640.webp"
+}
 
 internal fun StorefrontCategoryDTO.toDomain(): Category = Category(
     productCount = productCount.toInt(),

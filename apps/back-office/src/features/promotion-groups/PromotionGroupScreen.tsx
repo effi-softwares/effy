@@ -41,6 +41,7 @@ import { promotionSkinsQuery } from "@/features/promotion-skins/queries"
 import { SIZE_WORD, SkinPreviewItem } from "@/features/promotion-skins/SkinPreview"
 
 import { LookPanel, MemberLookDialog } from "./GroupLook"
+import { HomeHeroNote } from "./HomeHeroNote"
 import {
   promotionGroupPreviewQuery,
   promotionGroupQuery,
@@ -109,6 +110,7 @@ export function PromotionGroupScreen({ groupId }: { groupId: string }) {
           ) : undefined
         }
       />
+      <HomeHeroNote groupKey={g.key} />
       {error ? (
         <Callout tone="destructive" title="That didn't work">
           {error}

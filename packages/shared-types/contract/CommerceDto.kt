@@ -1263,8 +1263,165 @@ data class PriceBounds (
  */
 @Serializable
 data class StorefrontHomeDTO (
+    /**
+     * The Home hero slides showing now, in staff's order (126); empty when none is. The top of
+     * Home - never promotions.
+     */
+    val hero: List<HomeHeroSlideDTO>,
+
     val rails: List<StorefrontRailDTO>
 )
+
+/**
+ * One slide as both customer clients show it (`GET /storefront/v1/home` → `hero`), only
+ * while it is showing.
+ */
+@Serializable
+data class HomeHeroSlideDTO (
+    /**
+     * The button's words; null when the slide leads nowhere and so has no button.
+     */
+    val button: String? = null,
+
+    val eyebrow: String? = null,
+
+    /**
+     * A `CATEGORY_ICONS` key drawn where a picture would be, when there is none.
+     */
+    val glyph: CategoryIcon,
+
+    /**
+     * `#RRGGBB`. Content, not a token: used only inside the poster (constitution v4.3.0).
+     */
+    val ground: String,
+
+    val headline: String,
+    val id: String,
+    val ink: HomeHeroInk,
+    val picture: HomeHeroPictureDTO? = null,
+    val supporting: String? = null,
+    val target: TargetClass? = null
+)
+
+/**
+ * A `CATEGORY_ICONS` key drawn where a picture would be, when there is none.
+ */
+@Serializable
+enum class CategoryIcon(val value: String) {
+    @SerialName("apple") Apple("apple"),
+    @SerialName("baby") Baby("baby"),
+    @SerialName("bath") Bath("bath"),
+    @SerialName("bed") Bed("bed"),
+    @SerialName("beef") Beef("beef"),
+    @SerialName("beer") Beer("beer"),
+    @SerialName("bike") Bike("bike"),
+    @SerialName("cable") Cable("cable"),
+    @SerialName("candy") Candy("candy"),
+    @SerialName("car") Car("car"),
+    @SerialName("carrot") Carrot("carrot"),
+    @SerialName("citrus") Citrus("citrus"),
+    @SerialName("coffee") Coffee("coffee"),
+    @SerialName("cookie") Cookie("cookie"),
+    @SerialName("cooking-pot") CookingPot("cooking-pot"),
+    @SerialName("croissant") Croissant("croissant"),
+    @SerialName("cup-soda") CupSoda("cup-soda"),
+    @SerialName("drill") Drill("drill"),
+    @SerialName("dumbbell") Dumbbell("dumbbell"),
+    @SerialName("egg") Egg("egg"),
+    @SerialName("fish") Fish("fish"),
+    @SerialName("flower-2") Flower2("flower-2"),
+    @SerialName("footprints") Footprints("footprints"),
+    @SerialName("gamepad-2") Gamepad2("gamepad-2"),
+    @SerialName("gift") Gift("gift"),
+    @SerialName("hammer") Hammer("hammer"),
+    @SerialName("headphones") Headphones("headphones"),
+    @SerialName("heart-pulse") HeartPulse("heart-pulse"),
+    @SerialName("ice-cream-cone") IceCreamCone("ice-cream-cone"),
+    @SerialName("lamp") Lamp("lamp"),
+    @SerialName("laptop") Laptop("laptop"),
+    @SerialName("leaf") Leaf("leaf"),
+    @SerialName("milk") Milk("milk"),
+    @SerialName("notebook") Notebook("notebook"),
+    @SerialName("package") Package("package"),
+    @SerialName("paintbrush") Paintbrush("paintbrush"),
+    @SerialName("party-popper") PartyPopper("party-popper"),
+    @SerialName("paw-print") PawPrint("paw-print"),
+    @SerialName("pencil") Pencil("pencil"),
+    @SerialName("pill") Pill("pill"),
+    @SerialName("sandwich") Sandwich("sandwich"),
+    @SerialName("scroll-text") ScrollText("scroll-text"),
+    @SerialName("shirt") Shirt("shirt"),
+    @SerialName("shopping-basket") ShoppingBasket("shopping-basket"),
+    @SerialName("smartphone") Smartphone("smartphone"),
+    @SerialName("snowflake") Snowflake("snowflake"),
+    @SerialName("sofa") Sofa("sofa"),
+    @SerialName("soup") Soup("soup"),
+    @SerialName("sparkles") Sparkles("sparkles"),
+    @SerialName("spray-can") SprayCan("spray-can"),
+    @SerialName("sprout") Sprout("sprout"),
+    @SerialName("tent") Tent("tent"),
+    @SerialName("toy-brick") ToyBrick("toy-brick"),
+    @SerialName("tv") Tv("tv"),
+    @SerialName("utensils") Utensils("utensils"),
+    @SerialName("washing-machine") WashingMachine("washing-machine"),
+    @SerialName("watch") Watch("watch"),
+    @SerialName("wheat") Wheat("wheat"),
+    @SerialName("wine") Wine("wine"),
+    @SerialName("wrench") Wrench("wrench");
+}
+
+/**
+ * The words on a slide's colour: white ("light") or near-black ("dark").
+ */
+@Serializable
+enum class HomeHeroInk(val value: String) {
+    @SerialName("dark") Dark("dark"),
+    @SerialName("light") Light("light");
+}
+
+/**
+ * A slide's picture as shoppers receive it: always raster (a vector picture arrives only as
+ * its WebP copies).
+ */
+@Serializable
+data class HomeHeroPictureDTO (
+    val height: Double,
+
+    /**
+     * The largest copy (or, for a raster, the original).
+     */
+    val url: String,
+
+    val width: Double,
+
+    /**
+     * Widths of the WebP copies available (`renditionUrl`); may be empty for a raster before
+     * its copies exist.
+     */
+    val widths: List<Double>
+)
+
+@Serializable
+data class TargetClass (
+    val kind: TargetKind,
+    val query: String? = null,
+    val categoryKey: String? = null,
+
+    @SerialName("productId")
+    val productID: String? = null,
+
+    @SerialName("promotionId")
+    val promotionID: String? = null
+)
+
+@Serializable
+enum class TargetKind(val value: String) {
+    @SerialName("category") Category("category"),
+    @SerialName("product") Product("product"),
+    @SerialName("promotion") Promotion("promotion"),
+    @SerialName("sale") Sale("sale"),
+    @SerialName("search") Search("search");
+}
 
 /**
  * A merchandising rail on Home (Featured / On-sale / a category rail).
@@ -1368,6 +1525,23 @@ data class ProductOfferDTO (
 
     @SerialName("promotionId")
     val promotionID: String
+)
+
+/**
+ * Where a tap on a slide goes, as shoppers receive it - a closed vocabulary each client
+ * maps exhaustively.
+ */
+@Serializable
+data class HomeHeroTarget (
+    val kind: TargetKind,
+    val query: String? = null,
+    val categoryKey: String? = null,
+
+    @SerialName("productId")
+    val productID: String? = null,
+
+    @SerialName("promotionId")
+    val promotionID: String? = null
 )
 
 /**
@@ -2797,15 +2971,6 @@ data class BannerTarget (
     @SerialName("promotionId")
     val promotionID: String? = null
 )
-
-@Serializable
-enum class TargetKind(val value: String) {
-    @SerialName("category") Category("category"),
-    @SerialName("product") Product("product"),
-    @SerialName("promotion") Promotion("promotion"),
-    @SerialName("sale") Sale("sale"),
-    @SerialName("search") Search("search");
-}
 
 /**
  * A customer's ask: no amount, no provider reference, no money moved. One statement, one

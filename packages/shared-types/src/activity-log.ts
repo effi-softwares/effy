@@ -102,6 +102,11 @@ export const ACTIVITY_LOGS = {
     },
     subject: null,
   },
+  // 126 - every change to the Home hero slides.
+  "bo-home-hero": {
+    kinds: { edit: "Edits", picture: "Pictures", order: "Order", visibility: "Shown and hidden" },
+    subject: null,
+  },
   "bo-points": {
     kinds: {
       credit: "Added",

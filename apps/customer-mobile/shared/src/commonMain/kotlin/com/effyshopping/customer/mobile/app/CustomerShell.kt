@@ -79,6 +79,7 @@ import com.effyshopping.customer.mobile.features.points.presentation.PointsScree
 import com.effyshopping.customer.mobile.features.auth.presentation.AuthRoutes
 import com.effyshopping.customer.mobile.features.cart.presentation.CartScreen
 import com.effyshopping.customer.mobile.features.catalog.domain.BannerTarget
+import com.effyshopping.customer.mobile.features.catalog.domain.HeroTarget
 import com.effyshopping.customer.mobile.features.catalog.presentation.HomeScreen
 import com.effyshopping.customer.mobile.features.saved.presentation.SavedScreen
 import com.effyshopping.customer.mobile.features.feedback.presentation.FeedbackScreen
@@ -125,7 +126,12 @@ private fun tabLabel(key: CustomerNavKey): String = when (key) {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun CustomerShell(container: AppContainer, session: SessionState) {
+fun CustomerShell(
+    container: AppContainer,
+    session: SessionState,
+    /** What the page on screen needs of the status-bar icons (light on a dark colour), or null to follow the theme. */
+    onTopIcons: (Boolean?) -> Unit = {},
+) {
     val navState = rememberCustomerNavState()
     val signedIn = session is SessionState.Authenticated
 
@@ -328,7 +334,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // A phone-width window floats the tab bar over its tabs' pages (a wide one has the rail beside them). While the keyboard
     // is up it takes the bottom of the screen, so the bar steps aside rather than ride on it. One state for both the bar and
-    // the room the pages leave for it (rememberBottomInsetDecorator).
+    // the room the pages leave for it (rememberPageInsetDecorator).
     val compact = navigationPresentationFor(maxWidth) == NavigationPresentation.BottomBar
     val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val barShown = rememberUpdatedState(compact && !keyboardUp)
@@ -379,7 +385,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberBackAffordanceDecorator(navState),
-                rememberBottomInsetDecorator(navState, barShown),
+                rememberPageInsetDecorator(navState, barShown),
             ),
             transitionSpec = {
                 when {
@@ -412,7 +418,7 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
             },
             entryProvider = entryProvider {
                 // Tab roots
-                entry<CustomerNavKey.Home> {
+                entry<CustomerNavKey.Home>(metadata = UnderStatusBar) {
                     HomeScreen(
                         container = container,
                         onRequireSignIn = { requireSignIn() },
@@ -442,6 +448,9 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                         // "See all" on a section and "All products": pushed onto Home, so Back returns
                         // there. The rail's key decides the refinement (on sale, a category, or everything).
                         onAllProducts = { navState.push(CustomerNavKey.Results(title = "All products")) },
+                        // The address on the poster: the saved addresses, where the default is changed. Pushed onto Home.
+                        onAddress = { navState.push(CustomerNavKey.AddressBook) },
+                        onTopIcons = onTopIcons,
                         onSeeAll = { rail ->
                             navState.push(
                                 CustomerNavKey.Results(
@@ -481,6 +490,23 @@ fun CustomerShell(container: AppContainer, session: SessionState) {
                                     )
                                 is BannerTarget.Product ->
                                     navState.push(CustomerNavKey.Product(target.productId))
+                            }
+                        },
+                        // 126: where a Home hero slide leads. Search words open their results; no words open Search, ready to type.
+                        onHeroTarget = { target, headline ->
+                            when (target) {
+                                is HeroTarget.Search ->
+                                    if (target.query == null) {
+                                        navState.requestSearchFocus()
+                                        navState.selectTab(CustomerNavKey.Search)
+                                    } else {
+                                        navState.push(CustomerNavKey.Results(title = target.query, query = target.query))
+                                    }
+                                HeroTarget.Sale -> navState.push(CustomerNavKey.Results(title = headline, saleOnly = true))
+                                is HeroTarget.Category ->
+                                    navState.push(CustomerNavKey.Results(title = headline, categoryKey = target.categoryKey))
+                                is HeroTarget.Product -> navState.push(CustomerNavKey.Product(target.productId))
+                                is HeroTarget.Promotion -> navState.push(CustomerNavKey.Promotion(target.promotionId))
                             }
                         },
                     )

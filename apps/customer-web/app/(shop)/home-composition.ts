@@ -54,7 +54,7 @@ export function composeSections(
     sections.push({ kind: "categories", categories })
   }
 
-  // The hero promotions are `PromoHero`'s (the `home-hero` group). The offers between sections are the
+  // The top of Home is the Home hero (126) - slides, not promotions; the `home-hero` group is no longer read. The offers between sections are the
   // `home-between` group: block a takes the first three and block B what is left, so FR-020's "must not
   // duplicate a promotion already shown above" is structural - one list, each block consumes from it.
   const blockA = between.slice(0, OFFERS_PER_BLOCK)

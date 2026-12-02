@@ -16,6 +16,7 @@ const SOURCES = [
   "customers",
   "promotions",
   "promotion-groups",
+  "home-hero",
   "taxonomy",
   "products",
   "overview",
@@ -85,6 +86,8 @@ describe("console lists sit under their live roots (103 T049)", () => {
     expect(under(productKeys.all, "products")).toBe(true)
     expect(under(COVERAGE_KEY, "coverage")).toBe(true)
     expect(under(PROMO_ROOT, "promotions")).toBe(true)
+    const { HOME_HERO_ROOT } = await import("@/features/home-hero/queries")
+    expect(under(HOME_HERO_ROOT, "promotions")).toBe(true)
     expect(under([...EXCEPTIONS_KEY, "list"], "dispatch")).toBe(true)
     expect(under(["drivers"], "dispatch")).toBe(true)
     expect(under(["customers"], "points")).toBe(true)

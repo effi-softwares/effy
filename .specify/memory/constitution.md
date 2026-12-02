@@ -1,6 +1,25 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 4.2.0 → 4.3.0
+Bump rationale: MINOR - one content-only exception widened to a second kind of staff content; nothing removed, every
+existing plan stands. Proposed by feature 126's plan (research R3) and directed by the operator on 2026-12-02 ("separate this
+section from back office promotions ... user can give texts, color, image or svg").
+
+What changed in the text:
+  - Principle V, the content-only exception (v3.6.0): a **Home hero slide** - the poster at the top of the customer Home,
+    written by staff in back-office - may have ANY background colour, like a promotion skin. The same limits hold: the
+    words on it are chosen and held to WCAG AA (4.5:1) **on the server** by one shared rule (`heroInk`, `@effy/shared-types`);
+    a colour on which neither white nor dark words reach it is refused; the colour applies only inside the poster, never to
+    navigation, forms or any control outside it; flat fills only.
+Guards: none new; `home-hero.test.ts` holds `heroInk`, and the admin service refuses an unreadable colour.
+
+Templates and documents:
+  ✅ .specify/templates/* - unchanged.
+  ⚠ CLAUDE.md (Design system) - updated by 126's T001.
+
+PREVIOUS REPORT
+===============
 Version change: 4.1.0 → 4.2.0
 Bump rationale: MINOR - one design rule removed; nothing else changes. Directed by the operator on 2026-11-30
 ("no red rule no need now. remove the rule and use red in necessary places"), answering a question about the driver app.
@@ -846,6 +865,11 @@ One design-system package drives every surface.
   picture included (judged against its tint over both black and white). They apply **only inside the
   skin's own frame** - never to navigation, forms, the cart, checkout or any control outside a promotion -
   and grant no licence to use those colours anywhere else. Flat fills only: no gradients, no shadows.
+  **The same exception covers Home hero slides (v4.3.0, feature 126)**: the poster at the top of the customer Home, written
+  by staff in back-office, may have any background colour. Its words are white or dark as one shared rule (`heroInk`,
+  `@effy/shared-types`) decides, held to WCAG AA (4.5:1) **on the server**; a colour on which neither reads is refused. The
+  colour applies only inside the poster - never to the header's controls outside it, navigation, forms or the cart - and
+  grants no licence to use it anywhere else. Flat fills only.
 - **WCAG AA on every pair is a ZERO-EXEMPTION invariant**, including each solid against its own `-soft`
   tint, and it **outranks the source design**: where an adopted value fails, the value is tuned and the
   deviation recorded. ⚠ **Borders are the one deliberate exception** - a border is a hairline, and a
@@ -1069,4 +1093,4 @@ habit conflicts with it, this document wins.
 - **Runtime guidance**: `CLAUDE.md` provides day-to-day working guidance for agents and
   contributors; it elaborates but never overrides this constitution.
 
-**Version**: 4.2.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-11-30
+**Version**: 4.3.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-02

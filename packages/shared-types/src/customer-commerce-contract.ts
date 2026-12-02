@@ -30,6 +30,7 @@ import type {
   FacetSetDTO,
   PromotionDTO,
 } from "./storefront";
+import type { HomeHeroPictureDTO, HomeHeroSlideDTO, HomeHeroTarget } from "./home-hero";
 import type { PromotionGroupsDTO, PromotionGroupDTO, ShopperPromotionDTO } from "./promotions";
 import type {
   CartLineDTO,
@@ -204,6 +205,9 @@ export interface CustomerCommerceContract {
   facetOption: FacetOptionDTO;
   facetType: FacetType;
   suggestions: SuggestionsDTO;
+  homeHeroSlide: HomeHeroSlideDTO;
+  homeHeroTarget: HomeHeroTarget;
+  homeHeroPicture: HomeHeroPictureDTO;
   searchPhrase: SearchPhraseDTO;
   promotion: PromotionDTO;
   /** Display groups by key (storefront public, commerce personal). */

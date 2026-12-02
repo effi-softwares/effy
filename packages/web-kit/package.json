@@ -17,6 +17,7 @@
     "./product-form": "./src/product-form/index.ts",
     "./product-page": "./src/product-page/index.ts",
     "./promo-skin": "./src/promo-skin/index.ts",
+    "./home-hero": "./src/home-hero/index.ts",
     "./scanner": "./src/scanner/index.ts",
     "./tour": "./src/tour/index.ts",
     "./tour/testing": "./src/tour/testing.ts"

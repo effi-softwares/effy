@@ -67,6 +67,9 @@ object EffyRoles {
     val promoGround: Color get() = EffyColor.Light.brand
     val promoBlue: Color get() = EffyColor.Light.primary
 
+    /** The dark words a promo ground too light for white carries (Home's poster) - the light palette's ink, in both appearances. */
+    val promoInk: Color get() = EffyColor.Light.foreground
+
     /** The launch splash's ground - charcoal, the dark ground (#18181B, packages/brand SPLASH_GROUND) - and its ink. Fixed. */
     val splashGround: Color get() = EffyColor.Dark.background
     val splashInk: Color get() = EffyColor.Light.background

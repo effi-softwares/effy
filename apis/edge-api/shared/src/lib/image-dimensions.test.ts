@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DimensionsBeyondBufferError,
   UnsupportedImageError,
+  hasImageAlpha,
   isDimensionsBeyondBuffer,
   readImageDimensions,
 } from "./image-dimensions";
@@ -144,5 +145,45 @@ describe("readImageDimensions", () => {
     const b = webpLossy(1200, 600);
     b.write("VP9!", 12, "ascii");
     expect(() => readImageDimensions(b)).toThrow(UnsupportedImageError);
+  });
+});
+
+/** A PNG's signature, IHDR (with its colour type) and the chunks named, each empty. */
+function pngChunks(colourType: number, chunks: string[]): Buffer {
+  const ihdr = Buffer.alloc(25);
+  ihdr.writeUInt32BE(13, 0);
+  ihdr.write("IHDR", 4, "ascii");
+  ihdr.writeUInt32BE(1000, 8);
+  ihdr.writeUInt32BE(800, 12);
+  ihdr.writeUInt8(8, 16);
+  ihdr.writeUInt8(colourType, 17);
+  const rest = chunks.map((type) => {
+    const c = Buffer.alloc(12);
+    c.write(type, 4, "ascii");
+    return c;
+  });
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr, ...rest]);
+}
+
+describe("hasImageAlpha (126)", () => {
+  it("a PNG with an alpha colour type, or a tRNS chunk before its pixels, can be transparent", () => {
+    expect(hasImageAlpha(pngChunks(6, ["IDAT"]))).toBe(true);
+    expect(hasImageAlpha(pngChunks(4, ["IDAT"]))).toBe(true);
+    expect(hasImageAlpha(pngChunks(3, ["PLTE", "tRNS", "IDAT"]))).toBe(true);
+    expect(hasImageAlpha(pngChunks(2, ["IDAT", "tRNS"]))).toBe(false);
+    expect(hasImageAlpha(pngChunks(2, ["IDAT"]))).toBe(false);
+  });
+
+  it("a WebP says so in its header; JPEG and lossy WebP never are", () => {
+    const extended = webpExtended(1000, 800);
+    expect(hasImageAlpha(extended)).toBe(false);
+    extended.writeUInt8(0x10, 20);
+    expect(hasImageAlpha(extended)).toBe(true);
+    const lossless = webpLossless(1000, 800);
+    expect(hasImageAlpha(lossless)).toBe(false);
+    lossless.writeUInt32LE(lossless.readUInt32LE(21) | (1 << 28), 21);
+    expect(hasImageAlpha(lossless)).toBe(true);
+    expect(hasImageAlpha(webpLossy(1000, 800))).toBe(false);
+    expect(hasImageAlpha(jpeg(1000, 800))).toBe(false);
   });
 });

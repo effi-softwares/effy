@@ -264,6 +264,13 @@ for `shop-web` only.
     (`@effy/web-kit/promo-skin`) for customer-web and back-office's previews; the app's `PromoSkinView.kt`
     is pinned to `promotion-skins.fixtures.json` and decodes a skin leniently (an unknown layout costs the
     skin, never the promotion).
+    ⚠ **THE TOP OF HOME IS NOT A PROMOTION (126, constitution v4.3.0)** - it is **Home hero slides**: staff-written words, any
+    colour (words white or dark by `heroInk`, AA on the server, an unreadable colour refused), a transparent picture (an SVG is
+    converted to WebP copies and never reaches a client), a destination and a schedule, drawn always as the poster. ONE state
+    rule (`public.home_hero_slide_state`), slides ride `GET /storefront/v1/home` (`hero`); no client reads the `home-hero` group.
+    ONE writer (admin `home-hero/`, staff gateway, stack `admin-promotions`); ONE picture address rule (`heroPicture`, edge-shared:
+    a drawing only as its largest WebP copy, never `widths`); ONE renderer for the web (`@effy/web-kit/home-hero`). ⚠ A `CHECK`
+    passes on NULL: the migration's link/picture checks compare through `coalesce`/`IS NOT NULL` (found by the container test).
     ⚠ **AN INFORMATION BANNER IS A PROMOTION THAT IS NEVER MONEY (108)** - kind `banner`: words, pictures, a skin, a stored
     destination (`link_kind`), a schedule and groups; NULL `trigger`/`value_type`/`applies_to` (`promotion_banner_shape_ck`). The
     engine never sees one (`automaticOnly` excludes it, `toCandidate` throws). A fact a setting owns is written as a **live value**
@@ -601,7 +608,7 @@ SC-004 web-px == mobile-dp parity, which 057 broke for shop-web, is **restored**
   `docs/reference-screens/Effy Customer Mobile/`. ⚠ **No centred dialogs and no drop-down menus** -
   every overlay is `EffySheet` / `EffyConfirmSheet`; `scripts/mobile-guard.sh` enforces it, plus no
   colour literal in a screen, no raw Material control the kit replaces, no Effy address but `hello@`,
-  and no package count in cart/checkout. Four tabs on the driver app's floating bar (2026-12-01): Home · Search · Cart · Account - Orders is a page in Account, opened only through `CustomerNavState.openOrders`; the shell leaves the bottom inset to the bar on a tab's page and to `rememberBottomInsetDecorator` on every other.
+  and no package count in cart/checkout. Four tabs on the driver app's floating bar (2026-12-01): Home · Search · Cart · Account - Orders is a page in Account, opened only through `CustomerNavState.openOrders`; the shell leaves the top and bottom insets to `rememberPageInsetDecorator` (the bar on a tab's page; Home's offer poster runs under the status bar, `UnderStatusBar`).
 
 **Design reference & layout doctrine (constitution v1.9.0, Principle V):**
 - **Reference platforms** - Effy is **"Uber Eats + eBay, food-first."** For any feature's business
@@ -711,6 +718,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
+- **126-home-hero** - Home Hero (the top of Home is staff-written slides, never promotions: words with limits, any colour held to AA by `heroInk` with the words' colour chosen on the server, a transparent PNG/WebP or a safe SVG (converted to WebP by the media worker), a destination, a schedule; any number, ordered by drag; back-office › Home hero with a live phone preview in light and dark; the app's poster and the website's hero draw the same slides; no slide → a plain blue header; constitution v4.3.0; staff gateway 233/300) - built 2026-12-02; not migrated, deployed or walked
 - **125-driver-avatars** - Driver Avatars (a driver with none chooses one of 72 as they come in, never on shift or offline; Account changes it; id only, no gender; ONE list for drivers and customers, `@effy/shared-types/avatars.ts` (90; defaults `a14` / `u01`), its one Kotlin twin and the shared chooser in `packages/mobile-kit/common/avatar/`, both apps' pictures guarded; a released id is permanent) - built 2026-12-01; not migrated, deployed or walked
 - **124-shared-driver-phones** - Shared Driver Phones (back-office registers a phone with a code; on it a driver taps their name and enters their own six-digit PIN; locks after 10 minutes away, unlocks offline; End shift / Switch driver send their work first; a third gateway, `catalogue-api`) - applied, seeded and deployed to dev 2026-11-30; not walked
 - **123-notifications-redesign** - Notifications Redesign (one row per order or run, settings as one answer per kind - no switches - header icons; drivers told 14 things in words that name the run, a settings page and a test notification) - built 2026-11-29; not migrated, deployed or walked; new consent sentence is a draft
@@ -811,5 +819,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/124-shared-driver-phones/plan.md
+at specs/126-home-hero/plan.md
 <!-- SPECKIT END -->

@@ -15,7 +15,6 @@ import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
 import com.effyshopping.customer.mobile.core.http.effyJson
 import com.effyshopping.customer.mobile.core.http.ensureSuccess
-import com.effyshopping.customer.mobile.features.catalog.domain.BannerPlacement
 import com.effyshopping.customer.mobile.features.catalog.domain.CatalogRepository
 import com.effyshopping.customer.mobile.features.catalog.domain.Category
 import com.effyshopping.customer.mobile.features.catalog.domain.FacetSet
@@ -39,23 +38,19 @@ import kotlinx.io.IOException
  * The catalog over the `storefront` service. These reads are public; the client adds auth headers only when
  * signed in, which the public routes ignore. Transport failures become `AppError.Network` via [request].
  */
-private const val HOME_HERO = "home-hero"
 private const val HOME_BETWEEN = "home-between"
 
 class HttpCatalogRepository(private val edge: HttpClient) : CatalogRepository {
 
     /**
-     * Home's rails from the storefront, and its promotions from the display groups (`home-hero`
-     * for the carousel, `home-between` between sections), so back-office decides what appears where.
-     * A failed group read keeps the rails and the server's own banners: promotions never take Home down.
+     * Home's rails and its Home hero slides (126) from the storefront, and the promotions between its sections from the
+     * `home-between` display group. The top of Home is the slides - the `home-hero` group is no longer read. A failed group
+     * read keeps the rails and the slides: promotions never take Home down.
      */
     override suspend fun home(): HomeContent = request {
         val home = edge.get("storefront/v1/home").ensureSuccess().body<StorefrontHomeDTO>().toDomain()
-        val groups = runCatching { promotionGroups(listOf(HOME_HERO, HOME_BETWEEN)) }.getOrNull() ?: return@request home
-        home.copy(
-            banners = groups[HOME_HERO].orEmpty().mapIndexed { i, p -> p.toBanner(BannerPlacement.CAROUSEL, i) } +
-                groups[HOME_BETWEEN].orEmpty().mapIndexed { i, p -> p.toBanner(BannerPlacement.INLINE, i) },
-        )
+        val groups = runCatching { promotionGroups(listOf(HOME_BETWEEN)) }.getOrNull() ?: return@request home
+        home.copy(banners = groups[HOME_BETWEEN].orEmpty().mapIndexed { i, p -> p.toBanner(i) })
     }
 
     /**

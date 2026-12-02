@@ -4,6 +4,43 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**126-home-hero** (2026-12-02, spec → plan → tasks → implement; `specs/126-home-hero/`). **BUILT; NOT MIGRATED, DEPLOYED OR WALKED.**
+The top of the customer Home stops showing the `home-hero` promotion group and shows **Home hero slides** - staff content drawn always
+in the approved "editorial poster". Constitution **v4.3.0** extends the content-only colour exception (095's skins) to slides.
+- **Data**: migration `20261206090000_home_hero.sql` - `public.home_hero_slide` (named checks: word limits, link shape, button ↔ link,
+  picture all-or-none, `#RRGGBB`, schedule order, deferrable unique `position`), FKs `ON DELETE SET NULL`, and
+  `public.home_hero_slide_state()` (hidden → leads_nowhere → ended → scheduled → showing) read by both back-office and the storefront.
+- **Shared**: `@effy/shared-types/home-hero.ts` (limits, DTOs, `heroInk` white vs zinc-950 at AA 4.5, `heroInkRatio`, `heroGlyph`
+  from the app's old `offerIcon` rules); `StorefrontHomeDTO.hero` (Kotlin regenerated); activity log `bo-home-hero`;
+  `@effy/edge-shared` `heroPicture` (one picture address rule) and `hasImageAlpha` (PNG colour type / tRNS, WebP alpha flags).
+- **Backend**: admin `src/home-hero/` (repository, service, picture, activity) + 9 handlers on the staff gateway in stack
+  `admin-promotions` (233/300) with S3 delete grants for `promotions/home-hero-*` and their renditions; `presignUpload` takes SVG only
+  with `allowVector`; the media worker renders a Home hero SVG at each standard width with sharp `density` (transparent WebP);
+  storefront `home` adds `hero` (showing slides, resolved targets; a drawing only as its largest copy).
+- **Back-office**: `features/home-hero/` - list (drag with `@dnd-kit`, keyboard sensor, Move up/down, state words, hide/show, activity
+  drawer) and editor (counters, destination incl. search words and a promotion, colour swatches + hex + picker with the ratio, picture
+  upload, Always / From–to, live phone preview in Light/Dark via `@effy/web-kit/home-hero`); nav "Home hero"; tours HH/HE (107's
+  inventory now 66); live kind `promotions` → Home hero keys; the `home-hero` group shows a note pointing here (FR-023).
+- **Website**: `HomeHero` replaces `PromoHero` (deleted with its test): posters through `PromoCarousel` (now 5 s, swipe, touch hold,
+  optional dots, `onShow`), side cards kept (`home-side`), plain blue band with the search when no slide shows; hrefs worked out on the
+  server; `home_hero_viewed` / `home_hero_opened`.
+- **App**: `HomeContent.heroSlides`, `HomeHeroSlide`/`HeroTarget`; the poster is fed by slides (ink and glyph from the DTO; the
+  colour-guessing `posterLook`/`isLightGround` deleted); `BannerPlacement` and `HomeBlock.Offers` removed - promotions are only between
+  sections; `home-hero` group no longer requested; taps through `onHeroTarget` (search words → Results); `ProductImage` takes a
+  `contentScale` (a slide's picture is fitted); analytics events `HomeHeroViewed`/`Opened`.
+- **Defects found while building**: (1) the migration's link and picture checks let a search query with no destination and a picture key
+  with no kind or size through - a `CHECK` that evaluates to NULL passes; rewritten with `coalesce`/`IS NOT NULL`, caught by the container
+  test. (2) A stale save re-read the slide and remounted the form, dropping the explanation; the message now lives above the form.
+  (3) The website carousel's client code imported a server-only module through the href helper; hrefs now come from the server.
+  (4) The poster and the carousel both said "slide" to assistive tech; the poster no longer does.
+- **Verified**: admin 23 unit + 8 container tests (local Postgres); storefront, media (SVG copies), shared-types, web-kit, back-office
+  (507), customer-web (771) suites; tours, list-screen, skeleton, activity, live and promotions guards; gateway capacity 233/300; app host
+  tests (600; the one failure is the known `UnitPriceWordsTest`), Android and iOS compile, mobile guard, no-refresh-timers guard.
+  Pre-existing failures untouched: 125's `driver-avatar-v1-put` announce guard, 099's shop-web status-words guard.
+- **Operator steps** (quickstart.md): `make db-up ENV=dev` → `SERVICE=admin-promotions` → `SERVICE=media` → `SERVICE=storefront` →
+  back-office and customer-web → the app. ⚠ The app needs the storefront first (`hero` is required in its contract). Then walk checks
+  1-13.
+
 **Customer Account pages, round 1** (2026-12-01, operator: "improve all of them in the same style"; no spec folder). **BUILT; NOT ON A
 PHONE YET.** The pages under Account in the Account screen's (the driver app's) style - one way to lay a page out, in
 `core/presentation/EffyPage.kt`: `EffyPage` (bar, scrolling body, the one action pinned), `EffyPageContent` (the body alone, for

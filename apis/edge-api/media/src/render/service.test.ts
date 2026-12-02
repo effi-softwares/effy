@@ -75,6 +75,22 @@ describe("render (086 contracts/rendition-worker.md)", () => {
     expect(h.rows[0]).toMatchObject({ status: "failed", failure: "corrupt" });
   });
 
+  it("a Home hero drawing (SVG) gets every standard copy, drawn at each width, transparent (126)", async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32" width="64" height="32"><circle cx="16" cy="16" r="14" fill="#f59e0b"/></svg>');
+    const h = harness({ "promotions/home-hero-s1/a.svg": svg });
+    expect(await render("promotions/home-hero-s1/a.svg", h.deps)).toEqual({ kind: "ready", widths: [160, 320, 640, 1280] });
+    const big = await sharp(h.written.get("renditions/promotions/home-hero-s1/a/w1280.webp")!.body).metadata();
+    expect([big.format, big.width, big.height, big.hasAlpha]).toEqual(["webp", 1280, 640, true]);
+    expect(h.rows).toEqual([{ key: "promotions/home-hero-s1/a.svg", status: "ready", widths: [160, 320, 640, 1280], w: 1280, h: 640 }]);
+  });
+
+  it("an SVG anywhere but a Home hero slide is unsupported", async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>');
+    const h = harness({ "promotions/p/a.svg": svg });
+    expect(await render("promotions/p/a.svg", h.deps)).toEqual({ kind: "failed", failure: "unsupported" });
+    expect(h.written.size).toBe(0);
+  });
+
   it("a format outside JPEG/PNG/WebP is unsupported", async () => {
     const h = harness({ "products/o/g.jpg": await image(300, 300).gif().toBuffer() });
     expect(await render("products/o/g.jpg", h.deps)).toEqual({ kind: "failed", failure: "unsupported" });

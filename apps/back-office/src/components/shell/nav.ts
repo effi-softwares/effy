@@ -19,6 +19,7 @@ import {
   Send,
   Store,
   Truck,
+  PanelTop,
 } from "lucide-react"
 
 import type { BackOfficeRole } from "@effy/shared-types"
@@ -129,6 +130,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       { key: "taxonomy", label: "Categories & attributes", to: "/taxonomy", icon: ListTree },
       { key: "promotions", label: "Promotions", to: "/promotions", icon: BadgePercent },
+      { key: "home-hero", label: "Home hero", to: "/home-hero", icon: PanelTop },
     ],
   },
   {

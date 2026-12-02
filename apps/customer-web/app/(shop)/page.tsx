@@ -18,7 +18,7 @@ import { getPromotionGroups, type GroupBanner } from "./promotion-groups"
 import { AppPromo } from "./_components/AppPromo"
 import { CategoryStrip, CategoryStripSkeleton } from "./_components/CategoryStrip"
 import { HomeShortcuts } from "./_components/HomeShortcuts"
-import { PromoHero, PromoHeroSkeleton } from "./_components/PromoHero"
+import { HomeHero, HomeHeroSkeleton } from "./_components/HomeHero"
 import { OffersPanels } from "./_components/OffersPanels"
 import { ProductRail, ProductRailSkeleton } from "./_components/ProductRail"
 import { RecentlyViewedRail } from "./_components/RecentlyViewedRail"
@@ -70,8 +70,8 @@ export default function HomePage() {
 
           Both boundaries read `/storefront/v1/home`; `getHome` is `cache`-wrapped so that is one
           request, by construction rather than by relying on Next's memoization. */}
-      <Suspense fallback={<PromoHeroSkeleton />}>
-        <PromoHeroSection />
+      <Suspense fallback={<HomeHeroSkeleton />}>
+        <HomeHeroSection />
       </Suspense>
 
       {/* Client island: shown only when the shopper's postcode is outside a serviced zone. */}
@@ -98,15 +98,24 @@ export default function HomePage() {
   )
 }
 
-/** The promotions band. A failed read renders nothing: `HomeContent` owns the "store unavailable" message for the same payload. */
-async function PromoHeroSection() {
-  let groups: Record<string, GroupBanner[]>
+/**
+ * The top of Home (126): the Home hero slides from the home answer (one request with the rails - `getHome` is
+ * `cache`-wrapped), beside the `home-side` cards. The `home-hero` promotion group is no longer read. A failed home read
+ * renders nothing here: `HomeContent` owns the "store unavailable" message for the same payload; a failed side read only
+ * leaves the cards out.
+ */
+async function HomeHeroSection() {
+  let home: StorefrontHomeDTO
+  let side: GroupBanner[]
   try {
-    groups = await getPromotionGroups(PROMOTION_GROUP_KEYS.homeHero, PROMOTION_GROUP_KEYS.homeSide)
+    ;[home, side] = await Promise.all([
+      getHome(),
+      getPromotionGroups(PROMOTION_GROUP_KEYS.homeSide).then((g) => g[PROMOTION_GROUP_KEYS.homeSide] ?? [], () => []),
+    ])
   } catch {
     return null
   }
-  return <PromoHero slides={groups[PROMOTION_GROUP_KEYS.homeHero] ?? []} side={groups[PROMOTION_GROUP_KEYS.homeSide] ?? []} />
+  return <HomeHero slides={home.hero ?? []} side={side} />
 }
 
 async function HomeContent() {

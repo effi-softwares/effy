@@ -31,7 +31,8 @@ const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s
 const sources = files(services).map((f) => ({ file: relative(services, f), src: strip(readFileSync(f, "utf8")) }));
 
 const DEFINITION = "promotion|promotion_code|promotion_target|promotion_customer|promotion_group|promotion_group_member";
-const ADMIN = /^admin\/src\/(promotions|promotion-groups|promotion-skins)\//;
+// 126: the Home hero editor names the promotion a slide leads to, and checks it exists - the admin service, as the rule says.
+const ADMIN = /^admin\/src\/(promotions|promotion-groups|promotion-skins|home-hero)\//;
 const SHARED = /^shared\/src\/promotions\//;
 /** 113: erasure removes an erased customer from promotion target lists (`promotion_customer`) and nothing else. */
 const ERASURE = "customer/src/erasure/repository.ts";

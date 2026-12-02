@@ -820,6 +820,71 @@
       ],
       "type": "string"
     },
+    "CategoryIcon": {
+      "enum": [
+        "apple",
+        "baby",
+        "bath",
+        "bed",
+        "beef",
+        "beer",
+        "bike",
+        "cable",
+        "candy",
+        "car",
+        "carrot",
+        "citrus",
+        "coffee",
+        "cookie",
+        "cooking-pot",
+        "croissant",
+        "cup-soda",
+        "drill",
+        "dumbbell",
+        "egg",
+        "fish",
+        "flower-2",
+        "footprints",
+        "gamepad-2",
+        "gift",
+        "hammer",
+        "headphones",
+        "heart-pulse",
+        "ice-cream-cone",
+        "lamp",
+        "laptop",
+        "leaf",
+        "milk",
+        "notebook",
+        "package",
+        "paintbrush",
+        "party-popper",
+        "paw-print",
+        "pencil",
+        "pill",
+        "sandwich",
+        "scroll-text",
+        "shirt",
+        "shopping-basket",
+        "smartphone",
+        "snowflake",
+        "sofa",
+        "soup",
+        "sparkles",
+        "spray-can",
+        "sprout",
+        "tent",
+        "toy-brick",
+        "tv",
+        "utensils",
+        "washing-machine",
+        "watch",
+        "wheat",
+        "wine",
+        "wrench"
+      ],
+      "type": "string"
+    },
     "CheckoutPointsDTO": {
       "additionalProperties": false,
       "description": "What a customer can spend at checkout, on the quote; absent with no points. Offer up to min(usable, total); the card part must be 0 or at least `cardMinimumAmount`.",
@@ -1863,6 +1928,208 @@
         "meet_at_door"
       ],
       "type": "string"
+    },
+    "HomeHeroInk": {
+      "description": "The words on a slide's colour: white (\"light\") or near-black (\"dark\").",
+      "enum": [
+        "light",
+        "dark"
+      ],
+      "type": "string"
+    },
+    "HomeHeroPictureDTO": {
+      "additionalProperties": false,
+      "description": "A slide's picture as shoppers receive it: always raster (a vector picture arrives only as its WebP copies).",
+      "properties": {
+        "height": {
+          "type": "number"
+        },
+        "url": {
+          "description": "The largest copy (or, for a raster, the original).",
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "widths": {
+          "description": "Widths of the WebP copies available (`renditionUrl`); may be empty for a raster before its copies exist.",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "url",
+        "widths",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "HomeHeroSlideDTO": {
+      "additionalProperties": false,
+      "description": "One slide as both customer clients show it (`GET /storefront/v1/home` → `hero`), only while it is showing.",
+      "properties": {
+        "button": {
+          "description": "The button's words; null when the slide leads nowhere and so has no button.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "eyebrow": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "glyph": {
+          "$ref": "#/definitions/CategoryIcon",
+          "description": "A `CATEGORY_ICONS` key drawn where a picture would be, when there is none."
+        },
+        "ground": {
+          "description": "`#RRGGBB`. Content, not a token: used only inside the poster (constitution v4.3.0).",
+          "type": "string"
+        },
+        "headline": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "ink": {
+          "$ref": "#/definitions/HomeHeroInk"
+        },
+        "picture": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HomeHeroPictureDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "supporting": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HomeHeroTarget"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "eyebrow",
+        "headline",
+        "supporting",
+        "button",
+        "target",
+        "ground",
+        "ink",
+        "glyph",
+        "picture"
+      ],
+      "type": "object"
+    },
+    "HomeHeroTarget": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "search",
+              "type": "string"
+            },
+            "query": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "query"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "sale",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "categoryKey": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "category",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "categoryKey"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "product",
+              "type": "string"
+            },
+            "productId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "productId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "promotion",
+              "type": "string"
+            },
+            "promotionId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "promotionId"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "Where a tap on a slide goes, as shoppers receive it - a closed vocabulary each client maps exhaustively."
     },
     "ListPaymentMethodsResponse": {
       "additionalProperties": false,
@@ -4244,6 +4511,13 @@
       "additionalProperties": false,
       "description": "The composed Home payload (GET /storefront/v1/home).",
       "properties": {
+        "hero": {
+          "description": "The Home hero slides showing now, in staff's order (126); empty when none is. The top of Home - never promotions.",
+          "items": {
+            "$ref": "#/definitions/HomeHeroSlideDTO"
+          },
+          "type": "array"
+        },
         "rails": {
           "items": {
             "$ref": "#/definitions/StorefrontRailDTO"
@@ -4252,7 +4526,8 @@
         }
       },
       "required": [
-        "rails"
+        "rails",
+        "hero"
       ],
       "type": "object"
     },
@@ -5118,6 +5393,15 @@
     "home": {
       "$ref": "#/definitions/StorefrontHomeDTO"
     },
+    "homeHeroPicture": {
+      "$ref": "#/definitions/HomeHeroPictureDTO"
+    },
+    "homeHeroSlide": {
+      "$ref": "#/definitions/HomeHeroSlideDTO"
+    },
+    "homeHeroTarget": {
+      "$ref": "#/definitions/HomeHeroTarget"
+    },
     "listPaymentMethods": {
       "$ref": "#/definitions/ListPaymentMethodsResponse"
     },
@@ -5267,6 +5551,9 @@
     "facetOption",
     "facetType",
     "suggestions",
+    "homeHeroSlide",
+    "homeHeroTarget",
+    "homeHeroPicture",
     "searchPhrase",
     "promotion",
     "promotionGroups",

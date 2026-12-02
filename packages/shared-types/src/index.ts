@@ -31,6 +31,7 @@ export * from "./shop-order";
 export * from "./order-policy";
 export * from "./promotions";
 export * from "./promotion-skins";
+export * from "./home-hero";
 export * from "./newsletter";
 export * from "./validation";
 export * from "./feedback";

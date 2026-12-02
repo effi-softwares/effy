@@ -1,0 +1,19 @@
+import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda";
+
+import type { AuthedEvent } from "@effy/edge-shared";
+import { json, preamble } from "@effy/edge-shared";
+
+import { listSlides } from "../home-hero/service";
+import { guard, mapPromoError } from "../promotions/handler-support";
+
+/** 126 Home hero: every slide, in order, with its state. */
+export const handler = async (event: AuthedEvent, context: Context): Promise<APIGatewayProxyStructuredResultV2> => {
+  const scope = preamble(event, context);
+  const g = await guard(event, scope, "read");
+  if ("deny" in g) return g.deny;
+  try {
+    return json(200, await listSlides(), scope);
+  } catch (err) {
+    return mapPromoError(err, scope);
+  }
+};

@@ -1,0 +1,55 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { HomeHeroPoster, HomeHeroPosterSkeleton, type HomeHeroPosterSlide } from "./index";
+
+const slide: HomeHeroPosterSlide = {
+  eyebrow: "This week", headline: "Fresh fruit, picked this morning", supporting: "From local growers", button: "Shop fruit",
+  ground: "#047857", ink: "light", glyph: "apple", picture: null,
+};
+
+describe("HomeHeroPoster (126)", () => {
+  it("says the slide's words in reading order, the button leading where it says", () => {
+    render(<HomeHeroPoster slide={slide} href="/aisles/fruit" />);
+    expect(screen.getByRole("heading", { name: slide.headline })).toBeInTheDocument();
+    expect(screen.getByText("This week")).toBeInTheDocument();
+    expect(screen.getByText("From local growers")).toBeInTheDocument();
+    expect(screen.getByTestId("home-hero-button")).toHaveAttribute("href", "/aisles/fruit");
+  });
+
+  it("puts the colour under everything and the chosen ink on the words", () => {
+    render(<HomeHeroPoster slide={{ ...slide, ground: "#F59E0B", ink: "dark" }} />);
+    expect(screen.getByTestId("home-hero-poster").style.background).toBe("rgb(245, 158, 11)");
+    expect(screen.getByRole("heading").style.color).toBe("rgb(9, 9, 11)");
+  });
+
+  it("⚠ the headline breaks between words only, three lines at most", () => {
+    render(<HomeHeroPoster slide={slide} />);
+    const h = screen.getByRole("heading");
+    expect(h.style.wordBreak).toBe("normal");
+    expect(h.style.overflowWrap).toBe("normal");
+    expect(h.style.getPropertyValue("-webkit-line-clamp")).toBe("3");
+  });
+
+  it("draws the glyph without a picture, and the picture's copies with one", () => {
+    const { rerender } = render(<HomeHeroPoster slide={slide} />);
+    expect(screen.getByTestId("home-hero-glyph")).toBeInTheDocument();
+    rerender(<HomeHeroPoster slide={{ ...slide, picture: { url: "https://media.example.test/promotions/home-hero-s/a.png", widths: [160, 320], width: 1000, height: 800 } }} />);
+    const img = screen.getByTestId("home-hero-picture");
+    expect(img).toHaveAttribute("srcset", expect.stringContaining("renditions/promotions/home-hero-s/a/w320.webp 320w"));
+  });
+
+  it("no destination, no button; the phone preview shows effy. or the address and the search", () => {
+    const { rerender } = render(<HomeHeroPoster slide={{ ...slide, button: null }} size="phone" />);
+    expect(screen.queryByText("Shop fruit")).toBeNull();
+    expect(screen.getByText("effy.")).toBeInTheDocument();
+    expect(screen.getByText("Search groceries and more")).toBeInTheDocument();
+    rerender(<HomeHeroPoster slide={slide} size="phone" place="12 Smith St" />);
+    expect(screen.getByText("12 Smith St")).toBeInTheDocument();
+  });
+
+  it("the skeleton is the poster's own shape", () => {
+    render(<HomeHeroPosterSkeleton />);
+    expect(screen.getByTestId("home-hero-skeleton").querySelectorAll(".ef-bone").length).toBe(5);
+  });
+});

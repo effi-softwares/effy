@@ -23,7 +23,15 @@ const EXTENSION: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  "image/svg+xml": "svg",
 };
+
+/** A vector drawing - taken only where the caller asks (Home hero, 126), and never served to a client: the media worker turns it
+ * into WebP copies, and only those are sent. Products, promotions and messages keep refusing it. */
+export const VECTOR_IMAGE_CONTENT_TYPE = "image/svg+xml";
+
+/** The most a vector drawing may weigh: a picture, not a document. */
+export const MAX_VECTOR_FILE_SIZE = 1024 * 1024;
 
 /** For the caller to map onto its own domain error. */
 export interface MediaFieldIssue {
@@ -67,20 +75,23 @@ export async function presignUpload(
   ownerId: string,
   contentType: unknown,
   fileSize: unknown,
+  options: { allowVector?: boolean } = {},
 ): Promise<{ uploadUrl: string; storageKey: string }> {
-  if (typeof contentType !== "string" || !ALLOWED_IMAGE_CONTENT_TYPES.has(contentType)) {
+  const vector = options.allowVector === true && contentType === VECTOR_IMAGE_CONTENT_TYPE;
+  if (typeof contentType !== "string" || (!vector && !ALLOWED_IMAGE_CONTENT_TYPES.has(contentType))) {
     throw new MediaValidationError("unsupported image type", [
-      { field: "contentType", message: "must be image/jpeg, image/png, or image/webp" },
+      {
+        field: "contentType",
+        message: options.allowVector
+          ? "must be image/jpeg, image/png, image/webp, or image/svg+xml"
+          : "must be image/jpeg, image/png, or image/webp",
+      },
     ]);
   }
-  if (
-    typeof fileSize !== "number" ||
-    !Number.isFinite(fileSize) ||
-    fileSize <= 0 ||
-    fileSize > MAX_IMAGE_FILE_SIZE
-  ) {
+  const limit = vector ? MAX_VECTOR_FILE_SIZE : MAX_IMAGE_FILE_SIZE;
+  if (typeof fileSize !== "number" || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > limit) {
     throw new MediaValidationError("image too large", [
-      { field: "fileSize", message: `must be a positive number up to ${MAX_IMAGE_FILE_SIZE} bytes` },
+      { field: "fileSize", message: `must be a positive number up to ${limit} bytes` },
     ]);
   }
   const token = randomToken();

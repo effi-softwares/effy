@@ -1,3 +1,4 @@
+import type { HomeHeroSlideDTO } from "./home-hero";
 import type { ProductOfferDTO } from "./promotions";
 
 /**
@@ -100,6 +101,8 @@ export interface PromotionDTO {
 /** The composed Home payload (GET /storefront/v1/home). */
 export interface StorefrontHomeDTO {
   rails: StorefrontRailDTO[];
+  /** The Home hero slides showing now, in staff's order (126); empty when none is. The top of Home - never promotions. */
+  hero: HomeHeroSlideDTO[];
 }
 
 /** A browse category, customer projection (GET /storefront/v1/categories): no internal id, status or order. */

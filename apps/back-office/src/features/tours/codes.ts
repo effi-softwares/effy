@@ -32,6 +32,8 @@ export const CODE_TO_KEY: Readonly<Record<string, string>> = {
   VL: "vehicles",
   VD: "vehicle",
   EP: "phones",
+  HH: "home-hero",
+  HE: "home-hero-slide",
   EQ: "phone",
   SL: "shops",
   SD: "shop",

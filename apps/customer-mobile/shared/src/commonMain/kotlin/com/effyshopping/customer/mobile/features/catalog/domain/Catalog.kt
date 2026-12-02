@@ -50,8 +50,9 @@ data class Banner(
     val imageUrl: String?,
     val href: String?,
     /**
-     * Where this banner sits in Home's sequence: `0` above the first section, `n` after the nth. Out-of-range
-     * values are clamped, never dropped, so a mistyped position cannot hide a live promotion.
+     * Where this banner sits between Home's sections: `0` above the first section, `n` after the nth. Out-of-range values are
+     * clamped, never dropped, so a mistyped position cannot hide a live promotion. (126: promotions no longer fill the top of
+     * Home - that is the Home hero.)
      */
     val position: Int = 0,
     /** The code a shopper types in the cart. Shown so the banner is actionable, not decorative. */
@@ -67,24 +68,9 @@ data class Banner(
     val information: Boolean = false,
     /** The promotion's own short label ("New on Effy"); a banner's skin shows it in place of "Offer". */
     val label: String? = null,
-    /** Which of Home's two banner placements this promotion occupies. Exclusive. */
-    val placement: BannerPlacement = BannerPlacement.CAROUSEL,
     /** The skin staff chose for this place. Null or classic: drawn as before 095. */
     val look: PromoLook? = null,
 )
-
-/**
- * Where an advertised promotion appears on Home, exclusively. Defaults to [carousel] (where shoppers look
- * for offers), and so does an unknown wire value: a promotion must never vanish because the server learned
- * a placement first.
- */
-enum class BannerPlacement {
-    /** The dedicated offers section - one bounded, swipeable block. */
-    CAROUSEL,
-
-    /** Between merchandising sections, at `position` (028's behaviour). */
-    INLINE,
-}
 
 /**
  * Where a promotional banner leads.
@@ -153,7 +139,43 @@ data class Rail(
 data class HomeContent(
     val banners: List<Banner>,
     val rails: List<Rail>,
+    /** 126: the Home hero slides showing now, in staff's order - the top of Home. Empty: the plain blue header. */
+    val heroSlides: List<HomeHeroSlide> = emptyList(),
 )
+
+/**
+ * 126: one Home hero slide - staff's words, colour and picture, always drawn as the poster. Which words go on the colour
+ * ([darkInk]) and the glyph without a picture are the server's (`heroInk`, `heroGlyph`), never worked out here.
+ */
+data class HomeHeroSlide(
+    val id: String,
+    val eyebrow: String?,
+    val headline: String,
+    val supporting: String?,
+    /** The button's words; null when the slide leads nowhere. */
+    val button: String?,
+    val target: HeroTarget?,
+    /** The slide's colour as `0xAARRGGBB` (opaque). */
+    val ground: Long,
+    val darkInk: Boolean,
+    /** A `CATEGORY_ICONS` key, drawn where a picture would be. */
+    val glyph: String,
+    /** The picture to draw (a WebP copy where one exists); null draws the glyph. */
+    val pictureUrl: String?,
+)
+
+/** 126: where a slide leads. Exhaustive at the shell, like [BannerTarget], with search words carried. */
+sealed interface HeroTarget {
+    data class Search(val query: String?) : HeroTarget
+
+    data object Sale : HeroTarget
+
+    data class Category(val categoryKey: String) : HeroTarget
+
+    data class Product(val productId: String) : HeroTarget
+
+    data class Promotion(val promotionId: String) : HeroTarget
+}
 
 data class Category(
     val key: String,
