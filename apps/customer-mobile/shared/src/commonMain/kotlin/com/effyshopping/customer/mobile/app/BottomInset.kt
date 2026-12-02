@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import com.effyshopping.customer.mobile.core.nav.CustomerNavState
@@ -37,13 +38,17 @@ import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 internal fun rememberBottomInsetDecorator(navState: CustomerNavState, barShown: State<Boolean>): NavEntryDecorator<NavKey> =
     remember(navState, barShown) {
         NavEntryDecorator { entry ->
-            when {
-                navState.isTabPage(entry.contentKey) && barShown.value ->
-                    CompositionLocalProvider(LocalBarRoom provides customerTabBarHeight()) {
-                        Box(Modifier.fillMaxSize()) { entry.Content() }
-                    }
-                entry.metadata[PINNED_BAR] == true -> Box(Modifier.fillMaxSize()) { entry.Content() }
-                else -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) { entry.Content() }
+            val underTabBar = navState.isTabPage(entry.contentKey) && barShown.value
+            val ownsBottom = underTabBar || entry.metadata[PINNED_BAR] == true
+            // ONE call site for the page, whatever the case: only the room and the padding change. A branch per case put the
+            // page in a different place in the composition each time, so the keyboard opening (which takes the tab bar away)
+            // threw the page away and built it again - and with it everything it remembered, such as an open promo-code sheet.
+            CompositionLocalProvider(LocalBarRoom provides if (underTabBar) customerTabBarHeight() else 0.dp) {
+                Box(
+                    Modifier.fillMaxSize().then(
+                        if (ownsBottom) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+                    ),
+                ) { entry.Content() }
             }
         }
     }
