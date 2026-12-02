@@ -1,5 +1,8 @@
 package com.effyshopping.customer.mobile.features.catalog.data
 
+import com.effyshopping.customer.mobile.features.catalog.domain.SearchPhrase
+import com.effyshopping.customer.mobile.features.catalog.domain.SearchSuggestions
+import com.effyshopping.customer.mobile.commerce.contract.SuggestionsDTO
 import com.effyshopping.customer.mobile.features.catalog.domain.NumberRange
 import com.effyshopping.customer.mobile.commerce.contract.FacetSetDTO
 import com.effyshopping.customer.mobile.commerce.contract.ProductSearchResultDTO
@@ -82,6 +85,14 @@ class HttpCatalogRepository(private val edge: HttpClient) : CatalogRepository {
      */
     override suspend fun promotion(id: String): Promotion = request {
         edge.get("storefront/v1/promotions/$id").ensureSuccess().body<PromotionDTO>().toDomain()
+    }
+
+    override suspend fun suggestions(query: String): SearchSuggestions = request {
+        val dto = edge.get("storefront/v1/suggestions") { parameter("q", query) }.ensureSuccess().body<SuggestionsDTO>()
+        SearchSuggestions(
+            phrases = dto.phrases.map { SearchPhrase(text = it.text, categoryKey = it.categorySlug, categoryName = it.categoryName) },
+            products = dto.products.map { it.toDomain() },
+        )
     }
 
     override suspend fun search(

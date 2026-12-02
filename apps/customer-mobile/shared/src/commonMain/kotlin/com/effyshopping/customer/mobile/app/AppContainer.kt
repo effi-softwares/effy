@@ -93,6 +93,7 @@ import com.effyshopping.customer.mobile.features.catalog.data.HttpCatalogReposit
 import com.effyshopping.customer.mobile.features.catalog.domain.CatalogRepository
 import com.effyshopping.customer.mobile.features.catalog.domain.GetCategories
 import com.effyshopping.customer.mobile.features.catalog.domain.GetFacets
+import com.effyshopping.customer.mobile.features.catalog.domain.GetSuggestions
 import com.effyshopping.customer.mobile.features.catalog.domain.GetHome
 import com.effyshopping.customer.mobile.features.catalog.domain.GetProductDetail
 import com.effyshopping.customer.mobile.features.catalog.domain.GetPromotion
@@ -277,6 +278,7 @@ class AppContainer(
     val getPromotion by lazy { GetPromotion(catalog) }
     val searchProducts by lazy { SearchProducts(catalog) }
     val getFacets by lazy { GetFacets(catalog) }
+    val getSuggestions by lazy { GetSuggestions(catalog) }
     // Cart. Every mutation is: apply to the mirror, then submit to the coordinator - in that order,
     // so a tap never waits on the network.
     val addToCart by lazy { AddToCart(cart, cartSync) }

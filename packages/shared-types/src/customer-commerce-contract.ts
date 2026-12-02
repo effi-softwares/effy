@@ -22,6 +22,8 @@ import type {
   StorefrontCategoryDTO,
   ProductSort,
   ProductSearchResultDTO,
+  SuggestionsDTO,
+  SearchPhraseDTO,
   FacetType,
   FacetOptionDTO,
   FacetDTO,
@@ -111,6 +113,8 @@ export type {
   StorefrontCategoryDTO,
   ProductSort,
   ProductSearchResultDTO,
+  SuggestionsDTO,
+  SearchPhraseDTO,
   FacetType,
   FacetOptionDTO,
   FacetDTO,
@@ -199,6 +203,8 @@ export interface CustomerCommerceContract {
   facet: FacetDTO;
   facetOption: FacetOptionDTO;
   facetType: FacetType;
+  suggestions: SuggestionsDTO;
+  searchPhrase: SearchPhraseDTO;
   promotion: PromotionDTO;
   /** Display groups by key (storefront public, commerce personal). */
   promotionGroups: PromotionGroupsDTO;

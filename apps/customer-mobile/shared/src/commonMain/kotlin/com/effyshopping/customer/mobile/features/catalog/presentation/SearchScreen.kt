@@ -39,8 +39,6 @@ import com.effyshopping.customer.mobile.features.catalog.domain.Category
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.effyshopping.customer.mobile.resources.lucide_search
 import com.effyshopping.customer.mobile.features.cart.presentation.rememberTileCart
@@ -78,6 +76,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.effyshopping.customer.mobile.core.presentation.effyFrame
+import com.effyshopping.customer.mobile.resources.lucide_shopping_basket
+import com.effyshopping.customer.mobile.core.presentation.money
+import com.effyshopping.customer.mobile.core.presentation.ProductImage
+import com.effyshopping.customer.mobile.features.catalog.domain.ProductCard
+import com.effyshopping.customer.mobile.features.catalog.domain.SearchSuggestions
+import com.effyshopping.customer.mobile.features.catalog.domain.GetSuggestions
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.Spacer
+import com.effyshopping.customer.mobile.design.EffyStorefrontShape
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.FlowRow
+import com.effyshopping.customer.mobile.core.presentation.EffyLoading
+import com.effyshopping.customer.mobile.resources.lucide_arrow_up_down
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -157,8 +175,12 @@ fun SearchScreen(
     onAllProducts: () -> Unit = {},
     onSale: () -> Unit = {},
 ) {
-    val vm = viewModel(key = stateKey) { SearchViewModel(container.searchProducts, container.getFacets) }
+    val vm = viewModel(key = stateKey) { SearchViewModel(container.searchProducts, container.getFacets, container.getSuggestions) }
     val state by vm.state.collectAsState()
+    val suggestions by vm.suggestions.collectAsState()
+    // Whether the field holds the caret: suggestions show only while the shopper is typing.
+    var fieldFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     // 033 FR-007/FR-020: One membership read for the whole grid, and one mirror every tile's heart
     // reads - never a boolean per tile, and never a request per product.
     val savedTiles = rememberSavedTiles(container, onRequireSignIn)
@@ -228,11 +250,26 @@ fun SearchScreen(
 
     // 087 (Search board): the Search tab with nothing typed and nothing applied is a start page
     // recent searches and the aisles - not an empty results screen.
-    val browsing = entryCategoryKey == null && !entrySaleOnly && state.query.isBlank() &&
+    // The Search tab itself, not a scoped list pushed from elsewhere.
+    val browsingTab = entryCategoryKey == null && !entrySaleOnly && entryBrand == null
+    val browsing = browsingTab && state.query.isBlank() &&
         state.activeFilterCount == 0 && state.items.isEmpty()
     // Filters the shopper applied, as removable pills (Results board). The aisle itself is not one
     // the title and the sub-aisle chips already say it - unless it was chosen in the filter sheet.
     val pills = appliedFilterPills(state, aisleScoped = entryCategoryKey != null)
+    // While typing on the Search tab: what the field offers, in place of the results (a scoped list keeps its live results).
+    val offered = suggestions.takeIf { browsingTab && fieldFocused && field.text.trim().length >= GetSuggestions.MIN_CHARS }
+    // A suggestion taken: the keyboard goes, so the results (or the page it opened) show.
+    fun settle() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+    }
+    fun searchFor(text: String) {
+        field = TextFieldValue(text, TextRange(text.length))
+        vm.onQueryChange(text)
+        record(text)
+        settle()
+    }
     val saleCount by produceState<Int?>(null, browsing) {
         if (browsing) value = runCatching { container.searchProducts(query = "", saleOnly = true).total }.getOrNull()
     }
@@ -259,13 +296,14 @@ fun SearchScreen(
                         }
                     },
                     focusRequester = focusRequester,
+                    modifier = Modifier.onFocusChanged { fieldFocused = it.hasFocus },
                 )
             },
         )
         // Without this a refusal - the guest cap most of all - is silent.
         SavedTileMessages(savedTiles)
 
-        if (!browsing) {
+        if (!browsing && offered == null) {
             // The results header, two light rows: sub-aisles as underlined tabs on a hairline (navigation),
             // then one scrolling row of 36dp pill chips (Filters, Sort, On sale, each applied filter with
             // its ×), then a slim count line with "Clear all". Every chip keeps a 48dp target.
@@ -295,9 +333,13 @@ fun SearchScreen(
                     )
                 }
                 item(key = "sort") {
-                    // The ordering the server applied - the requested one could misdescribe the list.
+                    // The ordering the server applied - the requested one could misdescribe the list. Said only when it is not
+                    // the list's own (best match for words, newest otherwise): "Sort" alone, else "Price: low to high".
+                    val ownOrder = if (state.query.isBlank()) ProductSortOption.NEWEST else ProductSortOption.RELEVANCE
                     ToolbarChip(
-                        "Sort: ${state.sort.label}",
+                        if (state.sort == ownOrder) "Sort" else state.sort.label,
+                        selected = state.sort != ownOrder,
+                        leading = Res.drawable.lucide_arrow_up_down,
                         trailing = Res.drawable.lucide_chevron_down,
                         onClickLabel = "Change sort, now ${state.sort.label}",
                         onClick = { sorting = true },
@@ -348,6 +390,21 @@ fun SearchScreen(
         }
 
         when {
+            offered != null -> SuggestionsList(
+                typed = field.text.trim(),
+                suggestions = offered,
+                onSearch = ::searchFor,
+                onAisle = { key ->
+                    settle()
+                    categories.firstOrNull { it.key == key }?.let(onAisle) ?: vm.applyCategory(key)
+                },
+                onSearchInAisle = { text, key ->
+                    searchFor(text)
+                    vm.applyCategory(key)
+                },
+                onProduct = { product -> settle(); openProduct(product.id, product.variantId.ifBlank { null }) },
+            )
+
             browsing -> SearchStart(
                 recents = recents,
                 aisles = categories.filter { it.parentKey == null && it.productCount > 0 },
@@ -383,8 +440,20 @@ fun SearchScreen(
                         "Try a different search, or browse the store by aisle."
                     },
                     icon = Res.drawable.lucide_search,
-                    actionLabel = if (pills.isNotEmpty()) "Clear filters" else null,
-                    onAction = if (pills.isNotEmpty()) vm::clearRefinements else null,
+                    // Narrow filters: take them off. Words that found nothing on the Search tab: start again from the aisles.
+                    actionLabel = when {
+                        pills.isNotEmpty() -> "Clear filters"
+                        browsingTab && state.query.isNotBlank() -> "Browse the aisles"
+                        else -> null
+                    },
+                    onAction = when {
+                        pills.isNotEmpty() -> vm::clearRefinements
+                        browsingTab && state.query.isNotBlank() -> ({
+                            field = TextFieldValue("")
+                            vm.onQueryChange("")
+                        })
+                        else -> null
+                    },
                 )
 
             else -> LazyVerticalGrid(
@@ -414,17 +483,10 @@ fun SearchScreen(
                         onCartQuantityChange = { tileCart.change(product, it) },
                     )
                 }
-                // 087 (Results board) - "Loading more…" while the next page loads (there was nothing).
+                // While the next page loads: the tiles that are coming, in the grid's own shape - not a spinner line.
                 if (state.loading && state.items.isNotEmpty()) {
-                    item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(EffySpacing.lg),
-                            horizontalArrangement = Arrangement.spacedBy(EffySpacing.s, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Loading more…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                    items(2, key = { "more:$it" }) {
+                        EffyLoading(label = if (it == 0) "Loading more results" else "") { EffyProductCardSkeleton() }
                     }
                 }
             }
@@ -454,9 +516,108 @@ fun SearchScreen(
 }
 
 /**
- * The Search tab's start page, in the Account pages' style (2026-12-01): recent searches (newest first, "Clear" removes them
- * all), then the aisles - one captioned list of rows on the ground, "On sale" first in Effy green, each aisle with its icon and
- * product count. No tiles and no tinted panel.
+ * What the field offers while the shopper types (2026-12-02): "Search for …" first, then the phrases and aisles the catalogue
+ * suggests, then a few products with their prices - the part typed in bold. A phrase searches, an aisle opens, a phrase in an
+ * aisle searches inside it, a product opens its page.
+ */
+@Composable
+private fun SuggestionsList(
+    typed: String,
+    suggestions: SearchSuggestions,
+    onSearch: (String) -> Unit,
+    onAisle: (String) -> Unit,
+    onSearchInAisle: (String, String) -> Unit,
+    onProduct: (ProductCard) -> Unit,
+) {
+    // The server's first phrase is usually the typed words themselves; said once, as "Search for".
+    val phrases = suggestions.phrases.filterNot { it.categoryKey == null && it.text.equals(typed, ignoreCase = true) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = EffySpacing.xxxl + LocalBarRoom.current)) {
+        item(key = "search") {
+            SuggestionRow(
+                leading = { SuggestionGlyph(Res.drawable.lucide_search) },
+                title = buildAnnotatedString { append("Search for “"); withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(typed) }; append("”") },
+                onClick = { onSearch(typed) },
+            )
+        }
+        items(phrases, key = { "phrase:${it.text}|${it.categoryKey}" }) { phrase ->
+            val key = phrase.categoryKey
+            SuggestionRow(
+                leading = { SuggestionGlyph(if (key == null) Res.drawable.lucide_search else Res.drawable.lucide_shopping_basket) },
+                title = highlighted(phrase.text, typed),
+                supporting = when {
+                    key == null -> null
+                    phrase.opensAisle -> "Aisle"
+                    else -> "in ${phrase.categoryName ?: "this aisle"}"
+                },
+                onClick = {
+                    when {
+                        key == null -> onSearch(phrase.text)
+                        phrase.opensAisle -> onAisle(key)
+                        else -> onSearchInAisle(phrase.text, key)
+                    }
+                },
+            )
+        }
+        if (suggestions.products.isNotEmpty()) {
+            item(key = "products-head") {
+                StartCaption("Products", Modifier.padding(top = EffySpacing.md)) {}
+            }
+            items(suggestions.products, key = { "product:${it.id}" }) { product ->
+                SuggestionRow(
+                    leading = {
+                        Box(Modifier.size(40.dp).clip(EffyStorefrontShape.small).background(EffySurface.tint)) {
+                            ProductImage(product.imageUrl, product.name, Modifier.fillMaxSize())
+                        }
+                    },
+                    title = highlighted(product.name, typed),
+                    supporting = money(product.priceAmount, product.currency),
+                    onClick = { onProduct(product) },
+                )
+            }
+        }
+    }
+}
+
+/** One suggestion: a glyph or picture, the words, an optional second line. */
+@Composable
+private fun SuggestionRow(leading: @Composable () -> Unit, title: AnnotatedString, onClick: () -> Unit, supporting: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = EffySize.row).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        leading()
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionGlyph(icon: DrawableResource) {
+    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** [text] with the first place [typed] appears in it, any case, in bold - the words the shopper has already given. */
+private fun highlighted(text: String, typed: String): AnnotatedString = buildAnnotatedString {
+    val at = if (typed.isBlank()) -1 else text.indexOf(typed, ignoreCase = true)
+    if (at < 0) {
+        append(text)
+    } else {
+        append(text.substring(0, at))
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(text.substring(at, at + typed.length)) }
+        append(text.substring(at + typed.length))
+    }
+}
+
+/**
+ * The Search tab's start page (2026-12-02): recent searches as chips (newest first, "Clear" removes them all), then the aisles
+ * as a grid of four across - "On sale" first in Effy green, each aisle its icon in a quiet circle and its name - so the whole
+ * store fits on one screen. "All products" sits on the aisles' caption.
  */
 @Composable
 private fun SearchStart(
@@ -469,6 +630,21 @@ private fun SearchStart(
     onAllProducts: () -> Unit,
     onSale: () -> Unit,
 ) {
+    // "On sale", then every aisle - one grid, four across.
+    val cells: List<@Composable () -> Unit> = buildList {
+        add {
+            AisleCell(
+                label = "On sale",
+                icon = Res.drawable.lucide_tag,
+                sale = true,
+                description = saleCount?.let { "On sale, $it products" } ?: "On sale",
+                onClick = onSale,
+            )
+        }
+        aisles.forEach { aisle ->
+            add { AisleCell(aisle.name, categoryIcon(aisle.icon), sale = false, description = "${aisle.name}, ${aisle.productCount} products", onClick = { onAisle(aisle) }) }
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = EffySpacing.md, bottom = EffySpacing.xxxl + LocalBarRoom.current),
@@ -477,14 +653,14 @@ private fun SearchStart(
             item(key = "recent-head") {
                 StartCaption("Recent searches") { EffyGhostButton("Clear", onClick = onClearRecents) }
             }
-            itemsIndexed(recents, key = { _, it -> "recent:${it.text}" }) { i, recent ->
-                if (i > 0) EffyHairline()
-                StartRow(
-                    label = recent.text,
-                    icon = Res.drawable.lucide_history,
-                    onClickLabel = "Search ${recent.text}",
-                    onClick = { onPickRecent(recent.text) },
-                )
+            item(key = "recents") {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg),
+                    horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
+                    verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
+                ) {
+                    recents.forEach { recent -> RecentChip(recent.text) { onPickRecent(recent.text) } }
+                }
             }
         }
 
@@ -493,25 +669,65 @@ private fun SearchStart(
                 EffyTextLink("All products", onClick = onAllProducts)
             }
         }
-        item(key = "sale") {
-            StartRow(
-                label = "On sale",
-                icon = Res.drawable.lucide_tag,
-                tint = EffyRoles.brand,
-                value = saleCount?.let { "$it" },
-                onClick = onSale,
-            )
+        items(cells.chunked(AisleColumns), key = null) { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = EffySpacing.md, vertical = EffySpacing.s),
+                horizontalArrangement = Arrangement.spacedBy(EffySpacing.xs),
+            ) {
+                row.forEach { cell -> Box(Modifier.weight(1f)) { cell() } }
+                repeat(AisleColumns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
-        items(aisles, key = { it.key }) { aisle ->
-            EffyHairline()
-            StartRow(
-                label = aisle.name,
-                icon = categoryIcon(aisle.icon),
-                supporting = "${aisle.productCount} products",
-                onClickLabel = aisle.name,
-                onClick = { onAisle(aisle) },
-            )
+    }
+}
+
+private const val AisleColumns = 4
+
+/** A recent search: a chip with the history glyph; a tap searches it again. */
+@Composable
+private fun RecentChip(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .heightIn(min = 36.dp)
+            .clip(CircleShape)
+            .effyFrame(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = "Search $text", onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(painterResource(Res.drawable.lucide_history), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** One aisle in the grid: its icon in a quiet circle (Effy green for "On sale") and its name under it, two lines at most. */
+@Composable
+private fun AisleCell(label: String, icon: DrawableResource, sale: Boolean, description: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(EffyStorefrontShape.card)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(vertical = EffySpacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier.size(60.dp).clip(CircleShape).background(if (sale) EffyRoles.brandMuted else EffySurface.tint),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = if (sale) EffyRoles.brand else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))
         }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (sale) EffyRoles.brand else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -526,42 +742,6 @@ private fun StartCaption(text: String, modifier: Modifier = Modifier, action: @C
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         action()
-    }
-}
-
-/** One row of the start page: its glyph in a quiet circle, its name, an optional second line or count, and a chevron. */
-@Composable
-private fun StartRow(
-    label: String,
-    icon: DrawableResource,
-    onClick: () -> Unit,
-    onClickLabel: String? = null,
-    supporting: String? = null,
-    value: String? = null,
-    tint: Color = Color.Unspecified,
-) {
-    val ink = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
-            .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
-            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-    ) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(if (tint == Color.Unspecified) EffySurface.tint else EffyRoles.brandMuted),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        value?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = ink) }
-        Icon(painterResource(Res.drawable.lucide_chevron_right), contentDescription = null, tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else tint, modifier = Modifier.size(20.dp))
     }
 }
 

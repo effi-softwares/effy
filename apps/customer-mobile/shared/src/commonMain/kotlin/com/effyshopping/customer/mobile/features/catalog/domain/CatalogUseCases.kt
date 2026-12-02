@@ -41,6 +41,20 @@ class SearchProducts(private val repo: CatalogRepository) {
     )
 }
 
+/** What the search field offers for the text typed so far; nothing under two characters, without asking. */
+class GetSuggestions(private val repo: CatalogRepository) {
+    suspend operator fun invoke(query: String): SearchSuggestions {
+        val q = query.trim()
+        return if (q.length < MIN_CHARS) SearchSuggestions(emptyList(), emptyList()) else repo.suggestions(q.take(MAX_CHARS))
+    }
+
+    companion object {
+        /** The server's own limits (`SUGGEST_MIN_CHARS` / `SUGGEST_MAX_CHARS` in storefront's suggest service). */
+        const val MIN_CHARS = 2
+        const val MAX_CHARS = 64
+    }
+}
+
 /** The available facets + counts for a query + applied filters. */
 class GetFacets(private val repo: CatalogRepository) {
     suspend operator fun invoke(

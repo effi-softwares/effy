@@ -3171,6 +3171,20 @@ data class SavedMergeResultDTO (
 )
 
 /**
+ * One thing the search field offers:
+ * - no `categorySlug`: search for `text`;
+ * - `categorySlug` and a different `text`: search for `text` inside that aisle ("oat milk
+ * in Dairy & eggs");
+ * - `text` equal to `categoryName`: the aisle itself; open it.
+ */
+@Serializable
+data class SearchPhraseDTO (
+    val categoryName: String? = null,
+    val categorySlug: String? = null,
+    val text: String
+)
+
+/**
  * A page of results with a keyset cursor. `cursor` is opaque and sort-tagged: one from
  * another ordering is 400 `cursor_sort_mismatch`.
  */
@@ -3189,6 +3203,23 @@ data class ProductSearchResultDTO (
      * Total products matching the refinements, ignoring pagination.
      */
     val total: Double
+)
+
+/**
+ * Suggestions for the text typed so far (GET /storefront/v1/suggestions?q=), from the
+ * catalogue only, never other shoppers' searches. Empty under two characters.
+ */
+@Serializable
+data class SuggestionsDTO (
+    /**
+     * At most five.
+     */
+    val phrases: List<SearchPhraseDTO>,
+
+    /**
+     * At most four, in the ordinary card shape.
+     */
+    val products: List<StorefrontProductCardDTO>
 )
 
 /**

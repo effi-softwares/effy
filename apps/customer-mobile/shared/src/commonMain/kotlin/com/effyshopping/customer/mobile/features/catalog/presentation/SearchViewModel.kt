@@ -1,5 +1,7 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.features.catalog.domain.SearchSuggestions
+import com.effyshopping.customer.mobile.features.catalog.domain.GetSuggestions
 import com.effyshopping.customer.mobile.features.catalog.domain.NumberRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -61,6 +63,8 @@ class SearchViewModel(
     // Optional so existing tests that only exercise search construct the VM with one argument. When
     // absent, the filter sheet simply shows no facets.
     private val getFacets: GetFacets? = null,
+    // Optional for the same reason: a screen built without it offers no suggestions.
+    private val getSuggestions: GetSuggestions? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SearchUiState())
@@ -68,6 +72,15 @@ class SearchViewModel(
 
     private var reloadJob: Job? = null
     private var facetsJob: Job? = null
+    private var suggestJob: Job? = null
+
+    private val _suggestions = MutableStateFlow<SearchSuggestions?>(null)
+
+    /**
+     * What the field offers for the words typed so far - null until there is something to offer (under two characters, still
+     * waiting, or the read failed: suggestions are a help, never a problem the shopper is told about).
+     */
+    val suggestions: StateFlow<SearchSuggestions?> = _suggestions.asStateFlow()
 
     init {
         // Load facets for the whole catalogue up front, so opening the filter sheet before typing shows
@@ -88,6 +101,27 @@ class SearchViewModel(
             },
         )
         reload()
+        suggest(q)
+    }
+
+    /** Suggestions for [q] once typing pauses; each keystroke cancels the read before it. */
+    private fun suggest(q: String) {
+        val get = getSuggestions ?: return
+        suggestJob?.cancel()
+        if (q.trim().length < GetSuggestions.MIN_CHARS) {
+            _suggestions.value = null
+            return
+        }
+        suggestJob = viewModelScope.launch {
+            delay(150)
+            _suggestions.value = try {
+                get(q).takeUnless { it.isEmpty }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
     }
 
     /** The retry on the failed state (it had none): run the same search again. */

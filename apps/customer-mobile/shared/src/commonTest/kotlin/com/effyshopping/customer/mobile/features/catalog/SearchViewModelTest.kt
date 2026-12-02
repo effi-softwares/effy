@@ -2,6 +2,9 @@ package com.effyshopping.customer.mobile.features.catalog
 
 import com.effyshopping.customer.mobile.features.catalog.domain.NumberRange
 import com.effyshopping.customer.mobile.features.catalog.domain.CatalogRepository
+import com.effyshopping.customer.mobile.features.catalog.domain.SearchSuggestions
+import com.effyshopping.customer.mobile.features.catalog.domain.GetSuggestions
+import com.effyshopping.customer.mobile.features.catalog.domain.SearchPhrase
 import com.effyshopping.customer.mobile.features.catalog.domain.Category
 import com.effyshopping.customer.mobile.features.catalog.domain.FacetSet
 import com.effyshopping.customer.mobile.features.catalog.domain.HomeContent
@@ -27,6 +30,14 @@ import kotlin.test.assertNull
 
 /** A fake catalog repo whose search returns two pages keyed by cursor. */
 private class FakeCatalog : CatalogRepository {
+    /** Every query the field asked suggestions for, in order. */
+    val suggestionsAsked = mutableListOf<String>()
+
+    override suspend fun suggestions(query: String): SearchSuggestions {
+        suggestionsAsked += query
+        return SearchSuggestions(listOf(SearchPhrase(query)), emptyList())
+    }
+
     override suspend fun home() = HomeContent(emptyList(), emptyList())
     override suspend fun categories(): List<Category> = emptyList()
     override suspend fun productDetail(id: String): ProductDetail = throw NotImplementedError()
@@ -160,5 +171,40 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         assertEquals(ProductSortOption.NEWEST, repo.lastSort)
+    }
+
+    @Test
+    fun suggestionsAreAskedOnceTypingPauses() = runTest(dispatcher) {
+        val repo = FakeCatalog()
+        val vm = SearchViewModel(SearchProducts(repo), null, GetSuggestions(repo))
+        vm.onQueryChange("m")
+        vm.onQueryChange("mi")
+        vm.onQueryChange("mil")
+        advanceUntilIdle()
+        // Under two characters nothing is asked; each keystroke cancels the read before it.
+        assertEquals(listOf("mil"), repo.suggestionsAsked)
+        assertEquals("mil", vm.suggestions.value?.phrases?.single()?.text)
+
+        // Back under two characters: nothing offered, nothing asked.
+        vm.onQueryChange("m")
+        advanceUntilIdle()
+        assertNull(vm.suggestions.value)
+        assertEquals(listOf("mil"), repo.suggestionsAsked)
+    }
+
+    @Test
+    fun aBrandArrivedAtIsSetNeverToggled() = runTest(dispatcher) {
+        val vm = SearchViewModel(SearchProducts(FakeCatalog()))
+        vm.applyBrand("Devondale")
+        vm.applyBrand("Devondale")
+        advanceUntilIdle()
+        assertEquals(listOf("Devondale"), vm.state.value.brands)
+    }
+
+    @Test
+    fun aPhraseOpensItsAisleOnlyWhenItIsTheAislesName() {
+        assertEquals(true, SearchPhrase("Dairy & eggs", "dairy", "Dairy & eggs").opensAisle)
+        assertEquals(false, SearchPhrase("oat milk", "dairy", "Dairy & eggs").opensAisle)
+        assertEquals(false, SearchPhrase("milk").opensAisle)
     }
 }

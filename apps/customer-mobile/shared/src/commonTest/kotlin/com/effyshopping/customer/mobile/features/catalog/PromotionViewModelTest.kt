@@ -5,6 +5,7 @@ import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
 import com.effyshopping.customer.mobile.features.catalog.domain.GetPromotion
 import com.effyshopping.customer.mobile.features.catalog.domain.CatalogRepository
+import com.effyshopping.customer.mobile.features.catalog.domain.SearchSuggestions
 import com.effyshopping.customer.mobile.features.catalog.domain.Category
 import com.effyshopping.customer.mobile.features.catalog.domain.FacetSet
 import com.effyshopping.customer.mobile.features.catalog.domain.HomeContent
@@ -38,6 +39,8 @@ private val PROMO = Promotion(
 )
 
 private class FakePromoCatalog(private val result: () -> Promotion) : CatalogRepository {
+    override suspend fun suggestions(query: String) = SearchSuggestions(emptyList(), emptyList())
+
     var reads = 0
     override suspend fun home() = HomeContent(emptyList(), emptyList())
     override suspend fun categories(): List<Category> = emptyList()

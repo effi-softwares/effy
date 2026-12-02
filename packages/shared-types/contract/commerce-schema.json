@@ -3527,6 +3527,25 @@
       ],
       "type": "string"
     },
+    "SearchPhraseDTO": {
+      "additionalProperties": false,
+      "description": "One thing the search field offers:\n- no `categorySlug`: search for `text`;\n- `categorySlug` and a different `text`: search for `text` inside that aisle (\"oat milk in Dairy & eggs\");\n- `text` equal to `categoryName`: the aisle itself; open it.",
+      "properties": {
+        "categoryName": {
+          "type": "string"
+        },
+        "categorySlug": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
     "ShopperPromotionDTO": {
       "additionalProperties": false,
       "description": "One promotion as both customer clients show it, from either group read.",
@@ -4614,6 +4633,31 @@
       ],
       "type": "object"
     },
+    "SuggestionsDTO": {
+      "additionalProperties": false,
+      "description": "Suggestions for the text typed so far (GET /storefront/v1/suggestions?q=), from the catalogue only, never other shoppers' searches. Empty under two characters.",
+      "properties": {
+        "phrases": {
+          "description": "At most five.",
+          "items": {
+            "$ref": "#/definitions/SearchPhraseDTO"
+          },
+          "type": "array"
+        },
+        "products": {
+          "description": "At most four, in the ordinary card shape.",
+          "items": {
+            "$ref": "#/definitions/StorefrontProductCardDTO"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "phrases",
+        "products"
+      ],
+      "type": "object"
+    },
     "TaxDocumentDTO": {
       "additionalProperties": false,
       "description": "A tax invoice or adjustment note exactly as issued: the frozen snapshot the PDF renders. Money is a decimal string; it never changes.",
@@ -5180,11 +5224,17 @@
     "savedMergeResult": {
       "$ref": "#/definitions/SavedMergeResultDTO"
     },
+    "searchPhrase": {
+      "$ref": "#/definitions/SearchPhraseDTO"
+    },
     "searchResult": {
       "$ref": "#/definitions/ProductSearchResultDTO"
     },
     "storefrontVariant": {
       "$ref": "#/definitions/StorefrontVariantDTO"
+    },
+    "suggestions": {
+      "$ref": "#/definitions/SuggestionsDTO"
     },
     "unitBasis": {
       "$ref": "#/definitions/UnitBasis"
@@ -5216,6 +5266,8 @@
     "facet",
     "facetOption",
     "facetType",
+    "suggestions",
+    "searchPhrase",
     "promotion",
     "promotionGroups",
     "cart",

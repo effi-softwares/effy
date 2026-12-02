@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -140,7 +141,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * The product page (2026-12-02). The picture runs the full width of the phone with round back and save buttons floating on it;
+ * The product page (2026-12-02). The picture sits in the page's margins, rounded, with round back and save buttons floating on it;
  * once it scrolls away a bar with the name fades in over it. Under the picture: the brand (a way to that brand's products), the
  * name, one price line, the sizes, then plain rows - who delivers, points, "Add to a list" - the description (four lines, then
  * "Read more"), the details as label/value rows with any further sections folded, the allergen note, and "More like this".
@@ -545,15 +546,19 @@ private fun FoldedSection(title: String, rows: List<Pair<String, String>>) {
 }
 
 /**
- * The picture, the full width of the phone: swipe between pictures, dots on the picture, the Sale mark at its foot (the top
- * corners carry the floating buttons). The first picture is the shared element the tile's picture grows into.
+ * The picture, in the page's margins with rounded corners (full width was tried and felt off, 2026-12-02): swipe between
+ * pictures, dots on the picture, the Sale mark at its foot (the top corners carry the floating buttons). The first picture is
+ * the shared element the tile's picture grows into.
  */
 @Composable
 private fun ProductGallery(product: ProductDetail, name: String, modifier: Modifier = Modifier) {
     val urls = product.gallery.map { it.imageUrl }.ifEmpty { listOfNotNull(product.card.imageUrl) }.ifEmpty { listOf(null) }
     val onSale = discountPercent(product.card.priceAmount, product.card.compareAtAmount) != null || product.card.badges.contains(ProductBadge.ON_SALE)
     val pagerState = rememberPagerState(pageCount = { urls.size })
-    Box(modifier.fillMaxWidth().aspectRatio(1f).background(EffySurface.tint)) {
+    Box(
+        modifier.fillMaxWidth().padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.s)
+            .aspectRatio(1f).clip(EffyStorefrontShape.card).background(EffySurface.tint),
+    ) {
         HorizontalPager(state = pagerState, userScrollEnabled = urls.size > 1, modifier = Modifier.fillMaxSize()) { page ->
             Box(
                 Modifier.fillMaxSize()
@@ -595,7 +600,7 @@ private fun ProductTopBar(
     Box(Modifier.fillMaxWidth()) {
         if (bar < 1f) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = EffySpacing.md, vertical = EffySpacing.s).graphicsLayer { alpha = 1f - bar },
+                Modifier.fillMaxWidth().padding(FloatingInset).graphicsLayer { alpha = 1f - bar },
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 FloatingButton(Res.drawable.lucide_chevron_left, "Back", onClick = onBack)
@@ -639,7 +644,11 @@ private fun FloatingButton(icon: DrawableResource, label: String, onClick: () ->
     }
 }
 
-private val FloatingShadow = Shadow(radius = 6.dp, color = Color.Black, offset = DpOffset(0.dp, 1.dp), alpha = 0.12f)
+/** Just enough to lift the button off a pale picture - the tab bar's softness, not a drop shadow. */
+/** The floating buttons sit inside the picture's corner: its margin plus a step. */
+private val FloatingInset = PaddingValues(start = EffySpacing.lg + EffySpacing.s, end = EffySpacing.lg + EffySpacing.s, top = EffySpacing.s + EffySpacing.s)
+
+private val FloatingShadow = Shadow(radius = 4.dp, color = Color.Black, offset = DpOffset(0.dp, 1.dp), alpha = 0.06f)
 
 /** The heart: filled and blue once saved; floating on the picture, or plain in the bar. */
 @Composable
@@ -663,7 +672,11 @@ private fun ProductSkeleton(productId: String, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         EffyLoading(Modifier.fillMaxSize(), label = "Loading product") {
             Column {
-                EffySkeletonBlock(Modifier.fillMaxWidth().aspectRatio(1f).effySharedElement("product-image-$productId"), radius = 0.dp)
+                EffySkeletonBlock(
+                    Modifier.padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.s).fillMaxWidth().aspectRatio(1f)
+                        .effySharedElement("product-image-$productId"),
+                    radius = EffyStorefrontShape.lg,
+                )
                 Column(Modifier.padding(EffySpacing.lg), verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
                     EffySkeletonBlock(Modifier.fillMaxWidth(0.3f).height(14.dp), radius = EffyStorefrontShape.sm)
                     EffySkeletonBlock(Modifier.fillMaxWidth(0.8f).height(26.dp), radius = EffyStorefrontShape.sm)
@@ -671,7 +684,7 @@ private fun ProductSkeleton(productId: String, onBack: () -> Unit) {
                 }
             }
         }
-        Box(Modifier.padding(horizontal = EffySpacing.md, vertical = EffySpacing.s)) { FloatingButton(Res.drawable.lucide_chevron_left, "Back", onClick = onBack) }
+        Box(Modifier.padding(FloatingInset)) { FloatingButton(Res.drawable.lucide_chevron_left, "Back", onClick = onBack) }
     }
 }
 

@@ -350,10 +350,17 @@ fun EffyScreenHeader(
     if (LocalNavBack.current == null) {
         EffyLargeTitleBar(title, modifier = modifier, collapse = collapse, search = search)
     } else {
-        Column(modifier = modifier) {
-            EffyAppBar(title)
-            if (search != null) {
-                Column(modifier = Modifier.padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.md, bottom = EffySpacing.xs)) { search() }
+        if (search == null) {
+            EffyAppBar(title, modifier = modifier)
+        } else {
+            // Pushed with a search field (2026-12-02): the back arrow and the field share one bar, and the field's placeholder
+            // says where the shopper is ("Search in Dairy & eggs") - no second row for a title, so the list starts higher.
+            Row(
+                modifier = modifier.fillMaxWidth().heightIn(min = EffySize.pushedBar).padding(start = EffySpacing.xs, end = EffySpacing.lg, top = EffySpacing.xs, bottom = EffySpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                EffyBackArrow()
+                Column(Modifier.weight(1f)) { search() }
             }
         }
     }

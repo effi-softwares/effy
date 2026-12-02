@@ -297,6 +297,22 @@ data class PriceBounds(val min: String, val max: String)
 data class FacetSet(val priceBounds: PriceBounds?, val facets: List<Facet>)
 
 /** The catalog read port. Implemented by HttpCatalogRepository over the core client. */
+/**
+ * What the search field offers for the text typed so far (`/storefront/v1/suggestions`): from the catalogue only, never other
+ * shoppers' searches; nothing under two characters.
+ */
+data class SearchSuggestions(val phrases: List<SearchPhrase>, val products: List<ProductCard>) {
+    val isEmpty: Boolean get() = phrases.isEmpty() && products.isEmpty()
+}
+
+/**
+ * One phrase the field offers, as the server means it: no aisle - search for [text]; an aisle and different words - search for
+ * [text] inside that aisle; the aisle's own name - the aisle itself ([opensAisle]).
+ */
+data class SearchPhrase(val text: String, val categoryKey: String? = null, val categoryName: String? = null) {
+    val opensAisle: Boolean get() = categoryKey != null && text == categoryName
+}
+
 interface CatalogRepository {
     suspend fun home(): HomeContent
     suspend fun categories(): List<Category>
@@ -315,6 +331,9 @@ interface CatalogRepository {
         maxPrice: String? = null,
         ranges: Map<String, NumberRange> = emptyMap(),
     ): ProductPage
+
+    /** What the search field offers for [query] (trimmed): phrases and a few products. */
+    suspend fun suggestions(query: String): SearchSuggestions
 
     /** The available facets + per-option counts for a query + applied filters. */
     suspend fun facets(
