@@ -89,6 +89,21 @@ class PaymentMethodsViewModelTest {
     }
 
     @Test
+    fun `pulling to refresh shows a card saved since, and a failed refresh keeps the list`() = runTest {
+        val repo = FakeRepo(cards = emptyList())
+        val vm = viewModel(repo)
+        repo.cards = listOf(card("pm_new"))
+        vm.refresh()
+        assertEquals(listOf("pm_new"), vm.state.value.cards.map { it.id })
+
+        repo.listThrows = AppError.Network
+        vm.refresh()
+        assertEquals(listOf("pm_new"), vm.state.value.cards.map { it.id })
+        assertFalse(vm.state.value.loadFailed)
+        assertTrue(vm.state.value.error != null)
+    }
+
+    @Test
     fun `removing a card drops it from the list`() = runTest {
         val repo = FakeRepo(cards = listOf(card("pm_1"), card("pm_2")))
         val vm = viewModel(repo)

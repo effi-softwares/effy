@@ -758,7 +758,7 @@ fun CustomerShell(
                     PointsScreen(container, onBack = { navState.pop() })
                 }
                 entry<CustomerNavKey.PaymentMethods> {
-                    PaymentMethodsScreen(container, onBack = { navState.pop() })
+                    PaymentMethodsScreen(container, onBack = { navState.pop() }, onPoints = { navState.push(CustomerNavKey.Points) })
                 }
                 entry<CustomerNavKey.Notifications> {
                     InboxScreen(

@@ -56,6 +56,15 @@ class PaymentMethodsViewModel(
         }
     }
 
+    /** Pull to refresh: re-reads without the loading state; a failure keeps the list and says so. */
+    suspend fun refresh() {
+        try {
+            _state.value = _state.value.copy(cards = listPaymentMethods(), loadFailed = false, error = null)
+        } catch (e: AppException) {
+            if (!_state.value.loadFailed) _state.value = _state.value.copy(error = message(e.error))
+        }
+    }
+
     fun remove(id: String) {
         if (_state.value.removing != null) return
         _state.value = _state.value.copy(removing = id, error = null)
