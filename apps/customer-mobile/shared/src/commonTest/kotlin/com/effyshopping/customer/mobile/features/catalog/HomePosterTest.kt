@@ -4,6 +4,8 @@ import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
 import com.effyshopping.customer.mobile.features.catalog.domain.HomeHeroSlide
 import com.effyshopping.customer.mobile.features.catalog.presentation.posterAddressLine
 import com.effyshopping.customer.mobile.features.catalog.presentation.posterNeedsLightIcons
+import com.effyshopping.customer.mobile.features.catalog.presentation.posterRestAfterDrag
+import com.effyshopping.customer.mobile.features.catalog.presentation.posterSlide
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,6 +35,26 @@ class HomePosterTest {
     fun withNoSlideTheStatusIconsAreLightOnTheBlueHeader() {
         // US5: no showing slide - the plain blue header.
         assertTrue(posterNeedsLightIcons(null))
+    }
+
+    @Test
+    fun thePosterGoesRoundBothWays() {
+        // After the last slide comes the first, onward; before the first, the last - a circle, with no end to reach.
+        assertEquals(0, posterSlide(3, 3))
+        assertEquals(2, posterSlide(-1, 3))
+        assertEquals(1, posterSlide(-5, 3))
+        assertEquals(0, posterSlide(7, 0))
+    }
+
+    @Test
+    fun aSwipeRestsOnTheNearestSlideOrOneOnInTheFlicksDirection() {
+        assertEquals(2, posterRestAfterDrag(from = 2, position = 2.3f, velocitySlidesPerSecond = 0f))
+        assertEquals(3, posterRestAfterDrag(from = 2, position = 2.6f, velocitySlidesPerSecond = 0f))
+        // A quick flick turns it however little it moved, either way.
+        assertEquals(3, posterRestAfterDrag(from = 2, position = 2.1f, velocitySlidesPerSecond = -2f))
+        assertEquals(1, posterRestAfterDrag(from = 2, position = 1.9f, velocitySlidesPerSecond = 2f))
+        // Never more than one slide from where the finger started.
+        assertEquals(3, posterRestAfterDrag(from = 2, position = 3.8f, velocitySlidesPerSecond = -5f))
     }
 
     @Test

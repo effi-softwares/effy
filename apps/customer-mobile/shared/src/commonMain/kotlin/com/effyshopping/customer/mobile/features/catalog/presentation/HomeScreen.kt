@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -153,10 +152,10 @@ fun HomeScreen(
     val ready = state as? HomeUiState.Ready
     val blocks = remember(ready) { ready?.let { composeHome(it.home, it.categories) }.orEmpty() }
     val slides = ready?.home?.heroSlides.orEmpty()
-    val pager = rememberPagerState(pageCount = { slides.size })
-    val current = slides.getOrNull(pager.currentPage)
+    val turn = rememberPosterTurn(slides.size)
+    val current = slides.getOrNull(turn.current)
     // Which slide was shown - its id only, once each time it settles.
-    val settled = slides.getOrNull(pager.settledPage)?.id
+    val settled = slides.getOrNull(turn.settled)?.id
     LaunchedEffect(settled) { settled?.let { container.analyticsDriver.capture(AnalyticsEvent.HomeHeroViewed(it)) } }
     val openSlide: (HomeHeroSlide) -> Unit = { slide ->
         slide.target?.let { target ->
@@ -183,16 +182,16 @@ fun HomeScreen(
     }
 
     // While the list sits at its very top, the slide's colour is painted behind it, so a pull to refresh - which moves the page
-    // down - opens a gap in the poster's own colour rather than the page's white. Never once the list has moved: the blocks
-    // below the poster have no ground of their own.
+    // down - opens a gap in the poster's own colour rather than the page's white. As tall as the poster, so the poster covers it at
+    // rest and no pull runs past it. Never once the list has moved: the blocks below the poster have no ground of their own.
     val atTop by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
 
     Box(Modifier.fillMaxSize().background(EffySurface.page)) {
-        if (atTop && current != null) Box(Modifier.fillMaxWidth().height(PullRoom).background(current.groundColor))
+        if (atTop && current != null) Box(Modifier.fillMaxWidth().height(posterHeight()).background(current.groundColor))
         val poster: @Composable () -> Unit = {
             HomePoster(
                 slides = slides,
-                pager = pager,
+                turn = turn,
                 address = address,
                 scroll = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0 },
                 onSlide = openSlide,
@@ -244,9 +243,6 @@ fun HomeScreen(
         PosterBar(shown = barShown, onSearch = onSearch)
     }
 }
-
-/** More than a pull to refresh ever opens above the poster. */
-private val PullRoom = 160.dp
 
 /**
  * Home's vertical sequence: the poster and its search, then the blocks. The gap between blocks is set once, by

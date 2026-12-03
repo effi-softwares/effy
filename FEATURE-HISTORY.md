@@ -42,6 +42,18 @@ in the approved "editorial poster". Constitution **v4.3.0** extends the content-
   206dp column, measured into balanced lines (largest of 40/36/32/28 that fits three lines; iOS does not balance by itself), 44dp
   between the button and the search. The picture draws nothing until it has loaded - the old shimmer was the "white square" - then
   fades in moving 14dp (280ms; at once from memory or under reduced motion). The website and back-office's phone preview follow.
+- **Back to the 250dp picture (2026-12-02, operator)**: design 3 ("bigger than the words") was tried and reverted. Kept from it:
+  ⚠ a word is never split - the headline takes the largest of 40/36/32/28 at which its LONGEST word (punctuation included) fits the
+  206dp column, and balancing never narrows below that word (the first build cut "Colle/ction" and dropped the comma of "Cheese,"
+  onto the next line); the website sizes its headline from the band's own width (container units), capped by the longest word.
+  New: the words are centred between the header and the search (no extra space on top), and the position dots stay in the
+  button's row on the right - each slide reports where its button's middle is (the words are centred, so it moves), and the dots
+  glide to the current slide's row; without a button, level with the last line. Website: dots back at the bottom left.
+  The app's poster goes round: after the last slide comes the first, onward - the website already did. ⚠ Not a pager: `PosterTurn.kt`
+  is a true circle - one position (in slides, unbounded, brought back into range after each turn so nothing moves), the slide is
+  `posterSlide` (position mod count), only the showing and incoming slides are composed (keyed by slide), a drag moves them by
+  their drawing layer only, a swipe rests per `posterRestAfterDrag` (nearest, or one on with a flick, never two). A fake-length
+  pager (1000 laps) was built first and replaced the same day (operator: "a hack").
 - **Operator steps** (quickstart.md): `make db-up ENV=dev` → `SERVICE=admin-promotions` → `SERVICE=media` → `SERVICE=storefront` →
   back-office and customer-web → the app. ⚠ The app needs the storefront first (`hero` is required in its contract). Then walk checks
   1-13.

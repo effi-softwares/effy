@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -25,7 +26,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,8 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -106,9 +104,6 @@ private const val PosterScreenShare = 0.6f
 private val PosterMin = 460.dp
 private val PosterMax = 600.dp
 
-/** Room between the slide's button and the search's top edge. */
-private val SearchGap = 44.dp
-
 /** The headline's column: narrow, so a short headline breaks into short lines beside the picture. */
 private val HeadlineColumn = 206.dp
 
@@ -122,7 +117,7 @@ private val PictureOverflow = 62.dp
 /** The glyph drawn when a slide has no picture: whole, inside the screen. */
 private val GlyphSize = 180.dp
 
-/** The headline's sizes, largest first: the first that fits three lines in [HeadlineColumn] is used. */
+/** The headline's sizes, largest first: the first at which its longest word fits [HeadlineColumn] and it takes three lines at most. */
 private val HeadlineSizes = listOf(40, 36, 32, 28)
 
 /** The header row on the poster: the address (or effy.) and the bell. */
@@ -149,22 +144,25 @@ internal fun posterNeedsLightIcons(slide: HomeHeroSlide?): Boolean = slide?.dark
 @Composable
 internal fun HomePoster(
     slides: List<HomeHeroSlide>,
-    pager: PagerState,
+    turn: PosterTurnState,
     address: SavedAddress?,
     scroll: () -> Int,
     onSlide: (HomeHeroSlide) -> Unit,
     onAddress: () -> Unit,
 ) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val dragged by pager.interactionSource.collectIsDraggedAsState()
-    // It turns by itself - never while a finger is on it, not at all under reduced motion; a swipe restarts the wait.
-    if (slides.size > 1 && effyMotionFull() && !dragged) {
-        LaunchedEffect(pager.settledPage) {
+    // It turns by itself, round from the last slide to the first - never while a finger is on it, not at all under reduced motion;
+    // a swipe restarts the wait.
+    if (slides.size > 1 && effyMotionFull() && !turn.dragging) {
+        LaunchedEffect(turn.settled) {
             delay(PosterTurnMillis)
-            pager.animateScrollToPage((pager.settledPage + 1) % slides.size)
+            turn.turn()
         }
     }
-    val current = slides.getOrNull(pager.currentPage)
+    val shown = turn.current
+    val current = slides.getOrNull(shown)
+    // Each slide's button row (its middle, from the poster's top), as its page measures it: the dots sit in it.
+    val rows = remember { mutableStateMapOf<Int, Dp>() }
     val ink = if (current?.darkInk == true) InkDark else Color.White
 
     Box(
@@ -175,21 +173,24 @@ internal fun HomePoster(
     ) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = scroll() * 0.45f }) {
             if (slides.isNotEmpty()) {
-                HorizontalPager(
-                    state = pager,
-                    modifier = Modifier.fillMaxSize().semantics {
+                PosterTurn(
+                    turn,
+                    slides.size,
+                    Modifier.fillMaxSize().semantics {
                         isTraversalGroup = true
                         contentDescription = "Featured, ${slides.size} ${if (slides.size == 1) "slide" else "slides"}"
                     },
-                ) { page -> PosterPage(slides[page], onSlide = onSlide) }
+                ) { slide ->
+                    slides.getOrNull(slide)?.let { PosterPage(it, onSlide = onSlide, onButtonMiddle = { rows[slide] = it }) }
+                }
             }
             PosterHeaderRow(address, ink, onAddress, Modifier.padding(top = statusTop))
-            if (slides.size > 1) {
-                PosterDots(
-                    slides.size, pager.currentPage, ink,
-                    // Level with the middle of the slide's button.
-                    Modifier.align(Alignment.BottomEnd).padding(end = EffySpacing.xl, bottom = WordsBottom + ButtonHeight / 2 - 3.dp),
-                )
+            val row = rows[shown]
+            if (slides.size > 1 && row != null) {
+                // In the button's row, on the right - level with the middle of the slide's button (operator, 2026-12-03). The words
+                // are centred, so each slide's row is where it is measured; the dots glide when the next slide's row differs.
+                val y by animateDpAsState(row - 3.dp, tween(effyDuration(EffyStorefrontMotion.StandardMillis)), label = "posterDotsRow")
+                PosterDots(slides.size, shown, ink, Modifier.align(Alignment.TopEnd).padding(end = EffySpacing.xl).offset(y = y))
             }
         }
     }
@@ -197,22 +198,19 @@ internal fun HomePoster(
 
 /** The poster's height, status bar included: [PosterScreenShare] of the screen, within [PosterMin]..[PosterMax]. */
 @Composable
-private fun posterHeight(): Dp {
+internal fun posterHeight(): Dp {
     val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     return (screen * PosterScreenShare).coerceIn(PosterMin, PosterMax)
 }
 
-/** Where the words end above the poster's foot: half the search, then the room above it. */
-private val WordsBottom: Dp get() = PosterSearchHeight / 2 + SearchGap
-
 private val ButtonHeight = 48.dp
 
 /**
- * One slide: its colour edge to edge, its words at the foot on the left, and its picture large on the right with its middle level
- * with the headline's - drawn first, so the words are always over it.
+ * One slide: its colour edge to edge, its words on the left - centred between the header and the search - and its picture large on
+ * the right with its middle level with the headline's, drawn first so the words are always over it.
  */
 @Composable
-private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit) {
+private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit, onButtonMiddle: (Dp) -> Unit) {
     val ground = slide.groundColor
     val ink = if (slide.darkInk) InkDark else Color.White
     val opens = slide.target != null
@@ -243,8 +241,14 @@ private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit) {
                 }
             }
         }
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         Column(
-            Modifier.align(Alignment.BottomStart).padding(start = EffySpacing.xl, bottom = WordsBottom),
+            Modifier.align(Alignment.CenterStart)
+                .padding(start = EffySpacing.xl, top = statusTop + PosterHeader, bottom = PosterSearchHeight / 2)
+                // Without a button, the dots sit level with the words' last line.
+                .onGloballyPositioned { c ->
+                    if (slide.button == null) pageTop?.let { top -> onButtonMiddle(with(density) { (c.positionInRoot().y + c.size.height - 12.dp.toPx() - top).toDp() }) }
+                },
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             slide.eyebrow?.let {
@@ -267,7 +271,11 @@ private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit) {
             }
             slide.button?.let { words ->
                 Row(
-                    Modifier.padding(top = 6.dp).height(ButtonHeight).clip(CircleShape).background(ink).padding(horizontal = 20.dp),
+                    Modifier.padding(top = 6.dp)
+                        .onGloballyPositioned { c ->
+                            pageTop?.let { top -> onButtonMiddle(with(density) { (c.positionInRoot().y + c.size.height / 2f - top).toDp() }) }
+                        }
+                        .height(ButtonHeight).clip(CircleShape).background(ink).padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -280,9 +288,10 @@ private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit) {
 }
 
 /**
- * The headline, big and broken only between words into balanced lines - never one word left alone. The largest of [HeadlineSizes]
- * that fits three lines in [HeadlineColumn] is used, then the column is narrowed as far as it can go without adding a line, so
- * the lines come out even. Measured here rather than left to the platform: iOS does not balance lines.
+ * The headline: large, and ⚠ never split inside a word - whatever staff write. The size is the largest of [HeadlineSizes] at which
+ * its longest word (punctuation included: "Cheese," is one word) fits [HeadlineColumn] and it takes three lines at most. The lines
+ * are then evened out by narrowing the column - but never below the longest word, so balancing can never cut one. Measured here,
+ * not left to the platform: iOS does not balance lines.
  */
 @Composable
 private fun HeroHeadline(text: String, ink: Color, modifier: Modifier = Modifier) {
@@ -295,12 +304,15 @@ private fun HeroHeadline(text: String, ink: Color, modifier: Modifier = Modifier
             fontSize = size.sp, lineHeight = (size + 1).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.035).em,
             hyphens = Hyphens.None, lineBreak = LineBreak.Heading,
         )
+        fun widest(style: TextStyle) = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            .maxOfOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width } ?: 0
         fun lines(style: TextStyle, width: Int) = measurer.measure(text, style, constraints = Constraints(maxWidth = width)).lineCount
-        val size = HeadlineSizes.firstOrNull { lines(style(it), column) <= 3 } ?: HeadlineSizes.last()
+        val size = HeadlineSizes.firstOrNull { widest(style(it)) <= column && lines(style(it), column) <= 3 } ?: HeadlineSizes.last()
         val chosen = style(size)
+        // Never narrower than the longest word: a word wider than its line is the only way text breaks inside a word.
+        val floor = minOf(column, widest(chosen) + 1)
         val count = lines(chosen, column)
-        // The narrowest width that keeps the same number of lines: the lines even out.
-        var lo = column / 2
+        var lo = floor
         var hi = column
         if (count > 1) {
             while (lo < hi) {

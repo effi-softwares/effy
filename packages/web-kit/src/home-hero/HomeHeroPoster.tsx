@@ -116,8 +116,8 @@ function Glyph({ slide, ink, size, style }: { slide: HomeHeroPosterSlide; ink: s
 }
 
 function Words({
-  slide, ink, phone, href, onOpen, link: Link = PlainLink, art,
-}: { slide: HomeHeroPosterSlide; ink: string; phone: boolean; href?: string; onOpen?: () => void; link?: HomeHeroLink; art?: ReactNode }) {
+  slide, ink, phone, href, onOpen, link: Link = PlainLink, art, aside,
+}: { slide: HomeHeroPosterSlide; ink: string; phone: boolean; href?: string; onOpen?: () => void; link?: HomeHeroLink; art?: ReactNode; aside?: ReactNode }) {
   const button = slide.button ? (
     <span
       style={{
@@ -131,7 +131,7 @@ function Words({
   ) : null;
   return (
     // Its own stacking context: the picture (z-index -1, placed from the headline) is drawn under every word.
-    <div style={{ display: "flex", flexDirection: "column", gap: phone ? 10 : 12, minWidth: 0, position: "relative", zIndex: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: phone ? 10 : 12, minWidth: 0, position: "relative", zIndex: 0, flex: aside ? 1 : undefined }}>
       {slide.eyebrow ? (
         <p style={{ margin: 0, fontSize: phone ? 12 : 13, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: alpha(ink, 0.9) }}>
           {slide.eyebrow}
@@ -142,7 +142,7 @@ function Words({
         <h2
           style={{
             margin: 0, color: ink, fontWeight: 800, letterSpacing: "-0.035em", textWrap: "balance",
-            fontSize: phone ? headlineSize(slide.headline) : "clamp(30px, calc(3.6vw + 16px), 52px)", lineHeight: phone ? 1.03 : 1.04, ...clamp(3),
+            fontSize: phone ? headlineSize(slide.headline) : wideHeadlineSize(slide.headline), lineHeight: phone ? 1.03 : 1.04, ...clamp(3),
           }}
         >
           {slide.headline}
@@ -153,7 +153,13 @@ function Words({
           {slide.supporting}
         </p>
       ) : null}
-      {button && href ? (
+      {aside ? (
+        // The phone's button row: the button, and the position dots on the right, level with its middle.
+        <div style={{ display: "flex", alignItems: "center", gap: 12, paddingRight: 20, minHeight: button ? undefined : 6 }}>
+          {button}
+          <span style={{ marginLeft: "auto", marginTop: button ? 6 : 0 }}>{aside}</span>
+        </div>
+      ) : button && href ? (
         <Link href={href} onClick={onOpen} style={{ textDecoration: "none", alignSelf: "flex-start" }} data-testid="home-hero-button">
           {button}
         </Link>
@@ -204,15 +210,10 @@ export function HomeHeroPoster({ slide, size = "wide", appearance = "light", hre
               <Bell size={20} color={ink} />
             </span>
           </div>
-          {/* The words at the foot, 44px above the search; the picture rides on the headline (see Words). */}
-          <div style={{ position: "absolute", left: 20, right: 0, bottom: SEARCH_HALF + SEARCH_GAP }}>
-            <Words slide={slide} ink={ink} phone art={phoneArt(slide, ink)} />
+          {/* Centred between the header and the search; the picture rides on the headline and the dots on the button's row (see Words). */}
+          <div style={{ position: "absolute", left: 20, right: 0, top: 24 + 64, bottom: SEARCH_HALF, display: "flex", alignItems: "center" }}>
+            <Words slide={slide} ink={ink} phone art={phoneArt(slide, ink)} aside={dots && dots.count > 1 ? <Dots dots={dots} ink={ink} /> : undefined} />
           </div>
-          {dots && dots.count > 1 ? (
-            <div style={{ position: "absolute", right: 20, bottom: SEARCH_HALF + SEARCH_GAP + 21 }}>
-              <Dots dots={dots} ink={ink} />
-            </div>
-          ) : null}
         </div>
         <div
           style={{
@@ -242,7 +243,7 @@ export function HomeHeroPoster({ slide, size = "wide", appearance = "light", hre
       data-testid="home-hero-poster"
       data-size="wide"
       style={{
-        background: slide.ground, borderRadius: 24, position: "relative", overflow: "hidden",
+        background: slide.ground, borderRadius: 24, position: "relative", overflow: "hidden", containerType: "inline-size",
         minHeight: 360, padding: "44px clamp(24px, 5vw, 64px) 52px", display: "flex", alignItems: "center",
       }}
     >
@@ -261,17 +262,27 @@ export function HomeHeroPoster({ slide, size = "wide", appearance = "light", hre
   );
 }
 
-/** The phone preview's measures, the app's own: 60% of a 360 × 780 screen, half the search on its foot, 44px above it. */
+/**
+ * The website's headline size, from the band's own width (container units), never so large that its longest word is wider than
+ * the words' column (64% of the band, ~0.6 em a letter) - so a word is never split or clipped, whatever staff write.
+ */
+function wideHeadlineSize(headline: string): string {
+  const longest = Math.max(1, ...headline.split(/\s+/).map((w) => w.length));
+  return `min(clamp(28px, 6cqi, 52px), calc(64cqi / ${(longest * 0.6).toFixed(2)}))`;
+}
+
+/** The phone preview's measures, the app's own: 60% of a 360 × 780 screen, half the search on its foot. */
 const PHONE_POSTER = 468;
 const SEARCH_HALF = 30;
-const SEARCH_GAP = 44;
 
 /**
- * The app's headline sizes, largest first, for the phone preview: the first that keeps the headline to three lines in its 206px
- * column (as the app measures it; here estimated from the words' length, ~0.52 em a character).
+ * The app's headline sizes, largest first, for the phone preview: the first at which the longest word (punctuation included)
+ * fits the 206px column and the headline takes three lines at most - as the app measures it; estimated here from the letters.
  */
 function headlineSize(headline: string): number {
+  const longest = Math.max(1, ...headline.split(/\s+/).map((w) => w.length));
   const fits = (size: number) => {
+    if (longest * size * 0.58 > 206) return false;
     const perLine = Math.floor(206 / (size * 0.52));
     let lines = 1;
     let used = 0;
