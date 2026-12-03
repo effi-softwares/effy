@@ -179,6 +179,7 @@ internal fun StorefrontCategoryDTO.toDomain(): Category = Category(
     depth = depth.toInt(),
     isLeaf = isLeaf,
     icon = icon,
+    imageWidths = imageWidths.orEmpty().map(Double::toInt),
 )
 
 internal fun MediaDTO.toDomain(): Media = Media(imageUrl = imageURL, alt = alt)

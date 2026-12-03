@@ -51,7 +51,8 @@ export function CategoryStrip({ categories }: { categories: StorefrontCategoryDT
   )
 }
 
-/** Picture → chosen icon → default glyph (`categoryIcon` resolves the last two). */
+/** Picture → chosen icon → default glyph (`categoryIcon` resolves the last two). A picture is a cut-out (127): drawn whole in the
+ * round well, never cropped. */
 function CategoryFace({ category }: { category: StorefrontCategoryDTO }) {
   if (category.imageUrl) {
     return (
@@ -61,7 +62,8 @@ function CategoryFace({ category }: { category: StorefrontCategoryDTO }) {
         alt=""
         ratio="square"
         rounded="rounded-full"
-        sizes="112px"
+        fit="contain"
+        sizes="96px"
         className="w-18 transition-shadow sm:w-24"
       />
     )

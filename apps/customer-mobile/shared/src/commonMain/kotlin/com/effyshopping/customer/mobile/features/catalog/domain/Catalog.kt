@@ -191,6 +191,8 @@ data class Category(
     val isLeaf: Boolean = false,
     /** The icon key staff chose (`categoryIcon`); null for none. */
     val icon: String? = null,
+    /** Widths of [imageUrl]'s smaller copies (127): drawn through `pictureUrl`, never the original. */
+    val imageWidths: List<Int> = emptyList(),
 )
 
 data class Media(val imageUrl: String, val alt: String?)

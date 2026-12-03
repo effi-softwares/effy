@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,19 +33,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImagePainter
-import coil3.compose.SubcomposeAsyncImage
-import coil3.compose.SubcomposeAsyncImageContent
 import com.effyshopping.customer.mobile.app.AppContainer
+import com.effyshopping.customer.mobile.core.presentation.CategoryPicture
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
 import com.effyshopping.customer.mobile.core.presentation.EffyLoading
-import com.effyshopping.customer.mobile.core.presentation.EffyShimmer
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonText
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
+import com.effyshopping.customer.mobile.core.presentation.PrefetchPictures
 import com.effyshopping.customer.mobile.core.presentation.effyFrame
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.features.catalog.domain.BrowseTarget
@@ -80,7 +77,10 @@ fun CategoryBrowseScreen(
         when (val s = state) {
             CategoryBrowseUiState.Loading -> BrowseSkeleton()
             CategoryBrowseUiState.Error -> EffyErrorState(title = "Couldn't load the aisles", onRetry = vm::load)
-            is CategoryBrowseUiState.Ready -> LazyVerticalGrid(
+            is CategoryBrowseUiState.Ready -> {
+                // 127: the whole level's pictures are fetched now, so the tiles below the fold are ready when they scroll in.
+                PrefetchPictures(s.level.children.map { it.imageUrl to it.imageWidths }, AislePictureSize)
+                LazyVerticalGrid(
                 columns = GridCells.Fixed(BrowseColumns),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.s, bottom = EffySpacing.xl + LocalBarRoom.current),
@@ -105,11 +105,15 @@ fun CategoryBrowseScreen(
                     )
                 }
             }
+            }
         }
     }
 }
 
 private const val BrowseColumns = 3
+
+/** About how wide a tile's picture is drawn (a third of a phone, less the gaps and its inset): picks the 320 px copy. */
+private val AislePictureSize = 96.dp
 
 /** "All in Dairy & eggs · 124": the whole level's products, one framed row above the grid. */
 @Composable
@@ -147,22 +151,16 @@ private fun AisleTile(category: Category, onClick: () -> Unit) {
             Modifier.fillMaxWidth().aspectRatio(1f).clip(EffyStorefrontShape.card).background(EffySurface.tint),
             contentAlignment = Alignment.Center,
         ) {
-            val glyph: @Composable () -> Unit = {
-                Icon(painterResource(categoryIcon(category.icon)), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(32.dp))
-            }
-            val url = category.imageUrl
-            if (url.isNullOrBlank()) {
-                glyph()
-            } else {
-                SubcomposeAsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) {
-                    val state by painter.state.collectAsState()
-                    when (state) {
-                        is AsyncImagePainter.State.Loading -> EffyShimmer(Modifier.fillMaxSize())
-                        is AsyncImagePainter.State.Error -> glyph()
-                        else -> SubcomposeAsyncImageContent()
-                    }
-                }
-            }
+            // 127: the whole cut-out, inset from the tile's edge; never cropped.
+            CategoryPicture(
+                imageUrl = category.imageUrl,
+                imageWidths = category.imageWidths,
+                size = AislePictureSize,
+                modifier = Modifier.fillMaxSize().padding(EffySpacing.s),
+                glyph = {
+                    Icon(painterResource(categoryIcon(category.icon)), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(32.dp))
+                },
+            )
         }
         Text(
             category.name,

@@ -4,6 +4,30 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**127-category-pictures** (2026-12-03, spec → plan → tasks → implement; `specs/127-category-pictures/`). **BUILT; NOT DEPLOYED OR WALKED.**
+Categories get realistic 3D cut-out pictures (generated outside the platform) drawn whole in the app's and website's aisle wells.
+No migration, no new route, no contract change (101's `category.image_key`, 086's copies and `imageWidths` already existed).
+- **Server** (`catalog`): `checkCategoryPicture` (`taxonomy/images.ts`) reads the stored file when staff save `imageKey` and keeps it
+  only if it is a PNG/WebP with transparency, ≥ 512 px; otherwise it deletes the file and its standard copies and refuses
+  (`picture_not_clear` / `picture_too_small` / `picture_unreadable` / `not_uploaded` - a missing key answers 403 without list access).
+  The presign refuses JPEG. IAM: delete + list-versions on `categories/*` and `renditions/categories/*` only (contract test).
+- **Back-office**: Categories & attributes › **Upload pictures** (admin/manager) - a dialog over `StaticTable` (≤ 200 files): each file
+  matched to the ACTIVE category whose key is its name (`Fresh Fruit.png` → `fresh-fruit`), checked in the browser (type, 10 MB,
+  ≥ 512 px, four clear corners - catches a painted checkerboard), shown on a light and a dark ground, uploaded three at a time through
+  the existing presign → PUT → PATCH. The General tab's single upload runs the same check and previews the whole picture.
+- **Website**: `MediaFrame fit="contain"` (object-contain, 9% inset); `CategoryStrip` uses it. The aisle menu keeps 16 px line icons.
+- **App**: `CategoryPicture` (core/presentation) - `ContentScale.Fit`, the copy for its size via `pictureUrl` (`core/image/Renditions.kt`,
+  the Kotlin twin of `renditionUrl`, held to `media.fixtures.json`'s cases), the well drawn first, 150 ms fade, the icon on error, no
+  shimmer; unclipped over Home's round well. `PrefetchPictures` fetches a browse level's copies when it is shown. `Category` /
+  `CategoryShortcut` gained `imageWidths`.
+- **Pictures**: `~/Projects/category-icon-kit` (outside the repo): `prepare.py <set>` trims to the object, centres it at 88% of a
+  1024 px square, refuses a picture without real transparency, writes `out/<key>.png` and `review.png`. Pilot: 16 departments
+  ready in `pilot/out`; `hardware-and-tools` (painted black ground) must be regenerated.
+- **Verified**: catalog 35 unit tests, back-office 512, customer-web 240, app host tests (Renditions, HomeBlocks, CategoryBrowse),
+  design-system guards, mobile guard.
+- **Operator**: `make edge-deploy SERVICE=catalog ENV=dev` → back-office → customer-web → app build; upload `pilot/out`; walk Home and the
+  aisle browser in light and dark. Not built (deliberately): "a row shows pictures only when all have one" - off during the pilot.
+
 **126-home-hero** (2026-12-02, spec → plan → tasks → implement; `specs/126-home-hero/`). **BUILT; NOT MIGRATED, DEPLOYED OR WALKED.**
 The top of the customer Home stops showing the `home-hero` promotion group and shows **Home hero slides** - staff content drawn always
 in the approved "editorial poster". Constitution **v4.3.0** extends the content-only colour exception (095's skins) to slides.

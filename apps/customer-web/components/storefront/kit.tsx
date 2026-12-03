@@ -281,6 +281,7 @@ export function MediaFrame({
   widths,
   priority = false,
   rounded = "rounded-lg",
+  fit = "cover",
   className,
   children,
 }: {
@@ -294,6 +295,9 @@ export function MediaFrame({
   widths?: readonly number[]
   priority?: boolean
   rounded?: string
+  /** `contain`: the whole picture, inset from the frame's edge - a cut-out with a clear background (127's category
+   * pictures). `cover` (default): a photograph filling the frame. */
+  fit?: "cover" | "contain"
   className?: string
   /** Overlaid content - a Scrim and its text. Rendered above the image in both states. */
   children?: React.ReactNode
@@ -312,7 +316,7 @@ export function MediaFrame({
       )}
     >
       {src ? (
-        <CatalogImage src={src} widths={widths} alt={alt} fill sizes={sizes ?? "100vw"} priority={priority} className="object-cover" />
+        <CatalogImage src={src} widths={widths} alt={alt} fill sizes={sizes ?? "100vw"} priority={priority} className={fit === "contain" ? "object-contain p-[9%]" : "object-cover"} />
       ) : (
         <div
           aria-hidden="true"

@@ -15,7 +15,11 @@ const CODES: Record<string, string> = {
   parent_retired: "Its parent is retired. Restore the parent first.",
   invalid_icon: "Choose one of the listed icons.",
   invalid_image: "Upload the picture again.",
-  unsupported_media_type: "Use a JPEG, PNG or WebP picture up to 10 MB.",
+  unsupported_media_type: "Use a PNG or WebP picture with a clear background, up to 10 MB.",
+  picture_not_clear: "The picture has no clear background.",
+  picture_too_small: "The picture must be at least 512 pixels on its longer side.",
+  picture_unreadable: "This file can't be read as a picture.",
+  not_uploaded: "The picture hasn't finished uploading. Try again.",
   attribute_name_taken: "Another attribute already has that name.",
   attribute_is_stock_date: "Expiry, packed and batch dates are recorded with stock, not as product details.",
   attribute_in_use:

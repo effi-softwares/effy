@@ -45,6 +45,7 @@ import { AttachmentEditor } from "./AttachmentEditor"
 import { refusalCode, taxonomyErrorText } from "./errorText"
 import { FormPreview } from "./FormPreview"
 import { index, isLeaf, pathOf, pathText, type Category } from "./model"
+import { checkPicture, MIN_PICTURE_SIDE, PICTURE_ACCEPT, PICTURE_PROBLEM_WORDS } from "./pictures"
 import { useSetCategoryStatus, useUpdateCategory, useUploadCategoryImage } from "./queries"
 
 type Tab = "general" | "defaults" | "attributes" | "products"
@@ -221,10 +222,21 @@ function GeneralTab({ category, editable }: { category: Category; editable: bool
 
       <div className="space-y-2">
         <p className="text-sm font-medium">Picture</p>
-        <p className="text-xs text-muted-foreground">Optional. Without one, the storefront uses a product's picture.</p>
+        <p className="text-xs text-muted-foreground">
+          Optional. A PNG or WebP with a clear background, at least {MIN_PICTURE_SIDE} pixels - drawn whole in the app's and
+          website's aisles. Without one, the icon is shown.
+        </p>
         <div className="flex items-center gap-3">
           {category.imageUrl ? (
-            <img src={category.imageUrl} alt="" className="size-20 rounded-md border border-border object-cover" />
+            <div className="flex gap-1.5">
+              {/* The same picture on a light and a dark ground: a cut-out reads on both. */}
+              <span className="grid size-20 place-items-center rounded-md border border-border bg-white p-1.5">
+                <img src={category.imageUrl} alt="" className="size-full object-contain" />
+              </span>
+              <span className="dark grid size-20 place-items-center rounded-md border border-border bg-muted p-1.5">
+                <img src={category.imageUrl} alt="" className="size-full object-contain" />
+              </span>
+            </div>
           ) : (
             <div className="grid size-20 place-items-center rounded-md border border-dashed border-border text-muted-foreground">
               <ImagePlus className="size-5" />
@@ -234,16 +246,19 @@ function GeneralTab({ category, editable }: { category: Category; editable: bool
             <div className="flex gap-2">
               <Button asChild variant="outline" size="sm" disabled={upload.isPending}>
                 <label>
-                  {category.imageUrl ? "Replace" : "Upload"}
+                  {upload.isPending ? "Uploading…" : category.imageUrl ? "Replace" : "Upload"}
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept={PICTURE_ACCEPT}
                     className="sr-only"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const file = e.target.files?.[0]
                       e.target.value = ""
                       if (!file) return
                       setError(null)
+                      // 127: the server checks again; this names the problem before anything is uploaded.
+                      const problem = await checkPicture(file)
+                      if (problem) return setError(PICTURE_PROBLEM_WORDS[problem])
                       upload.mutate({ id: category.id, file }, { onError: (err) => setError(taxonomyErrorText(err)) })
                     }}
                   />

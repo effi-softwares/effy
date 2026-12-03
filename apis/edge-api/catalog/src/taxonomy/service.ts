@@ -11,7 +11,7 @@ import type {
   AttachmentInput, AttributeDTO, AttributeInput, CategoryFormDTO, TaxonomyCategoryDTO, TaxonomyStatus, TaxonomyTreeDTO,
 } from "@effy/shared-types";
 
-import { categoryImageUpload } from "./images";
+import { categoryImageUpload, checkCategoryPicture } from "./images";
 import * as repo from "./repository";
 
 type Kind = "category" | "attribute" | "attachment";
@@ -56,6 +56,8 @@ export async function create(body: Record<string, unknown>, actor: string): Prom
 }
 
 export async function update(id: string, body: Record<string, unknown>, actor: string): Promise<TaxonomyCategoryDTO> {
+  // 127: a new picture is read before the write - kept only with a clear background (the file is deleted otherwise).
+  if (typeof body.imageKey === "string") await checkCategoryPicture(id, body.imageKey);
   await write("category", async (tx) => {
     await updateCategory(tx, id, { name: body.name, icon: body.icon, imageKey: body.imageKey, synonyms: body.synonyms, defaults: body.defaults });
     await repo.audit(tx, actor, "taxonomy.category_updated", "category", id, { changed: Object.keys(body).sort() });

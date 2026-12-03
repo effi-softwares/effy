@@ -3,7 +3,9 @@ import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 
-import { Card, CardContent, Tabs, TabsCount, TabsList, TabsTrigger } from "@effy/design-system/ui"
+import { ImagePlus } from "lucide-react"
+
+import { Button, Card, CardContent, Tabs, TabsCount, TabsList, TabsTrigger } from "@effy/design-system/ui"
 import { ErrorState } from "@effy/web-kit/console"
 import { Bone, boneWidth, Loading, PageHeader } from "@effy/web-kit/patterns"
 import { sessionQuery } from "@/features/auth/queries"
@@ -16,6 +18,7 @@ import { CategoryTree } from "./CategoryTree"
 import { taxonomyErrorText } from "./errorText"
 import { index, type Category } from "./model"
 import { attributesQuery, treeQuery, useMoveCategory } from "./queries"
+import { UploadPicturesDialog } from "./UploadPicturesDialog"
 import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
 /** Categories (tree left, the selected category right; stacked below 1024px) and the attribute library. */
@@ -27,6 +30,7 @@ export function TaxonomyScreen({ tab, categoryId }: { tab: "categories" | "attri
   useTourPage("taxonomy", { status: tourStatus(tree) })
   const attributes = useQuery(attributesQuery())
   const navigate = useNavigate()
+  const [uploading, setUploading] = useState(false)
 
   const views = [
     { key: "categories" as const, label: "Categories", count: tree.data?.filter((c) => c.status === "active").length },
@@ -42,7 +46,16 @@ export function TaxonomyScreen({ tab, categoryId }: { tab: "categories" | "attri
       <PageHeader
         title="Categories & attributes"
         description="The category tree shops file products in and customers browse, and the details each category asks for."
+        actions={
+          canManage && tab === "categories" && tree.data ? (
+            <Button variant="outline" onClick={() => setUploading(true)}>
+              <ImagePlus />
+              Upload pictures
+            </Button>
+          ) : undefined
+        }
       />
+      {uploading && tree.data ? <UploadPicturesDialog categories={tree.data} onClose={() => setUploading(false)} /> : null}
       <div className="space-y-4">
         <Tabs value={tab} activationMode="manual">
           <TabsList data-tour="taxonomy.views" aria-label="Taxonomy views">

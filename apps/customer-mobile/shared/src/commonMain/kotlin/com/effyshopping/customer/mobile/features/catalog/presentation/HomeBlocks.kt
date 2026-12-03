@@ -39,6 +39,8 @@ data class CategoryShortcut(
     val icon: String? = null,
     /** The category's own picture; shown first, before [icon]. */
     val imageUrl: String? = null,
+    /** Widths of [imageUrl]'s smaller copies (127). */
+    val imageWidths: List<Int> = emptyList(),
 )
 
 /**
@@ -54,7 +56,7 @@ fun composeHome(home: HomeContent, categories: List<Category>): List<HomeBlock> 
     // Categories with something to sell (`productCount` counts a category's own products).
     val shortcuts = categories
         .filter { it.productCount > 0 }
-        .map { CategoryShortcut(key = it.key, label = it.name, icon = it.icon, imageUrl = it.imageUrl) }
+        .map { CategoryShortcut(key = it.key, label = it.name, icon = it.icon, imageUrl = it.imageUrl, imageWidths = it.imageWidths) }
 
     // Every banner here is a between-sections promotion; the top of Home is the Home hero (126), drawn by the poster.
     val (promoAt, overflow) = placeInGaps(home.banners, gaps = sections.size + 1)

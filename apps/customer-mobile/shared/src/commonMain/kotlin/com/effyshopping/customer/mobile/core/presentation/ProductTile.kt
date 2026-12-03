@@ -379,7 +379,7 @@ fun EffyPromoBanner(
 }
 
 /**
- * One aisle shortcut: a round zinc well with the aisle's glyph, the name beneath (Main board).
+ * One aisle shortcut: a round zinc well with the aisle's picture (127: whole, never cropped) or glyph, the name beneath (Main board).
  * The whole column is the target.
  */
 @Composable
@@ -390,6 +390,8 @@ fun EffyCategoryShortcut(
     modifier: Modifier = Modifier,
     /** The category's own picture. Shown first; none, or one that fails to load, shows [icon]. */
     imageUrl: String? = null,
+    /** Widths of [imageUrl]'s smaller copies: the well loads one of them, never the original (127). */
+    imageWidths: List<Int> = emptyList(),
 ) {
     val interactions = remember { MutableInteractionSource() }
     Column(
@@ -401,31 +403,18 @@ fun EffyCategoryShortcut(
             .padding(vertical = EffySpacing.xs, horizontal = EffySpacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier.size(72.dp).clip(CircleShape).background(EffySurface.tint),
-            contentAlignment = Alignment.Center,
-        ) {
-            val glyph: @Composable () -> Unit = {
-                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onSurface)
-            }
-            if (imageUrl.isNullOrBlank()) {
-                glyph()
-            } else {
-                SubcomposeAsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                ) {
-                    // `collectAsState`: Coil 3's state is a StateFlow (see ProductImage).
-                    val state by painter.state.collectAsState()
-                    when (state) {
-                        is AsyncImagePainter.State.Loading -> EffyShimmer(Modifier.fillMaxSize())
-                        is AsyncImagePainter.State.Error -> glyph()
-                        else -> SubcomposeAsyncImageContent()
-                    }
-                }
-            }
+        // The well, then the picture over it - unclipped, so a 3D cut-out may sit a little proud of the circle (127).
+        Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.matchParentSize().clip(CircleShape).background(EffySurface.tint))
+            CategoryPicture(
+                imageUrl = imageUrl,
+                imageWidths = imageWidths,
+                size = 64.dp,
+                modifier = Modifier.size(64.dp),
+                glyph = {
+                    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onSurface)
+                },
+            )
         }
         Text(
             label,

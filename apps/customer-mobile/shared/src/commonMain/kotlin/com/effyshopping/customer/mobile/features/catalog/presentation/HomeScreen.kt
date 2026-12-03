@@ -370,6 +370,7 @@ private fun CategoryRow(items: List<CategoryShortcut>, onCategoryClick: (Categor
                             label = shortcut.label,
                             icon = categoryIcon(shortcut.icon),
                             imageUrl = shortcut.imageUrl,
+                            imageWidths = shortcut.imageWidths,
                             onClick = { onCategoryClick(shortcut) },
                         )
                     }
