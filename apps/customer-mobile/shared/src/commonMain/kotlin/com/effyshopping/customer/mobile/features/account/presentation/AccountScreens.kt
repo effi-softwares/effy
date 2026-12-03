@@ -92,14 +92,15 @@ import com.effyshopping.customer.mobile.core.nav.CustomerNavigator
 import com.effyshopping.customer.mobile.core.nav.CustomerNavKey
 import com.effyshopping.customer.mobile.core.session.SessionManager
 import com.effyshopping.customer.mobile.core.session.SessionState
-import com.effyshopping.customer.mobile.features.account.domain.ChangePassword
 import com.effyshopping.customer.mobile.features.account.domain.Customer
-import com.effyshopping.customer.mobile.features.account.domain.RequestPasswordChallenge
-import com.effyshopping.customer.mobile.features.account.domain.SetPassword
 import com.effyshopping.customer.mobile.features.account.domain.SignOutEverywhere
 import com.effyshopping.customer.mobile.features.account.presentation.deletion.DeletionFlow
-import com.effyshopping.customer.mobile.features.auth.presentation.PASSWORD_MIN_LENGTH
 import com.effyshopping.customer.mobile.core.presentation.EffySecondaryButton
+import com.effyshopping.customer.mobile.resources.lucide_mail
+import com.effyshopping.customer.mobile.resources.lucide_check
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
+import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
+import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
 import com.effyshopping.customer.mobile.core.config.AppConfig
 import com.effyshopping.customer.mobile.core.observability.AnalyticsEvent
 import com.effyshopping.customer.mobile.core.observability.ConsentState
@@ -122,49 +123,16 @@ import org.jetbrains.compose.resources.painterResource
 data class AccountUiState(
     val loading: Boolean = false,
     val error: String? = null,
-    val info: String? = null,
-    val maskedDestination: String? = null,
 )
 
-/**
- * Account management. Setting a first password needs an emailed code, verified by the backend in the same
- * request; changing one needs the current password. Both go to `edge-api/customer`, never Cognito. A
- * password write revokes every session, this one included.
- */
+/** Account management: signing out, here or everywhere. A password is added or changed in [PasswordSheet]. */
 class AccountViewModel(
-    private val requestPasswordChallengeUseCase: RequestPasswordChallenge,
-    private val setPasswordUseCase: SetPassword,
-    private val changePasswordUseCase: ChangePassword,
     private val signOutEverywhereUseCase: SignOutEverywhere,
     private val session: SessionManager,
     private val navigator: CustomerNavigator,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AccountUiState())
     val state = _state.asStateFlow()
-
-    /** Step 1 of set-password: email the step-up code. Returns the masked destination. */
-    fun sendSetPasswordCode() = launch {
-        val masked = requestPasswordChallengeUseCase()
-        _state.value = _state.value.copy(maskedDestination = masked, info = "Enter the code we sent to $masked.")
-    }
-
-    /** Step 2: write the first password with the emailed code. Revokes all sessions → return to sign-in. */
-    fun setPassword(code: String, newPassword: String) = run {
-        if (!longEnough(newPassword)) return@run
-        launch {
-            setPasswordUseCase(code, newPassword)
-            finishAfterPasswordWrite()
-        }
-    }
-
-    /** Change an existing password; the current one is required. Revokes all sessions. */
-    fun changePassword(current: String, newPassword: String) = run {
-        if (!longEnough(newPassword)) return@run
-        launch {
-            changePasswordUseCase(current, newPassword)
-            finishAfterPasswordWrite()
-        }
-    }
 
     fun signOut() = launch {
         session.signOutLocally()
@@ -188,27 +156,9 @@ class AccountViewModel(
         navigator.resetToRoot()
     }
 
-    /** Reset transient state (error/info/masked destination) so one sub-screen's error doesn't bleed
-     *  onto another when navigating between Account / EditName / Password. */
+    /** Reset the error, so one sub-screen's error doesn't bleed onto another. */
     fun clearTransient() {
         _state.value = AccountUiState()
-    }
-
-    private suspend fun finishAfterPasswordWrite() {
-        // The write revoked every session, including this device. Back to sign-in with the news.
-        session.signOutLocally()
-        // Sign-in is pushed onto home, not onto the Account tab. Backing out of it has to land on a
-        // screen a guest can actually see, and the Account tab's guest page no longer exists.
-        goHomeAsGuest()
-        navigator.push(CustomerNavKey.SignIn())
-    }
-
-    private fun longEnough(pw: String): Boolean {
-        if (pw.length < PASSWORD_MIN_LENGTH) {
-            _state.value = _state.value.copy(error = "Use at least $PASSWORD_MIN_LENGTH characters.")
-            return false
-        }
-        return true
     }
 
     private inline fun launch(crossinline block: suspend () -> Unit) {
@@ -252,10 +202,7 @@ fun AccountRoutes(container: AppContainer, route: CustomerNavKey, session: Sessi
         return
     }
     val vm = viewModel {
-        AccountViewModel(
-            container.requestPasswordChallenge, container.setPassword,
-            container.changePassword, container.signOutEverywhere, container.session, container.navigator,
-        )
+        AccountViewModel(container.signOutEverywhere, container.session, container.navigator)
     }
     LaunchedEffect(route) { vm.clearTransient() } // fresh transient state on each sub-screen
     when (route) {
@@ -269,14 +216,6 @@ fun AccountRoutes(container: AppContainer, route: CustomerNavKey, session: Sessi
             onExit = { container.navigator.pop() },
             onViewOrder = { orderId -> container.navigator.push(CustomerNavKey.OrderDetail(orderId)) },
         )
-        // `setFirst` now travels ON the route rather than as two separate routes - a data class the
-        // compiler checks, instead of two objects that had to be kept in step with the screen.
-        // Two journeys, chosen only by the platform-owned `hasPassword`, never by how the
-        // shopper signed in. A Google-linked customer is an ordinary native user and can hold one.
-        is CustomerNavKey.Password ->
-            if (route.setFirst) SetPasswordScreen(container, customer.email)
-            else ChangePasswordScreen(container, customer.email)
-        CustomerNavKey.PasswordReset -> ResetPasswordScreen(container, customer.email)
         // The new screens. Each is presentational and carries no session requirement of its
         // own; reaching them via Account is what already gates them.
         CustomerNavKey.Faqs, CustomerNavKey.HelpCenter, CustomerNavKey.CustomerService ->
@@ -486,46 +425,60 @@ private fun AccountRow(label: String, icon: DrawableResource, onClick: () -> Uni
 }
 
 /**
- * Security, composed from the credentials the account actually holds (email+password, email code,
- * Google), so "Change password" is not shown to someone with none. Sign out lives here, away from a stray
- * tap on the account root.
+ * Security: the ways this account signs in - the email code (always), and a password or the invitation to add one - from the
+ * credentials the account actually holds, so "Change password" is not shown to someone with none. "Sign out everywhere" is pinned at
+ * the bottom; signing out of this phone stays on Account.
  */
 @Composable
 private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, customer: Customer) {
     val state by vm.state.collectAsState()
-    val nav = container.navigator
     var confirmingSignOutAll by remember { mutableStateOf(false) }
+    // Held for the whole run: the account gains a password part-way through, and the sheet must still finish as "set".
+    var passwordFirst by remember { mutableStateOf<Boolean?>(null) }
+    val openPassword = { passwordFirst = !customer.hasPassword }
 
-    EffyPage(title = "Security") {
-        // A password row OR an invitation to set one. Never both.
-        EffyGroup(caption = "Signing in") {
-            EffyNavRow(
-                "Password",
-                leading = { EffyRowIcon(Res.drawable.lucide_key_round) },
-                supporting = if (customer.hasPassword) {
-                    customer.passwordSetAtIso?.let(::lastChanged) ?: "Set"
-                } else {
-                    "Not set - add one for another way to sign in"
+    Column(Modifier.fillMaxSize()) {
+        EffyAppBar(title = "Security")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = EffySpacing.s, bottom = EffySpacing.xl)) {
+            DetailCaption("Ways to sign in")
+            DetailRow(
+                Res.drawable.lucide_mail, "Email code", customer.email, note = "A 6-digit code each time you sign in",
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(painterResource(Res.drawable.lucide_check), contentDescription = null, tint = EffyRoles.brand, modifier = Modifier.size(15.dp))
+                        Text("On", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = EffyRoles.brand)
+                    }
                 },
-                trailingText = if (customer.hasPassword) "Change" else "Add",
-                onClick = { nav.push(CustomerNavKey.Password(setFirst = !customer.hasPassword)) },
-                showChevron = false,
+            )
+            EffyHairline()
+            // A password row OR an invitation to set one. Never both.
+            if (customer.hasPassword) {
+                DetailRow(
+                    Res.drawable.lucide_key_round, "Password", "Set", note = customer.passwordSetAtIso?.let(::lastChanged),
+                    trailing = { Text("Change", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary) },
+                    onClick = openPassword,
+                )
+            } else {
+                DetailRow(
+                    Res.drawable.lucide_key_round, "Password", null, add = "Add a password", note = "A second way in, without waiting for a code",
+                    onClick = openPassword,
+                )
+            }
+            state.error?.let { EffyInlineError(it, modifier = Modifier.padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s)) }
+        }
+        EffyPinnedBar {
+            EffySecondaryButton(
+                "Sign out everywhere", onClick = { confirmingSignOutAll = true },
+                leading = { Icon(painterResource(Res.drawable.lucide_log_out), contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+            Text(
+                "Ends every session, this phone included.", style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
         }
-
-        // Signing out here is on Account; this is the one that ends every session.
-        EffyGroup(caption = "Sessions") {
-            EffyNavRow(
-                "Sign out on all devices",
-                leading = { EffyRowIcon(Res.drawable.lucide_smartphone) },
-                supporting = "Ends every session, including this one",
-                onClick = { confirmingSignOutAll = true },
-                showChevron = false,
-            )
-        }
-
-        state.error?.let { EffyInlineError(it) }
     }
+
+    passwordFirst?.let { first -> PasswordSheet(container, customer.email, firstPassword = first, onClose = { passwordFirst = null }) }
 
     // Confirmation for all devices only. 087: a bottom sheet with its actions pinned
     // (Security board), never a dialog.

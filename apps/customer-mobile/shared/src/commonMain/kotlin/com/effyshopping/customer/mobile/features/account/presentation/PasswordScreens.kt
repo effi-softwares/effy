@@ -1,76 +1,59 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
-import com.effyshopping.customer.mobile.core.presentation.EffyPageContent
-import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
-import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
-import com.effyshopping.customer.mobile.core.theme.EffyRoles
-import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.lucide_check
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Alignment
-import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
-import com.effyshopping.mobile.kit.ui.OTP_LENGTH
-import com.effyshopping.mobile.kit.ui.OtpInput
-import com.effyshopping.mobile.kit.ui.OtpVariant
-import com.effyshopping.mobile.kit.ui.isCompleteOtp
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
+import com.effyshopping.customer.mobile.core.auth.AuthError
+import com.effyshopping.customer.mobile.core.auth.AuthStep
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
 import com.effyshopping.customer.mobile.core.nav.CustomerNavKey
 import com.effyshopping.customer.mobile.core.nav.CustomerNavigator
-import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
-import com.effyshopping.customer.mobile.core.presentation.EffyField
-import com.effyshopping.customer.mobile.core.presentation.EffyInlineLink
+import com.effyshopping.customer.mobile.core.presentation.EffyInlineError
+import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
 import com.effyshopping.customer.mobile.core.presentation.EffyPasswordField
-import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
+import com.effyshopping.customer.mobile.core.presentation.EffySheet
+import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.core.session.SessionManager
-import com.effyshopping.customer.mobile.features.account.domain.ChangePassword
-import com.effyshopping.customer.mobile.features.auth.domain.ConfirmPasswordReset
+import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.features.account.domain.RequestPasswordChallenge
 import com.effyshopping.customer.mobile.features.account.domain.SetPassword
-import com.effyshopping.customer.mobile.core.auth.AuthError
-import com.effyshopping.customer.mobile.core.auth.AuthStep
+import com.effyshopping.customer.mobile.features.auth.domain.ConfirmPasswordReset
 import com.effyshopping.customer.mobile.features.auth.domain.SignInWithPassword
 import com.effyshopping.customer.mobile.features.auth.domain.StartPasswordReset
 import com.effyshopping.customer.mobile.features.auth.presentation.PASSWORD_MIN_LENGTH
-import com.effyshopping.mobile.design.EffySpacing
+import com.effyshopping.customer.mobile.resources.Res
+import com.effyshopping.customer.mobile.resources.lucide_check
+import com.effyshopping.mobile.kit.ui.OTP_LENGTH
+import com.effyshopping.mobile.kit.ui.OtpInput
+import com.effyshopping.mobile.kit.ui.OtpVariant
+import com.effyshopping.mobile.kit.ui.isCompleteOtp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.ColumnScope
 
 /**
- * The password journeys, chosen only by the platform-owned `hasPassword` (never by how the shopper signed in):
- *  1. Change: Current · New · Confirm on one screen, with a route out for "I've forgotten it".
- *  2. Set: three steps: explain, verify, choose.
- * No stepper: each step asks for one thing and its heading says what.
+ * Adding or changing a password, in one sheet over Security - the same three steps either way: the code emailed to the account
+ * (sent as the sheet opens), the new password, done. A first password is written with the step-up code, a new one through the reset
+ * code: no current password is asked for, the emailed code proves it is you, as it does at sign-in.
  *
- * The write revokes every session, and this device then signs itself back in. Do not simplify that away:
- * Cognito's revocation is all-or-nothing, and the backend's `globalSignOut` after the write is the security
- * control ("I think someone else has access"). The shopper here has just proven who they are and typed the
- * new password, so the flow signs straight back in with it. If that fails, it fails closed: signs out
- * locally and sends the shopper to sign in.
+ * The write revokes every session, and this device then signs itself back in. Do not simplify that away: Cognito's revocation is
+ * all-or-nothing, and the backend's `globalSignOut` after the write is the security control ("I think someone else has access"). The
+ * shopper has just proven who they are and typed the new password, so the flow signs straight back in with it. If that fails, it
+ * fails closed: signs out locally and sends the shopper to sign in.
  */
 
-// The steps
-
-private enum class CodeStep { INTRO, CODE, PASSWORD, DONE }
+private enum class PasswordStep { CODE, PASSWORD }
 
 data class PasswordFlowUiState(
     val loading: Boolean = false,
@@ -84,7 +67,6 @@ data class PasswordFlowUiState(
 class PasswordFlowViewModel(
     private val requestChallenge: RequestPasswordChallenge,
     private val setPasswordUseCase: SetPassword,
-    private val changePasswordUseCase: ChangePassword,
     private val startResetUseCase: StartPasswordReset,
     private val confirmResetUseCase: ConfirmPasswordReset,
     private val signInWithPasswordUseCase: SignInWithPassword,
@@ -98,20 +80,25 @@ class PasswordFlowViewModel(
         _state.value = _state.value.copy(error = null)
     }
 
-    /** Step-up code for setting a first password. */
-    fun sendSetCode(onSent: () -> Unit) = launch {
-        val masked = requestChallenge()
-        _state.value = _state.value.copy(maskedDestination = masked)
-        onSent()
+    /**
+     * Start (or restart) the flow: a fresh state - the last run's "done" must never carry into this one - and a code emailed at once.
+     * A first password is written with the step-up code; a new one with the reset code.
+     */
+    fun start(firstPassword: Boolean, email: String) {
+        _state.value = PasswordFlowUiState()
+        sendCode(firstPassword, email)
     }
 
-    /** Recovery code for resetting a forgotten one. The address is the account's - never typed. */
-    fun sendResetCode(email: String, onSent: () -> Unit) = launch {
+    fun sendCode(firstPassword: Boolean, email: String) = if (firstPassword) sendSetCode() else sendResetCode(email)
+
+    private fun sendSetCode() = launch {
+        _state.value = _state.value.copy(maskedDestination = requestChallenge())
+    }
+
+    /** The address is the account's - never typed. */
+    private fun sendResetCode(email: String) = launch {
         when (val step = startResetUseCase(email)) {
-            is AuthStep.NeedsOtp -> {
-                _state.value = _state.value.copy(maskedDestination = mask(email))
-                onSent()
-            }
+            is AuthStep.NeedsOtp -> _state.value = _state.value.copy(maskedDestination = mask(email))
             is AuthStep.Failed -> _state.value = _state.value.copy(error = authMessage(step.error))
             else -> _state.value = _state.value.copy(error = "Something went wrong. Try again.")
         }
@@ -122,26 +109,17 @@ class PasswordFlowViewModel(
         finish(email, newPassword)
     }
 
-    fun changePassword(email: String, current: String, newPassword: String) = launch {
-        changePasswordUseCase(current, newPassword)
-        finish(email, newPassword)
-    }
-
     fun confirmReset(email: String, code: String, newPassword: String) = launch {
         confirmResetUseCase(email, code.trim(), newPassword)
         finish(email, newPassword)
     }
 
-    /** Leave the success screen - back to the account the shopper came from. */
-    fun leave() {
-        if (_state.value.staySignedIn) navigator.pop() else {
-            // Sign-in is pushed onto home. The session is gone, so backing out of it must land on a
-            // screen a guest can see - the Account tab's guest page no longer exists.
-            navigator.resetToRoot()
-            navigator.selectTab(CustomerNavKey.Home)
-            navigator.resetToRoot()
-            navigator.push(CustomerNavKey.SignIn())
-        }
+    /** When the silent re-sign-in failed: to sign-in, pushed onto Home - the session is gone, so backing out must land where a guest can be. */
+    fun signInAgain() {
+        navigator.resetToRoot()
+        navigator.selectTab(CustomerNavKey.Home)
+        navigator.resetToRoot()
+        navigator.push(CustomerNavKey.SignIn())
     }
 
     /**
@@ -186,9 +164,7 @@ class PasswordFlowViewModel(
     private fun authMessage(e: AuthError): String = when (e) {
         AuthError.InvalidCredentials -> "That email or password isn't right."
         AuthError.CodeIncorrect -> "That code isn't right."
-        // Names the control that actually exists. This flow's resend lives one step back, on
-        // the "Email me a code" intro; "ask for a new one" pointed at nothing on this screen.
-        AuthError.CodeExpired -> "That code has expired. Go back and ask for a new one."
+        AuthError.CodeExpired -> "That code has expired. Send a new one."
         is AuthError.RateLimited -> "Too many attempts. Please wait a little and try again."
         AuthError.Network -> "No connection. Check your network and try again."
         AuthError.Unavailable -> "We're having trouble right now. Try again shortly."
@@ -207,307 +183,94 @@ class PasswordFlowViewModel(
     }
 }
 
-// One layout for every password screen
-
-/**
- * Title, supporting line, fields - and the action pinned to the bottom of the screen.
- *
- * Bottom-anchored, not inline after the last field. These screens are short, so an inline button
- * floats in the middle of an otherwise empty page and its position shifts between steps as the field
- * count changes. A fixed bottom action sits in the thumb's reach and stays in the same place through
- * all three steps.
- */
+/** The password sheet: [firstPassword] when the account has none yet. Opening it emails the code. */
 @Composable
-private fun PasswordStepScaffold(
-    title: String,
-    supporting: String,
-    actionLabel: String,
-    actionEnabled: Boolean,
-    onAction: () -> Unit,
-    onBack: () -> Unit,
-    loading: Boolean,
-    error: String?,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        EffyAppBar(title = title, onBack = onBack)
-        EffyPageContent(Modifier.weight(1f)) {
-            Text(supporting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            content()
-            error?.let { EffyInlineError(it) }
-        }
-        // The button carries its own spinner, so the wait is shown where the shopper is looking.
-        EffyPinnedBar { EffyPrimaryButton(actionLabel, onClick = onAction, enabled = actionEnabled && !loading, loading = loading) }
-    }
-}
-
-/** The account flows' password input - the shared one, so every field in the app matches. */
-@Composable
-private fun PasswordField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String? = null,
-    error: String? = null,
-) = EffyPasswordField(
-    label = label,
-    value = value,
-    onValueChange = onValueChange,
-    placeholder = placeholder,
-    error = error,
-)
-
-/** The end of every journey. Back to the account when the session survived; to sign-in if not. */
-@Composable
-private fun PasswordDoneScreen(staySignedIn: Boolean, onContinue: () -> Unit) {
-    val message = if (staySignedIn) {
-        "Your password is updated. We signed out your other devices, so anyone else who was signed " +
-            "in will need the new password."
-    } else {
-        "Your password is updated. For your security this signed you out everywhere - sign in with " +
-            "your new password."
-    }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = EffySpacing.lg), contentAlignment = Alignment.Center) {
-            EffyPageHero(title = "Password updated", icon = Res.drawable.lucide_check, iconTint = EffyRoles.brand, body = message)
-        }
-        EffyPinnedBar { EffyPrimaryButton(if (staySignedIn) "Back to account" else "Sign in", onClick = onContinue) }
-    }
-}
-
-// 1. Change an existing password
-
-@Composable
-fun ChangePasswordScreen(container: AppContainer, email: String) {
+fun PasswordSheet(container: AppContainer, email: String, firstPassword: Boolean, onClose: () -> Unit) {
     val vm = passwordFlowViewModel(container)
     val state by vm.state.collectAsState()
-
-    var current by rememberSaveable { mutableStateOf("") }
-    var next by rememberSaveable { mutableStateOf("") }
-    var confirm by rememberSaveable { mutableStateOf("") }
-
-    if (state.done) {
-        PasswordDoneScreen(staySignedIn = state.staySignedIn, onContinue = vm::leave)
-        return
-    }
-
-    val tooShort = next.isNotEmpty() && next.length < PASSWORD_MIN_LENGTH
-    val mismatch = confirm.isNotEmpty() && confirm != next
-
-    PasswordStepScaffold(
-        title = "Change password",
-        supporting = "Choose a password of at least $PASSWORD_MIN_LENGTH characters. " +
-            "Changing it signs you out on all your devices.",
-        actionLabel = "Change password",
-        actionEnabled = current.isNotEmpty() && next.length >= PASSWORD_MIN_LENGTH && confirm == next,
-        onAction = { vm.changePassword(email, current, next) },
-        onBack = { container.navigator.pop() },
-        loading = state.loading,
-        error = state.error,
-    ) {
-        PasswordField("Current password", current, { current = it; vm.clearError() })
-
-        // An inline link, not a button. It is a way out of this screen for someone who cannot
-        // complete it - putting it on equal footing with the action would invite the wrong one.
-        EffyInlineLink(
-            prompt = "",
-            action = "Forgot your current password?",
-            onClick = { container.navigator.push(CustomerNavKey.PasswordReset) },
-        )
-
-        PasswordField(
-            "New password",
-            next,
-            { next = it },
-            placeholder = "At least $PASSWORD_MIN_LENGTH characters",
-            error = if (tooShort) "Use at least $PASSWORD_MIN_LENGTH characters." else null,
-        )
-        PasswordField(
-            "Confirm new password",
-            confirm,
-            { confirm = it },
-            error = if (mismatch) "These passwords don't match." else null,
-        )
-    }
-}
-
-// 2. Set a first password (no password today)
-
-@Composable
-fun SetPasswordScreen(container: AppContainer, email: String) {
-    val vm = passwordFlowViewModel(container)
-    val state by vm.state.collectAsState()
-
-    var step by rememberSaveable { mutableStateOf(CodeStep.INTRO) }
+    var step by rememberSaveable { mutableStateOf(PasswordStep.CODE) }
     var code by rememberSaveable { mutableStateOf("") }
     var next by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) { vm.start(firstPassword, email) }
 
-    CodeDrivenPasswordFlow(
-        container = container,
-        vm = vm,
-        state = state,
-        step = step,
-        onStep = { step = it },
-        code = code,
-        onCode = { code = it },
-        next = next,
-        onNext = { next = it },
-        confirm = confirm,
-        onConfirm = { confirm = it },
-        title = "Set a password",
-        introSupporting = "Your account doesn't have a password yet - you sign in with a code we " +
-            "email you. Adding one gives you a second way to sign in. We'll email a code to $email " +
-            "to confirm it's you.",
-        finalActionLabel = "Set password",
-        onSendCode = { vm.sendSetCode { step = CodeStep.CODE } },
-        onSubmit = { vm.setPassword(email, code, next) },
-    )
-}
-
-// 3. Reset a forgotten password, from inside the account
-
-@Composable
-fun ResetPasswordScreen(container: AppContainer, email: String) {
-    val vm = passwordFlowViewModel(container)
-    val state by vm.state.collectAsState()
-
-    var step by rememberSaveable { mutableStateOf(CodeStep.INTRO) }
-    var code by rememberSaveable { mutableStateOf("") }
-    var next by rememberSaveable { mutableStateOf("") }
-    var confirm by rememberSaveable { mutableStateOf("") }
-
-    CodeDrivenPasswordFlow(
-        container = container,
-        vm = vm,
-        state = state,
-        step = step,
-        onStep = { step = it },
-        code = code,
-        onCode = { code = it },
-        next = next,
-        onNext = { next = it },
-        confirm = confirm,
-        onConfirm = { confirm = it },
-        title = "Reset password",
-        // The address is not asked for. The platform knows it, and asking a signed-in shopper a
-        // question it already has the answer to only creates a way to get it wrong.
-        introSupporting = "We'll email a code to $email so you can choose a new password.",
-        finalActionLabel = "Reset password",
-        onSendCode = { vm.sendResetCode(email) { step = CodeStep.CODE } },
-        onSubmit = { vm.confirmReset(email, code, next) },
-    )
-}
-
-/**
- * The shared three-step shape: explain → verify → choose.
- *
- * Set-a-password and reset-a-password differ only in which endpoint issues the code and which one
- * accepts it; the shopper's journey is identical, so it is written once.
- */
-@Composable
-private fun CodeDrivenPasswordFlow(
-    container: AppContainer,
-    vm: PasswordFlowViewModel,
-    state: PasswordFlowUiState,
-    step: CodeStep,
-    onStep: (CodeStep) -> Unit,
-    code: String,
-    onCode: (String) -> Unit,
-    next: String,
-    onNext: (String) -> Unit,
-    confirm: String,
-    onConfirm: (String) -> Unit,
-    title: String,
-    introSupporting: String,
-    finalActionLabel: String,
-    onSendCode: () -> Unit,
-    onSubmit: () -> Unit,
-) {
-    if (state.done) {
-        PasswordDoneScreen(staySignedIn = state.staySignedIn, onContinue = vm::leave)
-        return
-    }
-
-    val back = {
-        when (step) {
-            CodeStep.INTRO -> container.navigator.pop()
-            CodeStep.CODE -> onStep(CodeStep.INTRO)
-            CodeStep.PASSWORD -> onStep(CodeStep.CODE)
-            CodeStep.DONE -> Unit
-        }
-        vm.clearError()
-    }
-
-    when (step) {
-        CodeStep.INTRO -> PasswordStepScaffold(
-            title = title,
-            supporting = introSupporting,
-            actionLabel = "Email me a code",
-            actionEnabled = true,
-            onAction = onSendCode,
-            onBack = back,
-            loading = state.loading,
-            error = state.error,
-        ) {}
-
-        CodeStep.CODE -> PasswordStepScaffold(
-            title = title,
-            supporting = "Enter the $OTP_LENGTH-digit code we sent to ${state.maskedDestination ?: "your email"}.",
-            actionLabel = "Continue",
-            // The code is not spent here - it travels with the new password in one request, so a
-            // session that cannot produce it never reaches the write.
-            // `isCompleteOtp`, not `isNotBlank`: exactly six digits, so a longer paste leaves the
-            // action inactive and visible rather than advancing with a reshaped value.
-            actionEnabled = isCompleteOtp(code),
-            onAction = { onStep(CodeStep.PASSWORD) },
-            onBack = back,
-            loading = state.loading,
-            error = state.error,
+    when {
+        state.done -> EffySheet(
+            title = null,
+            onDismiss = { if (state.staySignedIn) onClose() else vm.signInAgain() },
+            primaryLabel = if (state.staySignedIn) "Done" else "Sign in",
+            onPrimary = { if (state.staySignedIn) onClose() else vm.signInAgain() },
+            cancelLabel = null,
         ) {
-            // The shared code field, at last. This was a generic `EffyField`: no digit
-            // filter, no length gate, and - the one that actually costs the customer something - no
-            // `UITextContentTypeOneTimeCode`, so iOS never offered the code from Mail on a screen
-            // reached precisely when someone is already locked out of their password.
-            OtpInput(
-                value = code,
-                onValueChange = onCode,
-                onSubmit = { if (isCompleteOtp(code)) onStep(CodeStep.PASSWORD) },
-                enabled = !state.loading,
-                variant = OtpVariant.Cells,
+            EffyPageHero(
+                title = if (firstPassword) "Password set" else "Password changed",
+                icon = Res.drawable.lucide_check,
+                iconTint = EffyRoles.brand,
+                body = if (state.staySignedIn) {
+                    "We signed out your other devices, so anyone else who was signed in will need the new password."
+                } else {
+                    "For your security this signed you out everywhere - sign in with your new password."
+                },
             )
         }
 
-        CodeStep.PASSWORD -> {
+        step == PasswordStep.CODE -> EffySheet(
+            title = "Check your email",
+            onDismiss = onClose,
+            // The code is not spent here - it travels with the new password in one request. Exactly six digits, so a longer paste
+            // leaves the action off rather than advancing with a reshaped value.
+            primaryLabel = "Continue",
+            onPrimary = { step = PasswordStep.PASSWORD },
+            primaryEnabled = isCompleteOtp(code),
+            cancelLabel = null,
+        ) {
+            Text(
+                state.maskedDestination?.let { "Enter the $OTP_LENGTH-digit code we sent to $it." } ?: "Sending a code to $email…",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OtpInput(
+                value = code,
+                onValueChange = { code = it; vm.clearError() },
+                onSubmit = { if (isCompleteOtp(code)) step = PasswordStep.PASSWORD },
+                enabled = !state.loading,
+                variant = OtpVariant.Cells,
+            )
+            state.error?.let { EffyInlineError(it) }
+            EffyTextLink("Send a new code", onClick = { code = ""; vm.sendCode(firstPassword, email) }, enabled = !state.loading)
+        }
+
+        else -> {
             val tooShort = next.isNotEmpty() && next.length < PASSWORD_MIN_LENGTH
             val mismatch = confirm.isNotEmpty() && confirm != next
-            PasswordStepScaffold(
-                title = title,
-                supporting = "Choose a password of at least $PASSWORD_MIN_LENGTH characters.",
-                actionLabel = finalActionLabel,
-                actionEnabled = next.length >= PASSWORD_MIN_LENGTH && confirm == next,
-                onAction = onSubmit,
-                onBack = back,
-                loading = state.loading,
-                error = state.error,
+            EffySheet(
+                title = if (firstPassword) "Choose a password" else "Choose a new password",
+                onDismiss = onClose,
+                primaryLabel = if (firstPassword) "Set password" else "Change password",
+                onPrimary = { if (firstPassword) vm.setPassword(email, code, next) else vm.confirmReset(email, code, next) },
+                primaryEnabled = next.length >= PASSWORD_MIN_LENGTH && confirm == next && !state.loading,
+                primaryLoading = state.loading,
+                cancelLabel = null,
             ) {
-                PasswordField(
-                    "New password",
-                    next,
-                    onNext,
+                Text(
+                    "At least $PASSWORD_MIN_LENGTH characters. This signs you out on your other devices.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                EffyPasswordField(
+                    label = "New password", value = next, onValueChange = { next = it; vm.clearError() },
                     placeholder = "At least $PASSWORD_MIN_LENGTH characters",
                     error = if (tooShort) "Use at least $PASSWORD_MIN_LENGTH characters." else null,
                 )
-                PasswordField(
-                    "Confirm new password",
-                    confirm,
-                    onConfirm,
+                EffyPasswordField(
+                    label = "Confirm new password", value = confirm, onValueChange = { confirm = it; vm.clearError() },
                     error = if (mismatch) "These passwords don't match." else null,
                 )
+                state.error?.let { EffyInlineError(it) }
+                // A wrong or expired code is only found here, when it is sent with the password.
+                EffyTextLink("Use a different code", onClick = { code = ""; vm.clearError(); step = PasswordStep.CODE })
             }
         }
-
-        CodeStep.DONE -> PasswordDoneScreen(staySignedIn = state.staySignedIn, onContinue = vm::leave)
     }
 }
 
@@ -516,7 +279,6 @@ private fun passwordFlowViewModel(container: AppContainer) = viewModel {
     PasswordFlowViewModel(
         container.requestPasswordChallenge,
         container.setPassword,
-        container.changePassword,
         container.startPasswordReset,
         container.confirmPasswordReset,
         container.signInWithPassword,

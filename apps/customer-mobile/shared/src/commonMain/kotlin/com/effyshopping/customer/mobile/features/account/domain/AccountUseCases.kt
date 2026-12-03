@@ -39,12 +39,6 @@ class SetPassword(private val customers: CustomerRepository) {
         customers.setPassword(code.trim(), newPassword)
 }
 
-/** Change an existing password; the [current] one is required. Revokes every session. */
-class ChangePassword(private val customers: CustomerRepository) {
-    suspend operator fun invoke(current: String, newPassword: String): Customer =
-        customers.changePassword(current, newPassword)
-}
-
 /** Sign out on all devices. */
 class SignOutEverywhere(private val customers: CustomerRepository) {
     suspend operator fun invoke() = customers.signOutEverywhere()

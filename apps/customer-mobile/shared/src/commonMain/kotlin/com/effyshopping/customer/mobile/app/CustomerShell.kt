@@ -786,7 +786,6 @@ fun CustomerShell(
                 entry<CustomerNavKey.ChooseAvatar> {
                     AccountRoutes(container, CustomerNavKey.ChooseAvatar, session)
                 }
-                entry<CustomerNavKey.Password>(metadata = PinnedBarPage) { key -> AccountRoutes(container, key, session) }
 
                 // A route needs four registrations, not three, and this is the fourth.
                 //
@@ -801,7 +800,7 @@ fun CustomerShell(
                 // something navigates to the route, not that the shell can render it. Shipping the
                 // account centre without these three lines crashed the app on the first tap of
                 // "Security", on a device, after every gate was green.
-                entry<CustomerNavKey.Security> {
+                entry<CustomerNavKey.Security>(metadata = PinnedBarPage) {
                     AccountRoutes(container, CustomerNavKey.Security, session)
                 }
                 entry<CustomerNavKey.Privacy> {
@@ -809,9 +808,6 @@ fun CustomerShell(
                 }
                 entry<CustomerNavKey.DeleteAccount>(metadata = PinnedBarPage) {
                     AccountRoutes(container, CustomerNavKey.DeleteAccount, session)
-                }
-                entry<CustomerNavKey.PasswordReset>(metadata = PinnedBarPage) {
-                    AccountRoutes(container, CustomerNavKey.PasswordReset, session)
                 }
 
                 // Legal & informational documents (no session required - viewable by anyone)

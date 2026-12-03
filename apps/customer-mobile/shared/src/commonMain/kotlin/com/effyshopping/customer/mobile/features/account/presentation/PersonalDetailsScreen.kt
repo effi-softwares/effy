@@ -150,7 +150,7 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
     Column(Modifier.fillMaxSize()) {
         EffyAppBar(title = "Your details")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = EffySpacing.s, bottom = EffySpacing.xl)) {
-            Caption("About you")
+            DetailCaption("About you")
             DetailRow(Res.drawable.lucide_user, "Name", name.ifBlank { null }, add = "Add your name") {
                 given = customer.name.given.orEmpty(); family = customer.name.family.orEmpty(); editing = EditableDetail.NAME
             }
@@ -163,10 +163,13 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
             ) {
                 phone = customer.phone.orEmpty(); editing = EditableDetail.PHONE
             }
-            Caption("Signing in", Modifier.padding(top = EffySpacing.lg))
+            DetailCaption("Signing in", Modifier.padding(top = EffySpacing.lg))
             // Shown, not editable; a tap explains rather than doing nothing. Changing an email is an identity operation.
             DetailRow(
-                Res.drawable.lucide_mail, "Email", customer.email, note = "How you sign in. To change it, contact us.", locked = true,
+                Res.drawable.lucide_mail, "Email", customer.email, note = "How you sign in. To change it, contact us.",
+                trailing = {
+                    Icon(painterResource(Res.drawable.lucide_lock), contentDescription = "Can't be changed", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                },
             ) { editing = EditableDetail.EMAIL }
         }
     }
@@ -219,20 +222,24 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
     }
 }
 
-/** One detail: its icon, label and value - or, with no value, a blue "Add …" - an optional note, and a chevron or a lock. */
+/**
+ * One detail (Your details, Security): its icon, label and value - or, with no value, a blue "Add …" - an optional note, and what
+ * sits at the end (a chevron unless told otherwise). No [onClick], no tap.
+ */
 @Composable
-private fun DetailRow(
+internal fun DetailRow(
     icon: DrawableResource,
     label: String,
     value: String?,
     add: String? = null,
     note: String? = null,
-    locked: Boolean = false,
-    onClick: () -> Unit,
+    trailing: @Composable () -> Unit = { EffyChevron() },
+    onClick: (() -> Unit)? = null,
 ) {
     val missing = value == null
     Row(
-        Modifier.fillMaxWidth().heightIn(min = EffyMinTouchTarget).clickable(role = Role.Button, onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = EffyMinTouchTarget)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -253,16 +260,12 @@ private fun DetailRow(
             )
             note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
         }
-        if (locked) {
-            Icon(painterResource(Res.drawable.lucide_lock), contentDescription = "Can't be changed", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        } else {
-            EffyChevron()
-        }
+        trailing()
     }
 }
 
 @Composable
-private fun Caption(text: String, modifier: Modifier = Modifier) {
+internal fun DetailCaption(text: String, modifier: Modifier = Modifier) {
     Text(
         text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(horizontal = EffySpacing.lg).padding(bottom = EffySpacing.xs),

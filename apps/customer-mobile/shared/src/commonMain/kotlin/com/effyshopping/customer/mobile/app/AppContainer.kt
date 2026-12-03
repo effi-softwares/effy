@@ -62,7 +62,6 @@ import com.effyshopping.customer.mobile.core.session.SessionManager
 import com.effyshopping.customer.mobile.core.session.SessionState
 import com.effyshopping.customer.mobile.core.storage.devicePreferences
 import com.effyshopping.customer.mobile.features.account.data.HttpCustomerRepository
-import com.effyshopping.customer.mobile.features.account.domain.ChangePassword
 import com.effyshopping.customer.mobile.features.account.domain.CustomerRepository
 import com.effyshopping.customer.mobile.features.account.domain.GetCustomer
 import com.effyshopping.customer.mobile.features.account.domain.RequestPasswordChallenge
@@ -417,7 +416,6 @@ class AppContainer(
     val restoreAccount by lazy { RestoreAccount(closures) }
     val requestPasswordChallenge by lazy { RequestPasswordChallenge(customers) }
     val setPassword by lazy { SetPassword(customers) }
-    val changePassword by lazy { ChangePassword(customers) }
     val signOutEverywhere by lazy { SignOutEverywhere(customers) }
 
     // app services / presentation wiring
