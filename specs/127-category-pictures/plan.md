@@ -23,7 +23,13 @@ Kotlin contract already carries `imageWidths`. This feature closes four gaps:
 4. **Website** - `MediaFrame` gains `fit="contain"` (object-contain with an inset); `CategoryStrip` uses it. The aisle menu keeps
    its 16 px line icons.
 
-No migration, no new route, no contract change. Gateways unchanged. Catalog IAM gains delete on `categories/*` (and its copies).
+No migration, no new route, no contract change. Gateways unchanged. Catalog IAM gains delete on `categories/*`.
+
+## The well (operator, 2026-12-04)
+
+A **squircle**: continuous corners drawn by four cubic curves with control points 12% in from each corner - `CategoryWellShape` in
+the app and the `.sf-squircle` mask on the website, one path. Home 84 dp tile with a 60 dp picture; website 84/104 px with a 12%
+inset. (Tried first: a 16 pt soft square; the fallback remains the round well with the picture at ~70%.)
 
 ## Speed
 

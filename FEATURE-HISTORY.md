@@ -8,9 +8,9 @@ read on demand rather than in every session. Newest first. Links are relative to
 Categories get realistic 3D cut-out pictures (generated outside the platform) drawn whole in the app's and website's aisle wells.
 No migration, no new route, no contract change (101's `category.image_key`, 086's copies and `imageWidths` already existed).
 - **Server** (`catalog`): `checkCategoryPicture` (`taxonomy/images.ts`) reads the stored file when staff save `imageKey` and keeps it
-  only if it is a PNG/WebP with transparency, ≥ 512 px; otherwise it deletes the file and its standard copies and refuses
+  only if it is a PNG/WebP with transparency, ≥ 512 px; otherwise it deletes the file and refuses
   (`picture_not_clear` / `picture_too_small` / `picture_unreadable` / `not_uploaded` - a missing key answers 403 without list access).
-  The presign refuses JPEG. IAM: delete + list-versions on `categories/*` and `renditions/categories/*` only (contract test).
+  The presign refuses JPEG. IAM: delete + list-versions on `categories/*` only (contract test).
 - **Back-office**: Categories & attributes › **Upload pictures** (admin/manager) - a dialog over `StaticTable` (≤ 200 files): each file
   matched to the ACTIVE category whose key is its name (`Fresh Fruit.png` → `fresh-fruit`), checked in the browser (type, 10 MB,
   ≥ 512 px, four clear corners - catches a painted checkerboard), shown on a light and a dark ground, uploaded three at a time through
@@ -18,7 +18,10 @@ No migration, no new route, no contract change (101's `category.image_key`, 086'
 - **Website**: `MediaFrame fit="contain"` (object-contain, 9% inset); `CategoryStrip` uses it. The aisle menu keeps 16 px line icons.
 - **App**: `CategoryPicture` (core/presentation) - `ContentScale.Fit`, the copy for its size via `pictureUrl` (`core/image/Renditions.kt`,
   the Kotlin twin of `renditionUrl`, held to `media.fixtures.json`'s cases), the well drawn first, 150 ms fade, the icon on error, no
-  shimmer; unclipped over Home's round well. `PrefetchPictures` fetches a browse level's copies when it is shown. `Category` /
+  shimmer. ⚠ The well is a **squircle** (operator 2026-12-04, after trying a 16 pt soft square): `CategoryWellShape`, four cubics
+  with control points 12% in from each corner, and customer-web's `.sf-squircle` mask - the SAME path; its corner sits ~11% in, so
+  a picture inset ≥ 12% is never clipped. Home 84 dp tile / 60 dp picture, browse tile inset 16 dp, website 84/104 px, 12% inset;
+  skeletons the same shape. `PrefetchPictures` fetches a browse level's copies when it is shown. `Category` /
   `CategoryShortcut` gained `imageWidths`.
 - **Pictures**: `~/Projects/category-icon-kit` (outside the repo): `prepare.py <set>` trims to the object, centres it at 88% of a
   1024 px square, refuses a picture without real transparency, writes `out/<key>.png` and `review.png`. Pilot: 16 departments

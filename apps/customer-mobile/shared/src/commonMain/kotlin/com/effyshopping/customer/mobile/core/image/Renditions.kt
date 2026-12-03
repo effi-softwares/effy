@@ -1,16 +1,10 @@
 package com.effyshopping.customer.mobile.core.image
 
-/**
- * A shopper picture's smaller copies (086), the app's twin of `renditionUrl` in `@effy/shared-types/media.ts`: the server sends
- * the permanent address and the widths that exist (`imageWidths`), and each copy lives at
- * `<origin>/renditions/<key without extension>/w<width>.webp`. Held to the same cases as `media.fixtures.json` by
- * `RenditionsTest`.
- */
+// The twin of `renditionUrl` in `@effy/shared-types/media.ts`, held to `media.fixtures.json`'s cases by `RenditionsTest`.
 
-/** No copy is wider than this (`MAX_RENDITION_WIDTH`). */
 const val MAX_RENDITION_WIDTH = 1280
 
-/** The address of one copy, or null when [imageUrl] is not an absolute address or [width] is outside 1..[MAX_RENDITION_WIDTH]. */
+/** `<origin>/renditions/<key without extension>/w<width>.webp`, or null for a bad address or width. */
 fun renditionUrl(imageUrl: String, width: Int): String? {
     if (width !in 1..MAX_RENDITION_WIDTH) return null
     val scheme = imageUrl.indexOf("://")
@@ -24,10 +18,7 @@ fun renditionUrl(imageUrl: String, width: Int): String? {
     return "${imageUrl.substring(0, slash)}/renditions/$stem/w$width.webp"
 }
 
-/**
- * The address to load for a picture drawn [px] pixels wide: the smallest copy at least that wide, else the largest copy there is
- * (a little soft beats a megabyte), else the original when no copy exists yet.
- */
+/** The smallest copy at least [px] wide, else the largest copy, else the original when there are no copies. */
 fun pictureUrl(imageUrl: String, widths: List<Int>, px: Int): String {
     if (widths.isEmpty()) return imageUrl
     val width = widths.sorted().firstOrNull { it >= px } ?: widths.max()

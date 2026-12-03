@@ -40,22 +40,16 @@ describe("127 - a category picture has a clear background", () => {
     expect(s.removed).toEqual([]);
   });
 
-  it("refuses an opaque picture and deletes it with its copies", async () => {
+  it("refuses an opaque picture and deletes it", async () => {
     const s = store(png(1024, 1024, 2));
     await expect(checkCategoryPicture(ID, KEY, s)).rejects.toMatchObject({ code: "picture_not_clear", kind: "validation" });
-    expect(s.removed).toEqual([
-      KEY,
-      `renditions/categories/${ID}/abc/w160.webp`,
-      `renditions/categories/${ID}/abc/w320.webp`,
-      `renditions/categories/${ID}/abc/w640.webp`,
-      `renditions/categories/${ID}/abc/w1280.webp`,
-    ]);
+    expect(s.removed).toEqual([KEY]);
   });
 
   it("refuses a small picture", async () => {
     const s = store(png(400, 400, 6));
     await expect(checkCategoryPicture(ID, KEY, s)).rejects.toMatchObject({ code: "picture_too_small" });
-    expect(s.removed[0]).toBe(KEY);
+    expect(s.removed).toEqual([KEY]);
   });
 
   it("refuses a file that is not a picture", async () => {

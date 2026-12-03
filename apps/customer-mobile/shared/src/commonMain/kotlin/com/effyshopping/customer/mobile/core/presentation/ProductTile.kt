@@ -379,7 +379,7 @@ fun EffyPromoBanner(
 }
 
 /**
- * One aisle shortcut: a round zinc well with the aisle's picture (127: whole, never cropped) or glyph, the name beneath (Main board).
+ * One aisle shortcut: a squircle well with the aisle's picture or glyph, the name beneath.
  * The whole column is the target.
  */
 @Composable
@@ -396,21 +396,22 @@ fun EffyCategoryShortcut(
     val interactions = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .widthIn(min = 76.dp, max = 88.dp)
+            .widthIn(min = 84.dp, max = 92.dp)
             .effyPress(interactions, 0.95f)
             .clip(EffyStorefrontShape.card)
             .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(vertical = EffySpacing.xs, horizontal = EffySpacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // The well, then the picture over it - unclipped, so a 3D cut-out may sit a little proud of the circle (127).
-        Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.matchParentSize().clip(CircleShape).background(EffySurface.tint))
+        Box(
+            modifier = Modifier.size(84.dp).clip(CategoryWellShape).background(EffySurface.tint),
+            contentAlignment = Alignment.Center,
+        ) {
             CategoryPicture(
                 imageUrl = imageUrl,
                 imageWidths = imageWidths,
-                size = 64.dp,
-                modifier = Modifier.size(64.dp),
+                size = 60.dp,
+                modifier = Modifier.size(60.dp),
                 glyph = {
                     Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onSurface)
                 },
@@ -420,6 +421,8 @@ fun EffyCategoryShortcut(
             label,
             modifier = Modifier.padding(top = EffySpacing.s),
             style = MaterialTheme.typography.labelMedium,
+            // Two lines always, so every cell is the same height and the rows stay level.
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,

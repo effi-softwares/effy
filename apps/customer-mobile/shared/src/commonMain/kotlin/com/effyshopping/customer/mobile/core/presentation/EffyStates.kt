@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -211,8 +210,8 @@ fun EffyHomeSkeleton(modifier: Modifier = Modifier) {
                 userScrollEnabled = false,
             ) {
                 items(6) {
-                    Column(modifier = Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        EffySkeletonShape(CircleShape, Modifier.size(60.dp))
+                    Column(modifier = Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        EffySkeletonShape(CategoryWellShape, Modifier.size(84.dp))
                         EffySkeletonBlock(Modifier.padding(top = EffySpacing.s).width(44.dp).height(11.dp), radius = EffyStorefrontShape.sm)
                     }
                 }

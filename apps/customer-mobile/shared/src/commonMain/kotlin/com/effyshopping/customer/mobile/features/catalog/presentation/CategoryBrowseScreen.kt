@@ -35,11 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
 import com.effyshopping.customer.mobile.core.presentation.CategoryPicture
+import com.effyshopping.customer.mobile.core.presentation.CategoryWellShape
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
 import com.effyshopping.customer.mobile.core.presentation.EffyLoading
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
+import com.effyshopping.customer.mobile.core.presentation.EffySkeletonShape
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonText
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
@@ -78,7 +80,6 @@ fun CategoryBrowseScreen(
             CategoryBrowseUiState.Loading -> BrowseSkeleton()
             CategoryBrowseUiState.Error -> EffyErrorState(title = "Couldn't load the aisles", onRetry = vm::load)
             is CategoryBrowseUiState.Ready -> {
-                // 127: the whole level's pictures are fetched now, so the tiles below the fold are ready when they scroll in.
                 PrefetchPictures(s.level.children.map { it.imageUrl to it.imageWidths }, AislePictureSize)
                 LazyVerticalGrid(
                 columns = GridCells.Fixed(BrowseColumns),
@@ -112,7 +113,7 @@ fun CategoryBrowseScreen(
 
 private const val BrowseColumns = 3
 
-/** About how wide a tile's picture is drawn (a third of a phone, less the gaps and its inset): picks the 320 px copy. */
+/** About how wide a tile's picture is drawn on a phone. */
 private val AislePictureSize = 96.dp
 
 /** "All in Dairy & eggs · 124": the whole level's products, one framed row above the grid. */
@@ -138,7 +139,7 @@ private fun AllInRow(name: String, count: Int, onClick: () -> Unit) {
     }
 }
 
-/** One category: its picture in a rounded square (its icon when it has none, or the picture fails), its name, its count. */
+/** One category: its picture in the squircle well (its icon when it has none, or the picture fails), its name, its count. */
 @Composable
 private fun AisleTile(category: Category, onClick: () -> Unit) {
     Column(
@@ -148,15 +149,14 @@ private fun AisleTile(category: Category, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) { contentDescription = "${category.name}, ${category.productCount} products" },
     ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(EffyStorefrontShape.card).background(EffySurface.tint),
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(CategoryWellShape).background(EffySurface.tint),
             contentAlignment = Alignment.Center,
         ) {
-            // 127: the whole cut-out, inset from the tile's edge; never cropped.
             CategoryPicture(
                 imageUrl = category.imageUrl,
                 imageWidths = category.imageWidths,
                 size = AislePictureSize,
-                modifier = Modifier.fillMaxSize().padding(EffySpacing.s),
+                modifier = Modifier.fillMaxSize().padding(EffySpacing.md + EffySpacing.xs),
                 glyph = {
                     Icon(painterResource(categoryIcon(category.icon)), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(32.dp))
                 },
@@ -184,7 +184,7 @@ private fun BrowseSkeleton() {
                 Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
                     repeat(BrowseColumns) { c ->
                         Column(Modifier.weight(1f)) {
-                            EffySkeletonBlock(Modifier.fillMaxWidth().aspectRatio(1f), radius = EffyStorefrontShape.lg)
+                            EffySkeletonShape(CategoryWellShape, Modifier.fillMaxWidth().aspectRatio(1f))
                             EffySkeletonText(type.labelLarge, Modifier.fillMaxWidth().padding(top = EffySpacing.s), widthFraction = listOf(0.7f, 0.5f, 0.8f)[(r + c) % 3])
                             EffySkeletonText(type.bodySmall, Modifier.fillMaxWidth(), widthFraction = 0.55f)
                         }

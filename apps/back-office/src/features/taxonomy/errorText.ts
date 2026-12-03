@@ -3,6 +3,8 @@ import { isDomainError } from "@effy/api-client"
 
 import { CATEGORY_DEPTH_MAX, PLACEMENTS_MAX } from "@effy/shared-types"
 
+import { PICTURE_PROBLEM_WORDS } from "./pictures"
+
 /** The taxonomy routes' refusal codes, in the console's words. Server text is never shown. */
 const CODES: Record<string, string> = {
   category_too_deep: `The tree is ${CATEGORY_DEPTH_MAX} levels deep at most.`,
@@ -16,9 +18,9 @@ const CODES: Record<string, string> = {
   invalid_icon: "Choose one of the listed icons.",
   invalid_image: "Upload the picture again.",
   unsupported_media_type: "Use a PNG or WebP picture with a clear background, up to 10 MB.",
-  picture_not_clear: "The picture has no clear background.",
-  picture_too_small: "The picture must be at least 512 pixels on its longer side.",
-  picture_unreadable: "This file can't be read as a picture.",
+  picture_not_clear: PICTURE_PROBLEM_WORDS.opaque,
+  picture_too_small: PICTURE_PROBLEM_WORDS.small,
+  picture_unreadable: PICTURE_PROBLEM_WORDS.unreadable,
   not_uploaded: "The picture hasn't finished uploading. Try again.",
   attribute_name_taken: "Another attribute already has that name.",
   attribute_is_stock_date: "Expiry, packed and batch dates are recorded with stock, not as product details.",

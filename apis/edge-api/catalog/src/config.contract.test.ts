@@ -37,12 +37,8 @@ describe("catalog deployment contract — serverless.yml declares what the servi
   it("reads product images, and writes only category pictures (101), Effy's product pictures and import staging (102)", () => {
     expect(yaml).toContain("s3:GetObject");
     expect(yaml).not.toMatch(/s3:\*/);
-    // 127: deletes only a refused category picture and its copies - never a product's picture.
-    const del = /- s3:DeleteObjectVersion\s*\n\s*Resource:\s*\n((?:\s*- \S+\n)+)/.exec(yaml)?.[1] ?? "";
-    expect([...del.matchAll(/- (\S+)/g)].map((m) => m[1])).toEqual([
-      "arn:aws:s3:::effy-${sls:stage}-product-media/categories/*",
-      "arn:aws:s3:::effy-${sls:stage}-product-media/renditions/categories/*",
-    ]);
+    // 127: deletes only a refused category picture - never a product's picture.
+    expect(yaml).toMatch(/- s3:DeleteObjectVersion\s*\n\s*Resource: arn:aws:s3:::effy-\$\{sls:stage\}-product-media\/categories\/\*\n/);
     expect(yaml.match(/s3:DeleteObject\b/g)?.length).toBe(1);
     // The only writes: presigned uploads under categories/ and products/, and the import worker's imports/.
     const block = /Action: s3:PutObject\s*\n\s*Resource:\s*\n((?:\s*(?:#.*|- \S+)\n)+)/.exec(yaml)?.[1] ?? "";

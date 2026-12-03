@@ -1,8 +1,5 @@
-// A category's picture (101, 127): a presigned upload under `categories/<id>/` and its public address, the same
+// A category's picture (101): a presigned upload under `categories/<id>/` and its public address, the same
 // one shoppers are sent (the `categories/` prefix is public: media.tf, media-public.ts).
-// 127: a picture is kept only if it is a PNG or WebP with a clear background, at least 512 px on its longer side - the app and
-// the website draw it whole inside a well, so a photograph's square ground would show. Checked from the stored file's own
-// bytes when staff save the key (the upload itself is a presigned PUT this service never sees); a refused file is deleted.
 import {
   deleteMediaVersions,
   hasImageAlpha,
@@ -14,15 +11,13 @@ import {
   readImageDimensions,
   readObjectPrefix,
 } from "@effy/edge-shared";
-import { RENDITION_WIDTHS } from "@effy/shared-types";
 import { TaxonomyRefusal } from "@effy/edge-shared/catalog";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The smallest a category picture may be on its longer side: the browse tile's 640 px copy needs most of it. */
 export const MIN_CATEGORY_PICTURE_SIDE = 512;
 
-/** Enough of the file for its header: the size, and a PNG's `tRNS` chunk before the first `IDAT`. */
+/** Enough of the file for its size and a PNG's `tRNS` chunk. */
 const HEADER_BYTES = 64 * 1024;
 
 const PICTURE_TYPES = new Set(["image/png", "image/webp"]);
@@ -47,19 +42,21 @@ export async function categoryImageUpload(categoryId: string, contentType: unkno
   }
 }
 
-/** What the check needs from storage; the service passes the real ones, tests their own. */
 export interface PictureStore {
   read: (key: string, bytes: number) => Promise<Buffer>;
   remove: (key: string) => Promise<void>;
 }
 
-export const mediaStore: PictureStore = { read: readObjectPrefix, remove: deleteMediaVersions };
-
 /**
- * Keeps an uploaded category picture or refuses it (and deletes the file, with any copy the media worker may already have
- * made at a standard width). `imageKey` must already be under the category's own folder (`updateCategory` holds that too).
+ * 127: keeps an uploaded picture only if it is a PNG or WebP with transparency, at least 512 px on its longer side (the app and
+ * the website draw it whole in a well); otherwise deletes the file and refuses. Read from the stored file: the upload is a
+ * presigned PUT this service never sees.
  */
-export async function checkCategoryPicture(categoryId: string, imageKey: string, store: PictureStore = mediaStore): Promise<void> {
+export async function checkCategoryPicture(
+  categoryId: string,
+  imageKey: string,
+  store: PictureStore = { read: readObjectPrefix, remove: deleteMediaVersions },
+): Promise<void> {
   if (!imageKey.startsWith(`categories/${categoryId}/`) || imageKey.includes("..")) {
     throw new TaxonomyRefusal("validation", "invalid_image", "upload the picture for this category first", [
       { field: "imageKey", message: "upload the picture for this category first" },
@@ -79,10 +76,7 @@ export async function checkCategoryPicture(categoryId: string, imageKey: string,
   }
 
   const refuse = async (code: string, message: string): Promise<never> => {
-    const stem = imageKey.replace(/\.[^./]+$/, "");
-    await Promise.all(
-      [imageKey, ...RENDITION_WIDTHS.map((w) => `renditions/${stem}/w${w}.webp`)].map((k) => store.remove(k).catch(() => undefined)),
-    );
+    await store.remove(imageKey).catch(() => undefined);
     throw new TaxonomyRefusal("validation", code, message, [{ field: "imageKey", message }]);
   };
 

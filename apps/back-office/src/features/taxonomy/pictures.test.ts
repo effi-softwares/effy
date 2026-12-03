@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { TaxonomyCategoryDTO } from "@effy/shared-types"
 
-import { cornersClear, fileProblem, keyOfFileName, matchPictureFiles, pixelProblem } from "./pictures"
+import { fileProblem, keyOfFileName, matchPictureFiles } from "./pictures"
 
 function cat(id: string, parentId: string | null, over: Partial<TaxonomyCategoryDTO> = {}): TaxonomyCategoryDTO {
   return {
@@ -50,18 +50,5 @@ describe("127 - category pictures", () => {
     expect(fileProblem({ type: "image/webp", size: 10 })).toBeNull()
     expect(fileProblem({ type: "image/jpeg", size: 10 })).toBe("type")
     expect(fileProblem({ type: "image/png", size: 11 * 1024 * 1024 })).toBe("large")
-  })
-
-  it("at least 512 px on the longer side, and clear corners", () => {
-    expect(pixelProblem({ width: 1024, height: 1024, clearCorners: true })).toBeNull()
-    expect(pixelProblem({ width: 512, height: 200, clearCorners: true })).toBeNull()
-    expect(pixelProblem({ width: 500, height: 500, clearCorners: true })).toBe("small")
-    expect(pixelProblem({ width: 1024, height: 1024, clearCorners: false })).toBe("opaque")
-  })
-
-  it("corners are clear only when every sampled alpha is near zero", () => {
-    expect(cornersClear([0, 0, 3, 24])).toBe(true)
-    expect(cornersClear([0, 0, 255])).toBe(false)
-    expect(cornersClear([])).toBe(true)
   })
 })

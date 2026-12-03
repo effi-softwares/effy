@@ -6,7 +6,7 @@
 
 - [X] T001 Keep a category picture only if it is a PNG/WebP with transparency, ≥ 512 px; refuse and delete otherwise - `checkCategoryPicture` in `apis/edge-api/catalog/src/taxonomy/images.ts`, called by `service.update` before the write; the presign refuses JPEG
 - [X] T002 [P] Tests for T001 in `apis/edge-api/catalog/src/taxonomy/images.test.ts`
-- [X] T003 [P] Catalog IAM: delete (and list versions) on `categories/*` and `renditions/categories/*` in `apis/edge-api/catalog/serverless.yml`
+- [X] T003 [P] Catalog IAM: delete (and list versions) on `categories/*` in `apis/edge-api/catalog/serverless.yml`
 
 ## Phase 2: Back-office (US1, US3)
 

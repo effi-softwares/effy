@@ -66,22 +66,18 @@ provider:
             - arn:aws:s3:::effy-${sls:stage}-product-media/products/*
             # The import worker stages fetched pictures here (private, never notified), then copies them to products/.
             - arn:aws:s3:::effy-${sls:stage}-product-media/imports/*
-        # 127: a category picture without a clear background is deleted (the file, and any copy already made of it).
+        # 127: a category picture without a clear background is deleted.
         - Effect: Allow
           Action:
             - s3:DeleteObject
             - s3:DeleteObjectVersion
-          Resource:
-            - arn:aws:s3:::effy-${sls:stage}-product-media/categories/*
-            - arn:aws:s3:::effy-${sls:stage}-product-media/renditions/categories/*
+          Resource: arn:aws:s3:::effy-${sls:stage}-product-media/categories/*
         - Effect: Allow
           Action: s3:ListBucketVersions
           Resource: arn:aws:s3:::effy-${sls:stage}-product-media
           Condition:
             StringLike:
-              s3:prefix:
-                - categories/*
-                - renditions/categories/*
+              s3:prefix: categories/*
         - Effect: Allow
           Action: sqs:SendMessage
           Resource: ${ssm:/effy/${sls:stage}/catalog/product_import_queue_arn}

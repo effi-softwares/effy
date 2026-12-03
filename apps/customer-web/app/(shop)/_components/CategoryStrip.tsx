@@ -7,11 +7,11 @@ import { MediaFrame, SectionShell } from "@/components/storefront/kit"
 import { Bone } from "@/components/ui/skeletons"
 
 /**
- * The category shortcut row: circular tiles and a "Shop all products" action into `/search`. A tile is
+ * The category shortcut row: squircle tiles and a "Shop all products" action into `/search`. A tile is
  * the picture staff attached to the category, else the icon they chose, else the default glyph - never a
  * product's photograph (the server sends only the category's own picture).
  * Stocked categories only (filtering is exact-match, and `productCount` does not roll up from children,
- * so in practice leaves only). The scrollbar is hidden but scrolling is not; the fixed 80/96px tiles
+ * so in practice leaves only). The scrollbar is hidden but scrolling is not; the fixed 84/104px tiles
  * leave a partial tile at the edge as the affordance, so keep them fixed.
  */
 
@@ -51,8 +51,7 @@ export function CategoryStrip({ categories }: { categories: StorefrontCategoryDT
   )
 }
 
-/** Picture → chosen icon → default glyph (`categoryIcon` resolves the last two). A picture is a cut-out (127): drawn whole in the
- * round well, never cropped. */
+/** Picture (drawn whole) → chosen icon → default glyph (`categoryIcon` resolves the last two). */
 function CategoryFace({ category }: { category: StorefrontCategoryDTO }) {
   if (category.imageUrl) {
     return (
@@ -61,10 +60,10 @@ function CategoryFace({ category }: { category: StorefrontCategoryDTO }) {
         widths={category.imageWidths}
         alt=""
         ratio="square"
-        rounded="rounded-full"
+        rounded="sf-squircle"
         fit="contain"
-        sizes="96px"
-        className="w-18 transition-shadow sm:w-24"
+        sizes="104px"
+        className="w-21 transition-shadow sm:w-26"
       />
     )
   }
@@ -73,7 +72,7 @@ function CategoryFace({ category }: { category: StorefrontCategoryDTO }) {
     <span
       aria-hidden="true"
       data-testid="category-icon-tile"
-      className="flex aspect-square w-18 items-center justify-center rounded-full bg-muted text-foreground sm:w-24"
+      className="sf-squircle flex aspect-square w-21 items-center justify-center bg-muted text-foreground sm:w-26"
     >
       <Icon className="size-8 sm:size-10" strokeWidth={1.5} />
     </span>
@@ -87,7 +86,7 @@ export function CategoryStripSkeleton() {
       <ul className="-mx-4 flex gap-2 overflow-hidden px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         {Array.from({ length: 8 }, (_, i) => (
           <li key={i} className="flex w-22 shrink-0 flex-col items-center gap-3 py-2 sm:w-28">
-            <Bone className="aspect-square w-18 rounded-full sm:w-24" />
+            <Bone className="sf-squircle aspect-square w-21 sm:w-26" />
             <Bone kind="small" className="w-14" />
           </li>
         ))}

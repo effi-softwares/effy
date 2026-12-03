@@ -47,6 +47,7 @@ import { FormPreview } from "./FormPreview"
 import { index, isLeaf, pathOf, pathText, type Category } from "./model"
 import { checkPicture, MIN_PICTURE_SIDE, PICTURE_ACCEPT, PICTURE_PROBLEM_WORDS } from "./pictures"
 import { useSetCategoryStatus, useUpdateCategory, useUploadCategoryImage } from "./queries"
+import { PicturePreview } from "./UploadPicturesDialog"
 
 type Tab = "general" | "defaults" | "attributes" | "products"
 
@@ -228,15 +229,7 @@ function GeneralTab({ category, editable }: { category: Category; editable: bool
         </p>
         <div className="flex items-center gap-3">
           {category.imageUrl ? (
-            <div className="flex gap-1.5">
-              {/* The same picture on a light and a dark ground: a cut-out reads on both. */}
-              <span className="grid size-20 place-items-center rounded-md border border-border bg-white p-1.5">
-                <img src={category.imageUrl} alt="" className="size-full object-contain" />
-              </span>
-              <span className="dark grid size-20 place-items-center rounded-md border border-border bg-muted p-1.5">
-                <img src={category.imageUrl} alt="" className="size-full object-contain" />
-              </span>
-            </div>
+            <PicturePreview src={category.imageUrl} className="size-20" />
           ) : (
             <div className="grid size-20 place-items-center rounded-md border border-dashed border-border text-muted-foreground">
               <ImagePlus className="size-5" />
@@ -256,7 +249,6 @@ function GeneralTab({ category, editable }: { category: Category; editable: bool
                       e.target.value = ""
                       if (!file) return
                       setError(null)
-                      // 127: the server checks again; this names the problem before anything is uploaded.
                       const problem = await checkPicture(file)
                       if (problem) return setError(PICTURE_PROBLEM_WORDS[problem])
                       upload.mutate({ id: category.id, file }, { onError: (err) => setError(taxonomyErrorText(err)) })
