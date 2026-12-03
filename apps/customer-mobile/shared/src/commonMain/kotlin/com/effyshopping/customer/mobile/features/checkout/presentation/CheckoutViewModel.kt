@@ -101,8 +101,8 @@ sealed interface CheckoutUiState {
          * editing instructions for one order must never rewrite the saved default unasked.
          */
         val saveInstructions: Boolean = false,
-        /** Pay with points? ON by default whenever the shopper has some (FR-012: the most they can). */
-        val usePoints: Boolean = true,
+        /** Pay with points? OFF until the shopper turns it on (operator, 2026-12-03); on, the most they can (FR-012). */
+        val usePoints: Boolean = false,
         /**
          * A one-shot: points paid for the whole order, which is already placed. The screen opens
          * its receipt and disarms this via [CheckoutViewModel.placedConsumed].

@@ -439,7 +439,7 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
 
     Column(Modifier.fillMaxSize()) {
         EffyAppBar(title = "Security")
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = EffySpacing.s, bottom = EffySpacing.xl)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = EffySpacing.md, bottom = EffySpacing.xl)) {
             DetailCaption("Ways to sign in")
             DetailRow(
                 Res.drawable.lucide_mail, "Email code", customer.email, note = "A 6-digit code each time you sign in",

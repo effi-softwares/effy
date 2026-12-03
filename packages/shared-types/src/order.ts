@@ -120,7 +120,11 @@ export interface OrderShortfallDTO {
 
 /** An anonymous fulfilment portion: no shop name, id, or anything implying who fulfils it. */
 export interface OrderFulfillmentDTO {
-  status: "pending" | "received" | "picking" | "ready_for_pickup" | "collected" | "delivered";
+  /**
+   * Every state a portion can be in - the server sends it as stored. A cancelled or refunded order's portions are `withdrawn`, a
+   * portion a shop could not supply `unfulfillable`; leaving them out made the app unable to read such an order's receipt.
+   */
+  status: "pending" | "received" | "picking" | "ready_for_pickup" | "collected" | "delivered" | "unfulfillable" | "withdrawn";
   itemCount: number;
   subtotalAmount: string;
   /** Present only once the portion is terminal; absent while picking. */

@@ -10,6 +10,7 @@ import com.effyshopping.customer.mobile.features.notifications.domain.InboxItem
 import com.effyshopping.customer.mobile.features.notifications.domain.InboxPage
 import com.effyshopping.customer.mobile.features.notifications.domain.InboxRepository
 import com.effyshopping.customer.mobile.features.notifications.presentation.InboxViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -79,6 +80,17 @@ class InboxViewModelTest {
     @Test
     fun only_the_categories_the_shopper_has_are_offered() {
         assertEquals(listOf("orders", "points"), vm(FakeRepo()).state.value.chips.map { it.key })
+    }
+
+    @Test
+    fun switching_a_filter_keeps_the_list_on_screen_until_the_chosen_one_arrives() {
+        val repo = FakeRepo()
+        val vm = vm(repo)
+        repo.items = listOf(item("u", "2026-11-09T08:00:00.000000Z"))
+        vm.selectFilter(InboxFilter.UNREAD)
+        assertFalse(vm.state.value.loading)
+        assertEquals(listOf("u"), vm.state.value.items.map { it.id })
+        assertTrue("page:unread:-:-" in repo.calls)
     }
 
     @Test
@@ -190,15 +202,33 @@ class InboxViewModelTest {
     }
 
     @Test
-    fun a_short_inbox_has_no_tabs_a_filtered_one_keeps_them() {
-        val repo = threaded()
+    fun undo_waits_for_the_archive_so_the_restore_is_never_sent_first() {
+        val gate = CompletableDeferred<Unit>()
+        val repo = object : InboxRepository by FakeRepo() {
+            val sent = mutableListOf<String>()
+            override suspend fun setArchived(id: String, archived: Boolean) {
+                if (archived) gate.await()
+                sent += "$id:$archived"
+            }
+        }
+        val vm = InboxViewModel(InboxActions(repo), MutableSharedFlow(), onCount = {}, track = {})
+        val moved = vm.archive(vm.state.value.rows.first())!!
+        vm.undo(moved)
+        assertTrue(repo.sent.isEmpty(), "the restore waits")
+        gate.complete(Unit)
+        assertEquals(listOf("b:true", "b:false"), repo.sent)
+    }
+
+    @Test
+    fun archived_lists_what_was_archived_and_a_swipe_there_restores_it() {
+        val repo = FakeRepo()
         val vm = vm(repo)
-        assertTrue(vm.state.value.showTabs, "more to load: tabs")
-        repo.items = repo.items.take(2)
-        val short = vm(FakeRepo().apply { pinned = emptyList(); items = repo.items })
-        // The fake always says there is another page on the first read; a single page is what hides them.
-        assertTrue(short.state.value.nextCursor != null)
-        vm.selectFilter(InboxFilter.UNREAD)
-        assertTrue(vm.state.value.showTabs)
+        vm.selectFilter(InboxFilter.ARCHIVED)
+        assertTrue("page:archived:-:-" in repo.calls)
+        val moved = vm.restore(vm.state.value.rows.first())!!
+        assertFalse(moved.archived)
+        assertEquals(listOf("archived:b:false"), repo.calls.filter { it.startsWith("archived") })
+        vm.undo(moved)
+        assertEquals(listOf("archived:b:false", "archived:b:true"), repo.calls.filter { it.startsWith("archived") })
     }
 }

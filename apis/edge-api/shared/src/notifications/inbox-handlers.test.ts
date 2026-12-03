@@ -49,6 +49,13 @@ describe("inbox routes (110)", () => {
     expect(d.list).toHaveBeenCalledWith("sub-1", "shop", { filter: "unread", categories: ["stock"], cursor, limit: 20 });
   });
 
+  it("lists what was archived", async () => {
+    const d = deps();
+    const res = await makeInboxHandlers("customer", d).list(event({ query: { filter: "archived" } }), ctx);
+    expect(res.statusCode).toBe(200);
+    expect(d.list).toHaveBeenCalledWith("sub-1", "customer", { filter: "archived", categories: undefined, cursor: undefined, limit: undefined });
+  });
+
   it.each([
     ["customer", { category: "stock" }],
     ["shop", { category: "points" }],

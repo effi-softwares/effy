@@ -5,6 +5,7 @@
 // notification's state (notifications.guard.test.ts).
 //
 // Listed  = not archived and not ended.
+// Archived = archived and not ended (the Archived filter); nothing is pinned apart there.
 // Unseen  = listed and never seen (the bell).
 // Pinned  = listed, important, unread and its pin not yet passed; sent apart from the time-ordered pages and never in
 //           them, so a cursor stays exact.
@@ -31,6 +32,7 @@ export const INBOX_MAX_PAGE_SIZE = 50;
 const ENDS_SHOWN = new Set(["offers", "news", "announcements", "important"]);
 
 const LISTED = `recipient_sub = $1 AND audience = $2 AND archived_at IS NULL AND (expires_at IS NULL OR expires_at > now())`;
+const ARCHIVED = `recipient_sub = $1 AND audience = $2 AND archived_at IS NOT NULL AND (expires_at IS NULL OR expires_at > now())`;
 const PINNED = `importance = 'important' AND read_at IS NULL AND pinned_until IS NOT NULL AND pinned_until > now()`;
 /** Microseconds kept, so a cut-off or cursor built from it names exactly this row. */
 const STAMP = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
@@ -168,7 +170,8 @@ export async function listInbox(
   if (query.cursor && !after) throw new Error("inbox: invalid cursor");
 
   const params: unknown[] = [sub, audience];
-  const where = [LISTED];
+  const archived = query.filter === "archived";
+  const where = [archived ? ARCHIVED : LISTED];
   if (query.filter === "unread") where.push("read_at IS NULL");
   if (query.categories && query.categories.length > 0) {
     params.push([...query.categories]);
@@ -177,7 +180,7 @@ export async function listInbox(
   const filtered = where.join(" AND ");
 
   const pageParams = [...params];
-  let page = `${filtered} AND NOT (${PINNED})`;
+  let page = archived ? filtered : `${filtered} AND NOT (${PINNED})`;
   if (after) {
     pageParams.push(after.createdAt, after.id);
     page += ` AND (created_at, id) < ($${pageParams.length - 1}::timestamptz, $${pageParams.length}::uuid)`;
@@ -194,7 +197,7 @@ export async function listInbox(
 
   const first = !after;
   const [pinned, categories, unseen] = await Promise.all([
-    first
+    first && !archived
       ? db.query<Row>(`SELECT ${COLUMNS} FROM public.notification WHERE ${filtered} AND ${PINNED} ORDER BY created_at DESC, id DESC`, params)
       : Promise.resolve({ rows: [] as Row[] }),
     first

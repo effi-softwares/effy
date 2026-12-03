@@ -215,8 +215,8 @@ export function CheckoutFlow({ initialAddresses }: { initialAddresses: AddressDT
   const serviced = quote?.serviced === true
   const totalCents = Math.max(0, parseCents(estimate.itemSubtotal) - goodsDiscountCents) + deliveryCents - deliveryOfferCents
 
-  // Points. ON by default at the most they can use; `chosenPoints` null = "the most".
-  const [usePoints, setUsePoints] = useState(true)
+  // Points. OFF until the shopper turns them on (operator, 2026-12-03); on, the most they can use - `chosenPoints` null = "the most".
+  const [usePoints, setUsePoints] = useState(false)
   const [chosenPoints, setChosenPoints] = useState<number | null>(null)
   const split = useMemo(
     () => splitTotal(quote?.points, totalCents, usePoints ? (chosenPoints ?? Number.MAX_SAFE_INTEGER) : 0),

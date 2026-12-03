@@ -1,5 +1,11 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyRowText
+import com.effyshopping.customer.mobile.resources.lucide_message_circle
+import com.effyshopping.customer.mobile.resources.lucide_circle_help
+import com.effyshopping.customer.mobile.core.presentation.EffyChevron
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.layout.aspectRatio
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.customer.mobile.core.presentation.EffyNote
 import com.effyshopping.customer.mobile.core.presentation.EffyPageHero
@@ -85,7 +91,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import org.jetbrains.compose.resources.DrawableResource
 import com.effyshopping.customer.mobile.core.presentation.EffySize
-import com.effyshopping.customer.mobile.resources.lucide_file_text
 import com.effyshopping.customer.mobile.resources.lucide_map_pin
 import com.effyshopping.customer.mobile.resources.lucide_mail
 import com.effyshopping.customer.mobile.resources.lucide_credit_card
@@ -246,22 +251,27 @@ fun ReceiptScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         EffyAppBar(title = title)
         EffyPullToRefresh(onRefresh = vm::refresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
+        // The end of checkout keeps its gutter; Order details runs its rows edge to edge, as the Account pages do.
+        val details = onDone == null
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
+                .padding(horizontal = if (details) 0.dp else EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(if (details) 0.dp else EffySpacing.xl),
         ) {
             when (val s = state) {
-                ReceiptUiState.Loading -> ReceiptSkeleton()
+                ReceiptUiState.Loading -> Box(Modifier.padding(horizontal = if (details) EffySpacing.lg else 0.dp)) { ReceiptSkeleton() }
                 ReceiptUiState.Pending -> EffyPageHero(
                     title = "We’re confirming your payment",
                     icon = Res.drawable.lucide_refresh_cw,
                     body = "Your order will appear in your order history shortly.",
+                    modifier = Modifier.padding(horizontal = if (details) EffySpacing.lg else 0.dp),
                 )
-                is ReceiptUiState.Ready -> ReceiptBody(container, s.receipt, confirmation = onDone != null, onProductClick = onProductClick)
+                is ReceiptUiState.Ready ->
+                    if (details) OrderDetailBody(container, s.receipt, onProductClick)
+                    else ReceiptBody(container, s.receipt, onProductClick = onProductClick)
             }
         }
         }
@@ -301,8 +311,6 @@ fun ReceiptScreen(
 private fun ReceiptBody(
     container: AppContainer,
     receipt: Receipt,
-    /** The end of checkout (Confirmation board), not a past order opened from history (Order board). */
-    confirmation: Boolean,
     onProductClick: ((String) -> Unit)?,
 ) {
     val savedIds by container.savedStore.saved.collectAsState()
@@ -313,57 +321,23 @@ private fun ReceiptBody(
         ListChooserSheet(container = container, productId = productId, onDismiss = { chooserFor = null })
     }
 
-    // The Account pages' style (2026-12-01): a headline, then the order's parts as captioned sections on the ground - no cards.
-    // "Thank you" and the drawn tick belong to the end of checkout only; order details opens with the order itself.
-    if (confirmation) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            EffySuccessTick(modifier = Modifier.padding(top = EffySpacing.md))
-            EffyStatusPill(if (receipt.paid) "Payment received" else "Order received", kind = EffyStatusKind.Done)
-            Text("Thank you", style = MaterialTheme.typography.displayLarge)
-            Text(
-                ReceiptText.orderTitle(receipt.orderNumber) + if (receipt.paid) " · A receipt is on its way to your email" else "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-    } else {
-        // Order details (2026-12-02): the order itself, left-aligned - its number, when it was placed, and its stage beside it.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(ReceiptText.orderTitle(receipt.orderNumber), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                Text(
-                    ReceiptText.placedLine(receipt.placedAt, receipt.items.sumOf { it.quantity }),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            stagePill(receipt.stage)?.let { (word, kind) -> EffyStatusPill(word, kind, modifier = Modifier.padding(top = 6.dp)) }
-        }
+    // The end of checkout (Confirmation board): the drawn tick and "Thank you", then the order's parts as captioned sections.
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+        EffySuccessTick(modifier = Modifier.padding(top = EffySpacing.md))
+        EffyStatusPill(if (receipt.paid) "Payment received" else "Order received", kind = EffyStatusKind.Done)
+        Text("Thank you", style = MaterialTheme.typography.displayLarge)
+        Text(
+            ReceiptText.orderTitle(receipt.orderNumber) + if (receipt.paid) " · A receipt is on its way to your email" else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 
     // When it arrives, and how far along
     Section("Delivery") {
         ArrivalSection(receipt)
-        if (!confirmation) EffyNote("Updates here as your order moves - no need to refresh.")
         OrderTracker(receipt.stage, Modifier.padding(top = EffySpacing.s))
-        // Pilot fix 24: the door photo, once a driver has left one.
-        if (receipt.deliveryPhotos.isNotEmpty()) {
-            Text(
-                if (receipt.deliveryPhotos.size == 1) "Where we left it" else "Where we left them",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = EffySpacing.s),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                receipt.deliveryPhotos.forEach { photo ->
-                    ProductImage(
-                        photo.url,
-                        "Your order where the driver left it",
-                        Modifier.size(140.dp).clip(RoundedCornerShape(EffySpacing.s)),
-                    )
-                }
-            }
-        }
     }
 
     // What was bought: the lines, a hairline between each two.
@@ -389,67 +363,11 @@ private fun ReceiptBody(
 
     // The document: every line must add up - items − discount + delivery = total = what was charged.
     Section("Payment", trailing = { if (receipt.paid) EffyStatusPill("Paid", EffyStatusKind.Done) }) {
-        if (confirmation) {
-            DeliveryWindowText.formatStamp(receipt.placedAt)?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        DeliveryWindowText.formatStamp(receipt.placedAt)?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Column {
-            SummaryRow("Items subtotal", money(receipt.itemSubtotalAmount, receipt.currency))
-            // What the code took off, as computed at payment and stored on the order.
-            // One row per promotion as sold; an order from before 094 has one code.
-            val sold = receipt.promotions.filter { it.goodsAmount != "0.00" }
-            if (sold.isNotEmpty()) {
-                sold.forEach { p ->
-                    SummaryRow(
-                        if (p.code != null) "${p.headline} (${p.code})" else p.headline,
-                        "−" + money(p.goodsAmount, receipt.currency),
-                        valueColor = EffyRoles.brand,
-                    )
-                }
-            } else if (receipt.discountAmount != null && receipt.discountAmount != "0.00") {
-                SummaryRow(
-                    ReceiptText.discountLabel(receipt.promoCode),
-                    "−" + money(receipt.discountAmount, receipt.currency),
-                    valueColor = EffyRoles.brand,
-                )
-            }
-            receipt.deliveryDiscountAmount?.takeIf { it != "0.00" }?.let {
-                SummaryRow("Delivery offer", "−" + money(it, receipt.currency), valueColor = EffyRoles.brand)
-            }
-            // A zero fee stays omitted: on a financial record "nothing" and "unknown" differ.
-            // An order placed since the fee engine shows the lines it was sold with, in the shared
-            // words; a free delivery is shown as what was waived. Before 077, the single row.
-            val feeLines = receipt.deliveryFee?.lines.orEmpty()
-            if (feeLines.isNotEmpty()) {
-                feeLines.forEach { line ->
-                    val saving = line.amount.startsWith("-")
-                    SummaryRow(
-                        DeliveryFeeWords.label(line.kind),
-                        if (saving) "−" + money(line.amount.removePrefix("-"), receipt.currency) else money(line.amount, receipt.currency),
-                        valueColor = if (saving) EffyRoles.brand else Color.Unspecified,
-                    )
-                }
-            } else if (receipt.deliveryFeeAmount != null && receipt.deliveryFeeAmount != "0.00") {
-                SummaryRow("Delivery", money(receipt.deliveryFeeAmount, receipt.currency))
-            }
-            EffyHairline(Modifier.padding(vertical = EffySpacing.s), inset = false)
-            SummaryRow("Total paid", money(receipt.grandTotalAmount, receipt.currency), bold = true)
-        }
-
-        // Points are a way of paying: a line beside the card's, never a discount above the total.
-        // One sentence, as the Confirmation board writes it: points, then the card.
-        val split = receipt.paymentSplit
-        val method = receipt.paymentMethod?.let { paymentLabel(it) }
-        val paidWith = when {
-            split != null -> "Paid with ${split.pointsUsed.toString().reversed().chunked(3).joinToString(",").reversed()} Effy points " +
-                "(${money(split.pointsAmount, receipt.currency)})" +
-                (if (split.cardAmount != "0.00") " and ${money(split.cardAmount, receipt.currency)} by card" else "") +
-                (if (method != null && split.cardAmount != "0.00") " · $method" else "")
-            // How it was paid. Absent when never captured - omitted, never blanked.
-            method != null -> "Paid with $method"
-            else -> null
-        }
+        PaymentLines(receipt)
+        val paidWith = paidWithLine(receipt)
         // How it was paid, then "Send the receipt again" with who sold this (the trading name and the customer mailbox only -
         // no legal identifiers until the operator supplies them): rows under the total.
         EffyRows(Modifier.padding(top = EffySpacing.s), bleed = EffySpacing.lg, inset = EffySpacing.lg) {
@@ -458,7 +376,7 @@ private fun ReceiptBody(
         }
     }
 
-    // Where it goes: the address, what the shopper told the driver (only when they said something), and the billing address.
+    // Where it goes: the address, and what the shopper told the driver (only when they said something).
     Section("Delivery details") {
         EffyRows(bleed = EffySpacing.lg, inset = EffySpacing.lg) {
             InfoRow(Res.drawable.lucide_map_pin, receipt.recipientName, receipt.addressLine)
@@ -466,20 +384,7 @@ private fun ReceiptBody(
                 val note = said.note?.takeIf { it.isNotBlank() }
                 InfoRow(Res.drawable.lucide_message_square, said.handover?.label ?: note.orEmpty(), if (said.handover != null) note else null)
             }
-            if (!confirmation) {
-                InfoRow(
-                    Res.drawable.lucide_file_text,
-                    "Billing",
-                    if (receipt.billingSameAsShipping) "Same as delivery"
-                    else listOfNotNull(receipt.billingRecipientName, receipt.billingAddressLine).joinToString(" · "),
-                )
-            }
         }
-    }
-
-    // The delivery note, on a paid order seen from history (not at the end of checkout).
-    if (receipt.paid && !confirmation) {
-        Section("Documents") { OrderDocumentsSection(container, receipt.id) }
     }
 
     // Nothing at all when there are no refunds - not an empty section.
@@ -487,14 +392,11 @@ private fun ReceiptBody(
         Section(if (receipt.fullyRefunded) "This order was refunded" else "Refunds on this order") { RefundSection(receipt) }
     }
 
-    // Help with this order: asking about it (a paid order), and cancelling it - only when the server says so, never worked
-    // out here from `stage`. One group of rows, as every page under Account offers its actions.
-    val asks = receipt.paid && !confirmation
-    if (asks || receipt.cancellable) {
+    // Cancelling it - only when the server says so, never worked out here from `stage`.
+    if (receipt.cancellable) {
         Section("Need help with this order?") {
             EffyRows(bleed = EffySpacing.lg, inset = EffySpacing.lg) {
-                if (asks) RequestRefundRow(container, receipt)
-                if (receipt.cancellable) CancelOrderRow(container, currency = receipt.currency, orderId = receipt.id)
+                CancelOrderRow(container, currency = receipt.currency, orderId = receipt.id)
             }
         }
     }
@@ -508,6 +410,277 @@ private fun ReceiptBody(
     )
 }
 
+/** Which sheet Order details has open. */
+private enum class OrderSheet { PHOTOS, RECEIPT, HELP }
+
+/**
+ * Order details (2026-12-03): where the order is and when it comes, first - the stage, the arrival, the tracker; then where it went
+ * (and, once delivered, a row for the photo of where it was left), the items, and two rows: Total paid (the receipt, in a sheet) and
+ * Help with this order (cancel, report a problem, the receipt by email, contact us - in a sheet). Buy again stays pinned below.
+ */
+@Composable
+private fun OrderDetailBody(container: AppContainer, receipt: Receipt, onProductClick: ((String) -> Unit)?) {
+    val savedIds by container.savedStore.saved.collectAsState()
+    val scope = rememberCoroutineScope()
+    var chooserFor by remember { mutableStateOf<String?>(null) }
+    chooserFor?.let { productId -> ListChooserSheet(container = container, productId = productId, onDismiss = { chooserFor = null }) }
+    var sheet by remember(receipt.id) { mutableStateOf<OrderSheet?>(null) }
+    val itemCount = receipt.items.sumOf { it.quantity }
+
+    // Where it is, and when it comes.
+    Column(Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s, bottom = EffySpacing.xl), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+        val status = if (receipt.fullyRefunded) "Refunded" to EffyStatusKind.Inert else stagePill(receipt.stage)
+        status?.let { (word, kind) ->
+            Text(
+                word.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.1.em),
+                color = when (kind) {
+                    EffyStatusKind.Done -> EffyRoles.brand
+                    EffyStatusKind.InProgress -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+        val delivery = receipt.delivery
+        if (delivery.type == DeliveryType.COURIER && delivery.courierEstimate != null) {
+            ArrivalSection(receipt)
+        } else {
+            val arrival = receipt.arrivalEstimates.firstOrNull()
+            Text(arrivalLabel(arrival), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            Text(
+                listOfNotNull("Same-day".takeIf { arrival?.method == "same_day" }, DeliveryTypeWords.EFFY).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            MovedNote(delivery)
+        }
+        OrderTracker(receipt.stage, Modifier.padding(top = EffySpacing.md))
+        Text(
+            ReceiptText.orderTitle(receipt.orderNumber) + " · " + ReceiptText.placedLine(receipt.placedAt, itemCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = EffySpacing.s),
+        )
+    }
+    EffyHairline(inset = false)
+
+    // Pilot fix 24: the door photo, once a driver has left one - a row that opens it, never a block that pushes the order down.
+    receipt.deliveryPhotos.firstOrNull()?.let { photo ->
+        DetailRow(
+            leading = {
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(EffySurface.tint)) {
+                    ProductImage(photo.url, "Your order where the driver left it", Modifier.fillMaxSize())
+                }
+            },
+            title = if (receipt.deliveryPhotos.size == 1) "Where we left it" else "Where we left them",
+            supporting = "Tap to see the photo",
+            onClick = { sheet = OrderSheet.PHOTOS },
+        )
+    }
+    // Where it went, and what the shopper told the driver.
+    val said = receipt.deliveryInstructions?.takeUnless { it.isEmpty }
+    DetailRow(
+        leading = { DetailIcon(Res.drawable.lucide_map_pin) },
+        title = receipt.addressLine,
+        supporting = listOfNotNull(receipt.recipientName, said?.handover?.label, said?.note?.takeIf { it.isNotBlank() }).joinToString(" · "),
+    )
+    EffyHairline(inset = false)
+
+    Text(
+        "Items · $itemCount",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.xl, bottom = EffySpacing.s).semantics { heading() },
+    )
+    EffyRows(Modifier.padding(horizontal = EffySpacing.lg).padding(bottom = EffySpacing.lg)) {
+        receipt.items.forEach { item ->
+            ReceiptLine(
+                item = item,
+                currency = receipt.currency,
+                onOpen = onProductClick?.let { open -> { open(item.productId) } },
+                saved = item.productId in savedIds,
+                onToggleSaved = { wanted ->
+                    scope.launch {
+                        val outcome = runCatching { container.toggleSaved(item.productId, wanted) }.getOrNull()
+                        // In a list the shopper named, so the tap removed nothing.
+                        if (outcome == ToggleOutcome.OPEN_CHOOSER) chooserFor = item.productId
+                    }
+                },
+            )
+        }
+    }
+    EffyHairline(inset = false)
+
+    DetailRow(
+        leading = { DetailIcon(Res.drawable.lucide_credit_card) },
+        title = "Total paid ${money(receipt.grandTotalAmount, receipt.currency)}",
+        supporting = listOfNotNull(
+            receipt.paymentMethod?.let { paymentLabel(it) } ?: receipt.paymentSplit?.let { "Effy points" },
+            receipt.refunds.takeIf { it.isNotEmpty() }?.let { "Refunded ${money(receipt.refundedTotal, receipt.currency)}" },
+            "See the receipt",
+        ).joinToString(" · "),
+        onClick = { sheet = OrderSheet.RECEIPT },
+    )
+    EffyHairline()
+    DetailRow(
+        leading = { DetailIcon(Res.drawable.lucide_circle_help) },
+        title = "Help with this order",
+        supporting = listOfNotNull(
+            "cancel".takeIf { receipt.cancellable },
+            "report a problem".takeIf { receipt.paid },
+            "email the receipt".takeIf { receipt.paid },
+            "contact us",
+        ).joinToString(", ").replaceFirstChar { it.uppercase() },
+        onClick = { sheet = OrderSheet.HELP },
+    )
+
+    val close = { sheet = null }
+    when (sheet) {
+        OrderSheet.PHOTOS -> EffySheet(
+            title = if (receipt.deliveryPhotos.size == 1) "Where we left it" else "Where we left them",
+            onDismiss = close, primaryLabel = "Done", onPrimary = close, cancelLabel = null, fullHeight = true,
+        ) {
+            receipt.deliveryPhotos.forEach { photo ->
+                ProductImage(
+                    photo.url,
+                    "Your order where the driver left it",
+                    Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(12.dp)),
+                )
+            }
+        }
+        OrderSheet.RECEIPT -> EffySheet(title = "Receipt", onDismiss = close, primaryLabel = "Done", onPrimary = close, cancelLabel = null, fullHeight = true) {
+            PaymentLines(receipt)
+            paidWithLine(receipt)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            // Nothing at all when there are no refunds - not an empty section.
+            if (receipt.refunds.isNotEmpty()) {
+                Section(if (receipt.fullyRefunded) "This order was refunded" else "Refunds on this order") { RefundSection(receipt) }
+            }
+            Section("Billing") {
+                Text(
+                    if (receipt.billingSameAsShipping) "Same as delivery"
+                    else listOfNotNull(receipt.billingRecipientName, receipt.billingAddressLine).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (receipt.paid) Section("Documents") { OrderDocumentsSection(container, receipt.id) }
+            // What this document is: no ABN, no GST amount, and it does not call itself a tax invoice. The reserved tax-invoice
+            // block is deliberately not rendered: the ABN is an unsupplied operator identifier and per-item GST treatment is
+            // unmodelled.
+            Text(
+                "Sold by Effy · hello@effyshopping.com. This is a record of payment. Prices include GST where it applies. " +
+                    "Need a tax invoice? Ask us from Help.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OrderSheet.HELP -> EffySheet(title = "Help with this order", onDismiss = close, cancelLabel = null) {
+            val uriHandler = LocalUriHandler.current
+            EffyRows(bleed = EffySpacing.lg, inset = EffySpacing.lg) {
+                // Cancelling only when the server says so, never worked out here from `stage`.
+                if (receipt.cancellable) CancelOrderRow(container, currency = receipt.currency, orderId = receipt.id)
+                if (receipt.paid) {
+                    RequestRefundRow(container, receipt)
+                    ResendReceiptRow(container, receipt.id, sellerLine = "To your sign-in email")
+                }
+                EffyNavRow(
+                    "Contact us",
+                    supporting = "hello@effyshopping.com",
+                    leading = { EffyRowIcon(Res.drawable.lucide_message_circle) },
+                    onClick = { uriHandler.openUri("mailto:hello@effyshopping.com?subject=Order%20${receipt.orderNumber}") },
+                )
+            }
+        }
+        null -> Unit
+    }
+}
+
+/** A row of Order details: what leads it, a line and a quieter one, and a chevron when it opens something. */
+@Composable
+private fun DetailRow(leading: @Composable () -> Unit, title: String, supporting: String?, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = EffySize.rowWithSubtitle)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+    ) {
+        leading()
+        EffyRowText(title, Modifier.weight(1f), detail = supporting?.takeIf { it.isNotBlank() })
+        if (onClick != null) EffyChevron()
+    }
+}
+
+@Composable
+private fun DetailIcon(icon: DrawableResource) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(EffySurface.tint), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** What was charged, line by line - items − discounts + delivery = total = what was charged. */
+@Composable
+private fun PaymentLines(receipt: Receipt) {
+    Column {
+        SummaryRow("Items subtotal", money(receipt.itemSubtotalAmount, receipt.currency))
+        // What the code took off, as computed at payment and stored on the order.
+        // One row per promotion as sold; an order from before 094 has one code.
+        val sold = receipt.promotions.filter { it.goodsAmount != "0.00" }
+        if (sold.isNotEmpty()) {
+            sold.forEach { p ->
+                SummaryRow(
+                    if (p.code != null) "${p.headline} (${p.code})" else p.headline,
+                    "−" + money(p.goodsAmount, receipt.currency),
+                    valueColor = EffyRoles.brand,
+                )
+            }
+        } else if (receipt.discountAmount != null && receipt.discountAmount != "0.00") {
+            SummaryRow(
+                ReceiptText.discountLabel(receipt.promoCode),
+                "−" + money(receipt.discountAmount, receipt.currency),
+                valueColor = EffyRoles.brand,
+            )
+        }
+        receipt.deliveryDiscountAmount?.takeIf { it != "0.00" }?.let {
+            SummaryRow("Delivery offer", "−" + money(it, receipt.currency), valueColor = EffyRoles.brand)
+        }
+        // A zero fee stays omitted: on a financial record "nothing" and "unknown" differ.
+        // An order placed since the fee engine shows the lines it was sold with, in the shared
+        // words; a free delivery is shown as what was waived. Before 077, the single row.
+        val feeLines = receipt.deliveryFee?.lines.orEmpty()
+        if (feeLines.isNotEmpty()) {
+            feeLines.forEach { line ->
+                val saving = line.amount.startsWith("-")
+                SummaryRow(
+                    DeliveryFeeWords.label(line.kind),
+                    if (saving) "−" + money(line.amount.removePrefix("-"), receipt.currency) else money(line.amount, receipt.currency),
+                    valueColor = if (saving) EffyRoles.brand else Color.Unspecified,
+                )
+            }
+        } else if (receipt.deliveryFeeAmount != null && receipt.deliveryFeeAmount != "0.00") {
+            SummaryRow("Delivery", money(receipt.deliveryFeeAmount, receipt.currency))
+        }
+        EffyHairline(Modifier.padding(vertical = EffySpacing.s), inset = false)
+        SummaryRow("Total paid", money(receipt.grandTotalAmount, receipt.currency), bold = true)
+    }
+}
+
+/**
+ * How it was paid, in one sentence: points (a way of paying, never a discount), then the card. Null when never captured - omitted,
+ * never blanked.
+ */
+private fun paidWithLine(receipt: Receipt): String? {
+    val split = receipt.paymentSplit
+    val method = receipt.paymentMethod?.let { paymentLabel(it) }
+    return when {
+        split != null -> "Paid with ${split.pointsUsed.toString().reversed().chunked(3).joinToString(",").reversed()} Effy points " +
+            "(${money(split.pointsAmount, receipt.currency)})" +
+            (if (split.cardAmount != "0.00") " and ${money(split.cardAmount, receipt.currency)} by card" else "") +
+            (if (method != null && split.cardAmount != "0.00") " · $method" else "")
+        method != null -> "Paid with $method"
+        else -> null
+    }
+}
+
 /** A fact about the order as a row: its glyph, a line, and a quieter second line - in the list's gutter. */
 @Composable
 private fun InfoRow(icon: DrawableResource, title: String, supporting: String? = null) {
@@ -518,10 +691,7 @@ private fun InfoRow(icon: DrawableResource, title: String, supporting: String? =
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            supporting?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
+        EffyRowText(title, Modifier.weight(1f), detail = supporting?.takeIf { it.isNotBlank() })
     }
 }
 
@@ -763,7 +933,7 @@ private fun ReceiptSkeleton() {
 
 @Composable
 private fun SummaryRow(label: String, value: String, bold: Boolean = false, valueColor: Color = Color.Unspecified) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, color = valueColor)
     }

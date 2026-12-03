@@ -94,10 +94,12 @@ class PointsCheckoutViewModelTest {
     private fun ready(vm: CheckoutViewModel) = vm.state.value as CheckoutUiState.Ready
 
     @Test
-    fun uses_the_whole_balance_by_default_and_hands_over_to_payment() {
+    fun points_start_off_and_switched_on_use_the_whole_balance_and_hand_over_to_payment() {
         val checkout = Checkout(1000, mutableListOf({ o -> intent(o) }))
         val model = vm(checkout)
         assertNotNull(ready(model).points)
+        assertTrue(!ready(model).usePoints)
+        model.setUsePoints(true)
         model.payNow()
         assertEquals(1000, checkout.orders.single().pointsToUse)
         assertTrue(ready(model).handedOffToPayment)
@@ -110,6 +112,7 @@ class PointsCheckoutViewModelTest {
             { o -> intent(o, paidWithPoints = true) },
         ))
         val model = vm(checkout)
+        model.setUsePoints(true)
         model.payNow()
         assertEquals(listOf(5000L, 1600L), checkout.orders.map { it.pointsToUse })
         assertEquals("o1", ready(model).placedWithPoints)
@@ -121,6 +124,7 @@ class PointsCheckoutViewModelTest {
     fun a_changed_balance_is_refused_plainly_and_not_retried() {
         val checkout = Checkout(1000, mutableListOf({ _ -> throw PointsRefused(PointsRefusal.BalanceChanged, maxPoints = null) }))
         val model = vm(checkout)
+        model.setUsePoints(true)
         model.payNow()
         assertEquals(1, checkout.orders.size)
         assertTrue(ready(model).error!!.contains("balance has changed"))
@@ -128,10 +132,9 @@ class PointsCheckoutViewModelTest {
     }
 
     @Test
-    fun switching_points_off_sends_none_and_a_customer_without_points_sees_no_control() {
+    fun leaving_points_off_sends_none_and_a_customer_without_points_sees_no_control() {
         val checkout = Checkout(1000, mutableListOf({ o -> intent(o) }))
         val model = vm(checkout)
-        model.setUsePoints(false)
         model.payNow()
         assertEquals(0, checkout.orders.single().pointsToUse)
 

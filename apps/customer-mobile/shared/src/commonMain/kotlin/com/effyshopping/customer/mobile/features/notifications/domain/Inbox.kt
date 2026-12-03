@@ -13,7 +13,7 @@ data class InboxItem(
     val important: Boolean,
     val title: String,
     val body: String,
-    /** Where a tap leads; null when this build does not know it - the item then opens its detail sheet (FR-013). */
+    /** Where it leads; null when this build does not know it. */
     val destination: CustomerDestination?,
     /** ISO 8601 with microseconds, exactly as the server sent it: the "seen up to" cut-off is built from it. */
     val createdAt: String,
@@ -30,8 +30,8 @@ data class InboxItem(
     /** A message from Effy's team (112): read in its sheet, with its picture, before going anywhere. */
     val isMessage: Boolean get() = type == "customer_message"
 
-    /** Offers and news (111) and messages (112) open their sheet first; everything else goes where it leads. */
-    val opensDetail: Boolean get() = destination == null || isMessage || category == "offers" || category == "news"
+    /** It has somewhere to go - not when it names none, nor Home (a message from Effy carries Home: the words are the point). */
+    val leadsSomewhere: Boolean get() = destination != null && destination != CustomerDestination.Home
 }
 
 data class InboxPage(
@@ -43,7 +43,7 @@ data class InboxPage(
     val unseenCount: Int,
 )
 
-enum class InboxFilter(val wire: String) { ALL("all"), UNREAD("unread") }
+enum class InboxFilter(val wire: String) { ALL("all"), UNREAD("unread"), ARCHIVED("archived") }
 
 interface InboxRepository {
     /** One page. A failure throws an `AppException`: "no notifications" and "we could not ask" differ. */

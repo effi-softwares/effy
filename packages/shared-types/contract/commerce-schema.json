@@ -2607,13 +2607,16 @@
           "type": "number"
         },
         "status": {
+          "description": "Every state a portion can be in - the server sends it as stored. A cancelled or refunded order's portions are `withdrawn`, a portion a shop could not supply `unfulfillable`; leaving them out made the app unable to read such an order's receipt.",
           "enum": [
             "pending",
             "received",
             "picking",
             "ready_for_pickup",
             "collected",
-            "delivered"
+            "delivered",
+            "unfulfillable",
+            "withdrawn"
           ],
           "type": "string"
         },

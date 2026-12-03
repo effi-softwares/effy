@@ -193,7 +193,7 @@ fun CartScreen(
             EffyPullToRefresh(onRefresh = { container.syncCart() }, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().nestedScroll(collapse.connection),
-                    contentPadding = PaddingValues(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+                    contentPadding = PaddingValues(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
                 ) {
                     // The Account pages' style (2026-12-01): captioned parts on the ground; notes are lines, never tinted boxes.
                     item(key = "count") {
@@ -209,16 +209,16 @@ fun CartScreen(
                         }
                     }
                     if (lines.any { it.ageRestricted }) {
-                        item(key = "age") { EffyNote(AgeWords.CART_SENTENCE, Modifier.padding(top = EffySpacing.md), icon = Res.drawable.lucide_info) }
+                        item(key = "age") { EffyNote(AgeWords.CART_SENTENCE, Modifier.padding(top = EffySpacing.lg), icon = Res.drawable.lucide_info) }
                     }
                     item(key = "summary") {
                         Column(
-                            modifier = Modifier.padding(top = EffySpacing.xl, bottom = EffySpacing.xl),
-                            verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
+                            modifier = Modifier.padding(top = EffySpacing.xxxl, bottom = EffySpacing.xl),
+                            verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
                         ) {
                             // Promotional code - signed-in only: a row, as Account's are, that opens its sheet.
                             if (signedIn) {
-                                EffyGroup(caption = "Promo code", modifier = Modifier.padding(bottom = EffySpacing.lg)) {
+                                EffyGroup(caption = "Promo code", modifier = Modifier.padding(bottom = EffySpacing.xl)) {
                                     PromoRow(applied = cart.discount, onOpen = { promoOpen = true })
                                 }
                             }
@@ -232,7 +232,7 @@ fun CartScreen(
                             // Offers not applying yet, each with the one thing to do about it.
                             cart.promotionsNotApplied.forEach { n -> EffyNote("${n.headline}: ${n.detail}", icon = Res.drawable.lucide_tag) }
                             EffyDetailRow("Delivery", "Calculated at checkout")
-                            EffyHairline(inset = false, modifier = Modifier.padding(vertical = EffySpacing.xs))
+                            EffyHairline(inset = false, modifier = Modifier.padding(vertical = EffySpacing.s))
                             EffyDetailRow("Total", money(cart.grandTotalAmount, currency) + " + delivery", emphasised = true)
 
                             // A change that has not reached the platform yet, or was refused.
@@ -255,7 +255,7 @@ fun CartScreen(
                     // 087 (Cart board) - "On sale now": a rail of what is on sale, each with its "+".
                     if (onSale.isNotEmpty()) {
                         item(key = "sale") {
-                            Column(Modifier.padding(bottom = EffySpacing.xl), verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                            Column(Modifier.padding(bottom = EffySpacing.xl), verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
                                 // The list already has its gutter - so not EffySectionHeader, which adds one.
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Caption("On sale now", Modifier.weight(1f))
@@ -388,7 +388,7 @@ private fun Caption(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun CartRow(line: GuestCartLine, container: AppContainer, onRemoved: (GuestCartLine) -> Unit, onOpen: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open ${line.name}", onClick = onOpen).padding(vertical = EffySpacing.md),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open ${line.name}", onClick = onOpen).padding(vertical = EffySpacing.lg),
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
         Box(modifier = Modifier.size(72.dp).clip(EffyStorefrontShape.card).background(EffySurface.tint)) {

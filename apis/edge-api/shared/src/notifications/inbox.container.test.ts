@@ -159,6 +159,16 @@ d("the inbox (110)", () => {
     expect(ids(await listInbox("c-5", "customer", { filter: "unread", limit: 50 }, pool))).toEqual([later]);
   });
 
+  it("the Archived filter lists only what was archived, and a restore takes it back out", async () => {
+    const kept = await note("c-9", "order_paid", 2);
+    const gone = await note("c-9", "order_paid", 1);
+    await setArchived("c-9", "customer", gone, true, pool);
+    expect(ids(await listInbox("c-9", "customer", { filter: "archived" }, pool))).toEqual([gone]);
+    expect(ids(await listInbox("c-9", "customer", {}, pool))).toEqual([kept]);
+    await setArchived("c-9", "customer", gone, false, pool);
+    expect(ids(await listInbox("c-9", "customer", { filter: "archived" }, pool))).toEqual([]);
+  });
+
   it("archive then undo puts it back exactly as it was (FR-016, FR-017)", async () => {
     const a = await note("c-6", "order_paid", 5);
     await pool.query(`UPDATE public.notification SET read_at = now(), seen_at = now() WHERE id = $1`, [a]);

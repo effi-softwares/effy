@@ -294,7 +294,7 @@ private fun DeliveryGroup(
     onAddPhone: () -> Unit,
 ) {
     val quote = s.quote?.takeUnless { s.quoting }
-    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
         EffyGroup(caption = "Delivery") {
             if (selected == null) {
                 // No saved address → a prompt that blocks pay (023 US1 scenario 3, FR-007).
@@ -395,7 +395,7 @@ private fun InfoRow(icon: DrawableResource, label: String, supporting: String? =
 @Composable
 private fun PaymentGroup(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onOpen: (CheckoutSheet) -> Unit) {
     val billing = s.addresses.firstOrNull { it.id == s.billingSelectedId }
-    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
         EffyGroup(caption = "Payment") {
             s.points?.let { points ->
                 EffySwitchRow(
@@ -617,7 +617,7 @@ private fun OrderSummary(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: Chec
                 EffyProgressBar(if (have + need == 0L) 0f else have.toFloat() / (have + need))
             }
         }
-        EffyHairline(inset = false, modifier = Modifier.padding(vertical = EffySpacing.xs))
+        EffyHairline(inset = false, modifier = Modifier.padding(vertical = EffySpacing.s))
         EffyDetailRow("Total", if (pay.deliveryKnown) money(pay.totalAmount, cart.currency) else money(pay.totalAmount, cart.currency) + " + delivery", emphasised = true)
         if (pay.pointsAmount != null && pay.pointsUsed != null) {
             EffyDetailRow("Points (${formatPointsCount(pay.pointsUsed)})", "−" + money(pay.pointsAmount, cart.currency), valueColor = EffyRoles.brand)

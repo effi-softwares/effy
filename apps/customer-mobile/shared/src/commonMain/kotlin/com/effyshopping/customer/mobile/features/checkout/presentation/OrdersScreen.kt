@@ -1,5 +1,12 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.theme.EffyRoles
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.effyshopping.customer.mobile.core.presentation.EffyChevron
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -12,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import com.effyshopping.customer.mobile.resources.lucide_package
@@ -20,13 +26,9 @@ import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStage
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStageWords
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
-import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
 import com.effyshopping.customer.mobile.core.presentation.ProductImage
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.EffyStatusKind
-import com.effyshopping.customer.mobile.core.presentation.EffyStatusPill
-import com.effyshopping.customer.mobile.core.presentation.EffySnackbarHost
 import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
 import com.effyshopping.customer.mobile.core.presentation.EffyLoading
 import com.effyshopping.customer.mobile.core.presentation.EffySkeletonBlock
@@ -44,9 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -129,42 +128,12 @@ fun OrdersScreen(
     onOpen: (String) -> Unit,
     /** An empty order list offers a route back into the catalogue. */
     onBrowse: () -> Unit = {},
-    /** 087 (Orders board) - the reorder snackbar's "View cart". */
-    onViewCart: () -> Unit = {},
 ) {
     val vm = viewModel { OrdersViewModel(container.listOrders, container.live.changes(LiveKind.ORDERS)) }
     val state by vm.state.collectAsState()
-    val scope = rememberCoroutineScope()
-    val snackbarHost = remember { SnackbarHostState() }
-
-    /**
-     * Put a past order back in the cart, and tell the shopper what could not come.
-     *
-     * The report is the point. Silently adding a subset is the one outcome they cannot detect for
-     * themselves - they would go to the cart believing they had reordered. It names no shop, only counts.
-     */
-    fun reorder(orderId: String) {
-        scope.launch {
-            val outcome = container.reorderPastOrder(orderId)
-            val message = when {
-                outcome == null -> "We couldn’t reorder that just now."
-                outcome.cart.lines.isEmpty() && outcome.skipped.isNotEmpty() ->
-                    "Nothing from that order is available right now."
-                outcome.skipped.isEmpty() -> "Added to your cart."
-                else -> {
-                    val n = outcome.skipped.size
-                    "Added to your cart. $n item${if (n == 1) "" else "s"} couldn’t be added."
-                }
-            }
-            val added = outcome != null && outcome.cart.lines.isNotEmpty()
-            val result = snackbarHost.showSnackbar(message, actionLabel = if (added) "View cart" else null)
-            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) onViewCart()
-        }
-    }
 
     // The Account pages' style (2026-12-01): one list in two captioned sections - what is still coming first, then
     // past orders - each order a row on the ground with a hairline between. No toggle: an order on its way is never a tap away.
-    Box(Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize()) {
         EffyAppBar(title = "Orders")
 
@@ -191,16 +160,13 @@ fun OrdersScreen(
                     val (ongoing, past) = s.orders.partition { isOngoing(it.status) }
                     EffyPullToRefresh(onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
                         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = EffySpacing.s, bottom = EffySpacing.xl)) {
-                            section("In progress", ongoing, first = true, onOpen, ::reorder)
-                            section("Past orders", past, first = ongoing.isEmpty(), onOpen, ::reorder)
+                            section("In progress", ongoing, first = true, onOpen)
+                            section("Past orders", past, first = ongoing.isEmpty(), onOpen)
                         }
                     }
                 }
             }
         }
-    }
-    // The reorder outcome is announced here - at the bottom (Patterns board).
-    EffySnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -210,14 +176,13 @@ private fun LazyListScope.section(
     orders: List<OrderSummary>,
     first: Boolean,
     onOpen: (String) -> Unit,
-    onReorder: (String) -> Unit,
 ) {
     if (orders.isEmpty()) return
     item(key = "caption:$caption") { Caption(caption, first) }
     itemsIndexed(orders, key = { _, it -> it.id }) { i, order ->
         Column(Modifier.animateItem()) {
             if (i > 0) EffyHairline()
-            OrderRow(order, onOpen, onReorder)
+            OrderRow(order, onOpen)
         }
     }
 }
@@ -240,18 +205,19 @@ private fun OrdersSkeleton() {
     EffyLoading(Modifier.fillMaxSize(), label = "Loading your orders") {
         Column(Modifier.fillMaxSize().padding(top = EffySpacing.s)) {
             Caption("In progress", first = true)
-            repeat(3) { i ->
+            repeat(4) { i ->
                 if (i > 0) EffyHairline()
-                Column(Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        EffySkeletonText(type.titleSmall, Modifier.weight(1f), widthFraction = if (i % 2 == 0) 0.6f else 0.45f)
-                        EffySkeletonBlock(Modifier.width(72.dp).height(24.dp), radius = 12.dp)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EffySkeletonBlock(Modifier.size(PicturesSize), radius = 12.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        EffySkeletonText(type.titleSmall, Modifier.fillMaxWidth(), widthFraction = 0.4f)
+                        EffySkeletonText(type.bodyMedium, Modifier.fillMaxWidth(), widthFraction = if (i % 2 == 0) 0.6f else 0.45f)
+                        EffySkeletonText(type.bodySmall, Modifier.fillMaxWidth(), widthFraction = 0.3f)
                     }
-                    EffySkeletonText(type.bodySmall, Modifier.fillMaxWidth(), widthFraction = 0.5f)
-                    Row(Modifier.padding(top = EffySpacing.xs), horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                        repeat(4) { EffySkeletonBlock(Modifier.size(40.dp)) }
-                    }
-                    EffySkeletonText(type.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.35f)
                 }
             }
         }
@@ -267,62 +233,87 @@ private fun OrdersSkeleton() {
 private fun isOngoing(status: String): Boolean = status !in setOf("delivered", "cancelled", "refunded")
 
 /**
- * One order, on the ground (the Account pages' style): what matters first - when it arrives, or when it came - beside its
- * stage; then its number, the day it was placed and who delivers it; up to four pictures with "+N"; items and total, and
- * "Buy again". The whole row opens the order. The arrival is said only through the receipt's wording ([orderArrivalLine]).
+ * One order, every row the same height: its pictures in one tile, the number, where it is - on one line, in its colour - and items ·
+ * total. The whole row opens the order; buying it again is there. The arrival is said only through the receipt's wording.
  */
 @Composable
-private fun OrderRow(order: OrderSummary, onOpen: (String) -> Unit, onReorder: (String) -> Unit) {
-    val arrival = orderArrivalLine(order)
-    Column(
+private fun OrderRow(order: OrderSummary, onOpen: (String) -> Unit) {
+    val (status, kind) = orderStatusLine(order)
+    val scheme = MaterialTheme.colorScheme
+    Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open order") { onOpen(order.id) }
-            .padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.md, bottom = EffySpacing.xs),
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.xs),
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-            Text(
-                arrival ?: order.orderNumber,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
-            )
-            val (word, kind) = orderStageWord(order)
-            EffyStatusPill(word, kind)
-        }
-        Text(
-            listOfNotNull(
-                order.orderNumber.takeIf { arrival != null },
-                order.placedAt?.let { placed -> DeliveryWindowText.epochMillisOrNull(placed)?.let { "Placed ${DeliveryWindowText.formatDay(DeliveryWindowText.melbourneDay(it))}" } },
-                // Who delivers it, in the same two names as everywhere else.
-                if (order.delivery.type == DeliveryType.COURIER) DeliveryTypeWords.COURIER else DeliveryTypeWords.EFFY,
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (order.thumbnails.isNotEmpty()) {
-            Row(modifier = Modifier.padding(top = EffySpacing.xs), horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-                order.thumbnails.take(4).forEach { url ->
-                    Box(Modifier.size(40.dp).clip(EffyStorefrontShape.card).background(EffySurface.tint)) {
-                        ProductImage(url, "", modifier = Modifier.fillMaxSize())
-                    }
-                }
-                val more = order.itemCount - order.thumbnails.take(4).size
-                if (more > 0) {
-                    Box(Modifier.size(40.dp).clip(EffyStorefrontShape.card).background(EffySurface.tint), contentAlignment = Alignment.Center) {
-                        Text("+$more", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+        OrderPictures(order.thumbnails, order.itemCount)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(order.orderNumber, style = MaterialTheme.typography.titleSmall)
+            val color = when (kind) {
+                EffyStatusKind.Done -> EffyRoles.brand
+                EffyStatusKind.InProgress -> scheme.primary
+                EffyStatusKind.Inert -> scheme.onSurfaceVariant
+                else -> scheme.onSurface
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+                Text(
+                    status, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = color,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 "${order.itemCount} item${if (order.itemCount == 1) "" else "s"} · ${orderMoney(order.grandTotalAmount, order.currency)}",
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = scheme.onSurfaceVariant,
             )
-            // "buy again" - re-finding fifteen items is work nobody does.
-            EffyTextLink("Buy again", onClick = { onReorder(order.id) })
+        }
+        EffyChevron()
+    }
+}
+
+private val PicturesSize = 56.dp
+
+/**
+ * An order's pictures in one tile, always the same size: one fills it; two side by side; three - one across the top, two below;
+ * four in a 2 × 2 grid; more - three and a "+n". An item with no picture is a plain square.
+ */
+@Composable
+private fun OrderPictures(thumbnails: List<String?>, itemCount: Int) {
+    val shown = thumbnails.take(if (itemCount > 4) 3 else 4)
+    val more = itemCount - shown.size
+    val gap = 2.dp
+    @Composable
+    fun Cell(i: Int, modifier: Modifier) {
+        Box(modifier.fillMaxHeight().background(EffySurface.tint), contentAlignment = Alignment.Center) {
+            when {
+                i < shown.size -> shown[i]?.let { ProductImage(it, "", modifier = Modifier.fillMaxSize()) }
+                more > 0 -> Text("+$more", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+            }
         }
     }
+    val cells = (shown.size + if (more > 0) 1 else 0).coerceIn(1, 4)
+    Column(Modifier.size(PicturesSize).clip(RoundedCornerShape(12.dp)), verticalArrangement = Arrangement.spacedBy(gap)) {
+        when (cells) {
+            1 -> Row(Modifier.weight(1f)) { Cell(0, Modifier.weight(1f)) }
+            2 -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) { Cell(0, Modifier.weight(1f)); Cell(1, Modifier.weight(1f)) }
+            3 -> {
+                Row(Modifier.weight(1f)) { Cell(0, Modifier.weight(1f)) }
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) { Cell(1, Modifier.weight(1f)); Cell(2, Modifier.weight(1f)) }
+            }
+            else -> {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) { Cell(0, Modifier.weight(1f)); Cell(1, Modifier.weight(1f)) }
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) { Cell(2, Modifier.weight(1f)); Cell(3, Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** Where an order is, in one line: when it came ("Delivered Sat 7 Nov"), else its stage and when it comes, else its stage. */
+internal fun orderStatusLine(order: OrderSummary): Pair<String, EffyStatusKind> {
+    val (word, kind) = orderStageWord(order)
+    val arrival = orderArrivalLine(order) ?: return word to kind
+    return (if (order.deliveredAt != null) arrival else "$word · $arrival") to kind
 }
 
 /**

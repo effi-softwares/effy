@@ -28,5 +28,3 @@ fun foldInbox(items: List<InboxItem>): List<InboxRow> {
     return rows
 }
 
-/** A short inbox - one page and few rows - needs no filters (`INBOX_SHORT_ROWS`). */
-const val INBOX_SHORT_ROWS = 5

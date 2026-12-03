@@ -1977,7 +1977,14 @@ data class DeliveryPhotoDTO (
 @Serializable
 data class OrderFulfillmentDTO (
     val itemCount: Double,
+
+    /**
+     * Every state a portion can be in - the server sends it as stored. A cancelled or refunded
+     * order's portions are `withdrawn`, a portion a shop could not supply `unfulfillable`;
+     * leaving them out made the app unable to read such an order's receipt.
+     */
     val status: Status,
+
     val subtotalAmount: String,
 
     /**
@@ -1986,6 +1993,11 @@ data class OrderFulfillmentDTO (
     val unavailableItems: List<OrderShortfallDTO>? = null
 )
 
+/**
+ * Every state a portion can be in - the server sends it as stored. A cancelled or refunded
+ * order's portions are `withdrawn`, a portion a shop could not supply `unfulfillable`;
+ * leaving them out made the app unable to read such an order's receipt.
+ */
 @Serializable
 enum class Status(val value: String) {
     @SerialName("collected") Collected("collected"),
@@ -1993,7 +2005,9 @@ enum class Status(val value: String) {
     @SerialName("pending") Pending("pending"),
     @SerialName("picking") Picking("picking"),
     @SerialName("ready_for_pickup") ReadyForPickup("ready_for_pickup"),
-    @SerialName("received") Received("received");
+    @SerialName("received") Received("received"),
+    @SerialName("unfulfillable") Unfulfillable("unfulfillable"),
+    @SerialName("withdrawn") Withdrawn("withdrawn");
 }
 
 /**

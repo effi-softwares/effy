@@ -8,6 +8,7 @@ import com.effyshopping.customer.mobile.features.checkout.domain.OrderStage
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderSummary
 import com.effyshopping.customer.mobile.features.checkout.presentation.orderArrivalLine
 import com.effyshopping.customer.mobile.features.checkout.presentation.orderStageWord
+import com.effyshopping.customer.mobile.features.checkout.presentation.orderStatusLine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -40,6 +41,13 @@ class OrderSummaryRowTest {
     fun `an order with no stage falls back to its payment status`() {
         assertEquals("Paid" to EffyStatusKind.InProgress, orderStageWord(order(stage = null)))
         assertEquals("Awaiting payment" to EffyStatusKind.Problem, orderStageWord(order(status = "pending_payment", stage = null)))
+    }
+
+    @Test
+    fun `the status line is the stage alone when there is no arrival, and when it came once delivered`() {
+        assertEquals("On the way" to EffyStatusKind.InProgress, orderStatusLine(order(stage = OrderStage.OnTheWay)))
+        val delivered = order(stage = OrderStage.Delivered).copy(deliveredAt = "2026-11-07T00:42:00Z")
+        assertEquals("Delivered Sat 7 Nov" to EffyStatusKind.Done, orderStatusLine(delivered))
     }
 
     @Test

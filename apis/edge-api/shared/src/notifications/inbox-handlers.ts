@@ -83,7 +83,7 @@ export function makeInboxHandlers(audience: NotificationAudience, overrides: Par
     if (unknown) return badQuery(scope, `${unknown} is not an inbox filter`);
 
     const filter = q.filter ?? "all";
-    if (filter !== "all" && filter !== "unread") return badQuery(scope, "filter must be all or unread");
+    if (filter !== "all" && filter !== "unread" && filter !== "archived") return badQuery(scope, "filter must be all, unread or archived");
 
     // One category, or several separated by commas (123: a driver's "From Effy" is announcements and important).
     const categories = q.category === undefined ? undefined : q.category.split(",");

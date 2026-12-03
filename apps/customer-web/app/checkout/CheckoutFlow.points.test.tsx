@@ -67,10 +67,13 @@ afterEach(() => {
 const payButton = () => screen.getByRole("button", { name: /continue to payment/i })
 
 describe("074 - points at checkout (web)", () => {
-  it("uses the most points by default, shows the split, and sends them", async () => {
+  it("starts with points off; switched on, uses the most, shows the split, and sends them", async () => {
     const user = userEvent.setup()
     render(<CheckoutFlow initialAddresses={[ADDRESS]} />)
-    expect(await screen.findByRole("checkbox", { name: /use points/i })).toBeChecked()
+    const toggle = await screen.findByRole("checkbox", { name: /use points/i })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    expect(capture).toHaveBeenCalledWith({ name: "checkout_points_toggled", props: { on: true } })
     expect(await screen.findByText("To pay by card")).toBeInTheDocument()
     await waitFor(() => expect(payButton()).toBeEnabled())
     await user.click(payButton())
@@ -78,11 +81,10 @@ describe("074 - points at checkout (web)", () => {
     expect(capture).toHaveBeenCalledWith({ name: "checkout_paid_with_points", props: { share: "part" } })
   })
 
-  it("sends no points when switched off", async () => {
+  it("sends no points when left off", async () => {
     const user = userEvent.setup()
     render(<CheckoutFlow initialAddresses={[ADDRESS]} />)
-    await user.click(await screen.findByRole("checkbox", { name: /use points/i }))
-    expect(capture).toHaveBeenCalledWith({ name: "checkout_points_toggled", props: { on: false } })
+    expect(await screen.findByRole("checkbox", { name: /use points/i })).not.toBeChecked()
     await waitFor(() => expect(payButton()).toBeEnabled())
     await user.click(payButton())
     await waitFor(() => expect(intentBodies).toHaveLength(1))
@@ -94,6 +96,7 @@ describe("074 - points at checkout (web)", () => {
     intentReply = () => jsonRes({ orderId: "o9", orderNumber: "E-9", clientSecret: "", publishableKey: "pk", grandTotalAmount: "16.00", currency: "AUD", pointsUsed: 1600, pointsAmount: "16.00", cardAmount: "0.00", paidWithPoints: true })
     const user = userEvent.setup()
     render(<CheckoutFlow initialAddresses={[ADDRESS]} />)
+    await user.click(await screen.findByRole("checkbox", { name: /use points/i }))
     await waitFor(() => expect(payButton()).toBeEnabled())
     await user.click(payButton())
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/checkout/complete?order=o9"))
@@ -104,6 +107,7 @@ describe("074 - points at checkout (web)", () => {
     intentReply = () => jsonRes({ error: "changed", code: "points_balance_changed" }, false, 409)
     const user = userEvent.setup()
     render(<CheckoutFlow initialAddresses={[ADDRESS]} />)
+    await user.click(await screen.findByRole("checkbox", { name: /use points/i }))
     await waitFor(() => expect(payButton()).toBeEnabled())
     await user.click(payButton())
     expect(await screen.findByText(/points balance has changed/i)).toBeInTheDocument()

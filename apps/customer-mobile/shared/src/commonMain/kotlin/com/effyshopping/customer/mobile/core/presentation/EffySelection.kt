@@ -49,15 +49,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.mobile.design.EffySpacing
 
 /**
  * A chip: filters, sort, list names, hand-over choices, sub-aisles. 6dp corners (controls are never pills),
- * 40dp visual in a 48dp target. Selected is the light-blue tint with blue border and label: fill, edge and
- * colour together. [unavailable] (a sold-out size) strikes the label and says "sold out" to a screen reader;
- * it stays pressable, so choosing it shows that size is sold out.
+ * 40dp visual in a 48dp target. Selected is solid blue with a white label. [unavailable] (a sold-out size) strikes
+ * the label and says "sold out" to a screen reader; it stays pressable, so choosing it shows that size is sold out.
  */
 @Composable
 fun EffyChip(
@@ -80,7 +78,7 @@ fun EffyChip(
             modifier = Modifier
                 .heightIn(min = 40.dp)
                 .clip(EffyStorefrontShape.control)
-                .background(if (selected) EffyRoles.primaryMuted else MaterialTheme.colorScheme.background)
+                .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background)
                 .border(
                     1.dp,
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
@@ -93,7 +91,7 @@ fun EffyChip(
                 label,
                 style = MaterialTheme.typography.labelMedium.copy(textDecoration = if (unavailable) TextDecoration.LineThrough else null),
                 color = when {
-                    selected -> MaterialTheme.colorScheme.primary
+                    selected -> MaterialTheme.colorScheme.onPrimary
                     unavailable -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 },
@@ -275,16 +273,11 @@ fun EffySwitchRow(
             .fillMaxWidth()
             .heightIn(min = EffySize.target + 4.dp)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(horizontal = horizontalPadding, vertical = EffySpacing.xs),
+            .padding(horizontal = horizontalPadding, vertical = EffySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            if (supporting != null) {
-                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        EffyRowText(label, Modifier.weight(1f), detail = supporting)
         Switch(
             checked = checked,
             onCheckedChange = null,
@@ -314,17 +307,13 @@ private fun SelectionRow(
             .fillMaxWidth()
             // 48dp: the minimum target. A list of choices in a sheet reads as a list at this height;
             // at 60dp plus the sheet's gaps it read as a stack of separate controls.
-            .heightIn(min = EffySize.target),
+            .heightIn(min = EffySize.target)
+            .padding(vertical = EffySpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.xs),
     ) {
         control()
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            if (supporting != null) {
-                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        EffyRowText(label, Modifier.weight(1f), detail = supporting)
         if (trailing != null) {
             Text(
                 trailing,

@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 112 FR-033: a message from Effy opens its sheet (with its picture) first; an order update goes straight where it leads. */
+/** A notification leads somewhere only when it names a place other than Home; a message from Effy (Home) is read for its words. */
 class InboxMessageTest {
     private fun item(type: String, category: String, destination: CustomerDestination? = CustomerDestination.Orders, imageUrl: String? = null) =
         InboxItem(
@@ -16,21 +16,15 @@ class InboxMessageTest {
         )
 
     @Test
-    fun `a message opens its sheet, whatever its category`() {
-        assertTrue(item("customer_message", "important").opensDetail)
-        assertTrue(item("customer_message", "support").opensDetail)
+    fun `a message from Effy with no link leads nowhere, and is a message`() {
+        assertFalse(item("customer_message", "support", destination = CustomerDestination.Home).leadsSomewhere)
         assertTrue(item("customer_message", "important").isMessage)
     }
 
     @Test
-    fun `offers and news open their sheet, and anything with no known destination does`() {
-        assertTrue(item("customer_message", "offers").opensDetail)
-        assertTrue(item("order_paid", "orders", destination = null).opensDetail)
-    }
-
-    @Test
-    fun `an order update goes straight where it leads`() {
-        assertFalse(item("order_paid", "orders").opensDetail)
+    fun `an unknown destination leads nowhere, an order update leads to its order`() {
+        assertFalse(item("order_paid", "orders", destination = null).leadsSomewhere)
+        assertTrue(item("order_paid", "orders", destination = CustomerDestination.Order("o1")).leadsSomewhere)
         assertFalse(item("order_paid", "orders").isMessage)
     }
 

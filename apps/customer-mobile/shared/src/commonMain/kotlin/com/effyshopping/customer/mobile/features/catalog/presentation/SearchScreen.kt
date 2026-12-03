@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyRowText
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -588,10 +589,7 @@ private fun SuggestionRow(leading: @Composable () -> Unit, title: AnnotatedStrin
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
         leading()
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
+        EffyRowText(title, Modifier.weight(1f), detail = supporting, titleMaxLines = 2)
     }
 }
 

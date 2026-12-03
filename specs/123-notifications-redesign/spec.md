@@ -48,7 +48,9 @@ earlier updates. Two runs changed several times are two rows for the driver.
 5. **Given** more updates of the same order on a later page, **When** that page loads, **Then** they join the row already
    shown instead of making a second row.
 6. **Given** something is unread, **Then** the mark-all-read icon shows; **Given** nothing is, **Then** it does not.
-7. **Given** a short inbox (one page, five rows or fewer) with no filter chosen, **Then** no tabs show.
+7. **Given** anything archived, **When** Archived (the last tab) is chosen, **Then** what was archived is listed, one row
+   per order as elsewhere; **When** a row there is swiped, **Then** it goes back to the inbox, with Undo. The tabs always
+   show, so Archived can always be reached (2026-12-03; it replaced "a short inbox shows no tabs").
 8. **Given** notifications from the last seven days, **Then** they are under Today, Yesterday and Last 7 days, and older ones
    under Earlier.
 9. **Given** an important notification that is still pinned, **Then** it stays on top, set apart, until read or its time.
@@ -166,8 +168,8 @@ button fixes it.
 **Inboxes (customer app, driver app, customer website)**
 - **FR-001**: The header MUST hold a settings icon, always, and a mark-all-read icon only while something is unread. The
   boxed settings row MUST be gone, and the website's account menu MUST not list settings separately.
-- **FR-002**: Filters MUST be plain tabs: All, Unread (marked while something is unread), then the kinds the person has.
-  Tabs MUST be hidden as scenario 1.7 says. The driver's MUST be All, Unread, Work, From Effy (announcements and important).
+- **FR-002**: Filters MUST be plain tabs: All, Unread (marked while something is unread), then the kinds the person has,
+  then Archived (customer app), always shown - scenario 1.7. The driver's MUST be All, Unread, Work, From Effy (announcements and important).
 - **FR-003**: Notifications about one order, or one run, MUST be one row (all pages, all filters), led by the newest.
 - **FR-004**: A row MUST show an icon or the message's picture, the title, the time on the same line, up to two lines of
   words, the order number or run where there is one, and an unread mark that is not colour alone.

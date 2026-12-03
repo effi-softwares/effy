@@ -25,18 +25,20 @@ import androidx.compose.ui.unit.dp
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_archive
 import com.effyshopping.mobile.design.EffySpacing
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /**
  * A list row that is archived by swiping it towards the start (110 FR-016) - the inbox's one gesture, as in Mail.
- * The action behind it is labelled, the swipe gives a tick of haptic feedback, and screen-reader users get the same
- * action as a named custom action ([actionLabel]), so nothing depends on the gesture.
+ * The action behind it is labelled on a blue strip, the swipe gives a tick of haptic feedback, and screen-reader users
+ * get the same action as a named custom action ([actionLabel]), so nothing depends on the gesture.
  */
 @Composable
 fun EffySwipeRow(
     onSwiped: () -> Unit,
     modifier: Modifier = Modifier,
     actionLabel: String = "Archive",
+    actionIcon: DrawableResource = Res.drawable.lucide_archive,
     content: @Composable () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -57,21 +59,21 @@ fun EffySwipeRow(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(MaterialTheme.colorScheme.primary)
                     .padding(horizontal = EffySpacing.lg),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    painterResource(Res.drawable.lucide_archive),
+                    painterResource(actionIcon),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
                     actionLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.padding(start = EffySpacing.xs),
                 )
             }

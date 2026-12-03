@@ -149,7 +149,7 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
 
     Column(Modifier.fillMaxSize()) {
         EffyAppBar(title = "Your details")
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = EffySpacing.s, bottom = EffySpacing.xl)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = EffySpacing.md, bottom = EffySpacing.xl)) {
             DetailCaption("About you")
             DetailRow(Res.drawable.lucide_user, "Name", name.ifBlank { null }, add = "Add your name") {
                 given = customer.name.given.orEmpty(); family = customer.name.family.orEmpty(); editing = EditableDetail.NAME
@@ -163,7 +163,7 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
             ) {
                 phone = customer.phone.orEmpty(); editing = EditableDetail.PHONE
             }
-            DetailCaption("Signing in", Modifier.padding(top = EffySpacing.lg))
+            DetailCaption("Signing in", Modifier.padding(top = EffySpacing.xl + EffySpacing.s))
             // Shown, not editable; a tap explains rather than doing nothing. Changing an email is an identity operation.
             DetailRow(
                 Res.drawable.lucide_mail, "Email", customer.email, note = "How you sign in. To change it, contact us.",
@@ -240,7 +240,7 @@ internal fun DetailRow(
     Row(
         Modifier.fillMaxWidth().heightIn(min = EffyMinTouchTarget)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.lg),
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -268,6 +268,6 @@ internal fun DetailRow(
 internal fun DetailCaption(text: String, modifier: Modifier = Modifier) {
     Text(
         text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = EffySpacing.lg).padding(bottom = EffySpacing.xs),
+        modifier = modifier.padding(horizontal = EffySpacing.lg).padding(bottom = EffySpacing.s),
     )
 }

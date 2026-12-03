@@ -172,7 +172,16 @@ fun CustomerShell(
      */
     val pushScope = rememberCoroutineScope()
     val shellSnackbar = remember { SnackbarHostState() }
-    fun openFromPush(type: String, destination: CustomerDestination?) {
+    fun openFromPush(type: String, destination: CustomerDestination?, notificationId: String?) {
+        // Nowhere to go (a message from Effy carries Home): the notification itself is the point - open it in Notifications.
+        if ((destination == null || destination == CustomerDestination.Home) && notificationId != null) {
+            navState.selectTab(CustomerNavKey.Home)
+            navState.resetToRoot()
+            navState.push(CustomerNavKey.Notifications)
+            container.inboxOpen.value = notificationId
+            container.analyticsDriver.capture(AnalyticsEvent.NotificationOpened(type))
+            return
+        }
         for (step in pushNavSteps(destination)) {
             when (step) {
                 is PushNavStep.SelectTab -> navState.selectTab(step.tab)
@@ -187,7 +196,7 @@ fun CustomerShell(
         val opened = openedNotification ?: return@LaunchedEffect
         container.openedNotification.value = null
         if (signedIn) {
-            openFromPush(opened.type, parseCustomerDestination(opened.destination))
+            openFromPush(opened.type, parseCustomerDestination(opened.destination), opened.notificationId)
             opened.notificationId?.let { id -> pushScope.launch { container.notifications.markRead(id) } }
         } else {
             container.pendingOpen.value = opened
@@ -269,7 +278,7 @@ fun CustomerShell(
         container.pendingOpen.value = null
         pushScope.launch {
             when (val outcome = verifiedDestinationOf(held, container.notifications)) {
-                is HeldOutcome.Open -> openFromPush(held.type, outcome.destination)
+                is HeldOutcome.Open -> openFromPush(held.type, outcome.destination, held.notificationId)
                 HeldOutcome.Drop -> Unit
             }
         }
@@ -581,7 +590,6 @@ fun CustomerShell(
                         OrdersScreen(
                             container,
                             onOpen = { navState.push(CustomerNavKey.OrderDetail(it)) },
-                            onViewCart = { navState.selectTab(CustomerNavKey.Cart) },
                             onBrowse = {
                                 // Browse was this escape's target; Discover is now the shop window.
                                 // resetToRoot first - the cart/favorites screen sits inside some

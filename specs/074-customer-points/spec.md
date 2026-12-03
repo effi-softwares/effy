@@ -265,7 +265,8 @@ warning use it, and that the change is recorded.
 
 - **FR-012**: At checkout a customer with a usable balance MUST be able to choose how many points to
   use, from zero up to the lower of their usable balance and the order total (goods, delivery and any
-  fees together); the default MUST be the most they can use.
+  fees together). Points MUST start switched off; once the customer turns them on, the default MUST be the most they can use
+  (operator, 2026-12-03 - previously on by default).
 - **FR-013**: Before paying, the customer MUST see the order total, the points used and their money
   value, and the amount left to pay by card; the order MUST be settled at exactly those amounts.
 - **FR-014**: When points cover the whole order, the order MUST be placed without asking for or charging

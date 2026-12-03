@@ -202,7 +202,6 @@ fun TodayScreen(
 
 private enum class TodaySheet { Shift, EndShift }
 
-private val BlockShape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
 private val KeyShape = RoundedCornerShape(20.dp)
 private val Veil: Color get() = EffyRoles.blockInk.copy(alpha = 0.18f)
 
@@ -213,7 +212,7 @@ private fun HomeBlockView(
 ) {
     val still = LocalReducedMotion.current
     val ground by animateColorAsState(block.tone.ground(), if (still) snap() else tween(420), label = "ground")
-    Box(modifier.fillMaxWidth().clip(BlockShape).background(ground).statusBarsPadding()) {
+    Box(modifier.fillMaxWidth().background(ground).statusBarsPadding()) {
         block.art?.let { HomeArtView(it, Modifier.align(Alignment.TopEnd).offset(x = 48.dp, y = 30.dp).fillMaxHeight(0.5f).aspectRatio(1f, matchHeightConstraintsFirst = true)) }
         Row(
             Modifier.fillMaxWidth().padding(start = DriverEdge, end = 16.dp, top = 4.dp).heightIn(min = 52.dp),

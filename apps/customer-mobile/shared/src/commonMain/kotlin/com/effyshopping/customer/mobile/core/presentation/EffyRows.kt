@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,7 +55,7 @@ fun EffyGroup(
                 caption,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = EffySpacing.xs),
+                modifier = Modifier.padding(bottom = EffySpacing.s),
             )
         }
         if (note != null) {
@@ -62,10 +63,46 @@ fun EffyGroup(
                 note,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = EffySpacing.xs),
+                modifier = Modifier.padding(bottom = EffySpacing.s),
             )
         }
         EffyRows(inset = EffySpacing.lg, bleed = EffySpacing.lg, content = content)
+    }
+}
+
+/**
+ * A row's words: its title and, under it, a quieter line - set once here for every such row, in the kit and on any page. The title is a
+ * touch heavier when a line sits under it; alone, it keeps the body's weight unless [titleWeight] says otherwise.
+ */
+@Composable
+fun EffyRowText(
+    title: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    titleColor: Color = Color.Unspecified,
+    titleWeight: FontWeight? = null,
+    titleMaxLines: Int = Int.MAX_VALUE,
+) = EffyRowText(AnnotatedString(title), modifier, detail, titleColor, titleWeight, titleMaxLines)
+
+/** [EffyRowText] with a marked-up title (a search suggestion with the typed words in bold). */
+@Composable
+fun EffyRowText(
+    title: AnnotatedString,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    titleColor: Color = Color.Unspecified,
+    titleWeight: FontWeight? = null,
+    titleMaxLines: Int = Int.MAX_VALUE,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = titleWeight ?: if (detail != null) FontWeight.Medium else FontWeight.Normal),
+            color = titleColor,
+            maxLines = titleMaxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -100,25 +137,17 @@ fun EffyNavRow(
             .fillMaxWidth()
             .heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
         if (leading != null) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { leading() }
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = if (destructive) FontWeight.SemiBold else FontWeight.Medium,
-                ),
-                color = tint,
-            )
-            if (supporting != null) {
-                Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        EffyRowText(
+            label, Modifier.weight(1f), detail = supporting, titleColor = tint,
+            titleWeight = if (destructive) FontWeight.SemiBold else FontWeight.Medium,
+        )
         if (trailingText != null) {
             Text(trailingText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -190,7 +219,7 @@ fun EffyDetailRow(
     valueColor: Color = Color.Unspecified,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = EffySpacing.s),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top,
     ) {
@@ -229,7 +258,7 @@ fun EffyValueRow(
             .fillMaxWidth()
             .heightIn(min = EffySize.rowWithSubtitle)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s),
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

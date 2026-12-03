@@ -556,6 +556,9 @@ class AppContainer(
     val pendingOpen =
         kotlinx.coroutines.flow.MutableStateFlow<com.effyshopping.customer.mobile.core.push.OpenedNotification?>(null)
 
+    /** A notification to show in Notifications once it has loaded: a tapped push with nowhere else to go (it is the point). */
+    val inboxOpen = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     /** The shopper's notification inbox (110). */
     val inbox: com.effyshopping.customer.mobile.features.notifications.domain.InboxActions by lazy {
         com.effyshopping.customer.mobile.features.notifications.domain.InboxActions(

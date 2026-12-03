@@ -12,6 +12,9 @@ import com.effyshopping.customer.mobile.commerce.contract.PaymentMethodSummaryDT
 import com.effyshopping.customer.mobile.commerce.contract.Type as DtoMethodType
 import com.effyshopping.customer.mobile.commerce.contract.CustomerRefundDTO
 import com.effyshopping.customer.mobile.commerce.contract.OrderDTO
+import com.effyshopping.customer.mobile.commerce.contract.OrderFulfillmentDTO
+import com.effyshopping.customer.mobile.commerce.contract.Status as DtoFulfillmentStatus
+import com.effyshopping.customer.mobile.core.http.effyJson
 import com.effyshopping.customer.mobile.commerce.contract.State as DtoRefundState
 import com.effyshopping.customer.mobile.commerce.contract.OrderItemDTO
 import com.effyshopping.customer.mobile.commerce.contract.OrderStatus
@@ -74,6 +77,18 @@ class CheckoutMappersTest {
         amountPaidAfterRefunds = amountPaidAfterRefunds,
         fullyRefunded = fullyRefunded,
     )
+
+    /**
+     * A cancelled or refunded order's portions are `withdrawn` (one a shop could not supply, `unfulfillable`). The contract once
+     * left both out, so such an order's receipt failed to read and Order details said "We're confirming your payment" for good.
+     */
+    @Test
+    fun aReceiptWithAWithdrawnOrUnfulfillablePortionStillReads() {
+        listOf("withdrawn" to DtoFulfillmentStatus.Withdrawn, "unfulfillable" to DtoFulfillmentStatus.Unfulfillable).forEach { (wire, status) ->
+            val portion = effyJson.decodeFromString<OrderFulfillmentDTO>("""{"itemCount":2,"status":"$wire","subtotalAmount":"20.00"}""")
+            assertEquals(status, portion.status)
+        }
+    }
 
     @Test
     fun sameAsShippingMapsBillingToNull() {

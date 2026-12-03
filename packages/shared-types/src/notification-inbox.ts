@@ -7,7 +7,7 @@
 import type { NotificationAudience } from "./notification-destinations";
 import { OPERATING_TZ } from "./operating-zone";
 
-export type InboxFilter = "all" | "unread";
+export type InboxFilter = "all" | "unread" | "archived";
 
 /** Every category a notification can carry (the DB CHECK's list). */
 export type InboxCategory =

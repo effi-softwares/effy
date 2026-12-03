@@ -7,11 +7,11 @@ import com.effyshopping.customer.mobile.features.notifications.domain.InboxActio
 import com.effyshopping.customer.mobile.features.notifications.domain.InboxCategories
 import com.effyshopping.customer.mobile.features.notifications.domain.InboxCategoryInfo
 import com.effyshopping.customer.mobile.features.notifications.domain.InboxFilter
-import com.effyshopping.customer.mobile.features.notifications.domain.INBOX_SHORT_ROWS
 import com.effyshopping.customer.mobile.features.notifications.domain.InboxItem
 import com.effyshopping.customer.mobile.features.notifications.domain.InboxRow
 import com.effyshopping.customer.mobile.features.notifications.domain.foldInbox
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,21 +31,29 @@ data class InboxUiState(
     val loadingMore: Boolean = false,
     val filter: InboxFilter = InboxFilter.ALL,
     val category: String? = null,
-    /** The categories the shopper has items in - the chips after All and Unread. */
+    /** The categories the shopper has items in - the chips between Unread and Archived. */
     val chips: List<InboxCategoryInfo> = emptyList(),
 ) {
     val anyUnread: Boolean get() = pinned.any { !it.read } || items.any { !it.read }
     val empty: Boolean get() = !loading && !loadFailed && pinned.isEmpty() && items.isEmpty()
     /** An empty list because of a filter (offer a way back), not because nothing was ever said. */
     val filtered: Boolean get() = filter != InboxFilter.ALL || category != null
+    val archivedView: Boolean get() = filter == InboxFilter.ARCHIVED
     /** One row per order (123); pinned ones stay apart. */
     val rows: List<InboxRow> get() = foldInbox(items)
-    /** Filters help only a long inbox: hidden for one short page, kept while one is chosen (FR-002). */
-    val showTabs: Boolean get() = loading || filtered || nextCursor != null || rows.size + pinned.size > INBOX_SHORT_ROWS
 }
 
-/** An archive that can still be undone: the row, and every item it took with where each was. */
-data class ArchivedRow(val lead: InboxItem, val pinned: List<IndexedValue<InboxItem>>, val items: List<IndexedValue<InboxItem>>)
+/**
+ * A row archived, or restored from Archived, that can still be undone: every item it took, with where each was, and the
+ * [request] that told the server - an Undo waits for it, or the server would undo before it had done.
+ */
+data class MovedRow(
+    val lead: InboxItem,
+    val archived: Boolean,
+    val pinned: List<IndexedValue<InboxItem>>,
+    val items: List<IndexedValue<InboxItem>>,
+    val request: Job? = null,
+)
 
 class InboxViewModel(
     private val inbox: InboxActions,
@@ -82,7 +90,9 @@ class InboxViewModel(
     private suspend fun readFirstPage(): Boolean = try {
         val s = _state.value
         val page = inbox.page(s.filter, s.category)
-        _state.value = s.copy(
+        // The shopper chose another filter meanwhile: this answer is for a list no longer shown.
+        if (_state.value.filter != s.filter || _state.value.category != s.category) return true
+        _state.value = _state.value.copy(
             loading = false,
             loadFailed = false,
             pinned = page.pinned,
@@ -146,7 +156,8 @@ class InboxViewModel(
     private fun reselect(filter: InboxFilter, category: String?) {
         val s = _state.value
         if (s.filter == filter && s.category == category) return
-        _state.value = s.copy(filter = filter, category = category, loading = true, loadFailed = false, pinned = emptyList(), items = emptyList(), nextCursor = null)
+        // What is shown stays until the chosen list arrives - no skeleton for a list switch.
+        _state.value = s.copy(filter = filter, category = category, loadFailed = false)
         viewModelScope.launch {
             if (!readFirstPage()) _state.value = _state.value.copy(loading = false, loadFailed = true)
         }
@@ -164,44 +175,55 @@ class InboxViewModel(
     }
 
     /** Swiped away (FR-016): the whole row. Returns what [undo] needs. */
-    fun archive(row: InboxRow): ArchivedRow? {
+    fun archive(row: InboxRow): MovedRow? = move(row, archived = true)
+
+    /** Swiped in Archived: back to the inbox. */
+    fun restore(row: InboxRow): MovedRow? = move(row, archived = false)
+
+    private fun move(row: InboxRow, archived: Boolean): MovedRow? {
         val s = _state.value
         val ids = row.all.map { it.id }.toSet()
-        val archived = ArchivedRow(
+        val moved = MovedRow(
             lead = row.lead,
+            archived = archived,
             pinned = s.pinned.withIndex().filter { it.value.id in ids },
             items = s.items.withIndex().filter { it.value.id in ids },
         )
-        if (archived.pinned.isEmpty() && archived.items.isEmpty()) return null
+        if (moved.pinned.isEmpty() && moved.items.isEmpty()) return null
         _state.value = s.copy(pinned = s.pinned.filterNot { it.id in ids }, items = s.items.filterNot { it.id in ids })
-        track(AnalyticsEvent.InboxItemArchived(row.lead.type, row.lead.category))
-        viewModelScope.launch {
+        if (archived) track(AnalyticsEvent.InboxItemArchived(row.lead.type, row.lead.category))
+        val request = viewModelScope.launch {
             try {
-                inbox.archive(row.lead.id)
+                setArchived(row.lead.id, archived)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                undoLocally(archived) // It did not happen: put it back.
+                undoLocally(moved) // It did not happen: put it back.
             }
         }
-        return archived
+        return moved.copy(request = request)
     }
 
     /** Undo puts it all back exactly where and as it was (FR-017). */
-    fun undo(archived: ArchivedRow) {
-        undoLocally(archived)
-        track(AnalyticsEvent.InboxArchiveUndone(archived.lead.type, archived.lead.category))
-        viewModelScope.launch { runCatching { inbox.restore(archived.lead.id) } }
+    fun undo(moved: MovedRow) {
+        undoLocally(moved)
+        if (moved.archived) track(AnalyticsEvent.InboxArchiveUndone(moved.lead.type, moved.lead.category))
+        viewModelScope.launch {
+            moved.request?.join()
+            runCatching { setArchived(moved.lead.id, !moved.archived) }
+        }
     }
 
-    private fun undoLocally(archived: ArchivedRow) {
+    private suspend fun setArchived(id: String, archived: Boolean) = if (archived) inbox.archive(id) else inbox.restore(id)
+
+    private fun undoLocally(moved: MovedRow) {
         val s = _state.value
         val shown = (s.pinned + s.items).map { it.id }.toSet()
         fun List<InboxItem>.with(back: List<IndexedValue<InboxItem>>) = toMutableList().apply {
             // In their old order, so each index is right by the time it is used.
             for ((index, item) in back) if (item.id !in shown) add(index.coerceIn(0, size), item)
         }
-        _state.value = s.copy(pinned = s.pinned.with(archived.pinned), items = s.items.with(archived.items))
+        _state.value = s.copy(pinned = s.pinned.with(moved.pinned), items = s.items.with(moved.items))
     }
 
     /** Every item up to the newest shown becomes read - including ones not yet scrolled to (FR-014). */
