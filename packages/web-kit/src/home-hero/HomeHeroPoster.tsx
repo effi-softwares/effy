@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { ArrowRight, Bell, ChevronDown, Search } from "lucide-react";
 
 import { HERO_INK_COLOURS, renditionUrl, type HomeHeroSlideDTO } from "@effy/shared-types";
@@ -130,8 +130,7 @@ function Words({
       <ArrowRight size={16} aria-hidden />
     </span>
   ) : null;
-  const headline = useRef<HTMLHeadingElement>(null);
-  const fit = useAppHeadline(phone ? slide.headline : null, headline);
+  const [headline, fit] = useAppHeadline(phone ? slide.headline : null);
   return (
     // Its own stacking context: the picture (z-index -1, placed from the headline) is drawn under every word.
     <div style={{ display: "flex", flexDirection: "column", gap: phone ? 10 : 12, minWidth: 0, position: "relative", zIndex: 0, flex: aside ? 1 : undefined }}>
@@ -161,7 +160,7 @@ function Words({
       ) : null}
       {aside ? (
         // The phone's button row: the button, and the position dots on the right, level with its middle.
-        <div style={{ display: "flex", alignItems: "center", gap: 12, paddingRight: 20, minHeight: button ? undefined : 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, paddingRight: 20 }}>
           {button}
           <span style={{ marginLeft: "auto", marginTop: button ? 6 : 0 }}>{aside}</span>
         </div>
@@ -292,7 +291,8 @@ const APP_HEADLINE_WEIGHT = 700;
  * longest word fits the column and the headline takes three lines at most, then the narrowest width that keeps that many lines -
  * never below the longest word. Measured again once the font has loaded.
  */
-function useAppHeadline(text: string | null, ref: RefObject<HTMLElement | null>): { size: number; width: number } | null {
+function useAppHeadline(text: string | null) {
+  const ref = useRef<HTMLHeadingElement>(null);
   const [fit, setFit] = useState<{ size: number; width: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -304,8 +304,8 @@ function useAppHeadline(text: string | null, ref: RefObject<HTMLElement | null>)
     return () => {
       live = false;
     };
-  }, [text, ref]);
-  return fit;
+  }, [text]);
+  return [ref, fit] as const;
 }
 
 function appHeadline(text: string, family: string): { size: number; width: number } | null {
@@ -345,6 +345,7 @@ function appHeadline(text: string, family: string): { size: number; width: numbe
       else lo = mid + 1;
     }
   }
+  // A pixel over the narrowest: the canvas and the page's layout may round a line's width differently.
   return { size, width: count > 1 ? hi + 1 : HEADLINE_COLUMN };
 }
 

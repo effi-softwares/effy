@@ -26,7 +26,6 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -42,10 +41,7 @@ import kotlin.math.roundToInt
 internal class PosterTurnState(initial: Int) {
     internal val position = Animatable(initial.toFloat())
 
-    /**
-     * How many slides there are, set by [rememberPosterTurn] as it composes - a plain value, not state: it changes only with the
-     * slides, whose change recomposes every reader anyway, and it is right from the first frame.
-     */
+    /** How many slides there are; set by [rememberPosterTurn] as it composes (plain: it only changes with the slides). */
     internal var count = 0
 
     /** True while a finger is turning it: it never turns by itself then. */
@@ -54,14 +50,14 @@ internal class PosterTurnState(initial: Int) {
 
     private var restingAt by mutableIntStateOf(initial)
 
-    /** The slide most on screen - it changes half-way through a turn (the dots, the status-bar icons, the poster's ground). */
+    /** The slide most on screen - it changes half-way through a turn (the status-bar icons, the poster's ground). */
     val current: Int get() = posterSlide(position.value.roundToInt(), count)
 
     /** The slide the poster last came to rest on - it changes once a turn is finished (analytics, the next automatic turn). */
     val settled: Int get() = posterSlide(restingAt, count)
 
-    /** Turns to the next slide (or, with -1, the previous), round from the end. */
-    suspend fun turn(by: Int = 1) = settle(position.targetValue.roundToInt() + by)
+    /** Turns to the next slide, round from the last to the first. */
+    suspend fun next() = settle(position.targetValue.roundToInt() + 1)
 
     internal suspend fun settle(at: Int, velocity: Float = 0f) {
         position.animateTo(at.toFloat(), spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow), velocity)
@@ -123,7 +119,6 @@ internal fun PosterTurn(state: PosterTurnState, count: Int, modifier: Modifier =
                         tracker.resetTracking()
                         from = state.position.value.roundToInt()
                         state.dragging = true
-                        scope.launch { state.position.stop() }
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()

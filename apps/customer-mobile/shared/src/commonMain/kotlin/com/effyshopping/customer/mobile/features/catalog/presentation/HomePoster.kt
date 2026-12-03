@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -21,7 +20,6 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Constraints
 import coil3.compose.AsyncImage
 import coil3.decode.DataSource
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +28,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -151,18 +150,14 @@ internal fun HomePoster(
     onAddress: () -> Unit,
 ) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    // It turns by itself, round from the last slide to the first - never while a finger is on it, not at all under reduced motion;
-    // a swipe restarts the wait.
+    // It turns by itself - never while a finger is on it, not at all under reduced motion; a swipe restarts the wait.
     if (slides.size > 1 && effyMotionFull() && !turn.dragging) {
         LaunchedEffect(turn.settled) {
             delay(PosterTurnMillis)
-            turn.turn()
+            turn.next()
         }
     }
-    val shown = turn.current
-    val current = slides.getOrNull(shown)
-    // Each slide's button row (its middle, from the poster's top), as its page measures it: the dots sit in it.
-    val rows = remember { mutableStateMapOf<Int, Dp>() }
+    val current = slides.getOrNull(turn.current)
     val ink = if (current?.darkInk == true) InkDark else Color.White
 
     Box(
@@ -180,18 +175,9 @@ internal fun HomePoster(
                         isTraversalGroup = true
                         contentDescription = "Featured, ${slides.size} ${if (slides.size == 1) "slide" else "slides"}"
                     },
-                ) { slide ->
-                    slides.getOrNull(slide)?.let { PosterPage(it, onSlide = onSlide, onButtonMiddle = { rows[slide] = it }) }
-                }
+                ) { slide -> PosterPage(slides[slide], slide, slides.size, onSlide) }
             }
             PosterHeaderRow(address, ink, onAddress, Modifier.padding(top = statusTop))
-            val row = rows[shown]
-            if (slides.size > 1 && row != null) {
-                // In the button's row, on the right - level with the middle of the slide's button (operator, 2026-12-03). The words
-                // are centred, so each slide's row is where it is measured; the dots glide when the next slide's row differs.
-                val y by animateDpAsState(row - 3.dp, tween(effyDuration(EffyStorefrontMotion.StandardMillis)), label = "posterDotsRow")
-                PosterDots(slides.size, shown, ink, Modifier.align(Alignment.TopEnd).padding(end = EffySpacing.xl).offset(y = y))
-            }
         }
     }
 }
@@ -210,7 +196,7 @@ private val ButtonHeight = 48.dp
  * the right with its middle level with the headline's, drawn first so the words are always over it.
  */
 @Composable
-private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit, onButtonMiddle: (Dp) -> Unit) {
+private fun PosterPage(slide: HomeHeroSlide, index: Int, count: Int, onSlide: (HomeHeroSlide) -> Unit) {
     val ground = slide.groundColor
     val ink = if (slide.darkInk) InkDark else Color.White
     val opens = slide.target != null
@@ -243,12 +229,8 @@ private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit, o
         }
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         Column(
-            Modifier.align(Alignment.CenterStart)
-                .padding(start = EffySpacing.xl, top = statusTop + PosterHeader, bottom = PosterSearchHeight / 2)
-                // Without a button, the dots sit level with the words' last line.
-                .onGloballyPositioned { c ->
-                    if (slide.button == null) pageTop?.let { top -> onButtonMiddle(with(density) { (c.positionInRoot().y + c.size.height - 12.dp.toPx() - top).toDp() }) }
-                },
+            Modifier.align(Alignment.CenterStart).fillMaxWidth()
+                .padding(start = EffySpacing.xl, end = EffySpacing.xl, top = statusTop + PosterHeader, bottom = PosterSearchHeight / 2),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             slide.eyebrow?.let {
@@ -269,19 +251,20 @@ private fun PosterPage(slide: HomeHeroSlide, onSlide: (HomeHeroSlide) -> Unit, o
                     modifier = Modifier.widthIn(max = SupportingColumn),
                 )
             }
-            slide.button?.let { words ->
-                Row(
-                    Modifier.padding(top = 6.dp)
-                        .onGloballyPositioned { c ->
-                            pageTop?.let { top -> onButtonMiddle(with(density) { (c.positionInRoot().y + c.size.height / 2f - top).toDp() }) }
-                        }
-                        .height(ButtonHeight).clip(CircleShape).background(ink).padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(words, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = ground, maxLines = 1)
-                    Icon(painterResource(Res.drawable.lucide_arrow_right), contentDescription = null, tint = ground, modifier = Modifier.size(16.dp))
+            // The button, and the position dots on the right of its row.
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                slide.button?.let { words ->
+                    Row(
+                        Modifier.height(ButtonHeight).clip(CircleShape).background(ink).padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(words, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = ground, maxLines = 1)
+                        Icon(painterResource(Res.drawable.lucide_arrow_right), contentDescription = null, tint = ground, modifier = Modifier.size(16.dp))
+                    }
                 }
+                Spacer(Modifier.weight(1f))
+                if (count > 1) PosterDots(count, index, ink)
             }
         }
     }
@@ -436,8 +419,7 @@ private fun PosterDots(count: Int, current: Int, ink: Color, modifier: Modifier 
     ) {
         repeat(count) { index ->
             val on = index == current
-            val width by animateDpAsState(if (on) 18.dp else 6.dp, tween(effyDuration(EffyStorefrontMotion.StandardMillis)), label = "posterDot")
-            Box(Modifier.height(6.dp).width(width).clip(CircleShape).background(ink.copy(alpha = if (on) 1f else 0.4f)))
+            Box(Modifier.height(6.dp).width(if (on) 18.dp else 6.dp).clip(CircleShape).background(ink.copy(alpha = if (on) 1f else 0.4f)))
         }
     }
 }

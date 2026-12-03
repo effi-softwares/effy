@@ -46,19 +46,16 @@ in the approved "editorial poster". Constitution **v4.3.0** extends the content-
   ⚠ a word is never split - the headline takes the largest of 40/36/32/28 at which its LONGEST word (punctuation included) fits the
   206dp column, and balancing never narrows below that word (the first build cut "Colle/ction" and dropped the comma of "Cheese,"
   onto the next line); the website sizes its headline from the band's own width (container units), capped by the longest word.
-  New: the words are centred between the header and the search (no extra space on top), and the position dots stay in the
-  button's row on the right - each slide reports where its button's middle is (the words are centred, so it moves), and the dots
-  glide to the current slide's row; without a button, level with the last line. Website: dots back at the bottom left.
+  New: the words are centred between the header and the search (no extra space on top); the position dots are drawn in each
+  slide's button row, on the right (website: back at the bottom left).
   The app's poster goes round: after the last slide comes the first, onward - the website already did. ⚠ Not a pager: `PosterTurn.kt`
-  is a true circle - one position (in slides, unbounded, brought back into range after each turn so nothing moves), the slide is
-  `posterSlide` (position mod count), only the showing and incoming slides are composed (keyed by slide), a drag moves them by
-  their drawing layer only, a swipe rests per `posterRestAfterDrag` (nearest, or one on with a flick, never two). A fake-length
-  pager (1000 laps) was built first and replaced the same day (operator: "a hack").
-  Back-office's phone preview now matches the app: the headline is measured like the app's (canvas, same sizes and balancing) in
-  Geist BOLD - ⚠ the app bundles no ExtraBold, so its "ExtraBold" headline is drawn in Bold, and the preview's real 800 was wider
-  and fell to a smaller size; the picture sets `max-width: none` (the consoles' `img { max-width: 100% }` capped it at the 206px
-  column); eyebrow 14px like the app. Pull to refresh: the colour behind the poster is the poster's height (was 160dp; a long pull
-  showed white).
+  is a true circle - one position (in slides, brought back into range after each turn), the slide is `posterSlide` (position mod
+  count), only the showing and incoming slides are composed, a drag moves them by their drawing layer only, a swipe rests per
+  `posterRestAfterDrag` (nearest, or one on with a flick, never two).
+  Back-office's phone preview matches the app: the headline is measured like the app's (same sizes and balancing) in Geist BOLD -
+  ⚠ the app bundles no ExtraBold, so its "ExtraBold" headline is drawn in Bold; the picture sets `max-width: none` (the consoles'
+  `img { max-width: 100% }` capped it at the 206px column); eyebrow 14px like the app. Pull to refresh: the colour behind the
+  poster is the poster's height (a long pull showed white past the old 160dp).
 - **Operator steps** (quickstart.md): `make db-up ENV=dev` → `SERVICE=admin-promotions` → `SERVICE=media` → `SERVICE=storefront` →
   back-office and customer-web → the app. ⚠ The app needs the storefront first (`hero` is required in its contract). Then walk checks
   1-13.
