@@ -94,6 +94,7 @@ import com.effyshopping.customer.mobile.features.help.presentation.HelpScreen
 import com.effyshopping.customer.mobile.features.legal.presentation.LegalDocumentScreen
 import com.effyshopping.customer.mobile.features.legal.presentation.LegalIndexScreen
 import com.effyshopping.customer.mobile.features.notifications.presentation.InboxScreen
+import com.effyshopping.mobile.kit.nav.rememberOpaquePageDecorator
 import com.effyshopping.mobile.kit.shell.ResponsiveDestination
 import com.effyshopping.mobile.kit.shell.ResponsiveNavigation
 import com.effyshopping.mobile.kit.ui.AdaptiveContent
@@ -393,6 +394,8 @@ fun CustomerShell(
             // re-declared here or every screen loses its per-entry remembered state.
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
+                // Outside the insets, so the page's ground also fills the status bar; without it a sliding page is see-through.
+                rememberOpaquePageDecorator(),
                 rememberBackAffordanceDecorator(navState),
                 rememberPageInsetDecorator(navState, barShown),
             ),

@@ -393,7 +393,9 @@ private fun Gallery(screen: String) {
             var tab by remember { mutableStateOf(DriverTab.TODAY) }
             var deep by remember { mutableStateOf(false) }
             com.effyshopping.driver.mobile.core.presentation.DriverStage(
-                com.effyshopping.driver.mobile.core.presentation.StageFrame(tab.ordinal, if (deep) 2 else 1, if (deep) "inbox" else tab.name),
+                tab = tab.ordinal,
+                stack = if (deep) listOf(tab.name, "inbox") else listOf(tab.name),
+                onBack = { deep = false },
                 bar = { DriverTabBar(tab, { tab = it }, today = com.effyshopping.driver.mobile.core.presentation.DriverTabMark.Late) },
             ) { route ->
                 if (route != DriverTab.TODAY.name) com.effyshopping.driver.mobile.core.presentation.StatusBarOn(com.effyshopping.driver.mobile.core.theme.LocalEffyDark.current)
@@ -457,6 +459,6 @@ private val people = listOf(
 @Composable
 private fun WithBar(tab: DriverTab, mark: com.effyshopping.driver.mobile.core.presentation.DriverTabMark? = null, content: @Composable () -> Unit) {
     com.effyshopping.driver.mobile.core.presentation.DriverStage(
-        com.effyshopping.driver.mobile.core.presentation.StageFrame(tab.ordinal, 1, tab.name), bar = { DriverTabBar(tab, {}, today = mark) },
+        tab = tab.ordinal, stack = listOf(tab.name), onBack = {}, bar = { DriverTabBar(tab, {}, today = mark) },
     ) { content() }
 }

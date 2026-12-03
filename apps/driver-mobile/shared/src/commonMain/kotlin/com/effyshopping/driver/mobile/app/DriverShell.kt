@@ -49,7 +49,6 @@ import com.effyshopping.driver.mobile.core.presentation.DriverSnack
 import com.effyshopping.driver.mobile.core.presentation.DriverSnackbar
 import com.effyshopping.driver.mobile.core.presentation.DriverStage
 import com.effyshopping.driver.mobile.core.presentation.DriverTabBar
-import com.effyshopping.driver.mobile.core.presentation.StageFrame
 import com.effyshopping.driver.mobile.core.presentation.StatusBarOn
 import com.effyshopping.driver.mobile.core.presentation.driverTabBarHeight
 import com.effyshopping.driver.mobile.core.presentation.rememberLivePaused
@@ -125,8 +124,9 @@ fun DriverShell(
     // One snackbar for the whole shell, over the content and above the tab bar.
     var snack by remember { mutableStateOf<DriverSnack?>(null) }
 
-    BackHandler(enabled = tabs.canGoBack || tabs.currentTab != DriverTab.TODAY) {
-        if (tabs.canGoBack) tabs.pop() else tabs.selectTab(DriverTab.TODAY)
+    // Back from a pushed screen is the stage's (its navigator follows the swipe); from another tab's own screen it is Today.
+    BackHandler(enabled = !tabs.canGoBack && tabs.currentTab != DriverTab.TODAY) {
+        tabs.selectTab(DriverTab.TODAY)
     }
 
     // Which screen is up - its kind only, never the run or drop it is showing.
@@ -568,7 +568,9 @@ fun DriverShell(
     // back bar (the redesign's navigation rule). How they change is the stage's.
     Box(Modifier.fillMaxSize()) {
         DriverStage(
-            StageFrame(tabs.currentTab.ordinal, tabs.currentStack.size, tabs.currentRoute),
+            tab = tabs.currentTab.ordinal,
+            stack = tabs.currentStack,
+            onBack = { tabs.pop() },
             bar = { DriverTabBar(selected = tabs.currentTab, onSelect = tabs::selectTab, today = home.block.tone.mark()) },
             screen = screen,
         )

@@ -45,6 +45,7 @@ link error in one app only, and it will be the app you are not currently buildin
 |---|---|
 | `ui/WindowSize.kt` | `WindowWidth` class + `widthClassFor` + `AdaptiveContent` - adaptive window sizing (promoted from shop; the customer app had none) |
 | `nav/NavKey.kt` | `AppNavKey` route marker + `navKeySerializersModule { }` - the polymorphic route serialization iOS saved-state restore requires (research R6) |
+| `nav/PageStack.kt` | **how a page moves, in both apps**: `rememberOpaquePageDecorator` (every page drawn on the app's ground, edge to edge - never seen through while another slides over it) and `pagePush` / `pagePop` / `pagePredictivePop` (one whole-width move, the page below drifting back). Both apps draw their pages with Navigation 3's `NavDisplay`, so Back FOLLOWS THE FINGER (iOS edge swipe, Android predictive back; the manifests opt in with `enableOnBackInvokedCallback`). `scripts/mobile-guard.sh` fails a `NavDisplay` without the decorator |
 | `nav/TabBackStacks.kt` | developer-owned **per-tab back stacks** (`rememberTabBackStacks`) - independent history per tab, re-tap-to-root, saveable across config change + process death |
 | `shell/ResponsiveNavigation.kt` | the adaptive chrome: **bottom bar on compact / navigation rail on expanded** from one destination set (`ResponsiveDestination`), with real per-destination icons |
 | `common/ui/EffyComponents.kt` | the shared page/field/action/section vocabulary (safe-area `EffyPage`, `EffyTextField`, `EffyPrimaryAction`, `EffySection`, loading + placeholder states) |
