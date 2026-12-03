@@ -158,6 +158,27 @@ fun DriverChoice(
     }
 }
 
+/** A filter chip (the inbox's tabs): 40 dp in a 48 dp target. Selected is solid blue with a white label. */
+@Composable
+fun DriverChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = EffyStorefrontShape.control
+    Box(modifier.heightIn(min = DriverSize.target).selectable(selected = selected, role = Role.Tab, onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier
+                .heightIn(min = 40.dp)
+                .clip(shape)
+                .background(if (selected) scheme.primary else scheme.background)
+                .border(DriverLine.width, if (selected) scheme.primary else scheme.outline, shape)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+    }
+}
+
 /** A thin progress bar; [done] colours it green (finished work), otherwise blue. */
 @Composable
 fun DriverProgress(fraction: Float, modifier: Modifier = Modifier, done: Boolean = false) {

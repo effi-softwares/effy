@@ -169,7 +169,8 @@ button fixes it.
 - **FR-001**: The header MUST hold a settings icon, always, and a mark-all-read icon only while something is unread. The
   boxed settings row MUST be gone, and the website's account menu MUST not list settings separately.
 - **FR-002**: Filters MUST be plain tabs: All, Unread (marked while something is unread), then the kinds the person has,
-  then Archived (customer app), always shown - scenario 1.7. The driver's MUST be All, Unread, Work, From Effy (announcements and important).
+  then Archived, always shown - scenario 1.7. The driver's MUST be All, Unread, Work, From Effy (announcements and important),
+  Archived.
 - **FR-003**: Notifications about one order, or one run, MUST be one row (all pages, all filters), led by the newest.
 - **FR-004**: A row MUST show an icon or the message's picture, the title, the time on the same line, up to two lines of
   words, the order number or run where there is one, and an unread mark that is not colour alone.

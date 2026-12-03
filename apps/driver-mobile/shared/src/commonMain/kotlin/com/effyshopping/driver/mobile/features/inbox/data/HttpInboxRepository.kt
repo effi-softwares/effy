@@ -36,7 +36,7 @@ class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
 
     override suspend fun page(tab: InboxTab, cursor: String?): InboxPage = request {
         edge.get("driver/v1/notifications") {
-            if (tab.unread) parameter("filter", "unread")
+            tab.filter?.let { parameter("filter", it) }
             tab.categories?.let { parameter("category", it) }
             if (cursor != null) parameter("cursor", cursor)
         }.ensureSuccess().body<InboxPageDTO>().let { dto ->

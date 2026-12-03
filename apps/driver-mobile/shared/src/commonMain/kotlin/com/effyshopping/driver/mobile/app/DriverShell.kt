@@ -32,6 +32,7 @@ import com.effyshopping.driver.mobile.core.nav.HistoryDetailRoute
 import com.effyshopping.driver.mobile.core.nav.HistoryRoot
 import com.effyshopping.driver.mobile.core.nav.HubCheckinRoute
 import com.effyshopping.driver.mobile.core.nav.InboxRoute
+import com.effyshopping.driver.mobile.features.inbox.domain.leadsSomewhere
 import com.effyshopping.driver.mobile.core.nav.NotificationSettingsRoute
 import com.effyshopping.driver.mobile.core.nav.PermissionDeniedRoute
 import com.effyshopping.driver.mobile.core.nav.ReturnHubRoute
@@ -157,7 +158,15 @@ fun DriverShell(
         }
         return fellBack
     }
-    suspend fun openFromPush(type: String, destination: DriverDestination?) {
+    suspend fun openFromPush(type: String, destination: DriverDestination?, notificationId: String?) {
+        // Nowhere to go: it opens on its own in Notifications - the words are the point.
+        if (notificationId != null && !leadsSomewhere(type, destination)) {
+            navigateTo(DriverDestination.Today)
+            tabs.push(InboxRoute)
+            container.inboxOpen.value = notificationId
+            container.analyticsDriver.capture(AnalyticsEvent.NotificationOpened(type, fallback = false))
+            return
+        }
         val fellBack = navigateTo(destination)
         container.analyticsDriver.capture(AnalyticsEvent.NotificationOpened(type, fallback = fellBack))
     }
@@ -172,7 +181,7 @@ fun DriverShell(
         val opened = openedNotification ?: return@LaunchedEffect
         container.openedNotification.value = null
         scope.launch {
-            openFromPush(opened.type, parseDriverDestination(opened.destination))
+            openFromPush(opened.type, parseDriverDestination(opened.destination), opened.notificationId)
             opened.notificationId?.let { container.notifications.markRead(it) }
         }
     }
@@ -182,7 +191,7 @@ fun DriverShell(
         container.pendingOpen.value = null
         scope.launch {
             when (val outcome = verifiedDestinationOf(held, container.notifications)) {
-                is HeldOutcome.Open -> openFromPush(held.type, outcome.destination)
+                is HeldOutcome.Open -> openFromPush(held.type, outcome.destination, held.notificationId)
                 HeldOutcome.Drop -> Unit
             }
         }
@@ -262,6 +271,7 @@ fun DriverShell(
                     )
                 }
                 val st by vm.state.collectAsState()
+                val openId by container.inboxOpen.collectAsState()
                 InboxScreen(
                     state = st,
                     onBack = { tabs.pop() },
@@ -273,13 +283,17 @@ fun DriverShell(
                         item.destination?.let { d -> scope.launch { navigateTo(d) } }
                     },
                     onRead = vm::opened,
-                    onArchive = { row ->
-                        vm.archive(row)?.let { archived ->
-                            snack = DriverSnack("Notification archived", actionLabel = "Undo", onAction = { vm.undo(archived) })
+                    onSwiped = { row ->
+                        (if (st.archivedView) vm.restore(row) else vm.archive(row))?.let { moved ->
+                            val words = if (moved.archived) "Notification archived" else "Moved back to Notifications"
+                            snack = DriverSnack(words, actionLabel = "Undo", onAction = { vm.undo(moved) })
                         }
                     },
                     onMarkAllRead = vm::markAllRead,
+                    onRefresh = vm::refresh,
                     onSettings = { tabs.push(NotificationSettingsRoute) },
+                    openId = openId,
+                    onOpenShown = { container.inboxOpen.value = null },
                 )
             }
 

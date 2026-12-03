@@ -12,6 +12,7 @@ import com.effyshopping.driver.mobile.features.inbox.domain.TestResult
 import com.effyshopping.driver.mobile.features.inbox.domain.foldInbox
 import com.effyshopping.driver.mobile.features.inbox.domain.groupByDay
 import com.effyshopping.driver.mobile.features.inbox.presentation.InboxViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -131,11 +132,32 @@ class InboxViewModelTest {
     }
 
     @Test
-    fun a_short_inbox_hides_the_tabs_until_one_is_chosen() {
-        val vm = vm(runs())
-        assertFalse(vm.state.value.showTabs)
-        vm.selectTab(InboxTab.UNREAD)
-        assertTrue(vm.state.value.showTabs)
+    fun undo_waits_for_the_archive_so_the_restore_is_never_sent_first() {
+        val gate = CompletableDeferred<Unit>()
+        val sent = mutableListOf<String>()
+        val repo = object : InboxRepository by FakeRepo() {
+            override suspend fun setArchived(id: String, archived: Boolean) {
+                if (archived) gate.await()
+                sent += "$id:$archived"
+            }
+        }
+        val vm = InboxViewModel(InboxActions(repo), MutableSharedFlow(), onCount = {}, track = {})
+        vm.undo(vm.archive(vm.state.value.rows.first())!!)
+        assertTrue(sent.isEmpty(), "the restore waits")
+        gate.complete(Unit)
+        assertEquals(listOf("r1:true", "r1:false"), sent)
+    }
+
+    @Test
+    fun archived_lists_what_was_archived_and_a_swipe_there_restores_it() {
+        val repo = FakeRepo()
+        val vm = vm(repo)
+        vm.selectTab(InboxTab.ARCHIVED)
+        assertTrue("page:ARCHIVED" in repo.calls)
+        val moved = vm.restore(vm.state.value.rows.first())!!
+        assertFalse(moved.archived)
+        vm.undo(moved)
+        assertEquals(listOf("archived:r1:false", "archived:r1:true"), repo.calls.filter { it.startsWith("archived") })
     }
 
     @Test

@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 112 FR-033: a message from Effy opens its sheet (with its picture) first; a run notice goes straight to its run. */
+/** Somewhere to go: straight there. A message that leads only to Today, or anything with nowhere, opens on its own. */
 class InboxMessageTest {
     private fun item(type: String, destination: DriverDestination? = DriverDestination.Today, imageUrl: String? = null) =
         InboxItem(
@@ -16,15 +16,15 @@ class InboxMessageTest {
         )
 
     @Test
-    fun `a message opens its sheet first`() {
-        assertTrue(item("driver_message").opensDetail)
-        assertTrue(item("driver_message").isMessage)
+    fun `a message that leads only to Today opens on its own, one that leads to a run goes there`() {
+        assertFalse(item("driver_message").leadsSomewhere)
+        assertTrue(item("driver_message", destination = DriverDestination.Run("r1")).leadsSomewhere)
     }
 
     @Test
-    fun `a work notice goes straight where it leads, unless this build can't open it`() {
-        assertFalse(item("run_assigned").opensDetail)
-        assertTrue(item("run_assigned", destination = null).opensDetail)
+    fun `a work notice goes straight where it leads, Today included, unless it names nowhere`() {
+        assertTrue(item("run_assigned").leadsSomewhere)
+        assertFalse(item("run_assigned", destination = null).leadsSomewhere)
     }
 
     @Test

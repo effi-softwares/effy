@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +73,6 @@ import com.effyshopping.driver.mobile.features.inbox.domain.InboxTab
 import com.effyshopping.driver.mobile.features.inbox.domain.daysBetween
 import com.effyshopping.driver.mobile.features.inbox.domain.groupByDay
 import com.effyshopping.driver.mobile.core.presentation.DriverIconButton
-import com.effyshopping.driver.mobile.resources.lucide_check_check
 import com.effyshopping.driver.mobile.resources.lucide_chevron_down
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_settings
@@ -82,13 +80,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.stateDescription
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_archive
+import com.effyshopping.driver.mobile.resources.lucide_archive_restore
+import com.effyshopping.driver.mobile.core.presentation.DriverChip
+import com.effyshopping.mobile.kit.ui.EffyPullToRefresh
 import com.effyshopping.driver.mobile.resources.lucide_bell
 import com.effyshopping.driver.mobile.resources.lucide_wifi_off
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -97,8 +96,9 @@ import kotlinx.coroutines.flow.filter
 /**
  * Notifications (110 US3, redesigned in 123): every notification about the driver's work, including ones that reached no
  * phone. Each run is ONE row - its newest word, with what was said before folded under it. Important ones stay on top
- * in ink until read. Tabs: All, Unread, Work, From Effy. Mark all read and settings are icons in the bar. Tap to open
- * the run (or Today), swipe to archive with Undo. Opening it clears the bell on Today.
+ * in ink until read. Chips: All, Unread, Work, From Effy, Archived (where a swipe brings a row back). Settings in the bar,
+ * Mark all read under the chips. Tap to open the run (or Today) - or, with nowhere to go, the notification itself; swipe
+ * to archive with Undo; pull to re-read. Opening it clears the bell on Today.
  */
 @Composable
 fun InboxScreen(
@@ -108,11 +108,16 @@ fun InboxScreen(
     onTab: (InboxTab) -> Unit,
     onLoadMore: () -> Unit,
     onTap: (InboxItem) -> Unit,
-    /** Recorded as read without going anywhere: a message opens its sheet first (112). */
+    /** Recorded as read without going anywhere: one with nowhere to go opens on its own. */
     onRead: (InboxItem) -> Unit = {},
-    onArchive: (InboxRow) -> Unit,
+    /** Archive, or in Archived restore. */
+    onSwiped: (InboxRow) -> Unit,
     onMarkAllRead: () -> Unit,
+    onRefresh: suspend () -> Unit,
     onSettings: () -> Unit = {},
+    /** A push tapped with nowhere else to go: shown here once the list has it, then [onOpenShown]. */
+    openId: String? = null,
+    onOpenShown: () -> Unit = {},
 ) {
     var detail by remember { mutableStateOf<InboxItem?>(null) }
     val now = remember(state.items, state.pinned) { nowEpochMillis() }
@@ -120,12 +125,19 @@ fun InboxScreen(
     val dayOf: (String) -> String? = { iso -> isoToMillis(iso)?.let(::localDateIso) }
 
     fun tap(item: InboxItem) {
-        if (item.opensDetail) {
+        if (item.leadsSomewhere) {
+            onTap(item)
+        } else {
             detail = item
             onRead(item)
-        } else {
-            onTap(item)
         }
+    }
+
+    LaunchedEffect(openId, state.items, state.pinned) {
+        val id = openId ?: return@LaunchedEffect
+        if (state.loading) return@LaunchedEffect
+        onOpenShown()
+        (state.pinned + state.items).firstOrNull { it.id == id }?.let { tap(it) }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -133,12 +145,23 @@ fun InboxScreen(
             title = "Notifications",
             backLabel = "Today",
             onBack = onBack,
-            actions = {
-                if (state.anyUnread) DriverIconButton(Res.drawable.lucide_check_check, "Mark all read", onMarkAllRead)
-                DriverIconButton(Res.drawable.lucide_settings, "Notification settings", onSettings)
-            },
+            actions = { DriverIconButton(Res.drawable.lucide_settings, "Notification settings", onSettings) },
         )
-        if (state.showTabs) Tabs(state.tab, state.anyUnread, onTab)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (tab in InboxTab.entries) DriverChip(tab.label, selected = tab == state.tab, onClick = { onTab(tab) })
+        }
+        if (state.anyUnread && !state.archivedView) {
+            Text(
+                "Mark all read",
+                style = MaterialTheme.typography.labelLarge,
+                color = EffyRoles.link,
+                modifier = Modifier.align(Alignment.End).heightIn(min = DriverSize.target).clickable(role = Role.Button, onClick = onMarkAllRead)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+        }
         when {
             state.loading -> DriverLoading(label = "Loading notifications") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -153,50 +176,57 @@ fun InboxScreen(
                 actionLabel = "Try again",
                 onAction = onRetry,
             )
-            state.empty -> DriverState(
-                icon = Res.drawable.lucide_bell,
-                title = if (state.tab == InboxTab.ALL) "No notifications yet" else "Nothing here",
-                body = when (state.tab) {
-                    InboxTab.ALL -> "When work is assigned or changed, it appears here as well as on your phone."
-                    InboxTab.UNREAD -> "You've read everything."
-                    else -> "Nothing of this kind yet."
-                },
-                actionLabel = if (state.tab != InboxTab.ALL) "Show all" else null,
-                onAction = if (state.tab != InboxTab.ALL) ({ onTab(InboxTab.ALL) }) else null,
-            )
-            else -> {
-                val list = rememberLazyListState()
-                LaunchedEffect(list, state.nextCursor) {
-                    snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-                        .distinctUntilChanged()
-                        .filter { it >= list.layoutInfo.totalItemsCount - 4 }
-                        .collect { onLoadMore() }
-                }
-                val groups = remember(state.items, today) { groupByDay(state.rows, today, dayOf) }
-                LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    items(state.pinned, key = { "p-${it.id}" }) { item ->
-                        Swipe(InboxRow(item), onArchive) { ImportantRow(item, today, dayOf) { tap(item) } }
+            // Pull to refresh: a quiet re-read - what is shown stays until the answer comes. Empty pages pull too.
+            else -> EffyPullToRefresh(onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (state.empty) {
+                    WholePage {
+                        DriverState(
+                            icon = if (state.archivedView) Res.drawable.lucide_archive else Res.drawable.lucide_bell,
+                            title = if (state.tab == InboxTab.ALL) "No notifications yet" else "Nothing here",
+                            body = when (state.tab) {
+                                InboxTab.ALL -> "When work is assigned or changed, it appears here as well as on your phone."
+                                InboxTab.UNREAD -> "You've read everything."
+                                InboxTab.ARCHIVED -> "Swipe a notification to the left to archive it."
+                                else -> "Nothing of this kind yet."
+                            },
+                            actionLabel = if (state.tab != InboxTab.ALL) "Show all" else null,
+                            onAction = if (state.tab != InboxTab.ALL) ({ onTab(InboxTab.ALL) }) else null,
+                        )
                     }
-                    for (group in groups) {
-                        item(key = "h-${group.heading}") { Label(group.heading) }
-                        // A hairline between two messages of a day (outside the swipe, so it stays put).
-                        itemsIndexed(group.rows, key = { _, it -> it.key }) { i, row ->
-                            Column {
-                                if (i > 0) DriverDivider(Modifier.padding(horizontal = 16.dp))
-                                Swipe(row, onArchive) { InboxThreadRow(row, today, dayOf) { tap(row.lead) } }
+                } else {
+                    val list = rememberLazyListState()
+                    LaunchedEffect(list, state.nextCursor) {
+                        snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+                            .distinctUntilChanged()
+                            .filter { it >= list.layoutInfo.totalItemsCount - 4 }
+                            .collect { onLoadMore() }
+                    }
+                    val groups = remember(state.items, today) { groupByDay(state.rows, today, dayOf) }
+                    LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+                        items(state.pinned, key = { "p-${it.id}" }) { item ->
+                            Swipe(InboxRow(item), state.archivedView, onSwiped) { ImportantRow(item, today, dayOf) { tap(item) } }
+                        }
+                        for (group in groups) {
+                            item(key = "h-${group.heading}") { Label(group.heading) }
+                            // A hairline between two messages of a day (outside the swipe, so it stays put).
+                            itemsIndexed(group.rows, key = { _, it -> it.key }) { i, row ->
+                                Column {
+                                    if (i > 0) DriverDivider(Modifier.padding(horizontal = 16.dp))
+                                    Swipe(row, state.archivedView, onSwiped) { InboxThreadRow(row, today, dayOf) { tap(row.lead) } }
+                                }
                             }
                         }
-                    }
-                    item(key = "end") {
-                        when {
-                            state.loadingMore -> Column(Modifier.padding(16.dp)) { RowSkeleton() }
-                            state.nextCursor == null -> Text(
-                                "That's everything from the last 90 days.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            )
+                        item(key = "end") {
+                            when {
+                                state.loadingMore -> Column(Modifier.padding(16.dp)) { RowSkeleton() }
+                                state.nextCursor == null -> Text(
+                                    "That's everything from the last 90 days.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -204,21 +234,35 @@ fun InboxScreen(
         }
     }
 
-    detail?.let { item ->
-        DriverSheet(title = item.title, onDismiss = { detail = null }, glyph = DriverGlyph.Bell, beside = true) {
-            item.imageUrl?.let { url ->
-                AsyncImage(
-                    model = url,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
-                )
-            }
-            Text(item.body, style = MaterialTheme.typography.bodyLarge)
-            if (item.isMessage && item.destination != null) {
-                DriverButton(label = "Open", onClick = { detail = null; onTap(item) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            }
+    detail?.let { item -> NotificationSheet(item, onClose = { detail = null }) }
+}
+
+/** A one-screen state (nothing here) in a list, so a pull reaches the refresh. */
+@Composable
+private fun WholePage(content: @Composable () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) { item { Box(Modifier.fillParentMaxSize()) { content() } } }
+}
+
+/** A notification with nowhere to go, on its own: what kind it is, when, its picture and its words in full. */
+@Composable
+private fun NotificationSheet(item: InboxItem, onClose: () -> Unit) {
+    DriverSheet(title = item.title, onDismiss = onClose, glyph = DriverGlyph.Bell, beside = true) {
+        val kick = listOfNotNull(
+            if (item.isMessage) "From Effy" else InboxCategories.of(item.category)?.label,
+            "Important".takeIf { item.important },
+            isoToMillis(item.createdAt)?.let { "${dayText(localDateIso(it))}, ${timeText(item.createdAt)}" },
+        ).joinToString(" · ")
+        if (kick.isNotBlank()) Text(kick, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item.imageUrl?.let { url ->
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
+            )
         }
+        Text(item.body, style = MaterialTheme.typography.bodyLarge)
+        DriverButton(label = "Done", onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
 }
 
@@ -227,57 +271,33 @@ private fun Label(text: String) {
     DriverSectionLabel(text, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
 }
 
-/** Plain tabs on a hairline; the chosen one in ink with a line under it. Unread carries a dot while anything is. */
+/**
+ * Swipe towards the start to archive the whole row (in Archived, to restore it), on a blue strip; screen readers get the
+ * same as a named action.
+ */
 @Composable
-private fun Tabs(selected: InboxTab, anyUnread: Boolean, onTab: (InboxTab) -> Unit) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).selectableGroup()) {
-            for (tab in InboxTab.entries) {
-                val on = tab == selected
-                val marked = tab == InboxTab.UNREAD && anyUnread
-                Column(
-                    Modifier
-                        .heightIn(min = DriverSize.target)
-                        .selectable(selected = on, role = Role.Tab, onClick = { onTab(tab) })
-                        .padding(horizontal = 10.dp)
-                        .then(if (marked) Modifier.semantics { stateDescription = "has new" } else Modifier),
-                ) {
-                    Row(Modifier.heightIn(min = DriverSize.target - 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tab.label, fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) ink else MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (marked) Box(Modifier.size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-                    }
-                    Box(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().height(2.dp).background(if (on) ink else Color.Transparent))
-                }
-            }
-        }
-        DriverDivider()
-    }
-}
-
-/** Swipe towards the start to archive the whole row; screen readers get the same as a named action. */
-@Composable
-private fun Swipe(row: InboxRow, onArchive: (InboxRow) -> Unit, content: @Composable () -> Unit) {
+private fun Swipe(row: InboxRow, archivedView: Boolean, onSwiped: (InboxRow) -> Unit, content: @Composable () -> Unit) {
+    val label = if (archivedView) "Restore" else "Archive"
     val haptics = LocalHapticFeedback.current
     val state = rememberSwipeToDismissBoxState()
     LaunchedEffect(state.currentValue) {
         if (state.currentValue == SwipeToDismissBoxValue.EndToStart) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onArchive(row)
+            onSwiped(row)
         }
     }
     SwipeToDismissBox(
         state = state,
-        modifier = Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Archive") { onArchive(row); true }) },
+        modifier = Modifier.semantics { customActions = listOf(CustomAccessibilityAction(label) { onSwiped(row); true }) },
         enableDismissFromStartToEnd = false,
         backgroundContent = {
             Row(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 20.dp),
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary).padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DriverIcon(Res.drawable.lucide_archive, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Archive", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                DriverIcon(if (archivedView) Res.drawable.lucide_archive_restore else Res.drawable.lucide_archive, tint = MaterialTheme.colorScheme.onPrimary)
+                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(start = 8.dp))
             }
         },
     ) { content() }
@@ -292,17 +312,17 @@ private fun timeLabel(iso: String, today: String, dayOf: (String) -> String?): S
     return if (days <= 6) words.substringBefore(' ') else words.substringAfter(' ')
 }
 
+/** The kind's icon on its own tint - work blue, important rose, the rest quiet - with a dot while it is unread. */
 @Composable
 private fun Tile(item: InboxItem, unread: Boolean, important: Boolean = false) {
+    val (ground, ink) = when {
+        important -> EffyRoles.problemMuted to EffyRoles.problem
+        item.category == "work" -> EffyRoles.primaryMuted to MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Box(Modifier.size(40.dp)) {
-        Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(if (important) EffyRoles.problemMuted else MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            DriverIcon(
-                if (important) Res.drawable.lucide_circle_alert else InboxCategories.icon(item.category),
-                tint = if (important) EffyRoles.problem else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
+            DriverIcon(if (important) Res.drawable.lucide_circle_alert else InboxCategories.icon(item.category), tint = ink)
         }
         if (unread) {
             Box(

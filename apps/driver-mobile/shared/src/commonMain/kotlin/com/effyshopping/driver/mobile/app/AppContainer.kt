@@ -261,6 +261,9 @@ class AppContainer(
      */
     val pendingOpen = MutableStateFlow<OpenedNotification?>(null)
 
+    /** A tapped notification with nowhere else to go: Notifications opens it once its list has it. */
+    val inboxOpen = MutableStateFlow<String?>(null)
+
     /** Records a tapped notification as read, and answers whether it belongs to the signed-in driver. */
     val notifications: com.effyshopping.driver.mobile.core.push.NotificationRepository by lazy {
         com.effyshopping.driver.mobile.core.push.HttpNotificationRepository(driverClient)
@@ -299,6 +302,7 @@ class AppContainer(
         offlineQueue.clearRefused()
         openedNotification.value = null
         pendingOpen.value = null
+        inboxOpen.value = null
         phones.forgetSignIn()
     }
 

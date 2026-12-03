@@ -4,7 +4,7 @@ import com.effyshopping.driver.mobile.core.push.DriverDestination
 
 /**
  * The driver's notification inbox (110 US3): every notification about their work, whether or not a push reached the
- * phone. All, Unread, Work and From Effy (123). `ViewModel → UseCase → Repository`.
+ * phone. All, Unread, Work, From Effy (123) and Archived. `ViewModel → UseCase → Repository`.
  */
 data class InboxItem(
     val id: String,
@@ -13,7 +13,7 @@ data class InboxItem(
     val important: Boolean,
     val title: String,
     val body: String,
-    /** Where a tap leads; null when this build does not know it - the item then opens its detail sheet. */
+    /** Where it leads; null when this build does not know it. */
     val destination: DriverDestination?,
     /** ISO 8601 with microseconds, exactly as sent: the "seen up to" cut-off is built from it. */
     val createdAt: String,
@@ -23,21 +23,27 @@ data class InboxItem(
     /** The run it is about (123): everything about one run is one row. Null stands alone. */
     val thread: String? = null,
 ) {
-    /** A message from Effy (112): read in its sheet, with its picture, before going anywhere. */
     val isMessage: Boolean get() = type == "driver_message"
 
-    /** Messages, and anything with no destination this build knows, open their sheet; the rest go where they lead. */
-    val opensDetail: Boolean get() = destination == null || isMessage
+    val leadsSomewhere: Boolean get() = leadsSomewhere(type, destination)
 }
+
+/**
+ * Somewhere to go, so a tap goes straight there - not when it names nowhere, nor a message from Effy that leads only to
+ * Today (its words are the point): those open on their own in Notifications. The inbox and a tapped push both ask this.
+ */
+fun leadsSomewhere(type: String, destination: DriverDestination?): Boolean =
+    destination != null && !(type == "driver_message" && destination == DriverDestination.Today)
 
 data class InboxPage(val pinned: List<InboxItem>, val items: List<InboxItem>, val nextCursor: String?, val unseenCount: Int)
 
-/** The tabs (123): [categories] is what the route's `category` is asked for; [unread] its `filter`. */
-enum class InboxTab(val label: String, val unread: Boolean = false, val categories: String? = null) {
+/** The tabs (123): [categories] is what the route's `category` is asked for; [filter] its `filter`. */
+enum class InboxTab(val label: String, val filter: String? = null, val categories: String? = null) {
     ALL("All"),
-    UNREAD("Unread", unread = true),
+    UNREAD("Unread", filter = "unread"),
     WORK("Work", categories = "work"),
     FROM_EFFY("From Effy", categories = "announcements,important"),
+    ARCHIVED("Archived", filter = "archived"),
 }
 
 /** What sending a test found (123 US4). */
@@ -89,9 +95,6 @@ fun foldInbox(items: List<InboxItem>): List<InboxRow> {
     }
     return rows
 }
-
-/** A short inbox - one page, few rows - needs no tabs. */
-const val INBOX_SHORT_ROWS = 5
 
 /** A day heading and the rows under it, newest first. */
 data class InboxGroup(val heading: String, val rows: List<InboxRow>)
