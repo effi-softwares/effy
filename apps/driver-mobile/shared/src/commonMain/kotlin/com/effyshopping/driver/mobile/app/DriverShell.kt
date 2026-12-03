@@ -124,7 +124,7 @@ fun DriverShell(
     // One snackbar for the whole shell, over the content and above the tab bar.
     var snack by remember { mutableStateOf<DriverSnack?>(null) }
 
-    // Back from a pushed screen is the stage's (its navigator follows the swipe); from another tab's own screen it is Today.
+    // A pushed screen goes back through the stage; this is Back from another tab's own screen.
     BackHandler(enabled = !tabs.canGoBack && tabs.currentTab != DriverTab.TODAY) {
         tabs.selectTab(DriverTab.TODAY)
     }

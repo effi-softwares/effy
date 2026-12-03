@@ -105,9 +105,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
-            // Jetpack Navigation 3, as in the customer app: its NavDisplay is what lets Back follow the finger (the iOS
-            // edge swipe and Android's predictive back), and mobile-kit's PageStack is written against it.
-            implementation(libs.navigation3.ui)
+            implementation(libs.navigation3.ui) // NavDisplay: the back swipe follows the finger
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.websockets) // The live-update channel
             implementation(libs.ktor.client.contentNegotiation)

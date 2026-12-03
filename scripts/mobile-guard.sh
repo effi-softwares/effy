@@ -210,15 +210,14 @@ if [ -n "$OWN_LINES" ]; then
   FAIL=1
 fi
 
-# A page is opaque, in both apps (mobile-kit PageStack): every NavDisplay draws its pages through rememberOpaquePageDecorator,
-# or the page under one shows through it while it slides (the customer app shipped exactly that, 2026-12-03).
+# Every NavDisplay in both apps draws its pages through rememberOpaquePageDecorator, or a sliding page is see-through.
 SEE_THROUGH=""
 for f in $(grep -rlE '\bNavDisplay[[:space:]]*\(' --include='*.kt' "$ROOT/apps/customer-mobile/shared/src" "$ROOT/apps/driver-mobile/shared/src" 2>/dev/null || true); do
   grep -q 'rememberOpaquePageDecorator' "$f" || SEE_THROUGH="$SEE_THROUGH
 $f"
 done
 if [ -n "$SEE_THROUGH" ]; then
-  echo "✗ mobile-guard: a NavDisplay without rememberOpaquePageDecorator - its pages can be seen through (mobile-kit PageStack):"
+  echo "✗ mobile-guard: a NavDisplay without rememberOpaquePageDecorator - its pages can be seen through:"
   echo "$SEE_THROUGH" | sed '/^$/d; s/^/    /'
   FAIL=1
 fi

@@ -14,9 +14,6 @@
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Effy.Splash">
-        <!-- enableOnBackInvokedCallback: the back gesture is delivered AS IT HAPPENS (Android 13+), so a page follows the
-             finger and returns if the gesture is let go of early (mobile-kit PageStack). Without it, Android 13-15 tell the app
-             only once the gesture is over. Android 16 does this by default for an app that targets it. -->
         <!-- 013 FR-020/D11: allowBackup=false keeps Amplify's encrypted token store off device backups.
              A finer-grained dataExtractionRules exclusion is spike S6/T058 (the exact prefs filenames). -->
         <!-- 116: singleTop - a link (or anything else) arriving while the app is open goes to THIS screen (onNewIntent).
