@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -206,20 +207,24 @@ fun EffyAppBar(
     showBell: Boolean = false,
     /** The page's own icons, at the end: at most two, so a centred title keeps its room. */
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
+    /** A page with a coloured top (Effy points) gives the bar its ground and the colour of its words. */
+    ground: Color = MaterialTheme.colorScheme.background,
+    ink: Color? = null,
 ) {
     val onBell = LocalOpenNotifications.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = EffySize.pushedBar)
-            .background(MaterialTheme.colorScheme.background)
+            .background(ground)
             .padding(horizontal = EffySpacing.xs),
     ) {
-        Box(modifier = Modifier.align(Alignment.CenterStart)) { EffyBackArrow(onBack = onBack) }
+        Box(modifier = Modifier.align(Alignment.CenterStart)) { EffyBackArrow(onBack = onBack, tint = ink ?: MaterialTheme.colorScheme.primary) }
         Text(
             title,
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp).semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
+            color = ink ?: Color.Unspecified,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -240,6 +245,7 @@ fun EffyAppBar(
 fun EffyBackArrow(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = LocalNavBack.current,
+    tint: Color = MaterialTheme.colorScheme.primary,
 ) {
     val ios = LocalIsIos.current
     val interactions = remember { MutableInteractionSource() }
@@ -257,11 +263,11 @@ fun EffyBackArrow(
                 Icon(
                     painterResource(Res.drawable.lucide_chevron_left),
                     contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = tint,
                     modifier = Modifier.size(if (ios) 30.dp else 26.dp).padding(start = if (ios) 0.dp else 4.dp),
                 )
                 if (ios) {
-                    Text("Back", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp), color = MaterialTheme.colorScheme.primary)
+                    Text("Back", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp), color = tint)
                 }
             }
         }

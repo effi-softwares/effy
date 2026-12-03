@@ -754,8 +754,8 @@ fun CustomerShell(
                 entry<CustomerNavKey.AddressBook>(metadata = PinnedBarPage) {
                     AddressBookScreen(container, onBack = { navState.pop() })
                 }
-                entry<CustomerNavKey.Points> {
-                    PointsScreen(container, onBack = { navState.pop() })
+                entry<CustomerNavKey.Points>(metadata = UnderStatusBar) {
+                    PointsScreen(container, onBack = { navState.pop() }, onTopIcons = onTopIcons)
                 }
                 entry<CustomerNavKey.PaymentMethods> {
                     PaymentMethodsScreen(container, onBack = { navState.pop() }, onPoints = { navState.push(CustomerNavKey.Points) })

@@ -22,8 +22,8 @@ import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 /**
  * Who keeps a page clear of the top and the bottom of the phone. The shell leaves both insets alone (`ShellInset`).
  *
- * The top: every page is held below the status bar here - except one marked [UnderStatusBar] (Home), whose offer poster runs up
- * under the status bar and which keeps its own words clear of it.
+ * The top: every page is held below the status bar here - except one marked [UnderStatusBar] (Home, Effy points), whose coloured top
+ * runs up under the status bar and which keeps its own words clear of it.
  *
  * The bottom - each page is one of three kinds:
  * - **A tab's own page** ([CustomerNavState.isTabPage] - never a page that replaced it, like the order confirmation) while the
@@ -70,5 +70,5 @@ private const val UNDER_STATUS_BAR = "effy.underStatusBar"
  */
 internal val PinnedBarPage: Map<String, Any> = mapOf(PINNED_BAR to true)
 
-/** An entry's metadata for a page that draws under the status bar (Home's offer poster) and keeps its own words clear of it. */
+/** An entry's metadata for a page that draws under the status bar (Home's poster, the points band) and keeps its words clear of it. */
 internal val UnderStatusBar: Map<String, Any> = mapOf(UNDER_STATUS_BAR to true)
