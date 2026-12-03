@@ -7,7 +7,6 @@ import com.effyshopping.customer.mobile.features.account.domain.CustomerName
 import com.effyshopping.customer.mobile.features.account.domain.CustomerRepository
 import com.effyshopping.customer.mobile.features.account.domain.CustomerStanding
 import com.effyshopping.customer.mobile.features.account.domain.UpdateProfile
-import com.effyshopping.customer.mobile.features.account.presentation.EditableDetail
 import com.effyshopping.customer.mobile.core.session.SessionWriter
 import com.effyshopping.customer.mobile.features.account.presentation.PersonalDetailsViewModel
 import kotlinx.coroutines.Dispatchers
@@ -101,10 +100,22 @@ class PersonalDetailsViewModelTest {
         val repo = FakeRepo()
         val vm = PersonalDetailsViewModel(UpdateProfile(repo), FakeSession())
 
-        vm.save(customer, EditableDetail.GIVEN, "Jan") {}
+        vm.save(customer, given = "Jan") {}
 
         assertEquals("Jan", repo.lastGiven)
         assertEquals("Madarasinghe", repo.lastFamily)
+        assertEquals("0400 000 000", repo.lastPhone)
+    }
+
+    @Test
+    fun `the name sheet saves first and last together, keeping the phone`() {
+        val repo = FakeRepo()
+        val vm = PersonalDetailsViewModel(UpdateProfile(repo), FakeSession())
+
+        vm.save(customer, given = "Jan", family = "Perera") {}
+
+        assertEquals("Jan", repo.lastGiven)
+        assertEquals("Perera", repo.lastFamily)
         assertEquals("0400 000 000", repo.lastPhone)
     }
 
@@ -114,7 +125,7 @@ class PersonalDetailsViewModelTest {
         val repo = FakeRepo()
         val vm = PersonalDetailsViewModel(UpdateProfile(repo), FakeSession())
 
-        vm.save(customer, EditableDetail.PHONE, "") {}
+        vm.save(customer, phone = "") {}
 
         assertEquals("", repo.lastPhone)
         assertNotNull(repo.lastPhone)
@@ -132,7 +143,7 @@ class PersonalDetailsViewModelTest {
         val vm = PersonalDetailsViewModel(UpdateProfile(repo), FakeSession())
         var closed = false
 
-        vm.save(customer, EditableDetail.GIVEN, "Jan") { closed = true }
+        vm.save(customer, given = "Jan") { closed = true }
 
         assertFalse(closed, "the editor must stay open so the typed value survives")
         assertNotNull(vm.state.value.error)
@@ -143,7 +154,7 @@ class PersonalDetailsViewModelTest {
         val repo = FakeRepo(fail = AppError.Unauthenticated)
         val vm = PersonalDetailsViewModel(UpdateProfile(repo), FakeSession())
 
-        vm.save(customer, EditableDetail.GIVEN, "Jan") {}
+        vm.save(customer, given = "Jan") {}
 
         assertTrue(vm.state.value.error!!.contains("session", ignoreCase = true))
     }
@@ -154,7 +165,7 @@ class PersonalDetailsViewModelTest {
         val vm = PersonalDetailsViewModel(UpdateProfile(repo), FakeSession())
         var closes = 0
 
-        vm.save(customer, EditableDetail.FAMILY, "M") { closes++ }
+        vm.save(customer, family = "M") { closes++ }
 
         assertEquals(1, closes)
         assertEquals(1, repo.calls)
@@ -170,7 +181,7 @@ class PersonalDetailsViewModelTest {
         val repo = FakeRepo(fail = AppError.Network)
         val vm = PersonalDetailsViewModel(UpdateProfile(repo), FakeSession())
 
-        vm.save(customer, EditableDetail.GIVEN, "Jan") {}
+        vm.save(customer, given = "Jan") {}
         assertNotNull(vm.state.value.error)
 
         vm.clearError()

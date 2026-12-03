@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.effyshopping.customer.mobile.core.presentation.EffyField
 import com.effyshopping.customer.mobile.core.presentation.EffyButtonShape
+import com.effyshopping.customer.mobile.core.presentation.EffyPhoneField
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.deliveryinstructions.presentation.DeliveryInstructionsField
 import com.effyshopping.mobile.design.EffySpacing
@@ -59,7 +60,7 @@ fun AddressFormSheet(
         }
 
         Field("Recipient name", form.recipientName, error = fieldErrors["recipientName"], onChange = { onChange(form.copy(recipientName = it)) })
-        Field(AddressPhone.LABEL, form.phone, error = fieldErrors["phone"], keyboard = KeyboardType.Phone, onChange = { onChange(form.copy(phone = it)) })
+        EffyPhoneField(AddressPhone.LABEL, form.phone, { onChange(form.copy(phone = it)) }, error = fieldErrors["phone"])
         if (fieldErrors["phone"] == null) {
             Text(AddressPhone.HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

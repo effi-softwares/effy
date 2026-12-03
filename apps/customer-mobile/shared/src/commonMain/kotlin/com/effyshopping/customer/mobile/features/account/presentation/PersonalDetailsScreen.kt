@@ -1,13 +1,20 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
-import com.effyshopping.customer.mobile.core.presentation.EffyPage
-import com.effyshopping.customer.mobile.core.presentation.EffyGroup
-import com.effyshopping.customer.mobile.core.presentation.EffyNote
-import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.resources.lucide_info
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,35 +25,52 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.customer.mobile.app.AppContainer
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
+import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
+import com.effyshopping.customer.mobile.core.presentation.EffyChevron
 import com.effyshopping.customer.mobile.core.presentation.EffyField
+import com.effyshopping.customer.mobile.core.presentation.EffyGhostButton
+import com.effyshopping.customer.mobile.core.presentation.EffyHairline
+import com.effyshopping.customer.mobile.core.presentation.EffyMinTouchTarget
+import com.effyshopping.customer.mobile.core.presentation.EffyPhoneField
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
-import com.effyshopping.customer.mobile.core.presentation.EffyValueRow
+import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.session.SessionWriter
+import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.features.account.domain.Customer
 import com.effyshopping.customer.mobile.features.account.domain.UpdateProfile
+import com.effyshopping.customer.mobile.resources.Res
+import com.effyshopping.customer.mobile.resources.lucide_lock
+import com.effyshopping.customer.mobile.resources.lucide_mail
+import com.effyshopping.customer.mobile.resources.lucide_smartphone
+import com.effyshopping.customer.mobile.resources.lucide_user
 import com.effyshopping.mobile.design.EffySpacing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 /**
- * Personal info as detail rows with no input fields; a row opens a sheet holding that one value, so a row
- * can show a verified, "managed by Google" or pending state. Its own ViewModel, so its errors cannot leak
- * onto other account screens.
+ * Personal info as icon rows with no input fields; a row opens a sheet - the name (first and last together), the mobile number, or
+ * why the email is locked. Its own ViewModel, so its errors cannot leak onto other account screens.
  */
 
-/** Which detail the sheet is currently editing. `null` = the sheet is closed. */
-enum class EditableDetail { GIVEN, FAMILY, PHONE }
+/** Which sheet is open. `null` = none. */
+enum class EditableDetail { NAME, PHONE, EMAIL }
 
 data class PersonalDetailsUiState(
     val saving: Boolean = false,
@@ -61,7 +85,7 @@ class PersonalDetailsViewModel(
     val state = _state.asStateFlow()
 
     /**
-     * Save one edited detail, carrying the others through unchanged.
+     * Save the edited details, carrying the others through unchanged.
      *
      * Every field is sent, not just the edited one - the backend's PATCH writes the columns it
      * names, so an omitted field would be cleared. `""` means "cleared"; a `null` would be dropped by
@@ -71,15 +95,17 @@ class PersonalDetailsViewModel(
      * what the shopper typed still in it - including when the failure is an expired session, where the
      * temptation to close and bounce to sign-in would discard their work on the way.
      */
-    fun save(customer: Customer, field: EditableDetail, value: String, onSaved: () -> Unit) {
+    fun save(
+        customer: Customer,
+        given: String = customer.name.given.orEmpty(),
+        family: String = customer.name.family.orEmpty(),
+        phone: String = customer.phone.orEmpty(),
+        onSaved: () -> Unit,
+    ) {
         _state.value = PersonalDetailsUiState(saving = true)
         viewModelScope.launch {
             try {
-                val updated = updateProfileUseCase(
-                    given = if (field == EditableDetail.GIVEN) value else customer.name.given.orEmpty(),
-                    family = if (field == EditableDetail.FAMILY) value else customer.name.family.orEmpty(),
-                    phone = if (field == EditableDetail.PHONE) value else customer.phone.orEmpty(),
-                )
+                val updated = updateProfileUseCase(given = given, family = family, phone = phone)
                 session.setAuthenticated(updated)
                 onSaved()
             } catch (e: AppException) {
@@ -113,113 +139,132 @@ fun PersonalDetailsScreen(container: AppContainer, customer: Customer) {
     val vm = viewModel { PersonalDetailsViewModel(container.updateProfile, container.session) }
     val state by vm.state.collectAsState()
 
-    // `rememberSaveable`: the open field and its text survive process death, which a ViewModel does not.
+    // `rememberSaveable`: the open sheet and its text survive process death, which a ViewModel does not.
     var editing by rememberSaveable { mutableStateOf<EditableDetail?>(null) }
-    var draft by rememberSaveable { mutableStateOf("") }
-    var emailNoted by rememberSaveable { mutableStateOf(false) }
+    var given by rememberSaveable { mutableStateOf("") }
+    var family by rememberSaveable { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf("") }
+    val close = { editing = null; vm.clearError() }
+    val name = listOfNotNull(customer.name.given, customer.name.family).filter { it.isNotBlank() }.joinToString(" ")
 
-    // The Account pages' style (2026-12-01): two captioned groups of rows on the ground; each row opens its own sheet.
-    EffyPage(title = "Your details") {
-        EffyGroup(caption = "Your name") {
-            EffyValueRow("First name", customer.name.given, {
-                draft = customer.name.given.orEmpty(); editing = EditableDetail.GIVEN
-            })
-            EffyValueRow("Last name", customer.name.family, {
-                draft = customer.name.family.orEmpty(); editing = EditableDetail.FAMILY
-            })
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
-            EffyGroup(caption = "Contact") {
-                // No verified indicator. The value is self-asserted and this feature never verifies it, so a tick would be a
-                // claim the platform cannot support - and one a shopper would reasonably rely on.
-                EffyValueRow("Phone number", customer.phone, {
-                    draft = customer.phone.orEmpty(); editing = EditableDetail.PHONE
-                })
-                // Shown, not editable, and activating it explains more. A row that silently ignores a tap is
-                // indistinguishable from a broken one. Changing an email is an identity operation, not a profile edit.
-                EffyValueRow(
-                    label = "Email",
-                    value = customer.email,
-                    onClick = { emailNoted = true },
-                    editable = false,
-                    trailingNote = "Can't be changed",
-                )
+    Column(Modifier.fillMaxSize()) {
+        EffyAppBar(title = "Your details")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = EffySpacing.s, bottom = EffySpacing.xl)) {
+            Caption("About you")
+            DetailRow(Res.drawable.lucide_user, "Name", name.ifBlank { null }, add = "Add your name") {
+                given = customer.name.given.orEmpty(); family = customer.name.family.orEmpty(); editing = EditableDetail.NAME
             }
-            // The reason is said up front, under the rows, not only on a tap.
-            EffyNote(
-                if (emailNoted) {
-                    "Your email address is how you sign in, so it can't be changed here. " +
-                        "Contact support if you need to move your account to a different address."
-                } else {
-                    "Your email is how you sign in. To change it, contact us."
-                },
-                icon = Res.drawable.lucide_info,
-            )
+            EffyHairline()
+            // No verified indicator. The value is self-asserted and this feature never verifies it, so a tick would be a claim the
+            // platform cannot support - and one a shopper would reasonably rely on.
+            DetailRow(
+                Res.drawable.lucide_smartphone, "Mobile number", customer.phone?.takeIf { it.isNotBlank() }, add = "Add a number",
+                note = "Only to call or text about a delivery",
+            ) {
+                phone = customer.phone.orEmpty(); editing = EditableDetail.PHONE
+            }
+            Caption("Signing in", Modifier.padding(top = EffySpacing.lg))
+            // Shown, not editable; a tap explains rather than doing nothing. Changing an email is an identity operation.
+            DetailRow(
+                Res.drawable.lucide_mail, "Email", customer.email, note = "How you sign in. To change it, contact us.", locked = true,
+            ) { editing = EditableDetail.EMAIL }
         }
     }
 
-    editing?.let { field ->
-        DetailEditSheet(
-            // 087 (board) - the phone sheet names the field "Mobile number" and says what it is for.
-            label = if (field == EditableDetail.PHONE) "Mobile number" else null,
-            helper = if (field == EditableDetail.PHONE) "We'll only call or text about a delivery." else null,
-            title = when (field) {
-                EditableDetail.GIVEN -> "First name"
-                EditableDetail.FAMILY -> "Last name"
-                EditableDetail.PHONE -> "Phone number"
-            },
-            value = draft,
-            onValueChange = { draft = it },
-            keyboard = if (field == EditableDetail.PHONE) KeyboardType.Phone else KeyboardType.Text,
-            saving = state.saving,
-            error = state.error,
-            onDismiss = { editing = null; vm.clearError() },
-            onSave = { vm.save(customer, field, draft) { editing = null } },
-        )
+    when (editing) {
+        EditableDetail.NAME -> {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            EffySheet(
+                title = "Your name", onDismiss = close, cancelLabel = null,
+                primaryLabel = "Save", onPrimary = { vm.save(customer, given = given, family = family, onSaved = close) },
+                primaryEnabled = !state.saving, primaryLoading = state.saving,
+            ) {
+                EffyField("First name", given, { given = it }, Modifier.focusRequester(focus))
+                EffyField("Last name", family, { family = it }, error = state.error)
+            }
+        }
+        EditableDetail.PHONE -> {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            EffySheet(
+                title = "Mobile number", onDismiss = close, cancelLabel = null,
+                primaryLabel = "Save", onPrimary = { vm.save(customer, phone = phone, onSaved = close) },
+                primaryEnabled = !state.saving, primaryLoading = state.saving,
+            ) {
+                Text("We'll only call or text about a delivery.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                EffyPhoneField("Mobile number", phone, { phone = it }, numberModifier = Modifier.focusRequester(focus), error = state.error)
+                // `""` clears it (see [PersonalDetailsViewModel.save]).
+                if (!customer.phone.isNullOrBlank()) {
+                    EffyGhostButton(
+                        "Remove number", onClick = { vm.save(customer, phone = "", onSaved = close) },
+                        modifier = Modifier.fillMaxWidth(), enabled = !state.saving, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        EditableDetail.EMAIL -> EffySheet(title = "Your email", onDismiss = close, cancelLabel = null, primaryLabel = "Got it", onPrimary = close) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
+                Icon(painterResource(Res.drawable.lucide_lock), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Text(customer.email, style = MaterialTheme.typography.bodyLarge)
+            }
+            Text(
+                "Your email is how you sign in, so it can't be changed here. To move your account to a different address, write to us at " +
+                    "hello@effyshopping.com.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        null -> Unit
     }
 }
 
-/**
- * The single-field sheet. The value is hoisted to the caller so it can be `rememberSaveable` there. Closing it drops the edit
- * without asking: one field is no loss to type again.
- */
+/** One detail: its icon, label and value - or, with no value, a blue "Add …" - an optional note, and a chevron or a lock. */
 @Composable
-private fun DetailEditSheet(
-    label: String?,
-    helper: String?,
-    title: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    keyboard: KeyboardType,
-    saving: Boolean,
-    error: String?,
-    onDismiss: () -> Unit,
-    onSave: () -> Unit,
+private fun DetailRow(
+    icon: DrawableResource,
+    label: String,
+    value: String?,
+    add: String? = null,
+    note: String? = null,
+    locked: Boolean = false,
+    onClick: () -> Unit,
 ) {
-    val focus = remember { FocusRequester() }
-
-    // Focused with the keyboard up, without a second interaction.
-    LaunchedEffect(title) { focus.requestFocus() }
-
-    EffySheet(
-        title = title,
-        onDismiss = onDismiss,
-        primaryLabel = "Save",
-        onPrimary = onSave,
-        primaryEnabled = !saving,
+    val missing = value == null
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = EffyMinTouchTarget).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // No label that repeats the title - the sheet already says "First name"; printing it twice
-        // is what the first build shipped. The phone's label differs ("Mobile number"), so it stays.
-        EffyField(
-            label = label,
-            value = value,
-            onValueChange = onValueChange,
-            error = error,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-            modifier = Modifier.focusRequester(focus),
-        )
-        helper?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val scheme = MaterialTheme.colorScheme
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(if (missing) EffyRoles.primaryMuted else EffySurface.tint),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = if (missing) scheme.primary else scheme.onSurface, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            Text(
+                value ?: add.orEmpty(),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (missing) FontWeight.SemiBold else FontWeight.Medium),
+                color = if (missing) scheme.primary else scheme.onSurface,
+            )
+            note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
+        }
+        if (locked) {
+            Icon(painterResource(Res.drawable.lucide_lock), contentDescription = "Can't be changed", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        } else {
+            EffyChevron()
         }
     }
+}
+
+@Composable
+private fun Caption(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = EffySpacing.lg).padding(bottom = EffySpacing.xs),
+    )
 }
