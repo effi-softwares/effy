@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ArrowRight, Bell, ChevronDown, Search } from "lucide-react";
 
 import { HERO_INK_COLOURS, renditionUrl, type HomeHeroSlideDTO } from "@effy/shared-types";
@@ -16,7 +16,7 @@ import { categoryIconComponent } from "../category-icon";
  *  · the picture is large and may run off the right edge, always under the words; it is not drawn at all until it has loaded,
  *    then fades in while moving 14px from the right (280ms; at once when cached or under reduced motion) - never a placeholder;
  *  · `size="phone"` is the app's top of Home (status bar, address or effy., bell, the search on the bottom edge) for the preview,
- *    drawn to the app's own measures (60% of the screen, a 206px headline column, a 250px picture, 44px above the search).
+ *    drawn to the app's own measures (60% of the screen, a 206px headline column, a 250px picture).
  */
 
 export type HomeHeroPosterSlide = Pick<
@@ -94,6 +94,7 @@ function Picture({ picture, imageSizes, style }: { picture: NonNullable<HomeHero
         ...style,
         objectFit: "contain",
         display: "block",
+        maxWidth: "none",
         opacity: state === "waiting" ? 0 : 1,
         transform: state === "waiting" ? "translateX(14px)" : "none",
         transition: still ? "none" : "opacity 280ms cubic-bezier(0.4, 0, 0.2, 1), transform 280ms cubic-bezier(0.4, 0, 0.2, 1)",
@@ -129,20 +130,25 @@ function Words({
       <ArrowRight size={16} aria-hidden />
     </span>
   ) : null;
+  const headline = useRef<HTMLHeadingElement>(null);
+  const fit = useAppHeadline(phone ? slide.headline : null, headline);
   return (
     // Its own stacking context: the picture (z-index -1, placed from the headline) is drawn under every word.
     <div style={{ display: "flex", flexDirection: "column", gap: phone ? 10 : 12, minWidth: 0, position: "relative", zIndex: 0, flex: aside ? 1 : undefined }}>
       {slide.eyebrow ? (
-        <p style={{ margin: 0, fontSize: phone ? 12 : 13, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: alpha(ink, 0.9) }}>
+        <p style={{ margin: 0, fontSize: phone ? 14 : 13, lineHeight: phone ? "20px" : undefined, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: alpha(ink, 0.9) }}>
           {slide.eyebrow}
         </p>
       ) : null}
       <div style={{ position: "relative", width: phone ? 206 : undefined }}>
         {art}
         <h2
+          ref={headline}
           style={{
-            margin: 0, color: ink, fontWeight: 800, letterSpacing: "-0.035em", textWrap: "balance",
-            fontSize: phone ? headlineSize(slide.headline) : wideHeadlineSize(slide.headline), lineHeight: phone ? 1.03 : 1.04, ...clamp(3),
+            margin: 0, color: ink, letterSpacing: "-0.035em", ...clamp(3),
+            ...(phone
+              ? { fontWeight: APP_HEADLINE_WEIGHT, fontSize: fit?.size ?? 40, lineHeight: `${(fit?.size ?? 40) + 1}px`, width: fit?.width }
+              : { fontWeight: 800, fontSize: wideHeadlineSize(slide.headline), lineHeight: 1.04, textWrap: "balance" }),
           }}
         >
           {slide.headline}
@@ -275,27 +281,71 @@ function wideHeadlineSize(headline: string): string {
 const PHONE_POSTER = 468;
 const SEARCH_HALF = 30;
 
+/** The app's headline column and sizes (`HomePoster.kt`), largest first. */
+const HEADLINE_COLUMN = 206;
+const HEADLINE_SIZES = [40, 36, 32, 28];
+/** The app asks for ExtraBold but bundles Geist up to Bold, so its headline is drawn in Bold. */
+const APP_HEADLINE_WEIGHT = 700;
+
 /**
- * The app's headline sizes, largest first, for the phone preview: the first at which the longest word (punctuation included)
- * fits the 206px column and the headline takes three lines at most - as the app measures it; estimated here from the letters.
+ * The phone headline exactly as the app lays it out (`HeroHeadline`): measured in the page's font, the largest size at which the
+ * longest word fits the column and the headline takes three lines at most, then the narrowest width that keeps that many lines -
+ * never below the longest word. Measured again once the font has loaded.
  */
-function headlineSize(headline: string): number {
-  const longest = Math.max(1, ...headline.split(/\s+/).map((w) => w.length));
-  const fits = (size: number) => {
-    if (longest * size * 0.58 > 206) return false;
-    const perLine = Math.floor(206 / (size * 0.52));
-    let lines = 1;
-    let used = 0;
-    for (const word of headline.split(/\s+/)) {
-      const need = used === 0 ? word.length : used + 1 + word.length;
-      if (need > perLine && used > 0) {
-        lines += 1;
-        used = word.length;
-      } else used = need;
-    }
-    return lines <= 3;
+function useAppHeadline(text: string | null, ref: RefObject<HTMLElement | null>): { size: number; width: number } | null {
+  const [fit, setFit] = useState<{ size: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (text === null || !el) return;
+    let live = true;
+    const measure = () => live && setFit(appHeadline(text, getComputedStyle(el).fontFamily));
+    measure();
+    void document.fonts?.ready.then(measure);
+    return () => {
+      live = false;
+    };
+  }, [text, ref]);
+  return fit;
+}
+
+function appHeadline(text: string, family: string): { size: number; width: number } | null {
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return null;
+  const words = text.split(/\s+/).filter(Boolean);
+  const layout = (size: number) => {
+    ctx.font = `${APP_HEADLINE_WEIGHT} ${size}px ${family}`;
+    const width = (s: string) => ctx.measureText(s).width - 0.035 * size * s.length;
+    const widest = Math.max(0, ...words.map(width));
+    const lines = (column: number) => {
+      let count = 1;
+      let line = "";
+      for (const word of words) {
+        const next = line ? `${line} ${word}` : word;
+        if (line && width(next) > column) {
+          count += 1;
+          line = word;
+        } else line = next;
+      }
+      return count;
+    };
+    return { widest, lines };
   };
-  return [40, 36, 32, 28].find(fits) ?? 28;
+  const size = HEADLINE_SIZES.find((s) => {
+    const l = layout(s);
+    return l.widest <= HEADLINE_COLUMN && l.lines(HEADLINE_COLUMN) <= 3;
+  }) ?? 28;
+  const { widest, lines } = layout(size);
+  const count = lines(HEADLINE_COLUMN);
+  let lo = Math.ceil(Math.min(HEADLINE_COLUMN, widest + 1));
+  let hi = HEADLINE_COLUMN;
+  if (count > 1) {
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (lines(mid) === count) hi = mid;
+      else lo = mid + 1;
+    }
+  }
+  return { size, width: count > 1 ? hi + 1 : HEADLINE_COLUMN };
 }
 
 /**

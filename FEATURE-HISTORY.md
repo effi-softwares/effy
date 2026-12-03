@@ -54,6 +54,11 @@ in the approved "editorial poster". Constitution **v4.3.0** extends the content-
   `posterSlide` (position mod count), only the showing and incoming slides are composed (keyed by slide), a drag moves them by
   their drawing layer only, a swipe rests per `posterRestAfterDrag` (nearest, or one on with a flick, never two). A fake-length
   pager (1000 laps) was built first and replaced the same day (operator: "a hack").
+  Back-office's phone preview now matches the app: the headline is measured like the app's (canvas, same sizes and balancing) in
+  Geist BOLD - ⚠ the app bundles no ExtraBold, so its "ExtraBold" headline is drawn in Bold, and the preview's real 800 was wider
+  and fell to a smaller size; the picture sets `max-width: none` (the consoles' `img { max-width: 100% }` capped it at the 206px
+  column); eyebrow 14px like the app. Pull to refresh: the colour behind the poster is the poster's height (was 160dp; a long pull
+  showed white).
 - **Operator steps** (quickstart.md): `make db-up ENV=dev` → `SERVICE=admin-promotions` → `SERVICE=media` → `SERVICE=storefront` →
   back-office and customer-web → the app. ⚠ The app needs the storefront first (`hero` is required in its contract). Then walk checks
   1-13.

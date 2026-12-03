@@ -58,10 +58,11 @@ describe("HomeHeroPoster (126)", () => {
     expect(img.style.transform).toBe("none")
   })
 
-  it("draws the picture under the words, and the headline in balanced lines", () => {
+  it("draws the picture under the words, at its full size whatever the page's image rules", () => {
     render(<HomeHeroPoster slide={{ ...slide, picture: { url: "https://media.example.test/p/a.png", widths: [], width: 1000, height: 1000 } }} size="phone" />)
-    expect(screen.getByTestId("home-hero-picture").style.zIndex).toBe("-1")
-    expect(screen.getByRole("heading").style.getPropertyValue("text-wrap")).toBe("balance")
+    const picture = screen.getByTestId("home-hero-picture")
+    expect(picture.style.zIndex).toBe("-1")
+    expect(picture.style.maxWidth).toBe("none")
   })
 
   it("the skeleton is the poster's own shape", () => {
