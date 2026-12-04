@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
-import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_arrow_right
 import com.effyshopping.driver.mobile.resources.lucide_check
@@ -51,6 +50,9 @@ private const val COMMIT_FRACTION = 0.72f
 private val Track = 64.dp
 private val Thumb = 56.dp
 private val Inset = 4.dp
+
+/** The thumb's corner: the track's ([DriverShape.card], 18) less the inset, so the two curves stay concentric. */
+private val ThumbShape = com.effyshopping.mobile.kit.ui.EffySquircleShape(14.dp)
 
 /**
  * Swipe to confirm (canvas `SwipeConfirm`) - for the acts that commit physical facts about packages
@@ -82,7 +84,7 @@ fun DriverSwipeToConfirm(
             Modifier
                 .fillMaxWidth()
                 .height(Track)
-                .clip(EffyStorefrontShape.card)
+                .clip(DriverShape.card)
                 .background(if (!enabled) scheme.surfaceVariant else if (committed) EffyRoles.brandMuted else EffyRoles.primaryMuted)
                 .semantics {
                     role = Role.Button
@@ -115,7 +117,7 @@ fun DriverSwipeToConfirm(
                     .offset { IntOffset(offset.value.roundToInt(), 0) }
                     .padding(Inset)
                     .size(Thumb)
-                    .clip(EffyStorefrontShape.control)
+                    .clip(ThumbShape)
                     .background(if (!enabled) scheme.outline else if (committed) EffyRoles.brandFill else scheme.primary)
                     .draggable(
                         enabled = enabled && !committed,

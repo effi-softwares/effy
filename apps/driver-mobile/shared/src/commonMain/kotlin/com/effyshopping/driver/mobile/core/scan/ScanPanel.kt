@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.core.scan
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.DriverLine
 import com.effyshopping.driver.mobile.core.presentation.DriverRows
 import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
@@ -265,7 +266,7 @@ fun ScanPanel(
                     DriverAlertKind.Problem, Res.drawable.lucide_circle_alert,
                     title = "Don't hand this one over",
                     description = "${s.code} belongs to ${s.where}. Put it back in the van.",
-                    actions = { DriverButton("OK, put it back", onClick = { stopped = null }, style = DriverButtonStyle.Outline, tall = false) },
+                    actions = { DriverButton("OK, put it back", onClick = { stopped = null }, style = DriverButtonStyle.Outline, compact = true) },
                 )
             }
             Row(verticalAlignment = Alignment.Top) {
@@ -330,10 +331,10 @@ fun ScanPanel(
                             val with = onFallbackWith
                             if (with != null) with(session.scanned.map { HandedOver(it, methods[it] ?: HandMethod.MANUAL) }) else onFallback()
                         },
-                        style = DriverButtonStyle.Outline, tall = false, modifier = Modifier.weight(1f),
+                        style = DriverButtonStyle.Outline, modifier = Modifier.weight(1f),
                     )
                     if (secondaryLabel != null && onSecondary != null) {
-                        DriverButton(secondaryLabel, onClick = onSecondary, style = DriverButtonStyle.Ghost, tall = false)
+                        DriverButton(secondaryLabel, onClick = onSecondary, style = DriverButtonStyle.Ghost)
                     }
                 }
             }
@@ -435,7 +436,7 @@ private fun CameraBox(
         }
         // Count, top left: "2 of 4".
         Row(
-            Modifier.align(Alignment.TopStart).padding(12.dp).clip(EffyStorefrontShape.card).background(CameraChip).padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.align(Alignment.TopStart).padding(12.dp).clip(DriverShape.chip).background(CameraChip).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             Text(
@@ -463,7 +464,7 @@ private fun CameraBox(
 private fun CameraBanner(b: ScanBanner?, idleSub: String?, modifier: Modifier) {
     val (bg, fg, icon, title, sub) = bannerLook(b, idleSub)
     Row(
-        modifier.fillMaxWidth().clip(EffyStorefrontShape.banner).background(bg).padding(horizontal = 16.dp, vertical = 12.dp)
+        modifier.fillMaxWidth().clip(DriverShape.card).background(bg).padding(horizontal = 16.dp, vertical = 12.dp)
             .semantics { liveRegion = LiveRegionMode.Assertive },
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -533,7 +534,7 @@ private fun SortCard(sort: ScanSort) {
         ScanSwatch.Outline -> scheme.surfaceVariant to scheme.onSurface
     }
     Column(
-        Modifier.fillMaxWidth().clip(EffyStorefrontShape.banner).background(bg).padding(horizontal = 20.dp, vertical = 18.dp)
+        Modifier.fillMaxWidth().clip(DriverShape.card).background(bg).padding(horizontal = 20.dp, vertical = 18.dp)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
     ) {
         Text("PUT IT IN", color = fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
@@ -666,7 +667,7 @@ private fun AutoCompleteBar(count: Int, verb: String, working: Boolean, onUndo: 
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (!working && left > 0) DriverButton("Undo", onClick = onUndo, style = DriverButtonStyle.Outline, tall = false)
+            if (!working && left > 0) DriverButton("Undo", onClick = onUndo, style = DriverButtonStyle.Outline, compact = true)
         }
         DriverProgress(clock.value, done = true)
     }
@@ -712,13 +713,13 @@ private fun TypeCodeSheet(
             decorationBox = {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     val scheme = MaterialTheme.colorScheme
-                    val shape = EffyStorefrontShape.card
+                    val shape = DriverShape.control
                     Row(Modifier.clip(shape).border(1.dp, scheme.outline, shape)) {
                         repeat(6) { i ->
                             val active = i == code.length.coerceAtMost(5)
                             Box(
                                 Modifier.width(48.dp).height(60.dp)
-                                    .then(if (active) Modifier.border(2.dp, scheme.primary, EffyStorefrontShape.control) else Modifier),
+                                    .then(if (active) Modifier.border(2.dp, scheme.primary, DriverShape.thumb) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (active && code.length < 6) CodeCaret()
@@ -732,7 +733,7 @@ private fun TypeCodeSheet(
         )
         line?.let {
             Row(
-                Modifier.fillMaxWidth().clip(EffyStorefrontShape.card).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
+                Modifier.fillMaxWidth().clip(DriverShape.card).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 DriverIcon(if (matches) Res.drawable.lucide_circle_check else Res.drawable.lucide_circle_alert, size = 18.dp, tint = if (matches) EffyRoles.brand else MaterialTheme.colorScheme.onSurface)

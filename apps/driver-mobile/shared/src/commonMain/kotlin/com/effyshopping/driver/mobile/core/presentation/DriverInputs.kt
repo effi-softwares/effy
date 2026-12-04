@@ -51,8 +51,8 @@ fun DriverTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = EffyStorefrontShape.control
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val shape = DriverShape.control
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
         BasicTextField(
             value = value,
@@ -73,11 +73,11 @@ fun DriverTextField(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 52.dp)
+                        .heightIn(min = DriverSize.field)
                         .clip(shape)
                         .background(scheme.background)
                         .border(if (problem != null) 2.dp else 1.dp, if (problem != null) EffyRoles.problem else scheme.outline, shape)
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                 ) {
                     if (value.isEmpty() && placeholder != null) {
                         Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
@@ -111,7 +111,7 @@ fun DriverChoice(
     iconTile: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = EffyStorefrontShape.card
+    val shape = DriverShape.card
     Row(
         modifier
             .fillMaxWidth()
@@ -119,7 +119,7 @@ fun DriverChoice(
             .clip(shape)
             .border(if (selected) 2.dp else DriverLine.width, if (selected) scheme.primary else scheme.outline, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -133,7 +133,7 @@ fun DriverChoice(
             }
         } else if (iconTile) {
             Box(
-                Modifier.size(44.dp).clip(EffyStorefrontShape.card).background(if (selected) scheme.primary else scheme.surfaceVariant),
+                Modifier.size(44.dp).clip(DriverShape.thumb).background(if (selected) scheme.primary else scheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 DriverIcon(icon, size = 20.dp, tint = if (selected) scheme.onPrimary else scheme.onSurface)
@@ -143,7 +143,7 @@ fun DriverChoice(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium))
                 if (tag != null) {
                     Text(
                         tag,
@@ -158,11 +158,11 @@ fun DriverChoice(
     }
 }
 
-/** A filter chip (the inbox's tabs): 40 dp in a 48 dp target. Selected is solid blue with a white label. */
+/** A filter chip (the inbox's tabs): [DriverSize.chip] in a 48 dp target, continuous corners. Selected is solid blue with a white label. */
 @Composable
 fun DriverChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val shape = EffyStorefrontShape.control
+    val shape = DriverShape.chip
     Box(modifier.heightIn(min = DriverSize.target).selectable(selected = selected, role = Role.Tab, onClick = onClick), contentAlignment = Alignment.Center) {
         Text(
             label,
@@ -170,11 +170,11 @@ fun DriverChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
             color = if (selected) scheme.onPrimary else scheme.onSurface,
             maxLines = 1,
             modifier = Modifier
-                .heightIn(min = 40.dp)
+                .heightIn(min = DriverSize.chip)
                 .clip(shape)
                 .background(if (selected) scheme.primary else scheme.background)
                 .border(DriverLine.width, if (selected) scheme.primary else scheme.outline, shape)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         )
     }
 }

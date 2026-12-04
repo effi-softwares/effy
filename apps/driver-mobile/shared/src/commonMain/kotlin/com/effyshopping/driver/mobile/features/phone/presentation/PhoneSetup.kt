@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.phone.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -77,7 +78,6 @@ import com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion
 import com.effyshopping.driver.mobile.core.presentation.driverEnter
 import com.effyshopping.driver.mobile.core.scan.PackageScanner
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
-import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_flashlight
 import com.effyshopping.driver.mobile.resources.lucide_flashlight_off
@@ -159,7 +159,7 @@ private sealed interface SetupStep {
 private fun ScanCode(s: PhoneSetupState, cameraReady: Boolean, onCode: (String) -> Unit, onType: () -> Unit, onNoCamera: () -> Unit) {
     var torch by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().weight(1f).clip(EffyStorefrontShape.banner).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(DriverShape.card).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             if (cameraReady) PackageScanner(Modifier.fillMaxSize(), torchOn = torch, onCode = onCode, onUnavailable = { onNoCamera() }, parse = PhoneCode::scanned)
             ScanFrame(busy = s.busy)
             Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background)) {

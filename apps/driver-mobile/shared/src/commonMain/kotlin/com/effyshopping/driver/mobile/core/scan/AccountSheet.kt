@@ -66,12 +66,12 @@ fun AccountSheet(
                     DriverButton(
                         hereLabel, onClick = { answers[u.code] = Accounted.Here },
                         style = if (a == Accounted.Here) DriverButtonStyle.Primary else DriverButtonStyle.Outline,
-                        tall = false, modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f),
                     )
                     DriverButton(
                         missingLabel, onClick = { answers[u.code] = (a as? Accounted.Missing) ?: Accounted.Missing(null, null) },
                         style = if (a is Accounted.Missing) DriverButtonStyle.Problem else DriverButtonStyle.Outline,
-                        tall = false, modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 if (a is Accounted.Missing && reasons.isNotEmpty()) {

@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.delivery.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,7 +60,6 @@ import com.effyshopping.driver.mobile.core.scan.ScanGroup
 import com.effyshopping.driver.mobile.core.scan.ScanItem
 import com.effyshopping.driver.mobile.core.scan.ScanPanel
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
-import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import com.effyshopping.driver.mobile.design.effyMonoFontFamily
 import com.effyshopping.driver.mobile.features.delivery.domain.DeliveryRun
 import com.effyshopping.driver.mobile.features.delivery.domain.DropStatus
@@ -257,7 +257,7 @@ private fun RunBody(
                 if (codes) "Can't scan? Mark all loaded" else "Mark all loaded",
                 onClick = onLoadVan, loading = working,
                 style = if (codes) DriverButtonStyle.Outline else DriverButtonStyle.Primary,
-                tall = !codes, modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         toGo > 0 -> VanLoaded(run.drops.sumOf { it.packageCount })
@@ -279,7 +279,7 @@ private fun RunBody(
             DriverAlertKind.Muted, Res.drawable.lucide_warehouse,
             title = "${if (ret.count == 1) "1 parcel" else "${ret.count} parcels"} coming back to the hub",
             description = "Check ${if (ret.count == 1) "it" else "them"} in at the hub before the run is done.",
-            actions = { DriverButton("Return to hub", onClick = { onOpenReturn(ret.bagCodes.isNotEmpty()) }, style = DriverButtonStyle.Outline, tall = false) },
+            actions = { DriverButton("Return to hub", onClick = { onOpenReturn(ret.bagCodes.isNotEmpty()) }, style = DriverButtonStyle.Outline, compact = true) },
         )
     }
     Column {
@@ -299,7 +299,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.bold(s: String) = w
 @Composable
 private fun VanLoaded(packages: Int) {
     Row(
-        Modifier.fillMaxWidth().clip(EffyStorefrontShape.banner).background(EffyRoles.brandMuted).padding(16.dp),
+        Modifier.fillMaxWidth().clip(DriverShape.card).background(EffyRoles.brandMuted).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         DriverIcon(Res.drawable.lucide_circle_check, size = 20.dp, tint = EffyRoles.brand, modifier = Modifier.padding(top = 2.dp))
@@ -408,7 +408,7 @@ fun ReturnHubScreen(
                 Text("Last step of today's delivery run", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             (hubTo ?: state.run?.map?.hub?.let { "${it.lat},${it.lng}" })?.let { to ->
-                DriverButton("Navigate to the hub", onClick = { onNavigate(to) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.fillMaxWidth())
+                DriverButton("Navigate to the hub", onClick = { onNavigate(to) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, modifier = Modifier.fillMaxWidth())
             }
             if (ret == null) {
                 DriverState(Res.drawable.lucide_circle_check, "Nothing to return", "Every parcel from this run is back at the hub or delivered.")

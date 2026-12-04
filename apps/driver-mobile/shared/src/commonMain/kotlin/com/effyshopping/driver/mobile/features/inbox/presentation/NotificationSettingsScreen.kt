@@ -96,7 +96,6 @@ fun NotificationSettingsScreen(
                         icon = Res.drawable.lucide_send,
                         loading = sending,
                         enabled = !sending,
-                        tall = false,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     testWords(result)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }

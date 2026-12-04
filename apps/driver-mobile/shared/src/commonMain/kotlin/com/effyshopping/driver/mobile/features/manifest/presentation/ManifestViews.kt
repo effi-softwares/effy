@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.manifest.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.withStyle
@@ -208,7 +209,7 @@ val LocalManifestOpened = staticCompositionLocalOf<(hasCold: Boolean, lineCount:
 fun ManifestBox(items: List<ManifestLine>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.fillMaxWidth().clip(com.effyshopping.driver.mobile.design.EffyStorefrontShape.card).background(scheme.surfaceVariant)
+        modifier.fillMaxWidth().clip(DriverShape.card).background(scheme.surfaceVariant)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

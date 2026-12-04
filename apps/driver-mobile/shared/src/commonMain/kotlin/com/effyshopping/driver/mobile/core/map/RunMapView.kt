@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,7 +97,7 @@ fun RunMapView(
 ) {
     val scheme = MaterialTheme.colorScheme
     val moving = animate && !LocalReducedMotion.current
-    val shape = if (flush) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp)
+    val shape = if (flush) androidx.compose.ui.graphics.RectangleShape else com.effyshopping.driver.mobile.core.presentation.DriverShape.card
 
     // motion clocks
     val draw = remember(seed) { Animatable(if (moving) 0f else 1f) }

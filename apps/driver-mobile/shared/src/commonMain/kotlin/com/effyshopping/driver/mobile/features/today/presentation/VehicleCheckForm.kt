@@ -42,7 +42,7 @@ fun VehicleCheckForm(working: Boolean, onSubmit: (List<VehicleCheckAnswer>) -> U
                                 a == CheckAnswer.UNSAFE -> DriverButtonStyle.Problem
                                 else -> DriverButtonStyle.Primary
                             },
-                            tall = false, modifier = Modifier.weight(1f),
+                            compact = true, modifier = Modifier.weight(1f),
                         )
                     }
                 }

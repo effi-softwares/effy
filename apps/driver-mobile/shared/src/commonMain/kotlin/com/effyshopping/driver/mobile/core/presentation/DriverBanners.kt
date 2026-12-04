@@ -86,16 +86,16 @@ fun DriverBanners(
                         "another driver. Check the packages and call dispatch.",
                     actions = {
                         if (onCallDispatch != null) {
-                            DriverButton("Call dispatch", onClick = onCallDispatch, style = DriverButtonStyle.Outline, tall = false)
+                            DriverButton("Call dispatch", onClick = onCallDispatch, style = DriverButtonStyle.Outline, compact = true)
                         }
-                        DriverButton("OK", onClick = onClearRefused, style = DriverButtonStyle.Ghost, tall = false)
+                        DriverButton("OK", onClick = onClearRefused, style = DriverButtonStyle.Ghost)
                     },
                 )
                 DriverBanner.LivePaused -> DriverAlert(
                     DriverAlertKind.Muted, Res.drawable.lucide_pause,
                     title = "Live updates paused",
                     description = "Changes from dispatch may not show until you refresh.",
-                    actions = { DriverButton("Refresh", onClick = onRefresh, style = DriverButtonStyle.Outline, tall = false) },
+                    actions = { DriverButton("Refresh", onClick = onRefresh, style = DriverButtonStyle.Outline, compact = true) },
                 )
             }
         }

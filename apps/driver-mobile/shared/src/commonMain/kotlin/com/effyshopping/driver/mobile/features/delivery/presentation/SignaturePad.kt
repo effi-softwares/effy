@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.platform.toPngBytes
-import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 
 /** The strokes of a signature being drawn; [render] turns them into a PNG. */
 @Stable
@@ -81,7 +80,7 @@ private fun pathOf(pts: List<Offset>): Path? {
 fun SignaturePad(state: SignatureState, modifier: Modifier = Modifier) {
     val ink = MaterialTheme.colorScheme.onSurface
     val line = MaterialTheme.colorScheme.outline
-    val shape = EffyStorefrontShape.card
+    val shape = com.effyshopping.driver.mobile.core.presentation.DriverShape.card
     Canvas(
         modifier = modifier
             .fillMaxWidth()

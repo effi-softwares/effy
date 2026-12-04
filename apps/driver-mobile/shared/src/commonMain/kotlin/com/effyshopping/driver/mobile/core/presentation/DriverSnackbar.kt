@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_check
@@ -78,10 +77,10 @@ fun DriverSnackbar(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
-                .shadow(8.dp, EffyStorefrontShape.card, clip = false)
-                .clip(EffyStorefrontShape.card)
+                .shadow(8.dp, DriverShape.card, clip = false)
+                .clip(DriverShape.card)
                 .background(scheme.background)
-                .driverFrame(EffyStorefrontShape.card)
+                .driverFrame(DriverShape.card)
                 .heightIn(min = 52.dp)
                 .padding(start = 16.dp, end = 4.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },

@@ -48,5 +48,12 @@ HITS="$(grep -rnE '\b(HorizontalDivider|VerticalDivider)[[:space:]]*\(|border\([
   | grep -v '/core/presentation/DriverLines.kt:' || true)"
 [ -n "$HITS" ] && fail "a line of its own - use DriverRows, DriverDivider or driverFrame (DriverLines.kt):" "$HITS"
 
+# One control shape (2026-12-04, DriverShape.kt): buttons, fields, chips, choices and panels take a DriverShape (continuous
+# corners), never the generated `EffyStorefrontShape.card` / `.banner` / `.lg` nor a `RoundedCornerShape(n.dp)` of their own.
+# (`.control` stays for small tags - a window, a status word - which are not controls.)
+HITS="$(grep -rnE 'EffyStorefrontShape\.(card|banner|lg)\b|RoundedCornerShape\([1-9][0-9]*\.dp\)' --include='*.kt' "$SRC/commonMain" 2>/dev/null \
+  | grep -v '/core/theme/EffyTheme.kt:' || true)"
+[ -n "$HITS" ] && fail "a corner of its own - use DriverShape (control, compact, chip, card, thumb):" "$HITS"
+
 if [ "$FAIL" -eq 0 ]; then echo "✓ driver-guard: theme colours only, no money, three tabs"; fi
 exit "$FAIL"

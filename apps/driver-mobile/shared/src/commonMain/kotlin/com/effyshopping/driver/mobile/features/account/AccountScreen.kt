@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.account
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.ShiftDot
 import com.effyshopping.driver.mobile.core.presentation.DriverMovingIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
@@ -63,7 +64,6 @@ import com.effyshopping.driver.mobile.core.presentation.DriverSize
 import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.driver.mobile.core.theme.AppearanceMode
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
-import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import com.effyshopping.driver.mobile.features.appupdate.AppUpdateWords
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
@@ -151,9 +151,9 @@ fun AccountScreen(
             )
             Text(driver.workEmail, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Row(
-                Modifier.padding(top = 10.dp).heightIn(min = 44.dp).clip(CircleShape).background(if (on) EffyRoles.brandMuted else scheme.surfaceVariant)
+                Modifier.padding(top = 12.dp).heightIn(min = DriverSize.target).clip(DriverShape.compact).background(if (on) EffyRoles.brandMuted else scheme.surfaceVariant)
                     .clickable(role = Role.Button, onClickLabel = "Change it on Today", onClick = onOpenDuty).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val ink = if (on) EffyRoles.brand else scheme.onSurfaceVariant
                 ShiftDot(on, ink)
@@ -262,7 +262,7 @@ private fun RowScope.Quick(label: String, icon: DrawableResource, onClick: () ->
 @Composable
 private fun AppearanceSegments(mode: AppearanceMode, onChange: (AppearanceMode) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth().clip(EffyStorefrontShape.banner).background(scheme.surfaceVariant).padding(4.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().clip(DriverShape.control).background(scheme.surfaceVariant).padding(3.dp).selectableGroup()) {
         listOf(
             Triple(AppearanceMode.System, "Auto", Res.drawable.lucide_smartphone), Triple(AppearanceMode.Light, "Light", Res.drawable.lucide_sun),
             Triple(AppearanceMode.Dark, "Dark", Res.drawable.lucide_sun_moon),
@@ -271,12 +271,12 @@ private fun AppearanceSegments(mode: AppearanceMode, onChange: (AppearanceMode) 
             val ground by animateColorAsState(if (on) scheme.background else scheme.background.copy(alpha = 0f), tween(160), label = "segment")
             val ink = if (on) scheme.onBackground else scheme.onSurfaceVariant
             Row(
-                Modifier.weight(1f).heightIn(min = DriverSize.target).clip(EffyStorefrontShape.card).background(ground)
+                Modifier.weight(1f).heightIn(min = DriverSize.target - 6.dp).clip(DriverShape.compact).background(ground)
                     .selectable(selected = on, role = Role.RadioButton, onClick = { onChange(m) }).padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
             ) {
-                DriverIcon(icon, size = 17.dp, tint = ink)
-                Text(label, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = ink, maxLines = 1)
+                DriverIcon(icon, size = 18.dp, tint = ink)
+                Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = ink, maxLines = 1)
             }
         }
     }
@@ -299,7 +299,7 @@ private fun SignOutSheet(phoneName: String?, pendingUpdates: Int, onConfirm: () 
             )
         }
         DriverButton(SharedPhoneWords.of("account.signOut"), onClick = onConfirm, style = DriverButtonStyle.Problem, modifier = Modifier.fillMaxWidth())
-        DriverButton("Stay signed in", onClick = onDismiss, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
+        DriverButton("Stay signed in", onClick = onDismiss, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -347,7 +347,7 @@ internal fun EndShiftSheet(
             }
         }
         DriverButton(SharedPhoneWords.of("endShift.button"), onClick = onConfirm, modifier = Modifier.fillMaxWidth())
-        DriverButton(SharedPhoneWords.of("endShift.cancel"), onClick = onDismiss, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
+        DriverButton(SharedPhoneWords.of("endShift.cancel"), onClick = onDismiss, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
     }
 }
 

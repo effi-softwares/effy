@@ -51,7 +51,7 @@ fun <T> ChoiceChips(
                 modifier = Modifier
                     // A 48dp target, padded out even though the chip's ink is smaller.
                     .defaultMinSize(minHeight = 48.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(EffySquircleShape(12.dp))
                     .background(
                         if (isSelected) {
                             MaterialTheme.colorScheme.primary
@@ -66,7 +66,7 @@ fun <T> ChoiceChips(
                         } else {
                             MaterialTheme.colorScheme.outlineVariant
                         },
-                        shape = RoundedCornerShape(24.dp),
+                        shape = EffySquircleShape(12.dp),
                     )
                     .selectable(
                         selected = isSelected,

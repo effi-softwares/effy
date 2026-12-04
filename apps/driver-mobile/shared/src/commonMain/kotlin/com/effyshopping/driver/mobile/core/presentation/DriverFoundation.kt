@@ -21,10 +21,18 @@ object DriverSize {
     val gutter = 16.dp
     /** The smallest tappable area. */
     val target = 48.dp
-    /** A primary action, pinned at the bottom. */
-    val primary = 56.dp
-    /** A secondary action. */
-    val secondary = 52.dp
+    /** Every full-width or paired button, primary or outlined: one height (2026-12-04), so two stacked actions never differ. */
+    val button = 56.dp
+    /** Kept by name; the same as [button]. */
+    val primary = button
+    /** Kept by name; the same as [button]. */
+    val secondary = button
+    /** A text field - a button's height, so a field and its action line up. */
+    val field = 56.dp
+    /** A compact action inside content: a banner's or a state's action, a checklist answer. */
+    val compact = 48.dp
+    /** A chip's drawn height (its target is still [target]). */
+    val chip = 40.dp
     /** A list row. */
     val row = 64.dp
     /** A list row with a meta line. */

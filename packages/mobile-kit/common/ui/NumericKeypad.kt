@@ -86,7 +86,7 @@ private fun KeypadKey(
         modifier = modifier
             .heightIn(min = KeyHeight)
             .height(KeyHeight)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(EffySquircleShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = enabled, onClick = onPress)
             .clearAndSetSemantics { contentDescription = spoken },

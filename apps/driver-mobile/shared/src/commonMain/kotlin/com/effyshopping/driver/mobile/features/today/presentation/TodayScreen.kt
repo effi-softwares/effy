@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.today.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.ShiftDot
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.animation.AnimatedContent
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -202,7 +202,8 @@ fun TodayScreen(
 
 private enum class TodaySheet { Shift, EndShift }
 
-private val KeyShape = RoundedCornerShape(20.dp)
+/** The Home block's keys (72dp): a continuous corner a step rounder than a control. */
+private val KeyShape = com.effyshopping.mobile.kit.ui.EffySquircleShape(20.dp)
 private val Veil: Color get() = EffyRoles.blockInk.copy(alpha = 0.18f)
 
 @Composable
@@ -278,7 +279,7 @@ private fun HomeAction.words(block: HomeBlock): Pair<String, DrawableResource> =
 private fun Kicker(words: String, onOpenRun: (() -> Unit)?) {
     // A full touch target, its spare room above: the words stay close to what they introduce.
     Box(
-        onOpenRun?.let { Modifier.clip(EffyStorefrontShape.control).clickable(role = Role.Button, onClickLabel = "Open the run", onClick = it).heightIn(min = DriverSize.target) } ?: Modifier,
+        onOpenRun?.let { Modifier.clip(DriverShape.compact).clickable(role = Role.Button, onClickLabel = "Open the run", onClick = it).heightIn(min = DriverSize.target) } ?: Modifier,
         contentAlignment = Alignment.BottomStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

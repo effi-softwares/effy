@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.delivery.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.DriverRows
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -320,9 +321,9 @@ private fun DropDetail(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DriverButton("Navigate", onClick = { onNavigate(drop.addressFull) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.weight(1f))
+                DriverButton("Navigate", onClick = { onNavigate(drop.addressFull) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, modifier = Modifier.weight(1f))
                 drop.customerPhone?.let { phone ->
-                    DriverButton(firstName?.let { "Call $it" } ?: "Call", onClick = { onCall(phone) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_phone, tall = false, modifier = Modifier.weight(1f))
+                    DriverButton(firstName?.let { "Call $it" } ?: "Call", onClick = { onCall(phone) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_phone, modifier = Modifier.weight(1f))
                 }
             }
             InstructionCallout(drop)
@@ -366,9 +367,9 @@ private fun DropDetail(
 private fun InstructionCallout(drop: Drop) {
     val note = drop.instructions?.trim()?.takeIf { it.isNotEmpty() }
     if (drop.handover == null && note == null) return
-    val shape = EffyStorefrontShape.card
+    val shape = DriverShape.card
     Row(
-        Modifier.fillMaxWidth().clip(EffyStorefrontShape.banner).background(EffyRoles.primaryMuted).padding(16.dp),
+        Modifier.fillMaxWidth().clip(DriverShape.card).background(EffyRoles.primaryMuted).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         DriverIcon(

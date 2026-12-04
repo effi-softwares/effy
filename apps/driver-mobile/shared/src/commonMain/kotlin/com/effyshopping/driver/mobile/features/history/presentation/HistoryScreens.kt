@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.history.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +46,6 @@ import com.effyshopping.driver.mobile.core.presentation.nowEpochMillis
 import com.effyshopping.driver.mobile.core.presentation.timeText
 import com.effyshopping.driver.mobile.core.presentation.whenText
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
-import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import com.effyshopping.driver.mobile.features.history.domain.HistoryDay
 import com.effyshopping.driver.mobile.features.history.domain.HistoryDetail
 import com.effyshopping.driver.mobile.features.history.domain.HistoryDropRow
@@ -329,7 +329,7 @@ private fun Proof(proof: ProofRecord, packageCount: Int) {
     val (leftAt, note) = splitNote(proof.note)
     Column {
         DriverSectionLabel("Proof")
-        val box = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(EffyStorefrontShape.banner).background(MaterialTheme.colorScheme.surfaceVariant)
+        val box = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(DriverShape.card).background(MaterialTheme.colorScheme.surfaceVariant)
         if (proof.mediaUrl != null) {
             AsyncImage(
                 model = proof.mediaUrl,

@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.effyshopping.driver.mobile.design.EffyStorefrontShape
 import org.jetbrains.compose.resources.DrawableResource
 
 /** How a button looks (the canvas's component sheet). */
@@ -49,8 +48,9 @@ enum class DriverButtonStyle {
 }
 
 /**
- * The driver app's button. [style] picks the look; [tall] is the 56 dp primary height for an action
- * pinned at the bottom, otherwise 52 dp.
+ * The driver app's button. [style] picks the look. Every full-width or paired button is [DriverSize.button] tall with the
+ * control's continuous corner ([DriverShape.control]), whatever its style, so stacked actions are one size; [compact] is the
+ * 48 dp action inside content - a banner's, an empty state's, a checklist answer.
  */
 @Composable
 fun DriverButton(
@@ -62,7 +62,7 @@ fun DriverButton(
     loading: Boolean = false,
     icon: DrawableResource? = null,
     trailingIcon: DrawableResource? = null,
-    tall: Boolean = true,
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val (fill, fg) = when {
@@ -72,7 +72,7 @@ fun DriverButton(
         style == DriverButtonStyle.Secondary -> scheme.surfaceVariant to scheme.onSurface
         else -> Color.Transparent to scheme.onSurface
     }
-    val shape = EffyStorefrontShape.card
+    val shape = if (compact) DriverShape.compact else DriverShape.control
     // The canvas's press: the button gives a little (97%) under the thumb.
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
@@ -81,12 +81,12 @@ fun DriverButton(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             // A quiet button draws nothing around its words, so height past the touch target is only empty room.
-            .heightIn(min = if (style == DriverButtonStyle.Ghost) DriverSize.target else if (tall) DriverSize.primary else DriverSize.secondary)
+            .heightIn(min = if (style == DriverButtonStyle.Ghost || compact) DriverSize.compact else DriverSize.button)
             .clip(shape)
             .background(fill)
             .then(if (style == DriverButtonStyle.Outline) Modifier.border(1.dp, scheme.outline, shape) else Modifier)
             .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current, enabled = enabled && !loading, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = if (compact) 16.dp else 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -95,7 +95,7 @@ fun DriverButton(
         } else if (icon != null) {
             DriverIcon(icon, tint = fg, size = 18.dp)
         }
-        Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = fg, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false).padding(vertical = 6.dp))
+        Text(label, style = (if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium).copy(fontWeight = FontWeight.SemiBold), color = fg, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false).padding(vertical = 6.dp))
         if (trailingIcon != null && !loading) DriverIcon(trailingIcon, tint = fg, size = 18.dp)
     }
 }

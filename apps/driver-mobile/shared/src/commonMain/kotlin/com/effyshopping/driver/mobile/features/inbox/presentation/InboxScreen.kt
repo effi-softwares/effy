@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.inbox.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.DriverDivider
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
@@ -22,7 +23,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -258,7 +258,7 @@ private fun NotificationSheet(item: InboxItem, onClose: () -> Unit) {
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(DriverShape.card),
             )
         }
         Text(item.body, style = MaterialTheme.typography.bodyLarge)
@@ -408,7 +408,7 @@ private fun ImportantRow(item: InboxItem, today: String, dayOf: (String) -> Stri
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(DriverShape.card)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(14.dp)

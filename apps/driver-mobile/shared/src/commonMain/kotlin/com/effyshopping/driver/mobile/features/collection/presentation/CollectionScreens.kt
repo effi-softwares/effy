@@ -378,10 +378,10 @@ fun ShopStopScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 stop.address?.let { address ->
-                    DriverButton("Navigate", onClick = { onNavigate(address) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.weight(1f))
+                    DriverButton("Navigate", onClick = { onNavigate(address) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, modifier = Modifier.weight(1f))
                 }
                 if (onCallDispatch != null) {
-                    DriverButton("Dispatch", onClick = onCallDispatch, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_phone, tall = false, modifier = Modifier.weight(1f))
+                    DriverButton("Dispatch", onClick = onCallDispatch, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_phone, modifier = Modifier.weight(1f))
                 }
             }
             val opening = stop.opening
@@ -459,7 +459,7 @@ fun ShopStopScreen(
             ) {
                 DriverButton(if (unticked.size == 1) "Yes, it's in the van - collect" else "Yes, they're all in the van - collect", onClick = { checking = false; onCollect() }, modifier = Modifier.fillMaxWidth())
                 DriverButton("No - report a problem", onClick = { checking = false; swipeKey++; reporting = first.key }, style = DriverButtonStyle.Outline, modifier = Modifier.fillMaxWidth())
-                DriverButton("Go back and check", onClick = { checking = false; swipeKey++ }, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
+                DriverButton("Go back and check", onClick = { checking = false; swipeKey++ }, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -781,7 +781,7 @@ private fun Confirm(run: CollectionRun?, hubName: String?, onNavigate: (String) 
         )
     }
     (hubTo ?: run?.map?.hub?.let { "${it.lat},${it.lng}" })?.let { to ->
-        DriverButton("Navigate to the hub", onClick = { onNavigate(to) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, tall = false, modifier = Modifier.fillMaxWidth())
+        DriverButton("Navigate to the hub", onClick = { onNavigate(to) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, modifier = Modifier.fillMaxWidth())
     }
     val collected = run?.stops?.filter { it.status.done }.orEmpty()
     if (collected.isNotEmpty()) {

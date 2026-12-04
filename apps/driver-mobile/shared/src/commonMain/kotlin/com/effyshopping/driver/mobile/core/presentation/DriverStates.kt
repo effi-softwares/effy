@@ -64,7 +64,7 @@ fun DriverState(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // The redesign's state icon: a 48 dp muted rounded square.
-        Box(Modifier.size(48.dp).clip(EffyStorefrontShape.card).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).clip(DriverShape.thumb).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             DriverIcon(icon, size = 22.dp)
         }
         Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center)
@@ -73,7 +73,7 @@ fun DriverState(
             DriverButton(
                 actionLabel, onClick = onAction,
                 style = if (primaryAction) DriverButtonStyle.Primary else DriverButtonStyle.Outline,
-                icon = actionIcon, tall = false, modifier = Modifier.padding(top = 8.dp),
+                icon = actionIcon, compact = true, modifier = Modifier.padding(top = 8.dp),
             )
         }
     }
@@ -164,7 +164,7 @@ fun DriverRunSkeleton(listLabel: String, label: String = "Loading the run") {
                 DriverSkeletonText(TextStyle(fontSize = 30.sp, lineHeight = 36.sp), Modifier.fillMaxWidth(), widthFraction = 0.6f)
                 DriverSkeleton(Modifier.fillMaxWidth().padding(top = 4.dp), height = 8.dp)
             }
-            Box(Modifier.fillMaxWidth().height(210.dp).clip(EffyStorefrontShape.banner)) { DriverSkeleton(Modifier.fillMaxWidth(), height = 210.dp) }
+            Box(Modifier.fillMaxWidth().height(210.dp).clip(DriverShape.card)) { DriverSkeleton(Modifier.fillMaxWidth(), height = 210.dp) }
             Column {
                 DriverSectionLabel(listLabel)
                 SkeletonGroupRows(rows = 4, numbered = true)

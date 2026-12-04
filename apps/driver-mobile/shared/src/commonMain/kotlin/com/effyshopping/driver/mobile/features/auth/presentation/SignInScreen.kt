@@ -127,7 +127,7 @@ fun SignInScreen(
                     Text(SharedPhoneWords.of("setup.explain"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     DriverButton(
                         SharedPhoneWords.of("setup.button"), onClick = onSetUp, style = DriverButtonStyle.Secondary, icon = Res.drawable.lucide_scan_line,
-                        enabled = !state.isBusy, tall = false, modifier = Modifier.fillMaxWidth().testTag("auth_set_up_phone"),
+                        enabled = !state.isBusy, modifier = Modifier.fillMaxWidth().testTag("auth_set_up_phone"),
                     )
                 }
             }

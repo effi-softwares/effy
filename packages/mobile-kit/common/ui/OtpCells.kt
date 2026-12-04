@@ -61,7 +61,7 @@ fun OtpCells(
                 .heightIn(min = 56.dp)
                 .background(
                     MaterialTheme.colorScheme.surfaceContainerLow,
-                    RoundedCornerShape(16.dp),
+                    EffySquircleShape(16.dp),
                 )
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             contentAlignment = Alignment.CenterStart,
@@ -109,7 +109,7 @@ private fun Cell(
             else -> MaterialTheme.colorScheme.outline
         }
 
-    val shape = RoundedCornerShape(12.dp)
+    val shape = EffySquircleShape(14.dp)
     Box(
         modifier
             // 60dp: a box to aim for, as on iOS. The ground alone cannot say where it is - it is the page's own.

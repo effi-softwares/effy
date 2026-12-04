@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.delivery.presentation
 
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.DriverDivider
 import com.effyshopping.driver.mobile.core.presentation.DriverLine
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
@@ -8,7 +9,6 @@ import com.effyshopping.driver.mobile.resources.lucide_arrow_right
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -205,7 +205,7 @@ internal fun ProofReview(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
-            Box(Modifier.fillMaxWidth().aspectRatio(3f / 2f).clip(EffyStorefrontShape.banner).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(3f / 2f).clip(DriverShape.card).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 if (bitmap != null) {
                     Image(bitmap, contentDescription = "The proof photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
@@ -259,7 +259,7 @@ internal fun ProofReview(
 @Composable
 private fun SpotChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val shape = EffyStorefrontShape.card
+    val shape = DriverShape.chip
     Text(
         label,
         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
@@ -270,8 +270,8 @@ private fun SpotChip(label: String, selected: Boolean, onClick: () -> Unit, modi
             .background(if (selected) EffyRoles.primaryMuted else scheme.background)
             .border(if (selected) 2.dp else DriverLine.width, if (selected) scheme.primary else scheme.outline, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 16.dp),
+            .heightIn(min = DriverSize.button)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
     )
 }
 
@@ -296,7 +296,7 @@ internal fun ProofSignatureScreen(drop: Drop, working: Boolean, message: String?
             SignaturePad(pad)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Sign above the line", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                DriverButton("Clear and sign again", onClick = pad::clear, style = DriverButtonStyle.Ghost, icon = Res.drawable.lucide_rotate_ccw, tall = false)
+                DriverButton("Clear and sign again", onClick = pad::clear, style = DriverButtonStyle.Ghost, icon = Res.drawable.lucide_rotate_ccw)
             }
             DriverTextField(signedBy, { signedBy = it }, label = "Signed by", hint = "If someone else signs, put their name.")
         }
@@ -363,7 +363,7 @@ internal fun CantDeliverScreen(
                     DriverAlertKind.Muted, Res.drawable.lucide_phone,
                     title = "Tried calling ${firstName ?: "the customer"}?",
                     description = "A quick call often sorts it out.",
-                    actions = { DriverButton(firstName?.let { "Call $it" } ?: "Call", onClick = { called = true; onCall() }, style = DriverButtonStyle.Outline, tall = false) },
+                    actions = { DriverButton(firstName?.let { "Call $it" } ?: "Call", onClick = { called = true; onCall() }, style = DriverButtonStyle.Outline, compact = true) },
                 )
             }
             DriverChoice("I called ${firstName ?: "the customer"}", called, { called = !called })
@@ -377,11 +377,11 @@ internal fun CantDeliverScreen(
             )
             // Pilot fix 26: a photo of the door, for when the customer says they were home.
             if (photo == null) {
-                DriverButton("Add a photo of the door (optional)", onClick = onAddPhoto, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_camera, tall = false, modifier = Modifier.fillMaxWidth())
+                DriverButton("Add a photo of the door (optional)", onClick = onAddPhoto, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_camera, modifier = Modifier.fillMaxWidth())
             } else {
                 val bitmap = remember(photo) { runCatching { photo.decodeToImageBitmap() }.getOrNull() }
-                bitmap?.let { Image(it, contentDescription = "The photo of the door", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(8.dp))) }
-                DriverButton("Remove the photo", onClick = onRemovePhoto, style = DriverButtonStyle.Outline, tall = false, modifier = Modifier.fillMaxWidth())
+                bitmap?.let { Image(it, contentDescription = "The photo of the door", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(160.dp).clip(DriverShape.card)) }
+                DriverButton("Remove the photo", onClick = onRemovePhoto, style = DriverButtonStyle.Outline, modifier = Modifier.fillMaxWidth())
             }
         }
         DriverActionBar {
@@ -468,7 +468,7 @@ internal fun DeliveredView(
         }
         DriverActionBar {
             if (nextName != null) DriverButton("Next drop · $nextName", onClick = onNext, trailingIcon = Res.drawable.lucide_arrow_right, modifier = Modifier.fillMaxWidth())
-            DriverButton("Back to the run", onClick = onBackToRun, style = if (nextName != null) DriverButtonStyle.Ghost else DriverButtonStyle.Primary, tall = nextName == null, modifier = Modifier.fillMaxWidth())
+            DriverButton("Back to the run", onClick = onBackToRun, style = if (nextName != null) DriverButtonStyle.Ghost else DriverButtonStyle.Primary, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -544,7 +544,7 @@ internal fun NotDeliveredView(
         DriverActionBar {
             if (nextName != null) DriverButton("Next drop · $nextName", onClick = onNext, trailingIcon = Res.drawable.lucide_arrow_right, modifier = Modifier.fillMaxWidth())
             else DriverButton("Back to the run", onClick = onBackToRun, modifier = Modifier.fillMaxWidth())
-            if (onCallDispatch != null) DriverButton("Call dispatch", onClick = onCallDispatch, style = DriverButtonStyle.Ghost, tall = false, modifier = Modifier.fillMaxWidth())
+            if (onCallDispatch != null) DriverButton("Call dispatch", onClick = onCallDispatch, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
         }
     }
 }

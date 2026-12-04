@@ -81,9 +81,9 @@ fun DigitBoxes(
                 modifier = Modifier
                     .weight(1f)
                     .height(64.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(EffySquircleShape(14.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.5.dp, border, RoundedCornerShape(12.dp))
+                    .border(1.5.dp, border, EffySquircleShape(14.dp))
                     .alpha(if (isNext && !filled) pulse else 1f),
                 contentAlignment = Alignment.Center,
             ) {
