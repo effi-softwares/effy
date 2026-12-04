@@ -69,7 +69,8 @@ fun EffyPageContent(modifier: Modifier = Modifier, content: @Composable ColumnSc
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.md, bottom = EffySpacing.xl + LocalBarRoom.current),
-        verticalArrangement = Arrangement.spacedBy(EffySpacing.xl + EffySpacing.s),
+        // Between a page's groups: 32, the grid's section step.
+        verticalArrangement = Arrangement.spacedBy(EffySpacing.huge),
         content = content,
     )
 }

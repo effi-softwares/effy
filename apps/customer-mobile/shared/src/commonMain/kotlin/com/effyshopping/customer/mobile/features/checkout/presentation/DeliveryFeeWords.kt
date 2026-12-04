@@ -15,9 +15,13 @@ object DeliveryFeeWords {
     }
 
     const val SPEND_MORE = "Spend {amount} more for free delivery"
+    const val FREE_OVER = "Free delivery over {amount}"
+    const val ADD_MORE = "Add {amount} more"
     const val FREE_REACHED = "You've got free delivery"
     const val SMALL_ORDER = "Orders under {amount} have a small-order fee"
     const val FEE_CHANGED = "The delivery fee has changed. Please check the new total."
 
     fun spendMore(amount: String): String = SPEND_MORE.replace("{amount}", amount)
+    fun freeOver(amount: String): String = FREE_OVER.replace("{amount}", amount)
+    fun addMore(amount: String): String = ADD_MORE.replace("{amount}", amount)
 }

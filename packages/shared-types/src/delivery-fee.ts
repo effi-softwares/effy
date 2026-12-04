@@ -20,6 +20,10 @@ export const DELIVERY_FEE_LINE_LABEL = {
 /** The other sentences every customer surface shares. `{amount}` is replaced by the client. */
 export const DELIVERY_FEE_WORDS = {
   spendMore: "Spend {amount} more for free delivery",
+  /** The goal, said beside a progress ring: `{amount}` is the free-delivery amount (the basket plus what is still needed). */
+  freeOver: "Free delivery over {amount}",
+  /** Under [freeOver]: what is still needed. */
+  addMore: "Add {amount} more",
   freeReached: "You've got free delivery",
   smallOrder: "Orders under {amount} have a small-order fee",
   feeChanged: "The delivery fee has changed. Please check the new total.",

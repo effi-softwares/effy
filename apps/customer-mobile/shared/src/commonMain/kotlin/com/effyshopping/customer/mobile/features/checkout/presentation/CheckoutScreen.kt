@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.AnimatedVisibility
-import com.effyshopping.customer.mobile.resources.lucide_circle_check
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import com.effyshopping.customer.mobile.core.presentation.money
@@ -97,7 +96,6 @@ import com.effyshopping.customer.mobile.features.addresses.domain.SavedAddress
 import com.effyshopping.customer.mobile.features.addresses.presentation.AddressFormSheet
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.core.presentation.EffySheet
-import com.effyshopping.customer.mobile.core.presentation.EffyProgressBar
 import com.effyshopping.customer.mobile.core.presentation.EffyMinTouchTarget
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.ProductImage
@@ -396,8 +394,9 @@ private fun InfoRow(icon: DrawableResource, label: String, supporting: String? =
 @Composable
 private fun PaymentGroup(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onOpen: (CheckoutSheet) -> Unit) {
     val billing = s.addresses.firstOrNull { it.id == s.billingSelectedId }
-    Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-        EffyGroup(caption = "Payment") {
+    Column {
+        // The note is about points, so it sits with the group that offers them - not under the billing switch.
+        EffyGroup(caption = "Payment", note = if (s.points != null) "Points are a way of paying - your order total stays the same." else null) {
             s.points?.let { points ->
                 EffySwitchRow(
                     label = "Use my Effy points",
@@ -422,7 +421,6 @@ private fun PaymentGroup(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onOpen
                 )
             }
         }
-        if (s.points != null) EffyNote("Points are a way of paying - your order total stays the same.")
     }
 }
 
@@ -575,7 +573,7 @@ private fun OrderSummary(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: Chec
             EffyTextLink("Edit cart", onClick = onEditCart, modifier = Modifier.heightIn(min = EffyMinTouchTarget))
         }
         if (lines.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = EffySpacing.s)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = EffySpacing.s, bottom = EffySpacing.md)) {
                 lines.take(4).forEach { line ->
                     ProductImage(line.imageUrl, line.name, Modifier.size(48.dp).clip(EffyShape.thumb))
                 }
@@ -608,19 +606,19 @@ private fun OrderSummary(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: Chec
             EffyDetailRow("Delivery offer", "−" + money(off, cart.currency), valueColor = EffyRoles.brand)
         }
         val freeRemaining = s.quote?.freeDeliveryRemainingAmount?.takeIf { s.serviced }
+        // How far along the basket is: what it is, over what it is plus what is still needed (the goal is their sum).
+        val have = toCents(cart.grandTotalAmount).coerceAtLeast(0)
         when {
-            fee?.free == true -> EffyNote(DeliveryFeeWords.FREE_REACHED, Modifier.padding(vertical = EffySpacing.xs), icon = Res.drawable.lucide_circle_check)
-            freeRemaining != null -> Column(Modifier.padding(vertical = EffySpacing.xs), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(DeliveryFeeWords.spendMore("$$freeRemaining"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // How far along the basket is: what it is, over what it is plus what is still needed.
-                val have = toCents(cart.grandTotalAmount).coerceAtLeast(0)
+            fee?.free == true -> FreeDeliveryProgress(have, 0L, goal = "", remaining = "")
+            freeRemaining != null -> {
                 val need = toCents(freeRemaining).coerceAtLeast(0)
-                EffyProgressBar(if (have + need == 0L) 0f else have.toFloat() / (have + need))
+                FreeDeliveryProgress(have, need, goal = money(fromCents(have + need), cart.currency), remaining = money(freeRemaining, cart.currency))
             }
         }
-        EffyHairline(inset = false, modifier = Modifier.padding(vertical = EffySpacing.s))
-        EffyDetailRow("Total", if (pay.deliveryKnown) money(pay.totalAmount, cart.currency) else money(pay.totalAmount, cart.currency) + " + delivery", emphasised = true)
+        // The total is said once, above "Pay now". The summary repeats it only when points split it: Total, the points, the card.
         if (pay.pointsAmount != null && pay.pointsUsed != null) {
+            EffyHairline(inset = false, modifier = Modifier.padding(vertical = EffySpacing.s))
+            EffyDetailRow("Total", if (pay.deliveryKnown) money(pay.totalAmount, cart.currency) else money(pay.totalAmount, cart.currency) + " + delivery", emphasised = true)
             EffyDetailRow("Points (${formatPointsCount(pay.pointsUsed)})", "−" + money(pay.pointsAmount, cart.currency), valueColor = EffyRoles.brand)
             EffyDetailRow("To pay by card", money(pay.cardAmount, cart.currency), emphasised = true)
         }

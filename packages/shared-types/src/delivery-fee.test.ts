@@ -25,6 +25,8 @@ describe("the Kotlin delivery-fee words", () => {
     const consts = Object.fromEntries([...source.matchAll(/const val (\w+) = "([^"]+)"/g)].map((m) => [m[1], m[2]]));
     expect(consts).toEqual({
       SPEND_MORE: DELIVERY_FEE_WORDS.spendMore,
+      FREE_OVER: DELIVERY_FEE_WORDS.freeOver,
+      ADD_MORE: DELIVERY_FEE_WORDS.addMore,
       FREE_REACHED: DELIVERY_FEE_WORDS.freeReached,
       SMALL_ORDER: DELIVERY_FEE_WORDS.smallOrder,
       FEE_CHANGED: DELIVERY_FEE_WORDS.feeChanged,

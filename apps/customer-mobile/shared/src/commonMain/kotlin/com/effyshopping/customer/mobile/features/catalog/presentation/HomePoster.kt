@@ -127,6 +127,12 @@ private val HeadlineSizes = listOf(40, 36, 32, 28)
 /** The header row on the poster: the address (or effy.) and the bell. */
 private val PosterHeader = 64.dp
 
+/**
+ * With no slide (none set, or still loading) the poster is a plain band: the address row, then this much room before the search,
+ * so the search does not sit on the address.
+ */
+private val PlainBandRoom = EffySpacing.xxl
+
 /** The search's height; half of it sits on the poster. */
 internal val PosterSearchHeight = 54.dp
 
@@ -167,7 +173,7 @@ internal fun HomePoster(
 
     Box(
         Modifier.fillMaxWidth()
-            .height(if (slides.isEmpty()) statusTop + PosterHeader + PosterSearchHeight / 2 else posterHeight())
+            .height(if (slides.isEmpty()) statusTop + PosterHeader + PlainBandRoom + PosterSearchHeight / 2 else posterHeight())
             .clipToBounds()
             .background(current?.groundColor ?: EffyRoles.promoBlue),
     ) {
