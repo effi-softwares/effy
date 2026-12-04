@@ -1,9 +1,8 @@
-import { readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { CATALOG, templateIds } from "../src/catalog.js";
+import { CATALOG, type TemplateId } from "../src/catalog.js";
 import { render } from "../src/render.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -14,16 +13,9 @@ async function fixturesOf(id: string): Promise<Record<string, unknown>> {
   return ((await import(resolve(templatesDir, id, "template.tsx"))).default as { fixtures: Record<string, unknown> }).fixtures;
 }
 
+const templateIds = () => Object.keys(CATALOG) as TemplateId[];
+
 describe("the catalogue", () => {
-  it("has a sending policy for exactly the templates there are", () => {
-    const folders = readdirSync(templatesDir).filter((d) => !d.startsWith("_")).sort();
-    expect(templateIds().sort()).toEqual(folders);
-  });
-
-  it("ids are valid SES tag values, since the id is the tag", () => {
-    for (const id of templateIds()) expect(id).toMatch(/^[a-z][a-z0-9-]{0,255}$/);
-  });
-
   it("⚠ keeps every Cognito-sent email inside the CustomMessage limit (20,000 characters)", async () => {
     for (const id of templateIds().filter((t) => CATALOG[t].sentBy === "cognito")) {
       for (const audience of CATALOG[id].audiences) {

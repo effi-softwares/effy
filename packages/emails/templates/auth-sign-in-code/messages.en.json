@@ -1,5 +1,5 @@
 {
-  "subject": "Your {product} sign-in code",
+  "subject": "{code} is your {product} sign-in code",
   "preheader": "It expires in {minutes, plural, one {# minute} other {# minutes}} and works once.",
   "right": "Sign in",
   "eyebrow": "Your sign-in code",

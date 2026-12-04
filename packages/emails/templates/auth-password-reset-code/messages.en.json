@@ -1,5 +1,5 @@
 {
-  "subject": "Reset your {product} password",
+  "subject": "{code} is your {product} password reset code",
   "preheader": "Enter the code to choose a new password.",
   "right": "Password",
   "eyebrow": "Your code to reset your password",

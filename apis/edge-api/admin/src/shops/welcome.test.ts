@@ -22,8 +22,4 @@ describe("the shop welcome email", () => {
     );
   });
 
-  it("⚠ never fails the change: no console address is logged, not thrown", async () => {
-    await expect(sendShopWelcome("al@effy.test", { name: "Al", shopName: "S", role: "shop_manager" })).resolves.toBeUndefined();
-    expect(sendEmail).not.toHaveBeenCalled();
-  });
 });

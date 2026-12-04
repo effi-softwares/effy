@@ -4,28 +4,27 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
-**Emails on email-kit, redesigned** (2026-12-04, design → build, no spec). **BUILT; NOT MIGRATED, DEPLOYED OR SEEN IN A MAIL APP.**
-`packages/email-kit` (our own MJML + Handlebars kit, committed `dist/`) is **deleted**; every email is now
-[`packages/emails`](packages/emails/README.md) (`@effy/emails`), built with [email-kit](https://email-kit.dev) 1.1.0.
-- **Design "all in the colour"** (chosen by the operator from four A+B combinations): every email opens on one coloured panel -
-  wordmark, eyebrow, ONE big fact, a line, the order's four steps, a white button. Blue = in progress, green = done / good news,
-  rose = a problem, black = security and the account. Light, dark and phone checked by screenshot.
-- **32 templates** (the 29 before, `message` split into `message` + `message-offer` (marketing), and two new welcomes:
-  `driver-welcome` (fleet `createDriver`) and `shop-welcome` (admin `createShop` / `addShopUser`)). `email-kit check` passes with
-  0 errors (theme midtone warning off, with a reason).
-- **Changed on purpose**: the sign-in code is no longer in the subject (`subject.no-secret`); "Re:" is gone from the feedback reply
-  subject; the password email takes `change: "added" | "changed"` (data cannot be branched on in a subject); data shapes use
-  optional fields instead of `has*` booleans; points pass a formatted `value` ("$5.00"); `MAIL_POSTAL_ADDRESS` is gone - the
-  postal address is a **PLACEHOLDER** in `email-kit.config.ts` ("Effy shopping, ABC street, VIC", operator 2026-12-04).
-- **Product photos in emails**: mail apps cannot all show WebP, so the media worker also writes `email-thumb.jpg` (160×160 on
-  white) and `email-wide.jpg` (≤1072 px) per raster picture and sets `media_rendition.email_copy` (migration
-  `20261207090000_media_email_copy.sql`). Emails name one only through `emailPictureAddress` (edge-shared). Older pictures get
-  theirs from the new hand-run function `renderEmailCopies` (run until `done: true`).
-- ⚠ email-kit 1.1.0 cannot read a sender value inside an `If` over an object (fails at send time) - noted in the package README.
-- **Operator steps, in order**: (1) `make apply ENV=dev` (new SSM `/effy/dev/web/shop_url`); (2) `make db-up ENV=dev`;
-  (3) deploy `media`, then `npx serverless invoke -f renderEmailCopies --stage dev` until done; (4) deploy `auth`, `notifications`,
-  `customer`, `admin`, `admin-messages`, `admin-team`, `fleet`; (5) send yourself each email (`make email-preview` first) and look
-  in Gmail, Outlook and Apple Mail, light and dark.
+**Emails on email-kit, redesigned** (2026-12-04, design → build, no spec). **DEPLOYED TO DEV; sign-in code autofill confirmed on a phone. Not yet checked in every mail app.**
+`packages/email-kit` (our own MJML + Handlebars kit) is **deleted**; every email is now [`packages/emails`](packages/emails/README.md)
+(`@effy/emails`), built with [email-kit](https://email-kit.dev) 1.1.0.
+- **Design "all in the colour"** (operator's pick): every email opens on one coloured panel - wordmark, eyebrow, ONE big fact, the
+  order's steps, a white button. Blue = in progress, green = done, rose = a problem, black = security and the account.
+- **32 templates**: the 29 before, `message` split into `message` + `message-offer` (marketing), and two welcomes - `driver-welcome`
+  (fleet `createDriver`) and `shop-welcome` (admin `createShop` / `addShopUser`, reads `SHOP_WEB_URL` = SSM `/effy/<env>/web/shop_url`).
+- **Changed on purpose**: data uses optional fields, not `has*` booleans; the password email takes `change: "added" | "changed"`;
+  points pass a formatted `value`; no "Re:" in the feedback reply subject; `MAIL_POSTAL_ADDRESS` is gone - the postal address is a
+  **PLACEHOLDER** in `email-kit.config.ts` ("Effy shopping, ABC street, VIC").
+- ⚠ **EVERY ONE-TIME CODE STARTS THE SUBJECT** ("482917 is your Effy sign-in code"). Taken out at first (email-kit's
+  `subject.no-secret`), phone keyboards stopped offering the code - they read it from the new-mail notification. ⚠ For the five
+  Cognito-sent codes AWS documents the `{####}` swap for the body only: check one on dev; if the subject shows `{####}`, those five
+  go back to a subject without the code.
+- **Product photos**: the media worker also writes `email-thumb.jpg` / `email-wide.jpg` per picture and sets
+  `media_rendition.email_copy` (migration `20261207090000`); emails name them only through `emailPictureAddress`. Older pictures:
+  `renderEmailCopies`, by hand, until `done: true`. The worker may now list its original prefixes (a deleted picture otherwise
+  answered AccessDenied and stopped the backfill).
+- ⚠ email-kit 1.1.0 cannot read a sender value inside an `If` over an object (fails at send time) - see the package README.
+- **Deploy order**: `make apply` → `make db-up` → `media` + `renderEmailCopies` → `admin`, `admin-messages`, `admin-team`, `fleet`,
+  `auth`, `notifications`, `customer`.
 
 **Customer app sign-in & sign-up redesign** (2026-12-04, design → build, no spec; app only). **BUILT; NOT SEEN ON A PHONE.**
 One way in, designed with the operator as an interactive prototype first. No server, contract or migration change.

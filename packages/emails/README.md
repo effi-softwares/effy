@@ -19,7 +19,9 @@ Rules the checks hold:
 
 - Data can only be placed, never computed with: format money and dates in the service, and use `If`, `Unless`,
   `Each` (or an ICU `select` on an enum) for anything conditional.
-- A code is never in the subject or the preheader.
+- ⚠ Every one-time code (the six `auth-*-code` emails) STARTS the subject on purpose: phones offer a code above the
+  keyboard only from the new-mail notification (operator, 2026-12-04). So `code` is never marked `secret`. No other
+  secret (a link with a token) may be in a subject.
 - Pictures are JPEG, PNG or GIF: product and message pictures use the media worker's email copies
   (`emailPictureAddress` in `@effy/edge-shared`), never the WebP renditions.
 - Cognito-sent code emails take `code: "{####}"` and must stay under 20,000 characters.

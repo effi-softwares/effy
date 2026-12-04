@@ -1,8 +1,8 @@
 /** @jsxImportSource @email-kit/core */
-import { Each, If, defineEmail, url } from "@email-kit/core"
+import { defineEmail, Each, url } from "@email-kit/core"
 import { z } from "zod"
 
-import { Foot, Gap, ImageCell, ItemRow, P, Panel, Thumb } from "../_shared/kit"
+import { Foot, Gap, ItemRow, P, Panel } from "../_shared/kit"
 
 /** Items the shops couldn't supply, in the order page's words (sold names, sizes included). */
 export default defineEmail({
@@ -56,15 +56,7 @@ export default defineEmail({
       <Each of={data.items}>
         {(item) => (
           <ItemRow
-            image={
-              <If when={item.imageUrl}>
-                {(src) => (
-                  <ImageCell>
-                    <Thumb src={src} alt="" />
-                  </ImageCell>
-                )}
-              </If>
-            }
+            image={item.imageUrl}
             name={item.name}
             sub={t("qty", { quantity: item.quantity })}
           />

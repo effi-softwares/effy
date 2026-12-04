@@ -53,10 +53,7 @@ export function emailCopySql(keyExpr: string): string {
   return `(SELECT mr.email_copy FROM public.media_rendition mr WHERE mr.storage_key = ${keyExpr} AND mr.status = 'ready')`;
 }
 
-/**
- * The address of a picture's email JPEG (`emailPictureUrl`), or undefined when it has none yet: an email never names
- * a WebP (classic Outlook and some webmail cannot show one) nor a copy that does not exist.
- */
+/** A picture's email JPEG (`emailPictureUrl`), or undefined when it has none yet: an email never names a WebP. */
 export function emailPictureAddress(storageKey: string | null | undefined, emailCopy: boolean | null | undefined, kind: "thumb" | "wide"): string | undefined {
   if (!emailCopy) return undefined;
   const url = publicImageUrl(storageKey);

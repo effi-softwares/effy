@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { hasEmailTemplate, loadCancelled, loadDeliveryFailed, loadRefunded, loadRunningLate, loadUnavailable, withCourierData } from "./email-sender";
+import { hasEmailTemplate, loadCancelled, loadDeliveryFailed, loadRefunded, loadRunningLate, loadUnavailable } from "./email-sender";
 
 /** Pilot fixes 19-22: what each email says comes from the order's own records, never a shop, a note or a parcel. */
 const db = (...answers: Array<Record<string, unknown>[]>) => {
@@ -47,12 +47,6 @@ describe("pilot fixes 19-22 - the emails' words", () => {
     const out = await loadUnavailable("o1", db([{ order_number: "EFY-1" }], rows) as never);
     expect(out!.items.map((i) => i.imageUrl)).toEqual(["https://media.dev.effyshopping.com/renditions/products/o/eggs/email-thumb.jpg", undefined]);
     delete process.env.MEDIA_PUBLIC_BASE_URL;
-  });
-
-  it("a courier's tracking link is shown only when it is https; an empty reference is left out", () => {
-    const c = { order_id: "o1", order_number: "EFY-1", courier_name: "Australia Post", reference: " ", tracking_url: "http://track.example/1" };
-    expect(withCourierData(c, "https://dev.effyshopping.com")).toEqual({ orderNumber: "EFY-1", courierName: "Australia Post", orderUrl: expect.stringContaining("https://dev.effyshopping.com/") });
-    expect(withCourierData({ ...c, reference: "AP1", tracking_url: "https://track.example/1" }, "https://dev.effyshopping.com")).toMatchObject({ reference: "AP1", trackingUrl: "https://track.example/1" });
   });
 
   it("a failed delivery says why in plain words, never the driver's note", async () => {

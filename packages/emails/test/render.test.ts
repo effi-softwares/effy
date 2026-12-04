@@ -17,7 +17,7 @@ describe("render", () => {
 
   it("addresses each audience by its own product name and reply address", () => {
     const r = render("auth-sign-in-code", { code: "111111", expiryMinutes: 5, isInternal: true }, "back-office", identity);
-    expect(r.subject).toBe("Your Effy Back-Office sign-in code");
+    expect(r.subject).toBe("111111 is your Effy Back-Office sign-in code");
     expect(r.text).toContain("workspace-admin@effyshopping.com");
     expect(r.text).toContain("work account");
   });
@@ -40,7 +40,8 @@ describe("render", () => {
     for (const id of ["auth-sign-up-code", "auth-password-reset-code", "auth-email-verification-code", "auth-step-up-code", "auth-account-deletion-code"] as const) {
       const r = render(id, { code: "{####}" }, "customer", identity);
       expect(r.html).toContain("{####}");
-      expect(r.subject).not.toContain("{####}");
+      // First in the subject too: phones offer the code from the notification (operator, 2026-12-04).
+      expect(r.subject.startsWith("{####} is your Effy ")).toBe(true);
     }
   });
 

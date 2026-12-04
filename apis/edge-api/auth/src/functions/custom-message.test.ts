@@ -54,19 +54,19 @@ afterEach(() => {
 describe("CustomMessage interceptor — branding", () => {
   it("renders the sign-up code email for a customer sign-up", async () => {
     const out = await handler(makeEvent("CustomMessage_SignUp"));
-    expect(out.response.emailSubject).toBe("Confirm your email for Effy");
+    expect(out.response.emailSubject).toBe("{####} is your Effy confirmation code");
     expect(out.response.emailMessage).toContain("<!DOCTYPE html>");
     // The placeholder is emitted verbatim; Cognito substitutes the code.
     expect(out.response.emailMessage).toContain("{####}");
   });
 
   it.each([
-    ["CustomMessage_SignUp", "Confirm your email for Effy"],
-    ["CustomMessage_ResendCode", "Confirm your email for Effy"],
-    ["CustomMessage_ForgotPassword", "Reset your Effy password"],
-    ["CustomMessage_VerifyUserAttribute", "Verify your email for Effy"],
-    ["CustomMessage_UpdateUserAttribute", "Verify your email for Effy"],
-    ["CustomMessage_Authentication", "Your Effy verification code"],
+    ["CustomMessage_SignUp", "{####} is your Effy confirmation code"],
+    ["CustomMessage_ResendCode", "{####} is your Effy confirmation code"],
+    ["CustomMessage_ForgotPassword", "{####} is your Effy password reset code"],
+    ["CustomMessage_VerifyUserAttribute", "{####} is your Effy verification code"],
+    ["CustomMessage_UpdateUserAttribute", "{####} is your Effy verification code"],
+    ["CustomMessage_Authentication", "{####} is your Effy sign-in code"],
   ])("maps %s to the right subject", async (trigger, subject) => {
     const out = await handler(makeEvent(trigger));
     expect(out.response.emailSubject).toBe(subject);
@@ -76,7 +76,7 @@ describe("CustomMessage interceptor — branding", () => {
   it("brands email verification for an internal audience by its own product name", async () => {
     // email verification is ALL_AUDIENCES, so a shop-pool verification renders (not falls back).
     const out = await handler(makeEvent("CustomMessage_VerifyUserAttribute", SHOP_POOL));
-    expect(out.response.emailSubject).toBe("Verify your email for Effy Shop");
+    expect(out.response.emailSubject).toBe("{####} is your Effy Shop verification code");
   });
 });
 
@@ -88,15 +88,15 @@ describe("CustomMessage interceptor — the account deletion code (122)", () => 
 
   it("says it deletes the account", async () => {
     const out = await handler(withPurpose("CustomMessage_VerifyUserAttribute", "account-deletion"));
-    expect(out.response.emailSubject).toBe("Your code to delete your Effy account");
+    expect(out.response.emailSubject).toBe("{####} is your Effy account deletion code");
     expect(out.response.emailMessage).toContain("{####}");
   });
 
   it("an unknown purpose, another trigger or another pool changes nothing", async () => {
     const unknown = await handler(withPurpose("CustomMessage_VerifyUserAttribute", "something-else"));
-    expect(unknown.response.emailSubject).toBe("Verify your email for Effy");
+    expect(unknown.response.emailSubject).toBe("{####} is your Effy verification code");
     const reset = await handler(withPurpose("CustomMessage_ForgotPassword", "account-deletion"));
-    expect(reset.response.emailSubject).toBe("Reset your Effy password");
+    expect(reset.response.emailSubject).toBe("{####} is your Effy password reset code");
     const shop = await handler(withPurpose("CustomMessage_VerifyUserAttribute", "account-deletion", SHOP_POOL));
     expect(shop.response.emailSubject).not.toContain("delete");
   });

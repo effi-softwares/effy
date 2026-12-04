@@ -24,10 +24,7 @@ function money(amount: string | null, currency: string): string {
   }).format(n);
 }
 
-/**
- * The delivery lines as sold, in the checkout's words; an unknown kind is dropped rather than printed as a code. An order
- * with no lines (from before 077) shows its one fee, and a zero fee there is omitted, never "$0.00".
- */
+/** An unknown kind is dropped rather than printed as a code. With no lines, the order's one fee (never "$0.00"). */
 export function deliveryLinesVars(
   lines: { kind: string; amount: string }[],
   currency: string,
@@ -97,10 +94,8 @@ export function arrivalText(
 }
 
 /**
- * The receipt's one fact - when it arrives - and the sentence it needs. A courier order never reads its packages
- * ("standard" is routing): it says who delivers and the estimate sold, in the checkout's own sentences (`courierLines`),
- * always as an estimate. "As soon as possible" was told an estimate, never the planned day; a day with no time is never
- * given the hours of the window it rides.
+ * When it arrives (the email's big fact), a note when the fact needs one, and the preheader. A courier order never reads
+ * its packages ("standard" is routing): it says who delivers and the estimate sold, in the checkout's own sentences (`courierLines`).
  */
 export function deliveryVars(
   order: { delivery_type?: string | null; courier_estimate?: string | null; delivery_promise?: string | null; asap_estimate?: string | null },
@@ -114,10 +109,12 @@ export function deliveryVars(
       preheader: courierEstimateSentence(order.courier_estimate),
     };
   }
+  // Asap was told an estimate, never the planned day.
   if (order.delivery_promise === "asap" && order.asap_estimate) {
     const sentence = asapSentence(order.asap_estimate);
     return { arrival: DELIVERY_WINDOW_WORDS.asapEstimatePrefix.replace(/\s*-\s*$/, ""), arrivalNote: `${capitalise(order.asap_estimate)}.`, preheader: `${sentence}.` };
   }
+  // A day with no time: never the hours of the window it rides.
   if (order.delivery_promise === "day") {
     const arrival = arrivalText(arrivals.map((a) => ({ ...a, window_start: null, window_end: null })), now);
     return {
@@ -158,7 +155,7 @@ export interface ReceiptSenderOptions {
   siteUrl: string;
 }
 
-/** The receipt lists at most this many lines (the template's own cap, which keeps it under Gmail's clip). */
+/** The template's cap on lines (Gmail clips a long email); the rest are on the order page. */
 const MAX_LINES = 60;
 
 /** `mailerConfigured` is resolved once: unconfigured, the drain leaves every row pending. */
@@ -185,11 +182,10 @@ export function createReceiptSender(opts: ReceiptSenderOptions) {
       const currency = order.currency || "AUD";
 
       const paidWith = paymentText(order.method_type, order.method_brand, order.method_last4);
-      const data: DataFor<"order-confirmation"> = {
+      const vars: DataFor<"order-confirmation"> = {
         orderNumber: order.order_number,
         placedAt: formatPlacedAt(order.placed_at) || "-",
         ...deliveryVars(order, arrivals),
-        // A receipt lists every line up to the email's cap; the rest are on the order page.
         items: items.slice(0, MAX_LINES).map((i: ReceiptItemRow) => ({
           name: i.product_name,
           quantity: String(i.quantity),
@@ -217,7 +213,7 @@ export function createReceiptSender(opts: ReceiptSenderOptions) {
 
       const res = await sendEmail(
         "order-confirmation",
-        data,
+        vars,
         { to: req.recipient, audience: "customer" },
         logger,
       );

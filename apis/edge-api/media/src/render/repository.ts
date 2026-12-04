@@ -30,6 +30,11 @@ ON CONFLICT (storage_key) DO UPDATE
   };
 }
 
+/** A row whose picture no longer exists in the bucket: removed, as a picture deleted before its first render leaves none. */
+export async function forgetPicture(key: string, db: Queryable = pooled): Promise<void> {
+  await db.query(`DELETE FROM public.media_rendition WHERE storage_key = $1`, [key]);
+}
+
 /** Ready raster pictures made before their email copies existed, oldest first. Read by `renderEmailCopies` only. */
 export async function picturesWithoutEmailCopy(limit: number, db: Queryable = pooled): Promise<string[]> {
   const res = await db.query<{ storage_key: string }>(

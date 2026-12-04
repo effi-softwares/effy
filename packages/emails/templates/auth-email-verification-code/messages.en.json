@@ -1,5 +1,5 @@
 {
-  "subject": "Verify your email for {product}",
+  "subject": "{code} is your {product} verification code",
   "preheader": "Enter the code to confirm this email address.",
   "right": "Email address",
   "eyebrow": "Your code to verify your email",

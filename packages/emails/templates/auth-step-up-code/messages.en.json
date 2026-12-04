@@ -1,5 +1,5 @@
 {
-  "subject": "Your {product} verification code",
+  "subject": "{code} is your {product} sign-in code",
   "preheader": "Enter the code to finish signing in.",
   "right": "Sign in",
   "eyebrow": "Your verification code",

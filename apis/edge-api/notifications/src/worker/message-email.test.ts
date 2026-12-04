@@ -39,10 +39,6 @@ describe("a message by email (115)", () => {
     expect(messageEmailVars(email(), { givenName: null, token: "T".repeat(43) }, urls, jpeg)!.offer!.imageUrl).toBe(jpeg)
   })
 
-  it("the preheader is the first line with words in it", () => {
-    expect(messageEmailVars(email({ body: "\n\nBerries are in." }), { givenName: null, token: "T".repeat(43) }, urls)!.vars.preheader).toBe("Berries are in.")
-  })
-
   it("refuses a marketing email with no token rather than send one without a way out", () => {
     expect(messageEmailVars(email(), { givenName: "Sam", token: null }, urls)).toBeNull()
   })

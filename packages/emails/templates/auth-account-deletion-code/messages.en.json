@@ -1,5 +1,5 @@
 {
-  "subject": "Your code to delete your {product} account",
+  "subject": "{code} is your {product} account deletion code",
   "preheader": "Enter the code to delete your account. It works once.",
   "right": "Delete account",
   "eyebrow": "Your code to delete your account",

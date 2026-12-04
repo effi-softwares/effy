@@ -2,8 +2,7 @@
 import { If, defineEmail, url } from "@email-kit/core"
 import { z } from "zod"
 
-import { A, Foot, Gap, P, Panel } from "../_shared/kit"
-import { Photos } from "../_shared/photos"
+import { A, Foot, Gap, P, Panel, Photos } from "../_shared/kit"
 
 /** Every package of the order has arrived. Pilot fix 24: a link to the door photo when there is one. */
 export default defineEmail({

@@ -13,7 +13,7 @@ const VECTOR_KEY = /^promotions\/home-hero-[^/]+\//;
 /** The density a drawing is rendered at is chosen per copy; this caps it (a tiny viewBox asked for 1280 px wide). */
 const MAX_VECTOR_DENSITY = 2400;
 const WEBP = { quality: 78, effort: 4 } as const;
-/** The email copies: JPEG, every transparent pixel on white (a mail program shows the page behind as black or white). */
+/** The email copies: JPEG (mail apps cannot all show WebP), transparency on white. */
 const JPEG = { quality: 82, mozjpeg: true } as const;
 const EMAIL_THUMB = 160;
 const EMAIL_WIDE = 1072;

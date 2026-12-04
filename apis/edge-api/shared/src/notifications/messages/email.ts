@@ -18,18 +18,18 @@ export interface MessageEmail {
   imageUrl: string | null;
 }
 
-/** The `message` template's data (@effy/emails): an important or direct message. */
+/** The `message` template's data (@effy/emails). */
 export interface MessageEmailVars {
   title: string;
   preheader: string;
   paragraphs: { text: string }[];
-  /** The picture's email JPEG; absent when it has none, or none yet (`emailImageOf`). */
+  /** The picture's email JPEG (`emailImageOf`); absent when it has none yet. */
   imageUrl?: string;
   buttonLabel: string;
   buttonUrl: string;
 }
 
-/** The `message-offer` template's data: offers and news, with what they said yes to and the way out. */
+/** The `message-offer` template's data: offers and news. */
 export interface MessageOfferVars extends MessageEmailVars {
   reason: string;
   unsubscribeUrl: string;
@@ -41,10 +41,7 @@ export function isMarketingCategory(category: string): boolean {
   return category in MARKETING_REASON;
 }
 
-/**
- * The email's parts: `offer` (sent as `message-offer`) for offers and news, else `vars` (sent as `message`). null for a
- * marketing email with no unsubscribe token: never sent without a way out. `emailImageUrl` is the picture's email JPEG.
- */
+/** The email's parts; `offer` (sent as `message-offer`) for offers and news. null for a marketing email with no unsubscribe token: never sent without a way out. */
 export function messageEmailVars(
   m: MessageEmail,
   r: { givenName: string | null; token: string | null },
@@ -60,7 +57,7 @@ export function messageEmailVars(
   const vars: MessageEmailVars = {
     title: m.title,
     // The preheader shows in a mail app's preview: the fallback, never the name.
-    preheader: (fillFirstName(m.body, null).split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? m.title).slice(0, 120),
+    preheader: fillFirstName(m.body, null).split(/\r?\n/)[0]!.slice(0, 120),
     paragraphs,
     ...(emailImageUrl ? { imageUrl: emailImageUrl } : {}),
     buttonLabel: "Open in Effy",
@@ -93,10 +90,7 @@ export async function emailRecipientOf(db: Queryable, sub: string): Promise<{ gi
   return { givenName: row?.given_name?.trim() || null, token: row?.token ?? null };
 }
 
-/**
- * The email JPEG of a message's picture (mail programs cannot all show WebP), or undefined when it has none yet. The
- * picture's public address is `<media base>/<key>`; its copy is named only when `media_rendition.email_copy` says so.
- */
+/** The email JPEG of a message's picture (mail apps cannot all show WebP); undefined when it has none yet. */
 export async function emailImageOf(db: Queryable, imageUrl: string | null): Promise<string | undefined> {
   if (!imageUrl) return undefined;
   let key: string;

@@ -512,9 +512,7 @@ brand-check: ## brand: FAIL if any committed brand asset drifts from the authore
 	@pnpm --filter @effy/brand brand:check
 
 # --- Email templates -----------------------------------------------------------------
-# email-kit (https://email-kit.dev): templates in packages/emails/templates/<id>/, compiled into the committed
-# templates/_generated module. email-check runs its 100+ checks, drift included (the committed output must equal a
-# fresh compile).
+# email-kit (https://email-kit.dev): packages/emails/templates, compiled into the committed templates/_generated.
 email-gen: ## email: compile every template (packages/emails/templates) into templates/_generated - commit the result
 	@pnpm --filter @effy/emails email:gen
 email-check: ## email: FAIL on drift, contrast, size, accessibility, legal footer, text part or links (email-kit check)

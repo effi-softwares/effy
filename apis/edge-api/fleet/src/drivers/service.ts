@@ -12,6 +12,7 @@ import type {
 import type { FieldError, RequestScope } from "@effy/edge-shared";
 import { offsetListPage, pooled } from "@effy/edge-shared";
 import { endDriverSessions, openPhoneSession, pinState, type SignedOutDriver } from "@effy/edge-shared/phones";
+import { sendEmail } from "@effy/emails/send";
 
 import { auditDetail, recordAudit } from "../shared/audit";
 import { conflict, notFound, validationError } from "../shared/errors";
@@ -22,7 +23,6 @@ import {
   enableDriverUser,
   lookupDriverUser,
 } from "./cognito";
-import { sendDriverWelcome } from "./welcome";
 import { finishSignOut } from "../phones/service";
 import { heldByDriver } from "../holdings/repository";
 import type { DriverListRequest } from "./list";
@@ -162,8 +162,8 @@ export async function createDriver(
     driverId: id,
     detail: auditDetail(patch),
   });
-  // After the record exists: the welcome can only fail quietly (its policy swallows), never the create.
-  await sendDriverWelcome(email, name);
+  // A failed welcome is logged, never the create's failure (the template's policy swallows it).
+  await sendEmail("driver-welcome", { firstName: name.split(/\s+/)[0] || "there" }, { to: email, audience: "driver" }, scope.log);
   return getDriver(id, scope);
 }
 

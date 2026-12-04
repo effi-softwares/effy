@@ -2,7 +2,7 @@
 import { defineEmail, Each, formatted, If, Unless, url } from "@email-kit/core"
 import { z } from "zod"
 
-import { Detail, Foot, Gap, ImageCell, ItemRow, MoneyRow, P, Panel, Rule, Thumb } from "../_shared/kit"
+import { Detail, Foot, Gap, ItemRow, MoneyRow, P, Panel, Rule } from "../_shared/kit"
 
 const text = () => z.string().min(1).max(200)
 const money = () => z.string().min(1).max(40).meta(formatted("money"))
@@ -106,15 +106,7 @@ export default defineEmail({
       <Each of={data.items}>
         {(item) => (
           <ItemRow
-            image={
-              <If when={item.imageUrl}>
-                {(src) => (
-                  <ImageCell>
-                    <Thumb src={src} alt="" />
-                  </ImageCell>
-                )}
-              </If>
-            }
+            image={item.imageUrl}
             name={item.name}
             sub={t("each", { quantity: item.quantity, price: item.unitPrice })}
             amount={item.lineTotal}

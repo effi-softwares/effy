@@ -11,12 +11,10 @@ type Camel<S extends string> = S extends `${infer H}-${infer T}` ? `${H}${Capita
 /** The data a template takes, from its schema. */
 export type DataFor<T extends TemplateId> = Parameters<Emails[Camel<T>]["render"]>[0];
 
-export type SentBy = "platform" | "cognito";
-
 export interface SendPolicy {
   readonly audiences: readonly Audience[];
   /** "cognito": rendered by the auth CustomMessage trigger and sent by Cognito, never through `sendEmail`. */
-  readonly sentBy: SentBy;
+  readonly sentBy: "platform" | "cognito";
   /** "throw": the caller must refuse (a code, a confirmation link); "swallow": the rest carries on. */
   readonly onSendFailure: "throw" | "swallow";
 }
@@ -68,10 +66,6 @@ export const CATALOG: Readonly<Record<TemplateId, SendPolicy>> = {
 
 /** 122: the one template whose delivery events are never recorded (it goes to an address Effy no longer holds). */
 export const ACCOUNT_ERASED_TEMPLATE: TemplateId = "account-erased";
-
-export function templateIds(): TemplateId[] {
-  return Object.keys(CATALOG) as TemplateId[];
-}
 
 export function camelOf(id: TemplateId): Camel<TemplateId> {
   return id.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase()) as Camel<TemplateId>;

@@ -111,8 +111,8 @@ declare module "@email-kit/core" {
       readonly "right": {}
       /** Didn't ask for this? Don't share the code. Your account is safe and nothing has changed. */
       readonly "safe": {}
-      /** Your code to delete your {product} account */
-      readonly "subject": { readonly product: MessageParam }
+      /** {code} is your {product} account deletion code */
+      readonly "subject": { readonly code: MessageParam; readonly product: MessageParam }
       /** You're getting this because this email address was used with {product}. */
       readonly "why": { readonly product: MessageParam }
     }
@@ -129,8 +129,8 @@ declare module "@email-kit/core" {
       readonly "right": {}
       /** Didn't make this change? Ignore this email. Nothing changes without the code. */
       readonly "safe": {}
-      /** Verify your email for {product} */
-      readonly "subject": { readonly product: MessageParam }
+      /** {code} is your {product} verification code */
+      readonly "subject": { readonly code: MessageParam; readonly product: MessageParam }
       /** You're getting this because this email address was used with {product}. */
       readonly "why": { readonly product: MessageParam }
     }
@@ -147,8 +147,8 @@ declare module "@email-kit/core" {
       readonly "right": {}
       /** Didn't ask to reset it? Ignore this email. Your password stays the same until a new one is set with this code. */
       readonly "safe": {}
-      /** Reset your {product} password */
-      readonly "subject": { readonly product: MessageParam }
+      /** {code} is your {product} password reset code */
+      readonly "subject": { readonly code: MessageParam; readonly product: MessageParam }
       /** You're getting this because this email address was used with {product}. */
       readonly "why": { readonly product: MessageParam }
     }
@@ -167,8 +167,8 @@ declare module "@email-kit/core" {
       readonly "right": {}
       /** Didn't ask to sign in? Ignore this email. Nobody can use the code without it. */
       readonly "safe": {}
-      /** Your {product} sign-in code */
-      readonly "subject": { readonly product: MessageParam }
+      /** {code} is your {product} sign-in code */
+      readonly "subject": { readonly code: MessageParam; readonly product: MessageParam }
       /** You're getting this because this email address was used with {product}. */
       readonly "why": { readonly product: MessageParam }
     }
@@ -185,8 +185,8 @@ declare module "@email-kit/core" {
       readonly "right": {}
       /** Didn't create an account? Ignore this email. Nothing happens without the code. */
       readonly "safe": {}
-      /** Confirm your email for {product} */
-      readonly "subject": { readonly product: MessageParam }
+      /** {code} is your {product} confirmation code */
+      readonly "subject": { readonly code: MessageParam; readonly product: MessageParam }
       /** You're getting this because this email address was used with {product}. */
       readonly "why": { readonly product: MessageParam }
     }
@@ -203,8 +203,8 @@ declare module "@email-kit/core" {
       readonly "right": {}
       /** Didn't try to sign in? Ignore this email. Nobody can use the code without it. */
       readonly "safe": {}
-      /** Your {product} verification code */
-      readonly "subject": { readonly product: MessageParam }
+      /** {code} is your {product} sign-in code */
+      readonly "subject": { readonly code: MessageParam; readonly product: MessageParam }
       /** You're getting this because this email address was used with {product}. */
       readonly "why": { readonly product: MessageParam }
     }

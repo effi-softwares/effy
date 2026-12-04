@@ -33,7 +33,8 @@ export default defineEmail({
       <P step="bodySm" tone="mutedInk">
         {t("youWrote")}
       </P>
-      <Quote top={8}>
+      <Gap h={8} />
+      <Quote>
         <P tone="mutedInk" pre>
           {data.originalMessage}
         </P>

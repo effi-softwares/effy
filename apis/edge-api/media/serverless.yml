@@ -50,6 +50,15 @@ provider:
           Resource:
             - arn:aws:s3:::${ssm:/effy/${sls:stage}/media/bucket}/products/*
             - arn:aws:s3:::${ssm:/effy/${sls:stage}/media/bucket}/promotions/*
+        # Listing (originals only): without it a deleted picture answers AccessDenied instead of NoSuchKey.
+        - Effect: Allow
+          Action: s3:ListBucket
+          Resource: arn:aws:s3:::${ssm:/effy/${sls:stage}/media/bucket}
+          Condition:
+            StringLike:
+              s3:prefix:
+                - products/*
+                - promotions/*
         # Copies: renditions/ only, which the bucket never notifies.
         - Effect: Allow
           Action: s3:PutObject
@@ -97,7 +106,7 @@ functions:
           arn: ${ssm:/effy/${sls:stage}/media/rendition_queue_arn}
           # One picture per invocation, so a bad one never fails its neighbours.
           batchSize: 1
-  # By hand only (no event): gives pictures made before 2026-12-04 their email JPEGs. Run until it answers done: true.
+  # By hand only: gives older pictures their email JPEGs. Run until it answers done: true.
   renderEmailCopies:
     handler: src/functions/email-copies.handler
     description: Re-render older pictures so they get their email JPEG copies (email redesign, 2026-12-04).

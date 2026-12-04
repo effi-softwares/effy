@@ -1,16 +1,10 @@
 /** @jsxImportSource @email-kit/core */
-// Effy's email design ("all in the colour", chosen 2026-12-04): every email opens on one coloured panel that holds the
-// whole message - the wordmark, a short eyebrow, ONE big fact, a line, the order's steps and a white button. Below
-// it, on the page, sit the details. The colour says what kind of news it is, in every email:
-//   info    blue   - in progress (confirmed, on its way, a change)
-//   success green  - done, good news (delivered, refunded, points)
-//   error   rose   - a problem (missed, late, unavailable, cancelled)
-//   ink     black  - security and the account (codes, password, closing, staff)
-// Colours are theme roles (email-kit.config.ts), never literals; every text cell carries `dir` and an alignment.
+// Every email opens on one coloured panel: blue = in progress, green = done or good news, rose = a problem,
+// black = security and the account. Colours are theme roles (email-kit.config.ts); every text cell carries `dir`.
 import { font } from "@email-kit/components"
-import { type Child, type TextValue, type ThemeRole, type TypeStep, role, useDirection } from "@email-kit/core"
+import { type Child, Each, If, type ListPlaceholder, type MaybePlaceholder, type TextValue, type ThemeRole, type TypeStep, role, useDirection } from "@email-kit/core"
 
-export type Tone = "info" | "success" | "error" | "ink"
+type Tone = "info" | "success" | "error" | "ink"
 
 const fill = (t: Tone): ThemeRole => (t === "ink" ? "inverse" : `status.${t}.fill`)
 const onFill = (t: Tone): ThemeRole => (t === "ink" ? "inverseInk" : `status.${t}.onFill`)
@@ -160,7 +154,7 @@ function PanelButton(p: { readonly href: TextValue; readonly children?: Child })
   )
 }
 
-export interface PanelProps {
+interface PanelProps {
   readonly tone: Tone
   /** Top right, beside the wordmark: "Order EFY-HVX2AE", "Sign in". */
   readonly right?: Child
@@ -190,7 +184,7 @@ export function Panel(p: PanelProps) {
     <table {...T} style={{ borderCollapse: "separate" }}>
       <tbody>
         <tr>
-          <td class="effy-panel" style={{ backgroundColor: role(fill(p.tone)), borderRadius: "16px", padding: "24px 24px 28px" }}>
+          <td style={{ backgroundColor: role(fill(p.tone)), borderRadius: "16px", padding: "24px 24px 28px" }}>
             <table {...T}>
               <tbody>
                 <tr>
@@ -253,24 +247,6 @@ export function Detail(p: { readonly label: Child; readonly children?: Child; re
   )
 }
 
-/** Two details side by side. */
-export function Pair(p: { readonly l: Child; readonly lv: Child; readonly r: Child; readonly rv: Child }) {
-  return (
-    <table {...T}>
-      <tbody>
-        <tr>
-          <td width="50%" valign="top" style={{ padding: "0 16px 0 0" }}>
-            <Detail label={p.l}>{p.lv}</Detail>
-          </td>
-          <td width="50%" valign="top">
-            <Detail label={p.r}>{p.rv}</Detail>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  )
-}
-
 /** A label and an amount on one line; `strong` for the total. */
 export function MoneyRow(p: { readonly label: Child; readonly amount: Child; readonly strong?: boolean }) {
   return (
@@ -293,20 +269,19 @@ export function MoneyRow(p: { readonly label: Child; readonly amount: Child; rea
   )
 }
 
-/** A product picture, 64 px, or a grey square while there is none. */
-export function Thumb(p: { readonly src?: TextValue; readonly alt: TextValue }) {
-  return p.src === undefined ? null : (
-    <img src={p.src} alt={p.alt} width="64" height="64" style={{ display: "block", border: "0", borderRadius: "12px", backgroundColor: role("muted") }} />
-  )
-}
-
-/** One line of an order: picture, name, a quiet second line, and an amount at the end. */
-export function ItemRow(p: { readonly image?: Child; readonly name: Child; readonly sub?: Child; readonly amount?: Child }) {
+/** One line of an order: its picture when it has one, name, a quiet second line, and an amount at the end. */
+export function ItemRow(p: { readonly image: MaybePlaceholder<string>; readonly name: Child; readonly sub?: Child; readonly amount?: Child }) {
   return (
     <table {...T}>
       <tbody>
         <tr>
-          {p.image}
+          <If when={p.image}>
+            {(src) => (
+              <td width="78" valign="middle" style={{ padding: "8px 14px 8px 0" }}>
+                <img src={src} alt="" width="64" height="64" style={{ display: "block", border: "0", borderRadius: "12px" }} />
+              </td>
+            )}
+          </If>
           <td valign="middle" style={{ padding: "10px 12px 10px 0" }}>
             <P bold>{p.name}</P>
             {p.sub !== undefined && (
@@ -326,30 +301,34 @@ export function ItemRow(p: { readonly image?: Child; readonly name: Child; reado
   )
 }
 
-/** The cell that holds an item's picture. */
-export function ImageCell(p: { readonly children?: Child }) {
+type Photo = { name: string; imageUrl: string }
+
+/** A row of the order's product pictures, under the panel of the delivery emails. */
+export function Photos(p: { readonly of: ListPlaceholder<Photo> | MaybePlaceholder<readonly Photo[]> }) {
   return (
-    <td width="78" valign="middle" style={{ padding: "8px 14px 8px 0" }}>
-      {p.children}
-    </td>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+      <tbody>
+        <tr>
+          <Each of={p.of}>
+            {(photo) => (
+              <td style={{ padding: "0 10px 0 0" }}>
+                <img src={photo.imageUrl} alt={photo.name} width="64" height="64" style={{ display: "block", border: "0", borderRadius: "12px" }} />
+              </td>
+            )}
+          </Each>
+        </tr>
+      </tbody>
+    </table>
   )
 }
 
-/** A quoted block of someone's words (a feedback reply, what they wrote). */
-export function Quote(p: { readonly children?: Child; readonly top?: number }) {
+/** Someone's own words, on a quiet panel. */
+export function Quote(p: { readonly children?: Child }) {
   return (
     <table {...T} style={{ borderCollapse: "separate" }}>
       <tbody>
         <tr>
-          <td style={{ padding: `${p.top ?? 0}px 0 0` }}>
-            <table {...T} style={{ borderCollapse: "separate" }}>
-              <tbody>
-                <tr>
-                  <td style={{ backgroundColor: role("muted"), borderRadius: "12px", padding: "16px 18px" }}>{p.children}</td>
-                </tr>
-              </tbody>
-            </table>
-          </td>
+          <td style={{ backgroundColor: role("muted"), borderRadius: "12px", padding: "16px 18px" }}>{p.children}</td>
         </tr>
       </tbody>
     </table>
@@ -357,7 +336,7 @@ export function Quote(p: { readonly children?: Child; readonly top?: number }) {
 }
 
 /** The foot of every email: help, why they got it, who sent it and from where. */
-export function Foot(p: { readonly help: Child; readonly why: Child; readonly sender: Child; readonly address: Child; readonly extra?: Child }) {
+export function Foot(p: { readonly help: Child; readonly why: Child; readonly sender: Child; readonly address: Child }) {
   return (
     <table {...T}>
       <tbody>
@@ -365,7 +344,6 @@ export function Foot(p: { readonly help: Child; readonly why: Child; readonly se
           <td style={{ padding: "28px 0 8px" }}>
             <Rule />
             <Gap h={20} />
-            {p.extra}
             <P step="footer" tone="mutedInk" cls="ek-footer-help">
               {p.help}
             </P>

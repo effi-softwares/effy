@@ -1,5 +1,5 @@
 {
-  "subject": "Confirm your email for {product}",
+  "subject": "{code} is your {product} confirmation code",
   "preheader": "Enter the code to finish creating your account.",
   "right": "New account",
   "eyebrow": "Your code to confirm your email",

@@ -2,8 +2,7 @@
 import { defineEmail, url } from "@email-kit/core"
 import { z } from "zod"
 
-import { Foot, Gap, P, Panel } from "../_shared/kit"
-import { Photos } from "../_shared/photos"
+import { Foot, Gap, P, Panel, Photos } from "../_shared/kit"
 
 /** Pilot fix 14: an Effy order has left the hub on a van. Never a parcel, shop or driver name. */
 export default defineEmail({

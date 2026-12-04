@@ -73,23 +73,25 @@ describe("sendEmail", () => {
     expect(i.Destination.ToAddresses).toEqual(["person@example.com"]);
     expect(i.EmailTags).toEqual([{ Name: "effy-template", Value: "auth-sign-in-code" }]);
     expect(i.Content.Simple.Headers).toEqual([{ Name: "X-Effy-Template", Value: "auth-sign-in-code" }]);
-    expect(i.Content.Simple.Subject.Data).toBe("Your Effy sign-in code");
+    expect(i.Content.Simple.Subject.Data).toBe("424242 is your Effy sign-in code");
     expect(i.Content.Simple.Body.Html.Data).toContain("424242");
     expect(i.Content.Simple.Body.Text.Data).toContain("424242");
     expect(i.ConfigurationSetName).toBe("effy-dev-mail");
   });
 
-  it("⚠ never puts the code in the subject", async () => {
+  it("⚠ puts the sign-in code FIRST in the subject: phones offer it above the keyboard from the notification", async () => {
     const { sendEmail } = await loadSend();
     await sendEmail("auth-sign-in-code", code, { to: "person@example.com", audience: "customer" });
-    expect(lastInput().Content.Simple.Subject.Data).not.toContain("424242");
+    expect(lastInput().Content.Simple.Subject.Data).toMatch(/^424242 /);
+    // …and in no tag or header.
+    expect(JSON.stringify({ ...lastInput(), Content: undefined, Destination: undefined })).not.toContain("424242");
   });
 
   it("derives the reply address and the product name from the audience", async () => {
     const { sendEmail } = await loadSend();
     await sendEmail("auth-sign-in-code", { ...code, isInternal: true }, { to: "op@example.com", audience: "shop" });
     expect(lastInput().ReplyToAddresses).toEqual(["hello@effyshopping.com"]);
-    expect(lastInput().Content.Simple.Subject.Data).toBe("Your Effy Shop sign-in code");
+    expect(lastInput().Content.Simple.Subject.Data).toBe("424242 is your Effy Shop sign-in code");
 
     process.env.MAIL_REPLY_TO_INTERNAL = "workspace-admin@effyshopping.com";
     await sendEmail("auth-sign-in-code", { ...code, isInternal: true }, { to: "op@example.com", audience: "shop" });

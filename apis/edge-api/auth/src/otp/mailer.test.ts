@@ -119,14 +119,14 @@ describe("sendCode", () => {
     expect(lastInput().FromEmailAddress).toBe("Effy <no-reply@dev.effyshopping.com>");
   });
 
-  it("⚠ carries the code in the message body only — never the subject (lock screens, provider logs), a tag or a header", async () => {
+  it("⚠ carries the code at the START of the subject (phones autofill it from the notification) and in the body — NOWHERE else", async () => {
     const { sendCode } = await loadMailer();
     await sendCode({ to: "person@example.com", code: "424242", profile: PROFILE, phantom: false });
 
     const input = lastInput();
-    expect(input.Content.Simple.Subject.Data).not.toContain("424242");
+    expect(input.Content.Simple.Subject.Data).toMatch(/^424242 /);
     expect(input.Content.Simple.Body.Html.Data).toContain("424242");
-    // The code appears in no subject, tag, header, sender or reply address.
+    // The code appears in no tag, header, sender or reply address.
     expect(
       JSON.stringify({ ...input, Content: undefined, Destination: undefined }),
     ).not.toContain("424242");
