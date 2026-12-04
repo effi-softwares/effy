@@ -39,6 +39,7 @@ import com.effyshopping.customer.mobile.features.catalog.domain.aisleOf
 import com.effyshopping.customer.mobile.features.catalog.domain.RecentSearch
 import com.effyshopping.customer.mobile.features.catalog.domain.Category
 import com.effyshopping.customer.mobile.core.presentation.CategoryWellShape
+import com.effyshopping.customer.mobile.core.presentation.CategoryPicture
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
@@ -126,6 +127,8 @@ import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.aspectRatio
 
 /**
  * Search: query input, refinement chips, a sort control and a result count; results in a grid with keyset
@@ -616,7 +619,7 @@ private fun highlighted(text: String, typed: String): AnnotatedString = buildAnn
 
 /**
  * The Search tab's start page (2026-12-02): recent searches as chips (newest first, "Clear" removes them all), then the aisles
- * as a grid of four across - "On sale" first in Effy green, each aisle its icon in a quiet circle and its name - so the whole
+ * as a grid of four across - "On sale" first in Effy green, each aisle its picture (else its icon) in a squircle and its name - so the whole
  * store fits on one screen. "All products" sits on the aisles' caption.
  */
 @Composable
@@ -642,7 +645,17 @@ private fun SearchStart(
             )
         }
         aisles.forEach { aisle ->
-            add { AisleCell(aisle.name, categoryIcon(aisle.icon), sale = false, description = "${aisle.name}, ${aisle.productCount} products", onClick = { onAisle(aisle) }) }
+            add {
+                AisleCell(
+                    label = aisle.name,
+                    icon = categoryIcon(aisle.icon),
+                    sale = false,
+                    description = "${aisle.name}, ${aisle.productCount} products",
+                    onClick = { onAisle(aisle) },
+                    imageUrl = aisle.imageUrl,
+                    imageWidths = aisle.imageWidths,
+                )
+            }
         }
     }
     LazyColumn(
@@ -701,9 +714,17 @@ private fun RecentChip(text: String, onClick: () -> Unit) {
     }
 }
 
-/** One aisle in the grid: its icon in a quiet circle (Effy green for "On sale") and its name under it, two lines at most. */
+/** One aisle in the grid: its picture, else its icon, in Home's squircle (Effy green for "On sale") and its name under it, two lines at most. */
 @Composable
-private fun AisleCell(label: String, icon: DrawableResource, sale: Boolean, description: String, onClick: () -> Unit) {
+private fun AisleCell(
+    label: String,
+    icon: DrawableResource,
+    sale: Boolean,
+    description: String,
+    onClick: () -> Unit,
+    imageUrl: String? = null,
+    imageWidths: List<Int> = emptyList(),
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -714,11 +735,20 @@ private fun AisleCell(label: String, icon: DrawableResource, sale: Boolean, desc
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // Home's tile (84 dp, picture 12 dp in), narrower where four do not fit.
         Box(
-            Modifier.size(60.dp).clip(CategoryWellShape).background(if (sale) EffyRoles.brandMuted else EffySurface.tint),
-            contentAlignment = Alignment.Center,
+            Modifier.widthIn(max = 84.dp).fillMaxWidth().aspectRatio(1f).clip(CategoryWellShape)
+                .background(if (sale) EffyRoles.brandMuted else EffySurface.tint),
         ) {
-            Icon(painterResource(icon), contentDescription = null, tint = if (sale) EffyRoles.brand else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))
+            CategoryPicture(
+                imageUrl = imageUrl,
+                imageWidths = imageWidths,
+                size = 60.dp,
+                modifier = Modifier.fillMaxSize().padding(12.dp),
+                glyph = {
+                    Icon(painterResource(icon), contentDescription = null, tint = if (sale) EffyRoles.brand else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(30.dp))
+                },
+            )
         }
         Text(
             label,
