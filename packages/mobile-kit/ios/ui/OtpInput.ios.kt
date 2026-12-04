@@ -61,7 +61,12 @@ private class OtpTextFieldDelegate(
         val length = shouldChangeCharactersInRange.useContents { length.toInt() }
         val end = (start + length).coerceIn(start, current.length)
         // Strips non-digits only; never truncates.
-        onChange(normalizeOtp(current.replaceRange(start, end, replacementString)))
+        val next = normalizeOtp(current.replaceRange(start, end, replacementString))
+        // Written into the field at once, not left for the next recomposition: iOS's one-time-code suggestion types its digits
+        // one call at a time, faster than Compose redraws, and each call reads `textField.text`. Left stale, every digit landed
+        // in the first box and replaced the one before, so a tapped code arrived as its last digit alone.
+        textField.text = next
+        onChange(next)
         return false
     }
 

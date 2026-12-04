@@ -40,7 +40,7 @@ class EffyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // The device-local preference store needs an application Context once. It must be set
-        // before any composition runs, because the very first screen (onboarding) reads it.
+        // before any composition runs, because the first screen reads it (the appearance, the cart mirror).
         initDevicePreferences(applicationContext)
         // The channel a notification that arrives while the app is closed is posted on (manifest meta-data).
         ensureNotificationChannels(applicationContext)

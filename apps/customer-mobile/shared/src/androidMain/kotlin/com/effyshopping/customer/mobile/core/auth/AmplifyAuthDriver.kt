@@ -97,12 +97,6 @@ class AmplifyAuthDriver : AuthDriver {
     private fun cognitoRefusedSession(error: AuthException?): Boolean =
         error is SessionExpiredException || error is NotAuthorizedException || error is SignedOutException
 
-    override suspend fun signUpWithPassword(email: String, password: String): AuthStep =
-        step {
-            val result = Amplify.Auth.signUp(email, password, signUpOptions(email))
-            if (result.isSignUpComplete) autoSignIn() else AuthStep.NeedsSignUpConfirmation(email)
-        }
-
     override suspend fun signUpPasswordless(email: String): AuthStep =
         step {
             // No password parameter - Cognito creates a genuinely passwordless user.
@@ -233,9 +227,12 @@ class AmplifyAuthDriver : AuthDriver {
         }
 
     /** Map Amplify exceptions to the closed [AuthError] - matching by simple name to avoid a fragile
-     *  import of every subtype. `UserNotFound` and `NotAuthorized` collapse to one value. */
+     *  import of every subtype. `UserNotFound` and `NotAuthorized` collapse to one value; `AccountExists` and
+     *  `NotConfirmed` only steer the one email step and are never shown. */
     private fun mapError(e: Throwable): AuthError = when (e::class.simpleName) {
-        "UserNotFoundException", "NotAuthorizedException", "UserNotConfirmedException" -> AuthError.InvalidCredentials
+        "UserNotFoundException", "NotAuthorizedException" -> AuthError.InvalidCredentials
+        "UsernameExistsException" -> AuthError.AccountExists
+        "UserNotConfirmedException" -> AuthError.NotConfirmed
         "CodeMismatchException" -> AuthError.CodeIncorrect
         "CodeExpiredException" -> AuthError.CodeExpired
         "LimitExceededException", "TooManyRequestsException", "TooManyFailedAttemptsException" -> AuthError.RateLimited()

@@ -89,17 +89,6 @@ final class SwiftAuthBridge: NSObject, IosAuthBridge {
 
     // MARK: Registration
 
-    func signUpWithPassword(email: String, password: String,
-                            onResult: @escaping (BridgeAuthResult) -> Void) {
-        Task {
-            do {
-                let result = try await Amplify.Auth.signUp(username: email, password: password,
-                                                           options: signUpOptions(email))
-                onResult(mapSignUp(result, email: email))
-            } catch { onResult(self.failure(error)) }
-        }
-    }
-
     func signUpPasswordless(email: String,
                             onResult: @escaping (BridgeAuthResult) -> Void) {
         Task {
@@ -219,6 +208,9 @@ final class SwiftAuthBridge: NSObject, IosAuthBridge {
         // change above and an in-flight managed-factor session still completes.
         case .confirmSignInWithOTP(let details):
             return BridgeAuthResult(outcome: "otp", destination: destinationString(details), email: nil, errorKind: nil)
+        // An account whose sign-up code was never confirmed: the one email step sends a fresh sign-up code.
+        case .confirmSignUp:
+            return BridgeAuthResult(outcome: "signupConfirm", destination: nil, email: nil, errorKind: nil)
         default:
             return BridgeAuthResult(outcome: "failed", destination: nil, email: nil, errorKind: "unexpected")
         }
@@ -254,8 +246,13 @@ final class SwiftAuthBridge: NSObject, IosAuthBridge {
         case .service(_, _, let underlying):
             if let cognito = underlying as? AWSCognitoAuthError {
                 switch cognito {
-                case .userNotFound, .userNotConfirmed:
+                case .userNotFound:
                     return "invalidCredentials"
+                // Never shown: they steer the one email step (sign-in code instead, or a fresh sign-up code).
+                case .usernameExists:
+                    return "accountExists"
+                case .userNotConfirmed:
+                    return "notConfirmed"
                 case .codeMismatch:
                     return "codeIncorrect"
                 case .codeExpired:

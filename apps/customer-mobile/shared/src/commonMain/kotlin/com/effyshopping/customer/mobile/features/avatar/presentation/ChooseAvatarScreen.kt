@@ -61,18 +61,27 @@ fun ChooseAvatarRoute(container: AppContainer, customer: Customer) {
 /**
  * The customer chooses the avatar they are shown as - the driver app's crowd (mobile-kit's [AvatarCrowd]): the whole crowd is
  * dragged about, and whoever is in the middle is it. Opens on the one they are shown as now: [current], or the shopping bag.
+ * Account's page by default; a new account's second step passes its own [top] (the step bar), [title] and [subtitle].
  */
 @Composable
-fun ChooseAvatarScreen(current: String?, state: AvatarChoiceState, onChoose: (String) -> Unit, onMoved: () -> Unit) {
+fun ChooseAvatarScreen(
+    current: String?,
+    state: AvatarChoiceState,
+    onChoose: (String) -> Unit,
+    onMoved: () -> Unit,
+    title: String = "Choose your avatar",
+    subtitle: String = "You can change it any time.",
+    top: @Composable () -> Unit = { EffyAppBar(title = "") },
+) {
     val chosen = rememberChosenAvatar(opensOn = shownAvatar(current).id)
     Column(Modifier.fillMaxSize()) {
-        EffyAppBar(title = "")
+        top()
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "Choose your avatar", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
+                title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
-            Text("You can change it any time.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         AvatarCrowd(
             chosen = chosen.intValue, enabled = !state.saving && !state.saved, still = !effyMotionFull(),

@@ -4,6 +4,42 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**Customer app sign-in & sign-up redesign** (2026-12-04, design → build, no spec; app only). **BUILT; NOT SEEN ON A PHONE.**
+One way in, designed with the operator as an interactive prototype first. No server, contract or migration change.
+- **Removed**: the first-launch introduction (`features/onboarding`, `PreferenceKeys.ONBOARDING_SEEN`, `DisplaySize.Hero`), the
+  separate Sign in / Join / "Set a password" / name screens and their routes (`SignUp`, `SignUpPassword`, `ProfileName`,
+  `OtpPurpose.RECOVERY`), password sign-up end to end (`signUpWithPassword` in `AuthDriver`, both drivers and the Swift bridge,
+  `RegisterWithPassword`, and the `seedPassword` / `/me?route=password` plumbing it fed), `RegisterPasswordless` /
+  `SignInWithEmailOtp` use cases, and the Google on/off switch (`AppConfig.googleSignInEnabled`, `GoogleSignInGateTest`).
+- **Welcome** (`SignIn`, under the status bar): blue ground, the full-cart picture (`welcome_cart.webp`, made in
+  `~/Projects/category-icon-kit/auth/` - Effy sells more than food; rolls in, settles, sways) on a soft disc with twinkling dots, "Your shop, one tap away.", then on a white
+  panel with a straight top edge: Continue with Google (outlined), Apple (ink), email (blue). Google and
+  Apple say "coming soon" when tapped (operator's choice; neither is built - Apple also needs the pool's federation).
+- ⚠ **ONE EMAIL STEP FOR EVERYONE, IN THE APP** (`ContinueWithEmail`): it starts an account; `UsernameExistsException` (new
+  `AuthError.AccountExists`) sends a sign-in code instead; an account never confirmed (`AuthError.NotConfirmed`, or Amplify's
+  confirm-sign-up step on iOS too) gets a fresh sign-up code. Both errors steer only - never shown. Typo catch ("gmial.com") and
+  domain chips (`EmailHints.kt`).
+- **Code**: auto-checked when the sixth digit is in (only a changed code is sent again - the old no-auto-submit rule is reversed on
+  operator direction), Open Mail (`rememberOpenMailApp`; Android `<queries>` APP_EMAIL, iOS `LSApplicationQueriesSchemes`
+  `message`), countdown, "Wrong email? Change it", tries left in the refusal.
+- **Password** (returning only) → Forgot password → code → **new password typed twice** with a 12-segment length bar, then signed in.
+- **New account, three steps** (`JoinName` → `JoinAvatar` → `JoinAddress` → `JoinDone`, `JoinScreens.kt`, returnTo rides through):
+  name (no Back); Account's avatar crowd (`ChooseAvatarScreen` gained title/subtitle/top); address + driver's phone with the address
+  book's rules (`validate` / `toDraft`, recipient = the name); "You're in" with the avatar, a tick and who delivers there. Avatar and
+  address have Skip. Rules kept: no focus glow, subtle shadows only, squircle controls, the type ladder, the 4 dp grid.
+- **After the first walk (iPhone)**: ⚠ the code suggestion arrived as its last digit - iOS types it one call at a time, faster
+  than Compose redraws, and mobile-kit's `OtpInput.ios.kt` read a stale `textField.text`; the delegate now writes the field
+  itself (both apps). Every sign-in and join page puts the keyboard away on a tap beside the fields or a drag
+  (`rememberDismissKeyboard`, which also resigns the native code field). "Checking your code" is a blue row with a spinner.
+  Name step: the shopping bag waves and says "Hi, {name}!" as it is typed. Avatar step: "Choose your avatar" / "Drag to see them
+  all.". You're in: centred, larger avatar and tick, a burst of confetti, the address row and "Turn on notifications" (the phone's
+  question on tap; settings if already refused). No dashes in shown sentences.
+- ⚠ **New accounts can no longer be created with a password in the app** (constitution v1.7.0 lists email+password as a customer
+  route): a password is added later (Account › Security) or by Forgot password. customer-web unchanged.
+- **Verified**: Android + iOS simulator Kotlin compile, iPhone app build (Swift), host tests (new `ContinueWithEmailTest`,
+  `EmailHintsTest`; route count 37 → 39), `mobile-guard.sh` clean. `UnitPriceWordsTest` fails on its fixture count (22 vs 17) -
+  already failing, untouched here. **Open**: walk it on both phones; Google/Apple federation; consider the same flow on customer-web.
+
 **127-category-pictures** (2026-12-03, spec → plan → tasks → implement; `specs/127-category-pictures/`). **BUILT; NOT DEPLOYED OR WALKED.**
 Categories get realistic 3D cut-out pictures (generated outside the platform) drawn whole in the app's and website's aisle wells.
 No migration, no new route, no contract change (101's `category.image_key`, 086's copies and `imageWidths` already existed).

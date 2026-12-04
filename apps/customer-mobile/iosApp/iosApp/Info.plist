@@ -7,6 +7,11 @@
 	     Mirrors the Android fix in res/values/strings.xml. -->
 	<key>CFBundleDisplayName</key>
 	<string>Effy</string>
+	<!-- "Open Mail" beside an emailed code: iOS answers canOpenURL only for the schemes listed here. -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>message</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<!-- 024 FR-010/FR-013 - the branded launch screen, declared rather than storyboarded.

@@ -42,7 +42,6 @@ import com.effyshopping.mobile.kit.ui.MotionLevel
  *  - skeleton shimmer 1100ms........................ EffyStates.kt effyShimmer
  *  - pull-to-refresh content translation............ mobile-kit EffyPullToRefresh
  *  - OTP caret blink................................ mobile-kit OtpCells
- *  - onboarding pager + indicator width............. features/onboarding/OnboardingScreen.kt
  *  - FAQ expand..................................... features/help/HelpScreens.kt
  *  - banner carousel / product gallery pagers....... HomeBlocks.kt, ProductDetailScreen.kt
  */

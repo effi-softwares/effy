@@ -43,13 +43,6 @@ object AppConfig {
      */
     val appBuild: Int get() = installedVersionOrNull()?.second ?: BuildKonfig.APP_BUILD.toInt()
     val appVersion: String get() = installedVersionOrNull()?.first ?: BuildKonfig.APP_VERSION
-
-    /**
-     * "Continue with Google" is shown only when true. False: federation is parked
-     * (`customer_google_enabled = false`). Un-parking it means wiring native sign-in (hosted UI and the
-     * app's callback scheme) and flipping this.
-     */
-    const val googleSignInEnabled: Boolean = false
 }
 
 /**

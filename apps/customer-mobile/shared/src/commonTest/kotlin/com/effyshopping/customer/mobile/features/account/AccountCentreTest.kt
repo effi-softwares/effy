@@ -167,19 +167,18 @@ class AccountCentreTest {
     }
 
     /**
-     * A device setting (having seen the introduction) is not personal data. Showing someone the
-     * introduction again because they cleared their shopping data would be a surprise, not a courtesy.
-     * (Was the appearance preference until 087 made the app light only.)
+     * A device setting (the chosen appearance) is not personal data. Switching someone back to "Match my phone" because
+     * they cleared their shopping data would be a surprise, not a courtesy.
      */
     @Test
     fun `clearing guest data leaves device settings alone`() {
         val prefs = InMemoryDevicePreferences()
-        prefs.putString(PreferenceKeys.ONBOARDING_SEEN, "true")
+        prefs.putString(PreferenceKeys.APPEARANCE_MODE, "dark")
         prefs.putString(PreferenceKeys.SAVED_GUEST, "{...}")
 
         prefs.clearGuestData()
 
-        assertEquals("true", prefs.getString(PreferenceKeys.ONBOARDING_SEEN))
+        assertEquals("dark", prefs.getString(PreferenceKeys.APPEARANCE_MODE))
         assertNull(prefs.getString(PreferenceKeys.SAVED_GUEST))
     }
 
@@ -216,7 +215,7 @@ class AccountCentreTest {
         val prefs = InMemoryDevicePreferences()
         assertFalse(prefs.hasDeviceShoppingData())
 
-        prefs.putString(PreferenceKeys.ONBOARDING_SEEN, "true")
+        prefs.putString(PreferenceKeys.APPEARANCE_MODE, "dark")
         assertFalse(
             prefs.hasDeviceShoppingData(),
             "a device setting is not shopping data",

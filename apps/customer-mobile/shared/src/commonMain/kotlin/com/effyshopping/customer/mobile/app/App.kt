@@ -49,10 +49,7 @@ import com.effyshopping.customer.mobile.core.observability.ConsentState
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.platformMotionLevel
 import com.effyshopping.customer.mobile.core.session.SessionState
-import com.effyshopping.customer.mobile.core.storage.PreferenceKeys
-import com.effyshopping.customer.mobile.core.storage.devicePreferences
 import com.effyshopping.customer.mobile.core.theme.EffyTheme
-import com.effyshopping.customer.mobile.features.onboarding.presentation.OnboardingScreen
 import com.effyshopping.mobile.kit.ui.LocalMotionLevel
 import kotlinx.coroutines.launch
 import com.effyshopping.customer.mobile.core.presentation.EffyPrimaryButton
@@ -97,8 +94,8 @@ fun App(container: AppContainer) {
         LiveLifecycle(container.live, signedIn = session is SessionState.Authenticated)
         val scope = rememberCoroutineScope()
 
-        // 121: the launch gate - before Home, and before sign-in and the introduction, so guests are covered. Below the
-        // session bootstrap above, which keeps running. The intro waits for its answer (at most 1.5 s).
+        // 121: the launch gate - before Home and before sign-in, so guests are covered. Below the session bootstrap above,
+        // which keeps running. The launch intro waits for its answer (at most 1.5 s).
         val updates = viewModel { AppUpdateViewModel(container.appUpdateGate, container.analyticsDriver, platformTag()) }
         val updateState by updates.state.collectAsState()
         val updateOffered by updates.updateOffered.collectAsState()
@@ -111,15 +108,8 @@ fun App(container: AppContainer) {
         // The mandatory screen never pops to what is behind it: back leaves the app.
         BackHandler(enabled = updateState == GateState.Mandatory) { updates.leaveApp() }
 
-        // FR-033. `remember` so the store is read once per process, not on every recomposition, and
-        // `mutableStateOf` so dismissing the introduction re-renders into the shell immediately
-        // rather than only on the next launch.
-        val prefs = remember { devicePreferences() }
         // What the shell's page on screen asks of the status-bar icons (light on a dark colour), or null to follow the theme.
         var pageTopIcons by remember { mutableStateOf<Boolean?>(null) }
-        var onboardingSeen by remember {
-            mutableStateOf(prefs.getBoolean(PreferenceKeys.ONBOARDING_SEEN))
-        }
 
         // The analytics-consent choice. `mutableStateOf` so accepting/declining re-renders
         // the shell (dismissing the banner) immediately, not only on the next launch.
@@ -170,40 +160,22 @@ fun App(container: AppContainer) {
                 is SessionState.Closed -> Inset { ClosedScreen(container, s) }
                 is SessionState.Restored -> Inset { RestoredScreen(container) }
 
-                // Guest and Authenticated both render the tab shell - the customer app is guest-first;
-                // only gated tabs/actions defer to sign-in.
-                //
-                // The first-launch introduction sits in front of the shell, not inside a
-                // tab, and only until it has been seen once. It is deliberately not gated on session
-                // a returning signed-in customer on a fresh install still gets introduced, and a guest
-                // who skipped it never sees it again. The flag is device-local and never syncs.
+                // Guest and Authenticated both render the tab shell - the customer app is guest-first; only gated tabs and
+                // actions open the sign-in welcome. The analytics-consent banner is overlaid at the bottom only while the
+                // choice is unknown (non-blocking; the app is fully usable behind it). Accept loads analytics; decline
+                // records the refusal. No SDK loads until accept (Principle VII).
                 is SessionState.Authenticated, SessionState.Guest ->
-                    if (onboardingSeen) {
-                        // The shell, with the analytics-consent banner overlaid at the
-                        // bottom only while the choice is unknown (non-blocking; the app is fully usable
-                        // behind it). Accept loads analytics; decline records the refusal. No SDK loads
-                        // until accept (Principle VII). Shown after onboarding so the two don't stack.
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            ShellInset { CustomerShell(container, s, onTopIcons = { pageTopIcons = it }) }
-                            if (consent == ConsentState.UNKNOWN) {
-                                AnalyticsConsentBanner(
-                                    onAccept = { container.setAnalyticsConsent(true); consent = ConsentState.GRANTED },
-                                    onDecline = { container.setAnalyticsConsent(false); consent = ConsentState.DENIED },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .windowInsetsPadding(WindowInsets.safeDrawing),
-                                )
-                            }
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        ShellInset { CustomerShell(container, s, onTopIcons = { pageTopIcons = it }) }
+                        if (consent == ConsentState.UNKNOWN) {
+                            AnalyticsConsentBanner(
+                                onAccept = { container.setAnalyticsConsent(true); consent = ConsentState.GRANTED },
+                                onDecline = { container.setAnalyticsConsent(false); consent = ConsentState.DENIED },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .windowInsetsPadding(WindowInsets.safeDrawing),
+                            )
                         }
-                    } else {
-                        // Deliberately not [Inset]. The introduction is a full-bleed photograph, and
-                        // insetting it here stopped the image at the safe area - leaving a bar of page
-                        // colour across the bottom that read as a rendering fault. It owns its insets
-                        // instead, applying them to its text and actions and to nothing else.
-                        OnboardingScreen(onDone = {
-                            prefs.putBoolean(PreferenceKeys.ONBOARDING_SEEN, true)
-                            onboardingSeen = true
-                        })
                     }
             }
             }

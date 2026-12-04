@@ -32,10 +32,7 @@ interface AuthDriver {
      */
     suspend fun currentSession(forceRefresh: Boolean = false): Session?
 
-    // Registration: two routes
-    /** No name here: it is the last registration step (`PATCH /customer/v1/me`); both attributes are optional at `SignUp`. */
-    suspend fun signUpWithPassword(email: String, password: String): AuthStep
-
+    // Registration - one route: an account is always started with an emailed code. A password, if wanted, comes later.
     /**
      * Register with NO password, ever. Cognito's `SignUp` allows omitting the password for a
      * passwordless pool - there is no throwaway-password hack. The resulting customer

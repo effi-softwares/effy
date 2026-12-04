@@ -86,7 +86,6 @@ class SessionManagerTest {
                 // The SDK may report our own sign-out as a session change too.
                 if (reportsOwnSignOut) changes.emit(Unit)
             }
-            override suspend fun signUpWithPassword(email: String, password: String) = unused()
             override suspend fun signUpPasswordless(email: String) = unused()
             override suspend fun confirmSignUp(email: String, code: String) = unused()
             override suspend fun resendSignUpCode(email: String) = unused()
@@ -99,7 +98,7 @@ class SessionManagerTest {
         }
 
         private val repository = object : CustomerRepository {
-            override suspend fun me(seedPassword: Boolean) = records.next()
+            override suspend fun me() = records.next()
             override suspend fun updateProfile(given: String?, family: String?, phone: String?) = unused<Customer>()
             override suspend fun chooseAvatar(avatar: String) = unused<Customer>()
             override suspend fun requestPasswordChallenge() = unused<String>()

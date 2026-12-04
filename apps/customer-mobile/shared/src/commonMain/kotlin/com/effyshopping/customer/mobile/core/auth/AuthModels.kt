@@ -36,6 +36,18 @@ sealed interface AuthStep {
  */
 sealed interface AuthError {
     data object InvalidCredentials : AuthError
+
+    /**
+     * Sign-up refused because the address already has an account. Never shown: it only tells `ContinueWithEmail` to
+     * send a sign-in code instead, so the shopper sees the same "Check your email" either way.
+     */
+    data object AccountExists : AuthError
+
+    /**
+     * The account was started but its code never confirmed. Never shown on its own: `ContinueWithEmail` sends a fresh
+     * sign-up code, and on the password route it reads as [InvalidCredentials].
+     */
+    data object NotConfirmed : AuthError
     data object CodeIncorrect : AuthError
     data object CodeExpired : AuthError
 

@@ -5,6 +5,14 @@
     <!-- 050 - runtime notification permission (API 33+); older versions grant it implicitly. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- "Open Mail" beside an emailed code: Android 11+ shows the app only the email apps it declares it looks for. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_EMAIL" />
+        </intent>
+    </queries>
+
     <application
         android:name=".EffyApp"
         android:allowBackup="false"

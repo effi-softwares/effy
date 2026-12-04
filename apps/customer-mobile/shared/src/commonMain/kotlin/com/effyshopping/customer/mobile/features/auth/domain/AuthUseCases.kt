@@ -1,6 +1,7 @@
 package com.effyshopping.customer.mobile.features.auth.domain
 
 import com.effyshopping.customer.mobile.core.auth.AuthDriver
+import com.effyshopping.customer.mobile.core.auth.AuthError
 import com.effyshopping.customer.mobile.core.auth.AuthStep
 import com.effyshopping.customer.mobile.features.account.domain.CustomerRepository
 
@@ -9,23 +10,27 @@ import com.effyshopping.customer.mobile.features.account.domain.CustomerReposito
  * ViewModel depends on these, not the driver. Each owns input normalization (trim email + names; never
  * a password - leading/trailing characters can be significant) so the rule lives in one place.
  *
- * The customer audience is the only one with registration + password + recovery, so these use cases
- * exist here and not in the shop app (Principle IV, per-audience).
+ * The customer audience is the only one with registration + password + recovery (Principle IV, per-audience).
  */
 
 /**
- * Register with a password (one of the customer's three routes).
- *
- * No name. It is collected as the last step, after the account exists.
+ * The one email step, for everyone. Effy never asks "sign in or create an account?": it tries to start an account, and
+ * when the address already has one it emails a sign-in code instead (an account whose code was never confirmed gets a
+ * fresh sign-up code). Every outcome is the same "Check your email" to the shopper, so the screen says nothing about
+ * who has an account; what the step is FOR travels as [AuthStep.NeedsOtp] (sign in) or
+ * [AuthStep.NeedsSignUpConfirmation] (a new account).
  */
-class RegisterWithPassword(private val authDriver: AuthDriver) {
-    suspend operator fun invoke(email: String, password: String): AuthStep =
-        authDriver.signUpWithPassword(email.trim(), password)
-}
-
-/** Register passwordless (a genuinely passwordless customer - no password seeded). */
-class RegisterPasswordless(private val authDriver: AuthDriver) {
-    suspend operator fun invoke(email: String): AuthStep = authDriver.signUpPasswordless(email.trim())
+class ContinueWithEmail(private val authDriver: AuthDriver) {
+    suspend operator fun invoke(email: String): AuthStep {
+        val address = email.trim()
+        val joined = authDriver.signUpPasswordless(address)
+        if (joined !is AuthStep.Failed || joined.error != AuthError.AccountExists) return joined
+        return when (val signIn = authDriver.signInWithEmailOtp(address)) {
+            is AuthStep.NeedsSignUpConfirmation -> authDriver.resendSignUpCode(address)
+            is AuthStep.Failed -> if (signIn.error == AuthError.NotConfirmed) authDriver.resendSignUpCode(address) else signIn
+            else -> signIn
+        }
+    }
 }
 
 /** Confirm a registration's emailed code. [email] is the route's stored (already-normalized) address. */
@@ -38,11 +43,6 @@ class ConfirmSignUp(private val authDriver: AuthDriver) {
 class SignInWithPassword(private val authDriver: AuthDriver) {
     suspend operator fun invoke(email: String, password: String): AuthStep =
         authDriver.signInWithPassword(email.trim(), password)
-}
-
-/** Sign in by emailed one-time code (request the code). */
-class SignInWithEmailOtp(private val authDriver: AuthDriver) {
-    suspend operator fun invoke(email: String): AuthStep = authDriver.signInWithEmailOtp(email.trim())
 }
 
 /**

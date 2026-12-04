@@ -108,8 +108,6 @@ object EffyDisabled {
  * Display sizes (canvas Foundations board). Geist has a real Bold, so the big steps are 700.
  */
 enum class DisplaySize(internal val sp: Int, internal val lineHeightSp: Int, internal val trackingEm: Float, internal val bold: Boolean) {
-    /** 44 - the onboarding headline. */
-    Hero(44, 46, -0.03f, false),
     /** 34 - a tab root's large title. */
     Page(34, 41, -0.03f, true),
     /** 20 - a section heading. */

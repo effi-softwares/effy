@@ -17,7 +17,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
-import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -35,10 +34,8 @@ import kotlinx.io.IOException
  */
 class HttpCustomerRepository(private val edge: HttpClient) : CustomerRepository {
 
-    override suspend fun me(seedPassword: Boolean): Customer = request {
-        edge.get("customer/v1/me") {
-            if (seedPassword) parameter("route", "password")
-        }.ensureSuccess().body<CustomerDTO>().toDomain()
+    override suspend fun me(): Customer = request {
+        edge.get("customer/v1/me").ensureSuccess().body<CustomerDTO>().toDomain()
     }
 
     override suspend fun updateProfile(given: String?, family: String?, phone: String?): Customer = request {

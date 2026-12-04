@@ -63,7 +63,7 @@ class PersonalDetailsViewModelTest {
         var lastPhone: String? = null
         var calls = 0
 
-        override suspend fun me(seedPassword: Boolean): Customer = error("not used")
+        override suspend fun me(): Customer = error("not used")
 
         override suspend fun updateProfile(given: String?, family: String?, phone: String?): Customer {
             calls++

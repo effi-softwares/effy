@@ -82,7 +82,7 @@ class SessionManager(
             // does on a sign-out they asked for.
             if (wasSignedIn) runCatching { onSignedOut() }
         } else {
-            loadRecord(seedPassword = false)
+            loadRecord()
         }
     }
 
@@ -90,19 +90,19 @@ class SessionManager(
     suspend fun retry() {
         if (_state.value != SessionState.Unreachable || !retrying.tryLock()) return
         try {
-            loadRecord(seedPassword = false)
+            loadRecord()
         } finally {
             retrying.unlock()
         }
     }
 
-    /** After a successful sign-in / registration. [seedPassword] seeds has_password on first appearance. */
-    suspend fun onSignedIn(seedPassword: Boolean = false) = loadRecord(seedPassword)
+    /** After a successful sign-in / registration. */
+    suspend fun onSignedIn() = loadRecord()
 
     /** Refresh the record after a name change etc., without a full re-bootstrap. */
     suspend fun refreshRecord() {
         val current = _state.value
-        if (current is SessionState.Authenticated) loadRecord(seedPassword = false)
+        if (current is SessionState.Authenticated) loadRecord()
     }
 
     override fun setAuthenticated(customer: Customer) {
@@ -116,7 +116,7 @@ class SessionManager(
     override suspend fun recheck() {
         if (_state.value !is SessionState.Authenticated || !rechecking.tryLock()) return
         try {
-            loadRecord(seedPassword = false)
+            loadRecord()
         } finally {
             rechecking.unlock()
         }
@@ -132,10 +132,10 @@ class SessionManager(
     suspend fun restore() {
         restoreClosure()
         val customer = try {
-            getCustomer(false)
+            getCustomer()
         } catch (e: AppException) {
             // Restored; only the read failed. Its own retries and states take it from here.
-            loadRecord(seedPassword = false)
+            loadRecord()
             return
         }
         _state.value = SessionState.Restored(customer)
@@ -168,13 +168,13 @@ class SessionManager(
         runCatching { onSignedOut() }
     }
 
-    private suspend fun loadRecord(seedPassword: Boolean) {
+    private suspend fun loadRecord() {
         var attempt = 0
         var tokensRenewed = false
         while (true) {
             try {
                 val wasAuthenticated = _state.value is SessionState.Authenticated
-                setAuthenticated(getCustomer(seedPassword))
+                setAuthenticated(getCustomer())
                 // A genuine sign-in (not a record refresh) - hand off to whoever needs to react. The
                 // cart merges the device's lines into the account cart here. A failure must not undo the
                 // sign-in: the shopper is authenticated either way, and the merge retries on the next

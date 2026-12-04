@@ -8,12 +8,10 @@ package com.effyshopping.customer.mobile.features.account.domain
 interface CustomerRepository {
 
     /**
-     * Read the platform's record, creating it idempotently on first appearance. [seedPassword]
-     * = true sends `?route=password` so a just-registered password customer seeds `has_password` - it is
-     * honoured only on the creating call, and is a UX hint, never authorization.
+     * Read the platform's record, creating it idempotently on first appearance.
      * Throws `AppException(Forbidden)` for a barred customer.
      */
-    suspend fun me(seedPassword: Boolean = false): Customer
+    suspend fun me(): Customer
 
     /**
      * Change what is the customer's to change - the name and the phone.

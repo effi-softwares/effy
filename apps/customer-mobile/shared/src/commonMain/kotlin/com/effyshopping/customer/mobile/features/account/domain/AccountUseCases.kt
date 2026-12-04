@@ -8,7 +8,7 @@ package com.effyshopping.customer.mobile.features.account.domain
 
 /** Read the customer's platform record, creating it idempotently on first appearance. */
 class GetCustomer(private val customers: CustomerRepository) {
-    suspend operator fun invoke(seedPassword: Boolean = false): Customer = customers.me(seedPassword)
+    suspend operator fun invoke(): Customer = customers.me()
 }
 
 /**

@@ -162,13 +162,13 @@ class PasswordFlowViewModel(
 
     /** The auth driver speaks its own error language; this screen shows one vocabulary either way. */
     private fun authMessage(e: AuthError): String = when (e) {
-        AuthError.InvalidCredentials -> "That email or password isn't right."
+        AuthError.InvalidCredentials, AuthError.NotConfirmed -> "That email or password isn't right."
         AuthError.CodeIncorrect -> "That code isn't right."
         AuthError.CodeExpired -> "That code has expired. Send a new one."
         is AuthError.RateLimited -> "Too many attempts. Please wait a little and try again."
         AuthError.Network -> "No connection. Check your network and try again."
         AuthError.Unavailable -> "We're having trouble right now. Try again shortly."
-        AuthError.Unexpected -> "Something went wrong. Try again."
+        AuthError.AccountExists, AuthError.Unexpected -> "Something went wrong. Try again."
     }
 
     private fun message(e: AppError): String = when (e) {

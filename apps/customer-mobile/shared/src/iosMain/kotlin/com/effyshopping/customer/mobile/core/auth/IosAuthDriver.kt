@@ -44,9 +44,6 @@ class IosAuthDriver(private val bridge: IosAuthBridge) : AuthDriver {
         }
     }
 
-    override suspend fun signUpWithPassword(email: String, password: String): AuthStep =
-        mapResult(await { cb -> bridge.signUpWithPassword(email, password, cb) })
-
     override suspend fun signUpPasswordless(email: String): AuthStep =
         mapResult(await { cb -> bridge.signUpPasswordless(email, cb) })
 
@@ -93,6 +90,8 @@ class IosAuthDriver(private val bridge: IosAuthBridge) : AuthDriver {
 
     private fun mapErrorKind(kind: String?): AuthError = when (kind) {
         "invalidCredentials" -> AuthError.InvalidCredentials
+        "accountExists" -> AuthError.AccountExists
+        "notConfirmed" -> AuthError.NotConfirmed
         "codeIncorrect" -> AuthError.CodeIncorrect
         "codeExpired" -> AuthError.CodeExpired
         "rateLimited" -> AuthError.RateLimited()
@@ -117,8 +116,8 @@ data class BridgeSessionResult(val outcome: String, val session: BridgeSession? 
 
 /**
  * A flat auth result the Swift bridge returns. [outcome] is one of `done` | `otp` | `signupConfirm` |
- * `failed`; [errorKind] (on `failed`) is one of `invalidCredentials` | `codeIncorrect` | `codeExpired`
- * | `rateLimited` | `network` | `unexpected`. Kept primitive so Swift constructs it trivially.
+ * `failed`; [errorKind] (on `failed`) is one of `invalidCredentials` | `accountExists` | `notConfirmed` |
+ * `codeIncorrect` | `codeExpired` | `rateLimited` | `network` | `unexpected`. Kept primitive so Swift constructs it trivially.
  */
 data class BridgeAuthResult(
     val outcome: String,
@@ -135,7 +134,6 @@ data class BridgeAuthResult(
  */
 interface IosAuthBridge {
     fun fetchSession(forceRefresh: Boolean, onResult: (BridgeSessionResult) -> Unit)
-    fun signUpWithPassword(email: String, password: String, onResult: (BridgeAuthResult) -> Unit)
     fun signUpPasswordless(email: String, onResult: (BridgeAuthResult) -> Unit)
     fun confirmSignUp(email: String, code: String, onResult: (BridgeAuthResult) -> Unit)
     fun signInWithPassword(email: String, password: String, onResult: (BridgeAuthResult) -> Unit)

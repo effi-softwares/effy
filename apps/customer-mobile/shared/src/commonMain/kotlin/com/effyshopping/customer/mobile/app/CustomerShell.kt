@@ -77,6 +77,7 @@ import com.effyshopping.customer.mobile.features.addresses.presentation.AddressB
 import com.effyshopping.customer.mobile.features.paymentmethods.presentation.PaymentMethodsScreen
 import com.effyshopping.customer.mobile.features.points.presentation.PointsScreen
 import com.effyshopping.customer.mobile.features.auth.presentation.AuthRoutes
+import com.effyshopping.customer.mobile.features.auth.presentation.JoinRoutes
 import com.effyshopping.customer.mobile.features.cart.presentation.CartScreen
 import com.effyshopping.customer.mobile.features.catalog.domain.BannerTarget
 import com.effyshopping.customer.mobile.features.catalog.domain.HeroTarget
@@ -736,13 +737,18 @@ fun CustomerShell(
                 }
 
                 // Auth (bar hidden - a focused flow)
-                entry<CustomerNavKey.SignIn>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
+                // The welcome's blue runs up under the status bar (light icons) and its white panel down to the bottom.
+                entry<CustomerNavKey.SignIn>(metadata = UnderStatusBar + PinnedBarPage) { key ->
+                    AuthRoutes(container, key, onTopIcons = onTopIcons)
+                }
+                entry<CustomerNavKey.SignInEmail>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
                 entry<CustomerNavKey.SignInPassword>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
-                entry<CustomerNavKey.SignUp>(metadata = PinnedBarPage) { AuthRoutes(container, CustomerNavKey.SignUp) }
-                entry<CustomerNavKey.SignUpPassword>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
-                entry<CustomerNavKey.ProfileName>(metadata = PinnedBarPage) { AuthRoutes(container, CustomerNavKey.ProfileName) }
                 entry<CustomerNavKey.VerifyOtp>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
-                entry<CustomerNavKey.Recovery>(metadata = PinnedBarPage) { AuthRoutes(container, CustomerNavKey.Recovery) }
+                entry<CustomerNavKey.Recovery>(metadata = PinnedBarPage) { key -> AuthRoutes(container, key) }
+                entry<CustomerNavKey.JoinName>(metadata = PinnedBarPage) { key -> JoinRoutes(container, key) }
+                entry<CustomerNavKey.JoinAvatar> { key -> JoinRoutes(container, key) }
+                entry<CustomerNavKey.JoinAddress>(metadata = PinnedBarPage) { key -> JoinRoutes(container, key) }
+                entry<CustomerNavKey.JoinDone>(metadata = PinnedBarPage) { key -> JoinRoutes(container, key) }
 
                 // Account sub-screens (bar kept, except the two commit forms)
                 entry<CustomerNavKey.Saved> {

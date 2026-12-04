@@ -118,9 +118,7 @@ import com.effyshopping.customer.mobile.features.auth.domain.ResendSignInCode
 import com.effyshopping.customer.mobile.features.auth.domain.ResendSignUpCode
 import com.effyshopping.customer.mobile.features.auth.domain.ConfirmPasswordReset
 import com.effyshopping.customer.mobile.features.auth.domain.ConfirmSignUp
-import com.effyshopping.customer.mobile.features.auth.domain.RegisterPasswordless
-import com.effyshopping.customer.mobile.features.auth.domain.RegisterWithPassword
-import com.effyshopping.customer.mobile.features.auth.domain.SignInWithEmailOtp
+import com.effyshopping.customer.mobile.features.auth.domain.ContinueWithEmail
 import com.effyshopping.customer.mobile.features.auth.domain.SignInWithPassword
 import com.effyshopping.customer.mobile.features.auth.domain.StartPasswordReset
 import kotlinx.coroutines.CoroutineScope
@@ -253,11 +251,9 @@ class AppContainer(
     }
 
     // domain (use cases) - the layer the ViewModels and SessionManager depend on
-    val registerWithPassword by lazy { RegisterWithPassword(authDriver) }
-    val registerPasswordless by lazy { RegisterPasswordless(authDriver) }
+    val continueWithEmail by lazy { ContinueWithEmail(authDriver) }
     val confirmSignUp by lazy { ConfirmSignUp(authDriver) }
     val signInWithPassword by lazy { SignInWithPassword(authDriver) }
-    val signInWithEmailOtp by lazy { SignInWithEmailOtp(authDriver) }
     val confirmOtp by lazy { ConfirmOtp(authDriver) }
     val resendSignInCode by lazy { ResendSignInCode(authDriver) }
     val resendSignUpCode by lazy { ResendSignUpCode(authDriver) }

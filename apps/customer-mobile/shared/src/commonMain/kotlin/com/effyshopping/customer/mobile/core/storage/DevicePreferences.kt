@@ -35,9 +35,6 @@ interface DevicePreferences {
 
 /** The keys in use. Central so two features cannot silently pick the same string. */
 object PreferenceKeys {
-    /** The first-launch introduction has been completed or skipped. */
-    const val ONBOARDING_SEEN = "onboarding_seen"
-
     /**
      * The chosen appearance (`AppearanceMode.storageValue`): Match my phone / Light / Dark. A device
      * setting: clearing shopping data and signing out leave it alone.

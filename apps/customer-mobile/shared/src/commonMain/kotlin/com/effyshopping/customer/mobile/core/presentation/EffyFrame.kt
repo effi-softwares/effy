@@ -320,18 +320,24 @@ fun EffyPinnedBar(
 
 /**
  * The wordmark - "effy" in Geist Bold with its full stop in Effy green (the web's `BrandMark`). Type,
- * not an image, so it scales with the text around it.
+ * not an image, so it scales with the text around it. On a coloured ground (the sign-in welcome's blue) the word takes
+ * that ground's ink and the stop a green that reads on it.
  */
 @Composable
-fun EffyWordmark(modifier: Modifier = Modifier, size: TextUnit = 26.sp) {
+fun EffyWordmark(
+    modifier: Modifier = Modifier,
+    size: TextUnit = 26.sp,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    dotColor: Color = EffyRoles.brand,
+) {
     Text(
         buildAnnotatedString {
             append("effy")
-            withStyle(SpanStyle(color = EffyRoles.brand)) { append(".") }
+            withStyle(SpanStyle(color = dotColor)) { append(".") }
         },
         modifier = modifier.semantics { heading() },
         style = MaterialTheme.typography.displayMedium.copy(fontSize = size, lineHeight = size * 1.15f, fontWeight = FontWeight.Bold, letterSpacing = (-0.05).em),
-        color = MaterialTheme.colorScheme.onSurface,
+        color = color,
     )
 }
 

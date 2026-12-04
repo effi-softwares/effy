@@ -82,34 +82,20 @@ sealed interface CustomerNavKey : NavKey {
     @Serializable
     data class OrderDetail(val orderId: String) : CustomerNavKey
 
-    // Auth
+    // Auth - one way in (2026-12-04): the welcome, one email step for new and returning shoppers, the emailed code; then,
+    // for a new account only, three steps and "You're in". [returnTo] rides every step so the journey ends where it began.
 
+    /** The welcome: Continue with Google, Apple or email. Every way into sign-in opens it. */
     @Serializable
     data class SignIn(val returnTo: CustomerNavKey? = null) : CustomerNavKey
 
-    /**
-     * The password step of sign-in.
-     *
-     * A separate destination, not a mode flag on [SignIn]. The whole point of the step form is that
-     * choosing "use a password" moves you somewhere - with a back arrow that returns you, and with the
-     * address already known so it is never asked twice.
-     */
+    /** "What's your email?" - the same screen whether or not the address has an account (`ContinueWithEmail`). */
+    @Serializable
+    data class SignInEmail(val returnTo: CustomerNavKey? = null) : CustomerNavKey
+
+    /** A returning shopper's password, for the address the email step already has. */
     @Serializable
     data class SignInPassword(val email: String, val returnTo: CustomerNavKey? = null) : CustomerNavKey
-
-    @Serializable data object SignUp : CustomerNavKey
-
-    /** The password step of sign-up. Asks for the password only - the email is known. */
-    @Serializable
-    data class SignUpPassword(val email: String) : CustomerNavKey
-
-    /**
-     * "What should we call you?" - the last step of registration, on every route.
-     *
-     * Reached only once the account exists and the shopper is signed in. It completes a profile; it
-     * does not gate access. Abandoning it must never lock anyone out.
-     */
-    @Serializable data object ProfileName : CustomerNavKey
 
     @Serializable
     data class VerifyOtp(
@@ -118,7 +104,18 @@ sealed interface CustomerNavKey : NavKey {
         val returnTo: CustomerNavKey? = null,
     ) : CustomerNavKey
 
-    @Serializable data object Recovery : CustomerNavKey
+    /** Forgot password: the emailed code, then the new password typed twice. The address is the password step's. */
+    @Serializable
+    data class Recovery(val email: String, val returnTo: CustomerNavKey? = null) : CustomerNavKey
+
+    /**
+     * A new account's steps: 1 the name, 2 the avatar, 3 an address with a number the driver can call, then "You're in".
+     * Reached only once the account exists and is signed in, so each one completes a profile and none gates access.
+     */
+    @Serializable data class JoinName(val returnTo: CustomerNavKey? = null) : CustomerNavKey
+    @Serializable data class JoinAvatar(val returnTo: CustomerNavKey? = null) : CustomerNavKey
+    @Serializable data class JoinAddress(val returnTo: CustomerNavKey? = null) : CustomerNavKey
+    @Serializable data class JoinDone(val returnTo: CustomerNavKey? = null) : CustomerNavKey
 
     // Account sub-screens
 
@@ -169,7 +166,7 @@ sealed interface CustomerNavKey : NavKey {
 
 /** What an emailed code is for - so the verify screen knows which flow to complete. */
 @Serializable
-enum class OtpPurpose { SIGN_IN, SIGN_UP, RECOVERY }
+enum class OtpPurpose { SIGN_IN, SIGN_UP }
 
 /** The four tab roots, in bar order. The single source for what a "tab" is. */
 val CUSTOMER_TAB_ROOTS: List<CustomerNavKey> = listOf(
@@ -207,12 +204,14 @@ val customerNavSavedState: SavedStateConfiguration = SavedStateConfiguration {
             subclass(CustomerNavKey.Receipt::class, CustomerNavKey.Receipt.serializer())
             subclass(CustomerNavKey.OrderDetail::class, CustomerNavKey.OrderDetail.serializer())
             subclass(CustomerNavKey.SignIn::class, CustomerNavKey.SignIn.serializer())
+            subclass(CustomerNavKey.SignInEmail::class, CustomerNavKey.SignInEmail.serializer())
             subclass(CustomerNavKey.SignInPassword::class, CustomerNavKey.SignInPassword.serializer())
-            subclass(CustomerNavKey.SignUp::class, CustomerNavKey.SignUp.serializer())
-            subclass(CustomerNavKey.SignUpPassword::class, CustomerNavKey.SignUpPassword.serializer())
-            subclass(CustomerNavKey.ProfileName::class, CustomerNavKey.ProfileName.serializer())
             subclass(CustomerNavKey.VerifyOtp::class, CustomerNavKey.VerifyOtp.serializer())
             subclass(CustomerNavKey.Recovery::class, CustomerNavKey.Recovery.serializer())
+            subclass(CustomerNavKey.JoinName::class, CustomerNavKey.JoinName.serializer())
+            subclass(CustomerNavKey.JoinAvatar::class, CustomerNavKey.JoinAvatar.serializer())
+            subclass(CustomerNavKey.JoinAddress::class, CustomerNavKey.JoinAddress.serializer())
+            subclass(CustomerNavKey.JoinDone::class, CustomerNavKey.JoinDone.serializer())
             subclass(CustomerNavKey.Saved::class, CustomerNavKey.Saved.serializer())
             subclass(CustomerNavKey.AddressBook::class, CustomerNavKey.AddressBook.serializer())
             subclass(CustomerNavKey.PaymentMethods::class, CustomerNavKey.PaymentMethods.serializer())
@@ -250,12 +249,14 @@ val ALL_CUSTOMER_ROUTES: List<CustomerNavKey> = listOf(
     CustomerNavKey.Receipt("o1"),
     CustomerNavKey.OrderDetail("o1"),
     CustomerNavKey.SignIn(),
+    CustomerNavKey.SignInEmail(CustomerNavKey.Checkout),
     CustomerNavKey.SignInPassword("a@b.c"),
-    CustomerNavKey.SignUp,
-    CustomerNavKey.SignUpPassword("a@b.c"),
-    CustomerNavKey.ProfileName,
-    CustomerNavKey.VerifyOtp("a@b.c", OtpPurpose.SIGN_IN),
-    CustomerNavKey.Recovery,
+    CustomerNavKey.VerifyOtp("a@b.c", OtpPurpose.SIGN_UP),
+    CustomerNavKey.Recovery("a@b.c"),
+    CustomerNavKey.JoinName(),
+    CustomerNavKey.JoinAvatar(),
+    CustomerNavKey.JoinAddress(),
+    CustomerNavKey.JoinDone(CustomerNavKey.Checkout),
     CustomerNavKey.Saved,
     CustomerNavKey.AddressBook,
     CustomerNavKey.PaymentMethods,
