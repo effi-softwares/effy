@@ -12,8 +12,9 @@ No migration, no new route, no contract change (101's `category.image_key`, 086'
   (`picture_not_clear` / `picture_too_small` / `picture_unreadable` / `not_uploaded` - a missing key answers 403 without list access).
   The presign refuses JPEG. IAM: delete + list-versions on `categories/*` only (contract test).
 - **Back-office**: Categories & attributes › **Upload pictures** (admin/manager) - a dialog over `StaticTable` (≤ 200 files): each file
-  matched to the ACTIVE category whose key is its name (`Fresh Fruit.png` → `fresh-fruit`), checked in the browser (type, 10 MB,
-  ≥ 512 px, four clear corners - catches a painted checkerboard), shown on a light and a dark ground, uploaded three at a time through
+  matched to the ACTIVE category whose key is its name (`Fresh Fruit.png` → `fresh-fruit`), checked in the browser (type,
+  ≥ 512 px, four clear corners - catches a painted checkerboard) and redrawn at 512 px as WebP (`preparePicture`; a 1 MB PNG
+  becomes ~20–80 KB; the largest copy a client draws is 320 px; a browser without a WebP encoder sends PNG), shown on a light and a dark ground, uploaded three at a time through
   the existing presign → PUT → PATCH. The General tab's single upload runs the same check and previews the whole picture.
 - **Website**: `MediaFrame fit="contain"` (object-contain, 9% inset); `CategoryStrip` uses it. The aisle menu keeps 16 px line icons.
 - **App**: `CategoryPicture` (core/presentation) - `ContentScale.Fit`, the copy for its size via `pictureUrl` (`core/image/Renditions.kt`,

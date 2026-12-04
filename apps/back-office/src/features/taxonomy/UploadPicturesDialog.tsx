@@ -16,7 +16,7 @@ import { StaticTable, type EffyColumnDef } from "@effy/web-kit/data-table"
 
 import { taxonomyErrorText } from "./errorText"
 import type { Category } from "./model"
-import { checkPicture, matchPictureFiles, MAX_PICTURE_FILES, PICTURE_ACCEPT, PICTURE_PROBLEM_WORDS, type PictureMatch } from "./pictures"
+import { preparePicture, matchPictureFiles, MAX_PICTURE_FILES, PICTURE_ACCEPT, PICTURE_PROBLEM_WORDS, type PictureMatch } from "./pictures"
 import { taxonomyKeys } from "./queries"
 import * as repo from "./repo"
 
@@ -97,8 +97,7 @@ export function UploadPicturesDialog({ categories, onClose }: { categories: Cate
   const previews = useRef<string[]>([])
   useEffect(() => () => previews.current.forEach((u) => URL.revokeObjectURL(u)), [])
 
-  const patch = (id: string, state: State, reason?: string) =>
-    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, state, reason } : r)))
+  const patch = (id: string, change: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...change } : r)))
 
   function choose(list: FileList | null) {
     if (!list) return
@@ -116,8 +115,8 @@ export function UploadPicturesDialog({ categories, onClose }: { categories: Cate
     previews.current = next.map((r) => r.preview)
     setRows(next)
     for (const row of next.filter((r) => r.state === "checking")) {
-      void checkPicture(row.file).then((problem) =>
-        problem ? patch(row.id, "refused", PICTURE_PROBLEM_WORDS[problem]) : patch(row.id, "ready"),
+      void preparePicture(row.file).then((ready) =>
+        patch(row.id, typeof ready === "string" ? { state: "refused", reason: PICTURE_PROBLEM_WORDS[ready] } : { state: "ready", file: ready }),
       )
     }
   }
@@ -127,12 +126,12 @@ export function UploadPicturesDialog({ categories, onClose }: { categories: Cate
     setRunning(true)
     const work = async () => {
       for (let row = queue.shift(); row; row = queue.shift()) {
-        patch(row.id, "uploading")
+        patch(row.id, { state: "uploading" })
         try {
           await repo.updateCategory(row.category!.id, { imageKey: await repo.uploadCategoryImage(row.category!.id, row.file) })
-          patch(row.id, "done")
+          patch(row.id, { state: "done" })
         } catch (err) {
-          patch(row.id, "refused", taxonomyErrorText(err))
+          patch(row.id, { state: "refused", reason: taxonomyErrorText(err) })
         }
       }
     }
@@ -153,7 +152,8 @@ export function UploadPicturesDialog({ categories, onClose }: { categories: Cate
           <DialogTitle>Upload pictures</DialogTitle>
           <DialogDescription>
             Name each file after its category’s key - bakery.png goes to Bakery. PNG or WebP with a clear background, at least
-            512 pixels, up to {MAX_PICTURE_FILES} at a time. A picture replaces the one a category already has.
+            512 pixels, up to {MAX_PICTURE_FILES} at a time. Each is made small before it is sent, and replaces the one a category
+            already has.
           </DialogDescription>
         </DialogHeader>
 

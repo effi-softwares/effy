@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { TaxonomyCategoryDTO } from "@effy/shared-types"
 
-import { fileProblem, keyOfFileName, matchPictureFiles } from "./pictures"
+import { keyOfFileName, matchPictureFiles } from "./pictures"
 
 function cat(id: string, parentId: string | null, over: Partial<TaxonomyCategoryDTO> = {}): TaxonomyCategoryDTO {
   return {
@@ -45,10 +45,4 @@ describe("127 - category pictures", () => {
     ])
   })
 
-  it("PNG or WebP up to 10 MB", () => {
-    expect(fileProblem({ type: "image/png", size: 10 })).toBeNull()
-    expect(fileProblem({ type: "image/webp", size: 10 })).toBeNull()
-    expect(fileProblem({ type: "image/jpeg", size: 10 })).toBe("type")
-    expect(fileProblem({ type: "image/png", size: 11 * 1024 * 1024 })).toBe("large")
-  })
 })

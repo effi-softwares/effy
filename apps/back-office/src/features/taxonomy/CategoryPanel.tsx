@@ -45,7 +45,7 @@ import { AttachmentEditor } from "./AttachmentEditor"
 import { refusalCode, taxonomyErrorText } from "./errorText"
 import { FormPreview } from "./FormPreview"
 import { index, isLeaf, pathOf, pathText, type Category } from "./model"
-import { checkPicture, MIN_PICTURE_SIDE, PICTURE_ACCEPT, PICTURE_PROBLEM_WORDS } from "./pictures"
+import { preparePicture, MIN_PICTURE_SIDE, PICTURE_ACCEPT, PICTURE_PROBLEM_WORDS } from "./pictures"
 import { useSetCategoryStatus, useUpdateCategory, useUploadCategoryImage } from "./queries"
 import { PicturePreview } from "./UploadPicturesDialog"
 
@@ -249,9 +249,9 @@ function GeneralTab({ category, editable }: { category: Category; editable: bool
                       e.target.value = ""
                       if (!file) return
                       setError(null)
-                      const problem = await checkPicture(file)
-                      if (problem) return setError(PICTURE_PROBLEM_WORDS[problem])
-                      upload.mutate({ id: category.id, file }, { onError: (err) => setError(taxonomyErrorText(err)) })
+                      const ready = await preparePicture(file)
+                      if (typeof ready === "string") return setError(PICTURE_PROBLEM_WORDS[ready])
+                      upload.mutate({ id: category.id, file: ready }, { onError: (err) => setError(taxonomyErrorText(err)) })
                     }}
                   />
                 </label>

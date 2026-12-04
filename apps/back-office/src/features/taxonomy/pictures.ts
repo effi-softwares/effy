@@ -11,7 +11,6 @@ export const PICTURE_ACCEPT = PICTURE_TYPES.join(",")
 
 export const PICTURE_PROBLEM_WORDS = {
   type: "Use a PNG or WebP picture.",
-  large: "The picture is larger than 10 MB.",
   small: `The picture must be at least ${MIN_PICTURE_SIDE} pixels on its longer side.`,
   opaque: "The picture has no clear background.",
   unreadable: "This file can't be read as a picture.",
@@ -50,36 +49,41 @@ export function matchPictureFiles(files: readonly File[], categories: readonly C
   })
 }
 
-export function fileProblem(file: Pick<File, "type" | "size">): PictureProblem | null {
+/**
+ * Checks a picture and makes it small for upload: the decoded size, then the corners (a painted ground or checkerboard is
+ * not a clear background), then the picture redrawn at most {@link MIN_PICTURE_SIDE} px as WebP - the largest the app and
+ * website draw it is 320 px. Answers the file to upload, or what is wrong.
+ */
+export async function preparePicture(file: File): Promise<File | PictureProblem> {
   if (!PICTURE_TYPES.includes(file.type)) return "type"
-  if (file.size > 10 * 1024 * 1024) return "large"
-  return null
-}
-
-/** Type and size, then the decoded size and corners: a painted ground or checkerboard is not a clear background. */
-export async function checkPicture(file: File): Promise<PictureProblem | null> {
-  const early = fileProblem(file)
-  if (early) return early
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)
   } catch {
     return "unreadable"
   }
-  const { width, height } = bitmap
+  const scale = Math.min(1, MIN_PICTURE_SIDE / Math.max(bitmap.width, bitmap.height))
+  const width = Math.round(bitmap.width * scale)
+  const height = Math.round(bitmap.height * scale)
+  const small = Math.max(bitmap.width, bitmap.height) < MIN_PICTURE_SIDE
   const canvas = document.createElement("canvas")
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext("2d")
-  ctx?.drawImage(bitmap, 0, 0)
+  ctx?.drawImage(bitmap, 0, 0, width, height)
   bitmap.close()
-  if (Math.max(width, height) < MIN_PICTURE_SIDE) return "small"
-  if (!ctx) return null
+  if (small) return "small"
+  if (!ctx) return file
   const corners = [
     [0, 0],
     [width - 1, 0],
     [0, height - 1],
     [width - 1, height - 1],
   ]
-  return corners.every(([x, y]) => ctx.getImageData(x!, y!, 1, 1).data[3]! <= 24) ? null : "opaque"
+  if (!corners.every(([x, y]) => ctx.getImageData(x!, y!, 1, 1).data[3]! <= 24)) return "opaque"
+  // A browser that cannot write WebP (older Safari) writes PNG instead.
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp", 0.85))
+  if (!blob || blob.size >= file.size) return file
+  const ext = blob.type === "image/webp" ? "webp" : "png"
+  return new File([blob], `${file.name.replace(/\.[^.]*$/, "")}.${ext}`, { type: blob.type })
 }
