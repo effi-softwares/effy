@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * `mailer.ts` delegates to `@effy/email-kit/send`; these assert, through the SES mock, what reaches
+ * `mailer.ts` delegates to `@effy/emails/send`; these assert, through the SES mock, what reaches
  * SES and that the security rules hold (throw on failure, unknown user → simulator, code only in the message).
  */
 
@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const k of ["MAIL_SENDER", "MAIL_REPLY_TO", "MAIL_CONFIGURATION_SET", "MAIL_POSTAL_ADDRESS"]) {
+  for (const k of ["MAIL_SENDER", "MAIL_REPLY_TO", "MAIL_CONFIGURATION_SET"]) {
     delete process.env[k];
   }
   vi.resetModules();
@@ -92,7 +92,7 @@ describe("sendCode", () => {
     await sendCode({ to: "person@example.com", code: "123456", profile: PROFILE, phantom: false });
 
     const body = lastInput().Content.Simple.Body;
-    expect(body.Html?.Data).toContain("<!doctype html>");
+    expect(body.Html?.Data).toContain("<!DOCTYPE html>");
     expect(body.Html?.Data).toContain("123456");
     expect(body.Text?.Data).toContain("123456");
     // A purpose-written text part, not stripped HTML.
@@ -119,13 +119,14 @@ describe("sendCode", () => {
     expect(lastInput().FromEmailAddress).toBe("Effy <no-reply@dev.effyshopping.com>");
   });
 
-  it("⚠ carries the code in the subject and the message body — and NOWHERE else in the request", async () => {
+  it("⚠ carries the code in the message body only — never the subject (lock screens, provider logs), a tag or a header", async () => {
     const { sendCode } = await loadMailer();
     await sendCode({ to: "person@example.com", code: "424242", profile: PROFILE, phantom: false });
 
     const input = lastInput();
-    expect(input.Content.Simple.Subject.Data).toContain("424242");
-    // The code appears in no tag, header, sender or reply address.
+    expect(input.Content.Simple.Subject.Data).not.toContain("424242");
+    expect(input.Content.Simple.Body.Html.Data).toContain("424242");
+    // The code appears in no subject, tag, header, sender or reply address.
     expect(
       JSON.stringify({ ...input, Content: undefined, Destination: undefined }),
     ).not.toContain("424242");

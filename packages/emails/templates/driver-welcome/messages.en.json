@@ -1,0 +1,12 @@
+{
+  "subject": "Your {product} account is ready",
+  "preheader": "Sign in to the app with this email address and a six-digit code.",
+  "right": "Welcome",
+  "eyebrow": "Welcome, {name}",
+  "fact": "You're on the team",
+  "line": "Your {product} account is ready.",
+  "how": "Open the Effy Driver app on your phone and sign in with this email address. We'll email you a six-digit code each time.",
+  "safe": "This email has no code and no password in it. If you didn't expect it, you can ignore it.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you have a new {product} account."
+}

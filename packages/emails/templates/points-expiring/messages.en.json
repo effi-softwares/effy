@@ -1,0 +1,12 @@
+{
+  "subject": "{points} {product} points expire on {date}",
+  "preheader": "Use them before then - they're worth {value}.",
+  "right": "Points",
+  "eyebrow": "Expiring on {date}",
+  "fact": "{points} points",
+  "line": "They're worth {value}. Use them before then: after that they can't be used.",
+  "cta": "Start shopping",
+  "balance": "See your balance",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you have an {product} account."
+}

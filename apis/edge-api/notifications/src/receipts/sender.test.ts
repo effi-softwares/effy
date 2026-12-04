@@ -78,22 +78,21 @@ describe("077 - deliveryLinesVars", () => {
   it("labels each line in the checkout's words and formats the amount, the saving negative", () => {
     expect(
       deliveryLinesVars([{ kind: "delivery", amount: "6.00" }, { kind: "window_surcharge", amount: "2.00" }, { kind: "free_delivery", amount: "-8.00" }], "AUD"),
-    ).toEqual({
-      hasDeliveryLines: true,
-      deliveryLines: [
-        { label: "Delivery", amount: "$6.00" },
-        { label: "Window surcharge", amount: "$2.00" },
-        { label: "Free delivery", amount: "-$8.00" },
-      ],
-    });
+    ).toEqual([
+      { label: "Delivery", amount: "$6.00" },
+      { label: "Window surcharge", amount: "$2.00" },
+      { label: "Free delivery", amount: "-$8.00" },
+    ]);
   });
 
-  it("no lines, no line block", () => {
-    expect(deliveryLinesVars([], "AUD")).toEqual({ hasDeliveryLines: false, deliveryLines: [] });
+  it("no lines: the order's one fee, and nothing when it is zero", () => {
+    expect(deliveryLinesVars([], "AUD")).toEqual([]);
+    expect(deliveryLinesVars([], "AUD", "0.00")).toEqual([]);
+    expect(deliveryLinesVars([], "AUD", "8.00")).toEqual([{ label: "Delivery", amount: "$8.00" }]);
   });
 
   it("a kind this build does not know is dropped, never printed as a code", () => {
-    expect(deliveryLinesVars([{ kind: "surge", amount: "9.00" }], "AUD").deliveryLines).toEqual([]);
+    expect(deliveryLinesVars([{ kind: "surge", amount: "9.00" }], "AUD")).toEqual([]);
   });
 });
 
@@ -106,28 +105,24 @@ describe("deliveryVars - 079: who delivers decides what the receipt says", () =>
   // A courier order's packages hold "standard", no day, no window: routing.
   const routed = { method: "standard", promised_from: null, promised_to: null, window_start: null, window_end: null };
 
-  it("a courier order: the two shared sentences, no method word, and the estimate it was SOLD", () => {
+  it("a courier order: the estimate it was SOLD, said as an estimate in the two shared sentences", () => {
     const v = deliveryVars({ delivery_type: "courier", courier_estimate: "2–4 business days" }, [routed, routed], now);
     expect(v).toEqual({
-      deliveryLabel: "Courier delivery",
-      deliveryEstimate: "Delivered by a courier partner. Usually arrives in 2–4 business days - an estimate, not a guaranteed date.",
-      deliveryMethod: "",
-      deliveryPreheader: "Usually arrives in 2–4 business days - an estimate, not a guaranteed date.",
+      arrival: "2–4 business days",
+      arrivalNote: "Delivered by a courier partner. Usually arrives in 2–4 business days - an estimate, not a guaranteed date.",
+      preheader: "Usually arrives in 2–4 business days - an estimate, not a guaranteed date.",
     });
     expect(Object.values(v).join(" ")).not.toMatch(/standard|same-day|confirm|today|tomorrow|multiple/i);
   });
 
-  it("an Effy order reads exactly as it did before 079", () => {
+  it("an Effy order: its window, as the order page says it", () => {
     expect(deliveryVars({ delivery_type: "effy", courier_estimate: null }, [window, window], now)).toEqual({
-      deliveryLabel: "Arriving", deliveryEstimate: "today, 5 pm – 7 pm", deliveryMethod: "Same-day", deliveryPreheader: "Arriving today, 5 pm – 7 pm.",
+      arrival: "Today, 5 pm – 7 pm", preheader: "Arriving today, 5 pm – 7 pm.",
     });
   });
 
-  it("an order placed before 079 has no delivery type and reads as it always has", () => {
-    expect(deliveryVars({}, [routed], now)).toEqual({
-      deliveryLabel: "Arriving", deliveryEstimate: "a date we'll confirm", deliveryMethod: "Standard", deliveryPreheader: "Arriving a date we'll confirm.",
-    });
-    expect(deliveryVars({ delivery_type: null, courier_estimate: null }, [window], now).deliveryLabel).toBe("Arriving");
+  it("with no promise it says the date will be confirmed", () => {
+    expect(deliveryVars({}, [routed], now)).toEqual({ arrival: "A date we'll confirm", preheader: "Arriving a date we'll confirm." });
   });
 });
 
@@ -141,15 +136,15 @@ describe("deliveryVars - 085: what was sold, not what the packages carry", () =>
 
   it("a day with no time: the day, 'any time during the day', and no hours", () => {
     const v = deliveryVars({ delivery_type: "effy", delivery_promise: "day" }, [anyTime("2026-10-10"), anyTime("2026-10-10")], now);
-    expect(v.deliveryEstimate).toBe("Sat 10 Oct, any time during the day");
+    expect(v).toEqual({ arrival: "Sat 10 Oct", arrivalNote: "Any time during the day", preheader: "Arriving Sat 10 Oct, any time during the day." });
     expect(Object.values(v).join(" ")).not.toMatch(/\b(am|pm)\b/);
   });
 
   it("⚠ as soon as possible: the estimate, said as one - never the day it was planned for", () => {
     const v = deliveryVars({ delivery_type: "effy", delivery_promise: "asap", asap_estimate: "usually within 2–3 days" }, [anyTime("2026-10-08")], now);
     expect(v).toEqual({
-      deliveryLabel: "Delivered by Effy", deliveryEstimate: "As soon as possible - usually within 2–3 days", deliveryMethod: "",
-      deliveryPreheader: "As soon as possible - usually within 2–3 days.",
+      arrival: "As soon as possible", arrivalNote: "Usually within 2–3 days.",
+      preheader: "As soon as possible - usually within 2–3 days.",
     });
     expect(Object.values(v).join(" ")).not.toMatch(/today|\b(am|pm)\b|Oct/);
   });

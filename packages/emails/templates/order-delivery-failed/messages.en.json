@@ -1,0 +1,12 @@
+{
+  "subject": "We couldn't deliver your order {order}",
+  "preheader": "We'll be in touch to arrange another time.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "Delivery missed",
+  "fact": "We couldn't deliver",
+  "next": "We'll be in touch to arrange another time. Is there something we should know, like a gate code or a better time? Reply to this email.",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

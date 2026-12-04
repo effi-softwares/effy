@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { MAIL_ENV_KEYS } from "@effy/email-kit";
+import { MAIL_ENV_KEYS } from "@effy/emails";
 
 /** Reads the real serverless.yml: it must declare every variable email-kit reads. */
 
@@ -43,15 +43,6 @@ describe("mail deployment configuration", () => {
         /\$\{ssm:\/effy\/\$\{sls:stage\}\/ses\/[a-z_]+\}/,
       );
     }
-  });
-
-  it("⚠ resolves the postal address from the SSM mail contract", () => {
-    const yaml = readFileSync(resolve(serviceRoot, "serverless.yml"), "utf8");
-    const line = yaml.split("\n").find((l) => /^\s*MAIL_POSTAL_ADDRESS:/.test(l));
-    expect(line, "MAIL_POSTAL_ADDRESS is not declared").toBeDefined();
-    expect(line, "MAIL_POSTAL_ADDRESS must come from /effy/<env>/mail/*").toMatch(
-      /\$\{ssm:\/effy\/\$\{sls:stage\}\/mail\/[a-z_]+/,
-    );
   });
 
   it("⚠ hardcodes no sender address anywhere in the deployment config", () => {

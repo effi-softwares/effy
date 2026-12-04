@@ -1,5 +1,5 @@
 import { logger } from "@effy/edge-shared"
-import { sendEmail } from "@effy/email-kit/send"
+import { sendEmail } from "@effy/emails/send"
 
 /**
  * "Your password changed": the only control that catches a takeover that succeeded. Never a reset link
@@ -13,7 +13,7 @@ export async function notifyPasswordChanged(input: {
 }): Promise<void> {
   await sendEmail(
     "account-password-changed",
-    { isFirstPassword: input.isFirstPassword },
+    { change: input.isFirstPassword ? "added" : "changed" },
     { to: input.to, audience: "customer" },
     logger,
   )

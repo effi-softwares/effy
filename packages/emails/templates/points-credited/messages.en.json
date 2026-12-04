@@ -1,0 +1,13 @@
+{
+  "subject": "You've received {points} {product} points",
+  "preheader": "They're worth {value} off your next order.",
+  "right": "Points",
+  "eyebrow": "Points added",
+  "fact": "{points} points",
+  "line": "{reason}. They're worth {value} off anything at checkout, delivery included.",
+  "cta": "See your points",
+  "useBy": "Use them by",
+  "fine": "Points have no cash value and can't be exchanged for money.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you have an {product} account."
+}

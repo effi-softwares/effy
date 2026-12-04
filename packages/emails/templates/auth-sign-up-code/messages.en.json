@@ -1,0 +1,10 @@
+{
+  "subject": "Confirm your email for {product}",
+  "preheader": "Enter the code to finish creating your account.",
+  "right": "New account",
+  "eyebrow": "Your code to confirm your email",
+  "line": "Enter it to finish creating your {product} account. It works once.",
+  "safe": "Didn't create an account? Ignore this email. Nothing happens without the code.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because this email address was used with {product}."
+}

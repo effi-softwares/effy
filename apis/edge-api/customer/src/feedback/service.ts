@@ -1,5 +1,5 @@
 import { logger } from "@effy/edge-shared"
-import { sendEmail } from "@effy/email-kit/send"
+import { sendEmail } from "@effy/emails/send"
 import {
   EMAIL_MAX_LENGTH,
   EMAIL_SHAPE,

@@ -1,5 +1,5 @@
 import { logger, offsetListPage } from "@effy/edge-shared"
-import { sendEmail } from "@effy/email-kit/send"
+import { sendEmail } from "@effy/emails/send"
 import {
   FEEDBACK_CATEGORY_LABELS,
   FEEDBACK_NOTE_MAX,

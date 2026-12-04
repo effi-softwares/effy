@@ -33,7 +33,6 @@ beforeEach(() => {
   process.env.BACK_OFFICE_USER_POOL_ID = "ap-southeast-2_BACKOFFICE";
   process.env.MAIL_SENDER = "Effy <no-reply@dev.effyshopping.com>";
   process.env.MAIL_REPLY_TO = "hello@effyshopping.com";
-  process.env.MAIL_POSTAL_ADDRESS = "1 Test St, Sydney NSW";
 });
 
 afterEach(() => {
@@ -44,7 +43,6 @@ afterEach(() => {
     "BACK_OFFICE_USER_POOL_ID",
     "MAIL_SENDER",
     "MAIL_REPLY_TO",
-    "MAIL_POSTAL_ADDRESS",
     "MAIL_REPLY_TO_INTERNAL",
   ]) {
     delete process.env[k];
@@ -57,7 +55,7 @@ describe("CustomMessage interceptor — branding", () => {
   it("renders the sign-up code email for a customer sign-up", async () => {
     const out = await handler(makeEvent("CustomMessage_SignUp"));
     expect(out.response.emailSubject).toBe("Confirm your email for Effy");
-    expect(out.response.emailMessage).toContain("<!doctype html>");
+    expect(out.response.emailMessage).toContain("<!DOCTYPE html>");
     // The placeholder is emitted verbatim; Cognito substitutes the code.
     expect(out.response.emailMessage).toContain("{####}");
   });
@@ -209,7 +207,7 @@ describe("CustomMessage interceptor — log discipline", () => {
 
     const all = logged.join("\n");
     expect(all).not.toContain("person@example.com");
-    expect(all).not.toContain("<!doctype html>");
+    expect(all).not.toContain("<!DOCTYPE html>");
     expect(all).not.toContain("email_verified");
   });
 

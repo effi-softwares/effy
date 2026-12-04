@@ -1,5 +1,0 @@
-<mj-section padding="32px 32px 20px 32px">
-  <mj-column>
-    <mj-text mj-class="wordmark">{{effyProductName}}</mj-text>
-  </mj-column>
-</mj-section>

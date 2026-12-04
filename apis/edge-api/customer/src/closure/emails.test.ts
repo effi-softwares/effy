@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const sendEmail = vi.fn()
 const emitMetric = vi.fn()
-vi.mock("@effy/email-kit/send", () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }))
+vi.mock("@effy/emails/send", () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }))
 vi.mock("@effy/edge-shared", () => ({
   emitMetric: (...a: unknown[]) => emitMetric(...a),
   HOUSEKEEPING_METRIC_NAMESPACE: "Effy/Housekeeping",

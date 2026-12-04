@@ -8,7 +8,7 @@ vi.mock("./repo", () => ({
   upsertSubscriber: (...a: unknown[]) => upsertSubscriber(...a),
   confirmSubscriber: (...a: unknown[]) => confirmSubscriber(...a),
 }))
-vi.mock("@effy/email-kit/send", () => ({
+vi.mock("@effy/emails/send", () => ({
   sendEmail: (...a: unknown[]) => sendEmail(...a),
 }))
 vi.mock("@effy/edge-shared", () => ({

@@ -2,7 +2,7 @@ import { GetObjectCommand, NoSuchKey, PutObjectCommand, type S3Client } from "@a
 import sharp from "sharp";
 
 import type { RenditionFailure, RenditionRepository } from "./repository";
-import { isOriginalKey, renditionKey, widthsFor } from "./widths";
+import { emailCopyKey, isOriginalKey, renditionKey, widthsFor } from "./widths";
 
 /** Larger pictures are refused, not decoded (decompression bombs). */
 export const MAX_INPUT_PIXELS = 50_000_000;
@@ -13,6 +13,10 @@ const VECTOR_KEY = /^promotions\/home-hero-[^/]+\//;
 /** The density a drawing is rendered at is chosen per copy; this caps it (a tiny viewBox asked for 1280 px wide). */
 const MAX_VECTOR_DENSITY = 2400;
 const WEBP = { quality: 78, effort: 4 } as const;
+/** The email copies: JPEG, every transparent pixel on white (a mail program shows the page behind as black or white). */
+const JPEG = { quality: 82, mozjpeg: true } as const;
+const EMAIL_THUMB = 160;
+const EMAIL_WIDE = 1072;
 
 export type RenderOutcome =
   | { kind: "ready"; widths: number[] }
@@ -81,6 +85,7 @@ export async function render(key: string, deps: RenderDeps): Promise<RenderOutco
 
   const widths = widthsFor(width);
   try {
+    await writeEmailCopies(key, original, width, deps);
     for (const w of widths) {
       const body = await sharp(original, { limitInputPixels: MAX_INPUT_PIXELS })
         .rotate()
@@ -98,8 +103,27 @@ export async function render(key: string, deps: RenderDeps): Promise<RenderOutco
     return { kind: "failed", failure: "corrupt" };
   }
 
-  await deps.repo.recordReady(key, widths, width, height);
+  await deps.repo.recordReady(key, widths, width, height, true);
   return { kind: "ready", widths };
+}
+
+/**
+ * The two JPEGs an email may name (`emailPictureUrl`): `email-thumb.jpg`, the whole picture inside 160 x 160 on white, and
+ * `email-wide.jpg`, up to 1072 px wide (never enlarged).
+ */
+async function writeEmailCopies(key: string, original: Buffer, width: number, deps: RenderDeps): Promise<void> {
+  const base = () => sharp(original, { limitInputPixels: MAX_INPUT_PIXELS }).rotate().flatten({ background: "#ffffff" });
+  const thumb = await base()
+    .resize({ width: EMAIL_THUMB, height: EMAIL_THUMB, fit: "contain", background: "#ffffff" })
+    .jpeg(JPEG)
+    .toBuffer();
+  const wide = await base()
+    .resize({ width: Math.min(EMAIL_WIDE, width), withoutEnlargement: true })
+    .jpeg(JPEG)
+    .toBuffer();
+  for (const [kind, body] of [["thumb", thumb], ["wide", wide]] as const) {
+    await deps.s3.send(new PutObjectCommand({ Bucket: deps.bucket, Key: emailCopyKey(key, kind), Body: body, ContentType: "image/jpeg" }));
+  }
 }
 
 /**

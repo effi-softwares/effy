@@ -1,0 +1,12 @@
+{
+  "subject": "We got your feedback - {product}",
+  "preheader": "Thanks for taking the time. Here's your reference.",
+  "right": "Feedback",
+  "eyebrow": "Feedback received",
+  "fact": "Thank you",
+  "line": "We've received what you sent us about “{category}” and a real person will read it.",
+  "reference": "Your reference",
+  "reply": "Keep it in case you want to mention this feedback to us. If it needs a reply, we'll email you back at this address.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you sent feedback to {product}."
+}

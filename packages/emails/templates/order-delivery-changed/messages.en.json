@@ -1,0 +1,11 @@
+{
+  "subject": "A change to the delivery of order {order}",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "A change to your order",
+  "fact": "New delivery",
+  "arriving": "Now arriving",
+  "sorry": "Sorry for the change. Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

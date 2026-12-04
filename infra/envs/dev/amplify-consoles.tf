@@ -189,6 +189,16 @@ resource "aws_ssm_parameter" "web_back_office_url" {
   tier        = "Standard"
 }
 
+# /effy/<env>/web/shop_url: the shop console's address, named in the shop welcome email (2026-12-04). Read by edge-admin at
+# deploy (required, no default) - apply this before deploying `admin`, and redeploy `admin` after it changes.
+resource "aws_ssm_parameter" "web_shop_url" {
+  name        = "/effy/${var.env}/web/shop_url"
+  description = "The shop console's origin for this environment. Read by edge-admin (the shop welcome email)."
+  type        = "String"
+  value       = module.amplify_shop_web.storefront_url
+  tier        = "Standard"
+}
+
 # The three apps' incoming build webhooks, keyed by appRoot (the key scripts/amplify-affected.mjs prints).
 # Copied into the repo secret AMPLIFY_WEBHOOKS_<ENV> by `make amplify-hooks ENV=...`; read only by
 # .github/workflows/amplify-deploy.yml. Null values when amplify_build_trigger = "push".

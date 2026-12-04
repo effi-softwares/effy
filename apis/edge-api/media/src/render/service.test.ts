@@ -8,7 +8,7 @@ import { render } from "./service";
 /** An in-memory bucket and a recording repository. */
 function harness(objects: Record<string, Buffer>) {
   const written = new Map<string, { body: Buffer; type?: string }>();
-  const rows: { key: string; status: "ready" | "failed"; widths?: readonly number[]; failure?: RenditionFailure; w?: number | null; h?: number | null }[] = [];
+  const rows: { key: string; status: "ready" | "failed"; widths?: readonly number[]; failure?: RenditionFailure; w?: number | null; h?: number | null; emailCopy?: boolean }[] = [];
   const s3 = {
     send: async (cmd: unknown) => {
       if (cmd instanceof GetObjectCommand) {
@@ -24,7 +24,7 @@ function harness(objects: Record<string, Buffer>) {
     },
   };
   const repo: RenditionRepository = {
-    recordReady: async (key, widths, w, h) => void rows.push({ key, status: "ready", widths, w, h }),
+    recordReady: async (key, widths, w, h, emailCopy) => void rows.push({ key, status: "ready", widths, w, h, ...(emailCopy ? { emailCopy } : {}) }),
     recordFailed: async (key, failure, w, h) => void rows.push({ key, status: "failed", failure, w, h }),
   };
   return { deps: { s3: s3 as never, bucket: "b", repo }, written, rows };
@@ -37,11 +37,24 @@ describe("render (086 contracts/rendition-worker.md)", () => {
   it("a 2000 px photo gets the four standard copies, as WebP, under renditions/", async () => {
     const h = harness({ "products/o/a.jpg": await image(2000, 1500).jpeg().toBuffer() });
     expect(await render("products/o/a.jpg", h.deps)).toEqual({ kind: "ready", widths: [160, 320, 640, 1280] });
-    expect([...h.written.keys()]).toEqual([160, 320, 640, 1280].map((w) => `renditions/products/o/a/w${w}.webp`));
+    expect([...h.written.keys()].filter((k) => k.endsWith(".webp"))).toEqual([160, 320, 640, 1280].map((w) => `renditions/products/o/a/w${w}.webp`));
     const w320 = await sharp(h.written.get("renditions/products/o/a/w320.webp")!.body).metadata();
     expect([w320.format, w320.width, w320.height]).toEqual(["webp", 320, 240]);
     expect(h.written.get("renditions/products/o/a/w320.webp")!.type).toBe("image/webp");
-    expect(h.rows).toEqual([{ key: "products/o/a.jpg", status: "ready", widths: [160, 320, 640, 1280], w: 2000, h: 1500 }]);
+    expect(h.rows).toEqual([{ key: "products/o/a.jpg", status: "ready", widths: [160, 320, 640, 1280], w: 2000, h: 1500, emailCopy: true }]);
+  });
+
+  it("writes the two email JPEGs: a 160 x 160 thumb on white and a wide copy never enlarged", async () => {
+    const h = harness({ "promotions/messages-1/p.png": await image(500, 250, 4).png().toBuffer() });
+    await render("promotions/messages-1/p.png", h.deps);
+    const thumb = h.written.get("renditions/promotions/messages-1/p/email-thumb.jpg")!;
+    const wide = h.written.get("renditions/promotions/messages-1/p/email-wide.jpg")!;
+    expect([thumb.type, wide.type]).toEqual(["image/jpeg", "image/jpeg"]);
+    const t = await sharp(thumb.body).metadata();
+    expect([t.format, t.width, t.height, t.hasAlpha]).toEqual(["jpeg", 160, 160, false]);
+    const w = await sharp(wide.body).metadata();
+    expect([w.format, w.width, w.height]).toEqual(["jpeg", 500, 250]);
+    expect(h.rows[0]).toMatchObject({ status: "ready", emailCopy: true });
   });
 
   it("a 1000 px photo's largest copy is the photo's own width - never an enlarged 640", async () => {

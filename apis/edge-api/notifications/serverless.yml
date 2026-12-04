@@ -48,12 +48,11 @@ provider:
     # Only the service-account secret's ARN; unset, the worker fails open and leaves rows pending.
     FCM_SERVICE_ACCOUNT_ARN: ${ssm:/effy/${sls:stage}/notifications/fcm_service_account_arn}
     FCM_PROJECT_ID: ${ssm:/effy/${sls:stage}/notifications/fcm_project_id}
-    # Every key in email-kit's MAIL_ENV_KEYS must be declared (config.contract.test.ts checks).
+    # Every key in @effy/emails' MAIL_ENV_KEYS must be declared (config.contract.test.ts checks).
     MAIL_SENDER: ${ssm:/effy/${sls:stage}/ses/sender}
     MAIL_REPLY_TO: ${ssm:/effy/${sls:stage}/ses/reply_to}
     MAIL_REPLY_TO_INTERNAL: ${ssm:/effy/${sls:stage}/ses/reply_to_internal, ''}
     MAIL_CONFIGURATION_SET: ${ssm:/effy/${sls:stage}/ses/configuration_set}
-    MAIL_POSTAL_ADDRESS: ${ssm:/effy/${sls:stage}/mail/postal_address, ''}
     WEB_SITE_URL: ${ssm:/effy/${sls:stage}/web/site_url, ''}
     # 115: the edge API's public address, for the one-click unsubscribe header in marketing email.
     EDGE_API_URL: ${ssm:/effy/${sls:stage}/edge/api_endpoint}

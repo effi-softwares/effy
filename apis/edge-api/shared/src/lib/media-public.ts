@@ -3,6 +3,8 @@
 // (`local.public_media_prefixes` in media.tf; `media-public.guard.test.ts` holds the two together). The
 // same bucket holds courier labels and delivery proof, which must never get a public address: this is
 // the only builder, and it refuses any key outside the set. Those are read through `presignRead`.
+import { emailPictureUrl } from "@effy/shared-types";
+
 import { logger } from "./logger";
 
 export const PUBLIC_MEDIA_PREFIXES = ["products", "promotions", "categories", "renditions"] as const;
@@ -40,10 +42,25 @@ export function publicImageUrl(storageKey: string | null | undefined): string | 
 
 /**
  * SQL: the widths of a picture's ready copies (subquery on its storage key); null when none, so a client
- * never names a missing copy. The one reader of `public.media_rendition`; its writer is the media worker.
+ * never names a missing copy. With `emailCopySql`, the one reader of `public.media_rendition`; its writer is the media worker.
  */
 export function renditionWidthsSql(keyExpr: string): string {
   return `(SELECT mr.widths FROM public.media_rendition mr WHERE mr.storage_key = ${keyExpr} AND mr.status = 'ready')`;
+}
+
+/** SQL: whether a picture's email JPEGs exist (subquery on its storage key); null or false when they do not. */
+export function emailCopySql(keyExpr: string): string {
+  return `(SELECT mr.email_copy FROM public.media_rendition mr WHERE mr.storage_key = ${keyExpr} AND mr.status = 'ready')`;
+}
+
+/**
+ * The address of a picture's email JPEG (`emailPictureUrl`), or undefined when it has none yet: an email never names
+ * a WebP (classic Outlook and some webmail cannot show one) nor a copy that does not exist.
+ */
+export function emailPictureAddress(storageKey: string | null | undefined, emailCopy: boolean | null | undefined, kind: "thumb" | "wide"): string | undefined {
+  if (!emailCopy) return undefined;
+  const url = publicImageUrl(storageKey);
+  return url ? emailPictureUrl(url, kind) : undefined;
 }
 
 /** Ascending; [] for none. */

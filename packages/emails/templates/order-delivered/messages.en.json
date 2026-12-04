@@ -1,0 +1,18 @@
+{
+  "subject": "Your {product} order {order} has arrived",
+  "preheader": "Delivered on {date}.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "Delivered",
+  "fact": "It's here",
+  "line": "Your order arrived on {date}. Thanks for shopping with {product}.",
+  "s1": "Confirmed",
+  "s2": "Packed",
+  "s3": "On its way",
+  "s4": "Delivered",
+  "photo": "Your driver took a photo of where they left it.",
+  "seePhoto": "See the photo",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

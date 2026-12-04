@@ -1,0 +1,12 @@
+{
+  "subject": "A reply to your {product} feedback ({ref})",
+  "preheader": "A reply from the Effy team.",
+  "right": "Feedback",
+  "eyebrow": "A reply to your feedback",
+  "fact": "Here's our reply",
+  "line": "Thanks again for writing in about “{category}” (reference {ref}).",
+  "youWrote": "You wrote",
+  "more": "Want to add something? Just reply to this email.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you sent feedback to {product}."
+}

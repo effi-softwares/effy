@@ -1,0 +1,15 @@
+{
+  "subject": "Your order {order} is out for delivery",
+  "preheader": "Arriving {arrival}. It's on the van.",
+  "order": "Order {order}",
+  "view": "Follow your order",
+  "eyebrow": "Out for delivery",
+  "line": "Your {product} driver has your order and it's on its way to you.",
+  "s1": "Confirmed",
+  "s2": "Packed",
+  "s3": "On its way",
+  "s4": "Delivered",
+  "phone": "Keep your phone nearby: your driver calls the number on your delivery address if they can't find you.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

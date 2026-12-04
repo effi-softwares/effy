@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 
 import { logger } from "@effy/edge-shared"
-import { sendEmail } from "@effy/email-kit/send"
+import { sendEmail } from "@effy/emails/send"
 import type { NewsletterConfirmResult, NewsletterSubscribeResult } from "@effy/shared-types"
 import { EMAIL_MAX_LENGTH, EMAIL_SHAPE } from "@effy/shared-types"
 

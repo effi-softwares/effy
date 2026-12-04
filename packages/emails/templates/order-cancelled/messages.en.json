@@ -1,0 +1,13 @@
+{
+  "subject": "Your {product} order {order} was cancelled",
+  "preheader": "Nothing more will be delivered.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "Sorry",
+  "fact": "Order cancelled",
+  "line": "Your order was cancelled, so nothing more will be delivered.",
+  "refunded": "We've refunded",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

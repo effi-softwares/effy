@@ -1,12 +1,12 @@
 // Resolves what it renders at send time from the entity id: the outbox carries routing ids only. The
 // address was snapshotted at enqueue and is never looked up here.
-import { logger, pooled, type Queryable } from "@effy/edge-shared";
+import { emailCopySql, emailPictureAddress, logger, pooled, type Queryable } from "@effy/edge-shared";
 import { customerCompensationOf } from "@effy/edge-shared/delivery";
 import { customerWords, type EntryKind } from "@effy/edge-shared/points";
 import { compensationLine, courierEstimateSentence, customerWebUrlFor, DELIVERY_TYPE_WORDS, DRIVER_PIN_EMAILS, formatArrival, movedLines, OPERATING_TZ } from "@effy/shared-types";
-import { emailRecipientOf, isSuppressed, messageEmailVars, type MessageEmail } from "@effy/edge-shared/notifications";
-import { identityFromEnv, MailConfigError } from "@effy/email-kit";
-import { sendEmail } from "@effy/email-kit/send";
+import { emailImageOf, emailRecipientOf, isSuppressed, messageEmailVars, type MessageEmail } from "@effy/edge-shared/notifications";
+import { identityFromEnv, MailConfigError, type DataFor } from "@effy/emails";
+import { sendEmail } from "@effy/emails/send";
 
 import type { SendResult } from "../fcm/sender";
 import type { NotificationType } from "@effy/edge-shared/notifications";
@@ -88,9 +88,7 @@ async function loadCancelled(orderId: string, db: Queryable) {
   const card = r.card_amount === null ? Number(r.amount ?? 0) : Number(r.card_amount);
   return {
     orderNumber: r.order_number,
-    hasRefund: refunded,
-    refundAmount: refunded ? aud(r.amount!) : "",
-    whenLine: refunded ? whenLineOf(card, r.points_returned ?? 0) : "",
+    ...(refunded ? { refund: { amount: aud(r.amount!), whenLine: whenLineOf(card, r.points_returned ?? 0) } } : {}),
   };
 }
 
@@ -99,12 +97,14 @@ async function loadUnavailable(orderId: string, db: Queryable) {
   const order = (await db.query<{ order_number: string }>(`SELECT order_number FROM public."order" WHERE id = $1`, [orderId])).rows[0];
   if (!order) return null;
   const items = (
-    await db.query<{ name: string; quantity: number }>(
+    await db.query<{ name: string; quantity: number; image_key: string | null; email_copy: boolean | null }>(
       `SELECT CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END AS name,
-              CASE WHEN sf.status = 'unfulfillable' THEN oi.quantity ELSE fi.unavailable_quantity END AS quantity
+              CASE WHEN sf.status = 'unfulfillable' THEN oi.quantity ELSE fi.unavailable_quantity END AS quantity,
+              pm.storage_key AS image_key, ${emailCopySql("pm.storage_key")} AS email_copy
          FROM public.shop_fulfillment sf
          JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
          LEFT JOIN public.fulfillment_item fi ON fi.shop_fulfillment_id = sf.id AND fi.order_item_id = oi.id
+         LEFT JOIN public.product_media pm ON pm.product_id = oi.product_id AND pm.is_primary
         WHERE sf.order_id = $1
           AND (sf.status = 'unfulfillable'
                OR (sf.status IN ('ready_for_pickup', 'collected', 'delivered') AND fi.unavailable_quantity > 0))
@@ -113,7 +113,12 @@ async function loadUnavailable(orderId: string, db: Queryable) {
     )
   ).rows;
   if (items.length === 0) return null;
-  return { orderNumber: order.order_number, items: items.map((i) => ({ name: i.name, quantity: String(i.quantity) })) };
+  return {
+    orderNumber: order.order_number,
+    count: items.length,
+    // The email lists at most 60 (its cap); the count is all of them.
+    items: items.slice(0, 60).map((i) => ({ name: i.name, quantity: String(i.quantity), imageUrl: emailPictureAddress(i.image_key, i.email_copy, "thumb") })),
+  };
 }
 
 /** Why, in plain words; the driver's own note is never sent (it may name a neighbour). */
@@ -160,6 +165,27 @@ async function loadRunningLate(orderId: string, db: Queryable, now = new Date())
 
 export function hasEmailTemplate(type: NotificationType): boolean {
   return type in EMAIL_TEMPLATES;
+}
+
+/** Up to four of the order's product pictures that have an email copy, for the delivery emails. Never a shop or a parcel. */
+export async function loadPhotos(orderId: string, db: Queryable): Promise<{ name: string; imageUrl: string }[]> {
+  const rows = (
+    await db.query<{ name: string; image_key: string; email_copy: boolean | null }>(
+      `SELECT name, image_key, email_copy FROM (
+         SELECT DISTINCT ON (pm.storage_key) oi.product_name AS name, pm.storage_key AS image_key,
+                ${emailCopySql("pm.storage_key")} AS email_copy, oi.created_at
+           FROM public.order_item oi
+           JOIN public.product_media pm ON pm.product_id = oi.product_id AND pm.is_primary
+          WHERE oi.order_id = $1
+          ORDER BY pm.storage_key, oi.created_at
+       ) p ORDER BY created_at`,
+      [orderId],
+    )
+  ).rows;
+  return rows
+    .map((r) => ({ name: r.name, imageUrl: emailPictureAddress(r.image_key, r.email_copy, "thumb") }))
+    .filter((p): p is { name: string; imageUrl: string } => p.imageUrl !== undefined)
+    .slice(0, 4);
 }
 
 interface DeliveredRow {
@@ -222,7 +248,7 @@ function formatDeliveredOn(iso: string | null): string {
 }
 
 const points = (n: number) => new Intl.NumberFormat("en-AU").format(n);
-const dollars = (cents: number) => (cents / 100).toFixed(2);
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 /** At noon, so no zone moves it to another day. */
 const longDate = (ymd: string) => new Intl.DateTimeFormat("en-AU", { dateStyle: "full", timeZone: TZ }).format(new Date(`${ymd}T12:00:00+10:00`));
 
@@ -242,7 +268,7 @@ async function loadCredited(entryId: string, db: Queryable) {
   if (!row) return null;
   return {
     points: points(row.points),
-    valueAmount: dollars(row.points * row.cents_per_point),
+    value: dollars(row.points * row.cents_per_point),
     reasonWords: customerWords(row.kind as EntryKind, row.reason, row.order_number),
     expiresOn: longDate(row.last_day),
   };
@@ -258,7 +284,7 @@ async function loadExpiring(noticeId: string, db: Queryable) {
     )
   ).rows[0];
   if (!row) return null;
-  return { points: points(row.points), valueAmount: dollars(row.points * row.cents_per_point), expiresOn: longDate(row.expiry_date) };
+  return { points: points(row.points), value: dollars(row.points * row.cents_per_point), expiresOn: longDate(row.expiry_date) };
 }
 
 /** Selects nothing about the shop, other parcels or the fee. */
@@ -303,8 +329,22 @@ async function loadDeliveryChanged(overrideId: string, db: Queryable) {
     orderNumber: row.order_number,
     movedLine: movedLines(moved)[0]!,
     arrivalLine,
-    hasCompensation: comp !== null,
-    compensationLine: comp ?? "",
+    ...(comp ? { compensationLine: comp } : {}),
+  };
+}
+
+/** One link or none: a courier's tracking address is shown only when it is https (an email refuses anything else). */
+export function withCourierData(
+  c: { order_id: string; order_number: string; courier_name: string; reference: string | null; tracking_url: string | null },
+  site: string,
+): DataFor<"order-with-courier"> {
+  const tracking = c.tracking_url?.trim() ?? "";
+  return {
+    orderNumber: c.order_number,
+    courierName: c.courier_name,
+    ...(c.reference?.trim() ? { reference: c.reference.trim() } : {}),
+    ...(/^https:\/\/\S+$/.test(tracking) ? { trackingUrl: tracking } : {}),
+    orderUrl: customerWebUrlFor(site, { kind: "order", orderId: c.order_id }),
   };
 }
 
@@ -341,9 +381,11 @@ export function createEmailSender(opts: EmailSenderOptions) {
       if (await isSuppressed(db, m.to)) return "suppressed";
       const site = opts.siteUrl.replace(/\/$/, "");
       const edge = (opts.edgeUrl ?? "").replace(/\/$/, "");
-      const built = messageEmailVars(m, await emailRecipientOf(db, m.recipientSub), { site, edge });
+      const built = messageEmailVars(m, await emailRecipientOf(db, m.recipientSub), { site, edge }, await emailImageOf(db, m.imageUrl));
       if (!built) return { ok: false, prune: false, errorClass: "no_unsubscribe_token" };
-      const res = await sendEmail("message", built.vars, { to: m.to, audience: "customer", headers: built.headers }, logger);
+      const res = built.offer
+        ? await sendEmail("message-offer", built.offer, { to: m.to, audience: "customer", headers: built.headers }, logger)
+        : await sendEmail("message", built.vars, { to: m.to, audience: "customer" }, logger);
       return res.outcome === "sent" ? { ok: true, prune: false } : { ok: false, prune: false, errorClass: "send_failed" };
     },
 
@@ -376,59 +418,57 @@ export function createEmailSender(opts: EmailSenderOptions) {
         if (!c) return { ok: false, prune: false, errorClass: "delivery_override_not_found" };
         const { orderId, ...vars } = c;
         res = await sendEmail("order-delivery-changed", { ...vars, orderUrl: customerWebUrlFor(site, { kind: "order", orderId }) }, { to, audience: "customer" }, logger);
-      } else if (type === "order_refunded" || type === "order_delivery_failed") {
-        const loaded = type === "order_refunded" ? await loadRefunded(entityId, db) : await loadDeliveryFailed(entityId, db);
-        if (!loaded) return { ok: false, prune: false, errorClass: type === "order_refunded" ? "refund_not_found" : "failure_not_found" };
-        res = await sendEmail(
-          type === "order_refunded" ? "order-refunded" : "order-delivery-failed",
-          { ...loaded.vars, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: loaded.orderId }) } as never,
-          { to, audience: "customer" },
-          logger,
-        );
+      } else if (type === "order_refunded") {
+        const loaded = await loadRefunded(entityId, db);
+        if (!loaded) return { ok: false, prune: false, errorClass: "refund_not_found" };
+        res = await sendEmail("order-refunded", { ...loaded.vars, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: loaded.orderId }) }, { to, audience: "customer" }, logger);
+      } else if (type === "order_delivery_failed") {
+        const loaded = await loadDeliveryFailed(entityId, db);
+        if (!loaded) return { ok: false, prune: false, errorClass: "failure_not_found" };
+        res = await sendEmail("order-delivery-failed", { ...loaded.vars, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: loaded.orderId }) }, { to, audience: "customer" }, logger);
       } else if (type === "order_cancelled" || type === "order_items_unavailable" || type === "order_running_late") {
         const orderUrl = customerWebUrlFor(site, { kind: "order", orderId: entityId });
-        const loaded = type === "order_cancelled"
-          ? await loadCancelled(entityId, db)
-          : type === "order_items_unavailable" ? await loadUnavailable(entityId, db) : await loadRunningLate(entityId, db);
-        if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
-        const template = type === "order_cancelled" ? "order-cancelled" : type === "order_items_unavailable" ? "order-items-unavailable" : "order-running-late";
-        res = await sendEmail(template, { ...loaded, orderUrl } as never, { to, audience: "customer" }, logger);
+        if (type === "order_cancelled") {
+          const loaded = await loadCancelled(entityId, db);
+          if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
+          res = await sendEmail("order-cancelled", { ...loaded, orderUrl }, { to, audience: "customer" }, logger);
+        } else if (type === "order_items_unavailable") {
+          const loaded = await loadUnavailable(entityId, db);
+          if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
+          res = await sendEmail("order-items-unavailable", { ...loaded, orderUrl }, { to, audience: "customer" }, logger);
+        } else {
+          const loaded = await loadRunningLate(entityId, db);
+          if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
+          res = await sendEmail("order-running-late", { ...loaded, orderUrl }, { to, audience: "customer" }, logger);
+        }
       } else if (type === "order_out_for_delivery") {
         const loaded = await loadOutForDelivery(entityId, db);
         if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
+        const photos = await loadPhotos(entityId, db);
         res = await sendEmail(
           "order-out-for-delivery",
-          { ...loaded, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: entityId }) },
+          { ...loaded, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: entityId }), ...(photos.length ? { photos } : {}) },
           { to, audience: "customer" },
           logger,
         );
       } else if (type === "order_with_courier") {
         const c = await loadWithCourier(entityId, db);
         if (!c) return { ok: false, prune: false, errorClass: "consignment_not_found" };
-        res = await sendEmail(
-          "order-with-courier",
-          {
-            orderNumber: c.order_number,
-            courierName: c.courier_name,
-            hasReference: c.reference !== null,
-            reference: c.reference ?? "",
-            hasTracking: c.tracking_url !== null,
-            trackingUrl: c.tracking_url ?? "",
-            orderUrl: customerWebUrlFor(site, { kind: "order", orderId: c.order_id }),
-          },
-          { to, audience: "customer" },
-          logger,
-        );
+        res = await sendEmail("order-with-courier", withCourierData(c, site), { to, audience: "customer" }, logger);
       } else {
         const loaded = await loadDelivered(entityId, db);
         if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
+        const orderUrl = customerWebUrlFor(site, { kind: "order", orderId: entityId });
+        const photos = await loadPhotos(entityId, db);
         res = await sendEmail(
           "order-delivered",
           {
             orderNumber: loaded.order_number,
             deliveredOn: formatDeliveredOn(loaded.delivered_at),
-            orderUrl: customerWebUrlFor(site, { kind: "order", orderId: entityId }),
-            hasPhoto: loaded.has_photo === true,
+            orderUrl,
+            // Pilot fix 24: the door photo is on the order page.
+            ...(loaded.has_photo === true ? { photoUrl: `${orderUrl}#delivery-photo` } : {}),
+            ...(photos.length ? { photos } : {}),
           },
           { to, audience: "customer" },
           logger,

@@ -1,0 +1,14 @@
+{
+  "subject": "Some items in order {order} aren't available",
+  "preheader": "You won't pay for them. Everything else is on its way.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "We couldn't get everything",
+  "fact": "{count, plural, one {# item} other {# items}} missing",
+  "line": "You won't pay for them: we'll refund anything you were charged and email you when we do. Everything else is on its way.",
+  "missing": "What we couldn't get",
+  "qty": "Qty {quantity}",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

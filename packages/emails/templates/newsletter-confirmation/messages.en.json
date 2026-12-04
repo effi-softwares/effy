@@ -1,0 +1,13 @@
+{
+  "subject": "Confirm your {product} subscription",
+  "preheader": "One tap to confirm, and we'll keep you posted.",
+  "right": "Offers and news",
+  "eyebrow": "One more step",
+  "fact": "Confirm it's you",
+  "line": "Someone entered this address to hear about new products and offers from {product}. Confirm and we'll start sending.",
+  "cta": "Confirm subscription",
+  "expires": "This link expires in {expires}. If it has, just subscribe again from our site.",
+  "notYou": "Didn't sign up? Ignore this email. Nothing was added and we won't write again.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because this email address was entered on {product} to get offers and news."
+}

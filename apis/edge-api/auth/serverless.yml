@@ -42,7 +42,6 @@ provider:
     MAIL_REPLY_TO_INTERNAL: ${ssm:/effy/${sls:stage}/ses/reply_to_internal, ''}
     MAIL_CONFIGURATION_SET: ${ssm:/effy/${sls:stage}/ses/configuration_set}
     # The footer's postal address; empty omits the line.
-    MAIL_POSTAL_ADDRESS: ${ssm:/effy/${sls:stage}/mail/postal_address, ''}
     # One deployment serves four pools via event.userPoolId; a missing value makes that pool unknown and
     # its sign-in impossible. Checked by audience.config.test.ts. Note the hyphen in back-office.
     CUSTOMER_USER_POOL_ID: ${ssm:/effy/${sls:stage}/auth/customer/user_pool_id}

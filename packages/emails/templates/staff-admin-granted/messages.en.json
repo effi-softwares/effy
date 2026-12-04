@@ -1,0 +1,11 @@
+{
+  "subject": "{name} was made an Administrator",
+  "preheader": "If you did not expect this, open Team and access.",
+  "right": "Team",
+  "eyebrow": "A new Administrator",
+  "line": "{email} was made an Administrator by {actor} on {when}.",
+  "cta": "Open Team and access",
+  "notYou": "If you did not expect this, open Team and access and check who has access.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you are an Administrator of {product}."
+}

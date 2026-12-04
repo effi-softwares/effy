@@ -512,14 +512,15 @@ brand-check: ## brand: FAIL if any committed brand asset drifts from the authore
 	@pnpm --filter @effy/brand brand:check
 
 # --- Email templates -----------------------------------------------------------------
-# Same shape as tokens:gen/tokens:check and brand:gen/brand:check - authored source, committed
-# derived artifacts, a drift check that fails and names the stale template.
-email-gen: ## email: regenerate every template artifact from src/*.mjml + the design-system tokens (038)
-	@pnpm --filter @effy/email-kit email:gen
-email-check: ## email: FAIL on template drift, size, contrast, banned techniques or a missing text part (038)
-	@pnpm --filter @effy/email-kit email:check
-email-preview: ## email: render every template against its fixture to dist/preview/index.html (038, no cloud)
-	@pnpm --filter @effy/email-kit email:preview
+# email-kit (https://email-kit.dev): templates in packages/emails/templates/<id>/, compiled into the committed
+# templates/_generated module. email-check runs its 100+ checks, drift included (the committed output must equal a
+# fresh compile).
+email-gen: ## email: compile every template (packages/emails/templates) into templates/_generated - commit the result
+	@pnpm --filter @effy/emails email:gen
+email-check: ## email: FAIL on drift, contrast, size, accessibility, legal footer, text part or links (email-kit check)
+	@pnpm --filter @effy/emails email:check
+email-preview: ## email: render every fixture to packages/emails/preview/index.html (no cloud)
+	@pnpm --filter @effy/emails email:preview
 
 brand-guards: ## brand: FAIL if any RETIRED brand palette (Jade, Effy Emerald) survives in live source
 	@bash scripts/check-no-jade.sh

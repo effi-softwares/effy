@@ -2,16 +2,16 @@
  * Cognito `CustomMessage`: brands the messages Cognito sends itself (sign-up, reset, verification).
  * Must never throw: a throw fails the whole Cognito operation, so every failure returns the event
  * unmodified and Cognito sends its default. The code stays Cognito's `{####}` placeholder. Imports
- * the pure `@effy/email-kit` entrypoint only, so no SES client sits behind the 5 s wall.
+ * the pure `@effy/emails` entrypoint only, so no SES client sits behind the 5 s wall.
  */
 
-import { identityFromEnv, render, type Audience, type TemplateId } from "@effy/email-kit";
+import { identityFromEnv, render, type Audience, type TemplateId } from "@effy/emails";
 
 import { audienceForPool } from "../lib/audience.js";
 import { emit } from "../lib/observability.js";
 import type { CustomMessageEvent } from "../otp/types.js";
 
-/** A narrow union: with the broad `TemplateId`, `VarsFor` would intersect every template's vars. */
+/** The Cognito-sent templates: each takes only `code`, which is Cognito's own placeholder. */
 type CognitoTemplateId =
   | "auth-sign-up-code"
   | "auth-password-reset-code"
@@ -75,7 +75,8 @@ export const handler = async (event: CustomMessageEvent): Promise<CustomMessageE
     }
 
     const identity = identityFromEnv();
-    const message = render(templateId, {}, profile.audience as Audience, identity);
+    // The code is Cognito's placeholder, passed as data: Cognito fills it after this returns.
+    const message = render(templateId, { code: EXPECTED_CODE_PLACEHOLDER }, profile.audience as Audience, identity);
 
     event.response.emailSubject = message.subject;
     // HTML only: CustomMessage has no text part.

@@ -44,12 +44,11 @@ provider:
     DB_SECRET_ARN: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
     S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
     MEDIA_PUBLIC_BASE_URL: ${ssm:/effy/${sls:stage}/media/public_base_url}
-    # 115: a test send by email - every key in email-kit's MAIL_ENV_KEYS, plus the web and edge addresses for its links.
+    # 115: a test send by email - every key in @effy/emails' MAIL_ENV_KEYS, plus the web and edge addresses for its links.
     MAIL_SENDER: ${ssm:/effy/${sls:stage}/ses/sender}
     MAIL_REPLY_TO: ${ssm:/effy/${sls:stage}/ses/reply_to}
     MAIL_REPLY_TO_INTERNAL: ${ssm:/effy/${sls:stage}/ses/reply_to_internal, ''}
     MAIL_CONFIGURATION_SET: ${ssm:/effy/${sls:stage}/ses/configuration_set}
-    MAIL_POSTAL_ADDRESS: ${ssm:/effy/${sls:stage}/mail/postal_address, ''}
     WEB_SITE_URL: ${ssm:/effy/${sls:stage}/web/site_url, ''}
     EDGE_API_URL: ${ssm:/effy/${sls:stage}/edge/api_endpoint}
   iam:

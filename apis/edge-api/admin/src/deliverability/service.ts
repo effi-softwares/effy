@@ -5,7 +5,7 @@ import {
 } from "@aws-sdk/client-sesv2"
 
 import { logger, offsetListPage } from "@effy/edge-shared"
-import { ACCOUNT_ERASED_TEMPLATE } from "@effy/email-kit"
+import { ACCOUNT_ERASED_TEMPLATE } from "@effy/emails"
 
 import type { DeliverabilityListRequest } from "./list"
 import * as repo from "./repository"

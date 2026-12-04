@@ -1,0 +1,17 @@
+{
+  "subject": "Your order {order} is with the courier",
+  "preheader": "A parcel from your order is on its way with {courier}.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "With the courier",
+  "line": "A parcel from your order is with {courier} and on its way to you.",
+  "s1": "Confirmed",
+  "s2": "Packed",
+  "s3": "On its way",
+  "s4": "Delivered",
+  "track": "Track your parcel",
+  "reference": "Courier reference",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

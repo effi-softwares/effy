@@ -1,0 +1,11 @@
+{
+  "subject": "{change, select, added {A password was added to your {product} account} other {Your {product} password was changed}}",
+  "preheader": "If this wasn't you, contact support straight away.",
+  "right": "Security",
+  "eyebrow": "Your account",
+  "fact": "{change, select, added {Password added} other {Password changed}}",
+  "line": "{change, select, added {You can now sign in with your password or an emailed code. For your security, this signed you out on every device.} other {For your security, this signed you out on every device.}}",
+  "notYou": "Wasn't you? Write to {email} straight away.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you have an {product} account."
+}

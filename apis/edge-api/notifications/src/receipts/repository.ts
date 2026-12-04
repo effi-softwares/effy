@@ -1,4 +1,4 @@
-import { query, withTransaction } from "@effy/edge-shared";
+import { emailCopySql, query, withTransaction } from "@effy/edge-shared";
 
 import type { PendingReceipt, ReceiptDrainDeps } from "./drain";
 
@@ -99,6 +99,9 @@ export interface ReceiptOrderRow {
 
 export interface ReceiptItemRow {
   product_name: string;
+  /** The product's main picture now (the catalogue's, not a snapshot), and whether its email copy exists. */
+  image_key: string | null;
+  email_copy: boolean | null;
   unit_price_amount: string;
   quantity: number;
   line_subtotal_amount: string;
@@ -142,9 +145,12 @@ export async function loadReceipt(orderId: string): Promise<{
   if (!order) return null;
 
   const itemsRes = await query<ReceiptItemRow>(
-    `SELECT CASE WHEN variant_label IS NULL THEN product_name ELSE product_name || ' - ' || variant_label END AS product_name, unit_price_amount::text AS unit_price_amount,
-            quantity, line_subtotal_amount::text AS line_subtotal_amount
-       FROM public.order_item WHERE order_id = $1 ORDER BY created_at ASC`,
+    `SELECT CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END AS product_name,
+            oi.unit_price_amount::text AS unit_price_amount, oi.quantity, oi.line_subtotal_amount::text AS line_subtotal_amount,
+            pm.storage_key AS image_key, ${emailCopySql("pm.storage_key")} AS email_copy
+       FROM public.order_item oi
+       LEFT JOIN public.product_media pm ON pm.product_id = oi.product_id AND pm.is_primary
+      WHERE oi.order_id = $1 ORDER BY oi.created_at ASC`,
     [orderId],
   );
 

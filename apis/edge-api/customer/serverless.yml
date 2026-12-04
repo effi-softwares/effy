@@ -51,7 +51,6 @@ provider:
     # Internal audiences reply to the operational mailbox once set; empty falls back to the public address.
     MAIL_REPLY_TO_INTERNAL: ${ssm:/effy/${sls:stage}/ses/reply_to_internal, ''}
     MAIL_CONFIGURATION_SET: ${ssm:/effy/${sls:stage}/ses/configuration_set}
-    MAIL_POSTAL_ADDRESS: ${ssm:/effy/${sls:stage}/mail/postal_address, ''}
     # Receipt resend rate limit: generous to a person, useless to a script.
     RECEIPT_RESEND_WINDOW_MINUTES: ${param:receiptResendWindowMinutes}
     RECEIPT_RESEND_MAX_PER_WINDOW: ${param:receiptResendMaxPerWindow}

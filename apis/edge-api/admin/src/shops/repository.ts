@@ -227,6 +227,12 @@ async function readRoster(shopId: string): Promise<ShopUser[]> {
   return res.rows.map(mapUser);
 }
 
+/** The shop's name, for its team's welcome email; null when it does not exist. */
+export async function shopNameOf(shopId: string): Promise<string | null> {
+  const res = await query<{ name: string }>(`SELECT name FROM public.shop WHERE id = $1`, [shopId]);
+  return res.rows[0]?.name ?? null;
+}
+
 /** null when the shop does not exist. */
 export async function getShopDetail(shopId: string): Promise<ShopDetail | null> {
   const shop = await readShop(shopId);

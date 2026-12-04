@@ -1,9 +1,9 @@
 /**
- * The sign-in code email, rendered and sent by `@effy/email-kit`. `auth-sign-in-code` throws on send
+ * The sign-in code email, rendered and sent by `@effy/emails`. `auth-sign-in-code` throws on send
  * failure: a code never sent is a sign-in that cannot complete. Tests mock `@aws-sdk/client-sesv2`.
  */
 
-import { sendEmail, resetMailerForTests } from "@effy/email-kit/send";
+import { sendEmail, resetMailerForTests } from "@effy/emails/send";
 
 import type { AudienceProfile } from "../lib/audience.js";
 import { OTP_TTL_SECONDS } from "./policy.js";

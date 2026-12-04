@@ -38,9 +38,9 @@ pattern.
      ┌───────────────────────────┼──────────────────────────────┐
      │ read directly             │ generated, committed          │ generated, committed
      ▼                           ▼                               ▼
-customer-web                gen-compose-theme.mjs            email-kit
-  app/globals.css             → compose/        (customer)     scripts/gen-email.mjs
-back-office ┐                 → compose-driver/ (driver)        → src/generated/
+customer-web                gen-compose-theme.mjs            @effy/emails (email-kit)
+  app/globals.css             → compose/        (customer)     email-kit compile
+back-office ┐                 → compose-driver/ (driver)        → templates/_generated/
 shop-web    ┘ through       gen-stripe-appearance.mjs
   src/console.css             → stripe/storefront-appearance.ts            (customer-web)
                               → compose-payment-android/EffyPaymentAppearance.kt (Android)
@@ -96,12 +96,14 @@ script reads `background`, `foreground`, `muted-foreground`, `primary`, `primary
 - **the web version**, light only, used by customer-web's `CardFields.tsx`;
 - **an Android and an iOS version**, light and dark, for the customer app.
 
-### Emails: `packages/email-kit`
+### Emails: `packages/emails`
 
-`email-kit/scripts/lib/tokens.mjs` reads `tokens.css` and maps it to email roles in `ROLE_MAP` (page
-background, text, button fill, error and others). `email:gen` writes `src/generated/tokens.generated.ts`
-and `src/generated/theme.mjml`, then builds every template. Email clients handle dark mode badly, so
-it has rules of its own: for example, no mid-grey text between `#707070` and `#909090`.
+Built with [email-kit](https://email-kit.dev). `packages/emails/email-kit.config.ts` names `tokens.css` as the
+theme source: email-kit reads its `:root` and `.dark` blocks directly and maps them to email roles. The config then
+overrides the roles the email design needs (each panel colour carries white text at AA, so the fills are a shade
+darker than the apps'). `email:gen` compiles every template, with the theme, into `templates/_generated/`. Email
+clients handle dark mode badly, so `email-kit check` holds the theme to rules of its own (contrast in both modes,
+Gmail's handling of light fills, no tinted near-whites).
 
 ## What stops it going wrong
 
@@ -110,7 +112,7 @@ it has rules of its own: for example, no mid-grey text between `#707070` and `#9
 | `check-tokens.mjs` (`test`) | A colour isn't a Tailwind palette value, light and dark don't match, a pair fails contrast, the radius scale changed, or a comment broke the CSS |
 | `check-token-usage.mjs` (`test`) | A web app uses a colour class for a token that doesn't exist |
 | `check-compose-theme.mjs` (`tokens:check`) | A generated mobile or Stripe file differs from a fresh run |
-| `check-email.mjs` (email-kit `test`) | The email tokens or built templates differ from the source |
+| `email-kit check` (`@effy/emails` `test`) | The compiled emails differ from a fresh compile, or the theme or a template fails a check |
 | `scripts/check-no-emerald.sh`, `check-no-jade.sh` (repo root) | A retired brand colour appears anywhere, even in a comment |
 
 ## How to change a colour
@@ -122,14 +124,14 @@ it has rules of its own: for example, no mid-grey text between `#707070` and `#9
 2. **Regenerate the derived files:**
    ```sh
    pnpm --filter @effy/design-system tokens:gen
-   pnpm --filter @effy/email-kit email:gen
+   pnpm --filter @effy/emails email:gen
    ```
 
 3. **Run the checks:**
    ```sh
    pnpm --filter @effy/design-system test
    pnpm --filter @effy/design-system tokens:check
-   pnpm --filter @effy/email-kit test
+   pnpm --filter @effy/emails test
    ```
    - If contrast fails, pick a darker or lighter shade. Don't weaken the check.
    - If a contrast ratio written in a comment is now wrong, update the comment.
@@ -139,7 +141,7 @@ it has rules of its own: for example, no mid-grey text between `#707070` and `#9
    - `compose/*.kt`, `compose-driver/*.kt`
    - `stripe/storefront-appearance.ts`, `compose-payment-android/EffyPaymentAppearance.kt`
    - `apps/customer-mobile/iosApp/iosApp/EffyPaymentAppearance.swift`
-   - `packages/email-kit/src/generated/*`
+   - `packages/emails/templates/_generated/*`
 
 5. **Rebuild what you want to see it on.**
    - Web apps: their next build or deploy.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { publicImageUrl } from "./media-public";
+import { emailPictureAddress, publicImageUrl } from "./media-public";
 
 const BASE = "https://media.dev.effyshopping.com";
 
@@ -59,5 +59,16 @@ describe("publicImageUrl (086 contracts/public-media.md)", () => {
   it("stops a deployment that forgot the base address", () => {
     delete process.env.MEDIA_PUBLIC_BASE_URL;
     expect(() => publicImageUrl("products/o/a.jpg")).toThrow("MEDIA_PUBLIC_BASE_URL is not configured");
+  });
+});
+
+describe("emailPictureAddress (email redesign, 2026-12-04)", () => {
+  it("names the email JPEG only when it exists, and never outside the public set", () => {
+    process.env.MEDIA_PUBLIC_BASE_URL = "https://media.dev.effyshopping.com";
+    expect(emailPictureAddress("products/o/a.webp", true, "thumb")).toBe("https://media.dev.effyshopping.com/renditions/products/o/a/email-thumb.jpg");
+    expect(emailPictureAddress("products/o/a.webp", false, "thumb")).toBeUndefined();
+    expect(emailPictureAddress("products/o/a.webp", null, "wide")).toBeUndefined();
+    expect(emailPictureAddress(null, true, "thumb")).toBeUndefined();
+    expect(emailPictureAddress("proof/d/x.jpg", true, "thumb")).toBeUndefined();
   });
 });

@@ -8,7 +8,7 @@ vi.mock("./repo", () => ({
   insertSubmission: (...a: unknown[]) => insertSubmission(...a),
   findCustomerBySub: (...a: unknown[]) => findCustomerBySub(...a),
 }))
-vi.mock("@effy/email-kit/send", () => ({
+vi.mock("@effy/emails/send", () => ({
   sendEmail: (...a: unknown[]) => sendEmail(...a),
 }))
 vi.mock("@effy/edge-shared", () => ({

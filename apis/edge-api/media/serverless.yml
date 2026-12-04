@@ -1,4 +1,4 @@
-# Makes WebP copies of each uploaded picture and records them in public.media_rendition. No route:
+# Makes WebP copies (and two email JPEGs) of each uploaded picture and records them in public.media_rendition. No route:
 # the bucket notifies a queue (media.tf). Deploy after the Terraform and the migration.
 # background-functions.tf alarms on the function name.
 service: effy-edge-media
@@ -97,3 +97,8 @@ functions:
           arn: ${ssm:/effy/${sls:stage}/media/rendition_queue_arn}
           # One picture per invocation, so a bad one never fails its neighbours.
           batchSize: 1
+  # By hand only (no event): gives pictures made before 2026-12-04 their email JPEGs. Run until it answers done: true.
+  renderEmailCopies:
+    handler: src/functions/email-copies.handler
+    description: Re-render older pictures so they get their email JPEG copies (email redesign, 2026-12-04).
+    timeout: 600

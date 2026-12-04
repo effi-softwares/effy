@@ -1,0 +1,10 @@
+{
+  "subject": "Your code to delete your {product} account",
+  "preheader": "Enter the code to delete your account. It works once.",
+  "right": "Delete account",
+  "eyebrow": "Your code to delete your account",
+  "line": "Enter it to delete your {product} account. It works once.",
+  "safe": "Didn't ask for this? Don't share the code. Your account is safe and nothing has changed.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because this email address was used with {product}."
+}

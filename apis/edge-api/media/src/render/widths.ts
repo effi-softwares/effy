@@ -20,6 +20,12 @@ export function renditionKey(storageKey: string, width: number): string {
   return `${RENDITION_PREFIX}/${stem}/w${width}.webp`;
 }
 
+/** The email copies (JPEG; mail programs cannot all show WebP). Must match `emailPictureUrl` in @effy/shared-types. */
+export function emailCopyKey(storageKey: string, kind: "thumb" | "wide"): string {
+  const stem = storageKey.replace(/\.[^./]+$/, "");
+  return `${RENDITION_PREFIX}/${stem}/email-${kind}.jpg`;
+}
+
 /** The bucket notifies only these. */
 export const ORIGINAL_PREFIXES = ["products/", "promotions/", "categories/"] as const;
 

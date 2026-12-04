@@ -9,6 +9,7 @@ vi.mock("./cognito");
 vi.mock("../shared/audit");
 vi.mock("../holdings/repository");
 vi.mock("../phones/service");
+vi.mock("./welcome", async (orig) => ({ ...(await orig<typeof import("./welcome")>()), sendDriverWelcome: vi.fn() }));
 vi.mock("@effy/edge-shared/phones", () => ({ endDriverSessions: vi.fn(), openPhoneSession: vi.fn(), pinState: vi.fn() }));
 
 import { endDriverSessions, openPhoneSession, pinState } from "@effy/edge-shared/phones";
@@ -19,6 +20,7 @@ import * as holdings from "../holdings/repository";
 import * as repo from "./repository";
 import { recordAudit } from "../shared/audit";
 import { createDriver, setStatus, updateDriver } from "./service";
+import { firstNameOf, sendDriverWelcome } from "./welcome";
 
 const scope = {
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -166,6 +168,13 @@ describe("createDriver - FR-014, a work email already in use is REFUSED", () => 
       expect.objectContaining({ sub: "sub-new", workEmail: "sam@effyshopping.com" }),
     );
     expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "driver.created" }));
+    // The welcome goes to the work address, after the record exists.
+    expect(sendDriverWelcome).toHaveBeenCalledWith("sam@effyshopping.com", "Sam Rivers");
+  });
+
+  it("the welcome greets by first name", () => {
+    expect(firstNameOf("  Sam   Rivers ")).toBe("Sam");
+    expect(firstNameOf("")).toBe("there");
   });
 
   it("logs the metric-filter string when the record write fails after the identity exists", async () => {
@@ -177,6 +186,7 @@ describe("createDriver - FR-014, a work email already in use is REFUSED", () => 
     await expect(
       createDriver({ name: "Sam", workEmail: "sam@effyshopping.com" }, "actor-1", scope),
     ).rejects.toThrow();
+    expect(sendDriverWelcome).not.toHaveBeenCalled();
 
     expect(scope.log.error).toHaveBeenCalledWith(
       expect.objectContaining({ stage: "record" }),

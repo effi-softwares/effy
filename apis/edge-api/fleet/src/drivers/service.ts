@@ -22,6 +22,7 @@ import {
   enableDriverUser,
   lookupDriverUser,
 } from "./cognito";
+import { sendDriverWelcome } from "./welcome";
 import { finishSignOut } from "../phones/service";
 import { heldByDriver } from "../holdings/repository";
 import type { DriverListRequest } from "./list";
@@ -161,6 +162,8 @@ export async function createDriver(
     driverId: id,
     detail: auditDetail(patch),
   });
+  // After the record exists: the welcome can only fail quietly (its policy swallows), never the create.
+  await sendDriverWelcome(email, name);
   return getDriver(id, scope);
 }
 

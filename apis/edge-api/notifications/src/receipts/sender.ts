@@ -1,12 +1,12 @@
 // Every money value, quantity and date is formatted here: SES templates cannot format.
 import {
-  ARRIVAL_UNCONFIRMED, asapSentence, courierEstimateSentence, customerWebUrlFor, DELIVERY_WINDOW_WORDS, courierLines, DELIVERY_FEE_LINE_LABEL, DELIVERY_TYPE_WORDS, formatArrival,
+  ARRIVAL_UNCONFIRMED, asapSentence, courierEstimateSentence, customerWebUrlFor, DELIVERY_WINDOW_WORDS, courierLines, DELIVERY_FEE_LINE_LABEL, formatArrival,
   type DeliveryFeeLineKind,
   OPERATING_TZ,
 } from "@effy/shared-types";
-import { logger } from "@effy/edge-shared";
-import { identityFromEnv, MailConfigError } from "@effy/email-kit";
-import { sendEmail } from "@effy/email-kit/send";
+import { emailPictureAddress, logger } from "@effy/edge-shared";
+import { identityFromEnv, MailConfigError, type DataFor } from "@effy/emails";
+import { sendEmail } from "@effy/emails/send";
 
 import type { PendingReceipt, ReceiptSendResult } from "./drain";
 import { loadReceipt, type ReceiptArrivalRow, type ReceiptItemRow } from "./repository";
@@ -24,16 +24,18 @@ function money(amount: string | null, currency: string): string {
   }).format(n);
 }
 
-/** An unknown kind is dropped rather than printed as a code. */
+/**
+ * The delivery lines as sold, in the checkout's words; an unknown kind is dropped rather than printed as a code. An order
+ * with no lines (from before 077) shows its one fee, and a zero fee there is omitted, never "$0.00".
+ */
 export function deliveryLinesVars(
   lines: { kind: string; amount: string }[],
   currency: string,
-): { hasDeliveryLines: boolean; deliveryLines: { label: string; amount: string }[] } {
+  fee: string | null = null,
+): { label: string; amount: string }[] {
   const known = lines.filter((l): l is { kind: DeliveryFeeLineKind; amount: string } => l.kind in DELIVERY_FEE_LINE_LABEL);
-  return {
-    hasDeliveryLines: known.length > 0,
-    deliveryLines: known.map((l) => ({ label: DELIVERY_FEE_LINE_LABEL[l.kind], amount: money(l.amount, currency) })),
-  };
+  if (known.length > 0) return known.map((l) => ({ label: DELIVERY_FEE_LINE_LABEL[l.kind], amount: money(l.amount, currency) }));
+  return isPositive(fee) ? [{ label: "Delivery", amount: money(fee, currency) }] : [];
 }
 
 function isPositive(amount: string | null): boolean {
@@ -95,36 +97,41 @@ export function arrivalText(
 }
 
 /**
- * A courier order never reads its packages ("standard" is routing): it says who delivers and the
- * estimate sold, in the checkout's own sentences (`courierLines`).
+ * The receipt's one fact - when it arrives - and the sentence it needs. A courier order never reads its packages
+ * ("standard" is routing): it says who delivers and the estimate sold, in the checkout's own sentences (`courierLines`),
+ * always as an estimate. "As soon as possible" was told an estimate, never the planned day; a day with no time is never
+ * given the hours of the window it rides.
  */
 export function deliveryVars(
   order: { delivery_type?: string | null; courier_estimate?: string | null; delivery_promise?: string | null; asap_estimate?: string | null },
   arrivals: ReceiptArrivalRow[],
   now: Date = new Date(),
-): { deliveryLabel: string; deliveryEstimate: string; deliveryMethod: string; deliveryPreheader: string } {
+): { arrival: string; arrivalNote?: string; preheader: string } {
   if (order.delivery_type === "courier" && order.courier_estimate) {
     return {
-      deliveryLabel: DELIVERY_TYPE_WORDS.courier,
-      deliveryEstimate: courierLines(order.courier_estimate).join(" "),
-      // Empty, so the template prints no "· method".
-      deliveryMethod: "",
-      deliveryPreheader: courierEstimateSentence(order.courier_estimate),
+      arrival: capitalise(order.courier_estimate),
+      arrivalNote: courierLines(order.courier_estimate).join(" "),
+      preheader: courierEstimateSentence(order.courier_estimate),
     };
   }
-  // Asap was told an estimate, never the planned day.
   if (order.delivery_promise === "asap" && order.asap_estimate) {
     const sentence = asapSentence(order.asap_estimate);
-    return { deliveryLabel: DELIVERY_TYPE_WORDS.effy, deliveryEstimate: sentence, deliveryMethod: "", deliveryPreheader: `${sentence}.` };
+    return { arrival: DELIVERY_WINDOW_WORDS.asapEstimatePrefix.replace(/\s*-\s*$/, ""), arrivalNote: `${capitalise(order.asap_estimate)}.`, preheader: `${sentence}.` };
   }
-  // A day with no time: never the hours of the window it rides.
   if (order.delivery_promise === "day") {
     const arrival = arrivalText(arrivals.map((a) => ({ ...a, window_start: null, window_end: null })), now);
-    const estimate = `${arrival.estimate}, ${DELIVERY_WINDOW_WORDS.anyTimeDay.toLowerCase()}`;
-    return { deliveryLabel: "Arriving", deliveryEstimate: estimate, deliveryMethod: arrival.method, deliveryPreheader: `Arriving ${estimate}.` };
+    return {
+      arrival: capitalise(arrival.estimate),
+      arrivalNote: DELIVERY_WINDOW_WORDS.anyTimeDay,
+      preheader: `Arriving ${arrival.estimate}, ${DELIVERY_WINDOW_WORDS.anyTimeDay.toLowerCase()}.`,
+    };
   }
   const arrival = arrivalText(arrivals, now);
-  return { deliveryLabel: "Arriving", deliveryEstimate: arrival.estimate, deliveryMethod: arrival.method, deliveryPreheader: `Arriving ${arrival.estimate}.` };
+  return { arrival: capitalise(arrival.estimate), preheader: `Arriving ${arrival.estimate}.` };
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 const UNCONFIRMED = "a date we'll confirm";
@@ -151,6 +158,9 @@ export interface ReceiptSenderOptions {
   siteUrl: string;
 }
 
+/** The receipt lists at most this many lines (the template's own cap, which keeps it under Gmail's clip). */
+const MAX_LINES = 60;
+
 /** `mailerConfigured` is resolved once: unconfigured, the drain leaves every row pending. */
 export function createReceiptSender(opts: ReceiptSenderOptions) {
   let identity: ReturnType<typeof identityFromEnv> | null = null;
@@ -174,46 +184,40 @@ export function createReceiptSender(opts: ReceiptSenderOptions) {
       const { order, items, arrivals } = loaded;
       const currency = order.currency || "AUD";
 
-      const vars = {
+      const paidWith = paymentText(order.method_type, order.method_brand, order.method_last4);
+      const data: DataFor<"order-confirmation"> = {
         orderNumber: order.order_number,
-        placedAt: formatPlacedAt(order.placed_at),
+        placedAt: formatPlacedAt(order.placed_at) || "-",
         ...deliveryVars(order, arrivals),
-        items: items.map((i: ReceiptItemRow) => ({
+        // A receipt lists every line up to the email's cap; the rest are on the order page.
+        items: items.slice(0, MAX_LINES).map((i: ReceiptItemRow) => ({
           name: i.product_name,
           quantity: String(i.quantity),
           unitPrice: money(i.unit_price_amount, currency),
           lineTotal: money(i.line_subtotal_amount, currency),
+          imageUrl: emailPictureAddress(i.image_key, i.email_copy, "thumb"),
         })),
+        ...(items.length > MAX_LINES ? { moreItems: `And ${items.length - MAX_LINES} more on your order page.` } : {}),
         subtotal: money(order.item_subtotal_amount, currency),
-        // A zero component is omitted, never "$0.00". One line per promotion, so the lines add up.
-        hasDiscount: isPositive(discountTotal(order)),
-        discountLabel: order.promotion_names?.length
-          ? `Discount · ${order.promotion_names.join(", ")}`
-          : "Discount",
-        discountAmount: money(discountTotal(order), currency),
-        hasDeliveryFee: isPositive(order.delivery_fee_amount),
-        deliveryFee: money(order.delivery_fee_amount, currency),
-        // The fee lines as sold; a free delivery is printed.
-        ...deliveryLinesVars(order.delivery_fee_lines, currency),
+        // One line for every promotion's saving, so the lines add up; a zero component is omitted, never "$0.00".
+        ...(isPositive(discountTotal(order))
+          ? { discount: { label: order.promotion_names?.length ? `Discount · ${order.promotion_names.join(", ")}` : "Discount", amount: money(discountTotal(order), currency) } }
+          : {}),
+        deliveryLines: deliveryLinesVars(order.delivery_fee_lines ?? [], currency, order.delivery_fee_amount),
         total: money(order.grand_total_amount, currency),
-        hasPaymentMethod: Boolean(order.method_type),
         // With points, each way of paying states its own amount.
-        paymentMethod: order.points_used
-          ? `${paymentText(order.method_type, order.method_brand, order.method_last4)} (${money(order.card_paid_amount ?? "0", currency)})`
-          : paymentText(order.method_type, order.method_brand, order.method_last4),
-        hasPoints: Boolean(order.points_used),
-        pointsPaid: order.points_used
-          ? `${new Intl.NumberFormat("en-AU").format(order.points_used)} Effy points (${money(order.points_value_amount ?? "0", currency)})`
-          : "",
-        deliveryAddress: addressLines(order.delivery_address),
-        billingSameAsDelivery: !order.billing_address,
-        billingAddress: addressLines(order.billing_address),
+        ...(order.points_used
+          ? { pointsPaid: `${new Intl.NumberFormat("en-AU").format(order.points_used)} Effy points (${money(order.points_value_amount ?? "0", currency)})` }
+          : {}),
+        ...(paidWith ? { paymentMethod: order.points_used ? `${paidWith} (${money(order.card_paid_amount ?? "0", currency)})` : paidWith } : {}),
+        deliveryAddress: addressLines(order.delivery_address) || "-",
+        ...(order.billing_address ? { billingAddress: addressLines(order.billing_address) } : {}),
         orderUrl: customerWebUrlFor(opts.siteUrl, { kind: "order", orderId: req.orderId }),
       };
 
       const res = await sendEmail(
         "order-confirmation",
-        vars,
+        data,
         { to: req.recipient, audience: "customer" },
         logger,
       );

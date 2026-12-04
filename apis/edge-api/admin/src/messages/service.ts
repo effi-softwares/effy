@@ -3,7 +3,7 @@
 // recipient's notification is written by notify(), so 111's consent, choices, limits and night hold apply unchanged.
 // Sending to many happens in the notifications service's `messages` worker; a send here only moves the message on.
 import { logger, MediaValidationError, offsetListPage, parseListQuery, pooled, presignUpload, publicImageUrl, withTransaction, type Queryable } from "@effy/edge-shared";
-import { sendEmail } from "@effy/email-kit/send";
+import { sendEmail } from "@effy/emails/send";
 import { announce } from "@effy/edge-shared/live";
 import {
   AudienceInvalid,
@@ -12,6 +12,7 @@ import {
   emailRecipientOf,
   ensureUnsubscribeTokens,
   isMarketingCategory,
+  emailImageOf,
   messageEmailVars,
   messageReport,
   messageTypeFor,
@@ -442,17 +443,20 @@ async function sendTestEmail(m: MessageRecord, sub: string, destination: Record<
     const to = (await pooled.query<{ email: string | null }>(`SELECT email::text AS email FROM public.customer WHERE cognito_sub = $1`, [sub])).rows[0]?.email;
     if (!to) return;
     if (isMarketingCategory(category)) await withTransaction((tx) => ensureUnsubscribeTokens(tx, [sub]));
+    const imageUrl = m.pictureKey ? publicImageUrl(m.pictureKey) : null;
     const built = messageEmailVars(
       {
         to, recipientSub: sub, messageId: "", category, title: m.title,
-        body: normaliseFirstName(m.body, m.nameFallback), destination,
-        imageUrl: m.pictureKey ? publicImageUrl(m.pictureKey) : null,
+        body: normaliseFirstName(m.body, m.nameFallback), destination, imageUrl,
       },
       await emailRecipientOf(pooled, sub),
       { site: (process.env.WEB_SITE_URL ?? "").replace(/\/$/, ""), edge: (process.env.EDGE_API_URL ?? "").replace(/\/$/, "") },
+      await emailImageOf(pooled, imageUrl),
     );
     if (!built) return;
-    await sendEmail("message", built.vars, { to, audience: "customer", headers: built.headers, subjectPrefix: "Test: " });
+    const options = { to, audience: "customer" as const, headers: built.headers, subjectPrefix: "Test: " };
+    if (built.offer) await sendEmail("message-offer", built.offer, options);
+    else await sendEmail("message", built.vars, options);
   } catch (err) {
     logger.warn({ err: err instanceof Error ? err.name : "unknown" }, "messages: the test email was not sent");
   }

@@ -2,6 +2,7 @@ import { offsetListPage, SET_FULL_SENTENCE } from "@effy/edge-shared";
 import type { ListPage } from "@effy/shared-types";
 
 import * as cognito from "./cognito";
+import { sendShopWelcome } from "./welcome";
 import type { ShopListRequest } from "./list";
 import * as repo from "./repository";
 import {
@@ -77,7 +78,7 @@ export async function createShop(
   // Cognito first: the returned sub is the DB key. Idempotent on retry.
   const sub = await cognito.ensureShopUser(email, contactName, "shop_manager");
 
-  return repo.createShopWithManager(
+  const shop = await repo.createShopWithManager(
     {
       code,
       name,
@@ -87,6 +88,8 @@ export async function createShop(
     },
     actorSub,
   );
+  await sendShopWelcome(email, { name: contactName, shopName: name, role: "shop_manager" });
+  return shop;
 }
 
 const AU_STATES = ["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"];
@@ -203,7 +206,10 @@ export async function addShopUser(
   if (await repo.teamIsFull(shopId)) throw new ShopError("conflict", SET_FULL_SENTENCE);
 
   const sub = await cognito.ensureShopUser(email, name, role as ShopRole);
-  return repo.addShopUser(shopId, { sub, email, name, role: role as ShopRole }, actorSub);
+  const user = await repo.addShopUser(shopId, { sub, email, name, role: role as ShopRole }, actorSub);
+  const shopName = await repo.shopNameOf(shopId);
+  if (shopName) await sendShopWelcome(email, { name, shopName, role: role as ShopRole });
+  return user;
 }
 
 export async function updateShopUser(

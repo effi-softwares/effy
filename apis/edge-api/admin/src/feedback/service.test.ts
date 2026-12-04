@@ -12,7 +12,7 @@ const repo = {
 const sendEmail = vi.fn()
 
 vi.mock("./repository", () => repo)
-vi.mock("@effy/email-kit/send", () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }))
+vi.mock("@effy/emails/send", () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }))
 vi.mock("@effy/edge-shared", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@effy/edge-shared")>()),
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },

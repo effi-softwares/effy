@@ -1,0 +1,15 @@
+{
+  "subject": "Your {product} account is closed",
+  "preheader": "It will be erased on {date}. You can change your mind until then.",
+  "right": "Account",
+  "eyebrow": "Your account will be erased on",
+  "line": "You can change your mind until then. Sign in to restore everything.",
+  "cta": "Restore my account",
+  "step1": "Your account closed. You're signed out everywhere.",
+  "until": "Until {date}",
+  "step2": "You can change your mind. Sign in to restore everything.",
+  "step3": "Erased for good. This can't be undone.",
+  "notYou": "Wasn't you? Restore it and change your password, or write to {email}.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you have an {product} account."
+}

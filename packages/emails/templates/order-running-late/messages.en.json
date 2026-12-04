@@ -1,0 +1,13 @@
+{
+  "subject": "Your {product} order {order} is running late",
+  "preheader": "Sorry - it will arrive after its delivery time.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "Sorry",
+  "fact": "Running late",
+  "line": "Your order won't arrive in the time you chose ({window}).",
+  "next": "We're getting it to you as soon as we can, and we'll tell you when it's on the way.",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

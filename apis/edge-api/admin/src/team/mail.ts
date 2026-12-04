@@ -1,6 +1,6 @@
-// The team's two emails (research R9), through @effy/email-kit as the back-office audience. The back-office address is
+// The team's two emails (research R9), through @effy/emails as the back-office audience. The back-office address is
 // REQUIRED (`BACK_OFFICE_URL`, from Terraform's own output): never a guessed default.
-import { sendEmail } from "@effy/email-kit/send";
+import { sendEmail } from "@effy/emails/send";
 import { logger } from "@effy/edge-shared";
 import { OPERATING_TZ, TEAM_ROLE_WORDS, type BackOfficeRole } from "@effy/shared-types";
 

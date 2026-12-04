@@ -12,6 +12,8 @@ const repo = vi.hoisted(() => ({
   shopStatus: vi.fn(),
   changeShopStatus: vi.fn(),
   getShopDetail: vi.fn(),
+  shopNameOf: vi.fn(),
+  teamIsFull: vi.fn(),
 }));
 const cognito = vi.hoisted(() => ({
   ensureShopUser: vi.fn(),
@@ -21,6 +23,8 @@ const cognito = vi.hoisted(() => ({
 }));
 vi.mock("./repository", () => repo);
 vi.mock("./cognito", () => cognito);
+const welcome = vi.hoisted(() => ({ sendShopWelcome: vi.fn() }));
+vi.mock("./welcome", () => welcome);
 
 import { addShopUser, changeShopStatus, createShop, updateShopUser } from "./service";
 import { isShopError } from "./types";
@@ -78,6 +82,8 @@ describe("createShop", () => {
     expect(cognito.ensureShopUser.mock.invocationCallOrder[0]!).toBeLessThan(
       repo.createShopWithManager.mock.invocationCallOrder[0]!,
     );
+    // The manager is welcomed once the shop exists.
+    expect(welcome.sendShopWelcome).toHaveBeenCalledWith("sam@effy.test", { name: "Sam", shopName: validCreate.name, role: "shop_manager" });
   });
 });
 
@@ -89,6 +95,17 @@ describe("addShopUser", () => {
     const p = addShopUser("shop-1", { name: "Al", email: "al@effy.test", role: "shop_staff" }, "actor");
     expect(await kindOf(p)).toBe("conflict");
     expect(cognito.ensureShopUser).not.toHaveBeenCalled();
+    expect(welcome.sendShopWelcome).not.toHaveBeenCalled();
+  });
+
+  it("welcomes a person added to the team, by the shop's name and their role", async () => {
+    repo.shopIdForEmail.mockResolvedValue(null);
+    repo.teamIsFull.mockResolvedValue(false);
+    cognito.ensureShopUser.mockResolvedValue("sub-2");
+    repo.addShopUser.mockResolvedValue({ id: "u2" });
+    repo.shopNameOf.mockResolvedValue("Fitzroy Fresh");
+    await addShopUser("shop-1", { name: "Al Jones", email: "al@effy.test", role: "shop_staff" }, "actor");
+    expect(welcome.sendShopWelcome).toHaveBeenCalledWith("al@effy.test", { name: "Al Jones", shopName: "Fitzroy Fresh", role: "shop_staff" });
   });
 });
 

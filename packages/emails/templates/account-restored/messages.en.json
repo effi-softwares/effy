@@ -1,0 +1,11 @@
+{
+  "subject": "Your {product} account is back",
+  "preheader": "Everything is as you left it and nothing will be erased.",
+  "right": "Account",
+  "eyebrow": "Account restored",
+  "fact": "Welcome back",
+  "line": "You restored it on {date}. Everything is as you left it and nothing will be erased.",
+  "notYou": "Wasn't you? Write to {email}.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you have an {product} account."
+}

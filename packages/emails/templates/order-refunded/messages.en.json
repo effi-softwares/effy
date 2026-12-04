@@ -1,0 +1,12 @@
+{
+  "subject": "Your {product} order {order}: refund of {amount}",
+  "preheader": "We've refunded {amount} for {what}.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "We've refunded",
+  "for": "What for",
+  "forWhat": "For {what}.",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

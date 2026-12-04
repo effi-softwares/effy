@@ -1,5 +1,5 @@
 import { emitMetric, HOUSEKEEPING_METRIC_NAMESPACE, logger } from "@effy/edge-shared"
-import { sendEmail } from "@effy/email-kit/send"
+import { sendEmail } from "@effy/emails/send"
 import { deletionDate } from "@effy/shared-types"
 
 /**

@@ -30,7 +30,7 @@ describe("116 - links in emails", () => {
       { site: SITE, edge: "https://edge.example.test" },
     )!;
     expect(parseWebLink(path(built.vars.buttonUrl)).destination).toEqual({ kind: "sale" });
-    expect(parseWebLink(path(built.vars.unsubscribeUrl)).destination).toBeNull();
+    expect(parseWebLink(path(built.offer!.unsubscribeUrl)).destination).toBeNull();
   });
 
   it("no email sender builds a shopper link by hand", () => {

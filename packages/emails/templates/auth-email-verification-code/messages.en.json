@@ -1,0 +1,10 @@
+{
+  "subject": "Verify your email for {product}",
+  "preheader": "Enter the code to confirm this email address.",
+  "right": "Email address",
+  "eyebrow": "Your code to verify your email",
+  "line": "Enter it to confirm this email address for {product}. It works once.",
+  "safe": "Didn't make this change? Ignore this email. Nothing changes without the code.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because this email address was used with {product}."
+}

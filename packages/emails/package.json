@@ -1,0 +1,36 @@
+{
+  "name": "@effy/emails",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Every email the platform sends, built with email-kit (https://email-kit.dev): templates in templates/, compiled to templates/_generated (committed), rendered and sent through SES by src/.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./send": "./src/send.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && email-kit check",
+    "email:gen": "email-kit compile",
+    "email:check": "email-kit check",
+    "email:preview": "tsx scripts/preview.ts"
+  },
+  "dependencies": {
+    "@email-kit/runtime": "1.1.0"
+  },
+  "peerDependencies": {
+    "@aws-sdk/client-sesv2": "^3"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-sesv2": "3.1086.0",
+    "@email-kit/cli": "1.1.0",
+    "@email-kit/components": "1.1.0",
+    "@email-kit/core": "1.1.0",
+    "@types/node": "^22.10.0",
+    "typescript": "~5.9.2",
+    "vitest": "^3.0.0",
+    "zod": "4.6.7"
+  }
+}

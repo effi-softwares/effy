@@ -48,6 +48,11 @@ provider:
     FLEET_EXPIRY_WARNING_DAYS: "30"
     # Pilot fix 26: a failed drop's photo on Exceptions, through a signed link.
     S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
+    # A new driver's welcome email (2026-12-04): every key in @effy/emails' MAIL_ENV_KEYS (mail.config.test.ts checks).
+    MAIL_SENDER: ${ssm:/effy/${sls:stage}/ses/sender}
+    MAIL_REPLY_TO: ${ssm:/effy/${sls:stage}/ses/reply_to}
+    MAIL_REPLY_TO_INTERNAL: ${ssm:/effy/${sls:stage}/ses/reply_to_internal, ''}
+    MAIL_CONFIGURATION_SET: ${ssm:/effy/${sls:stage}/ses/configuration_set}
   iam:
     role:
       statements:
@@ -71,6 +76,12 @@ provider:
         - Effect: Allow
           Action: s3:GetObject
           Resource: arn:aws:s3:::effy-${sls:stage}-product-media/proof/*
+        # The driver welcome email: the identity and the configuration set, or the send is denied.
+        - Effect: Allow
+          Action: ses:SendEmail
+          Resource:
+            - ${ssm:/effy/${sls:stage}/ses/identity_arn}
+            - ${ssm:/effy/${sls:stage}/ses/configuration_set_arn}
   layers:
     - ${param:secretsExtensionArn}
   # No provider.vpc: without NAT an in-VPC Lambda cannot reach AWS APIs (dev only).

@@ -26,6 +26,20 @@ export function renditionUrl(imageUrl: string, width: number): string {
   return `${url.origin}/renditions/${stem}/w${width}.webp`
 }
 
+/**
+ * The two JPEG copies made for email (mail programs cannot all show WebP): `thumb` is 160 x 160 with the whole picture
+ * on white (order lines), `wide` is up to 1072 px wide (a message's picture). Name one only when the picture's
+ * `media_rendition.email_copy` is true.
+ *
+ *  emailPictureUrl("https://media.dev.effyshopping.com/products/o1/t1.webp", "thumb")
+ *  = "https://media.dev.effyshopping.com/renditions/products/o1/t1/email-thumb.jpg"
+ */
+export function emailPictureUrl(imageUrl: string, kind: "thumb" | "wide"): string {
+  const url = new URL(imageUrl)
+  const stem = url.pathname.replace(/^\/+/, "").replace(/\.[^./]+$/, "")
+  return `${url.origin}/renditions/${stem}/email-${kind}.jpg`
+}
+
 /** A `srcset` value over the copies given: `"<url> 160w, <url> 320w"`. Empty for none. */
 export function srcSet(imageUrl: string, widths: readonly number[]): string {
   return widths.map((w) => `${renditionUrl(imageUrl, w)} ${w}w`).join(", ")

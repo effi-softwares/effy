@@ -4,6 +4,7 @@
 import { customerWebUrlFor, fillFirstName, parseDestination, type CustomerDestination } from "@effy/shared-types";
 
 import type { Queryable } from "../../lib/db";
+import { emailCopySql, emailPictureAddress } from "../../lib/media-public";
 
 export interface MessageEmail {
   to: string;
@@ -17,18 +18,20 @@ export interface MessageEmail {
   imageUrl: string | null;
 }
 
-/** The `message` template's variables (email-kit). */
+/** The `message` template's data (@effy/emails): an important or direct message. */
 export interface MessageEmailVars {
   title: string;
   preheader: string;
   paragraphs: { text: string }[];
-  hasImage: boolean;
-  imageUrl: string;
+  /** The picture's email JPEG; absent when it has none, or none yet (`emailImageOf`). */
+  imageUrl?: string;
   buttonLabel: string;
   buttonUrl: string;
-  marketing: boolean;
+}
+
+/** The `message-offer` template's data: offers and news, with what they said yes to and the way out. */
+export interface MessageOfferVars extends MessageEmailVars {
   reason: string;
-  senderName: string;
   unsubscribeUrl: string;
 }
 
@@ -38,33 +41,34 @@ export function isMarketingCategory(category: string): boolean {
   return category in MARKETING_REASON;
 }
 
-/** The email's parts. null for a marketing email with no unsubscribe token: never sent without a way out. */
+/**
+ * The email's parts: `offer` (sent as `message-offer`) for offers and news, else `vars` (sent as `message`). null for a
+ * marketing email with no unsubscribe token: never sent without a way out. `emailImageUrl` is the picture's email JPEG.
+ */
 export function messageEmailVars(
   m: MessageEmail,
   r: { givenName: string | null; token: string | null },
   urls: { site: string; edge: string },
-): { vars: MessageEmailVars; headers: { name: string; value: string }[] } | null {
+  emailImageUrl?: string,
+): { vars: MessageEmailVars; offer?: MessageOfferVars; headers: { name: string; value: string }[] } | null {
   const marketing = isMarketingCategory(m.category);
   if (marketing && !r.token) return null;
   const destination = parseDestination("customer", JSON.stringify(m.destination)) as CustomerDestination | null;
   const body = fillFirstName(m.body, r.givenName);
   const paragraphs = body.split(/\n{2,}|\r?\n/).map((t) => t.trim()).filter(Boolean).map((text) => ({ text }));
   const query = marketing ? `t=${encodeURIComponent(r.token!)}${m.messageId ? `&m=${encodeURIComponent(m.messageId)}` : ""}` : "";
+  const vars: MessageEmailVars = {
+    title: m.title,
+    // The preheader shows in a mail app's preview: the fallback, never the name.
+    preheader: (fillFirstName(m.body, null).split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? m.title).slice(0, 120),
+    paragraphs,
+    ...(emailImageUrl ? { imageUrl: emailImageUrl } : {}),
+    buttonLabel: "Open in Effy",
+    buttonUrl: customerWebUrlFor(urls.site, destination),
+  };
   return {
-    vars: {
-      title: m.title,
-      // The preheader shows in a mail app's preview: the fallback, never the name.
-      preheader: fillFirstName(m.body, null).split(/\r?\n/)[0]!.slice(0, 120),
-      paragraphs,
-      hasImage: m.imageUrl !== null,
-      imageUrl: m.imageUrl ?? "",
-      buttonLabel: "Open in Effy",
-      buttonUrl: customerWebUrlFor(urls.site, destination),
-      marketing,
-      reason: MARKETING_REASON[m.category] ?? "",
-      senderName: "Effy",
-      unsubscribeUrl: marketing ? `${urls.site}/email/unsubscribe?${query}` : "",
-    },
+    vars,
+    ...(marketing ? { offer: { ...vars, reason: MARKETING_REASON[m.category]!, unsubscribeUrl: `${urls.site}/email/unsubscribe?${query}` } } : {}),
     headers: marketing
       ? [
           { name: "List-Unsubscribe", value: `<${urls.edge}/customer/v1/email-unsubscribe?${query}>` },
@@ -87,4 +91,20 @@ export async function emailRecipientOf(db: Queryable, sub: string): Promise<{ gi
     [sub],
   )).rows[0];
   return { givenName: row?.given_name?.trim() || null, token: row?.token ?? null };
+}
+
+/**
+ * The email JPEG of a message's picture (mail programs cannot all show WebP), or undefined when it has none yet. The
+ * picture's public address is `<media base>/<key>`; its copy is named only when `media_rendition.email_copy` says so.
+ */
+export async function emailImageOf(db: Queryable, imageUrl: string | null): Promise<string | undefined> {
+  if (!imageUrl) return undefined;
+  let key: string;
+  try {
+    key = decodeURIComponent(new URL(imageUrl).pathname.replace(/^\/+/, ""));
+  } catch {
+    return undefined;
+  }
+  const row = (await db.query<{ email_copy: boolean | null }>(`SELECT ${emailCopySql("$1")} AS email_copy`, [key])).rows[0];
+  return emailPictureAddress(key, row?.email_copy, "wide");
 }

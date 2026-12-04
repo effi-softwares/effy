@@ -1,0 +1,10 @@
+{
+  "subject": "Reset your {product} password",
+  "preheader": "Enter the code to choose a new password.",
+  "right": "Password",
+  "eyebrow": "Your code to reset your password",
+  "line": "Enter it to choose a new {product} password. It works once.",
+  "safe": "Didn't ask to reset it? Ignore this email. Your password stays the same until a new one is set with this code.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because this email address was used with {product}."
+}

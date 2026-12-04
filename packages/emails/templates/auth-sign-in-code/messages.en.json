@@ -1,0 +1,11 @@
+{
+  "subject": "Your {product} sign-in code",
+  "preheader": "It expires in {minutes, plural, one {# minute} other {# minutes}} and works once.",
+  "right": "Sign in",
+  "eyebrow": "Your sign-in code",
+  "line": "Enter it to sign in. It expires in {minutes, plural, one {# minute} other {# minutes}} and works once.",
+  "lineWork": "Enter it to sign in to your work account. It expires in {minutes, plural, one {# minute} other {# minutes}} and works once.",
+  "safe": "Didn't ask to sign in? Ignore this email. Nobody can use the code without it.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because this email address was used with {product}."
+}

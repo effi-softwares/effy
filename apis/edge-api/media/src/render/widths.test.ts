@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renditionUrl } from "@effy/shared-types";
+import { emailPictureUrl, renditionUrl } from "@effy/shared-types";
 import { describe, expect, it } from "vitest";
 
-import { isOriginalKey, renditionKey, widthsFor } from "./widths";
+import { emailCopyKey, isOriginalKey, renditionKey, widthsFor } from "./widths";
 
 describe("widthsFor (086 FR-013)", () => {
   it.each([
@@ -43,4 +43,15 @@ describe("isOriginalKey", () => {
     "refuses %j",
     (k) => expect(isOriginalKey(k)).toBe(false),
   );
+});
+
+describe("emailCopyKey names what emails ask for", () => {
+  it("is the key of the address emailPictureUrl builds", () => {
+    const base = "https://media.dev.effyshopping.com";
+    for (const key of ["products/o/a.jpg", "promotions/messages-1/p.webp"]) {
+      for (const kind of ["thumb", "wide"] as const) {
+        expect(`${base}/${emailCopyKey(key, kind)}`).toBe(emailPictureUrl(`${base}/${key}`, kind));
+      }
+    }
+  });
 });

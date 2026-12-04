@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
-import { renditionUrl, srcSet } from "./media"
+import { emailPictureUrl, renditionUrl, srcSet } from "./media"
 
 const here = dirname(fileURLToPath(import.meta.url))
 interface Case { name: string; imageUrl: string; width: number; expect?: string; throws?: boolean }
@@ -25,5 +25,16 @@ describe("srcSet", () => {
   })
   it("is empty for no copies", () => {
     expect(srcSet("https://m.example/products/o/t.jpg", [])).toBe("")
+  })
+})
+
+describe("emailPictureUrl - the email JPEGs (2026-12-04)", () => {
+  it("names the copy beside the WebP ones, whatever the original's extension", () => {
+    expect(emailPictureUrl("https://media.dev.effyshopping.com/products/o1/t1.webp", "thumb")).toBe(
+      "https://media.dev.effyshopping.com/renditions/products/o1/t1/email-thumb.jpg",
+    )
+    expect(emailPictureUrl("https://media.dev.effyshopping.com/promotions/messages-1/p.png", "wide")).toBe(
+      "https://media.dev.effyshopping.com/renditions/promotions/messages-1/p/email-wide.jpg",
+    )
   })
 })

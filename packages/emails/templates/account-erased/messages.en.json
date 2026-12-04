@@ -1,0 +1,11 @@
+{
+  "subject": "Your {product} account has been erased",
+  "preheader": "Your personal data was erased on {date}.",
+  "right": "Account",
+  "eyebrow": "Your personal data was erased on",
+  "line": "Your account is gone. This can't be undone.",
+  "kept": "We kept only your order, receipt and refund records. Your name and street address are gone from them, except on tax invoices you asked for. Delivery photos go within 6 months of each delivery.",
+  "last": "This is the last email we'll send you. You can create a new account at any time.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because your {product} account was erased today."
+}

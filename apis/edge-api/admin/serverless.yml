@@ -42,18 +42,19 @@ provider:
     DB_USER: ${ssm:/effy/${sls:stage}/db/master_username}
     DB_SECRET_ARN: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
     SHOP_USER_POOL_ID: ${ssm:/effy/${sls:stage}/auth/shop/user_pool_id}
+    # The shop console's address, named in the shop welcome email (2026-12-04). No default: Terraform writes it.
+    SHOP_WEB_URL: ${ssm:/effy/${sls:stage}/web/shop_url}
     # Operator-uploaded imagery shares the product media bucket, under `promotions/`.
     S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
     MEDIA_PUBLIC_BASE_URL: ${ssm:/effy/${sls:stage}/media/public_base_url}
     # The sending domain the mail from probe inspects, and the alerts topic; both from SSM.
     MAIL_SENDING_DOMAIN: ${sls:stage}.effyshopping.com
     MAIL_ALERTS_TOPIC_ARN: ${ssm:/effy/${sls:stage}/alerts/topic_arn}
-    # Feedback replies: every key in email-kit's MAIL_ENV_KEYS (feedback/config.contract.test.ts checks).
+    # Feedback replies: every key in @effy/emails' MAIL_ENV_KEYS (feedback/config.contract.test.ts checks).
     MAIL_SENDER: ${ssm:/effy/${sls:stage}/ses/sender}
     MAIL_REPLY_TO: ${ssm:/effy/${sls:stage}/ses/reply_to}
     MAIL_REPLY_TO_INTERNAL: ${ssm:/effy/${sls:stage}/ses/reply_to_internal, ''}
     MAIL_CONFIGURATION_SET: ${ssm:/effy/${sls:stage}/ses/configuration_set}
-    MAIL_POSTAL_ADDRESS: ${ssm:/effy/${sls:stage}/mail/postal_address, ''}
   iam:
     role:
       statements:
