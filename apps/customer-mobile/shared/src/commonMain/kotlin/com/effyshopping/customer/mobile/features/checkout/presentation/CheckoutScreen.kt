@@ -386,7 +386,7 @@ private fun InfoRow(icon: DrawableResource, label: String, supporting: String? =
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { EffyRowIcon(icon) }
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+            Text(label, style = MaterialTheme.typography.labelLarge)
             supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
@@ -610,7 +610,7 @@ private fun OrderSummary(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: Chec
         val freeRemaining = s.quote?.freeDeliveryRemainingAmount?.takeIf { s.serviced }
         when {
             fee?.free == true -> EffyNote(DeliveryFeeWords.FREE_REACHED, Modifier.padding(vertical = EffySpacing.xs), icon = Res.drawable.lucide_circle_check)
-            freeRemaining != null -> Column(Modifier.padding(vertical = EffySpacing.xs), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            freeRemaining != null -> Column(Modifier.padding(vertical = EffySpacing.xs), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(DeliveryFeeWords.spendMore("$$freeRemaining"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // How far along the basket is: what it is, over what it is plus what is still needed.
                 val have = toCents(cart.grandTotalAmount).coerceAtLeast(0)
@@ -875,7 +875,7 @@ private fun ChoiceRow(
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+            Text(title, style = MaterialTheme.typography.labelLarge)
             if (!supporting.isNullOrBlank()) {
                 Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -900,7 +900,7 @@ private fun TodayBadge() {
         Modifier
             .clip(EffyStorefrontShape.small)
             .background(EffyRoles.primaryMuted)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text("Today", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
     }
@@ -951,7 +951,7 @@ private fun AddressPickRow(addr: SavedAddress, selected: Boolean, onSelect: () -
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                 Text(
                     addr.label?.takeIf { it.isNotBlank() } ?: addr.recipientName,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                 )
                 if (addr.isDefault) Text("Default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -988,7 +988,7 @@ private fun AddAddressRow(label: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
         Icon(painterResource(Res.drawable.lucide_plus), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }
 

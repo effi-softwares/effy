@@ -63,7 +63,7 @@ fun InboxBell(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (count > 9) "9+" else "$count", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockOff)
+                Text(if (count > 9) "9+" else "$count", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockOff)
             }
         }
     }

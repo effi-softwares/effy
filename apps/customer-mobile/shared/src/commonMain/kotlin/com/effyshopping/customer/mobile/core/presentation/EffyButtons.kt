@@ -181,7 +181,7 @@ fun EffyTextLink(
 
 /** Every button's label: 16sp semibold - primary, outlined, quiet and compact alike. */
 internal val EffyButtonText: androidx.compose.ui.text.TextStyle
-    @Composable get() = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    @Composable get() = MaterialTheme.typography.titleSmall
 
 /** The in-button progress mark. */
 @Composable

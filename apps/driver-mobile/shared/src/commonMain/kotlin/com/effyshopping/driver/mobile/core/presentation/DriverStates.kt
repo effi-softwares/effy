@@ -136,7 +136,7 @@ private fun SkeletonGroupRows(rows: Int, numbered: Boolean) {
     DriverGroup {
         repeat(rows) { i ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = DriverSize.rowTall).padding(vertical = 10.dp),
+                Modifier.fillMaxWidth().heightIn(min = DriverSize.rowTall).padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -161,7 +161,7 @@ fun DriverRunSkeleton(listLabel: String, label: String = "Loading the run") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DriverSkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.5f)
-                DriverSkeletonText(TextStyle(fontSize = 30.sp, lineHeight = 36.sp), Modifier.fillMaxWidth(), widthFraction = 0.6f)
+                DriverSkeletonText(MaterialTheme.typography.headlineLarge, Modifier.fillMaxWidth(), widthFraction = 0.6f)
                 DriverSkeleton(Modifier.fillMaxWidth().padding(top = 4.dp), height = 8.dp)
             }
             Box(Modifier.fillMaxWidth().height(210.dp).clip(DriverShape.card)) { DriverSkeleton(Modifier.fillMaxWidth(), height = 210.dp) }
@@ -179,9 +179,9 @@ fun DriverDetailSkeleton(listLabel: String, label: String = "Loading") {
     val type = MaterialTheme.typography
     DriverLoading(label = label) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 DriverSkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.35f)
-                DriverSkeletonText(TextStyle(fontSize = 30.sp, lineHeight = 36.sp), Modifier.fillMaxWidth(), widthFraction = 0.75f)
+                DriverSkeletonText(MaterialTheme.typography.headlineLarge, Modifier.fillMaxWidth(), widthFraction = 0.75f)
                 DriverSkeletonText(type.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.55f)
             }
             Column {

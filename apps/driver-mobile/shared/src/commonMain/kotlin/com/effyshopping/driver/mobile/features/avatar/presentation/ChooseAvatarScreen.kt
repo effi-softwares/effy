@@ -59,9 +59,9 @@ fun ChooseAvatarScreen(
     val chosen = rememberChosenAvatar(opensOn = current)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(if (onBack != null) 48.dp else 24.dp).padding(start = 4.dp)) { onBack?.let { BackChevron("Back to Account", !state.saving, it) } }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "Choose your avatar", fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                "Choose your avatar", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
             Text("You can change it any time.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -73,7 +73,7 @@ fun ChooseAvatarScreen(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp, bottom = 28.dp),
             onChosen = { if (it != chosen.intValue) { chosen.intValue = it; onMoved() } },
         )
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             DriverMessage(
                 when (state.problem) {
                     null -> null

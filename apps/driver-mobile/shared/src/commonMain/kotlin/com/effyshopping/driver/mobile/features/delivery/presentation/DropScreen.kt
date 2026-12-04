@@ -202,7 +202,7 @@ private fun OpenDrop(
                         drop.instructions?.trim()?.takeIf { it.isNotEmpty() },
                     ).joinToString(" · ")
                     if (note.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             DriverIcon(Res.drawable.lucide_house, size = 18.dp, tint = EffyRoles.link)
                             Text(note, style = MaterialTheme.typography.bodyLarge)
                         }
@@ -297,23 +297,23 @@ private fun DropDetail(
             if (drop.stale) {
                 Text("Last loaded copy - changes since then won't show.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val now = rememberNow()
                 val ws = windowStatus(drop.window, drop.status, now)
                 if (ws != null || drop.window != null) {
                     // The window as two pills: its state (Due now - blue while it's the time) and its hours.
-                    Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         ws?.let { if (it == DriverStatus.DueNow) DriverStatusPill(DriverStatus.Next, label = "Due now") else DriverStatusPill(it) }
                         drop.window?.let { w ->
                             Text(
                                 w.label,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.control).padding(horizontal = 9.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.control).padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                     }
                 }
-                Text(street, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+                Text(street, style = MaterialTheme.typography.headlineLarge)
                 Text(
                     listOfNotNull(rest, firstName?.let { "for $it" }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyLarge,
@@ -337,14 +337,14 @@ private fun DropDetail(
         DriverActionBar {
             val opening = drop.opening
             if (!open && opening != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DriverIcon(Res.drawable.lucide_clock, size = 14.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Not open yet · ${opening.sentence}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (!drop.loaded) {
                 // The drop is still at the hub: loading the van is the next step, not this drop.
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DriverIcon(Res.drawable.lucide_truck, size = 14.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Load the van first - then this drop opens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -370,7 +370,7 @@ private fun InstructionCallout(drop: Drop) {
     val shape = DriverShape.card
     Row(
         Modifier.fillMaxWidth().clip(DriverShape.card).background(EffyRoles.primaryMuted).padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         DriverIcon(
             if (drop.handover == Handover.MeetAtDoor) Res.drawable.lucide_hand else Res.drawable.lucide_house,
@@ -378,7 +378,7 @@ private fun InstructionCallout(drop: Drop) {
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             drop.handover?.let { h ->
-                Text(if (h == Handover.LeaveAtDoor) "Leave at the door" else "Hand it over in person", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                Text(if (h == Handover.LeaveAtDoor) "Leave at the door" else "Hand it over in person", style = MaterialTheme.typography.labelLarge)
             }
             note?.let {
                 Text("“$it”", style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Normal)
@@ -395,7 +395,7 @@ private fun PackagesList(drop: Drop) {
     if (n == 0) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(packages(n), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(packages(n), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
             val items = drop.summary.total
             Text(
                 listOfNotNull(
@@ -427,10 +427,10 @@ private fun PackageRow(dropId: String, p: DropPackage, position: Int, of: Int) {
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
                 .heightIn(min = 60.dp)
                 .padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Package $position of $of", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+            Text("Package $position of $of", style = MaterialTheme.typography.labelLarge)
             Text(itemWords(p.summary.total.takeIf { it > 0 } ?: p.items.sumOf { it.qty }), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (p.summary.hasCold) {
                 Row(
@@ -444,7 +444,7 @@ private fun PackageRow(dropId: String, p: DropPackage, position: Int, of: Int) {
             Box(Modifier.weight(1f))
             DriverIcon(if (open) Res.drawable.lucide_chevron_up else Res.drawable.lucide_chevron_down, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (open) com.effyshopping.driver.mobile.features.manifest.presentation.ManifestBox(p.items, Modifier.padding(bottom = 14.dp))
+        if (open) com.effyshopping.driver.mobile.features.manifest.presentation.ManifestBox(p.items, Modifier.padding(bottom = 16.dp))
     }
 }
 
@@ -455,7 +455,7 @@ private fun ClosedView(drop: Drop, onBack: () -> Unit) {
         DriverInlineBar("Drop", backLabel = "Run", onBack = onBack)
         Column(Modifier.padding(DriverSize.gutter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             DriverStatusPill(if (drop.status == DropStatus.DELIVERED) DriverStatus.Delivered else DriverStatus.NotDelivered)
-            Text(splitAddress(drop.addressFull).first, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(splitAddress(drop.addressFull).first, style = MaterialTheme.typography.headlineLarge)
             Text(
                 if (drop.status == DropStatus.DELIVERED) "This drop is done." else "Recorded as not delivered. Its parcels go back to the hub.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -213,7 +213,7 @@ private fun PriceRangeRow(
         )
         EffyTextLink(
             "Go",
-            modifier = Modifier.padding(top = 26.dp),
+            modifier = Modifier.padding(top = 28.dp),
             onClick = {
                 var a = lo.trim()
                 var b = hi.trim()

@@ -159,7 +159,7 @@ fun InboxScreen(
                 style = MaterialTheme.typography.labelLarge,
                 color = EffyRoles.link,
                 modifier = Modifier.align(Alignment.End).heightIn(min = DriverSize.target).clickable(role = Role.Button, onClick = onMarkAllRead)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
             )
         }
         when {
@@ -338,12 +338,12 @@ private fun Words(item: InboxItem, time: String, unread: Boolean, modifier: Modi
     Column(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                item.title, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
+                item.title, style = MaterialTheme.typography.titleMedium, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline(),
             )
             Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
         }
-        Text(item.body, fontSize = 15.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(item.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -358,7 +358,7 @@ private fun InboxThreadRow(row: InboxRow, today: String, dayOf: (String) -> Stri
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onClick)
                 .heightIn(min = 64.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
                 .semantics(mergeDescendants = true) {
                     contentDescription = listOfNotNull(if (unread) "Unread" else null, item.title, item.body, time).joinToString(". ")
                 },
@@ -383,15 +383,15 @@ private fun Earlier(row: InboxRow, today: String, dayOf: (String) -> String?) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(if (n == 1) "1 earlier update" else "$n earlier updates", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (n == 1) "1 earlier update" else "$n earlier updates", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             DriverIcon(Res.drawable.lucide_chevron_down, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(if (unfolded) 180f else 0f))
         }
         AnimatedVisibility(unfolded) {
             Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 for (e in row.earlier) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
-                        Text(e.title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text(e.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         Text(timeLabel(e.createdAt, today, dayOf), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -404,14 +404,14 @@ private fun Earlier(row: InboxRow, today: String, dayOf: (String) -> String?) {
 @Composable
 private fun ImportantRow(item: InboxItem, today: String, dayOf: (String) -> String?, onClick: () -> Unit) {
     val time = timeLabel(item.createdAt, today, dayOf)
-    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 6.dp)) {
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .clip(DriverShape.card)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(14.dp)
+                .padding(16.dp)
                 .semantics(mergeDescendants = true) { contentDescription = "Important. ${item.title}. ${item.body}. $time" },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

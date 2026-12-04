@@ -67,7 +67,7 @@ fun DigitBoxes(
         modifier = modifier
             .fillMaxWidth()
             .clearAndSetSemantics { contentDescription = spoken },
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         repeat(length) { index ->
             val filled = index < digits.length

@@ -220,7 +220,7 @@ fun DriverStop(
             ) {
                 hero()
                 Text(
-                    title, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 12.dp).driverEnter(1).semantics { heading() },
                 )
                 text?.let {
@@ -229,14 +229,14 @@ fun DriverStop(
                 more?.let { DriverRows(Modifier.padding(top = 12.dp).driverEnter(3), content = it) }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = actions)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = actions)
     }
 }
 
 /** A line in a plain list ([DriverStop]'s `more`): a glyph and what it is. The list draws the hairlines. */
 @Composable
 fun DriverPlainLine(text: String, icon: DrawableResource, problem: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         DriverIcon(icon, size = 20.dp, tint = if (problem) EffyRoles.problem else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }

@@ -46,7 +46,7 @@ fun PermissionPrimingScreen(firstName: String?, onContinue: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(firstName?.let { "Welcome, $it" } ?: "Welcome", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Two things the app needs", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+            Text("Two things the app needs", style = MaterialTheme.typography.headlineLarge)
             Text("Your phone will ask next. Here's what each one is for.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Reason(Res.drawable.lucide_bell, "Notifications", "So you hear the moment a run is assigned or changes - even with the app closed.")
             Reason(Res.drawable.lucide_camera, "Camera", "To photograph proof of delivery at the door. Photos are only taken when you press the shutter.")
@@ -60,12 +60,12 @@ fun PermissionPrimingScreen(firstName: String?, onContinue: () -> Unit) {
 
 @Composable
 private fun Reason(icon: DrawableResource, title: String, body: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(Modifier.size(44.dp).clip(DriverShape.thumb).background(EffyRoles.primaryMuted), contentAlignment = Alignment.Center) {
             DriverIcon(icon, size = 22.dp, tint = EffyRoles.link)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+            Text(title, style = MaterialTheme.typography.titleSmall)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

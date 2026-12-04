@@ -89,6 +89,6 @@ fun DriverStatusPill(status: DriverStatus, modifier: Modifier = Modifier, label:
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showIcon) status.icon()?.let { DriverIcon(it, size = 13.dp, tint = fg) }
-        Text(label, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
 }

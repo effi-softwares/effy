@@ -79,7 +79,7 @@ fun SaveControl(
                 .clip(EffyShape.compact)
                 .background(MaterialTheme.colorScheme.background)
                 .border(1.dp, MaterialTheme.colorScheme.outline, EffyShape.compact)
-                .padding(9.dp)
+                .padding(8.dp)
                 .size(20.dp),
             // 087 (Product card board): a saved heart is filled in Effy blue; unsaved, a black outline.
             tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,

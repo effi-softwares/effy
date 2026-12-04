@@ -29,19 +29,33 @@ fun effyFontFamily(): FontFamily = FontFamily(
 @Composable
 fun effyMonoFontFamily(): FontFamily = FontFamily(Font(Res.font.geist_mono_medium, FontWeight.Medium))
 
-/** The Material 3 type scale: all fifteen slots defined, so none falls back to the platform font. */
+/**
+ * The type ladder (2026-12-04) - NINE sizes, one for both apps; every Text takes a slot, never a font size of its own
+ * (mobile-guard.sh / driver-guard.sh). All fifteen Material slots are defined, so none falls back to the platform font; some
+ * are the same step on purpose.
+ *
+ *   34/41 Bold      displayLarge · displayMedium   a large title (a tab root, "Delivered", "Thank you")
+ *   28/34 Bold      headlineLarge                  a page's headline (a name, an address, "Choose your avatar")
+ *   24/30 Bold      displaySmall                   a count or price that leads a block ("3 packages", $4.20)
+ *   22/28 SemiBold  headlineMedium                 a sheet or section page's title
+ *   20/26 SemiBold  headlineSmall · titleLarge     a section heading, a total
+ *   17/22 SemiBold  titleMedium                    a row's title, a button's label, a bar's title
+ *   16/22           bodyLarge · titleSmall (SemiBold) · labelLarge (Medium)   body text
+ *   14/20           bodyMedium · labelMedium (Medium)   subtext - the second line, a note
+ *   12/16           bodySmall · labelSmall (Medium)     a caption, a tag
+ */
 @Composable
 fun effyTypography(): Typography {
     val family = effyFontFamily()
     return Typography(
-        displayLarge = effyTextStyle(family, FontWeight.Bold, 36, 40, -0.025f),
+        displayLarge = effyTextStyle(family, FontWeight.Bold, 34, 41, -0.025f),
         displayMedium = effyTextStyle(family, FontWeight.Bold, 34, 41, -0.025f),
-        displaySmall = effyTextStyle(family, FontWeight.Bold, 30, 36, -0.02f),
-        headlineLarge = effyTextStyle(family, FontWeight.SemiBold, 32, 36, -0.025f),
-        headlineMedium = effyTextStyle(family, FontWeight.SemiBold, 24, 32, -0.025f),
-        headlineSmall = effyTextStyle(family, FontWeight.SemiBold, 20, 28, -0.01f),
-        titleLarge = effyTextStyle(family, FontWeight.SemiBold, 20, 28, -0.01f),
-        titleMedium = effyTextStyle(family, FontWeight.SemiBold, 17, 24, -0.01f),
+        displaySmall = effyTextStyle(family, FontWeight.Bold, 24, 30, -0.02f),
+        headlineLarge = effyTextStyle(family, FontWeight.Bold, 28, 34, -0.02f),
+        headlineMedium = effyTextStyle(family, FontWeight.SemiBold, 22, 28, -0.015f),
+        headlineSmall = effyTextStyle(family, FontWeight.SemiBold, 20, 26, -0.01f),
+        titleLarge = effyTextStyle(family, FontWeight.SemiBold, 20, 26, -0.01f),
+        titleMedium = effyTextStyle(family, FontWeight.SemiBold, 17, 22, -0.01f),
         titleSmall = effyTextStyle(family, FontWeight.SemiBold, 16, 22),
         bodyLarge = effyTextStyle(family, FontWeight.Normal, 16, 22),
         bodyMedium = effyTextStyle(family, FontWeight.Normal, 14, 20),

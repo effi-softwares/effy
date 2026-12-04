@@ -221,6 +221,27 @@ if [ -n "$OWN_SHAPES" ]; then
   FAIL=1
 fi
 
+# One type ladder (2026-12-04, the generated EffyTypography.kt): a Text takes a Material slot, never a font size of its own.
+# A hero figure, a flag or the wordmark may leave the ladder only with "off the ladder" on the line; promotion skins are staff
+# content (exempt).
+OWN_SIZES="$( (grep -rnE 'fontSize = [0-9.]+\.sp' --include='*.kt' "$CM_SRC" 2>/dev/null || true) \
+  | (grep -vE 'off the ladder|/features/catalog/presentation/PromoSkinView\.kt:' || true) | strip_comments)"
+if [ -n "$OWN_SIZES" ]; then
+  echo "✗ mobile-guard [apps/customer-mobile]: a font size of its own - use a MaterialTheme.typography slot (the ladder):"
+  echo "$OWN_SIZES" | sed 's/^/    /'
+  FAIL=1
+fi
+
+# One spacing grid (2026-12-04): a padding, a gap or a spacer is a multiple of 4 (EffySpacing: 4 8 12 16 20 24 32 40); 1-3dp only
+# as an optical nudge. Promotion skins are staff content (exempt).
+OFF_GRID="$( (grep -rnE '(padding\(|spacedBy\(|Spacer\(Modifier\.(height|width)\()[^()]*[^0-9.](5|6|7|9|10|11|13|14|15|17|18|19|21|22|23|25|26|27|29|30|31|33|34|35|37|38|39)\.dp' --include='*.kt' "$CM_SRC" 2>/dev/null || true) \
+  | (grep -vE '/features/catalog/presentation/PromoSkinView\.kt:' || true) | strip_comments)"
+if [ -n "$OFF_GRID" ]; then
+  echo "✗ mobile-guard [apps/customer-mobile]: a gap off the 4dp grid - use EffySpacing (or another multiple of 4):"
+  echo "$OFF_GRID" | sed 's/^/    /'
+  FAIL=1
+fi
+
 # Every NavDisplay in both apps draws its pages through rememberOpaquePageDecorator, or a sliding page is see-through.
 SEE_THROUGH=""
 for f in $(grep -rlE '\bNavDisplay[[:space:]]*\(' --include='*.kt' "$ROOT/apps/customer-mobile/shared/src" "$ROOT/apps/driver-mobile/shared/src" 2>/dev/null || true); do

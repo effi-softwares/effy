@@ -243,7 +243,7 @@ private fun HomeBlockView(
                     b.kicker?.let { Kicker(it, b.run?.let { run -> { onOpenRun(run.id, run.phase) } }) }
                     BigWords(b.big)
                     if (b.lines.isNotEmpty()) {
-                        Text(b.lines.joinToString("\n"), fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium, color = EffyRoles.blockInk)
+                        Text(b.lines.joinToString("\n"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = EffyRoles.blockInk)
                     }
                 }
                 b.action?.let { action ->
@@ -283,7 +283,7 @@ private fun Kicker(words: String, onOpenRun: (() -> Unit)?) {
         contentAlignment = Alignment.BottomStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(words, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockInk)
+            Text(words, style = MaterialTheme.typography.titleMedium, color = EffyRoles.blockInk)
             if (onOpenRun != null) DriverIcon(Res.drawable.lucide_chevron_right, size = 20.dp, tint = EffyRoles.blockInk)
         }
     }
@@ -308,10 +308,10 @@ private fun DutyPill(onDuty: Boolean, busy: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.height(44.dp).clip(CircleShape).background(Veil).then(if (onDuty) Modifier.clickable(enabled = !busy, role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { if (onDuty) contentDescription = "On shift. Tap to end it." }.padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ShiftDot(onDuty, if (onDuty) EffyRoles.blockOn else EffyRoles.blockInk.copy(alpha = 0.8f))
-        Text(if (onDuty) "On shift" else "Off shift", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.blockInk)
+        Text(if (onDuty) "On shift" else "Off shift", style = MaterialTheme.typography.titleSmall, color = EffyRoles.blockInk)
     }
 }
 
@@ -335,7 +335,7 @@ private fun BlockButton(label: String, icon: DrawableResource, ink: Color, busy:
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
         if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = ink, strokeWidth = 2.5.dp) else DriverIcon(icon, size = 24.dp, tint = ink)
-        Text(label, fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = ink, textAlign = TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.headlineSmall, color = ink, textAlign = TextAlign.Center)
     }
 }
 
@@ -359,7 +359,7 @@ private fun TodaySkeleton() = DriverLoading(label = "Loading today") {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 DriverSkeleton(Modifier.size(36.dp).clip(CircleShape), height = 36.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     DriverSkeleton(Modifier.fillMaxWidth(0.6f))
                     DriverSkeleton(Modifier.fillMaxWidth(0.4f), height = 12.dp)
                 }
@@ -428,7 +428,7 @@ private fun UnderTheBlock(
     // The first of these is the block's own when nothing else is in hand.
     val later = if (runId == null) today.upcoming.drop(1) else today.upcoming
     if (later.isNotEmpty()) {
-        DriverListLabel("Later today", Modifier.padding(top = 14.dp))
+        DriverListLabel("Later today", Modifier.padding(top = 16.dp))
         DriverRows(inset = DriverEdge) {
             later.forEach { r ->
                 val collection = r.phase == Phase.COLLECTION
@@ -462,8 +462,8 @@ private fun UnderTheBlock(
 @Composable
 private fun TextLink(label: String, onClick: () -> Unit) {
     Text(
-        label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = EffyRoles.link,
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+        label, style = MaterialTheme.typography.titleSmall, color = EffyRoles.link,
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
     )
 }
 

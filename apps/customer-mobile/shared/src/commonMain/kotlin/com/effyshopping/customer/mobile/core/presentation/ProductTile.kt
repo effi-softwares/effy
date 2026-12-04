@@ -125,7 +125,7 @@ fun EffyProductCard(
                         .padding(EffySpacing.s)
                         .clip(EffyStorefrontShape.small)
                         .background(MaterialTheme.colorScheme.onSurface)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
                     Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.background)
                 }
@@ -164,7 +164,7 @@ fun EffyProductCard(
         Text(
             product.name,
             modifier = Modifier.padding(top = if (product.brand.isNullOrBlank()) EffySpacing.s else 2.dp),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.labelMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -175,7 +175,7 @@ fun EffyProductCard(
         Row(
             modifier = Modifier.padding(top = EffySpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Sizes at different prices: the lowest, said as a lowest.
             if (product.priceVaries) {
@@ -476,14 +476,14 @@ fun EffyHeroBanner(
             verticalArrangement = Arrangement.spacedBy(EffySpacing.s),
         ) {
             Text(eyebrow.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp), color = white.copy(alpha = 0.85f))
-            Text(title, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold), color = white, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 250.dp))
+            Text(title, style = MaterialTheme.typography.displaySmall, color = white, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 250.dp))
             if (!body.isNullOrBlank()) Text(body, style = MaterialTheme.typography.bodyMedium, color = white.copy(alpha = 0.92f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(modifier = Modifier.fillMaxWidth().padding(top = EffySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 if (onClick != null) {
                     Box(
                         modifier = Modifier.height(EffySize.compact).clip(EffyShape.compact).background(white).padding(horizontal = EffySpacing.lg),
                         contentAlignment = Alignment.Center,
-                    ) { Text("View offer", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = EffyRoles.splashGround) }
+                    ) { Text("View offer", style = MaterialTheme.typography.titleSmall, color = EffyRoles.splashGround) }
                 }
                 Spacer(Modifier.weight(1f))
                 dots?.invoke()
@@ -538,7 +538,7 @@ fun EffyOfferCard(
                                 style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5f, 4f))),
                             )
                         }
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(code, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp), color = white) }
             } else {

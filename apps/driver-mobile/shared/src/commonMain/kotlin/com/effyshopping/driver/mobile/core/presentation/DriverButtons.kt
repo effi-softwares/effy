@@ -95,7 +95,7 @@ fun DriverButton(
         } else if (icon != null) {
             DriverIcon(icon, tint = fg, size = 18.dp)
         }
-        Text(label, style = (if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium).copy(fontWeight = FontWeight.SemiBold), color = fg, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false).padding(vertical = 6.dp))
+        Text(label, style = (if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium).copy(fontWeight = FontWeight.SemiBold), color = fg, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
         if (trailingIcon != null && !loading) DriverIcon(trailingIcon, tint = fg, size = 18.dp)
     }
 }

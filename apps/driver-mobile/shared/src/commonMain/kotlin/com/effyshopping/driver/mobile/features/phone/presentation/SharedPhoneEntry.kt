@@ -319,9 +319,9 @@ fun RosterScreen(s: RosterUiState, phoneName: String, onChoose: (RosterPerson) -
             return@Column
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            Column(Modifier.padding(horizontal = 24.dp).driverEnter(0, arriving), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(horizontal = 24.dp).driverEnter(0, arriving), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    SharedPhoneWords.of("roster.title"), fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp, fontWeight = FontWeight.Bold,
+                    SharedPhoneWords.of("roster.title"), style = MaterialTheme.typography.displayLarge,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
@@ -365,12 +365,12 @@ private fun People(label: String, people: List<RosterPerson>, from: Int, arrivin
 private fun PersonRow(p: RosterPerson, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 76.dp).padding(horizontal = 24.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 76.dp).padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         DriverPortrait(p.avatar, 56.dp, quiet = p.pinLocked || !p.hasPin, badge = if (p.pinLocked) Res.drawable.lucide_lock else null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(p.shortName, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(p.shortName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when {
                     p.pinLocked -> SharedPhoneWords.of("roster.locked")
@@ -391,7 +391,7 @@ private fun RosterSkeleton() {
             DriverSectionLabel(SharedPhoneWords.of("roster.today"), Modifier.padding(horizontal = 24.dp))
             repeat(3) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 24.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 24.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
@@ -434,7 +434,7 @@ fun PinPausedScreen(pause: Pause, phoneName: String, onEmail: () -> Unit, onBack
     DriverStop(
         title = SharedPhoneWords.of("phone.paused.title"), text = SharedPhoneWords.of("phone.paused.text", "wait" to pause.words),
         top = { StopBar(phoneName, onBack) },
-        hero = { DriverCountdownRing(pause.left, size = 128.dp) { Text(pause.words, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics {}) } },
+        hero = { DriverCountdownRing(pause.left, size = 128.dp) { Text(pause.words, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics {}) } },
     ) {
         DriverButton(SharedPhoneWords.of("pin.locked.email"), onClick = onEmail, icon = Res.drawable.lucide_mail, modifier = Modifier.fillMaxWidth())
         DriverButton(SharedPhoneWords.of("pin.back"), onClick = onBack, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())

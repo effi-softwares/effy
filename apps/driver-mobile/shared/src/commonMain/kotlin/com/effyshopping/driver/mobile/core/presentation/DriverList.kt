@@ -42,7 +42,7 @@ val DriverEdge = 24.dp
 @Composable
 fun DriverListLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(horizontal = DriverEdge).padding(bottom = 2.dp).semantics { heading() },
     )
 }
@@ -67,7 +67,7 @@ fun DriverListRow(
     ) {
         icon?.let { DriverIcon(it, size = 22.dp, tint = tint ?: scheme.onSurfaceVariant) }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, color = tint ?: scheme.onBackground)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = tint ?: scheme.onBackground)
             meta?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
         }
         value?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -98,7 +98,7 @@ fun DriverStopRow(
                     drawLine(line, Offset(x, size.height / 2), Offset(x, size.height), 2.dp.toPx())
                 }
             }
-            .padding(horizontal = DriverEdge, vertical = 10.dp),
+            .padding(horizontal = DriverEdge, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val (ground, ink) = when {
@@ -111,11 +111,11 @@ fun DriverStopRow(
             when {
                 done -> DriverIcon(Res.drawable.lucide_check, size = 18.dp, tint = ink)
                 icon != null -> DriverIcon(icon, size = 17.dp, tint = ink)
-                else -> Text("$number", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                else -> Text("$number", style = MaterialTheme.typography.titleSmall, color = ink)
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             meta?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
     }

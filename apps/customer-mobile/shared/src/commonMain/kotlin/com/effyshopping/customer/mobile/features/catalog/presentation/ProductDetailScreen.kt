@@ -363,7 +363,7 @@ private fun ProductHeading(card: ProductCard, onBrand: (String) -> Unit) {
         card.brand?.takeIf { it.isNotBlank() }?.let { brand ->
             Text(
                 brand,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.clip(EffyStorefrontShape.small).clickable(role = Role.Button, onClickLabel = "More from $brand") { onBrand(brand) },
             )
@@ -459,7 +459,7 @@ private fun ProductInfoRow(icon: DrawableResource, iconTint: Color, title: Annot
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
         Column {
-            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+            Text(title, style = MaterialTheme.typography.labelLarge)
             body?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
@@ -532,7 +532,7 @@ private fun FoldedSection(title: String, rows: List<Pair<String, String>>) {
                 .clickable(role = Role.Button, onClickLabel = if (open) "Hide $title" else "Show $title") { open = !open },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             Icon(painterResource(Res.drawable.lucide_chevron_down), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp).rotate(turn))
         }
         AnimatedVisibility(open) {

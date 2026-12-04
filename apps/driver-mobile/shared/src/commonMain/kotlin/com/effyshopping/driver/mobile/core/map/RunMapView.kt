@@ -169,7 +169,7 @@ fun RunMapView(
                 drawPin(p, s, fill, paper, scale, measurer, house)
             }
         }
-        Legend(map, shop, customer, ink, Modifier.align(Alignment.BottomStart).padding(10.dp))
+        Legend(map, shop, customer, ink, Modifier.align(Alignment.BottomStart).padding(12.dp))
     }
 }
 
@@ -411,7 +411,7 @@ private fun DrawScope.drawPin(
             drawPath(tick, paper, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         s.n != null -> {
-            val text = measurer.measure("${s.n}", TextStyle(color = paper, fontSize = 10.sp, fontWeight = FontWeight.SemiBold))
+            val text = measurer.measure("${s.n}", TextStyle(color = paper, fontSize = 10.sp, fontWeight = FontWeight.SemiBold))  // off the ladder on purpose: drawn inside a map pin
             drawText(text, topLeft = Offset(p.x - text.size.width / 2f, p.y - text.size.height / 2f))
         }
     }
@@ -422,8 +422,8 @@ private fun DrawScope.drawPin(
 private fun Legend(map: RunMap, shop: Color, customer: Color, hub: Color, modifier: Modifier) {
     val kinds = map.stops.map { it.kind }.toSet()
     Row(
-        modifier.clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier.clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (RunMapStop.Kind.SHOP in kinds) Key("Shops", shop, square = true)
@@ -434,9 +434,9 @@ private fun Legend(map: RunMap, shop: Color, customer: Color, hub: Color, modifi
 
 @Composable
 private fun Key(label: String, colour: Color, square: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(if (square) EffyStorefrontShape.small else CircleShape).background(colour))
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

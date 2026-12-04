@@ -114,7 +114,7 @@ private fun Day(day: HistoryDay, onOpenDrop: (String) -> Unit, onOpenRun: (Strin
         Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
             Text(
                 prefix + dayText(day.date),
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
@@ -142,7 +142,7 @@ private fun Day(day: HistoryDay, onOpenDrop: (String) -> Unit, onOpenRun: (Strin
                             onClick = { onOpenDrop(e.dropId) },
                             leading = { RowIcon(if (came) RowLook.Returned else RowLook.Done) },
                             trailing = {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     when {
                                         came -> DriverStatusPill(DriverStatus.NotDelivered, label = "Returned", showIcon = false)
                                         e.proofCaptured -> DriverStatusPill(DriverStatus.Delivered, label = "Proof", showIcon = false)
@@ -237,7 +237,7 @@ private fun PastRun(detail: HistoryDetail, title: String, hubName: String?, onOp
             listOfNotNull(at?.let { dayOf(it) }, hubName?.let { if (drops) "from $it" else "ended at $it" }).joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(detail.window ?: title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
+        Text(detail.window ?: title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
         val delivered = detail.stops.count { it.kind == "drop" && it.done }
         val returned = detail.stops.count { it.kind == "drop" && !it.done }
         val shops = detail.stops.count { it.kind == "shop" }
@@ -278,7 +278,7 @@ private fun PastRun(detail: HistoryDetail, title: String, hubName: String?, onOp
                     leading = {
                         Text(
                             "${s.sequence}", modifier = Modifier.width(20.dp),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
@@ -302,9 +302,9 @@ private fun PastRun(detail: HistoryDetail, title: String, hubName: String?, onOp
 private fun PastDrop(detail: HistoryDetail) {
     val came = detail.failureReason != null || detail.proof == null
     val at = detail.timeline.lastOrNull()?.at
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DriverStatusPill(if (came) DriverStatus.NotDelivered else DriverStatus.Delivered, label = if (came) "Returned" else DriverStatus.Delivered.word)
-        detail.addressFull?.let { Text(it, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold) }
+        detail.addressFull?.let { Text(it, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold) }
         Text(
             listOfNotNull(at?.let { "${dayOf(it)} · ${timeText(it)}" }, detail.window?.let { "window $it" }).joinToString(" · "),
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -350,7 +350,7 @@ private fun Proof(proof: ProofRecord, packageCount: Int) {
             note?.let {
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                     Text("Your note", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(it, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                    Text(it, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

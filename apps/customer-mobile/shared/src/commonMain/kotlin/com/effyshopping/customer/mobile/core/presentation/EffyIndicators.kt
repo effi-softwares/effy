@@ -144,12 +144,12 @@ fun EffyBadge(count: Int, modifier: Modifier = Modifier) {
             .padding(2.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 5.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             if (count > 99) "99+" else "$count",
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onPrimary,
         )
     }
@@ -177,9 +177,9 @@ fun EffyStatusPill(text: String, kind: EffyStatusKind, modifier: Modifier = Modi
         EffyStatusKind.Inert -> EffySurface.tint to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
-        modifier = modifier.clip(CircleShape).background(bg).padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = modifier.clip(CircleShape).background(bg).padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (kind == EffyStatusKind.Problem) {
             Icon(painterResource(Res.drawable.lucide_triangle_alert), contentDescription = null, tint = fg, modifier = Modifier.size(12.dp))
@@ -232,7 +232,7 @@ fun EffySaleBadge(modifier: Modifier = Modifier, text: String = "Sale") {
         modifier = modifier
             .clip(EffyStorefrontShape.small)
             .background(EffyRoles.brandFill)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = EffyRoles.brandForeground)
     }

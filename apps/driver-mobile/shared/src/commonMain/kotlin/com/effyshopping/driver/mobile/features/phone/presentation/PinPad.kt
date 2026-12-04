@@ -115,7 +115,7 @@ private fun PinPortrait(avatar: String?, size: Dp, checking: Boolean, good: Bool
 /** Which phone this is, quietly, at the top of every screen before work. */
 @Composable
 internal fun PhoneName(name: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DriverIcon(Res.drawable.lucide_smartphone, size = 15.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -138,7 +138,7 @@ internal fun BackChevron(label: String, enabled: Boolean = true, onBack: () -> U
 private fun StepBars(step: Int, modifier: Modifier = Modifier) {
     val words = SharedPhoneWords.of("choose.step", "n" to step)
     val still = LocalReducedMotion.current
-    Row(modifier.clearAndSetSemantics { contentDescription = words }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier.clearAndSetSemantics { contentDescription = words }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         repeat(2) { i ->
             val full by animateFloatAsState(if (i < step) 1f else 0f, if (still) snap() else tween(320), label = "step")
             Box(Modifier.width(28.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -176,7 +176,7 @@ private fun PinDots(filled: Int, wrongTimes: Int, checking: Boolean, good: Boole
             contentDescription = listOfNotNull(spoken, if (checking || good) null else "$filled of $PIN_LENGTH digits entered").joinToString(". ")
             if (checking) liveRegion = LiveRegionMode.Polite
         },
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         repeat(PIN_LENGTH) { i ->
             val full = i < filled
@@ -300,10 +300,10 @@ fun PinScreen(
                         Triple(step ?: 0, title, prompt), contentKey = { it.first },
                         transitionSpec = { driverStep(forward = targetState.first > initialState.first, still = still) }, label = "step",
                     ) { (_, t, p) ->
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             t?.let {
                                 Text(
-                                    it, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold,
+                                    it, style = MaterialTheme.typography.displaySmall,
                                     textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() },
                                 )
                             }
@@ -315,7 +315,7 @@ fun PinScreen(
                             }
                         }
                     }
-                    Box(Modifier.padding(top = 18.dp, bottom = 12.dp)) { PinDots(pin.length, wrongTimes, busy, good, wrong = said?.problem == true, spoken = spoken) }
+                    Box(Modifier.padding(top = 20.dp, bottom = 12.dp)) { PinDots(pin.length, wrongTimes, busy, good, wrong = said?.problem == true, spoken = spoken) }
                     // Room kept for a line, so the dots do not jump when one is said.
                     Box(Modifier.fillMaxWidth().heightIn(min = 30.dp)) { DriverMessage(said) }
                 }
@@ -336,7 +336,7 @@ fun PinScreen(
                 },
             )
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 10.dp, bottom = 8.dp).heightIn(min = DriverSize.target),
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 8.dp).heightIn(min = DriverSize.target),
                 horizontalAlignment = Alignment.CenterHorizontally, content = footer,
             )
         }
@@ -354,7 +354,7 @@ fun PinLink(label: String, onClick: () -> Unit, enabled: Boolean = true) {
     Box(
         Modifier.height(DriverSize.target).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.link) }
+    ) { Text(label, style = MaterialTheme.typography.labelLarge, color = EffyRoles.link) }
 }
 
 /** "14:32" until [untilMillis]. A clock on the screen: nothing is read by it. */

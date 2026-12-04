@@ -167,7 +167,7 @@ private fun ScanCode(s: PhoneSetupState, cameraReady: Boolean, onCode: (String) 
             }
         }
         Text(
-            SharedPhoneWords.of("scan.title"), fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp, fontWeight = FontWeight.Bold,
+            SharedPhoneWords.of("scan.title"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp).semantics { heading() },
         )
         Text(SharedPhoneWords.of("scan.explain"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -217,24 +217,24 @@ fun PhoneReadyScreen(name: String, onContinue: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp).padding(top = 56.dp, bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             DriverDoneHero()
             Text(
-                SharedPhoneWords.of("ready.title"), fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 18.dp).driverEnter(3).semantics { heading() },
+                SharedPhoneWords.of("ready.title"), style = MaterialTheme.typography.headlineLarge,
+                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp).driverEnter(3).semantics { heading() },
             )
             PhoneName(name, Modifier.driverEnter(4))
             Text(
                 SharedPhoneWords.of("ready.explain"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center, modifier = Modifier.driverEnter(5),
             )
-            Column(Modifier.fillMaxWidth().padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 listOf(Res.drawable.lucide_user_round, Res.drawable.lucide_lock, Res.drawable.lucide_log_out).forEachIndexed { i, icon ->
-                    Row(Modifier.fillMaxWidth().driverEnter(6 + i), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Row(Modifier.fillMaxWidth().driverEnter(6 + i), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         DriverIcon(icon, size = 24.dp, tint = EffyRoles.link, modifier = Modifier.padding(top = 2.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(SharedPhoneWords.of("ready.point${i + 1}.title"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                            Text(SharedPhoneWords.of("ready.point${i + 1}.title"), style = MaterialTheme.typography.titleSmall)
                             Text(SharedPhoneWords.of("ready.point${i + 1}.text"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

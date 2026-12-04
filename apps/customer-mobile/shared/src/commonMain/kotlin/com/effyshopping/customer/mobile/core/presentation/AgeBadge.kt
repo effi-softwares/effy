@@ -20,7 +20,7 @@ fun AgeBadge(modifier: Modifier = Modifier) {
         modifier = modifier
             .semantics { contentDescription = "18 or over only" }
             .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.small)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurface,
     )

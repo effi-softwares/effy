@@ -89,7 +89,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 EffyWordmark(size = 32.sp, modifier = Modifier.padding(start = 24.dp, top = 40.dp))
                 Text(
                     pages[index].headline,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 46.sp),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 46.sp),  // off the ladder on purpose: the onboarding headline
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(horizontal = 24.dp, vertical = 40.dp)
@@ -138,7 +138,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
 private fun PageIndicator(count: Int, current: Int, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.clearAndSetSemantics {},
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { index ->

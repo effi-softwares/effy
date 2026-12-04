@@ -237,7 +237,7 @@ private fun SettingsSkeleton() {
                     ) {
                         KindIcon(policy.category)
                         Column(Modifier.weight(1f)) {
-                            Text(policy.label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                            Text(policy.label, style = MaterialTheme.typography.labelLarge)
                             EffySkeletonText(MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.35f)
                         }
                     }

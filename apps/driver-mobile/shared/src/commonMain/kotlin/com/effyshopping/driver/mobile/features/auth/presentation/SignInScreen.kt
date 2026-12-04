@@ -104,7 +104,7 @@ fun SignInScreen(
             Column(Modifier.padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (code) "Enter your code" else "Sign in to Effy Driver",
-                    fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.displayLarge,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
@@ -118,12 +118,12 @@ fun SignInScreen(
         }
         Column(
             Modifier.fillMaxWidth().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (!code && onSetUp != null) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(SharedPhoneWords.of("setup.prompt"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                    Text(SharedPhoneWords.of("setup.prompt"), style = MaterialTheme.typography.titleSmall)
                     Text(SharedPhoneWords.of("setup.explain"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     DriverButton(
                         SharedPhoneWords.of("setup.button"), onClick = onSetUp, style = DriverButtonStyle.Secondary, icon = Res.drawable.lucide_scan_line,
@@ -191,7 +191,7 @@ private fun CodeStage(
         else -> null
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Your code", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+        Text("Your code", style = MaterialTheme.typography.labelMedium)
         if (otpInputOverride != null) {
             otpInputOverride()
         } else {
@@ -208,9 +208,9 @@ private fun CodeStage(
         }
         val shown = codeError ?: state.message
         if (shown != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 DriverIcon(Res.drawable.lucide_circle_alert, size = 14.dp, tint = EffyRoles.problem)
-                Text(shown, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = EffyRoles.problem)
+                Text(shown, style = MaterialTheme.typography.labelSmall, color = EffyRoles.problem)
             }
         } else {
             Text("That's ${state.codeInput.count { it.isDigit() }} of 6 digits.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -225,9 +225,9 @@ private fun CodeStage(
     )
     Text(
         if (state.resendRemainingSeconds > 0) "Didn't get it? Send another code in ${state.resendRemainingSeconds}s" else "Didn't get it? Send another code",
-        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = if (state.canResend) EffyRoles.link else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelLarge, color = if (state.canResend) EffyRoles.link else MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().clip(CircleShape).clickable(enabled = state.canResend, role = Role.Button, onClick = onResend).padding(vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().clip(CircleShape).clickable(enabled = state.canResend, role = Role.Button, onClick = onResend).padding(vertical = 16.dp),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Text("Wrong email? ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

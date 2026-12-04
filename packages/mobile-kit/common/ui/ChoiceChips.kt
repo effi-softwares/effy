@@ -74,7 +74,7 @@ fun <T> ChoiceChips(
                         role = Role.RadioButton,
                         onClick = { onSelect(option) },
                     )
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

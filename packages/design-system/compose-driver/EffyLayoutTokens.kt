@@ -11,13 +11,18 @@ object EffyRadius {
     val default = 8.dp
 }
 
-/** The Effy spacing scale (dp), mirroring the design tokens (xs 4 · s 8 · md 12 · lg 16 · xl 20 · 4xl 40 → xxxl). */
+/**
+ * The Effy spacing scale (dp) - a 4dp grid (2026-12-04): xs 4 · s 8 · md 12 · lg 16 · xl 20 · xxl 24 · huge 32 · xxxl 40. A gap,
+ * a padding or a spacer is one of these (or another multiple of 4); 1-3dp are only for optical nudges (a ring, a border inset).
+ */
 object EffySpacing {
     val xs = 4.dp
     val s = 8.dp
     val md = 12.dp
     val lg = 16.dp
     val xl = 20.dp
+    val xxl = 24.dp
+    val huge = 32.dp
     val xxxl = 40.dp
 }
 

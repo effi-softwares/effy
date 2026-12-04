@@ -128,7 +128,7 @@ private fun FaqRow(faq: Faq) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
         ) {
-            Text(faq.question, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
+            Text(faq.question, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             Icon(
                 painterResource(Res.drawable.lucide_chevron_down),
                 contentDescription = null,

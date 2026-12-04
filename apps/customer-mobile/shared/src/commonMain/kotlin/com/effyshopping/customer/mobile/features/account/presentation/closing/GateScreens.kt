@@ -191,7 +191,7 @@ private fun Countdown(days: Int) {
         if (days > 0) {
             Text(
                 days.toString(),
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 60.sp, lineHeight = 64.sp, letterSpacing = (-0.04).em),
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = 60.sp, lineHeight = 64.sp, letterSpacing = (-0.04).em),  // off the ladder on purpose: a hero figure
                 fontWeight = FontWeight.SemiBold,
             )
         }

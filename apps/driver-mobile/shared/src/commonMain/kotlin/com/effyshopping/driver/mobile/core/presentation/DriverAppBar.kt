@@ -42,9 +42,7 @@ fun DriverLargeTitleBar(title: String, modifier: Modifier = Modifier, trailing: 
     ) {
         Text(
             title,
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-1).sp,
+            style = MaterialTheme.typography.displayLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() },
@@ -79,11 +77,11 @@ fun DriverInlineBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DriverIcon(Res.drawable.lucide_chevron_left, size = 28.dp, tint = EffyRoles.link)
-            Text(backLabel, color = EffyRoles.link, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(backLabel, color = EffyRoles.link, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
             title,
-            fontSize = 17.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -96,7 +94,7 @@ fun DriverInlineBar(
             Text(
                 actionLabel,
                 color = EffyRoles.link,
-                fontSize = 17.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.align(Alignment.CenterEnd).heightIn(min = DriverSize.target).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 12.dp, vertical = 12.dp),
             )

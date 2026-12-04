@@ -258,7 +258,7 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
                 )
                 AvatarPicture(customer.avatar, 124.dp)
                 Box(
-                    Modifier.align(Alignment.BottomEnd).padding(6.dp).size(36.dp).clip(CircleShape).background(scheme.background)
+                    Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp).clip(CircleShape).background(scheme.background)
                         .padding(3.dp).clip(CircleShape).background(scheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -267,8 +267,8 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
             }
             Text(
                 customer.name.display.ifBlank { "Your account" },
-                fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 10.dp).semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp).semantics { heading() },
             )
             Text(customer.email, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             // Effy points - a way of paying, said in blue (the storefront's points colour).
@@ -291,7 +291,7 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
 
         // The few things done often (each with its name under it).
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 22.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             Quick("Orders", Res.drawable.lucide_package) { nav.push(CustomerNavKey.Orders) }
@@ -300,7 +300,7 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
         }
 
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg).padding(top = 18.dp),
+            Modifier.fillMaxWidth().padding(horizontal = EffySpacing.lg).padding(top = 20.dp),
             verticalArrangement = Arrangement.spacedBy(EffySpacing.xl),
         ) {
             EffyGroup(caption = "Shopping") {
@@ -377,14 +377,14 @@ private fun RowScope.Quick(label: String, icon: DrawableResource, onClick: () ->
     Column(
         Modifier.weight(1f).widthIn(max = 130.dp).clickable(interactionSource = press, indication = null, role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             Modifier.size(64.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
                 .background(if (pressed) EffyRoles.primaryMuted else MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface) }
-        Text(label, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
     }
 }
 
@@ -455,7 +455,7 @@ private fun SecurityScreen(container: AppContainer, vm: AccountViewModel, custom
             if (customer.hasPassword) {
                 DetailRow(
                     Res.drawable.lucide_key_round, "Password", "Set", note = customer.passwordSetAtIso?.let(::lastChanged),
-                    trailing = { Text("Change", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary) },
+                    trailing = { Text("Change", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) },
                     onClick = openPassword,
                 )
             } else {

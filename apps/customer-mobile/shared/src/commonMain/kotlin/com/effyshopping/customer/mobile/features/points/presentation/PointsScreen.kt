@@ -184,7 +184,7 @@ private fun BalanceBand(balance: PointsBalance?, modifier: Modifier = Modifier) 
                 modifier = Modifier.semantics { heading() },
             )
             if (balance != null) {
-                Text("points", style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
+                Text("points", style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
             }
         }
         Text(
@@ -199,7 +199,7 @@ private fun BalanceBand(balance: PointsBalance?, modifier: Modifier = Modifier) 
         balance?.nextExpiry?.let { expiry ->
             Row(
                 Modifier.padding(top = EffySpacing.md).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.16f))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
             ) {
@@ -214,7 +214,7 @@ private fun BalanceBand(balance: PointsBalance?, modifier: Modifier = Modifier) 
     }
 }
 
-private val BalanceStyle = TextStyle(fontSize = 46.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.03).em, fontFeatureSettings = "tnum")
+private val BalanceStyle = TextStyle(fontSize = 46.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.03).em, fontFeatureSettings = "tnum")  // off the ladder on purpose: a hero figure
 
 @Composable
 private fun HowPointsWorkRow(onOpen: () -> Unit) {

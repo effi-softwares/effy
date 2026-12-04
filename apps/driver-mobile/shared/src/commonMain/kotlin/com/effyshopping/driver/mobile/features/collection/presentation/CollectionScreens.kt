@@ -174,7 +174,7 @@ private fun RunBody(run: CollectionRun, hubName: String?, open: Boolean, next: C
             listOfNotNull(dayText(localDateIso(nowEpochMillis())), hubName?.takeIf { it.isNotBlank() }?.let { "ends at $it" }).joinToString(" · "),
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        run.dueLabel?.let { Text("Finish by $it", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold) }
+        run.dueLabel?.let { Text("Finish by $it", style = MaterialTheme.typography.headlineLarge) }
         DriverProgress(if (run.stops.isEmpty()) 0f else collected.size.toFloat() / run.stops.size, modifier = Modifier.padding(top = 4.dp))
         Text(
             buildAnnotatedString {
@@ -373,7 +373,7 @@ fun ShopStopScreen(
             state.message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
             if (stop.stale) Text("Last loaded copy - changes since then won't show.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stop.shopName, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+                Text(stop.shopName, style = MaterialTheme.typography.headlineLarge)
                 stop.address?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -397,9 +397,9 @@ fun ShopStopScreen(
             if (alreadyCollected) {
                 DriverAlert(DriverAlertKind.Muted, Res.drawable.lucide_check, title = if (stop.status == StopStatus.SHORT) "Collected, short" else "Collected", description = "This stop is done.")
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(packages(stop.packages.size), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(packages(stop.packages.size), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
                     if (!alreadyCollected) Text("Tick each as it goes in the van", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 DriverRows {
@@ -484,7 +484,7 @@ private fun PackageRow(
                 .clickable(enabled = enabled && problem == null, role = Role.Checkbox, onClick = onToggle)
                 .semantics { stateDescription = if (problem != null) "Reported" else if (ticked) "Ticked" else "Not ticked" }
                 .heightIn(min = DriverSize.rowTall)
-                .padding(top = 14.dp, bottom = 14.dp),
+                .padding(top = 16.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
@@ -499,11 +499,11 @@ private fun PackageRow(
             ) {
                 if (ticked) DriverIcon(Res.drawable.lucide_check, size = 18.dp, tint = EffyRoles.brandForeground)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         p.ref,
-                        fontFamily = effyMonoFontFamily(), fontSize = 17.sp,
+                        fontFamily = effyMonoFontFamily(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal,
                         textDecoration = if (problem != null) TextDecoration.LineThrough else null,
                         color = if (problem != null) scheme.onSurfaceVariant else scheme.onSurface,
                     )
@@ -513,14 +513,14 @@ private fun PackageRow(
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
                             DriverIcon(Res.drawable.lucide_snowflake, size = 12.dp)
-                            Text("Cold", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Cold", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
                 val routeTint = if (p.goesToCourier) EffyRoles.link else EffyRoles.brand
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DriverIcon(if (p.goesToCourier) Res.drawable.lucide_package else Res.drawable.lucide_truck, size = 15.dp, tint = routeTint)
-                    Text(coverage(p), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = routeTint)
+                    Text(coverage(p), style = MaterialTheme.typography.labelMedium, color = routeTint)
                 }
                 Text(
                     listOfNotNull(
@@ -532,18 +532,18 @@ private fun PackageRow(
                     modifier = Modifier.clickable(enabled = p.items.isNotEmpty(), role = Role.Button) { open = !open },
                 )
                 if (problem != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(
                             Modifier.weight(1f, fill = false).clip(EffyStorefrontShape.control).background(EffyRoles.problemMuted).padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
                             DriverIcon(Res.drawable.lucide_circle_alert, size = 13.dp, tint = EffyRoles.problem)
-                            Text("$problem - leaving at shop", color = EffyRoles.problem, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$problem - leaving at shop", color = EffyRoles.problem, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (enabled) {
                             Text(
                                 "Undo", softWrap = false,
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                style = MaterialTheme.typography.labelLarge,
                                 color = EffyRoles.link, textDecoration = TextDecoration.Underline,
                                 modifier = Modifier.clickable(role = Role.Button, onClick = onUndo).padding(vertical = 8.dp),
                             )
@@ -575,7 +575,7 @@ private fun ReportSheet(p: CollectionPackage, onDismiss: () -> Unit, onLeave: (k
             },
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text("What's wrong?", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.padding(top = 4.dp))
+        Text("What's wrong?", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
         Problem.entries.forEach { r ->
             DriverChoice(
                 r.label, problem == r, { problem = r }, body = r.hint, iconTile = false,
@@ -706,7 +706,7 @@ fun HubCheckinScreen(
         DriverInlineBar("Hub check-in", backLabel = "Run", onBack = onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             state.message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
             when {
@@ -760,8 +760,8 @@ fun HubCheckinScreen(
 /** A shop is still to come. */
 @Composable
 private fun NotYet(hubName: String?, shops: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Not yet", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Not yet", style = MaterialTheme.typography.headlineLarge)
         Text(
             (if (shops.size == 1) "Collect from ${shops.single()} first." else "Collect from ${shops.size} shops first: ${shops.joinToString(", ")}.") +
                 " Then check everything in at ${hubName?.takeIf { it.isNotBlank() } ?: "the hub"}.",
@@ -773,7 +773,7 @@ private fun NotYet(hubName: String?, shops: List<String>) {
 @Composable
 private fun Confirm(run: CollectionRun?, hubName: String?, onNavigate: (String) -> Unit, hubAddress: String?, hubTo: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(hubName?.takeIf { it.isNotBlank() } ?: "The hub", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+        Text(hubName?.takeIf { it.isNotBlank() } ?: "The hub", style = MaterialTheme.typography.headlineLarge)
         hubAddress?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Text(
             listOfNotNull("Last stop on this run", run?.dueLabel?.let { "finish by $it" }).joinToString(" · "),
@@ -785,8 +785,8 @@ private fun Confirm(run: CollectionRun?, hubName: String?, onNavigate: (String) 
     }
     val collected = run?.stops?.filter { it.status.done }.orEmpty()
     if (collected.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("${packages(collected.sumOf { it.packageCount })} in the van", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("${packages(collected.sumOf { it.packageCount })} in the van", style = MaterialTheme.typography.displaySmall)
             DriverGroup {
                 collected.forEach { s ->
                     DriverRow(
@@ -795,7 +795,7 @@ private fun Confirm(run: CollectionRun?, hubName: String?, onNavigate: (String) 
                         trailing = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (s.status == StopStatus.SHORT) DriverStatusPill(DriverStatus.Short, showIcon = false)
-                                Text("${s.packageCount}", fontSize = 18.sp)
+                                Text("${s.packageCount}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal)
                             }
                         },
                     )
@@ -814,14 +814,14 @@ private fun CheckedIn(split: HubSplit, nextRun: Pair<String, String>?) {
         Box(Modifier.size(64.dp).clip(CircleShape).background(EffyRoles.brandMuted), contentAlignment = Alignment.Center) {
             DriverIcon(Res.drawable.lucide_check, size = 30.dp, tint = EffyRoles.brand)
         }
-        Text("Collection run done", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.brand)
-        Text("${packages(split.scannedTotal)} checked in", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+        Text("Collection run done", style = MaterialTheme.typography.labelLarge, color = EffyRoles.brand)
+        Text("${packages(split.scannedTotal)} checked in", style = MaterialTheme.typography.headlineLarge)
     }
     if (split.effy.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 DriverIcon(Res.drawable.lucide_truck, size = 16.dp, tint = EffyRoles.brand)
-                Text("Effy delivers · ${split.effyCount}", color = EffyRoles.brand, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                Text("Effy delivers · ${split.effyCount}", color = EffyRoles.brand, style = MaterialTheme.typography.labelLarge)
             }
             DriverGroup {
                 split.effy.forEach { g ->
@@ -835,10 +835,10 @@ private fun CheckedIn(split: HubSplit, nextRun: Pair<String, String>?) {
         }
     }
     if (split.toCourier > 0) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 DriverIcon(Res.drawable.lucide_package, size = 16.dp, tint = EffyRoles.link)
-                Text("Courier · ${split.toCourier}", color = EffyRoles.link, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                Text("Courier · ${split.toCourier}", color = EffyRoles.link, style = MaterialTheme.typography.labelLarge)
             }
             DriverGroup {
                 DriverRow(
@@ -859,25 +859,25 @@ private fun CheckedIn(split: HubSplit, nextRun: Pair<String, String>?) {
 @Composable
 private fun SortTag(word: String, strong: Boolean, count: Int) {
     val scheme = MaterialTheme.colorScheme
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("$count", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$count", style = MaterialTheme.typography.headlineMedium)
         Text(
             word,
-            fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
             color = if (strong) scheme.onPrimary else scheme.onSurface,
-            modifier = Modifier.clip(EffyStorefrontShape.control).background(if (strong) scheme.primary else scheme.surfaceVariant).padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.clip(EffyStorefrontShape.control).background(if (strong) scheme.primary else scheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
 }
 
 @Composable
 private fun Sending() {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(64.dp).clip(CircleShape).background(EffyRoles.primaryMuted), contentAlignment = Alignment.Center) {
             DriverIcon(Res.drawable.lucide_refresh_ccw, size = 28.dp, tint = EffyRoles.link)
         }
-        Text("Saved on this phone", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.link)
-        Text("Checked in - sending", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
+        Text("Saved on this phone", style = MaterialTheme.typography.labelLarge, color = EffyRoles.link)
+        Text("Checked in - sending", style = MaterialTheme.typography.displayLarge)
         Text(
             "You're offline. Your check-in sends as soon as there's signal. Where each parcel goes will show then - hand them all to the hub team now.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,

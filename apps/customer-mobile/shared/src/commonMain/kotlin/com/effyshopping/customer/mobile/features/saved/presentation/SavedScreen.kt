@@ -494,7 +494,7 @@ private fun SavedRow(
             ) {
                 Text(
                     item.name,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleSmall,
                     // A long grocery name is three lines of a phone's width; the full one is on the
                     // product page.
                     maxLines = 2,
@@ -531,7 +531,7 @@ private fun SavedRow(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     money(item.priceAmount, item.currency),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 UnitPriceText(item.unitPrice)
                 // The watchlist's whole reason for existing: what changed since it was saved. There

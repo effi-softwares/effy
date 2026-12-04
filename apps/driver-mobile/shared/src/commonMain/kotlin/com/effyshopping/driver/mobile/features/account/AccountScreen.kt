@@ -141,13 +141,13 @@ fun AccountScreen(
                         .semantics { contentDescription = "Your avatar" },
                 )
                 DriverPortrait(driver.avatar, 124.dp)
-                Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(36.dp).clip(CircleShape).background(scheme.background).padding(3.dp).clip(CircleShape).background(scheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp).clip(CircleShape).background(scheme.background).padding(3.dp).clip(CircleShape).background(scheme.surfaceVariant), contentAlignment = Alignment.Center) {
                     DriverIcon(Res.drawable.lucide_pencil, size = 15.dp)
                 }
             }
             Text(
-                driver.display, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 10.dp).semantics { heading() },
+                driver.display, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp).semantics { heading() },
             )
             Text(driver.workEmail, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Row(
@@ -157,10 +157,10 @@ fun AccountScreen(
             ) {
                 val ink = if (on) EffyRoles.brand else scheme.onSurfaceVariant
                 ShiftDot(on, ink)
-                Text(if (on) "On shift" else "Off shift", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                Text(if (on) "On shift" else "Off shift", style = MaterialTheme.typography.titleSmall, color = ink)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 22.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             if (phone != null) {
                 Quick(SharedPhoneWords.of("account.lock"), Res.drawable.lucide_lock, phone.lock)
                 Quick(SharedPhoneWords.of("account.changePin"), Res.drawable.lucide_key_round, phone.changePin)
@@ -174,14 +174,14 @@ fun AccountScreen(
         val hub = driver.hub?.takeIf { it.isNotBlank() }
         val vehicle = driver.vehicleLabel()
         if (hub != null || vehicle != null) {
-            DriverListLabel("Your work", Modifier.padding(top = 18.dp))
+            DriverListLabel("Your work", Modifier.padding(top = 20.dp))
             DriverRows(inset = DriverEdge) {
                 hub?.let { DriverListRow(it, Res.drawable.lucide_map_pin, meta = driver.hubAddress) }
                 vehicle?.let { DriverListRow(it, Res.drawable.lucide_truck, meta = "Wrong hub or vehicle? Ask dispatch to change it.") }
             }
         }
 
-        DriverListLabel("This phone", Modifier.padding(top = 18.dp))
+        DriverListLabel("This phone", Modifier.padding(top = 20.dp))
         val turnOn = rememberTurnOnNotifications()
         DriverRows(inset = DriverEdge) {
             phone?.let { DriverListRow(SharedPhoneWords.of("account.phone"), Res.drawable.lucide_smartphone, meta = SharedPhoneWords.of("account.lockHint"), value = it.phoneName) }
@@ -196,7 +196,7 @@ fun AccountScreen(
                 )
             }
         }
-        DriverListLabel("Appearance", Modifier.padding(top = 18.dp, bottom = 6.dp))
+        DriverListLabel("Appearance", Modifier.padding(top = 20.dp, bottom = 8.dp))
         AppearanceSegments(appearanceMode, onAppearanceChange, Modifier.padding(horizontal = DriverEdge))
 
         DriverListLabel("Help", Modifier.padding(top = 24.dp))
@@ -207,7 +207,7 @@ fun AccountScreen(
             DriverListRow("Help and common questions", Res.drawable.lucide_circle_help, onClick = onOpenHelp)
         }
 
-        Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             DriverButton(
                 // One way on: a shift is ended; with none, the driver signs out.
                 SharedPhoneWords.of(if (on) "endShift.button" else "account.signOut"), onClick = { confirmSignOut = true },
@@ -248,13 +248,13 @@ private fun RowScope.Quick(label: String, icon: DrawableResource, onClick: () ->
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(90), label = "press")
     Column(
         Modifier.weight(1f).widthIn(max = 130.dp).clickable(interactionSource = press, indication = null, role = Role.Button, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             Modifier.size(64.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape).background(if (pressed) EffyRoles.primaryMuted else MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) { DriverIcon(icon, size = 26.dp) }
-        Text(label, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
     }
 }
 
@@ -341,9 +341,9 @@ internal fun EndShiftSheet(
         if (pendingUpdates > 0) {
             DriverAlert(DriverAlertKind.Muted, Res.drawable.lucide_refresh_ccw, title = SharedPhoneWords.waiting(pendingUpdates), description = SharedPhoneWords.of("endShift.sendsFirst"))
         } else {
-            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 DriverMovingIcon(DriverGlyph.Check, size = 22.dp, tint = EffyRoles.brand, waitMillis = 450)
-                Text(SharedPhoneWords.of("endShift.sent"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.brand)
+                Text(SharedPhoneWords.of("endShift.sent"), style = MaterialTheme.typography.labelLarge, color = EffyRoles.brand)
             }
         }
         DriverButton(SharedPhoneWords.of("endShift.button"), onClick = onConfirm, modifier = Modifier.fillMaxWidth())

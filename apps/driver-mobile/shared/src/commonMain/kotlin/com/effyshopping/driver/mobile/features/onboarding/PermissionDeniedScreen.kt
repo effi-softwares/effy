@@ -48,7 +48,7 @@ fun PermissionDeniedScreen(onBack: () -> Unit) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 DriverIcon(Res.drawable.lucide_camera, size = 28.dp)
             }
-            Text("The camera is off for Effy Driver", fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+            Text("The camera is off for Effy Driver", style = MaterialTheme.typography.displaySmall)
             Text(
                 "Photo proof and \"left safely\" both need a photo, so they can't be used until the camera is on.",
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -57,7 +57,7 @@ fun PermissionDeniedScreen(onBack: () -> Unit) {
                 listOf("Open Settings on your phone", "Find Effy Driver", "Turn on Camera, then come back here").forEachIndexed { i, step ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                            Text("${i + 1}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                            Text("${i + 1}", style = MaterialTheme.typography.titleSmall)
                         }
                         Text(step, style = MaterialTheme.typography.bodyLarge)
                     }

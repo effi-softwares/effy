@@ -69,7 +69,7 @@ fun EffyPhoneField(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
             ) {
-                Text(country.flag, fontSize = 20.sp)
+                Text(country.flag, fontSize = 20.sp)  // off the ladder on purpose: a flag is a picture
                 Text("+${country.dial}", style = MaterialTheme.typography.bodyLarge)
                 Icon(painterResource(Res.drawable.lucide_chevron_down), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
@@ -127,7 +127,7 @@ private fun CountryRow(country: PhoneCountry, selected: Boolean, onPick: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
-        Text(country.flag, fontSize = 22.sp)
+        Text(country.flag, fontSize = 22.sp)  // off the ladder on purpose: a flag is a picture
         Text(country.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text("+${country.dial}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selected) {

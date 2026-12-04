@@ -64,7 +64,7 @@ fun ClassChip(temperatureClass: TemperatureClass, count: Int? = null, modifier: 
     val tint = MaterialTheme.colorScheme.onSurface
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         ClassIcon(temperatureClass, tint)
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             if (count == null) temperatureClass.label else "$count ${temperatureClass.label.lowercase()}",
             style = MaterialTheme.typography.labelLarge,
@@ -211,7 +211,7 @@ fun ManifestBox(items: List<ManifestLine>, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxWidth().clip(DriverShape.card).background(scheme.surfaceVariant)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (items.isEmpty()) {
             Text("No items in this package", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)

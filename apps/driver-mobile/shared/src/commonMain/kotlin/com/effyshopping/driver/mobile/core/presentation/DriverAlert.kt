@@ -51,13 +51,13 @@ fun DriverAlert(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp)
+            .padding(vertical = 12.dp)
             .semantics { liveRegion = if (kind == DriverAlertKind.Problem) LiveRegionMode.Assertive else LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         DriverIcon(icon, tint = iconTint, size = 22.dp, modifier = Modifier.padding(top = 1.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = if (kind == DriverAlertKind.Problem) EffyRoles.problem else scheme.onSurface)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (kind == DriverAlertKind.Problem) EffyRoles.problem else scheme.onSurface)
             if (description != null) {
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }

@@ -234,7 +234,7 @@ private fun RunBody(
             listOfNotNull(hubName?.takeIf { it.isNotBlank() }?.let { "From $it" }, run.dueLabel?.let { "finish by $it" }).joinToString(" · "),
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(runWindow(run) ?: run.dueLabel?.let { "Finish by $it" } ?: "Delivery run", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+        Text(runWindow(run) ?: run.dueLabel?.let { "Finish by $it" } ?: "Delivery run", style = MaterialTheme.typography.headlineLarge)
         DriverProgress(if (total == 0) 0f else (delivered + failed).toFloat() / total, done = true, modifier = Modifier.padding(top = 4.dp))
     }
     val opening = run.opening
@@ -300,11 +300,11 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.bold(s: String) = w
 private fun VanLoaded(packages: Int) {
     Row(
         Modifier.fillMaxWidth().clip(DriverShape.card).background(EffyRoles.brandMuted).padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         DriverIcon(Res.drawable.lucide_circle_check, size = 20.dp, tint = EffyRoles.brand, modifier = Modifier.padding(top = 2.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Van loaded", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+            Text("Van loaded", style = MaterialTheme.typography.titleSmall)
             Text("$packages packages · every drop is out for delivery", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -399,11 +399,11 @@ fun ReturnHubScreen(
         DriverInlineBar("Return to hub", backLabel = backLabel, onBack = onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             state.message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(hubName?.takeIf { it.isNotBlank() } ?: "The hub", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+                Text(hubName?.takeIf { it.isNotBlank() } ?: "The hub", style = MaterialTheme.typography.headlineLarge)
                 hubAddress?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                 Text("Last step of today's delivery run", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -413,18 +413,18 @@ fun ReturnHubScreen(
             if (ret == null) {
                 DriverState(Res.drawable.lucide_circle_check, "Nothing to return", "Every parcel from this run is back at the hub or delivered.")
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${if (ret.count == 1) "1 parcel" else "${ret.count} parcels"} coming back", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("${if (ret.count == 1) "1 parcel" else "${ret.count} parcels"} coming back", style = MaterialTheme.typography.displaySmall)
                     DriverGroup {
                         val rows = ret.parcels.ifEmpty { ret.orders.map { com.effyshopping.driver.mobile.features.delivery.domain.ReturnParcel(it, "", null, null) } }
                         rows.forEach { p ->
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 DriverIcon(Res.drawable.lucide_package, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Column(Modifier.weight(1f)) {
-                                    Text(p.ref, fontFamily = effyMonoFontFamily(), fontSize = 17.sp)
+                                    Text(p.ref, fontFamily = effyMonoFontFamily(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal)
                                     val meta = listOfNotNull(p.place, p.reason?.let(::reasonWords)).joinToString(" · ")
                                     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }

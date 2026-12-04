@@ -28,7 +28,7 @@ fun VariantChips(rows: List<SelectorRow>, onPick: (slot: Int, valueId: String) -
                 val chosen = row.values.firstOrNull { it.selected }?.value
                 Text(
                     if (chosen != null) "${row.option.name}: $chosen" else row.option.name,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelMedium,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                     for (v in row.values) {

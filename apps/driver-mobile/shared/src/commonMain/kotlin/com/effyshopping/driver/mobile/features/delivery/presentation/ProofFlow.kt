@@ -145,7 +145,7 @@ internal fun ProofCamera(method: ProofMethod, onClose: () -> Unit, onCaptured: (
             ) { DriverIcon(Res.drawable.lucide_x, size = 24.dp, tint = Color.White) }
             Text(
                 "${if (method == ProofMethod.CONTACTLESS) "Left safely" else "Handed over"} · photo",
-                color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                color = Color.White, style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(end = DriverSize.target),
             )
         }
@@ -214,21 +214,21 @@ internal fun ProofReview(
                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     DriverIcon(Res.drawable.lucide_check, size = 13.dp, tint = EffyRoles.brand)
-                    Text("Photo taken $takenAt", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = EffyRoles.brand)
+                    Text("Photo taken $takenAt", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = EffyRoles.brand)
                 }
             }
             Row(
-                Modifier.clickable(role = Role.Button, onClick = onRetake).padding(vertical = 6.dp),
+                Modifier.clickable(role = Role.Button, onClick = onRetake).padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 DriverIcon(Res.drawable.lucide_rotate_ccw, size = 18.dp, tint = EffyRoles.link)
-                Text("Retake", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = EffyRoles.link, textDecoration = TextDecoration.Underline)
+                Text("Retake", style = MaterialTheme.typography.labelLarge, color = EffyRoles.link, textDecoration = TextDecoration.Underline)
             }
             if (contactless) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Where did you leave it?", fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Where did you leave it?", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
                     DropSpot.entries.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             pair.forEach { s -> SpotChip(s.label, selected = spot == s, onClick = { spot = s }, modifier = Modifier.weight(1f)) }
                         }
                     }
@@ -262,7 +262,7 @@ private fun SpotChip(label: String, selected: Boolean, onClick: () -> Unit, modi
     val shape = DriverShape.chip
     Text(
         label,
-        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+        style = MaterialTheme.typography.labelLarge,
         color = scheme.onSurface,
         maxLines = 1,
         modifier = modifier
@@ -285,12 +285,12 @@ internal fun ProofSignatureScreen(drop: Drop, working: Boolean, message: String?
         DriverInlineBar("Signature", backLabel = "Drop", onBack = onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
             Text(
                 name.substringBefore(' ').ifBlank { null }?.let { "Ask $it to sign" } ?: "Ask the customer to sign",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleLarge,
             )
             Text("Turn the phone round. They sign with a finger in the box.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SignaturePad(pad)
@@ -348,11 +348,11 @@ internal fun CantDeliverScreen(
         DriverInlineBar("Can't deliver", backLabel = "Drop", onBack = onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
             Column {
-                Text("What happened?", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+                Text("What happened?", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     "${drop.addressFull.split(", ").take(2).joinToString(", ")} · ${packages(drop.packages.size)}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -434,10 +434,10 @@ internal fun DeliveredView(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (offline) "Saved - sending when you're back online" else "Proof recorded · customer told",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (offline) EffyRoles.link else EffyRoles.brand,
                 )
-                Text("Delivered", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
+                Text("Delivered", style = MaterialTheme.typography.displayLarge)
                 Text(
                     listOfNotNull(
                         drop.addressFull.split(", ").take(2).joinToString(", "),
@@ -501,9 +501,9 @@ internal fun NotDeliveredView(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     listOfNotNull("Recorded", state.deliveredAtEpochMillis?.let { localTimeText(it, withDay = false) }, "dispatch told").joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant,
                 )
-                Text("Not delivered", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
+                Text("Not delivered", style = MaterialTheme.typography.displayLarge)
                 val why = state.failedReason?.let { r ->
                     val words = r.words().lowercase()
                     state.failedNote?.takeIf { it.isNotBlank() }?.let { "$words: \"$it\"" } ?: words
@@ -519,7 +519,7 @@ internal fun NotDeliveredView(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             "Keep ${if (n == 1) "this package" else "these $n packages"} in the van",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
                             "Return ${if (n == 1) "it" else "them"} to ${hubName?.takeIf { it.isNotBlank() } ?: "the hub"} after your last drop. Today will remind you.",
@@ -528,7 +528,7 @@ internal fun NotDeliveredView(
                     }
                 }
                 if (n > 0) {
-                    DriverDivider(Modifier.padding(vertical = 14.dp))
+                    DriverDivider(Modifier.padding(vertical = 16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         drop.packages.forEachIndexed { i, p ->
                             Row {

@@ -92,7 +92,7 @@ fun DriverSnackbar(
                 DriverSnack.Kind.Info -> DriverIcon(Res.drawable.lucide_clock, size = 18.dp, tint = scheme.onSurface)
                 DriverSnack.Kind.Saved -> DriverIcon(Res.drawable.lucide_refresh_ccw, size = 18.dp, tint = scheme.onSurface)
             }
-            Text(s.message, color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+            Text(s.message, color = scheme.onSurface, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
             if (s.actionLabel != null && s.onAction != null) {
                 Text(
                     s.actionLabel,
@@ -101,7 +101,7 @@ fun DriverSnackbar(
                     modifier = Modifier
                         .heightIn(min = DriverSize.target)
                         .clickable(role = Role.Button) { s.onAction.invoke(); onDismiss() }
-                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
                 )
             }
         }

@@ -164,7 +164,7 @@ private fun <T> SideRail(
                         WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom,
                     ),
                 )
-                .padding(start = 10.dp, top = 18.dp)
+                .padding(start = 12.dp, top = 20.dp)
                 .selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -226,7 +226,7 @@ private fun NavigationButton(
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {

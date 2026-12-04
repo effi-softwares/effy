@@ -81,7 +81,7 @@ fun FloatingTabBar(
         BoxWithConstraints(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().height(FloatingTabBarSize.track)
                 .dropShadow(CircleShape, FloatingTabBarShadow)
-                .clip(CircleShape).background(scheme.background).border(1.dp, scheme.outlineVariant, CircleShape).padding(7.dp),
+                .clip(CircleShape).background(scheme.background).border(1.dp, scheme.outlineVariant, CircleShape).padding(8.dp),
         ) {
             // The current tab is two parts of the track, the others one each.
             val part = maxWidth / (count + 1)
@@ -119,7 +119,7 @@ fun FloatingTabBar(
                         ) {
                             Text(
                                 label(index), fontSize = labelSize, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, softWrap = false,
-                                modifier = Modifier.padding(start = 10.dp),
+                                modifier = Modifier.padding(start = 12.dp),
                             )
                         }
                     }

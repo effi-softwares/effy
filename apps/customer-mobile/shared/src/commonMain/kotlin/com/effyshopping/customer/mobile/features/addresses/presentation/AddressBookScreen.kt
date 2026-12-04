@@ -223,7 +223,7 @@ private fun DeliveringTo(address: SavedAddress, onEdit: () -> Unit, onDelete: ()
         Column(Modifier.padding(top = EffySpacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             AddressDetails(address, MaterialTheme.typography.bodyLarge)
             address.defaultInstructions?.takeUnless { it.isEmpty }?.let { instructions ->
-                Row(Modifier.padding(top = EffySpacing.xs), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.padding(top = EffySpacing.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(painterResource(Res.drawable.lucide_message_square), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                     Text(
                         listOfNotNull(instructions.handover?.label, instructions.note?.takeIf { it.isNotBlank() }).joinToString(" · "),
@@ -292,7 +292,7 @@ private fun AddressDetails(address: SavedAddress, lineStyle: TextStyle) {
     CoverageWords.describe(address.coverage)?.let {
         when (address.coverage) {
             Coverage.None -> EffyInlineError(it)
-            Coverage.Effy -> Row(Modifier.padding(top = EffySpacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Coverage.Effy -> Row(Modifier.padding(top = EffySpacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(Res.drawable.lucide_truck), contentDescription = null, tint = EffyRoles.brand, modifier = Modifier.size(16.dp))
                 Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = EffyRoles.brand)
             }

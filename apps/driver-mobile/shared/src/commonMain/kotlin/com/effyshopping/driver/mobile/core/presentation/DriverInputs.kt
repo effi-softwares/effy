@@ -53,7 +53,7 @@ fun DriverTextField(
     val scheme = MaterialTheme.colorScheme
     val shape = DriverShape.control
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+        Text(label, style = MaterialTheme.typography.labelMedium)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -87,7 +87,7 @@ fun DriverTextField(
             },
         )
         if (problem != null) {
-            Text(problem, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = EffyRoles.problem)
+            Text(problem, style = MaterialTheme.typography.labelSmall, color = EffyRoles.problem)
         } else if (hint != null) {
             Text(hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
@@ -143,7 +143,7 @@ fun DriverChoice(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium))
+                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
                 if (tag != null) {
                     Text(
                         tag,
@@ -174,7 +174,7 @@ fun DriverChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
                 .clip(shape)
                 .background(if (selected) scheme.primary else scheme.background)
                 .border(DriverLine.width, if (selected) scheme.primary else scheme.outline, shape)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         )
     }
 }

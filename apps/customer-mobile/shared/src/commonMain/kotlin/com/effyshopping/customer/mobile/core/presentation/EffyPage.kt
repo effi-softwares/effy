@@ -91,7 +91,7 @@ fun EffyPageHero(
     EffyPageHero(modifier, icon, iconTint, body, detail) {
         Text(
             title,
-            fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
             color = titleColor,
             modifier = Modifier.semantics { heading() },
         )
@@ -115,7 +115,7 @@ fun EffyPageHero(
     ) {
         if (icon != null) {
             Box(
-                Modifier.padding(bottom = 10.dp).size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                Modifier.padding(bottom = 12.dp).size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -132,9 +132,9 @@ fun EffyPageHero(
     }
 }
 
-/** The hero title's type: 28sp bold, tight - the Account page's name. */
+/** The hero title's type: the ladder's headline (28 bold), centred - the Account page's name. */
 val EffyPageHeroTitle: androidx.compose.ui.text.TextStyle
-    get() = androidx.compose.ui.text.TextStyle(fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    @Composable get() = MaterialTheme.typography.headlineLarge.copy(textAlign = TextAlign.Center)
 
 /** A note: a quiet line with a glyph - never a tinted box (the driver app's rule). */
 @Composable

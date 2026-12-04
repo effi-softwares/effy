@@ -421,7 +421,7 @@ private fun EarlierUpdates(row: InboxRow, now: Long) {
         ) {
             Text(
                 if (n == 1) "1 earlier update" else "$n earlier updates",
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Icon(
@@ -435,7 +435,7 @@ private fun EarlierUpdates(row: InboxRow, now: Long) {
             Column(Modifier.fillMaxWidth().padding(bottom = EffySpacing.md)) {
                 for (earlier in row.earlier) {
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

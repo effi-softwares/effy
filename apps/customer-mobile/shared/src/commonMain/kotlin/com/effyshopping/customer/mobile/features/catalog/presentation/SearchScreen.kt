@@ -733,7 +733,7 @@ private fun AisleCell(
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(vertical = EffySpacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Home's tile (84 dp, picture 12 dp in), narrower where four do not fit.
         Box(
@@ -801,7 +801,7 @@ private fun SubAisleTabs(tabs: List<SubAisleTab>, selectedKey: String?, onSelect
                     verticalArrangement = Arrangement.Bottom,
                 ) {
                     Row(
-                        modifier = Modifier.padding(top = EffySpacing.md, bottom = 10.dp),
+                        modifier = Modifier.padding(top = EffySpacing.md, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -864,7 +864,7 @@ private fun ToolbarChip(
                 .border(1.dp, if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline, CircleShape)
                 .padding(start = if (leading != null) 12.dp else 14.dp, end = if (trailing != null || badge > 0) 10.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             leading?.let { Icon(painterResource(it), contentDescription = null, tint = ink, modifier = Modifier.size(16.dp)) }
             Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)

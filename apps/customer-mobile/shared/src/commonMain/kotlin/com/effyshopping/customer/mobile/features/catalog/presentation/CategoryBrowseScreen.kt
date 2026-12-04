@@ -130,7 +130,7 @@ private fun AllInRow(name: String, count: Int, onClick: () -> Unit) {
     ) {
         Text(
             "All in $name",
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),

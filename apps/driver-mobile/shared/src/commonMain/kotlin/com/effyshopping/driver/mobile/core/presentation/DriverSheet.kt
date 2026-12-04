@@ -86,11 +86,11 @@ fun DriverSheet(
                 }
             }
             if (title != null) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (glyph != null && beside) GlyphCircle(glyph, 48.dp, 22.dp)
                     Text(
                         title,
-                        fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.displaySmall,
                         textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )

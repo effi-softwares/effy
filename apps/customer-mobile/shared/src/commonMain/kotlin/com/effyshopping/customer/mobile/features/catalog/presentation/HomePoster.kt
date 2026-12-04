@@ -236,7 +236,7 @@ private fun PosterPage(slide: HomeHeroSlide, index: Int, count: Int, onSlide: (H
         Column(
             Modifier.align(Alignment.CenterStart).fillMaxWidth()
                 .padding(start = EffySpacing.xl, end = EffySpacing.xl, top = statusTop + PosterHeader, bottom = PosterSearchHeight / 2),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             slide.eyebrow?.let {
                 Text(it.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.14.em), color = ink.copy(alpha = 0.9f), maxLines = 1)
@@ -249,7 +249,7 @@ private fun PosterPage(slide: HomeHeroSlide, index: Int, count: Int, onSlide: (H
             slide.supporting?.let {
                 Text(
                     it,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp, lineBreak = LineBreak.Paragraph),
+                    style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph),
                     color = ink.copy(alpha = 0.9f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -257,14 +257,14 @@ private fun PosterPage(slide: HomeHeroSlide, index: Int, count: Int, onSlide: (H
                 )
             }
             // The button, and the position dots on the right of its row.
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 slide.button?.let { words ->
                     Row(
                         Modifier.height(ButtonHeight).clip(CircleShape).background(ink).padding(horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(words, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = ground, maxLines = 1)
+                        Text(words, style = MaterialTheme.typography.titleSmall, color = ground, maxLines = 1)
                         Icon(painterResource(Res.drawable.lucide_arrow_right), contentDescription = null, tint = ground, modifier = Modifier.size(16.dp))
                     }
                 }
@@ -368,7 +368,7 @@ private fun PosterHeaderRow(address: SavedAddress?, ink: Color, onAddress: () ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         posterAddressLine(address),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall,
                         color = ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -381,7 +381,7 @@ private fun PosterHeaderRow(address: SavedAddress?, ink: Color, onAddress: () ->
             Box(Modifier.weight(1f)) {
                 Text(
                     "effy.",
-                    style = MaterialTheme.typography.displayMedium.copy(fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.05).em),
+                    style = MaterialTheme.typography.displayMedium.copy(fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.05).em),  // off the ladder on purpose: the wordmark
                     color = ink,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -419,7 +419,7 @@ internal fun GlassBell(ink: Color, modifier: Modifier = Modifier) {
 private fun PosterDots(count: Int, current: Int, ink: Color, modifier: Modifier = Modifier) {
     Row(
         modifier.semantics { contentDescription = "Offer ${current + 1} of $count" },
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { index ->

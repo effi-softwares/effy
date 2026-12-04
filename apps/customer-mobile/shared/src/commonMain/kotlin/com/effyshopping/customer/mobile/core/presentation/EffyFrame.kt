@@ -267,7 +267,7 @@ fun EffyBackArrow(
                     modifier = Modifier.size(if (ios) 30.dp else 26.dp).padding(start = if (ios) 0.dp else 4.dp),
                 )
                 if (ios) {
-                    Text("Back", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp), color = tint)
+                    Text("Back", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal), color = tint)
                 }
             }
         }

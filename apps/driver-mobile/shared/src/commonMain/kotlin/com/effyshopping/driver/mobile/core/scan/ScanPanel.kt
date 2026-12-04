@@ -257,7 +257,7 @@ fun ScanPanel(
         )
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
             lastSort?.let { SortCard(it) }
@@ -270,11 +270,11 @@ fun ScanPanel(
                 )
             }
             Row(verticalAlignment = Alignment.Top) {
-                Text(listTitle(scanned.size, total), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(listTitle(scanned.size, total), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
                 Text(
                     "Type a code",
                     color = EffyRoles.link,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelLarge,
                     textDecoration = TextDecoration.Underline,
                     modifier = Modifier.padding(start = 12.dp, top = 4.dp).clickable(role = Role.Button) { typing = true },
                 )
@@ -401,7 +401,7 @@ private fun CameraBox(
             PackageScanner(Modifier.fillMaxSize(), torchOn = torch, onCode = onCode, onUnavailable = onUnavailable)
         }
         // Corner brackets and, when idle, the aiming line.
-        BoxWithConstraints(Modifier.align(Alignment.TopCenter).padding(top = 34.dp).size(width = 200.dp, height = 200.dp)) {
+        BoxWithConstraints(Modifier.align(Alignment.TopCenter).padding(top = 32.dp).size(width = 200.dp, height = 200.dp)) {
             val colour = if (ok) BracketOk else Bracket
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width; val h = size.height
@@ -436,13 +436,13 @@ private fun CameraBox(
         }
         // Count, top left: "2 of 4".
         Row(
-            Modifier.align(Alignment.TopStart).padding(12.dp).clip(DriverShape.chip).background(CameraChip).padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.align(Alignment.TopStart).padding(12.dp).clip(DriverShape.chip).background(CameraChip).padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold)) { append("$scanned") }
-                    withStyle(SpanStyle(fontSize = 13.sp)) { append(" of $total") }
+                    withStyle(SpanStyle(fontSize = MaterialTheme.typography.headlineMedium.fontSize, fontWeight = FontWeight.Bold)) { append("$scanned") }
+                    withStyle(SpanStyle(fontSize = MaterialTheme.typography.bodyMedium.fontSize)) { append(" of $total") }
                 },
                 color = Bracket,
                 modifier = Modifier.semantics { contentDescription = "$scanned of $total scanned" },
@@ -451,7 +451,7 @@ private fun CameraBox(
         // Torch, top right.
         if (camera == null) {
             Box(
-                Modifier.align(Alignment.TopEnd).padding(10.dp).size(DriverSize.target).clip(CircleShape).background(CameraChip)
+                Modifier.align(Alignment.TopEnd).padding(12.dp).size(DriverSize.target).clip(CircleShape).background(CameraChip)
                     .clickable(role = Role.Button, onClick = onTorch).semantics { contentDescription = if (torch) "Torch off" else "Torch on" },
                 contentAlignment = Alignment.Center,
             ) { DriverIcon(if (torch) Res.drawable.lucide_flashlight_off else Res.drawable.lucide_flashlight, size = 20.dp, tint = Bracket) }
@@ -466,12 +466,12 @@ private fun CameraBanner(b: ScanBanner?, idleSub: String?, modifier: Modifier) {
     Row(
         modifier.fillMaxWidth().clip(DriverShape.card).background(bg).padding(horizontal = 16.dp, vertical = 12.dp)
             .semantics { liveRegion = LiveRegionMode.Assertive },
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DriverIcon(icon, size = 22.dp, tint = fg)
         Column(Modifier.weight(1f)) {
-            Text(title, color = fg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = fg, style = MaterialTheme.typography.titleMedium)
             sub?.let { Text(it, color = fg.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium) }
         }
     }
@@ -534,11 +534,11 @@ private fun SortCard(sort: ScanSort) {
         ScanSwatch.Outline -> scheme.surfaceVariant to scheme.onSurface
     }
     Column(
-        Modifier.fillMaxWidth().clip(DriverShape.card).background(bg).padding(horizontal = 20.dp, vertical = 18.dp)
+        Modifier.fillMaxWidth().clip(DriverShape.card).background(bg).padding(horizontal = 20.dp, vertical = 20.dp)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
     ) {
-        Text("PUT IT IN", color = fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-        Text(sort.word, color = fg, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
+        Text("PUT IT IN", color = fg.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Text(sort.word, color = fg, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)  // off the ladder on purpose: the sort word, read across the hub
         Text(sort.sub, color = fg.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -551,7 +551,7 @@ private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, onTick: 
             Modifier.fillMaxWidth().clickable(role = Role.Checkbox, onClick = onTick)
                 .semantics { stateDescription = if (done) "Scanned" else "To scan" }
                 .heightIn(min = DriverSize.rowTall).padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (done) {
@@ -577,7 +577,7 @@ private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, onTick: 
                         RouteTone.Courier -> EffyRoles.link to Res.drawable.lucide_package
                         RouteTone.None -> scheme.onSurfaceVariant to null
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         icon?.let { DriverIcon(it, size = 14.dp, tint = tint) }
                         Text(meta, color = tint, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -603,7 +603,7 @@ private fun GroupRow(g: ScanGroup, scanned: Int, total: Int) {
     Column {
         Row(
             Modifier.fillMaxWidth().heightIn(min = DriverSize.rowTall).padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when {
@@ -626,12 +626,12 @@ private fun GroupRow(g: ScanGroup, scanned: Int, total: Int) {
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(g.title, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                Text(g.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                 g.sub?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
             }
             Text(
                 "$scanned of $total",
-                fontSize = 17.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = if (g.number != null && !full) FontWeight.Normal else FontWeight.SemiBold,
                 color = if (g.number != null) (if (full) EffyRoles.brand else scheme.onSurfaceVariant) else scheme.onSurface,
             )
@@ -652,16 +652,16 @@ private fun AutoCompleteBar(count: Int, verb: String, working: Boolean, onUndo: 
     Column(
         Modifier.fillMaxWidth().background(EffyRoles.brandMuted)
             .navigationBarsPadding()
-            .padding(horizontal = DriverSize.gutter, vertical = 14.dp)
+            .padding(horizontal = DriverSize.gutter, vertical = 16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "All $count scanned - $verb." },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(EffyRoles.brandFill), contentAlignment = Alignment.Center) {
                 DriverIcon(Res.drawable.lucide_check, size = 20.dp, tint = EffyRoles.brandForeground)
             }
             Column(Modifier.weight(1f)) {
-                Text("All $count scanned - $verb…", color = EffyRoles.brand, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("All $count scanned - $verb…", color = EffyRoles.brand, style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (working || left == 0) "Sending now" else "Sending in $left ${if (left == 1) "second" else "seconds"}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -723,7 +723,7 @@ private fun TypeCodeSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (active && code.length < 6) CodeCaret()
-                                Text(code.getOrNull(i)?.toString() ?: "", fontFamily = effyMonoFontFamily(), fontSize = 26.sp, fontWeight = FontWeight.Medium)
+                                Text(code.getOrNull(i)?.toString() ?: "", fontFamily = effyMonoFontFamily(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Medium)
                             }
                             if (i < 5) Box(Modifier.width(DriverLine.width).height(60.dp).background(scheme.outline))
                         }
@@ -734,7 +734,7 @@ private fun TypeCodeSheet(
         line?.let {
             Row(
                 Modifier.fillMaxWidth().clip(DriverShape.card).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 DriverIcon(if (matches) Res.drawable.lucide_circle_check else Res.drawable.lucide_circle_alert, size = 18.dp, tint = if (matches) EffyRoles.brand else MaterialTheme.colorScheme.onSurface)
                 Text(it, style = MaterialTheme.typography.bodyMedium)

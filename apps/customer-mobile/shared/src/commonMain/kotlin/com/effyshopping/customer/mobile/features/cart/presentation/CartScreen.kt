@@ -397,7 +397,7 @@ private fun CartRow(line: GuestCartLine, container: AppContainer, onRemoved: (Gu
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
             Row {
                 Column(Modifier.weight(1f)) {
-                    Text(line.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(line.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     // The size chosen.
                     line.variantLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     if (line.ageRestricted) AgeBadge(Modifier.padding(top = 2.dp))

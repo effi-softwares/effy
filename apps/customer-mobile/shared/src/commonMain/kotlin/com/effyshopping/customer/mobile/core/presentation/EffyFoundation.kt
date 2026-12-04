@@ -113,9 +113,9 @@ enum class DisplaySize(internal val sp: Int, internal val lineHeightSp: Int, int
     /** 34 - a tab root's large title. */
     Page(34, 41, -0.03f, true),
     /** 20 - a section heading. */
-    Section(20, 28, -0.01f, false),
+    Section(20, 26, -0.01f, false),
     /** 20 - a sheet or empty-state title. */
-    Sub(20, 28, -0.01f, false),
+    Sub(20, 26, -0.01f, false),
 }
 
 /** A page or section title in the storefront's display type. */

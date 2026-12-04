@@ -55,5 +55,14 @@ HITS="$(grep -rnE 'EffyStorefrontShape\.(card|banner|lg)\b|RoundedCornerShape\([
   | grep -v '/core/theme/EffyTheme.kt:' || true)"
 [ -n "$HITS" ] && fail "a corner of its own - use DriverShape (control, compact, chip, card, thumb):" "$HITS"
 
+# One type ladder (2026-12-04, the generated EffyTypography.kt): a Text takes a Material slot, never a font size of its own;
+# a hero figure or a map label may leave it only with "off the ladder" on the line.
+HITS="$(grep -rnE 'fontSize = [0-9.]+\.sp' --include='*.kt' "$SRC/commonMain" 2>/dev/null | grep -v 'off the ladder' || true)"
+[ -n "$HITS" ] && fail "a font size of its own - use a MaterialTheme.typography slot (the ladder):" "$HITS"
+
+# One spacing grid (2026-12-04): a padding, a gap or a spacer is a multiple of 4; 1-3dp only as an optical nudge.
+HITS="$(grep -rnE '(padding\(|spacedBy\(|Spacer\(Modifier\.(height|width)\()[^()]*[^0-9.](5|6|7|9|10|11|13|14|15|17|18|19|21|22|23|25|26|27|29|30|31|33|34|35|37|38|39)\.dp' --include='*.kt' "$SRC/commonMain" 2>/dev/null || true)"
+[ -n "$HITS" ] && fail "a gap off the 4dp grid - use a multiple of 4 (4 8 12 16 20 24 32 40):" "$HITS"
+
 if [ "$FAIL" -eq 0 ]; then echo "✓ driver-guard: theme colours only, no money, three tabs"; fi
 exit "$FAIL"

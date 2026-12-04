@@ -256,7 +256,7 @@ private fun OrderRow(order: OrderSummary, onOpen: (String) -> Unit) {
                 EffyStatusKind.Inert -> scheme.onSurfaceVariant
                 else -> scheme.onSurface
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(color))
                 Text(
                     status, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = color,

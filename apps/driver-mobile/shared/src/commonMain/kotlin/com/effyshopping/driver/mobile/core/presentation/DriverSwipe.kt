@@ -106,7 +106,7 @@ fun DriverSwipeToConfirm(
             val ink = if (!enabled) scheme.onSurfaceVariant else if (committed) EffyRoles.brand else EffyRoles.link
             Text(
                 label,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium,
                 color = ink,
                 textAlign = TextAlign.Center,
                 maxLines = 1,

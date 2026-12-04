@@ -120,7 +120,7 @@ internal fun MandatoryUpdateScreen(
         Spacer(Modifier.height(20.dp))
         Text(
             AppUpdateWords.MANDATORY_TITLE,
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             modifier = Modifier.updateEnter(0, animate),
         )
@@ -129,7 +129,7 @@ internal fun MandatoryUpdateScreen(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 340.dp).padding(top = 10.dp).updateEnter(1, animate),
+            modifier = Modifier.widthIn(max = 340.dp).padding(top = 12.dp).updateEnter(1, animate),
         )
         Text(
             AppUpdateWords.yourVersion(version),
@@ -175,7 +175,7 @@ internal fun UpdateSheet(notice: Boolean, updateOffered: Boolean, busy: Boolean,
             Box(Modifier.padding(bottom = 4.dp)) { EffyUpdateHero(tileSize = 76.dp) }
             Text(
                 if (notice) AppUpdateWords.NOTICE_TITLE else AppUpdateWords.OPTIONAL_TITLE,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.updateEnter(0, animate),
             )
