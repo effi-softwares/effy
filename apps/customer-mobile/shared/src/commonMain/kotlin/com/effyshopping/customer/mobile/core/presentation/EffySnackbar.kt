@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_check
 import com.effyshopping.mobile.design.EffySpacing
@@ -62,10 +61,10 @@ private fun EffySnackbar(data: SnackbarData) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .shadow(10.dp, EffyStorefrontShape.card, ambientColor = Color.Black.copy(alpha = 0.1f), spotColor = Color.Black.copy(alpha = 0.1f))
-                .clip(EffyStorefrontShape.card)
+                .shadow(10.dp, EffyShape.card, ambientColor = Color.Black.copy(alpha = 0.1f), spotColor = Color.Black.copy(alpha = 0.1f))
+                .clip(EffyShape.card)
                 .background(MaterialTheme.colorScheme.background)
-                .effyFrame(EffyStorefrontShape.card)
+                .effyFrame(EffyShape.card)
                 .padding(start = EffySpacing.lg, end = EffySpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),

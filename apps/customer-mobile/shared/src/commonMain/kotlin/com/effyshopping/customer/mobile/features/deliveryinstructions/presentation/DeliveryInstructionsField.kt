@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.deliveryinstructions.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.presentation.EffyChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.Ins
 import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.clampToNoteMax
 import com.effyshopping.mobile.design.EffySpacing
 import com.effyshopping.customer.mobile.core.presentation.EffySize
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -76,8 +76,8 @@ fun DeliveryInstructionsField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(EffyStorefrontShape.card)
-                .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.card)
+                .clip(EffyShape.control)
+                .border(1.dp, MaterialTheme.colorScheme.outline, EffyShape.control)
                 .selectableGroup(),
         ) {
             Handover.entries.forEachIndexed { index, choice ->

@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.presentation.EffyRowText
 import com.effyshopping.customer.mobile.resources.lucide_message_circle
 import com.effyshopping.customer.mobile.resources.lucide_circle_help
@@ -33,7 +34,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyRowIcon
 import com.effyshopping.customer.mobile.core.presentation.EffyNavRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.clip
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.core.presentation.ProductImage
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.EffyTextLink
@@ -468,7 +468,7 @@ private fun OrderDetailBody(container: AppContainer, receipt: Receipt, onProduct
     receipt.deliveryPhotos.firstOrNull()?.let { photo ->
         DetailRow(
             leading = {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(EffySurface.tint)) {
+                Box(Modifier.size(48.dp).clip(EffyShape.thumb).background(EffySurface.tint)) {
                     ProductImage(photo.url, "Your order where the driver left it", Modifier.fillMaxSize())
                 }
             },
@@ -544,7 +544,7 @@ private fun OrderDetailBody(container: AppContainer, receipt: Receipt, onProduct
                 ProductImage(
                     photo.url,
                     "Your order where the driver left it",
-                    Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(12.dp)),
+                    Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(EffyShape.card),
                 )
             }
         }
@@ -849,7 +849,7 @@ private fun ReceiptLine(
     ) {
         // The item's picture (it was a grey box though `imageUrl` was on the line since 052).
         // Decoration only: a line with no picture is still a whole line.
-        Box(Modifier.size(56.dp).clip(EffyStorefrontShape.card).background(EffySurface.tint)) {
+        Box(Modifier.size(56.dp).clip(EffyShape.thumb).background(EffySurface.tint)) {
             ProductImage(item.imageUrl, item.productName, modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.weight(1f)) {

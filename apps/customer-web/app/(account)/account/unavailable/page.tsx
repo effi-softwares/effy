@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Display } from "@/components/storefront/kit"
+import { btnClass } from "@/components/storefront/actions"
 
 export const metadata: Metadata = {
   title: "Account unavailable",
@@ -25,7 +26,7 @@ export default function AccountUnavailablePage() {
       <div className="mt-8 flex justify-center gap-3">
         <Link
           href="/"
-          className="inline-flex h-11 items-center rounded-md border px-6 text-sm font-medium hover:bg-accent"
+          className={btnClass("outline", "md")}
         >
           Back to the store
         </Link>

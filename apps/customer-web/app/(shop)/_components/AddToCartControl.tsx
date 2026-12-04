@@ -83,11 +83,11 @@ export function AddToCartControl({
 
   return (
     <div className="flex items-center gap-3">
-      <div className="flex h-12 items-center rounded-md border border-input shadow-xs lg:h-10">
+      <div className="sf-shape flex h-14 items-center overflow-hidden border border-input shadow-xs lg:h-12">
         <button
           type="button"
           onClick={() => setQty((q) => Math.max(1, q - 1))}
-          className="grid h-full w-10 place-items-center rounded-l-md hover:bg-accent disabled:opacity-40"
+          className="grid h-full w-11 place-items-center hover:bg-accent disabled:opacity-40"
           disabled={qty <= 1}
           aria-label="Decrease quantity"
         >
@@ -99,14 +99,14 @@ export function AddToCartControl({
         <button
           type="button"
           onClick={() => setQty((q) => Math.min(99, q + 1))}
-          className="grid h-full w-10 place-items-center rounded-r-md hover:bg-accent disabled:opacity-40"
+          className="grid h-full w-11 place-items-center hover:bg-accent disabled:opacity-40"
           disabled={qty >= 99}
           aria-label="Increase quantity"
         >
           <Plus className="size-4" />
         </button>
       </div>
-      <ActionButton type="button" onClick={add} size="xl" className="min-w-0 flex-1 lg:h-10 lg:text-sm">
+      <ActionButton type="button" onClick={add} size="xl" className="min-w-0 flex-1 lg:h-12 lg:text-[0.9375rem]">
         <ShoppingCart className="size-4" />
         {added
           ? "Added"

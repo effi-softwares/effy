@@ -13,14 +13,14 @@ import { cn } from "@/lib/utils"
  * Text is 16px on phones so iOS does not zoom the page on focus, 14px from `md`.
  */
 const control =
-  "w-full rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+  "sf-field w-full border border-input bg-background px-4 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
-  return <input data-slot="input" className={cn(control, "h-10 md:h-9", className)} {...props} />
+  return <input data-slot="input" className={cn(control, "h-12 md:h-11", className)} {...props} />
 }
 
 export function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
-  return <textarea data-slot="textarea" className={cn(control, "min-h-20 py-2", className)} {...props} />
+  return <textarea data-slot="textarea" className={cn(control, "min-h-28 py-3", className)} {...props} />
 }
 
 export function Label({ className, ...props }: React.ComponentProps<"label">) {

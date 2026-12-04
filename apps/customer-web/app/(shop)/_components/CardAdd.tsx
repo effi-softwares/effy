@@ -36,7 +36,7 @@ export function CardAdd({
       <Link
         href={href}
         aria-label={`Choose a size of ${product.name}`}
-        className="relative z-10 inline-flex h-8 shrink-0 items-center rounded-md border border-input bg-background px-3 text-sm font-medium shadow-xs hover:bg-accent"
+        className="sf-shape relative z-10 inline-flex h-10 shrink-0 items-center border border-input bg-background px-3.5 text-sm font-medium shadow-xs hover:bg-accent"
       >
         Choose
       </Link>
@@ -55,7 +55,7 @@ export function CardAdd({
             capture({ name: "product_added_to_cart", props: { productId: product.productId, quantity: 1 } }),
           )
         }}
-        className="relative z-10 inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-xs hover:bg-accent"
+        className="sf-shape relative z-10 inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3.5 text-sm font-medium shadow-xs hover:bg-accent"
       >
         <Plus aria-hidden="true" className="size-4" />
         Add
@@ -67,7 +67,7 @@ export function CardAdd({
     <div
       role="group"
       aria-label={`Quantity of ${product.name}`}
-      className="relative z-10 inline-flex h-8 shrink-0 items-center overflow-hidden rounded-md bg-primary-fill text-primary-foreground shadow-xs"
+      className="sf-shape relative z-10 inline-flex h-10 shrink-0 items-center overflow-hidden bg-primary-fill text-primary-foreground shadow-xs"
     >
       <button
         type="button"
@@ -75,7 +75,7 @@ export function CardAdd({
         onClick={() =>
           quantity === 1 ? removeItem(product.variantId) : setItemQuantity(product.variantId, quantity - 1)
         }
-        className="grid h-8 w-8 place-items-center hover:bg-white/15"
+        className="grid h-10 w-10 place-items-center hover:bg-white/15"
       >
         <Minus aria-hidden="true" className="size-4" />
       </button>
@@ -87,7 +87,7 @@ export function CardAdd({
         aria-label={`Increase quantity of ${product.name}`}
         disabled={quantity >= 99}
         onClick={() => setItemQuantity(product.variantId, quantity + 1)}
-        className="grid h-8 w-8 place-items-center hover:bg-white/15 disabled:opacity-50"
+        className="grid h-10 w-10 place-items-center hover:bg-white/15 disabled:opacity-50"
       >
         <Plus aria-hidden="true" className="size-4" />
       </button>

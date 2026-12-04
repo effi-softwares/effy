@@ -121,7 +121,7 @@ export function VariantBuyBox({
                 type="button"
                 aria-pressed={v.selected}
                 onClick={() => choose(pickValue(variants, selected.optionValueIds, row.slot, v.id))}
-                className={`inline-flex h-10 min-w-12 items-center justify-center rounded-md border px-3 text-sm font-medium shadow-xs transition hover:bg-accent ${v.selected ? "border-primary" : "border-input bg-background"
+                className={`sf-chip inline-flex h-11 min-w-12 items-center justify-center border px-4 text-sm font-medium shadow-xs transition hover:bg-accent ${v.selected ? "border-primary" : "border-input bg-background"
                   } ${v.state === "sold_out" ? "text-muted-foreground line-through" : ""}`}
               >
                 {v.value}

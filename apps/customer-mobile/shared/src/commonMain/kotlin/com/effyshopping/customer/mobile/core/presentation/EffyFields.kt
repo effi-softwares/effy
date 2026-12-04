@@ -37,7 +37,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_circle_alert
 import com.effyshopping.customer.mobile.resources.lucide_eye
@@ -47,13 +46,14 @@ import com.effyshopping.customer.mobile.resources.lucide_x
 import com.effyshopping.mobile.design.EffySpacing
 import org.jetbrains.compose.resources.painterResource
 
-/** The search field's shape - fully rounded (a pill), unlike the 6dp form fields. */
-private val SearchFieldShape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)
+/** The search field takes the form fields' continuous corner - every input in the app is one shape. */
+private val SearchFieldShape = EffyShape.control
 
 /**
  * A labelled field - a plain label above a bordered box (the storefront's form control).
  *
- * 48dp, 16sp text (so iOS never zooms), 1dp hairline that becomes a 2dp blue ring on focus. The
+ * [EffySize.field] tall (a button's height), continuous corners ([EffyShape.control]), 16sp text (so iOS never
+ * zooms), 1dp hairline that becomes a 2dp blue ring on focus. The
  * storefront's border is a deliberately light hairline (the border exception), so every field must
  * carry a visible label and the focus ring (constitution v3.3.0). An error is black text with an
  * alert icon beneath, never a red border.
@@ -98,9 +98,9 @@ fun EffyField(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = EffySize.field)
-                .clip(EffyStorefrontShape.control)
-                .border(borderWidth, borderColor, EffyStorefrontShape.control)
-                .padding(start = EffySpacing.md, end = if (trailing != null) 0.dp else EffySpacing.md),
+                .clip(EffyShape.control)
+                .border(borderWidth, borderColor, EffyShape.control)
+                .padding(start = EffySpacing.lg, end = if (trailing != null) EffySpacing.xs else EffySpacing.lg),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(modifier = Modifier.weight(1f).padding(vertical = EffySpacing.md)) {
@@ -189,7 +189,7 @@ fun EffyPasswordField(
 }
 
 /**
- * The search field - light-blue fill, search glyph, clear button, 48dp, 16sp (Main and Search boards).
+ * The search field - outlined, search glyph, clear button, [EffySize.field] tall, 16sp (Main and Search boards).
  *
  * Two modes: a live field ([onValueChange] set), or an entry that only navigates ([onEntryClick] set,
  * as on Home, where tapping it opens the Search tab with the keyboard up).
@@ -208,8 +208,7 @@ fun EffySearchField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = EffySize.field)
-            // Operator direction: an outlined, fully rounded search field on the white page
-            // no tinted fill.
+            // Operator direction: an outlined search field on the white page, no tinted fill.
             .clip(SearchFieldShape)
             .background(MaterialTheme.colorScheme.background)
             .border(1.dp, MaterialTheme.colorScheme.outline, SearchFieldShape)
@@ -289,8 +288,7 @@ fun EffySearchField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = EffySize.field)
-            // Operator direction: an outlined, fully rounded search field on the white page
-            // no tinted fill.
+            // Operator direction: an outlined search field on the white page, no tinted fill.
             .clip(SearchFieldShape)
             .background(MaterialTheme.colorScheme.background)
             .border(1.dp, MaterialTheme.colorScheme.outline, SearchFieldShape)

@@ -27,13 +27,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.mobile.design.EffySpacing
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * The primary action - full width, Effy blue, 52dp, 6dp corners (Foundations board).
+ * The primary action - full width, Effy blue, [EffySize.button] tall, continuous corners ([EffyShape.control]).
+ * The outlined [EffySecondaryButton] is exactly the same size and shape, so two stacked actions read as a pair.
  *
  * [destructive] draws it black: the storefront has no red, so a destructive action is said with its
  * words and an icon, never a hue (constitution v3.3.0). [loading] puts the spinner inside the button
@@ -66,7 +66,7 @@ fun EffyPrimaryButton(
             .fillMaxWidth()
             .heightIn(min = EffySize.primary)
             .effyPress(interactions)
-            .clip(EffyStorefrontShape.control)
+            .clip(EffyShape.control)
             .background(fill)
             .clickable(
                 enabled = enabled && !loading,
@@ -83,11 +83,11 @@ fun EffyPrimaryButton(
         CompositionLocalProvider(LocalContentColor provides fg) {
             if (loading) EffyButtonSpinner(fg) else leading?.invoke()
         }
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = fg)
+        Text(label, style = EffyButtonText, color = fg)
     }
 }
 
-/** The secondary action - white inside a hairline border, 48dp. */
+/** The secondary action - the primary's size and shape, inside a border, label in the text colour. */
 @Composable
 fun EffySecondaryButton(
     label: String,
@@ -104,8 +104,8 @@ fun EffySecondaryButton(
             .fillMaxWidth()
             .heightIn(min = EffySize.secondary)
             .effyPress(interactions)
-            .clip(EffyStorefrontShape.control)
-            .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.control)
+            .clip(EffyShape.control)
+            .border(1.dp, MaterialTheme.colorScheme.outline, EffyShape.control)
             .clickable(
                 enabled = enabled && !loading,
                 interactionSource = interactions,
@@ -120,7 +120,7 @@ fun EffySecondaryButton(
             CompositionLocalProvider(LocalContentColor provides fg) {
                 if (loading) EffyButtonSpinner(fg) else leading?.invoke()
             }
-            Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
+            Text(label, style = EffyButtonText, color = fg)
         }
     }
 }
@@ -143,7 +143,7 @@ fun EffyGhostButton(
         modifier = modifier
             .heightIn(min = EffySize.target)
             .effyPress(interactions)
-            .clip(EffyStorefrontShape.control)
+            .clip(EffyShape.control)
             .clickable(enabled = enabled, interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = EffySpacing.md),
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.s, Alignment.CenterHorizontally),
@@ -166,7 +166,7 @@ fun EffyTextLink(
     Box(
         modifier = modifier
             .heightIn(min = EffySize.target)
-            .clip(EffyStorefrontShape.control)
+            .clip(EffyShape.control)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = EffySpacing.md),
         contentAlignment = Alignment.Center,
@@ -178,6 +178,10 @@ fun EffyTextLink(
         )
     }
 }
+
+/** Every button's label: 16sp semibold - primary, outlined, quiet and compact alike. */
+internal val EffyButtonText: androidx.compose.ui.text.TextStyle
+    @Composable get() = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
 
 /** The in-button progress mark. */
 @Composable

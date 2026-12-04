@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
  * ordinary Effy markup, and the provider owns exactly the three boxes it must.
  *
  * The classes below are copied from `packages/design-system/src/ui/input.tsx` on purpose, not
- * approximated. h-11, `rounded-full`, `px-4`, `border-input` - the platform's one input shape. A field
+ * approximated: `sf-field`, h-12 (h-11 from md), `px-4`, `border-input` - the storefront's one input shape. A field
  * on the payment step that is 2px shorter than a field on the address form is exactly the kind of drift
  * that makes a page feel bought-in rather than built.
  *
@@ -47,8 +47,8 @@ export function Field({
       </label>
       <div
         className={cn(
-          // Mirrors the shared Input: pill, h-11, hairline border, 16px gutter.
-          "flex h-10 w-full min-w-0 items-center gap-2 rounded-md border bg-background px-3 shadow-xs",
+          // Mirrors the storefront field (`components/storefront/fields.ts`): the control shape, its height, its gutter.
+          "sf-field flex h-12 w-full min-w-0 items-center gap-2 border bg-background px-4 shadow-xs md:h-11",
           "transition-[color,box-shadow]",
           // The focus indicator is the border, and only the border.
           error

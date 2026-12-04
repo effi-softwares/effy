@@ -306,11 +306,11 @@ function CartLineRow({ line }: { line: GuestCartLine }) {
         ) : null}
 
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex h-9 items-center rounded-md border border-input shadow-xs">
+          <div className="sf-shape flex h-10 items-center overflow-hidden border border-input shadow-xs">
             <button
               type="button"
               onClick={() => setItemQuantity(line.variantId, line.quantity - 1)}
-              className="grid h-full w-9 place-items-center rounded-l-md hover:bg-accent"
+              className="grid h-full w-10 place-items-center hover:bg-accent"
               aria-label="Decrease quantity"
             >
               <Minus className="size-4" />
@@ -321,7 +321,7 @@ function CartLineRow({ line }: { line: GuestCartLine }) {
             <button
               type="button"
               onClick={() => setItemQuantity(line.variantId, line.quantity + 1)}
-              className="grid h-full w-9 place-items-center rounded-r-md hover:bg-accent disabled:opacity-40"
+              className="grid h-full w-10 place-items-center hover:bg-accent disabled:opacity-40"
               disabled={line.quantity >= 99}
               aria-label="Increase quantity"
             >

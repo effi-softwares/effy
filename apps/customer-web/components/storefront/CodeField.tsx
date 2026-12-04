@@ -55,7 +55,7 @@ export function CodeField({
           // 16px text even though it is invisible: below that, iOS zooms the page on focus.
           "text-base outline-none",
           overflowing
-            ? "h-11 w-full rounded-md border border-destructive bg-background px-3 font-mono text-foreground shadow-xs"
+            ? "sf-field h-12 w-full border border-destructive bg-background px-4 font-mono text-foreground shadow-xs"
             : "absolute inset-0 z-10 size-full bg-transparent text-transparent caret-transparent selection:bg-transparent",
         )}
         {...props}
@@ -75,7 +75,7 @@ export function CodeField({
                     data-filled={i < value.length || undefined}
                     data-active={i === active || undefined}
                     className={cn(
-                      "grid h-11 w-10 place-items-center border border-l-0 border-input bg-background text-base font-medium shadow-xs first:rounded-l-md first:border-l last:rounded-r-md",
+                      "grid h-12 w-11 place-items-center border border-l-0 border-input bg-background text-base font-medium shadow-xs first:rounded-l-xl first:border-l last:rounded-r-xl",
                       invalid && "border-destructive",
                       // The active slot, marked only while the field really has focus.
                       i === active &&

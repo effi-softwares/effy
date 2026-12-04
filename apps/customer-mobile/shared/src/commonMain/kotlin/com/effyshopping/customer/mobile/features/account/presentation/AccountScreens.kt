@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.account.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
 import com.effyshopping.customer.mobile.core.presentation.EffyPage
@@ -272,11 +273,11 @@ private fun AccountScreen(container: AppContainer, vm: AccountViewModel, custome
             Text(customer.email, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             // Effy points - a way of paying, said in blue (the storefront's points colour).
             Row(
-                Modifier.padding(top = 10.dp).heightIn(min = 44.dp).clip(CircleShape).background(EffyRoles.primaryMuted)
+                Modifier.padding(top = EffySpacing.md).heightIn(min = EffySize.target).clip(EffyShape.compact).background(EffyRoles.primaryMuted)
                     .clickable(role = Role.Button, onClickLabel = "Open Effy points") { nav.push(CustomerNavKey.Points) }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = EffySpacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
             ) {
                 Icon(painterResource(Res.drawable.lucide_coins), contentDescription = null, modifier = Modifier.size(18.dp), tint = scheme.primary)
                 val p = points
@@ -392,8 +393,7 @@ private fun RowScope.Quick(label: String, icon: DrawableResource, onClick: () ->
 private fun AppearanceSegments(mode: AppearanceMode, onChange: (AppearanceMode) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().clip(EffyStorefrontShape.card).background(scheme.surfaceVariant).padding(4.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier.fillMaxWidth().clip(EffyShape.control).background(scheme.surfaceVariant).padding(3.dp).selectableGroup(),
     ) {
         listOf(
             Triple(AppearanceMode.System, "Auto", Res.drawable.lucide_smartphone),
@@ -404,15 +404,15 @@ private fun AppearanceSegments(mode: AppearanceMode, onChange: (AppearanceMode) 
             val ground by animateColorAsState(if (on) scheme.background else scheme.background.copy(alpha = 0f), tween(160), label = "segment")
             val ink = if (on) scheme.onBackground else scheme.onSurfaceVariant
             Row(
-                Modifier.weight(1f).heightIn(min = EffySize.target).clip(EffyStorefrontShape.control).background(ground)
+                Modifier.weight(1f).heightIn(min = EffySize.target - 6.dp).clip(EffyShape.compact).background(ground)
                     .selectable(selected = on, role = Role.RadioButton, onClick = { onChange(m) })
                     .semantics { if (m == AppearanceMode.System) contentDescription = "Auto, as your phone is set" }
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                    .padding(horizontal = EffySpacing.s),
+                horizontalArrangement = Arrangement.spacedBy(EffySpacing.s, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(17.dp), tint = ink)
-                Text(label, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = ink, maxLines = 1)
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp), tint = ink)
+                Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = ink, maxLines = 1)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
@@ -576,10 +577,10 @@ private fun OrderSummary(cart: CartSnapshot, s: CheckoutUiState.Ready, pay: Chec
         if (lines.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = EffySpacing.s)) {
                 lines.take(4).forEach { line ->
-                    ProductImage(line.imageUrl, line.name, Modifier.size(48.dp).clip(EffyStorefrontShape.card))
+                    ProductImage(line.imageUrl, line.name, Modifier.size(48.dp).clip(EffyShape.thumb))
                 }
                 if (lines.size > 4) {
-                    Box(Modifier.size(48.dp).clip(EffyStorefrontShape.card).background(EffySurface.tint), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(EffyShape.thumb).background(EffySurface.tint), contentAlignment = Alignment.Center) {
                         Text("+${lines.size - 4} more", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                     }
                 }

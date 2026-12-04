@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.checkout.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -293,7 +294,7 @@ private fun OrderPictures(thumbnails: List<String?>, itemCount: Int) {
         }
     }
     val cells = (shown.size + if (more > 0) 1 else 0).coerceIn(1, 4)
-    Column(Modifier.size(PicturesSize).clip(RoundedCornerShape(12.dp)), verticalArrangement = Arrangement.spacedBy(gap)) {
+    Column(Modifier.size(PicturesSize).clip(EffyShape.thumb), verticalArrangement = Arrangement.spacedBy(gap)) {
         when (cells) {
             1 -> Row(Modifier.weight(1f)) { Cell(0, Modifier.weight(1f)) }
             2 -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) { Cell(0, Modifier.weight(1f)); Cell(1, Modifier.weight(1f)) }

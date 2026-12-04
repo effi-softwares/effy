@@ -1,7 +1,7 @@
 package com.effyshopping.customer.mobile.features.saved.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import androidx.compose.foundation.border
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.resources.lucide_heart
 import com.effyshopping.customer.mobile.core.presentation.effyBump
 import androidx.compose.foundation.background
@@ -76,9 +76,9 @@ fun SaveControl(
                 .effyBump(saved)
                 // 087 (Product card board): a white square with a hairline behind the glyph - the
                 // artwork underneath may be a pale photograph - inside the 48dp target.
-                .clip(EffyStorefrontShape.control)
+                .clip(EffyShape.compact)
                 .background(MaterialTheme.colorScheme.background)
-                .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.control)
+                .border(1.dp, MaterialTheme.colorScheme.outline, EffyShape.compact)
                 .padding(9.dp)
                 .size(20.dp),
             // 087 (Product card board): a saved heart is filled in Effy blue; unsaved, a black outline.

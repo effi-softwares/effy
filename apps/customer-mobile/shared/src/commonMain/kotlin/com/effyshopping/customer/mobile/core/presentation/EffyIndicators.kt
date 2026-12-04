@@ -72,7 +72,8 @@ fun EffyIconButton(
  * The quantity stepper - Lucide minus / plus in 48dp targets, the count rolling between them.
  *
  * [primary] fills it blue with white glyphs (the product tile's stepper, Product card board);
- * otherwise it is the zinc pill-less control on the cart and product page. 6dp corners.
+ * otherwise it is the zinc control on the cart and product page. Continuous corners ([EffyShape.compact]); beside a
+ * full-width button pass [height] = [EffySize.button] so the two line up.
  */
 @Composable
 fun EffyQuantityStepper(
@@ -86,6 +87,7 @@ fun EffyQuantityStepper(
     outlined: Boolean = false,
     /** Below the minimum the decrease button removes - say so to a screen reader. */
     decreaseLabel: String = "Decrease quantity",
+    height: androidx.compose.ui.unit.Dp = EffySize.compact,
 ) {
     val tick = EffyHaptics.tick()
     val fill = when {
@@ -96,8 +98,8 @@ fun EffyQuantityStepper(
     val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = modifier
-            .height(EffySize.target)
-            .clip(EffyStorefrontShape.control)
+            .height(height)
+            .clip(if (height > EffySize.compact) EffyShape.control else EffyShape.compact)
             .background(fill),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -206,13 +208,13 @@ fun EffyCard(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.effyPress(interactions, 0.99f) else Modifier)
-            .shadow(1.dp, EffyStorefrontShape.card, ambientColor = Color.Black.copy(alpha = 0.05f), spotColor = Color.Black.copy(alpha = 0.05f))
-            .clip(EffyStorefrontShape.card)
+            .shadow(1.dp, EffyShape.card, ambientColor = Color.Black.copy(alpha = 0.05f), spotColor = Color.Black.copy(alpha = 0.05f))
+            .clip(EffyShape.card)
             .background(if (selected) EffyRoles.primaryMuted else MaterialTheme.colorScheme.background)
             .border(
                 if (selected) 2.dp else 1.dp,
                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                EffyStorefrontShape.card,
+                EffyShape.card,
             )
             .then(
                 if (onClick != null) Modifier.clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
@@ -269,7 +271,7 @@ fun EffyNotice(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(EffyStorefrontShape.card)
+            .clip(EffyShape.card)
             .background(if (positive) EffyRoles.brandMuted else EffyRoles.primaryMuted)
             .padding(EffySpacing.md),
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),

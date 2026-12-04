@@ -7,6 +7,7 @@ import { ActionButton, btnClass } from "@/components/storefront/actions"
 
 import { RangeFilter } from "./RangeFilter"
 import { FilterRailSkeleton } from "./FilterRailSkeleton"
+import { input } from "@/components/storefront/fields"
 
 /**
  * The advanced filter controls, shared by the desktop side panel and the phone filter sheet. Loaded via
@@ -261,7 +262,7 @@ function PriceRange({
         inputMode="decimal"
         placeholder={bounds ? bounds.min : "Min"}
         aria-label="Minimum price"
-        className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+        className={`${input} min-w-0`}
       />
       <span aria-hidden="true" className="text-muted-foreground">
         –
@@ -272,7 +273,7 @@ function PriceRange({
         inputMode="decimal"
         placeholder={bounds ? bounds.max : "Max"}
         aria-label="Maximum price"
-        className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+        className={`${input} min-w-0`}
       />
       <button type="submit" className={btnClass("outline", "md", "px-3")}>
         Go

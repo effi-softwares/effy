@@ -210,6 +210,17 @@ if [ -n "$OWN_LINES" ]; then
   FAIL=1
 fi
 
+# One control shape (2026-12-04, EffySquircle.kt): a button, field, chip, stepper or picture takes an EffyShape
+# (continuous corners), never the generated 6dp `EffyStorefrontShape.control` / `.card` / `.banner` and never a
+# `RoundedCornerShape(n.dp)` of a screen's own. Promotion skins are staff content with their own corner (exempt).
+OWN_SHAPES="$( (grep -rnE 'EffyStorefrontShape\.(control|card|banner|lg)\b|RoundedCornerShape\(([0-9]+\.dp|EffyRadius)' --include='*.kt' "$CM_SRC" 2>/dev/null || true) \
+  | (grep -vE '/features/catalog/presentation/PromoSkinView\.kt:|/core/theme/EffyTheme\.kt:' || true) | strip_comments)"
+if [ -n "$OWN_SHAPES" ]; then
+  echo "✗ mobile-guard [apps/customer-mobile]: a corner of its own - use EffyShape (control, compact, chip, card, thumb, banner):"
+  echo "$OWN_SHAPES" | sed 's/^/    /'
+  FAIL=1
+fi
+
 # Every NavDisplay in both apps draws its pages through rememberOpaquePageDecorator, or a sliding page is see-through.
 SEE_THROUGH=""
 for f in $(grep -rlE '\bNavDisplay[[:space:]]*\(' --include='*.kt' "$ROOT/apps/customer-mobile/shared/src" "$ROOT/apps/driver-mobile/shared/src" 2>/dev/null || true); do

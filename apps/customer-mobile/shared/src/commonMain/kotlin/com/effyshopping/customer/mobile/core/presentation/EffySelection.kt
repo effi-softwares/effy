@@ -49,12 +49,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.mobile.design.EffySpacing
 
 /**
- * A chip: filters, sort, list names, hand-over choices, sub-aisles. 6dp corners (controls are never pills),
- * 40dp visual in a 48dp target. Selected is solid blue with a white label. [unavailable] (a sold-out size) strikes
+ * A chip: filters, sort, list names, hand-over choices, sub-aisles. Continuous corners ([EffyShape.chip]; controls are
+ * never pills), [EffySize.chip] visual in a 48dp target. Selected is solid blue with a white label. [unavailable] (a sold-out size) strikes
  * the label and says "sold out" to a screen reader; it stays pressable, so choosing it shows that size is sold out.
  */
 @Composable
@@ -76,13 +75,13 @@ fun EffyChip(
     ) {
         Box(
             modifier = Modifier
-                .heightIn(min = 40.dp)
-                .clip(EffyStorefrontShape.control)
+                .heightIn(min = EffySize.chip)
+                .clip(EffyShape.chip)
                 .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background)
                 .border(
                     1.dp,
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    EffyStorefrontShape.control,
+                    EffyShape.chip,
                 )
                 .padding(horizontal = EffySpacing.md, vertical = EffySpacing.s),
             contentAlignment = Alignment.Center,
@@ -118,9 +117,9 @@ fun <T> EffySegmentedToggle(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = EffySize.target)
-            .clip(EffyStorefrontShape.card)
+            .clip(EffyShape.control)
             .background(EffySurface.tint)
-            .padding(3.dp),
+            .padding(SegmentInset),
     ) {
         val segment = maxWidth / options.size.coerceAtLeast(1)
         val offset by animateDpAsState(segment * index, tween(effyDuration(EffyStorefrontMotion.StandardMillis)), label = "segment")
@@ -128,19 +127,19 @@ fun <T> EffySegmentedToggle(
             modifier = Modifier
                 .offset(x = offset)
                 .width(segment)
-                .height(42.dp)
-                .shadow(1.dp, EffyStorefrontShape.control)
-                .clip(EffyStorefrontShape.control)
+                .height(EffySize.target - SegmentInset * 2)
+                .shadow(1.dp, EffyShape.compact)
+                .clip(EffyShape.compact)
                 .background(MaterialTheme.colorScheme.background),
         )
-        Row(modifier = Modifier.fillMaxWidth().height(42.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(EffySize.target - SegmentInset * 2)) {
             options.forEach { option ->
                 val active = option == selected
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(EffyStorefrontShape.control)
+                        .clip(EffyShape.compact)
                         .selectable(selected = active, role = Role.Tab, onClick = { onSelect(option) }),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -156,6 +155,9 @@ fun <T> EffySegmentedToggle(
         }
     }
 }
+
+/** The track's inset around the thumb: the thumb's corner + this = the track's, so the two curves stay concentric. */
+private val SegmentInset = 3.dp
 
 /** A row that is a checkbox - the whole row is the target (60dp). */
 @Composable

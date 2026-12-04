@@ -28,7 +28,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_chevron_right
 import com.effyshopping.mobile.design.EffySpacing
@@ -196,7 +195,7 @@ fun EffyListRow(
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
         if (imageUrl != null) {
-            Box(modifier = Modifier.size(72.dp).clip(EffyStorefrontShape.card).background(EffySurface.tint)) {
+            Box(modifier = Modifier.size(72.dp).clip(EffyShape.thumb).background(EffySurface.tint)) {
                 ProductImage(imageUrl, name, modifier = Modifier.fillMaxSize())
             }
         }

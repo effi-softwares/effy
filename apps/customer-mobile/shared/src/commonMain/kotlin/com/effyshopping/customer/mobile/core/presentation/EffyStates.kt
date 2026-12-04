@@ -60,8 +60,9 @@ import org.jetbrains.compose.resources.DrawableResource
  * a still grey box is indistinguishable from UI that rendered grey and finished.
  */
 @Composable
-fun EffySkeletonBlock(modifier: Modifier = Modifier, radius: Dp = EffyStorefrontShape.md) {
-    Box(modifier = modifier.clip(RoundedCornerShape(radius)).effyShimmer())
+fun EffySkeletonBlock(modifier: Modifier = Modifier, radius: Dp = EffyStorefrontShape.md, shape: Shape? = null) {
+    // [shape] for a bone standing in for a control or a picture, so it has the corner of what replaces it.
+    Box(modifier = modifier.clip(shape ?: RoundedCornerShape(radius)).effyShimmer())
 }
 
 /**
@@ -244,7 +245,7 @@ fun EffyHomeSkeleton(modifier: Modifier = Modifier) {
 @Composable
 fun EffyProductCardSkeleton(modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        EffySkeletonBlock(Modifier.fillMaxWidth().aspectRatio(1f), radius = EffyStorefrontShape.lg)
+        EffySkeletonBlock(Modifier.fillMaxWidth().aspectRatio(1f), shape = EffyShape.card)
         EffySkeletonBlock(Modifier.padding(top = EffySpacing.md).fillMaxWidth(0.5f).height(12.dp), radius = EffyStorefrontShape.sm)
         EffySkeletonBlock(Modifier.padding(top = EffySpacing.s).fillMaxWidth(0.85f).height(16.dp), radius = EffyStorefrontShape.sm)
         EffySkeletonBlock(Modifier.padding(top = EffySpacing.s).width(64.dp).height(18.dp), radius = EffyStorefrontShape.sm)

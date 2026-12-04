@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +21,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.mobile.design.EffySpacing
 
 /**
@@ -48,12 +46,18 @@ object EffySize {
     val row = 60.dp
     /** A list row with a second line. */
     val rowWithSubtitle = 64.dp
-    /** A text field. */
-    val field = 48.dp
-    /** The primary action. */
-    val primary = 52.dp
-    /** A secondary action. */
-    val secondary = 48.dp
+    /** A text field - the same height as a button, so a field and its action line up. */
+    val field = 54.dp
+    /** Every full-width button, primary or outlined: one height, so two stacked actions never differ. */
+    val button = 54.dp
+    /** The primary action. Kept by name; the same as [button]. */
+    val primary = button
+    /** A secondary (outlined) action. Kept by name; the same as [button]. */
+    val secondary = button
+    /** A compact control inside content - a tile's add button, a stepper, a small action beside a row. */
+    val compact = 48.dp
+    /** A chip's drawn height (its target is still [target]). */
+    val chip = 40.dp
     /** The tab bar's row, above the home indicator. */
     val tabRow = 58.dp
     /** A tab root's large-title bar. */
@@ -69,8 +73,8 @@ object EffySize {
 /** Minimum touch target. Kept by name: dozens of call sites read it. Same value as [EffySize.target]. */
 val EffyMinTouchTarget = EffySize.target
 
-/** The button shape - the storefront's 6dp control radius, never a pill. */
-val EffyButtonShape: RoundedCornerShape @Composable get() = EffyStorefrontShape.control
+/** The button shape - a continuous (squircle) corner, never a pill. Same as [EffyShape.control]. */
+val EffyButtonShape: androidx.compose.ui.graphics.Shape get() = EffyShape.control
 
 /**
  * Surface roles

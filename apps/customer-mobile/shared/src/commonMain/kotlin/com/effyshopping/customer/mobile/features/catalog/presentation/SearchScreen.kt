@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.presentation.EffyRowText
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,6 +38,7 @@ import com.effyshopping.customer.mobile.features.catalog.domain.subAislesOf
 import com.effyshopping.customer.mobile.features.catalog.domain.aisleOf
 import com.effyshopping.customer.mobile.features.catalog.domain.RecentSearch
 import com.effyshopping.customer.mobile.features.catalog.domain.Category
+import com.effyshopping.customer.mobile.core.presentation.CategoryWellShape
 import com.effyshopping.customer.mobile.core.presentation.EffySize
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
@@ -686,13 +688,13 @@ private const val AisleColumns = 4
 private fun RecentChip(text: String, onClick: () -> Unit) {
     Row(
         Modifier
-            .heightIn(min = 36.dp)
-            .clip(CircleShape)
-            .effyFrame(CircleShape)
+            .heightIn(min = EffySize.chip)
+            .clip(EffyShape.chip)
+            .effyFrame(EffyShape.chip)
             .clickable(role = Role.Button, onClickLabel = "Search $text", onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = EffySpacing.md, vertical = EffySpacing.s),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
     ) {
         Icon(painterResource(Res.drawable.lucide_history), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -705,7 +707,7 @@ private fun AisleCell(label: String, icon: DrawableResource, sale: Boolean, desc
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(EffyStorefrontShape.card)
+            .clip(EffyShape.card)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(vertical = EffySpacing.xs),
@@ -713,7 +715,7 @@ private fun AisleCell(label: String, icon: DrawableResource, sale: Boolean, desc
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
-            Modifier.size(60.dp).clip(CircleShape).background(if (sale) EffyRoles.brandMuted else EffySurface.tint),
+            Modifier.size(60.dp).clip(CategoryWellShape).background(if (sale) EffyRoles.brandMuted else EffySurface.tint),
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(icon), contentDescription = null, tint = if (sale) EffyRoles.brand else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))

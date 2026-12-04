@@ -1,5 +1,7 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffySize
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -59,6 +61,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import com.effyshopping.customer.mobile.core.theme.LocalEffyDark
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -123,7 +128,7 @@ private val HeadlineSizes = listOf(40, 36, 32, 28)
 private val PosterHeader = 64.dp
 
 /** The search's height; half of it sits on the poster. */
-internal val PosterSearchHeight = 60.dp
+internal val PosterSearchHeight = 54.dp
 
 /** How long each offer stays before the poster turns to the next. */
 private const val PosterTurnMillis = 5_000L
@@ -357,7 +362,7 @@ private fun PosterHeaderRow(address: SavedAddress?, ink: Color, onAddress: () ->
     ) {
         if (address != null) {
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "Change the delivery address", onClick = onAddress),
+                Modifier.weight(1f).clip(EffyShape.compact).clickable(role = Role.Button, onClickLabel = "Change the delivery address", onClick = onAddress),
             ) {
                 Text("Delivering to", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -425,43 +430,54 @@ private fun PosterDots(count: Int, current: Int, ink: Color, modifier: Modifier 
 }
 
 /**
- * The search on the poster's bottom edge: half on the poster, half on the page - pulled up by half its height so it straddles the
- * line. White, a hairline edge, the faintest shadow. A tap opens the Search tab with the keyboard up.
+ * The search on the poster's bottom edge (2026-12-04, the operator's "D"): a floating capsule, half on the poster and half on the
+ * page - pulled up by half its height so it straddles the line. No edge, a soft lift; the hint names a real thing to look for and
+ * changes by itself ([RotatingSearchHint]); a round blue button at the end says "go". The whole capsule is one button, named
+ * "Search": a tap opens the Search tab with the keyboard up. A capsule like "Shop now" and the tab bar - it is an entry, not a
+ * field; the Search tab's own field keeps the field shape.
  */
 @Composable
 internal fun PosterSearch(onSearch: () -> Unit) {
+    val dark = LocalEffyDark.current
     Row(
         Modifier
             .pullUp(PosterSearchHeight / 2)
             .padding(horizontal = EffySpacing.lg)
             .fillMaxWidth()
             .height(PosterSearchHeight)
-            .dropShadow(SearchShape, SearchShadow)
-            .clip(SearchShape)
+            .dropShadow(CircleShape, SearchLift)
+            .dropShadow(CircleShape, SearchContact)
+            .clip(CircleShape)
             .background(MaterialTheme.colorScheme.background)
-            .effyFrame(SearchShape)
+            // A shadow does not show on the dark page; there the capsule takes the hairline instead.
+            .then(if (dark) Modifier.effyFrame(CircleShape) else Modifier)
             .clickable(role = Role.Button, onClickLabel = "Search", onClick = onSearch)
-            .padding(horizontal = 18.dp),
+            .clearAndSetSemantics { contentDescription = "Search"; role = Role.Button }
+            .padding(start = EffySpacing.lg + EffySpacing.xs, end = SearchGoInset),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
-        Icon(painterResource(Res.drawable.lucide_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-        Text(
-            "Search groceries and more",
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Icon(painterResource(Res.drawable.lucide_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        RotatingSearchHint(MaterialTheme.typography.bodyLarge, Modifier.weight(1f))
+        Box(
+            Modifier.size(PosterSearchHeight - SearchGoInset * 2).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(Res.drawable.lucide_arrow_right), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
-private val SearchShape = RoundedCornerShape(18.dp)
-private val SearchShadow = Shadow(radius = 6.dp, color = Color.Black, offset = DpOffset(0.dp, 2.dp), alpha = 0.05f)
+/** The gap round the blue button inside the capsule. */
+private val SearchGoInset = 6.dp
+
+/** Two shadows make the lift: a wide soft one below and a tight one where it meets the page. */
+private val SearchLift = Shadow(radius = 18.dp, color = Color.Black, offset = DpOffset(0.dp, 6.dp), alpha = 0.10f)
+private val SearchContact = Shadow(radius = 3.dp, color = Color.Black, offset = DpOffset(0.dp, 1.dp), alpha = 0.06f)
 
 /**
  * The bar left at the top once the poster has scrolled away (2026-12-02, the operator's "A"): it belongs to the page, not the
- * offer - the page's own ground, a hairline and the faintest shadow under it, a 52-tall grey search field and a round bell beside
+ * offer - the page's own ground, a hairline and the faintest shadow under it, a grey search capsule and a round bell beside
  * it, like the Search tab's field. Fades in and out with [shown].
  */
 @Composable
@@ -479,15 +495,17 @@ internal fun PosterBar(shown: Boolean, onSearch: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
         ) {
+            // The poster search's capsule and hint, quieter: a grey fill, no lift, no button - the bell sits beside it.
             Row(
-                Modifier.weight(1f).height(BarControl).clip(RoundedCornerShape(16.dp)).background(EffySurface.tint)
+                Modifier.weight(1f).height(BarControl).clip(CircleShape).background(EffySurface.tint)
                     .clickable(enabled = shown, role = Role.Button, onClickLabel = "Search", onClick = onSearch)
-                    .padding(horizontal = EffySpacing.lg),
+                    .clearAndSetSemantics { contentDescription = "Search"; role = Role.Button }
+                    .padding(horizontal = EffySpacing.lg + EffySpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
             ) {
                 Icon(painterResource(Res.drawable.lucide_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                Text("Search groceries and more", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (shown) RotatingSearchHint(MaterialTheme.typography.bodyLarge, Modifier.weight(1f))
             }
             PageBell()
         }
@@ -495,8 +513,8 @@ internal fun PosterBar(shown: Boolean, onSearch: () -> Unit) {
     }
 }
 
-/** The bar's controls are this tall: a comfortable, Search-tab-sized target. */
-private val BarControl = 52.dp
+/** The bar's controls are this tall: the Search tab's field. */
+private val BarControl = EffySize.field
 
 private val BarShadow = Shadow(radius = 10.dp, color = Color.Black, offset = DpOffset(0.dp, 2.dp), alpha = 0.04f)
 

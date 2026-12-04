@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.presentation.EffyRows
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.design.EffyStorefrontShape
@@ -46,6 +47,8 @@ import com.effyshopping.customer.mobile.core.presentation.EffyNote
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
@@ -137,12 +140,12 @@ private fun PromotionSkeleton() {
             Modifier.fillMaxSize().padding(horizontal = EffySpacing.lg).padding(top = EffySpacing.s),
             verticalArrangement = Arrangement.spacedBy(EffySpacing.lg),
         ) {
-            EffySkeletonBlock(Modifier.fillMaxWidth().aspectRatio(EffyBanner.ratio), radius = EffyRadius.md)
+            EffySkeletonBlock(Modifier.fillMaxWidth().aspectRatio(EffyBanner.ratio), shape = EffyShape.banner)
             Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {
                 EffySkeletonText(type.headlineMedium, Modifier.fillMaxWidth(), widthFraction = 0.75f)
                 EffySkeletonText(type.bodyLarge, Modifier.fillMaxWidth(), widthFraction = 0.55f)
             }
-            EffySkeletonBlock(Modifier.fillMaxWidth().height(76.dp), radius = EffyStorefrontShape.lg)
+            EffySkeletonBlock(Modifier.fillMaxWidth().height(76.dp), shape = EffyShape.card)
             EffyRows {
                 listOf("Conditions", "Availability").forEach { label ->
                     Row(Modifier.fillMaxWidth().padding(vertical = EffySpacing.md), horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
@@ -229,13 +232,11 @@ private fun CodeTicket(code: String, justCopied: Boolean, onCopy: () -> Unit) {
         Modifier.fillMaxWidth()
             .drawBehind {
                 val stroke = 1.5.dp.toPx()
-                drawRoundRect(
-                    color = edge,
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size = Size(size.width - stroke, size.height - stroke),
-                    cornerRadius = CornerRadius(EffyStorefrontShape.lg.toPx()),
-                    style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-                )
+                // The card's continuous corner, dashed: the ticket is the same shape as every panel around it.
+                val outline = EffyShape.card.createOutline(Size(size.width - stroke, size.height - stroke), layoutDirection, this)
+                translate(stroke / 2, stroke / 2) {
+                    drawOutline(outline, color = edge, style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+                }
             }
             .padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -269,7 +270,7 @@ private fun PromotionArtwork(imageUrl: String) {
             modifier = Modifier
                 .width(width)
                 .aspectRatio(EffyBanner.ratio)
-                .clip(RoundedCornerShape(EffyRadius.md))
+                .clip(EffyShape.banner)
                 .background(EffySurface.tint),
         ) {
             // An empty name, not the title. The heading directly below is this promotion's

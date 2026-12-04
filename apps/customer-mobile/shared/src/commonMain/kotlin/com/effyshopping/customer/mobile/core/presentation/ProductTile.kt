@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.core.presentation
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.height
@@ -103,7 +104,7 @@ fun EffyProductCard(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .effySharedElement("product-image-${product.id}")
-                .clip(EffyStorefrontShape.card)
+                .clip(EffyShape.card)
                 .background(EffySurface.tint),
         ) {
             ProductImage(product.imageUrl, product.name, modifier = Modifier.fillMaxSize())
@@ -205,10 +206,12 @@ private fun TileChooseControl(name: String, onClick: () -> Unit, modifier: Modif
         modifier = modifier
             .effyPress(interactions)
             .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClickLabel = "Choose a size of $name", onClick = onClick)
-            .clip(EffyStorefrontShape.control)
+            .clip(EffyShape.compact)
             .background(MaterialTheme.colorScheme.background)
-            .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.control)
-            .padding(horizontal = EffySpacing.md, vertical = 6.dp),
+            .border(1.dp, MaterialTheme.colorScheme.outline, EffyShape.compact)
+            .heightIn(min = EffySize.compact)
+            .padding(horizontal = EffySpacing.md),
+        contentAlignment = Alignment.Center,
     ) {
         Text("Choose", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
     }
@@ -248,9 +251,9 @@ private fun TileCartControl(
                 modifier = Modifier
                     .size(EffySize.target)
                     .effyPress(interactions, 0.9f)
-                    .clip(EffyStorefrontShape.control)
+                    .clip(EffyShape.compact)
                     .background(MaterialTheme.colorScheme.background)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.control)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, EffyShape.compact)
                     .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClickLabel = "Add $name to cart") {
                         tick()
                         onChange(1)
@@ -332,7 +335,7 @@ fun EffyPromoBanner(
                 .width(width)
                 .aspectRatio(EffyBanner.ratio)
                 .then(if (onClick != null) Modifier.effyPress(interactions, 0.99f) else Modifier)
-                .clip(EffyStorefrontShape.banner)
+                .clip(EffyShape.banner)
                 .background(if (imageUrl != null) EffySurface.tint else EffyRoles.brand)
                 .then(
                     if (onClick != null) Modifier.clickable(interactionSource = interactions, indication = null, onClickLabel = title, onClick = onClick)
@@ -348,7 +351,7 @@ fun EffyPromoBanner(
                     .padding(start = width * EffyBanner.textInsetLeft, bottom = width / EffyBanner.ratio * EffyBanner.textInsetBottom)
                     .then(
                         if (imageUrl != null) {
-                            Modifier.clip(EffyStorefrontShape.card).background(MaterialTheme.colorScheme.onSurface).padding(EffySpacing.md)
+                            Modifier.clip(EffyShape.card).background(MaterialTheme.colorScheme.onSurface).padding(EffySpacing.md)
                         } else {
                             Modifier
                         },
@@ -398,7 +401,7 @@ fun EffyCategoryShortcut(
         modifier = modifier
             .widthIn(min = 84.dp, max = 92.dp)
             .effyPress(interactions, 0.95f)
-            .clip(EffyStorefrontShape.card)
+            .clip(EffyShape.card)
             .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(vertical = EffySpacing.xs, horizontal = EffySpacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -458,7 +461,7 @@ fun EffyHeroBanner(
             .fillMaxWidth()
             .height(232.dp)
             .then(if (onClick != null) Modifier.effyPress(interactions, 0.99f) else Modifier)
-            .clip(EffyStorefrontShape.banner)
+            .clip(EffyShape.banner)
             // A promo ground carries white type, so it is the light palette's green in both appearances.
             .background(EffyRoles.promoGround)
             .then(if (onClick != null) Modifier.clickable(interactionSource = interactions, indication = null, onClickLabel = title, onClick = onClick) else Modifier),
@@ -478,7 +481,7 @@ fun EffyHeroBanner(
             Row(modifier = Modifier.fillMaxWidth().padding(top = EffySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 if (onClick != null) {
                     Box(
-                        modifier = Modifier.height(48.dp).clip(EffyStorefrontShape.control).background(white).padding(horizontal = 20.dp),
+                        modifier = Modifier.height(EffySize.compact).clip(EffyShape.compact).background(white).padding(horizontal = EffySpacing.lg),
                         contentAlignment = Alignment.Center,
                     ) { Text("View offer", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = EffyRoles.splashGround) }
                 }
@@ -510,7 +513,7 @@ fun EffyOfferCard(
         modifier = modifier
             .height(150.dp)
             .then(if (onClick != null) Modifier.effyPress(interactions, 0.98f) else Modifier)
-            .clip(EffyStorefrontShape.banner)
+            .clip(EffyShape.banner)
             .background(if (alternate) EffyRoles.promoGround else EffyRoles.promoBlue)
             .then(if (onClick != null) Modifier.clickable(interactionSource = interactions, indication = null, onClickLabel = title, onClick = onClick) else Modifier),
     ) {

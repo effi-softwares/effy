@@ -3,6 +3,7 @@
 import { useId, useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { PASSWORD_MIN_LENGTH } from "@effy/shared-types"
+import { input } from "@/components/storefront/fields"
 
 /**
  * A password input. No `onPaste` handler (blocking paste breaks password managers and fails WCAG 2.2
@@ -49,7 +50,7 @@ export function PasswordField({
           aria-describedby={[isNew ? hintId : null, describedBy].filter(Boolean).join(" ") || undefined}
           aria-invalid={tooShort || undefined}
           data-testid={name}
-          className="h-10 w-full rounded-md border border-input bg-background px-3 pr-12 text-base shadow-xs outline-none focus-visible:border-ring md:h-9 md:text-sm"
+          className={`${input} pr-12`}
         />
 
         <button

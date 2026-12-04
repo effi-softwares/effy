@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.saved.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.presentation.EffyErrorState
 import com.effyshopping.customer.mobile.core.presentation.EffyPinnedBar
 import androidx.compose.foundation.layout.Arrangement
@@ -481,7 +482,7 @@ private fun SavedRow(
             Box(
                 modifier = Modifier
                     .size(72.dp)
-                    .clip(RoundedCornerShape(EffyRadius.md))
+                    .clip(EffyShape.thumb)
                     .background(EffySurface.tint),
             ) {
                 ProductImage(item.imageUrl, item.name, modifier = Modifier.fillMaxSize())

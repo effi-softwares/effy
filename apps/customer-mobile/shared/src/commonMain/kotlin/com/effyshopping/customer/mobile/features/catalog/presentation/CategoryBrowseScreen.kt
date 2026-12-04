@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -121,8 +122,8 @@ private val AislePictureSize = 96.dp
 private fun AllInRow(name: String, count: Int, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = EffySize.target)
-            .clip(EffyStorefrontShape.control)
-            .effyFrame(EffyStorefrontShape.control)
+            .clip(EffyShape.compact)
+            .effyFrame(EffyShape.compact)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = EffySpacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -144,7 +145,7 @@ private fun AllInRow(name: String, count: Int, onClick: () -> Unit) {
 private fun AisleTile(category: Category, onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth()
-            .clip(EffyStorefrontShape.card)
+            .clip(EffyShape.card)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = "${category.name}, ${category.productCount} products" },
     ) {
@@ -179,7 +180,7 @@ private fun BrowseSkeleton() {
     val type = MaterialTheme.typography
     EffyLoading(Modifier.fillMaxSize(), label = "Loading aisles") {
         Column(Modifier.fillMaxSize().padding(horizontal = EffySpacing.lg, vertical = EffySpacing.s), verticalArrangement = Arrangement.spacedBy(EffySpacing.lg)) {
-            EffySkeletonBlock(Modifier.fillMaxWidth().heightIn(min = EffySize.target), radius = EffyStorefrontShape.md)
+            EffySkeletonBlock(Modifier.fillMaxWidth().heightIn(min = EffySize.target), shape = EffyShape.compact)
             repeat(3) { r ->
                 Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
                     repeat(BrowseColumns) { c ->

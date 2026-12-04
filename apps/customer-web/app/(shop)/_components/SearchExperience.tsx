@@ -20,6 +20,7 @@ import { FIRST_ROW, ProductCard, ProductCardSkeleton, ProductGridSkeleton, produ
 import { SaveControl } from "./SaveControl"
 import { FilterRailSkeleton } from "./filters/FilterRailSkeleton"
 import type { SelectedFilters } from "./filters/FilterControls"
+import { select } from "@/components/storefront/fields"
 
 /**
  * Search and refinement. Every facet is in the URL (`q`, `categoryKey`, `saleOnly`,
@@ -497,7 +498,7 @@ export function SearchExperience({
                   setParam({ sort: next === "newest" ? null : next })
                   void import("@/lib/telemetry").then(({ capture }) => capture({ name: "search_sorted", props: { sort: next } }))
                 }}
-                className="h-10 rounded-md border border-input bg-background px-3 text-sm shadow-xs lg:h-9"
+                className={select}
               >
                 {q.trim() && <option value="relevance">{SORT_LABELS.relevance}</option>}
                 <option value="newest">{SORT_LABELS.newest}</option>

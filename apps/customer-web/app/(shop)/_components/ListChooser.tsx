@@ -17,6 +17,7 @@ import {
   removeFromList,
 } from "@/lib/list-actions"
 import { Bone, boneWidth, Loading } from "@/components/ui/skeletons"
+import { input } from "@/components/storefront/fields"
 
 export function openListChooser(productId: string, onClose?: () => void, variantId?: string | null): void {
   const host = document.createElement("div")
@@ -195,7 +196,7 @@ export function ListChooser({
                   autoComplete="off"
                   aria-invalid={nameError !== null || remaining < 0}
                   aria-describedby="list-chooser-name-hint"
-                  className="h-10 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring aria-invalid:border-destructive"
+                  className={`${input} min-w-0 flex-1`}
                 />
                 <button
                   type="submit"

@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.catalog.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -557,7 +558,7 @@ private fun ProductGallery(product: ProductDetail, name: String, modifier: Modif
     val pagerState = rememberPagerState(pageCount = { urls.size })
     Box(
         modifier.fillMaxWidth().padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.s)
-            .aspectRatio(1f).clip(EffyStorefrontShape.card).background(EffySurface.tint),
+            .aspectRatio(1f).clip(EffyShape.card).background(EffySurface.tint),
     ) {
         HorizontalPager(state = pagerState, userScrollEnabled = urls.size > 1, modifier = Modifier.fillMaxSize()) { page ->
             Box(
@@ -675,7 +676,7 @@ private fun ProductSkeleton(productId: String, onBack: () -> Unit) {
                 EffySkeletonBlock(
                     Modifier.padding(start = EffySpacing.lg, end = EffySpacing.lg, top = EffySpacing.s).fillMaxWidth().aspectRatio(1f)
                         .effySharedElement("product-image-$productId"),
-                    radius = EffyStorefrontShape.lg,
+                    shape = EffyShape.card,
                 )
                 Column(Modifier.padding(EffySpacing.lg), verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
                     EffySkeletonBlock(Modifier.fillMaxWidth(0.3f).height(14.dp), radius = EffyStorefrontShape.sm)
@@ -731,8 +732,8 @@ private fun BuyBar(
             )
 
             else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
-                Box(Modifier.border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.control)) {
-                    EffyQuantityStepper(quantity = qty, onChange = onQtyChange, outlined = true)
+                Box(Modifier.border(1.dp, MaterialTheme.colorScheme.outline, EffyShape.control).clip(EffyShape.control)) {
+                    EffyQuantityStepper(quantity = qty, onChange = onQtyChange, outlined = true, height = EffySize.button)
                 }
                 AnimatedContent(targetState = justAdded, modifier = Modifier.weight(1f), label = "addedLabel") { added ->
                     EffyPrimaryButton(
@@ -753,7 +754,7 @@ private fun BuyBar(
 private fun InCartStepper(quantity: Int, total: String, onChange: (Int) -> Unit) {
     val fg = MaterialTheme.colorScheme.onPrimary
     Row(
-        Modifier.fillMaxWidth().heightIn(min = EffySize.primary).clip(EffyStorefrontShape.control).background(MaterialTheme.colorScheme.primary),
+        Modifier.fillMaxWidth().heightIn(min = EffySize.button).clip(EffyShape.control).background(MaterialTheme.colorScheme.primary),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StepButton(Res.drawable.lucide_minus, if (quantity == 1) "Remove from cart" else "One fewer", fg) { onChange(quantity - 1) }

@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.features.cart.presentation
 
+import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.presentation.EffyGroup
 import com.effyshopping.customer.mobile.core.presentation.EffyNavRow
 import com.effyshopping.customer.mobile.core.presentation.EffyRowIcon
@@ -73,7 +74,6 @@ import com.effyshopping.customer.mobile.core.presentation.ProductImage
 import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.core.presentation.rememberEffyCollapse
 import com.effyshopping.customer.mobile.core.session.SessionState
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.customer.mobile.features.cart.domain.CartBlockedReason
 import com.effyshopping.customer.mobile.features.cart.domain.CartDiscount
 import com.effyshopping.customer.mobile.features.cart.domain.GuestCartLine
@@ -391,7 +391,7 @@ private fun CartRow(line: GuestCartLine, container: AppContainer, onRemoved: (Gu
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open ${line.name}", onClick = onOpen).padding(vertical = EffySpacing.lg),
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
     ) {
-        Box(modifier = Modifier.size(72.dp).clip(EffyStorefrontShape.card).background(EffySurface.tint)) {
+        Box(modifier = Modifier.size(72.dp).clip(EffyShape.thumb).background(EffySurface.tint)) {
             ProductImage(line.imageUrl, line.name, modifier = Modifier.fillMaxSize())
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EffySpacing.xs)) {

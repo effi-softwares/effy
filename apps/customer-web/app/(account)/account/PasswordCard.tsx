@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { ChangePasswordDialog } from "./ChangePasswordDialog"
 import { SetPasswordDialog } from "./SetPasswordDialog"
+import { btnClass } from "@/components/storefront/actions"
 
 /**
  * The password card. It branches on `hasPassword` only, never on how the customer signed in (a Google
@@ -50,7 +51,7 @@ export function PasswordCard({
             type="button"
             onClick={() => setOpen(true)}
             data-testid="change-password"
-            className="h-11 shrink-0 rounded-md border px-6 text-sm font-medium hover:bg-accent"
+            className={btnClass("outline", "md")}
           >
             Change password
           </button>
@@ -71,7 +72,7 @@ export function PasswordCard({
             type="button"
             onClick={() => setOpen(true)}
             data-testid="set-password"
-            className="h-11 shrink-0 rounded-md border px-6 text-sm font-medium hover:bg-accent"
+            className={btnClass("outline", "md")}
           >
             Set a password
           </button>

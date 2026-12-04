@@ -7,6 +7,7 @@ import { formatCents } from "@/lib/cart-totals"
 import { formatMoney } from "@/lib/money"
 
 import { maxPointsFor } from "./points"
+import { input } from "@/components/storefront/fields"
 
 /**
  * "Use points" at checkout.
@@ -84,7 +85,7 @@ export function PointsControl({
               const n = Math.floor(Number(e.target.value))
               onChosen(Number.isFinite(n) ? Math.max(0, Math.min(n, max)) : null)
             }}
-            className="h-10 w-32 rounded-md border border-input bg-background px-3 tabular-nums shadow-xs"
+            className={`${input} max-w-32 tabular-nums`}
           />
           <span className="text-muted-foreground">of {max.toLocaleString("en-AU")} you can use on this order</span>
         </div>

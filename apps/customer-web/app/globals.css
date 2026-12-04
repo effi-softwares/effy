@@ -43,8 +43,31 @@
 }
 
 @layer components {
+  /* THE CONTROL SHAPE (2026-12-04) - every button, field, select, stepper and code cell: 12px corners, and Apple's
+     continuous corner (the app's squircle, `EffySquircleShape`) where the browser can draw one. A squircle curve sits
+     tighter than a circle of the same radius, so it takes a larger one to read the same. A call site that sets its own
+     `rounded-*` keeps a plain corner (a round icon button stays round). */
+  .btn,
+  .sf-field,
+  .sf-shape {
+    border-radius: 0.75rem;
+  }
+  /* A chip (a size, a filter) is a step tighter, as in the app (`EffyShape.chip`). */
+  .sf-chip {
+    border-radius: 0.625rem;
+  }
+  @supports (corner-shape: squircle) {
+    :is(.btn, .sf-field, .sf-shape):not([class*="rounded-"]) {
+      corner-shape: squircle;
+      border-radius: 1.375rem;
+    }
+    .sf-chip:not([class*="rounded-"]) {
+      corner-shape: squircle;
+      border-radius: 1.125rem;
+    }
+  }
   .btn {
-    @apply inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
+    @apply inline-flex shrink-0 items-center justify-center gap-2 border border-transparent text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
   }
   .btn-primary {
     @apply bg-primary-fill text-primary-foreground shadow-xs hover:bg-primary-fill/90;
@@ -64,29 +87,31 @@
   .btn-destructive {
     @apply bg-destructive-fill text-destructive-foreground hover:bg-destructive-fill/90;
   }
+  /* Sizes (2026-12-04): md is a field's height - 48 on a phone, 44 from md - so a field and its button line up;
+     lg is 48 everywhere, xl 56 (a page's one main action on a phone). Text is 15px where the control is 48 or more. */
   .btn-sm {
-    @apply h-8 gap-2 px-3 text-sm;
+    @apply h-10 gap-2 px-4 text-sm;
   }
   .btn-md {
-    @apply h-9 px-4;
+    @apply h-12 px-5 text-[0.9375rem] md:h-11 md:text-sm;
   }
   .btn-lg {
-    @apply h-10 px-6;
+    @apply h-12 px-6 text-[0.9375rem];
   }
   .btn-xl {
-    @apply h-12 px-6 text-base;
+    @apply h-14 px-8 text-base;
   }
   .btn-link {
     @apply h-auto! p-0! text-primary underline underline-offset-4;
   }
   .btn-icon-sm {
-    @apply size-8 p-0;
-  }
-  .btn-icon-md {
     @apply size-9 p-0;
   }
-  .btn-icon-lg {
+  .btn-icon-md {
     @apply size-10 p-0;
+  }
+  .btn-icon-lg {
+    @apply size-12 p-0;
   }
 
   .sf-media-frame {

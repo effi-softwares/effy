@@ -5,6 +5,8 @@ import { useState } from "react"
 import type { CartDiscountDTO } from "@effy/shared-types"
 
 import { applyPromo, removePromo } from "@/lib/cart-actions"
+import { input } from "@/components/storefront/fields"
+import { btnClass } from "@/components/storefront/actions"
 
 /**
  * The promotional-code field.
@@ -84,12 +86,12 @@ export function PromoField({ applied }: { applied: CartDiscountDTO | null }) {
           placeholder="Promotional code"
           aria-label="Promotional code"
           aria-invalid={error ? true : undefined}
-          className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base shadow-xs md:h-9 md:text-sm"
+          className={`${input} min-w-0 flex-1`}
         />
         <button
           type="submit"
           disabled={busy || code.trim() === ""}
-          className="h-10 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-xs hover:bg-accent disabled:opacity-50 md:h-9"
+          className={btnClass("outline", "md")}
         >
           Apply
         </button>

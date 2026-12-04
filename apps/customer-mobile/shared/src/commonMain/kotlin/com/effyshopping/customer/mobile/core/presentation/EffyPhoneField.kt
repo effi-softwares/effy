@@ -34,7 +34,6 @@ import com.effyshopping.customer.mobile.core.phone.splitPhone
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.lucide_check
 import com.effyshopping.customer.mobile.resources.lucide_chevron_down
-import com.effyshopping.customer.mobile.design.EffyStorefrontShape
 import com.effyshopping.mobile.design.EffySpacing
 import org.jetbrains.compose.resources.painterResource
 
@@ -63,12 +62,12 @@ fun EffyPhoneField(
         label?.let { Text(it, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(bottom = EffySpacing.s)) }
         Row(horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
             Row(
-                Modifier.heightIn(min = EffySize.field).clip(EffyStorefrontShape.control)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, EffyStorefrontShape.control)
+                Modifier.heightIn(min = EffySize.field).clip(EffyShape.control)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, EffyShape.control)
                     .clickable(role = Role.Button, onClickLabel = "Change country code") { picking = true }
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = EffySpacing.md),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
             ) {
                 Text(country.flag, fontSize = 20.sp)
                 Text("+${country.dial}", style = MaterialTheme.typography.bodyLarge)
@@ -101,7 +100,7 @@ private fun PhoneCountrySheet(chosen: PhoneCountry, onDismiss: () -> Unit, onPic
     val q = query.trim().removePrefix("+").lowercase()
     val found = PHONE_COUNTRIES.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.dial.startsWith(q) }
     EffySheet(title = "Country code", onDismiss = onDismiss, cancelLabel = null, fullHeight = true) {
-        EffySearchField(value = query, placeholder = "Search countries", onValueChange = { query = it }, modifier = Modifier.heightIn(min = 56.dp))
+        EffySearchField(value = query, placeholder = "Search countries", onValueChange = { query = it })
         Column {
             if (q.isEmpty()) {
                 Caption("Effy delivers in")

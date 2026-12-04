@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { input } from "@/components/storefront/fields"
 
 /**
  * A number filter (101): from–to in the facet's unit, applied when a field is left or Enter is pressed.
@@ -39,7 +40,7 @@ export function RangeFilter({
     if (a !== min || b !== max) onApply(a, b)
   }
 
-  const field = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+  const field = `${input} min-w-0`
   return (
     <form
       className="flex items-center gap-2"

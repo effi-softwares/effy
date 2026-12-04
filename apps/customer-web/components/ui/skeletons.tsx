@@ -23,7 +23,7 @@ const BONE = {
   /** A section title. */
   heading: "h-6",
   /** A button or an input (44px). */
-  control: "h-11 rounded-md",
+  control: "sf-shape h-12 md:h-11",
   /** A badge. */
   chip: "h-6 w-16",
   /** A price. */

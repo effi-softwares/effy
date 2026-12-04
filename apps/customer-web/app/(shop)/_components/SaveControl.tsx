@@ -61,7 +61,7 @@ export function SaveControl({
       // Stable name + separate state. Do not move the state into the label.
       aria-label="Save to saved items"
       aria-pressed={saved}
-      className={`inline-flex items-center justify-center gap-2 rounded-md border bg-background text-sm font-medium shadow-xs transition hover:bg-accent disabled:opacity-60 ${label ? "h-10 border-input px-4" : "size-8"} ${saved ? "text-primary" : ""} ${className}`}
+      className={`sf-shape inline-flex items-center justify-center gap-2 border bg-background text-sm font-medium shadow-xs transition hover:bg-accent disabled:opacity-60 ${label ? "h-12 border-input px-5 md:h-11" : "size-10"} ${saved ? "text-primary" : ""} ${className}`}
     >
       <Heart className={saved ? "size-4 fill-current" : "size-4"} aria-hidden="true" />
       {label && (saved ? "Saved" : "Save")}

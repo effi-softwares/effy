@@ -1,6 +1,7 @@
 "use client"
 
 import { ListPlus } from "lucide-react"
+import { btnClass } from "@/components/storefront/actions"
 
 /** "Add to list" on the product page; the chooser is imported on press, off the guest bundle. */
 export function AddToListButton({
@@ -17,7 +18,7 @@ export function AddToListButton({
     <button
       type="button"
       onClick={() => void import("./ListChooser").then((m) => m.openListChooser(productId, undefined, variantId))}
-      className={`inline-flex h-10 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-xs hover:bg-accent ${className}`}
+      className={btnClass("outline", "md", className)}
     >
       <ListPlus aria-hidden="true" className="size-4" />
       Add to list

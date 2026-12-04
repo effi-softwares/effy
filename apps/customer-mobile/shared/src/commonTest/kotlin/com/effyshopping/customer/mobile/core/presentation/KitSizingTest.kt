@@ -33,15 +33,23 @@ class KitSizingTest {
 
     @Test
     fun `the canvas sizes are the ones the kit draws`() {
-        // Foundations board: rows ~60, primary 52, tab row 58, gutter 16.
+        // Foundations board: rows ~60, tab row 58, gutter 16. Buttons and fields 54 (2026-12-04, one height for both).
         assertEquals(60.dp, EffySize.row)
-        assertEquals(52.dp, EffySize.primary)
+        assertEquals(54.dp, EffySize.button)
         assertEquals(58.dp, EffySize.tabRow)
         assertEquals(16.dp, EffySize.gutter)
     }
 
     @Test
-    fun `the storefront shapes are controls 6, cards 8, banners 12, sheets 16 - no pills`() {
+    fun `a primary and an outlined button are one size, and a field is as tall as both`() {
+        assertEquals(EffySize.button, EffySize.primary)
+        assertEquals(EffySize.button, EffySize.secondary)
+        assertEquals(EffySize.button, EffySize.field)
+        assertTrue(EffySize.compact >= EffySize.target, "a compact control is still a full target")
+    }
+
+    @Test
+    fun `the generated storefront radii are controls 6, cards 8, banners 12, sheets 16 - no pills`() {
         assertEquals(6.dp, EffyStorefrontShape.md)
         assertEquals(8.dp, EffyStorefrontShape.lg)
         assertEquals(12.dp, EffyStorefrontShape.xl)
