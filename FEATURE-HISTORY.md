@@ -29,8 +29,10 @@ One way in, designed with the operator as an interactive prototype first. No ser
   address have Skip. Rules kept: no focus glow, subtle shadows only, squircle controls, the type ladder, the 4 dp grid.
 - **After the first walk (iPhone)**: ⚠ the code suggestion arrived as its last digit - iOS types it one call at a time, faster
   than Compose redraws, and mobile-kit's `OtpInput.ios.kt` read a stale `textField.text`; the delegate now writes the field
-  itself (both apps). Every sign-in and join page puts the keyboard away on a tap beside the fields or a drag
-  (`rememberDismissKeyboard`, which also resigns the native code field). "Checking your code" is a blue row with a spinner.
+  itself (both apps). Both apps put the keyboard away on a tap beside the fields or a finger drag, everywhere
+  (mobile-kit `dismissKeyboardOnTapOrDrag` on each app's root; it also resigns the native code field, and ignores the
+  page's own scroll that shows a covered field). The driver app's code is checked on its sixth digit too, its Sign in button
+  replaced by "Checking your code…" with a spinner (no tint: the driver app has no boxed messages). "Checking your code" is a blue row with a spinner.
   Name step: the shopping bag waves and says "Hi, {name}!" as it is typed. Avatar step: "Choose your avatar" / "Drag to see them
   all.". You're in: centred, larger avatar and tick, a burst of confetti, the address row and "Turn on notifications" (the phone's
   question on tap; settings if already refused). No dashes in shown sentences.

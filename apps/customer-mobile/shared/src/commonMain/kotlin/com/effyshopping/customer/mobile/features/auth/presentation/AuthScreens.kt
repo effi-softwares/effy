@@ -13,9 +13,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,9 +55,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputScope
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -91,7 +85,6 @@ import com.effyshopping.customer.mobile.core.nav.CustomerNavKey
 import com.effyshopping.customer.mobile.core.nav.CustomerNavigator
 import com.effyshopping.customer.mobile.core.nav.LocalNavBack
 import com.effyshopping.customer.mobile.core.nav.OtpPurpose
-import com.effyshopping.customer.mobile.core.platform.rememberDismissKeyboard
 import com.effyshopping.customer.mobile.core.platform.rememberOpenMailApp
 import com.effyshopping.customer.mobile.core.presentation.EffyBackArrow
 import com.effyshopping.customer.mobile.core.presentation.EffyChip
@@ -147,7 +140,6 @@ import com.effyshopping.mobile.kit.ui.OtpVariant
 import com.effyshopping.mobile.kit.ui.isCompleteOtp
 import com.effyshopping.mobile.kit.ui.sheetBottomPadding
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -946,22 +938,12 @@ internal fun AuthPage(
     bottomBar: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val dismissKeyboard = rememberDismissKeyboard()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(EffySurface.page)
-            // A tap beside the fields puts the keyboard away (a field, button or link takes its own tap).
-            .pointerInput(dismissKeyboard) { detectTapGestures(onTap = { dismissKeyboard() }) },
-    ) {
+    Column(Modifier.fillMaxSize().background(EffySurface.page)) {
         AuthPageTop(back = back, onBack = onBack, step = step, onSkip = onSkip)
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                // A finger dragging the page puts the keyboard away. Watched on the finger, not the scroll: the page also scrolls
-                // by itself to show a field the keyboard covers, and that must not close it.
-                .pointerInput(dismissKeyboard) { dismissOnDrag(dismissKeyboard) }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = EffySpacing.xxl)
                 .padding(top = EffySpacing.lg, bottom = EffySpacing.xxl),
@@ -994,22 +976,6 @@ internal fun AuthPageTop(back: Boolean = true, onBack: (() -> Unit)? = null, ste
         }
         if (step != null) JoinStepBar(step, Modifier.align(Alignment.Center))
         if (onSkip != null) EffyTextLink("Skip", onClick = onSkip, modifier = Modifier.align(Alignment.CenterEnd).padding(end = EffySpacing.s))
-    }
-}
-
-/** Watches each gesture without taking it, and puts the keyboard away once it moves past touch slop. */
-private suspend fun PointerInputScope.dismissOnDrag(dismissKeyboard: () -> Unit) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        var dismissed = false
-        while (true) {
-            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-            if (!dismissed && abs(change.position.y - down.position.y) > viewConfiguration.touchSlop) {
-                dismissed = true
-                dismissKeyboard()
-            }
-            if (!change.pressed) break
-        }
     }
 }
 

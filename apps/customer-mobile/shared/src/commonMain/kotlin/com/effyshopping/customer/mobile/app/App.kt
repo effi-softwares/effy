@@ -42,6 +42,7 @@ import com.effyshopping.mobile.kit.live.LiveLifecycle
 import com.effyshopping.customer.mobile.core.image.newImageLoader
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.effyshopping.mobile.kit.ui.dismissKeyboardOnTapOrDrag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.effyshopping.customer.mobile.core.observability.AnalyticsConsentBanner
@@ -134,7 +135,7 @@ fun App(container: AppContainer) {
             // tokens diverge again, the storefront must follow `page`.
             color = EffySurface.page,
         ) {
-          Box(modifier = Modifier.fillMaxSize()) {
+          Box(modifier = Modifier.fillMaxSize().dismissKeyboardOnTapOrDrag()) {
             when (updateState) {
                 GateState.Mandatory -> MandatoryUpdateScreen(
                     updateOffered = updateOffered,

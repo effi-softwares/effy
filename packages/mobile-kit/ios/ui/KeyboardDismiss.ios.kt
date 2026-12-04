@@ -1,6 +1,6 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.effyshopping.customer.mobile.core.platform
+package com.effyshopping.mobile.kit.ui
 
 import platform.UIKit.UIApplication
 import platform.objc.sel_registerName

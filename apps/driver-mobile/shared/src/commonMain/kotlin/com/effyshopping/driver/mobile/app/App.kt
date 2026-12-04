@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.effyshopping.mobile.kit.ui.dismissKeyboardOnTapOrDrag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.platform.MapLauncher
@@ -149,7 +150,7 @@ fun App(
             com.effyshopping.driver.mobile.core.presentation.LocalReducedMotion provides platformState.reducedMotion,
         ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-          Box(modifier = Modifier.fillMaxSize()) {
+          Box(modifier = Modifier.fillMaxSize().dismissKeyboardOnTapOrDrag()) {
             when (updateState) {
                 GateState.Mandatory -> MandatoryUpdateScreen(
                     updateOffered = updateOffered,

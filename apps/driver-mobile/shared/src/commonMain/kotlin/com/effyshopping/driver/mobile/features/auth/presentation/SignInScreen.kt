@@ -19,18 +19,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -190,6 +198,14 @@ private fun CodeStage(
         AuthFieldError.LockedOut -> "Too many attempts. For your security this code is locked - send another, or call dispatch if it keeps happening."
         else -> null
     }
+    // Checked as soon as the sixth digit is in. Only a changed code is sent again, so a refused one never spends a try by itself.
+    var tried by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(state.codeInput) {
+        if (state.canSubmit && state.codeInput != tried) {
+            tried = state.codeInput
+            onSubmit()
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Your code", style = MaterialTheme.typography.labelMedium)
         if (otpInputOverride != null) {
@@ -216,13 +232,16 @@ private fun CodeStage(
             Text("That's ${state.codeInput.count { it.isDigit() }} of 6 digits.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    DriverButton(
-        "Sign in",
-        onClick = onSubmit,
-        enabled = state.canSubmit,
-        loading = state.submission == AuthSubmission.ConfirmingCode,
-        modifier = Modifier.fillMaxWidth().testTag("auth_primary_action"),
-    )
+    if (state.submission == AuthSubmission.ConfirmingCode) {
+        Row(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
+            Text("Checking your code…", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        }
+    }
     Text(
         if (state.resendRemainingSeconds > 0) "Didn't get it? Send another code in ${state.resendRemainingSeconds}s" else "Didn't get it? Send another code",
         style = MaterialTheme.typography.labelLarge, color = if (state.canResend) EffyRoles.link else MaterialTheme.colorScheme.onSurfaceVariant,
