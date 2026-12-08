@@ -103,12 +103,9 @@ fun AccountScreen(
     appVersion: String?,
     dispatchPhone: String?,
     hubDeskPhone: String?,
-    handbookUrl: String?,
     onDial: (String) -> Unit,
-    onOpenLink: (String) -> Unit,
-    /** The Driver Privacy Notice and the Driver App Terms of Use on the website; null hides the row. */
-    privacyNoticeUrl: String? = null,
-    termsUrl: String? = null,
+    /** 128: opens one of the driver's documents (`driver-privacy`, `driver-terms`, `driver-handbook`) in the app. */
+    onOpenDocument: (String) -> Unit,
     /** Stops and drops still on the driver's run, for the sign-out sheet; null when not known. */
     outstandingWork: Int? = null,
     /** Parcels from failed drops still with the driver. */
@@ -207,19 +204,15 @@ fun AccountScreen(
         DriverRows(inset = DriverEdge) {
             if (updateAvailable) DriverListRow(AppUpdateWords.AVAILABLE, Res.drawable.lucide_refresh_cw, meta = "A new version of Effy Driver is ready", onClick = onUpdate)
             if (phone != null) hubDeskPhone?.let { DriverListRow("Call the hub desk", Res.drawable.lucide_warehouse, meta = hub, onClick = { onDial(it) }) }
-            handbookUrl?.let { DriverListRow("Driver handbook", Res.drawable.lucide_file_text, meta = "Opens in your browser", onClick = { onOpenLink(it) }) }
+            DriverListRow("Driver handbook", Res.drawable.lucide_file_text, onClick = { onOpenDocument("driver-handbook") })
             DriverListRow("Help and common questions", Res.drawable.lucide_circle_help, onClick = onOpenHelp)
         }
 
-        // Both stores require the privacy notice inside the app; the documents are on the website (@effy/legal-content).
-        if (privacyNoticeUrl != null || termsUrl != null) {
-            DriverListLabel("Privacy and terms", Modifier.padding(top = 24.dp))
-            DriverRows(inset = DriverEdge) {
-                privacyNoticeUrl?.let {
-                    DriverListRow("Driver privacy notice", Res.drawable.lucide_shield, meta = "What Effy holds about you, and why", onClick = { onOpenLink(it) })
-                }
-                termsUrl?.let { DriverListRow("Driver app terms of use", Res.drawable.lucide_file_text, meta = "Opens in your browser", onClick = { onOpenLink(it) }) }
-            }
+        // Both stores require the privacy notice inside the app (128: drawn in the app, offline too).
+        DriverListLabel("Privacy and terms", Modifier.padding(top = 24.dp))
+        DriverRows(inset = DriverEdge) {
+            DriverListRow("Driver privacy notice", Res.drawable.lucide_shield, meta = "What Effy holds about you, and why", onClick = { onOpenDocument("driver-privacy") })
+            DriverListRow("Driver app terms of use", Res.drawable.lucide_file_text, onClick = { onOpenDocument("driver-terms") })
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

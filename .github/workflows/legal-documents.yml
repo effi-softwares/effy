@@ -1,0 +1,65 @@
+# 128 - dev's in-app documents publish themselves. A push to the dev deploy branch that touches packages/legal-content
+# publishes each audience's set (legal-documents/<audience>.json on the media CDN), so the apps show the new wording
+# within minutes, with no app release - the website deploys from the same push (amplify-deploy.yml).
+#
+# Production is NEVER published from here: a person runs `make legal-docs ENV=prod` (specs/128-in-app-documents/quickstart.md).
+#
+# The publish runs every refusal but two (--ci): the working tree is a fresh checkout, so "uncommitted" and "differs
+# from the website's branch" cannot happen. A refused publish fails this run and publishes nothing.
+#
+# Needs two repository variables (Settings → Secrets and variables → Actions → Variables), from Terraform:
+#   LEGAL_PUBLISH_ROLE_DEV  = terraform output -raw legal_publish_role_dev   (infra/envs/dev)
+#   AWS_REGION_DEV          = terraform output -raw aws_region               (infra/envs/dev)
+# Without them this job FAILS (loudly) rather than skipping: a publish that silently never happens is the worse failure.
+#
+# Re-publish by hand: Actions → legal-documents → Run workflow.
+name: legal-documents
+
+on:
+  push:
+    branches: [dev] # = var.amplify_deploy_branch in infra/envs/dev, which the publisher role trusts (github-oidc.tf).
+    paths:
+      - "packages/legal-content/**"
+  workflow_dispatch:
+
+permissions:
+  id-token: write # the short-lived AWS session (OIDC) - no stored key
+  contents: read
+
+# Never cancel: a cancelled run could leave one audience published and the other not; the next run finishes the job.
+concurrency:
+  group: legal-documents-dev
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository variables are set
+        env:
+          ROLE: ${{ vars.LEGAL_PUBLISH_ROLE_DEV }}
+          REGION: ${{ vars.AWS_REGION_DEV }}
+        run: |
+          missing=0
+          if [ -z "$ROLE" ]; then
+            echo "::error::Repository variable LEGAL_PUBLISH_ROLE_DEV is not set - set it to: terraform output -raw legal_publish_role_dev (infra/envs/dev)"
+            missing=1
+          fi
+          if [ -z "$REGION" ]; then
+            echo "::error::Repository variable AWS_REGION_DEV is not set - set it to: terraform output -raw aws_region (infra/envs/dev)"
+            missing=1
+          fi
+          exit $missing
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.LEGAL_PUBLISH_ROLE_DEV }}
+          aws-region: ${{ vars.AWS_REGION_DEV }}
+      - name: Publish the documents
+        run: pnpm --filter @effy/edge-ops exec tsx src/publish-legal-documents.ts publish --env dev --ci

@@ -95,14 +95,9 @@ describe("markdown subset parser", () => {
 })
 
 describe("driver documents - for the driver app, never the customer's", () => {
-  it("the storefront and the customer app see customer documents only", () => {
+  it("the storefront sees customer documents only (each app's set is tested below)", () => {
     expect(allDocuments().every((d) => d.audience === "customer")).toBe(true)
     expect(allDocuments("driver").map((d) => d.slug)).toEqual(["driver-privacy", "driver-terms", "driver-handbook"])
-    const kotlin = readFileSync(
-      join(__dirname, "../../../apps/customer-mobile/shared/src/commonMain/kotlin/com/effyshopping/customer/mobile/features/legal/generated/LegalContent.kt"),
-      "utf8",
-    )
-    for (const d of allDocuments("driver")) expect(kotlin).not.toContain(`slug = "${d.slug}"`)
   })
 
   it("the handbook is a guide, never listed with the legal documents", () => {
@@ -129,4 +124,36 @@ describe("driver documents - for the driver app, never the customer's", () => {
       expect(notice).toContain(`removed ${DELIVERY_PHOTO_DAYS} days after the delivery`)
     })
   })
+})
+
+// 128 - the parser's fixtures (the Kotlin twin in mobile-kit reads the same cases) and each app's built-in copy.
+describe("128 - the Markdown fixtures and the apps' built-in sets", () => {
+  const fixtures = JSON.parse(readFileSync(join(__dirname, "markdown.fixtures.json"), "utf8")) as {
+    cases: { name: string; input: string; blocks: unknown }[]
+  }
+
+  it("every fixture parses to exactly its blocks", () => {
+    expect(fixtures.cases.length).toBeGreaterThan(10)
+    for (const c of fixtures.cases) expect(parseMarkdown(c.input), c.name).toEqual(c.blocks)
+  })
+
+  it("every current document body is inside the subset the apps can draw", () => {
+    for (const doc of allDocuments("all")) expect(() => parseMarkdown(doc.body), doc.slug).not.toThrow()
+  })
+
+  for (const audience of ["customer", "driver"] as const) {
+    it(`the ${audience} app's built-in set is that audience's current documents, revision 0`, async () => {
+      const { BUILT_IN_SET_PATHS, buildDocuments, buildPublishedSet } = await import("../scripts/build.mjs")
+      const set = JSON.parse(readFileSync(BUILT_IN_SET_PATHS[audience], "utf8"))
+      expect(set).toEqual(buildPublishedSet(audience, buildDocuments(), { revision: 0, commit: null }))
+      expect(set.format).toBe(1)
+      expect(set.audience).toBe(audience)
+      expect(set.documents.map((d: { slug: string }) => d.slug)).toEqual(allDocuments(audience).map((d) => d.slug))
+      for (const d of set.documents) {
+        const doc = getDocument(d.slug)
+        expect(d.version).toBe(doc.currentVersion)
+        expect(d.body).toBe(doc.body)
+      }
+    })
+  }
 })

@@ -25,3 +25,9 @@ object NoOpCrashReporter : CrashReporter {
     override fun setSubject(sub: String?) {}
     override fun logNonFatal(throwable: Throwable, keys: Map<String, String>) {}
 }
+
+/**
+ * 128: a published documents file the app could not use - recorded as a non-fatal (with only its one-word reason) so a
+ * broken publish is seen; the app keeps what it holds.
+ */
+class LegalDocumentsRejectedException(reason: String) : Exception("legal documents rejected: $reason")

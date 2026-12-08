@@ -90,6 +90,12 @@ It must ship in the **first** store builds; a build without it can never be forc
 
 ### 0.4 Legal and privacy `[OP]`
 
+- [ ] **The apps' documents in production (128).** `make apply ENV=prod` creates the CDN path and the parameters; put
+      `legal_documents_url_<app>` (`make output ENV=prod`) into each prod build's `LEGAL_DOCUMENTS_URL`. Then, after the website
+      shows the same wording, `make legal-docs ENV=prod` (it refuses an unfilled gap, an uncommitted change and Markdown that
+      differs from the website's branch). From then on a production wording change needs a new version or effective date. The
+      listings' privacy addresses stay the website's (`/legal/privacy-policy`, `/legal/driver-privacy`).
+
 - [ ] Legal identifiers in `packages/legal-content/src/identifiers.json` (entity, ABN, address,
       governing law), lawyer-reviewed. `legal:check --release` must pass (checklist row 11).
 - [ ] Consent wordings that are still drafts (111, 115) approved.
@@ -331,7 +337,9 @@ Then **Dashboard › Set up your app**, every item:
 5. **Release notes** in both stores ("What's New" / "What's new").
 6. **Submit and roll out.** Play: staged rollout. Apple: phased release. Halt or pause if
    Crashlytics shows a new crash.
-7. **Raise "latest"** for each platform **after** that store shows the build live: edit
+7. **Documents first:** if a document changed, `make legal-docs ENV=prod` before the store build (128) - phones that already
+   have the app get the new wording without it; the build carries it as its built-in copy.
+   **Raise "latest"** for each platform **after** that store shows the build live: edit
    `config/app-updates/prod/<app>.json`, commit, `make app-updates ENV=prod`. Raise "recommended" too
    for an important release. Rules: [config/app-updates/README.md](../../config/app-updates/README.md).
 8. **Drivers:** a Messages announcement on every release.

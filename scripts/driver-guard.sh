@@ -64,5 +64,12 @@ HITS="$(grep -rnE 'fontSize = [0-9.]+\.sp' --include='*.kt' "$SRC/commonMain" 2>
 HITS="$(grep -rnE '(padding\(|spacedBy\(|Spacer\(Modifier\.(height|width)\()[^()]*[^0-9.](5|6|7|9|10|11|13|14|15|17|18|19|21|22|23|25|26|27|29|30|31|33|34|35|37|38|39)\.dp' --include='*.kt' "$SRC/commonMain" 2>/dev/null || true)"
 [ -n "$HITS" ] && fail "a gap off the 4dp grid - use a multiple of 4 (4 8 12 16 20 24 32 40):" "$HITS"
 
+# 128: the shared document renderer draws in BOTH apps, so it holds neither app's line nor a colour of its own - each app
+# passes its kit's hairline (LegalDocumentLook) and the type and colour come from the app's theme.
+LEGAL_KIT="$ROOT/packages/mobile-kit/common/legal"
+HITS="$(grep -rnE '\b(HorizontalDivider|VerticalDivider)[[:space:]]*\(|border\([^)]*outlineVariant|Color\(0x' --include='*.kt' "$LEGAL_KIT" 2>/dev/null \
+  | grep -vE '^[^:]+:[0-9]+: *(//|\*|/\*)' || true)"
+[ -n "$HITS" ] && fail "the shared document renderer draws a line or a colour of its own - pass it in LegalDocumentLook / read the theme:" "$HITS"
+
 if [ "$FAIL" -eq 0 ]; then echo "✓ driver-guard: theme colours only, no money, three tabs"; fi
 exit "$FAIL"

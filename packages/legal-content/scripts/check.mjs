@@ -1,11 +1,25 @@
 #!/usr/bin/env node
 /**
- * legal:check. Fails on drift (generated TS/Kotlin differs from a fresh build), integrity (a manifest
+ * legal:check. Fails on drift (the generated TS, the apps' built-in sets or the parser fixtures differ from a fresh build), integrity (a manifest
  * slug with no document, or a stray directory) and broken /legal/<slug> links. An unresolved
  * [UPPER_SNAKE] placeholder warns, and fails only with `--release`.
  */
 import { readFileSync, existsSync } from "node:fs"
-import { buildDocuments, emitTs, emitKotlin, TS_PATH, KT_PATH, requiredSlugs, buildConsent, emitConsentTs, emitConsentKotlin, CONSENT_TS_PATH, CONSENT_KT_PATH } from "./build.mjs"
+import {
+  buildDocuments,
+  emitTs,
+  TS_PATH,
+  requiredSlugs,
+  buildConsent,
+  emitConsentTs,
+  emitConsentKotlin,
+  CONSENT_TS_PATH,
+  CONSENT_KT_PATH,
+  BUILT_IN_SET_PATHS,
+  emitBuiltInSet,
+  MARKDOWN_FIXTURE_KT_PATH,
+  emitMarkdownFixtureKotlin,
+} from "./build.mjs"
 
 const RELEASE = process.argv.includes("--release")
 
@@ -24,11 +38,20 @@ try {
 
 // Drift
 const freshTs = emitTs(built)
-const freshKt = emitKotlin(built)
 const onDiskTs = existsSync(TS_PATH) ? readFileSync(TS_PATH, "utf8") : ""
-const onDiskKt = existsSync(KT_PATH) ? readFileSync(KT_PATH, "utf8") : ""
 if (freshTs !== onDiskTs) fail("drift: src/generated/documents.ts is stale - run `legal:gen` and commit.")
-if (freshKt !== onDiskKt) fail("drift: mobile LegalContent.kt is stale - run `legal:gen` and commit.")
+
+// 128: each app's built-in set, and the Kotlin copy of the parser fixtures.
+const freshSets = Object.entries(BUILT_IN_SET_PATHS).map(([audience, path]) => {
+  const fresh = emitBuiltInSet(audience, built)
+  if (fresh !== (existsSync(path) ? readFileSync(path, "utf8") : "")) {
+    fail(`drift: the ${audience} app's built-in legal-documents.json is stale - run \`legal:gen\` and commit.`)
+  }
+  return fresh
+})
+if (emitMarkdownFixtureKotlin() !== (existsSync(MARKDOWN_FIXTURE_KT_PATH) ? readFileSync(MARKDOWN_FIXTURE_KT_PATH, "utf8") : "")) {
+  fail("drift: mobile-kit's LegalMarkdownFixture.kt is stale - run `legal:gen` and commit.")
+}
 
 // The marketing consent wording (111): complete, and the generated copies current.
 let consent
@@ -44,7 +67,7 @@ if (emitConsentKotlin(consent) !== read(CONSENT_KT_PATH)) fail("drift: mobile Ma
 // Unresolved placeholder (fails with --release)
 const placeholder = /\[[A-Z][A-Z0-9_]{2,}\]/g
 const unresolved = new Set()
-for (const src of [freshTs, freshKt]) {
+for (const src of [freshTs, ...freshSets]) {
   for (const m of src.matchAll(placeholder)) unresolved.add(m[0])
 }
 if (unresolved.size > 0) {

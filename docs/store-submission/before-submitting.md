@@ -55,6 +55,10 @@ Built 2026-11-29. Deploy steps: [quickstart](../../specs/122-account-deletion-st
 - [ ] `[DECIDE]` iPhone only, or iPad too (iPad screenshots are then required); minimum iOS version (runbook 0.6).
 - [ ] `[OP]` Privacy manifest report checked in an Xcode archive.
 - [ ] `[OP]` Store page addresses into `config/app-updates/prod/` once they exist (121).
+- [ ] `[OP]` **The documents published to production** (128): `make legal-docs ENV=prod` after the website shows the same wording
+      and before the first store build. It refuses an unfilled gap, so it passes only once the company details and the driver
+      decisions are written in. ⚠ After that, a production wording change needs a **new version or effective date** - the publish
+      refuses rewording under the same ones.
 - [ ] Google sign-in stays **off**. Turning it on in the iPhone app also needs Sign in with Apple.
 
 ## The driver app
@@ -68,9 +72,11 @@ track** on Play. Both are still reviewed by the stores.
       reviews (runbook 0.5). ⚠ Needs a constitution amendment: Principle IV says internal sign-in codes are single-use.
 - [ ] `[CODE]` **Sample work for that account**: a run, parcels and a delivery that are open whenever the reviewer looks, and never a real
       customer. Today the account would see an empty Today screen, or a run that hasn't opened.
-- [x] `[CODE]` **A privacy policy link inside the app** (2026-12-08): "Privacy notice · Terms of use" on the sign-in screen, and a
-      "Privacy and terms" group in Account. They open `https://<WEB_SITE_HOST>/legal/driver-privacy` and `/legal/driver-terms`;
-      `WEB_SITE_HOST` is now a **required** driver build value (`effyshopping.com` in production).
+- [x] `[CODE]` **A privacy policy inside the app** (2026-12-08; in-app since 128): "Privacy notice · Terms of use" on the sign-in
+      screen, and a "Privacy and terms" group in Account, open the documents **inside the app**, offline too - no browser. The
+      wording is the newest set published by `make legal-docs` (else the copy built into the app). `WEB_SITE_HOST` stays a
+      **required** driver build value (`effyshopping.com` in production): links to a customer page go there, and the store
+      listing's privacy address is still the website (`/legal/driver-privacy`).
 - [ ] `[LAW]` **The driver privacy notice and app terms** are drafted (2026-12-08, `packages/legal-content`, audience `driver`):
       [Driver Privacy Notice](../../packages/legal-content/src/documents/driver-privacy/v1.md) and
       [Driver App Terms of Use](../../packages/legal-content/src/documents/driver-terms/v1.md). A lawyer to review, and
@@ -80,8 +86,8 @@ track** on Play. Both are still reviewed by the stores.
 
 **Likely to be questioned**
 - [ ] `[CODE]` **The camera reason is incomplete.** iPhone and the first-run screen say "photograph proof of delivery"; the app also scans labels.
-- [ ] `[OP]` **The Help contacts.** The handbook is written (2026-12-08) and published at `https://<WEB_SITE_HOST>/driver-handbook`
-      (no `HANDBOOK_URL` any more). `DISPATCH_PHONE` and `HUB_DESK_PHONE` still need real numbers: the local dev file has numbers
+- [ ] `[OP]` **The Help contacts.** The handbook is written (2026-12-08), opens inside the app (128) and is also on the website at
+      `https://<WEB_SITE_HOST>/driver-handbook` (no `HANDBOOK_URL` any more). `DISPATCH_PHONE` and `HUB_DESK_PHONE` still need real numbers: the local dev file has numbers
       from the reserved fictional ranges. `[DECIDE]` three handbook rules, written in as placeholders that fail `legal:check --release`:
       `[UNATTENDED_DELIVERY_RULE]`, `[AGE_RESTRICTED_DELIVERY_RULE]`, `[ACCIDENT_REPORT_STEPS]`.
 - [ ] `[DECIDE]` **iPad.** The target allows it, so Apple tests on one and wants iPad screenshots. Recommended: iPhone only, portrait.

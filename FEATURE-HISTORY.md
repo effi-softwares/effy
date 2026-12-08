@@ -4,6 +4,41 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**128-in-app-documents** (2026-12-08, spec → plan → tasks → build). **BUILT; NOT APPLIED, PUBLISHED OR WALKED.**
+Both apps draw their audience's documents inside the app, offline, and new wording reaches phones with no app release.
+Spec, contracts and walks: [specs/128-in-app-documents/](specs/128-in-app-documents/).
+- **One source**: `packages/legal-content` Markdown. `legal:gen` now writes each app's built-in set
+  (`composeResources/files/legal-documents.json`, revision 0) and `LegalMarkdownFixture.kt`; the customer app's generated
+  `LegalContent.kt` and its own `LegalMarkdown.kt` are **deleted**. `scripts/build.d.mts` types build.mjs for TypeScript.
+- **mobile-kit `common/legal/`**: the set's decoder, `chooseDocuments` (a set replaces the held one only with a higher revision;
+  the built-in copy wins per document only with a higher version or later date), `LegalDocumentsRepository` (built-in first,
+  held set for offline, ETag, one completed check per 5 minutes, plain client - never a token), `legalLinkTarget`, the Markdown
+  parser (pinned to `markdown.fixtures.json`) and `LegalDocumentBody` / `LegalLinksText`. Each app passes its look.
+- **Driver app**: `DriverDocumentRoute` / `DriverDocumentScreen`; Account, Help and sign-in (a page over the sign-in flow) open
+  `driver-privacy`, `driver-terms`, `driver-handbook` in the app - no "Opens in your browser". `AppConfig` lost the three URLs.
+- **Customer app**: Legal & policies and every document page read `container.legalDocuments` (skeletons while the phone's copy
+  is read; a document published after the build is listed). Sign-up, checkout and the product page use `CustomerLegalLinksText`.
+- **Both apps** check at launch, on coming back (`ON_START`) and on opening a page; a rejected file is `legal_documents_rejected`
+  plus a Crashlytics non-fatal. New required build value `LEGAL_DOCUMENTS_URL` (checked against the audience).
+- **Publishing**: `make legal-docs-check` / `make legal-docs ENV=<env>` (`apis/edge-api/ops/src/legal-documents.ts`). Ten
+  refusals, every problem listed; revision = max(published + 1, the clock in seconds); conditional S3 writes ("another publish
+  ran - run again"); one invalidation. ⚠ Production today refuses every document: the company details and three handbook rules
+  are still gaps.
+- **Infra (dev)**: `/legal-documents/*` CDN behaviour and bucket statement; ⚠ SSM `/effy/<env>/app_updates/distribution_id`
+  **renamed** `/effy/<env>/media/distribution_id` (both publishers read the new name - **apply before the next
+  `make app-updates`**); `/effy/<env>/web/deploy_branch`; outputs `legal_documents_url_<app>`, `aws_region`,
+  `legal_publish_role_dev`; `github-oidc.tf` (the account's GitHub provider + a role that may write `legal-documents/*` only);
+  `amplify_repository_url` now validated. Workflow `.github/workflows/legal-documents.yml` (repo variables
+  `LEGAL_PUBLISH_ROLE_DEV`, `AWS_REGION_DEV` - the fifth region pin outside Terraform).
+- **Guards**: `driver-guard.sh` and `mobile-guard.sh` also scan `packages/mobile-kit/common/legal` (no divider, no outlineVariant
+  border, no colour literal) - each proved on a scratch copy.
+- **Verified**: legal-content 20 tests, ops 40 (18 new), both apps' host tests (legal: 9 repository, 5 set, 5 links, 1 parser
+  fixture; driver documents 2, customer catalogue 5), both guards, `terraform validate`. ⚠ The customer app's
+  `UnitPriceWordsTest` fails (expects 17 fixtures, finds 22) - not 128's; it predates this work.
+- **Deploy order**: `make apply ENV=dev` → set the two repository variables → `make legal-docs ENV=dev` → build both apps with
+  `LEGAL_DOCUMENTS_URL`. The website needs nothing; an app built earlier shows its built-in copy and keeps checking.
+- **Not walked**: quickstart walks 1–11 (offline open, a published change reaching a phone, the refusals by hand).
+
 **Emails on email-kit, redesigned** (2026-12-04, design → build, no spec). **DEPLOYED TO DEV; sign-in code autofill confirmed on a phone. Not yet checked in every mail app.**
 `packages/email-kit` (our own MJML + Handlebars kit) is **deleted**; every email is now [`packages/emails`](packages/emails/README.md)
 (`@effy/emails`), built with [email-kit](https://email-kit.dev) 1.1.0.

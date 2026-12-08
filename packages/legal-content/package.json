@@ -4,10 +4,11 @@
   "private": true,
   "sideEffects": false,
   "type": "module",
-  "description": "Effy legal & informational documents - the single source of truth (Principle II) for Privacy Policy, Terms, Refunds, Cookies, Acceptable Use, EULA, Acknowledgements and About. Canonical Markdown authored here; committed TS (web) + Kotlin (mobile) generated from it and drift-guarded.",
+  "description": "Effy legal & informational documents - the single source of truth (Principle II) for Privacy Policy, Terms, Refunds, Cookies, Acceptable Use, EULA, Acknowledgements and About. Canonical Markdown authored here; the website's TS and each app's built-in set generated from it and drift-guarded; the apps read the newest set published by `make legal-docs` (128).",
   "exports": {
     ".": "./src/index.ts",
-    "./consent": "./src/generated/consent.ts"
+    "./consent": "./src/generated/consent.ts",
+    "./published": "./scripts/build.mjs"
   },
   "types": "./src/index.ts",
   "scripts": {

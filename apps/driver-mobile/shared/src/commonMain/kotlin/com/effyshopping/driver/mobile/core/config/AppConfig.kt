@@ -27,11 +27,14 @@ object AppConfig {
     val dispatchPhone: String? get() = BuildKonfig.DISPATCH_PHONE.trim().ifEmpty { null }
     val hubDeskPhone: String? get() = BuildKonfig.HUB_DESK_PHONE.trim().ifEmpty { null }
 
-    /** The website (a host, required by the build) that publishes the driver's documents, from @effy/legal-content. */
-    private val webSite: String get() = "https://" + BuildKonfig.WEB_SITE_HOST.trim()
-    val privacyNoticeUrl: String get() = "$webSite/legal/driver-privacy"
-    val termsUrl: String get() = "$webSite/legal/driver-terms"
-    val handbookUrl: String get() = "$webSite/driver-handbook"
+    /**
+     * The website's host (required by the build). The driver's documents are in the app (128); this is only for a link
+     * inside one of them to a page the app does not hold, such as the customer Privacy Policy.
+     */
+    val webSiteHost: String get() = BuildKonfig.WEB_SITE_HOST.trim()
+
+    /** 128: where this app reads its published documents (a public file on the media CDN, `make legal-docs`). */
+    val legalDocumentsUrl: String get() = BuildKonfig.LEGAL_DOCUMENTS_URL.trim()
 
     /** 121: where this app reads its update settings (a public file on the media CDN). */
     val appUpdatesUrl: String get() = BuildKonfig.APP_UPDATES_URL

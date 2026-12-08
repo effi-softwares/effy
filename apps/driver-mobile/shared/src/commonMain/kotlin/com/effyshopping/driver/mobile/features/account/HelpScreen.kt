@@ -66,9 +66,9 @@ fun HelpScreen(
     onBack: () -> Unit,
     dispatchPhone: String?,
     hubDeskPhone: String?,
-    handbookUrl: String?,
     onDial: (String) -> Unit,
-    onOpenLink: (String) -> Unit,
+    /** 128: opens one of the driver's documents in the app. */
+    onOpenDocument: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         DriverInlineBar("Help", backLabel = "Account", onBack = onBack)
@@ -94,8 +94,7 @@ fun HelpScreen(
                     )
                     DriverRow(
                         "Driver handbook",
-                        meta = if (handbookUrl != null) "Opens in your browser" else "Not set up yet - ask your manager",
-                        onClick = handbookUrl?.let { { onOpenLink(it) } },
+                        onClick = { onOpenDocument("driver-handbook") },
                         leading = { DriverIcon(Res.drawable.lucide_file_text, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     )
                 }

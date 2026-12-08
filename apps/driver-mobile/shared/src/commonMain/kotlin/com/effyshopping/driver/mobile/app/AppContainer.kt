@@ -72,6 +72,10 @@ import com.effyshopping.mobile.kit.live.LiveKind
 import com.effyshopping.mobile.kit.live.fetchLiveDescriptor
 import com.effyshopping.mobile.kit.update.AppUpdateGate
 import com.effyshopping.mobile.kit.update.AppUpdateRepository
+import com.effyshopping.mobile.kit.legal.LegalDocumentsRepository
+import com.effyshopping.driver.mobile.core.offline.SettingsLegalDocumentsStore
+import com.effyshopping.driver.mobile.core.observability.LegalDocumentsRejectedException
+import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.mobile.kit.update.StoreUpdater
 import com.russhwolf.settings.Settings
 import io.ktor.client.HttpClient
@@ -184,6 +188,25 @@ class AppContainer(
             scope = appScope,
         )
     }
+    /**
+     * 128: the driver's documents (privacy notice, terms, handbook) - drawn in the app, readable offline, in the newest
+     * published wording. Read from a public file on the media CDN with its own plain client (no session, nothing about
+     * the driver), so it works on the sign-in screen. The phone's, not a driver's: it is not in [clearDriver]. Its copies
+     * are read as soon as the app starts, then a newer set is asked for; App.kt asks again when the app comes back.
+     */
+    val legalDocuments: LegalDocumentsRepository = LegalDocumentsRepository(
+        client = HttpClient(httpEngine()) { expectSuccess = false },
+        url = AppConfig.legalDocumentsUrl,
+        audience = "driver",
+        builtIn = { Res.readBytes("files/legal-documents.json").decodeToString() },
+        store = SettingsLegalDocumentsStore(Settings()),
+        now = ::epochMillisNow,
+        onRejected = { reason ->
+            runCatching { analyticsDriver.capture(AnalyticsEvent.LegalDocumentsRejected(reason)) }
+            runCatching { crashReporter.logNonFatal(LegalDocumentsRejectedException(reason), mapOf("reason" to reason)) }
+        },
+    ).also { repo -> appScope.launch { repo.load(); repo.refresh() } }
+
     /** Proof captured with no signal (backlog B3): the images live in [proofFiles], the list in settings. */
     val proofOutbox: ProofOutbox by lazy { ProofOutbox(Settings(), proofFiles, owner = ::signedInDriverId) }
     val syncCoordinator: SyncCoordinator by lazy {

@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  * every way out (`AppContainer.clearDriver`) or marked with whose it is. A new store is put in one of these lists.
  */
 class DriverStoresGuardTest {
-    private val phones = setOf("SettingsAppUpdateStore", "AppearancePreferenceStore", "PhoneStore", "prefs")
+    private val phones = setOf("SettingsAppUpdateStore", "SettingsLegalDocumentsStore", "AppearancePreferenceStore", "PhoneStore", "prefs")
     private val cleared = mapOf("LastCopies" to "lastCopies.clear()", "SettingsStopDrafts" to "stopDrafts.clear()")
     /** Unsent work: kept until its driver signs in here again, sent by nobody else. */
     private val owned = setOf("OfflineQueue", "ProofOutbox")

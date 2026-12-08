@@ -136,7 +136,8 @@ is fully manual: no carrier booking and no tracking feed.
 **What we need:**
 - The legal entity name, ABN, registered address and governing state filled in
   `packages/legal-content/src/identifiers.json`. They are placeholders today: `[LEGAL_ENTITY_NAME]`, `[ABN]`, and so on.
-- The legal documents reviewed and taken out of draft.
+- The legal documents reviewed and taken out of draft, then published to the apps: `make legal-docs ENV=prod` (128). It
+  refuses an unfilled gap; after it, a production wording change needs a new version or effective date.
 - The draft consent wordings approved: 111, 115, and 123's `marketing-2026-12`.
 - The 180-day delivery photo retention approved.
 

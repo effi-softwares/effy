@@ -22,6 +22,12 @@ in its `AnalyticsEvent` sealed class; the per-app drift check keeps them aligned
 | `app_update_action` | `{ level, action }` | A choice on it, or on Account's "Update available" row. `action` = `update` / `later` / `restart` / `website` (customer) / `call_dispatch` (driver) |
 | `app_update_completed` | `{ fromBuild, toBuild }` | The first launch on a newer build after a prompt (how many prompts end in an update) |
 
+## Documents (mobile, 128)
+
+| Event | Props | Emitted when |
+|---|---|---|
+| `legal_documents_rejected` | `{ reason }` | The app received a published documents file it could not use and kept the copy it holds. `reason` = `unreadable` / `unknown_format` / `wrong_audience` / `too_old`. Also logged as a Crashlytics non-fatal, so it is seen where analytics is off. Opening a document is not an event |
+
 ## Push notifications (mobile)
 
 | Event | Props | Emitted when |

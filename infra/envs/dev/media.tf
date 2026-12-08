@@ -318,6 +318,20 @@ resource "aws_cloudfront_distribution" "media" {
     response_headers_policy_id = aws_cloudfront_response_headers_policy.app_updates.id
   }
 
+  # 128: the apps' documents (legal-documents/<audience>.json) - the same minute as the update settings: one address
+  # whose file changes when `make legal-docs` publishes (it also invalidates /legal-documents/*). Phones send
+  # If-None-Match, so an unchanged set is an empty 304.
+  ordered_cache_behavior {
+    path_pattern               = "/legal-documents/*"
+    target_origin_id           = "media-bucket"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = aws_cloudfront_cache_policy.app_updates.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.app_updates.id
+  }
+
   restrictions {
     geo_restriction {
       restriction_type = "none"
@@ -389,6 +403,25 @@ data "aws_iam_policy_document" "product_media" {
     sid       = "CdnReadsAppUpdateSettings"
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.product_media.arn}/app-updates/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.media.arn]
+    }
+  }
+
+  # 128: the apps' documents. Public words, read before sign-in; written only by `make legal-docs` (and, in dev, the
+  # legal-documents workflow's role in github-oidc.tf).
+  statement {
+    sid       = "CdnReadsLegalDocuments"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.product_media.arn}/legal-documents/*"]
 
     principals {
       type        = "Service"
@@ -612,13 +645,48 @@ resource "aws_cloudwatch_metric_alarm" "media_cdn_4xx" {
   alarm_actions       = [aws_sns_topic.alerts_us_east_1.arn]
 }
 
-# ── 121: where the apps' update settings are published ─────────────────────────────────────────────────
-# `make app-updates` reads the bucket from /effy/<env>/media/bucket (above) and this distribution id to invalidate.
-resource "aws_ssm_parameter" "app_updates_distribution_id" {
-  name  = "/effy/${var.env}/app_updates/distribution_id"
+# ── 121, 128: what is published to the media CDN for the apps ────────────────────────────────────────────
+# `make app-updates` and `make legal-docs` read the bucket from /effy/<env>/media/bucket (above) and this distribution id
+# to invalidate. 128 renamed it from /effy/<env>/app_updates/distribution_id, since two publishers read it: the name
+# change replaces the parameter on the next apply (expected), and the publishers read only the new name - apply before
+# the next `make app-updates`.
+resource "aws_ssm_parameter" "media_distribution_id" {
+  name  = "/effy/${var.env}/media/distribution_id"
   type  = "String"
   value = aws_cloudfront_distribution.media.id
   tier  = "Standard"
+}
+
+moved {
+  from = aws_ssm_parameter.app_updates_distribution_id
+  to   = aws_ssm_parameter.media_distribution_id
+}
+
+# 128: the branch this environment's website deploys from. `make legal-docs` refuses Markdown that differs from it
+# (origin/<branch>), so the apps never say what the website does not.
+resource "aws_ssm_parameter" "web_deploy_branch" {
+  name  = "/effy/${var.env}/web/deploy_branch"
+  type  = "String"
+  value = var.amplify_deploy_branch
+  tier  = "Standard"
+}
+
+# Each app's LEGAL_DOCUMENTS_URL (secrets.properties).
+output "legal_documents_url_customer" {
+  description = "128 - the customer app's documents: LEGAL_DOCUMENTS_URL in apps/customer-mobile/secrets.properties"
+  value       = "https://${local.media_host}/legal-documents/customer.json"
+}
+
+output "legal_documents_url_driver" {
+  description = "128 - the driver app's documents: LEGAL_DOCUMENTS_URL in apps/driver-mobile/secrets.properties"
+  value       = "https://${local.media_host}/legal-documents/driver.json"
+}
+
+# 128: the GitHub repository variable AWS_REGION_DEV (the legal-documents workflow). A copy of the region outside
+# Terraform - change it by hand on a region move.
+output "aws_region" {
+  description = "The region this environment runs in: the GitHub repository variable AWS_REGION_DEV"
+  value       = var.aws_region
 }
 
 # Each app's APP_UPDATES_URL (secrets.properties).

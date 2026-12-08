@@ -351,7 +351,7 @@ private fun Gallery(screen: String) {
         )
         "account" -> WithBar(DriverTab.ACCOUNT, com.effyshopping.driver.mobile.core.presentation.DriverTabMark.Late) {
             Box {
-                AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {})
+                AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", {}, {})
             }
         }
         // 125: choosing an avatar - the first time, changing it, and when it would not save.
@@ -360,10 +360,10 @@ private fun Gallery(screen: String) {
         "avatar-offline" -> com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen(
             "m03", com.effyshopping.mobile.kit.avatar.AvatarChoiceState(problem = com.effyshopping.mobile.kit.avatar.AvatarProblem.OFFLINE), {}, noop, onLater = noop,
         )
-        "account-none" -> WithBar(DriverTab.ACCOUNT) { Box { AccountScreen(driver.copy(avatar = null), AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {}) } }
+        "account-none" -> WithBar(DriverTab.ACCOUNT) { Box { AccountScreen(driver.copy(avatar = null), AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", {}, {}) } }
         "account-shared" -> WithBar(DriverTab.ACCOUNT) {
             Box {
-                AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {}, phone = PhoneActions("Van 3 phone", noop, noop, {}))
+                AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", {}, {}, phone = PhoneActions("Van 3 phone", noop, noop, {}))
             }
         }
         // 124: Effy phones
@@ -400,12 +400,12 @@ private fun Gallery(screen: String) {
             ) { route ->
                 if (route != DriverTab.TODAY.name) com.effyshopping.driver.mobile.core.presentation.StatusBarOn(com.effyshopping.driver.mobile.core.theme.LocalEffyDark.current)
                 when (route) {
-                    "inbox" -> com.effyshopping.driver.mobile.features.account.HelpScreen(driver, { deep = false }, "0390000000", "0390000001", "https://example.com", {}, {})
+                    "inbox" -> com.effyshopping.driver.mobile.features.account.HelpScreen(driver, { deep = false }, "0390000000", "0390000001", {}, {})
                     DriverTab.TODAY.name -> TodayScreen(
                         driver, TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = Today(Phase.IDLE, null, null, emptyList(), 0)), noop, noop, noop, { _, _ -> }, { _, _ -> }, { _, _ -> }, {},
                         bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, { deep = true }) }, onCallDispatch = noop,
                     )
-                    DriverTab.ACCOUNT.name -> AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", "https://example.com", {}, {})
+                    DriverTab.ACCOUNT.name -> AccountScreen(driver, AppearanceMode.System, {}, false, noop, noop, "1.0", "0390000000", "0390000001", {}, {})
                     else -> Box(Modifier.fillMaxSize())
                 }
             }

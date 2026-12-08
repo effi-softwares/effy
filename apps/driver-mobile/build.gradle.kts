@@ -30,9 +30,12 @@ val requiredKeys = listOf(
     // 121: the app's update settings on the media CDN - output `app_updates_url_driver` (make output ENV=<env>).
     // Required: a build that cannot find its settings could never be told to update.
     "APP_UPDATES_URL",
-    // The website the app opens for the Driver Privacy Notice, the Driver App Terms of Use and the Driver handbook
-    // (https://<host>/legal/driver-privacy, /legal/driver-terms, /driver-handbook). A host only - dev.effyshopping.com,
-    // effyshopping.com in production. Required: both stores need the privacy notice inside the app.
+    // 128: the app's published documents on the media CDN - output `legal_documents_url_driver` (make output ENV=<env>).
+    // Required: without it the app could only ever show the copy built into it.
+    "LEGAL_DOCUMENTS_URL",
+    // The website, for a link inside a driver document to a page the app does not hold (the customer Privacy Policy
+    // the driver notice points to): https://<host>/legal/<slug>. A host only - dev.effyshopping.com, effyshopping.com in
+    // production. The driver documents themselves are in the app (128).
     "WEB_SITE_HOST",
 )
 
@@ -63,6 +66,14 @@ if (missingKeys.isNotEmpty()) {
 
 // Exposed to the:shared module's BuildKonfig block (shared/build.gradle.kts).
 //
+// 128: the documents' address is checked here, so a typo fails the build instead of leaving every phone on its
+// built-in copy.
+configValue("LEGAL_DOCUMENTS_URL")?.trim()?.let { url ->
+    if (!Regex("""https://[^/\s]+/legal-documents/driver\.json""").matches(url)) {
+        throw GradleException("LEGAL_DOCUMENTS_URL must be https://<media host>/legal-documents/driver.json (got: $url)")
+    }
+}
+
 configValue("WEB_SITE_HOST")?.trim()?.let { host ->
     if (host.contains("/") || host.contains(":")) throw GradleException("WEB_SITE_HOST is a host only (dev.effyshopping.com), not a URL: $host")
 }

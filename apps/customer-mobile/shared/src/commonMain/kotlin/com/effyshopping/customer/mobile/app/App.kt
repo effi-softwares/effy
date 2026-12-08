@@ -105,7 +105,16 @@ fun App(container: AppContainer) {
         val updateBar = remember { SnackbarHostState() }
         // Back on screen re-checks (FR-005); the first ON_START is the launch itself.
         var startedOnce by remember { mutableStateOf(false) }
-        LifecycleEventEffect(Lifecycle.Event.ON_START) { if (startedOnce) updates.onForeground() else startedOnce = true }
+        val documentsScope = rememberCoroutineScope()
+        LifecycleEventEffect(Lifecycle.Event.ON_START) {
+            if (startedOnce) {
+                updates.onForeground()
+                // 128: back on screen asks for newer documents too (at most once per five minutes of completed checks).
+                documentsScope.launch { container.legalDocuments.refresh() }
+            } else {
+                startedOnce = true
+            }
+        }
         // The mandatory screen never pops to what is behind it: back leaves the app.
         BackHandler(enabled = updateState == GateState.Mandatory) { updates.leaveApp() }
 

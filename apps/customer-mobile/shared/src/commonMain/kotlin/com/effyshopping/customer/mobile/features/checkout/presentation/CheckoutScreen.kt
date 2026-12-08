@@ -68,7 +68,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import com.effyshopping.customer.mobile.core.nav.CustomerNavKey
-import com.effyshopping.customer.mobile.features.legal.presentation.LegalLinksText
+import com.effyshopping.customer.mobile.features.legal.presentation.CustomerLegalLinksText
+import com.effyshopping.mobile.kit.legal.LegalDocumentsRepository
 import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.customer.mobile.core.presentation.EffySecondaryButton
 import com.effyshopping.customer.mobile.core.presentation.EffyDetailRow
@@ -172,6 +173,7 @@ fun CheckoutScreen(
                     cart = cart,
                     // Checkout is pushed from the cart: back is the cart.
                     onEditCart = onBack,
+                    documents = container.legalDocuments,
                     onNavigateLegal = { container.navigator.push(CustomerNavKey.LegalDocument(it)) },
                 )
             }
@@ -190,6 +192,7 @@ private fun AddressAndPay(
     vm: CheckoutViewModel,
     cart: CartSnapshot,
     onEditCart: () -> Unit,
+    documents: LegalDocumentsRepository,
     onNavigateLegal: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf<CheckoutSheet?>(null) }
@@ -210,10 +213,11 @@ private fun AddressAndPay(
             OrderSummary(cart, s, pay, onEditCart)
             s.error?.let { EffyInlineError(it) }
             // Point-of-sale consent - the purchase terms, at the moment of paying.
-            LegalLinksText(
+            CustomerLegalLinksText(
                 "By placing your order you agree to our [Terms of Service](/legal/terms-of-service), " +
                     "[Delivery Policy](/legal/delivery-policy) and [Refund & Returns Policy](/legal/refunds-returns).",
-                onNavigateSlug = onNavigateLegal,
+                documents = documents,
+                onOpenDocument = onNavigateLegal,
             )
         }
 

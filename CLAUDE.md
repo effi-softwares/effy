@@ -178,6 +178,18 @@ back-office › Categories & attributes, the `catalog` service on the staff gate
   the shop's Missing details filter). Category icons are keys from `CATEGORY_ICONS` (one list: the migration CHECK,
   `@effy/web-kit/category-icon`, the app's `CategoryIcons.kt`, all pinned to `category-icons.fixtures.json`).
 
+### Documents in the apps (128)
+⚠ **A DOCUMENT REACHES THE APPS ONLY BY `make legal-docs`.** The Markdown in `packages/legal-content` is the one source: the
+website renders it, `legal:gen` writes each app's built-in copy (`composeResources/files/legal-documents.json`, revision 0), and
+`make legal-docs ENV=<env>` publishes each audience's set to `media.<zone>/legal-documents/<audience>.json` (dev also publishes
+itself on a push, `.github/workflows/legal-documents.yml`, through a GitHub OIDC role - the platform's first AWS access from
+GitHub). Both apps draw it natively, offline, with mobile-kit `common/legal/` (`LegalDocumentsRepository`, `LegalDocumentBody`).
+- ⚠ **AN APP NEVER GOES BACK TO OLDER WORDING**: a set replaces the held one only with a higher revision, and the built-in copy
+  wins per document only with a higher version or a later date (`chooseDocuments`). An open page never changes under the reader.
+- ⚠ **A PRODUCTION WORDING CHANGE MOVES THE VERSION OR THE DATE** - the publish refuses rewording under the same ones, an unfilled
+  `[GAP]`, an uncommitted change, Markdown that differs from the website's branch, a dropped document and a lower version
+  (contracts: `specs/128-in-app-documents/contracts/`). The customer app's generated `LegalContent.kt` is gone.
+
 ### Back-office products (102)
 - ⚠ **A HOLD IS A STATUS, GUARDED BY A CHECK** - Effy's hold sets `status = 'unavailable'` and
   `product_held_not_active_ck` keeps a held product off sale whichever route writes; no storefront reader knows holds.
@@ -359,8 +371,9 @@ Observable and measurable from day one (constitution Principle VII; full detail 
 - **Region: `ap-southeast-2` (Sydney).** Moved from `ap-southeast-1` (Singapore) on 2026-07-12 - dev
   was destroyed and re-provisioned from scratch (no data kept), and the Terraform state bucket moved
   with it (`effy-apse2-tfstate`). `ap-southeast-1` is empty. Region is config, never a literal: it
-  flows from `var.aws_region` / the `/effy/<env>/region` SSM contract. **Four values pin a region
-  outside Terraform** and must be changed by hand on any future move - the Lambda
+  flows from `var.aws_region` / the `/effy/<env>/region` SSM contract. **Five values pin a region
+  outside Terraform** and must be changed by hand on any future move - (128) the GitHub repository
+  variable **`AWS_REGION_DEV`** (the legal-documents workflow; `terraform output -raw aws_region`), the Lambda
   Parameters-and-Secrets **layer ARN** (its AWS-owned account id differs per region), the embedded
   **RDS CA bundle** (`apis/edge-api/shared/src/lib/rds-ca.ts`, region-rooted chain), each
   `serverless.yml` `provider.region`, and (010) any **ACM certificate behind CloudFront/Amplify**,
@@ -718,6 +731,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
+- **128-in-app-documents** - In-App Documents (both apps draw their audience's documents natively and offline - the driver's privacy notice, terms and handbook no longer open the browser; the wording is the repo's Markdown, published to the media CDN by `make legal-docs` with no app release, dev automatically from GitHub; the built-in copy until then; refusals listed in the publish contract) - built 2026-12-08; not applied, published or walked
 - **127-category-pictures** - Category Pictures (3D cut-out pictures per category, drawn whole in the app's and website's aisle wells; back-office Upload pictures matches files to categories by key; the server keeps a PNG/WebP with transparency ≥ 512 px only; the app loads a copy sized to the well and prefetches each browse level; pictures produced in `~/Projects/category-icon-kit`) - built 2026-12-03; not deployed or walked
 - **126-home-hero** - Home Hero (the top of Home is staff-written slides, never promotions: words with limits, any colour held to AA by `heroInk` with the words' colour chosen on the server, a transparent PNG/WebP or a safe SVG (converted to WebP by the media worker), a destination, a schedule; any number, ordered by drag; back-office › Home hero with a live phone preview in light and dark; the app's poster and the website's hero draw the same slides; no slide → a plain blue header; constitution v4.3.0; staff gateway 233/300) - built 2026-12-02; not migrated, deployed or walked
 - **125-driver-avatars** - Driver Avatars (a driver with none chooses one of 72 as they come in, never on shift or offline; Account changes it; id only, no gender; ONE list for drivers and customers, `@effy/shared-types/avatars.ts` (90; defaults `a14` / `u01`), its one Kotlin twin and the shared chooser in `packages/mobile-kit/common/avatar/`, both apps' pictures guarded; a released id is permanent) - built 2026-12-01; not migrated, deployed or walked
@@ -820,5 +834,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/126-home-hero/plan.md
+at specs/128-in-app-documents/plan.md
 <!-- SPECKIT END -->

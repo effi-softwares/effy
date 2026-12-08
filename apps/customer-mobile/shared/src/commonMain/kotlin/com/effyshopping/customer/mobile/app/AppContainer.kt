@@ -129,6 +129,11 @@ import com.effyshopping.mobile.kit.update.AppUpdateGate
 import com.effyshopping.mobile.kit.update.AppUpdateRepository
 import com.effyshopping.mobile.kit.update.StoreUpdater
 import io.ktor.client.HttpClient
+import com.effyshopping.customer.mobile.core.observability.AnalyticsEvent
+import com.effyshopping.customer.mobile.core.observability.LegalDocumentsRejectedException
+import com.effyshopping.customer.mobile.core.storage.DevicePreferencesLegalDocumentsStore
+import com.effyshopping.customer.mobile.resources.Res
+import com.effyshopping.mobile.kit.legal.LegalDocumentsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.map
@@ -214,6 +219,25 @@ class AppContainer(
             now = ::epochMillisNow,
             scope = appScope,
         )
+    }
+
+    /**
+     * 128: the customer's documents - the copy built into the app, replaced by a newer published set from the media CDN
+     * (`make legal-docs`) and held for offline. Public words: its own plain client, never the session's.
+     */
+    val legalDocuments: LegalDocumentsRepository by lazy {
+        LegalDocumentsRepository(
+            client = HttpClient(httpEngine()) { expectSuccess = false },
+            url = AppConfig.legalDocumentsUrl,
+            audience = "customer",
+            builtIn = { Res.readBytes("files/legal-documents.json").decodeToString() },
+            store = DevicePreferencesLegalDocumentsStore(preferences),
+            now = ::epochMillisNow,
+            onRejected = { reason ->
+                runCatching { analyticsDriver.capture(AnalyticsEvent.LegalDocumentsRejected(reason)) }
+                runCatching { crashReporter.logNonFatal(LegalDocumentsRejectedException(reason), mapOf("reason" to reason)) }
+            },
+        ).also { repo -> appScope.launch { repo.load(); repo.refresh() } }
     }
 
     /** The shopper's appearance choice (Account → Appearance), remembered on this device. */

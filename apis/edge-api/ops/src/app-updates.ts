@@ -74,7 +74,7 @@ export async function publish(ports: AppUpdatePorts, env: AppUpdateEnv, apps: re
   if (problems.length) throw new Error(`nothing published:\n  ${problems.join("\n  ")}`);
 
   const bucket = await ports.ssmParameter(`/effy/${env}/media/bucket`);
-  const distributionId = await ports.ssmParameter(`/effy/${env}/app_updates/distribution_id`);
+  const distributionId = await ports.ssmParameter(`/effy/${env}/media/distribution_id`);
   const publicBase = await ports.ssmParameter(`/effy/${env}/media/public_base_url`);
   const commit = await ports.headCommit();
   for (const app of apps) {

@@ -25,6 +25,7 @@ import com.effyshopping.driver.mobile.core.nav.AccountRoot
 import com.effyshopping.driver.mobile.core.nav.AvatarRoute
 import com.effyshopping.driver.mobile.core.nav.CollectionRunRoute
 import com.effyshopping.driver.mobile.core.nav.DeliveryRunRoute
+import com.effyshopping.driver.mobile.core.nav.DriverDocumentRoute
 import com.effyshopping.driver.mobile.core.nav.DriverTab
 import com.effyshopping.driver.mobile.core.nav.DropRoute
 import com.effyshopping.driver.mobile.core.nav.HelpRoute
@@ -60,6 +61,7 @@ import com.effyshopping.driver.mobile.core.session.SessionState
 import com.effyshopping.driver.mobile.core.theme.LocalEffyDark
 import com.effyshopping.driver.mobile.features.account.AccountScreen
 import com.effyshopping.driver.mobile.features.account.HelpScreen
+import com.effyshopping.driver.mobile.features.documents.DriverDocumentScreen
 import com.effyshopping.driver.mobile.features.avatar.presentation.avatarProblemOf
 import com.effyshopping.mobile.kit.avatar.rememberAvatarChoice
 import com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen
@@ -509,10 +511,8 @@ fun DriverShell(
                     appVersion = "${AppConfig.appVersion} (${AppConfig.appBuild})",
                     dispatchPhone = AppConfig.dispatchPhone,
                     hubDeskPhone = AppConfig.hubDeskPhone,
-                    handbookUrl = AppConfig.handbookUrl,
-                    privacyNoticeUrl = AppConfig.privacyNoticeUrl,
-                    termsUrl = AppConfig.termsUrl,
                     onDial = mapLauncher::dial,
+                    onOpenDocument = { tabs.push(DriverDocumentRoute(it)) },
                     updateAvailable = updateAvailable && updateOffered,
                     onUpdate = {
                         container.analyticsDriver.capture(
@@ -520,7 +520,6 @@ fun DriverShell(
                         )
                         container.appUpdateGate.updateNow()
                     },
-                    onOpenLink = mapLauncher::openLink,
                     outstandingWork = todaySt.today?.remainingCount,
                     parcelsToReturn = todaySt.today?.toReturn?.count,
                     pendingUpdates = pending.size + proofs.size,
@@ -552,9 +551,16 @@ fun DriverShell(
                 onBack = { tabs.pop() },
                 dispatchPhone = AppConfig.dispatchPhone,
                 hubDeskPhone = AppConfig.hubDeskPhone,
-                handbookUrl = AppConfig.handbookUrl,
                 onDial = mapLauncher::dial,
-                onOpenLink = mapLauncher::openLink,
+                onOpenDocument = { tabs.push(DriverDocumentRoute(it)) },
+            )
+            is DriverDocumentRoute -> DriverDocumentScreen(
+                slug = route.slug,
+                documents = container.legalDocuments,
+                webSiteHost = AppConfig.webSiteHost,
+                backLabel = "Back",
+                onBack = { tabs.pop() },
+                onOpenDocument = { tabs.push(DriverDocumentRoute(it)) },
             )
             PermissionDeniedRoute -> PermissionDeniedScreen(onBack = { tabs.pop() })
 

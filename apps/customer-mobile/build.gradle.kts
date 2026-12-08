@@ -37,6 +37,9 @@ val requiredKeys = listOf(
     // 121: the app's update settings on the media CDN - output `app_updates_url_customer` (make output ENV=<env>).
     // Required: a build that cannot find its settings could never be told to update.
     "APP_UPDATES_URL",
+    // 128: the app's published documents on the media CDN - output `legal_documents_url_customer` (make output ENV=<env>).
+    // Required: without it the app could only ever show the copy built into it.
+    "LEGAL_DOCUMENTS_URL",
 )
 
 val secretsFile = rootProject.file("secrets.properties") // git-ignored
@@ -62,6 +65,14 @@ if (missingKeys.isNotEmpty()) {
         |╰────────────────────────────────────────────────────────────────────────────────────────────
         """.trimMargin()
     )
+}
+
+// 128: the documents' address is checked here, so a typo fails the build instead of leaving every phone on its
+// built-in copy.
+configValue("LEGAL_DOCUMENTS_URL")?.trim()?.let { url ->
+    if (!Regex("""https://[^/\s]+/legal-documents/customer\.json""").matches(url)) {
+        throw GradleException("LEGAL_DOCUMENTS_URL must be https://<media host>/legal-documents/customer.json (got: $url)")
+    }
 }
 
 // Optional telemetry/push config. Unlike requiredKeys, a missing value here does not fail the

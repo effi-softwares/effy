@@ -117,7 +117,7 @@ import com.effyshopping.customer.mobile.features.catalog.domain.ProductDetail
 import com.effyshopping.customer.mobile.features.catalog.domain.Variant
 import com.effyshopping.customer.mobile.features.catalog.domain.VariantSelection
 import com.effyshopping.customer.mobile.features.checkout.presentation.addAmounts
-import com.effyshopping.customer.mobile.features.legal.presentation.LegalLinksText
+import com.effyshopping.customer.mobile.features.legal.presentation.CustomerLegalLinksText
 import com.effyshopping.customer.mobile.features.points.domain.PointsBalance
 import com.effyshopping.customer.mobile.features.points.presentation.formatPoints
 import com.effyshopping.customer.mobile.features.saved.domain.ToggleOutcome
@@ -314,10 +314,11 @@ private fun ProductBody(
                         // Allergens: the physical label is the authority; this points there - a note, not a panel.
                         Row(Modifier.padding(top = EffySpacing.xl), horizontalArrangement = Arrangement.spacedBy(EffySpacing.s)) {
                             Icon(painterResource(Res.drawable.lucide_info), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(16.dp))
-                            LegalLinksText(
+                            CustomerLegalLinksText(
                                 "Always check the product label for allergens and ingredients. See our " +
                                     "[Food Safety & Allergen Notice](/legal/food-safety-allergens).",
-                                onNavigateSlug = { container.navigator.push(CustomerNavKey.LegalDocument(it)) },
+                                documents = container.legalDocuments,
+                                onOpenDocument = { container.navigator.push(CustomerNavKey.LegalDocument(it)) },
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }

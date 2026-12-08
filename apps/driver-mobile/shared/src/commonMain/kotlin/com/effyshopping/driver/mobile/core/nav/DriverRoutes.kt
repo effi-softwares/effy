@@ -63,6 +63,10 @@ data object InboxRoute : AppNavKey
 @Serializable
 data object NotificationSettingsRoute : AppNavKey
 
+/** 128: one of the driver's documents (privacy notice, terms of use, handbook), drawn in the app. */
+@Serializable
+data class DriverDocumentRoute(val slug: String) : AppNavKey
+
 /** The driver changes their avatar (125), from Account. */
 @Serializable
 data object AvatarRoute : AppNavKey
@@ -105,5 +109,6 @@ val driverNavJson: Json = Json {
         subclass(InboxRoute::class, InboxRoute.serializer())
         subclass(AvatarRoute::class, AvatarRoute.serializer())
         subclass(NotificationSettingsRoute::class, NotificationSettingsRoute.serializer())
+        subclass(DriverDocumentRoute::class, DriverDocumentRoute.serializer())
     }
 }

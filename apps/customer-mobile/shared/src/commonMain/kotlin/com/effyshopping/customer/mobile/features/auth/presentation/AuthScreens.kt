@@ -123,7 +123,7 @@ import com.effyshopping.customer.mobile.features.auth.domain.looksLikeEmail
 import com.effyshopping.customer.mobile.features.auth.domain.resendVerdict
 import com.effyshopping.customer.mobile.features.auth.domain.tallyAfterResend
 import com.effyshopping.customer.mobile.features.auth.domain.tallyAttempt
-import com.effyshopping.customer.mobile.features.legal.presentation.LegalLinksText
+import com.effyshopping.customer.mobile.features.legal.presentation.CustomerLegalLinksText
 import com.effyshopping.customer.mobile.resources.Res
 import com.effyshopping.customer.mobile.resources.ic_apple_logo
 import com.effyshopping.customer.mobile.resources.ic_google_g
@@ -523,7 +523,7 @@ private fun WelcomeScreen(container: AppContainer, vm: AuthViewModel, returnTo: 
             if (notice != null) {
                 Text(notice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             } else {
-                TermsNotice(onNavigateLegal = { container.navigator.push(CustomerNavKey.LegalDocument(it)) }, centred = true)
+                TermsNotice(container, centred = true)
             }
         }
     }
@@ -616,7 +616,7 @@ private fun EmailScreen(container: AppContainer, vm: AuthViewModel, returnTo: Cu
         subtitle = AnnotatedString("We’ll email you a code. New to Effy? The same code creates your account."),
         error = state.error,
         bottomBar = {
-            TermsNotice(onNavigateLegal = { container.navigator.push(CustomerNavKey.LegalDocument(it)) })
+            TermsNotice(container)
             EffyPrimaryButton(
                 "Continue",
                 onClick = go,
@@ -1015,11 +1015,13 @@ private fun withAddress(before: String, email: String, after: String): Annotated
 
 /** The terms notice, wherever an account may be created. Full contrast on purpose: low-contrast terms are a legal risk. */
 @Composable
-private fun TermsNotice(onNavigateLegal: (String) -> Unit, centred: Boolean = false) {
-    LegalLinksText(
+private fun TermsNotice(container: AppContainer, centred: Boolean = false) {
+    CustomerLegalLinksText(
         "By continuing you agree to our [Terms of Service](/legal/terms-of-service) and acknowledge " +
             "our [Privacy Policy](/legal/privacy-policy).",
-        onNavigateSlug = onNavigateLegal,
+        documents = container.legalDocuments,
+        onOpenDocument = { container.navigator.push(CustomerNavKey.LegalDocument(it)) },
+        onOpenList = { container.navigator.push(CustomerNavKey.LegalIndex) },
         color = MaterialTheme.colorScheme.onSurface,
         modifier = if (centred) Modifier.fillMaxWidth() else Modifier,
         style = if (centred) MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center) else MaterialTheme.typography.bodySmall,

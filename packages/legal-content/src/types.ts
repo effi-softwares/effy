@@ -22,8 +22,9 @@ export type DocumentSlug =
 export type DocumentCategory = "legal" | "info" | "guide"
 
 /**
- * Who a document is written for. `customer` documents are the storefront's and the customer app's (the generated Kotlin
- * carries only these); `driver` documents are linked from the driver app and published on the website for the stores.
+ * Who a document is written for, and so which app holds it (128): each app reads only its audience's published set
+ * (`legal-documents/<audience>.json`, `make legal-docs`) and carries the same set built in. `customer` documents are also
+ * the storefront's; `driver` documents are on the website only for the store listings.
  */
 export type DocumentAudience = "customer" | "driver"
 

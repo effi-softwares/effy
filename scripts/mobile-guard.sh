@@ -263,6 +263,15 @@ if [ -n "$REPORT_087" ]; then
   fi
 fi
 
+# 128: the shared document renderer draws in BOTH apps, so it holds neither app's line nor a colour of its own - each app
+# passes its kit's hairline (LegalDocumentLook) and the type and colour come from the app's theme.
+LEGAL_KIT_HITS="$( (grep -rnE '\b(HorizontalDivider|VerticalDivider)[[:space:]]*\(|border\([^)]*outlineVariant|Color\(0x' --include='*.kt' "$ROOT/packages/mobile-kit/common/legal" 2>/dev/null || true) | strip_comments)"
+if [ -n "$LEGAL_KIT_HITS" ]; then
+  echo "✗ mobile-guard [packages/mobile-kit/common/legal]: the shared document renderer draws a line or a colour of its own - pass it in LegalDocumentLook / read the theme:"
+  echo "$LEGAL_KIT_HITS" | sed 's/^/    /'
+  FAIL=1
+fi
+
 if [ "$FAIL" -eq 0 ]; then
   echo "✓ mobile-guard: auth/config clean; retired presentation and excluded affordances absent;"
   echo "  every customer destination reachable."

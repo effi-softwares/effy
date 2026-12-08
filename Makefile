@@ -25,7 +25,7 @@ TF            := AWS_PROFILE=$(AWS_PROFILE) terraform
 # All Terraform roots (for fmt-check / validate / lint sweeps).
 TF_ROOTS := $(BOOTSTRAP_DIR) $(GLOBAL_DIR) $(INFRA_DIR)/envs/dev $(INFRA_DIR)/envs/qa $(INFRA_DIR)/envs/staging $(INFRA_DIR)/envs/prod
 
-.PHONY: customer-iphone driver-iphone cm-ios-version dm-ios-version app-updates app-updates-check gateway-usage help bootstrap-init bootstrap-apply init plan apply destroy output amplify-hooks fmt validate lint preflight \
+.PHONY: customer-iphone driver-iphone cm-ios-version dm-ios-version app-updates app-updates-check legal-docs legal-docs-check gateway-usage help bootstrap-init bootstrap-apply init plan apply destroy output amplify-hooks fmt validate lint preflight \
         global-init global-plan global-apply global-output dns-verify mail-verify mail-events-verify edge-health \
         db-new db-status db-up db-up-one db-down db-shopper-role check-goose \
         live-guards toast-guard shop-words-guard driver-words-guard purge-orders reset-dev-data seed-delivery seed-catalogue seed-banners wipe-dev create-first-admin load-localities delete-admin edge-install edge-offline edge-test edge-deploy edge-remove \
@@ -485,6 +485,16 @@ app-updates-check: ## Validate every app update settings file and both apps' ver
 	@bash scripts/check-app-versions.sh
 app-updates: preflight ## OPERATOR: publish the app update settings for ENV (APP=customer|driver for one) to the media CDN
 	@AWS_PROFILE=$(AWS_PROFILE) pnpm --filter @effy/edge-ops exec tsx src/publish-app-updates.ts publish --env $(ENV) $(if $(APP),--app $(APP),)
+
+# --- 128: the apps' documents (packages/legal-content Markdown → https://media.<zone>/legal-documents/<audience>.json).
+# Edit, commit, push (the website deploys), then publish. Refuses - listing every problem - an uncommitted or broken
+# document, Markdown that differs from the website's branch, a dropped document, a lower version, and in prod an
+# unfilled gap or a rewording under the same version and date. Dev also publishes itself on a push
+# (.github/workflows/legal-documents.yml). Contract: specs/128-in-app-documents/contracts/publish-command.md.
+legal-docs-check: ## Check what a document publish would refuse (no AWS, no git)
+	@pnpm --filter @effy/edge-ops exec tsx src/publish-legal-documents.ts check
+legal-docs: preflight ## OPERATOR: publish the apps' documents for ENV to the media CDN (128)
+	@AWS_PROFILE=$(AWS_PROFILE) pnpm --filter @effy/edge-ops exec tsx src/publish-legal-documents.ts publish --env $(ENV)
 
 # --- run the mobile apps: pick a simulator, emulator or phone from a numbered list (Enter = the default),
 # then the debug build is built, installed and launched, and the app's output streams here until Ctrl+C

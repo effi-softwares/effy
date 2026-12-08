@@ -37,6 +37,9 @@ object AppConfig {
     /** 121: where this app reads its update settings (a public file on the media CDN). */
     val appUpdatesUrl: String get() = BuildKonfig.APP_UPDATES_URL
 
+    /** 128: where this app reads its documents (a public file on the media CDN, `make legal-docs`). */
+    val legalDocumentsUrl: String get() = BuildKonfig.LEGAL_DOCUMENTS_URL
+
     /**
      * 121: this build's version and build number, on ITS platform - iOS and Android are numbered independently. iPhone:
      * read from the installed bundle (Version.xcconfig); Android: version.properties, baked in by BuildKonfig.

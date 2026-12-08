@@ -316,6 +316,12 @@ variable "amplify_repository_url" {
   description = "HTTPS URL of the Git repo Amplify connects to for the customer storefront. github.com is natively supported by Amplify."
   type        = string
   default     = "https://github.com/effi-softwares/effy"
+
+  # 128: github-oidc.tf reads "owner/repo" from this address to decide which repository may publish documents.
+  validation {
+    condition     = can(regex("^https://github\\.com/[^/]+/[^/]+$", var.amplify_repository_url))
+    error_message = "amplify_repository_url must be https://github.com/<owner>/<repo> - no trailing slash, no .git."
+  }
 }
 
 variable "amplify_deploy_branch" {

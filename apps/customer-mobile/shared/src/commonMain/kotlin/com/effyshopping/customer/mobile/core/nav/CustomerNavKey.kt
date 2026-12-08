@@ -158,8 +158,9 @@ sealed interface CustomerNavKey : NavKey {
 
     /**
      * Any one legal/informational document, by slug (privacy-policy, terms-of-service, …). One route
-     * renders all 11 from the generated `LEGAL_DOCUMENTS`, so About = `LegalDocument("about")` and
-     * Licenses = `LegalDocument("acknowledgements")` need no keys of their own.
+     * renders every document in the phone's newest set (128: `container.legalDocuments`, published by
+     * `make legal-docs`), so About = `LegalDocument("about")` and a document published after this build
+     * need no keys of their own.
      */
     @Serializable data class LegalDocument(val slug: String) : CustomerNavKey
 }

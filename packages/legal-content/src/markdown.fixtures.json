@@ -1,0 +1,398 @@
+{
+  "_comment": "128 - the documents' Markdown subset, as parsed. Shared by packages/legal-content (TypeScript: parseMarkdown) and packages/mobile-kit (Kotlin: parseLegalMarkdown, through the generated LegalMarkdownFixture.kt). A run omits bold/italic/href when absent. Add a case here, run legal:gen, and both parsers must agree.",
+  "cases": [
+    {
+      "name": "heading level 1",
+      "input": "# Title",
+      "blocks": [
+        {
+          "kind": "heading",
+          "level": 1,
+          "runs": [
+            {
+              "text": "Title"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "heading level 2",
+      "input": "## Section",
+      "blocks": [
+        {
+          "kind": "heading",
+          "level": 2,
+          "runs": [
+            {
+              "text": "Section"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "heading level 3 with bold",
+      "input": "### A **strong** part",
+      "blocks": [
+        {
+          "kind": "heading",
+          "level": 3,
+          "runs": [
+            {
+              "text": "A "
+            },
+            {
+              "text": "strong",
+              "bold": true
+            },
+            {
+              "text": " part"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "paragraph lines are joined with one space",
+      "input": "First line\nsecond line\n\nNext paragraph.",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "First line second line"
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "Next paragraph."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dash list",
+      "input": "- one\n- two\n- three",
+      "blocks": [
+        {
+          "kind": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "text": "one"
+              }
+            ],
+            [
+              {
+                "text": "two"
+              }
+            ],
+            [
+              {
+                "text": "three"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "star list",
+      "input": "* alpha\n* beta",
+      "blocks": [
+        {
+          "kind": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "text": "alpha"
+              }
+            ],
+            [
+              {
+                "text": "beta"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ordered list",
+      "input": "1. Start your shift.\n2. Collect.\n10. End.",
+      "blocks": [
+        {
+          "kind": "list",
+          "ordered": true,
+          "items": [
+            [
+              {
+                "text": "Start your shift."
+              }
+            ],
+            [
+              {
+                "text": "Collect."
+              }
+            ],
+            [
+              {
+                "text": "End."
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a list ends where a paragraph starts",
+      "input": "- item\nAfter the list.",
+      "blocks": [
+        {
+          "kind": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "text": "item"
+              }
+            ]
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "After the list."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "table with a separator row",
+      "input": "| Part | Where |\n|---|---|\n| Sign-in | `auth` |\n| **Bold** cell | [link](/legal/eula) |",
+      "blocks": [
+        {
+          "kind": "table",
+          "header": [
+            [
+              {
+                "text": "Part"
+              }
+            ],
+            [
+              {
+                "text": "Where"
+              }
+            ]
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "text": "Sign-in"
+                }
+              ],
+              [
+                {
+                  "text": "`auth`"
+                }
+              ]
+            ],
+            [
+              [
+                {
+                  "text": "Bold",
+                  "bold": true
+                },
+                {
+                  "text": " cell"
+                }
+              ],
+              [
+                {
+                  "text": "link",
+                  "href": "/legal/eula"
+                }
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bold and italic",
+      "input": "Plain **bold** and *italic* text.",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "Plain "
+            },
+            {
+              "text": "bold",
+              "bold": true
+            },
+            {
+              "text": " and "
+            },
+            {
+              "text": "italic",
+              "italic": true
+            },
+            {
+              "text": " text."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "internal link",
+      "input": "See the [Driver Privacy Notice](/legal/driver-privacy).",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "See the "
+            },
+            {
+              "text": "Driver Privacy Notice",
+              "href": "/legal/driver-privacy"
+            },
+            {
+              "text": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "external link",
+      "input": "Complain at [oaic.gov.au](https://www.oaic.gov.au).",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "Complain at "
+            },
+            {
+              "text": "oaic.gov.au",
+              "href": "https://www.oaic.gov.au"
+            },
+            {
+              "text": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mailto link",
+      "input": "Email [hello@effyshopping.com](mailto:hello@effyshopping.com) today.",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "Email "
+            },
+            {
+              "text": "hello@effyshopping.com",
+              "href": "mailto:hello@effyshopping.com"
+            },
+            {
+              "text": " today."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "text with no inline marks",
+      "input": "Nothing special here - just words, 18+ and 10%.",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "Nothing special here - just words, 18+ and 10%."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "heading, paragraph and list together",
+      "input": "## Getting help\n\nCall dispatch.\n\n- **Call the hub desk** from Account.\n- *Help* in Account.",
+      "blocks": [
+        {
+          "kind": "heading",
+          "level": 2,
+          "runs": [
+            {
+              "text": "Getting help"
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "Call dispatch."
+            }
+          ]
+        },
+        {
+          "kind": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "text": "Call the hub desk",
+                "bold": true
+              },
+              {
+                "text": " from Account."
+              }
+            ],
+            [
+              {
+                "text": "Help",
+                "italic": true
+              },
+              {
+                "text": " in Account."
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "carriage returns are ignored",
+      "input": "Line one\r\nline two",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "Line one line two"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

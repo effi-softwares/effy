@@ -141,6 +141,8 @@ was to leave `ap-southeast-1` entirely empty. If you relocate the backend:
    - `apis/edge-api/shared/src/lib/rds-ca.ts` → the **RDS CA bundle is region-rooted**. A bundle from
      the old region fails TLS against the new region's instance. Regenerate from
      `https://truststore.pki.rds.amazonaws.com/<region>/<region>-bundle.pem`.
+   - (128) the GitHub repository variable **`AWS_REGION_DEV`** (Settings → Secrets and variables →
+     Actions), read by `.github/workflows/legal-documents.yml` → set it to `terraform output -raw aws_region`.
    - **ACM certificates for anything behind CloudFront** — including **Amplify Hosting**, where the
      web consoles will live — **must be issued in `us-east-1`, not the platform's region** (010
      research R2). ⚠ **Since 086 the media CDN has one** (`media.<zone>`, `media.tf`), made under

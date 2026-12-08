@@ -24,7 +24,7 @@ function fakePorts(files: Record<string, string>, opts: { uncommitted?: string[]
     ssmParameter: async (name) => {
       calls.push(`ssm ${name}`);
       if (name.endsWith("/media/bucket")) return "effy-dev-product-media";
-      if (name.endsWith("/app_updates/distribution_id")) return "E123";
+      if (name.endsWith("/media/distribution_id")) return "E123";
       return "https://media.dev.effyshopping.com";
     },
     putObject: async (input) => {

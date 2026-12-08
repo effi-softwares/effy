@@ -28,6 +28,10 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
     class AppUpdateCompleted(fromBuild: Int, toBuild: Int) :
         AnalyticsEvent("app_update_completed", mapOf("fromBuild" to fromBuild.toString(), "toBuild" to toBuild.toString()))
 
+    // 128 - documents (platform-events.md, "Documents"). One bounded word only.
+    /** A published documents file the app could not use. `reason` = unreadable | unknown_format | wrong_audience | too_old. */
+    class LegalDocumentsRejected(reason: String) : AnalyticsEvent("legal_documents_rejected", mapOf("reason" to reason))
+
     // 124 - Effy phones (driver-events.md). Bounded values only: never a name, a PIN, a code or a phone's id.
     /** A driver signed in on an Effy phone. `method` = pin | email_code. */
     class PhoneSignedIn(method: String) : AnalyticsEvent("phone_signed_in", mapOf("method" to method))

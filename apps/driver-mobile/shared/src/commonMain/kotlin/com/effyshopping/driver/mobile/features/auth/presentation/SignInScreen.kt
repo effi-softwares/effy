@@ -34,7 +34,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -47,7 +46,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.effyshopping.driver.mobile.core.config.AppConfig
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
 import com.effyshopping.driver.mobile.core.presentation.DriverButtonStyle
@@ -88,6 +86,8 @@ fun SignInScreen(
     onSetUp: (() -> Unit)? = null,
     /** 124: back to who's driving, on an Effy phone. */
     onBackToRoster: (() -> Unit)? = null,
+    /** 128: opens a driver document (`driver-privacy`, `driver-terms`) in the app, over sign-in. */
+    onOpenDocument: (String) -> Unit = {},
 ) {
     BackHandler(enabled = state.stage == AuthStage.Code && !state.isBusy) { onBack() }
     val code = state.stage == AuthStage.Code
@@ -160,19 +160,18 @@ fun SignInScreen(
                 modifier = Modifier.testTag("auth_stuck_note"),
             )
             // Both stores require the privacy notice inside the app, reachable before signing in.
-            if (!code) LegalLinks()
+            if (!code) LegalLinks(onOpenDocument)
         }
     }
 }
 
-/** The driver's documents, on the website (AppConfig): opened in the browser. */
+/** The driver's documents (128): opened in the app, over sign-in, offline too. */
 @Composable
-private fun LegalLinks() {
-    val uri = LocalUriHandler.current
+private fun LegalLinks(onOpenDocument: (String) -> Unit) {
     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        LegalLink("Privacy notice") { uri.openUri(AppConfig.privacyNoticeUrl) }
+        LegalLink("Privacy notice") { onOpenDocument("driver-privacy") }
         Text("·", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LegalLink("Terms of use") { uri.openUri(AppConfig.termsUrl) }
+        LegalLink("Terms of use") { onOpenDocument("driver-terms") }
     }
 }
 

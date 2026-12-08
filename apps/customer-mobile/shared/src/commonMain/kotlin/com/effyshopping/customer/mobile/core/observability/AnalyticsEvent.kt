@@ -20,6 +20,8 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
     /** A choice on it. `action` = update | later | restart | website | call_dispatch. */
     class AppUpdateAction(level: String, action: String) :
         AnalyticsEvent("app_update_action", mapOf("level" to level, "action" to action))
+    /** 128: a published documents file the app could not use. `reason` = unreadable | unknown_format | wrong_audience | too_old. */
+    class LegalDocumentsRejected(reason: String) : AnalyticsEvent("legal_documents_rejected", mapOf("reason" to reason))
     /** The first launch on a newer build after a prompt. */
     class AppUpdateCompleted(fromBuild: Int, toBuild: Int) :
         AnalyticsEvent("app_update_completed", mapOf("fromBuild" to fromBuild.toString(), "toBuild" to toBuild.toString()))
