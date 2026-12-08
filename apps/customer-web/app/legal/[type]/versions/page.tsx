@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Breadcrumb } from "@/components/ui/misc"
 
 export function generateStaticParams() {
-  return allDocuments().map((doc) => ({ type: doc.slug }))
+  return allDocuments("all").map((doc) => ({ type: doc.slug }))
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ type: string }> }): Promise<Metadata> {

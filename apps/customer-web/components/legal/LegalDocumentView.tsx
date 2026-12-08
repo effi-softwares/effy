@@ -27,7 +27,7 @@ const anchorOf = (index: number) => `section-${index + 1}`
  * An older version says that it is one, at the top, with the way to the current text. Someone
  * reading superseded terms must never take them for the terms in force.
  */
-export function LegalDocumentView({ slug, version, home = "legal" }: { slug: string; version?: string; home?: "legal" | "about" }) {
+export function LegalDocumentView({ slug, version, home = "legal" }: { slug: string; version?: string; home?: "legal" | "about" | "page" }) {
   const doc = getDocument(slug)
   const shown = version ? doc.versions.find((v) => v.version === version) : undefined
   if (version && !shown) notFound()
@@ -53,7 +53,7 @@ export function LegalDocumentView({ slug, version, home = "legal" }: { slug: str
       <Breadcrumb
         className="mb-6"
         items={
-          home === "about"
+          home === "about" || home === "page"
             ? [{ label: "Home", href: "/" }, { label: doc.title }]
             : [{ label: "Home", href: "/" }, { label: "Legal", href: "/legal" }, { label: doc.title }]
         }

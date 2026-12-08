@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
-import { allDocuments, getDocument, hasDocument } from "@effy/legal-content"
+import { allDocuments, getDocument, hasDocument, type LegalDocument } from "@effy/legal-content"
 
 import { LegalDocumentView } from "@/components/legal/LegalDocumentView"
 
@@ -14,8 +14,11 @@ import { LegalDocumentView } from "@/components/legal/LegalDocumentView"
  * Cache Components).
  */
 export function generateStaticParams() {
-  return allDocuments().map((doc) => ({ type: doc.slug }))
+  return allDocuments("all").filter(isLegalRoute).map((doc) => ({ type: doc.slug }))
 }
+
+/** Every document but the driver handbook, which has its own address (/driver-handbook). */
+const isLegalRoute = (doc: LegalDocument) => doc.category !== "guide"
 
 export async function generateMetadata({ params }: { params: Promise<{ type: string }> }): Promise<Metadata> {
   const { type } = await params
@@ -26,6 +29,6 @@ export async function generateMetadata({ params }: { params: Promise<{ type: str
 
 export default async function LegalDocumentPage({ params }: { params: Promise<{ type: string }> }) {
   const { type } = await params
-  if (!hasDocument(type)) notFound()
+  if (!hasDocument(type) || !isLegalRoute(getDocument(type))) notFound()
   return <LegalDocumentView slug={type} />
 }

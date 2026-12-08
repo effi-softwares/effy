@@ -75,7 +75,8 @@ Today each app reads **one** `secrets.properties` (dev values) and one `google-s
 - [ ] `[CODE]` Prod values: `EDGE_API_BASE_URL` / `DRIVER_API_BASE_URL` = the prod shared gateway,
       Cognito pool and **mobile** app-client ids from `make output ENV=prod`, `STRIPE_PUBLISHABLE_KEY` =
       `pk_live_…`, `DEBUG_TOOLS=false`, and `WEB_SITE_HOST` = the prod storefront host. Driver:
-      `DISPATCH_PHONE`, `HUB_DESK_PHONE` and `HANDBOOK_URL` must be real numbers and a real URL, and the
+      `WEB_SITE_HOST` = the prod storefront host (it publishes the privacy notice, terms and handbook), and
+      `DISPATCH_PHONE` and `HUB_DESK_PHONE` must be real numbers, and the
       operator supplies them.
 
 ### 0.3 The in-app update check (built: 121)

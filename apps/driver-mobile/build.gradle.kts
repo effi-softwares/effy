@@ -30,6 +30,10 @@ val requiredKeys = listOf(
     // 121: the app's update settings on the media CDN - output `app_updates_url_driver` (make output ENV=<env>).
     // Required: a build that cannot find its settings could never be told to update.
     "APP_UPDATES_URL",
+    // The website the app opens for the Driver Privacy Notice, the Driver App Terms of Use and the Driver handbook
+    // (https://<host>/legal/driver-privacy, /legal/driver-terms, /driver-handbook). A host only - dev.effyshopping.com,
+    // effyshopping.com in production. Required: both stores need the privacy notice inside the app.
+    "WEB_SITE_HOST",
 )
 
 val secretsFile = rootProject.file("secrets.properties") // git-ignored
@@ -59,12 +63,16 @@ if (missingKeys.isNotEmpty()) {
 
 // Exposed to the:shared module's BuildKonfig block (shared/build.gradle.kts).
 //
-// DISPATCH_PHONE / HUB_DESK_PHONE / HANDBOOK_URL are the Help screen's contacts. They are real-world
-// identifiers a driver will dial, so they are operator-supplied and have no default: left blank, the
-// app says the contact is not set up rather than showing a number nobody chose.
+configValue("WEB_SITE_HOST")?.trim()?.let { host ->
+    if (host.contains("/") || host.contains(":")) throw GradleException("WEB_SITE_HOST is a host only (dev.effyshopping.com), not a URL: $host")
+}
+
+// DISPATCH_PHONE / HUB_DESK_PHONE are the Help screen's contacts. They are real-world identifiers a
+// driver will dial, so they are operator-supplied and have no default: left blank, the app says the
+// contact is not set up rather than showing a number nobody chose. (The handbook is on the website.)
 val optionalKeys = listOf(
     "POSTHOG_KEY", "POSTHOG_HOST", "TELEMETRY_ENABLED",
-    "DISPATCH_PHONE", "HUB_DESK_PHONE", "HANDBOOK_URL",
+    "DISPATCH_PHONE", "HUB_DESK_PHONE",
 )
 
 // 121: the ANDROID version, from version.properties (`make cm-apk` / `dm-apk` raise it). The update check compares

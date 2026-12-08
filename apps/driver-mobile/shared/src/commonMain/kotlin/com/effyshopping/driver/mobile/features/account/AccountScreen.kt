@@ -72,6 +72,7 @@ import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_bell
 import com.effyshopping.driver.mobile.resources.lucide_circle_help
 import com.effyshopping.driver.mobile.resources.lucide_file_text
+import com.effyshopping.driver.mobile.resources.lucide_shield
 import com.effyshopping.driver.mobile.resources.lucide_info
 import com.effyshopping.driver.mobile.resources.lucide_key_round
 import com.effyshopping.driver.mobile.resources.lucide_lock
@@ -105,6 +106,9 @@ fun AccountScreen(
     handbookUrl: String?,
     onDial: (String) -> Unit,
     onOpenLink: (String) -> Unit,
+    /** The Driver Privacy Notice and the Driver App Terms of Use on the website; null hides the row. */
+    privacyNoticeUrl: String? = null,
+    termsUrl: String? = null,
     /** Stops and drops still on the driver's run, for the sign-out sheet; null when not known. */
     outstandingWork: Int? = null,
     /** Parcels from failed drops still with the driver. */
@@ -205,6 +209,17 @@ fun AccountScreen(
             if (phone != null) hubDeskPhone?.let { DriverListRow("Call the hub desk", Res.drawable.lucide_warehouse, meta = hub, onClick = { onDial(it) }) }
             handbookUrl?.let { DriverListRow("Driver handbook", Res.drawable.lucide_file_text, meta = "Opens in your browser", onClick = { onOpenLink(it) }) }
             DriverListRow("Help and common questions", Res.drawable.lucide_circle_help, onClick = onOpenHelp)
+        }
+
+        // Both stores require the privacy notice inside the app; the documents are on the website (@effy/legal-content).
+        if (privacyNoticeUrl != null || termsUrl != null) {
+            DriverListLabel("Privacy and terms", Modifier.padding(top = 24.dp))
+            DriverRows(inset = DriverEdge) {
+                privacyNoticeUrl?.let {
+                    DriverListRow("Driver privacy notice", Res.drawable.lucide_shield, meta = "What Effy holds about you, and why", onClick = { onOpenLink(it) })
+                }
+                termsUrl?.let { DriverListRow("Driver app terms of use", Res.drawable.lucide_file_text, meta = "Opens in your browser", onClick = { onOpenLink(it) }) }
+            }
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

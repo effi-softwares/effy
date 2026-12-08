@@ -6,7 +6,7 @@ import { LegalDocumentView } from "@/components/legal/LegalDocumentView"
 
 /** One earlier version of a document, as it was published. Never indexed: it is not the text in force. */
 export function generateStaticParams() {
-  return allDocuments().flatMap((doc) => doc.versions.map((v) => ({ type: doc.slug, version: v.version })))
+  return allDocuments("all").flatMap((doc) => doc.versions.map((v) => ({ type: doc.slug, version: v.version })))
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ type: string; version: string }> }): Promise<Metadata> {

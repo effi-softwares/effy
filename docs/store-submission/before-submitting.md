@@ -68,15 +68,22 @@ track** on Play. Both are still reviewed by the stores.
       reviews (runbook 0.5). ⚠ Needs a constitution amendment: Principle IV says internal sign-in codes are single-use.
 - [ ] `[CODE]` **Sample work for that account**: a run, parcels and a delivery that are open whenever the reviewer looks, and never a real
       customer. Today the account would see an empty Today screen, or a run that hasn't opened.
-- [ ] `[CODE]` **A privacy policy link inside the app.** Both stores require one in every app; there is none. The sign-in screen and Account.
-- [ ] `[LAW]` **A driver privacy notice.** The privacy policy covers customers only. It must say what is held about a driver (name, work email,
-      phone, emergency contact, licence, runs, photos taken, device, analytics), why, for how long, and how to ask.
+- [x] `[CODE]` **A privacy policy link inside the app** (2026-12-08): "Privacy notice · Terms of use" on the sign-in screen, and a
+      "Privacy and terms" group in Account. They open `https://<WEB_SITE_HOST>/legal/driver-privacy` and `/legal/driver-terms`;
+      `WEB_SITE_HOST` is now a **required** driver build value (`effyshopping.com` in production).
+- [ ] `[LAW]` **The driver privacy notice and app terms** are drafted (2026-12-08, `packages/legal-content`, audience `driver`):
+      [Driver Privacy Notice](../../packages/legal-content/src/documents/driver-privacy/v1.md) and
+      [Driver App Terms of Use](../../packages/legal-content/src/documents/driver-terms/v1.md). A lawyer to review, and
+      `[DECIDE]` `[DRIVER_RECORD_RETENTION]` - how long a driver's record is kept after they leave (`legal:check --release` fails until
+      it is written in).
 - [ ] `[CODE]` **An iPhone privacy manifest** (`PrivacyInfo.xcprivacy`). The customer app has one; this has none.
 
 **Likely to be questioned**
 - [ ] `[CODE]` **The camera reason is incomplete.** iPhone and the first-run screen say "photograph proof of delivery"; the app also scans labels.
-- [ ] `[OP]` **Help says "Not set up yet - ask your manager"** three times: set `DISPATCH_PHONE`, `HUB_DESK_PHONE`, `HANDBOOK_URL`, or `[CODE]` hide
-      the empty rows. A reviewer reads them as unfinished.
+- [ ] `[OP]` **The Help contacts.** The handbook is written (2026-12-08) and published at `https://<WEB_SITE_HOST>/driver-handbook`
+      (no `HANDBOOK_URL` any more). `DISPATCH_PHONE` and `HUB_DESK_PHONE` still need real numbers: the local dev file has numbers
+      from the reserved fictional ranges. `[DECIDE]` three handbook rules, written in as placeholders that fail `legal:check --release`:
+      `[UNATTENDED_DELIVERY_RULE]`, `[AGE_RESTRICTED_DELIVERY_RULE]`, `[ACCIDENT_REPORT_STEPS]`.
 - [ ] `[DECIDE]` **iPad.** The target allows it, so Apple tests on one and wants iPad screenshots. Recommended: iPhone only, portrait.
 - [ ] `[CODE]` `ITSAppUsesNonExemptEncryption = false` in `Info.plist`, or Apple asks at every upload.
 - [ ] `[CODE]` **Account deletion: not required, explained anyway.** No account can be made in the app (it says so on the sign-in screen), so

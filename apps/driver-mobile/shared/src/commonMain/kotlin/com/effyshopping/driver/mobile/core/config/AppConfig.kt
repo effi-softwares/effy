@@ -26,7 +26,12 @@ object AppConfig {
     // Help contacts (optional - operator-supplied; null ⇒ the app says it is not set up)
     val dispatchPhone: String? get() = BuildKonfig.DISPATCH_PHONE.trim().ifEmpty { null }
     val hubDeskPhone: String? get() = BuildKonfig.HUB_DESK_PHONE.trim().ifEmpty { null }
-    val handbookUrl: String? get() = BuildKonfig.HANDBOOK_URL.trim().ifEmpty { null }
+
+    /** The website (a host, required by the build) that publishes the driver's documents, from @effy/legal-content. */
+    private val webSite: String get() = "https://" + BuildKonfig.WEB_SITE_HOST.trim()
+    val privacyNoticeUrl: String get() = "$webSite/legal/driver-privacy"
+    val termsUrl: String get() = "$webSite/legal/driver-terms"
+    val handbookUrl: String get() = "$webSite/driver-handbook"
 
     /** 121: where this app reads its update settings (a public file on the media CDN). */
     val appUpdatesUrl: String get() = BuildKonfig.APP_UPDATES_URL

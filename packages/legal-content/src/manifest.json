@@ -1,12 +1,15 @@
 [
-  { "slug": "privacy-policy", "category": "legal", "order": 1 },
-  { "slug": "terms-of-service", "category": "legal", "order": 2 },
-  { "slug": "refunds-returns", "category": "legal", "order": 3 },
-  { "slug": "delivery-policy", "category": "legal", "order": 4 },
-  { "slug": "promotions-terms", "category": "legal", "order": 5 },
-  { "slug": "food-safety-allergens", "category": "legal", "order": 6 },
-  { "slug": "cookies-tracking", "category": "legal", "order": 7 },
-  { "slug": "acceptable-use", "category": "legal", "order": 8 },
-  { "slug": "eula", "category": "legal", "order": 9 },
-  { "slug": "about", "category": "info", "order": 10 }
+  { "slug": "privacy-policy", "category": "legal", "order": 1, "audience": "customer" },
+  { "slug": "terms-of-service", "category": "legal", "order": 2, "audience": "customer" },
+  { "slug": "refunds-returns", "category": "legal", "order": 3, "audience": "customer" },
+  { "slug": "delivery-policy", "category": "legal", "order": 4, "audience": "customer" },
+  { "slug": "promotions-terms", "category": "legal", "order": 5, "audience": "customer" },
+  { "slug": "food-safety-allergens", "category": "legal", "order": 6, "audience": "customer" },
+  { "slug": "cookies-tracking", "category": "legal", "order": 7, "audience": "customer" },
+  { "slug": "acceptable-use", "category": "legal", "order": 8, "audience": "customer" },
+  { "slug": "eula", "category": "legal", "order": 9, "audience": "customer" },
+  { "slug": "about", "category": "info", "order": 10, "audience": "customer" },
+  { "slug": "driver-privacy", "category": "legal", "order": 11, "audience": "driver" },
+  { "slug": "driver-terms", "category": "legal", "order": 12, "audience": "driver" },
+  { "slug": "driver-handbook", "category": "guide", "order": 13, "audience": "driver" }
 ]

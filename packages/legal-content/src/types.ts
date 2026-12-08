@@ -11,9 +11,21 @@ export type DocumentSlug =
   | "acceptable-use"
   | "eula"
   | "about"
+  | "driver-privacy"
+  | "driver-terms"
+  | "driver-handbook"
 
-/** `legal` = an agreement/notice; `info` = informational (about, acknowledgements). */
-export type DocumentCategory = "legal" | "info"
+/**
+ * `legal` = an agreement/notice; `info` = informational (about, acknowledgements); `guide` = how to do the work (the driver
+ * handbook), served at its own address, never under /legal.
+ */
+export type DocumentCategory = "legal" | "info" | "guide"
+
+/**
+ * Who a document is written for. `customer` documents are the storefront's and the customer app's (the generated Kotlin
+ * carries only these); `driver` documents are linked from the driver app and published on the website for the stores.
+ */
+export type DocumentAudience = "customer" | "driver"
 
 export interface DocumentVersion {
   version: string // v1, v2, …
@@ -27,6 +39,7 @@ export interface LegalDocument {
   slug: DocumentSlug
   title: string
   category: DocumentCategory
+  audience: DocumentAudience
   order: number
   currentVersion: string
   effectiveDate: string

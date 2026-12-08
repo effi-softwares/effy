@@ -64,6 +64,7 @@ export function buildDocuments() {
 
   const built = []
   for (const entry of manifest) {
+    if (!["customer", "driver"].includes(entry.audience)) throw new Error(`manifest.json: '${entry.slug}' has no audience (customer | driver)`)
     const dir = join(DOCS, entry.slug)
     if (!existsSync(dir)) throw new Error(`Missing document directory for slug '${entry.slug}'`)
     const versionFiles = readdirSync(dir)
@@ -86,6 +87,7 @@ export function buildDocuments() {
       slug: entry.slug,
       title: current.title,
       category: entry.category,
+      audience: entry.audience,
       order: entry.order,
       currentVersion: current.version,
       effectiveDate: current.effectiveDate,
@@ -102,7 +104,9 @@ export function emitTs(built) {
   return header + `export const documents: LegalDocument[] = ${JSON.stringify(built, null, 2)}\n`
 }
 
-export function emitKotlin(built) {
+/** The customer app's copy: customer documents only (driver documents are the driver app's, read on the website). */
+export function emitKotlin(all) {
+  const built = all.filter((d) => d.audience === "customer")
   const esc = (s) => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$")
   const tq = (s) => s.replace(/"""/g, '\\"\\"\\"')
   const docs = built

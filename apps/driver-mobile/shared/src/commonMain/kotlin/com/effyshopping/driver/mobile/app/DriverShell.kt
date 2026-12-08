@@ -510,6 +510,8 @@ fun DriverShell(
                     dispatchPhone = AppConfig.dispatchPhone,
                     hubDeskPhone = AppConfig.hubDeskPhone,
                     handbookUrl = AppConfig.handbookUrl,
+                    privacyNoticeUrl = AppConfig.privacyNoticeUrl,
+                    termsUrl = AppConfig.termsUrl,
                     onDial = mapLauncher::dial,
                     updateAvailable = updateAvailable && updateOffered,
                     onUpdate = {

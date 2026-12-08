@@ -3,7 +3,7 @@
  * generated Kotlin. src/generated/documents.ts is generated: run `pnpm --filter @effy/legal-content legal:gen`.
  */
 import { documents } from "./generated/documents"
-import type { DocumentSlug, LegalDocument } from "./types"
+import type { DocumentAudience, DocumentSlug, LegalDocument } from "./types"
 
 export * from "./types"
 export { parseMarkdown, parseInline, MarkdownSubsetError } from "./markdown"
@@ -20,9 +20,12 @@ export { documents }
 export { MARKETING_CONSENT } from "./generated/consent"
 export type { MarketingConsentWording } from "./generated/consent"
 
-/** All documents in presentation order. */
-export function allDocuments(): LegalDocument[] {
-  return [...documents].sort((a, b) => a.order - b.order)
+/**
+ * One audience's documents in presentation order: the customer's by default (the storefront's index, footer and account
+ * pages), the driver's, or `"all"` (the routes that publish every document).
+ */
+export function allDocuments(audience: DocumentAudience | "all" = "customer"): LegalDocument[] {
+  return documents.filter((d) => audience === "all" || d.audience === audience).sort((a, b) => a.order - b.order)
 }
 
 /** Look up one document by slug. Throws on an unknown slug (callers pass a validated `[type]`). */

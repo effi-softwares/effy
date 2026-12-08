@@ -67,7 +67,8 @@ the old services, but not the other way round.
 
 ## 2. Driver app help contacts: Config change
 
-**What we need:** `DISPATCH_PHONE`, `HUB_DESK_PHONE` and `HANDBOOK_URL` filled in, in
+**What we need:** `DISPATCH_PHONE` and `HUB_DESK_PHONE` filled in (the handbook is now the website's
+`/driver-handbook`, found through the required `WEB_SITE_HOST`), in
 `apps/driver-mobile/secrets.properties`, before building the pilot driver app.
 
 **Why:** They are fixed into the app at build time. If they are empty, the "Call dispatch" button and the Help screen

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +34,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.effyshopping.driver.mobile.core.config.AppConfig
 import com.effyshopping.driver.mobile.core.phones.SharedPhoneWords
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
 import com.effyshopping.driver.mobile.core.presentation.DriverButtonStyle
@@ -52,6 +55,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverHero
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverMessage
 import com.effyshopping.driver.mobile.core.presentation.DriverSaid
+import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
 import com.effyshopping.driver.mobile.core.presentation.DriverStop
 import com.effyshopping.driver.mobile.core.presentation.DriverTextField
@@ -155,8 +159,32 @@ fun SignInScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("auth_stuck_note"),
             )
+            // Both stores require the privacy notice inside the app, reachable before signing in.
+            if (!code) LegalLinks()
         }
     }
+}
+
+/** The driver's documents, on the website (AppConfig): opened in the browser. */
+@Composable
+private fun LegalLinks() {
+    val uri = LocalUriHandler.current
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        LegalLink("Privacy notice") { uri.openUri(AppConfig.privacyNoticeUrl) }
+        Text("·", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LegalLink("Terms of use") { uri.openUri(AppConfig.termsUrl) }
+    }
+}
+
+@Composable
+private fun LegalLink(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+        color = EffyRoles.link,
+        modifier = Modifier.heightIn(min = DriverSize.target).clip(DriverShape.compact).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp).wrapContentHeight(),
+    )
 }
 
 @Composable

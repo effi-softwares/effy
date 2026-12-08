@@ -69,6 +69,19 @@ export default function LegalIndexPage() {
           Deleting your account
         </Link>
       </p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        For Effy&apos;s drivers:{" "}
+        {allDocuments("driver")
+          .filter((d) => d.category === "legal")
+          .map((d, i) => (
+            <span key={d.slug}>
+              {i > 0 && " · "}
+              <Link href={`/legal/${d.slug}`} className="underline underline-offset-2">
+                {d.title}
+              </Link>
+            </span>
+          ))}
+      </p>
     </div>
   )
 }

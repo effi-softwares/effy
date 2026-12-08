@@ -49,7 +49,7 @@ for (const src of [freshTs, freshKt]) {
 }
 if (unresolved.size > 0) {
   const list = [...unresolved].join(", ")
-  if (RELEASE) fail(`unresolved identifiers ${list} - supply them in src/identifiers.json before release.`)
+  if (RELEASE) fail(`unresolved identifiers ${list} - supply them in src/identifiers.json (or, for a policy gap, in the document) before release.`)
   console.warn(
     `legal:check ⚠ PUBLISH-BLOCKED: unresolved identifiers ${list}. ` +
     `Documents are drafts until an operator fills src/identifiers.json and a lawyer reviews. ` +

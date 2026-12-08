@@ -1,5 +1,5 @@
 import raw from "./manifest.json"
-import type { DocumentCategory, DocumentSlug } from "./types"
+import type { DocumentAudience, DocumentCategory, DocumentSlug } from "./types"
 
 /**
  * The documents that must exist (mirrored in manifest.json for the generator). `legal:check` fails on a
@@ -8,6 +8,7 @@ import type { DocumentCategory, DocumentSlug } from "./types"
 export interface ManifestEntry {
   slug: DocumentSlug
   category: DocumentCategory
+  audience: DocumentAudience
   order: number
 }
 

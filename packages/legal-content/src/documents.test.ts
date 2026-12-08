@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
 import {
@@ -7,19 +10,19 @@ import {
   parseMarkdown,
   MarkdownSubsetError,
 } from "./index"
-import { DELETION_GRACE_DAYS, ERASED_ITEMS, KEPT_ITEMS, PUBLIC_DELETION_TIMELINE } from "../../shared-types/src/account-deletion"
+import { DELETION_GRACE_DAYS, DELIVERY_PHOTO_DAYS, ERASED_ITEMS, KEPT_ITEMS, PUBLIC_DELETION_TIMELINE } from "../../shared-types/src/account-deletion"
 import { retainedAfterDeletion, subProcessors } from "./inventory"
 
 describe("legal document catalogue", () => {
   it("has every required document, in order", () => {
-    const slugs = allDocuments().map((d) => d.slug)
+    const slugs = allDocuments("all").map((d) => d.slug)
     for (const req of requiredSlugs) expect(slugs).toContain(req)
-    const orders = allDocuments().map((d) => d.order)
+    const orders = allDocuments("all").map((d) => d.order)
     expect(orders).toEqual([...orders].sort((a, b) => a - b))
   })
 
   it("every document has real prose, a title, version and effective date - no placeholder shell", () => {
-    for (const doc of allDocuments()) {
+    for (const doc of allDocuments("all")) {
       expect(doc.title.length).toBeGreaterThan(0)
       expect(doc.currentVersion).toMatch(/^v\d+$/)
       expect(doc.effectiveDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -31,7 +34,7 @@ describe("legal document catalogue", () => {
   })
 
   it("every document body parses under the constrained Markdown subset", () => {
-    for (const doc of allDocuments()) {
+    for (const doc of allDocuments("all")) {
       expect(() => parseMarkdown(doc.body)).not.toThrow()
       for (const version of doc.versions) {
         expect(() => parseMarkdown(version.body)).not.toThrow()
@@ -40,7 +43,7 @@ describe("legal document catalogue", () => {
   })
 
   it("each document has exactly one current version, reachable in history", () => {
-    for (const doc of allDocuments()) {
+    for (const doc of allDocuments("all")) {
       const current = doc.versions.filter((v) => v.status === "current")
       expect(current).toHaveLength(1)
       expect(current[0]!.version).toBe(doc.currentVersion)
@@ -88,5 +91,42 @@ describe("markdown subset parser", () => {
 
   it("rejects a table row with no separator (subset guard)", () => {
     expect(() => parseMarkdown("| a | b |\nnot a separator")).toThrow(MarkdownSubsetError)
+  })
+})
+
+describe("driver documents - for the driver app, never the customer's", () => {
+  it("the storefront and the customer app see customer documents only", () => {
+    expect(allDocuments().every((d) => d.audience === "customer")).toBe(true)
+    expect(allDocuments("driver").map((d) => d.slug)).toEqual(["driver-privacy", "driver-terms", "driver-handbook"])
+    const kotlin = readFileSync(
+      join(__dirname, "../../../apps/customer-mobile/shared/src/commonMain/kotlin/com/effyshopping/customer/mobile/features/legal/generated/LegalContent.kt"),
+      "utf8",
+    )
+    for (const d of allDocuments("driver")) expect(kotlin).not.toContain(`slug = "${d.slug}"`)
+  })
+
+  it("the handbook is a guide, never listed with the legal documents", () => {
+    expect(getDocument("driver-handbook").category).toBe("guide")
+  })
+
+  describe("the driver privacy notice is honest to the built system", () => {
+    const notice = getDocument("driver-privacy").body.replace(/\s+/g, " ")
+
+    it("names every service provider the driver app and its backend use", () => {
+      for (const name of ["Amazon Web Services", "Google (Firebase)", "Apple", "PostHog"]) expect(notice).toContain(name)
+    })
+
+    it("says where analytics are turned off, in the app's own words", () => {
+      // AccountScreen.kt's row is "Usage analytics".
+      expect(notice).toContain("Account › Usage analytics")
+    })
+
+    it("promises no location tracking (the app asks for no location permission)", () => {
+      expect(notice).toContain("does **not** track your location")
+    })
+
+    it("states the delivery-photo period the erasure job uses", () => {
+      expect(notice).toContain(`removed ${DELIVERY_PHOTO_DAYS} days after the delivery`)
+    })
   })
 })
