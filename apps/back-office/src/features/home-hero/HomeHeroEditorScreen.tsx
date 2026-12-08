@@ -20,6 +20,7 @@ import {
   ToggleGroupItem,
 } from "@effy/design-system/ui"
 import { ErrorState, useHeaderDetail } from "@effy/web-kit/console"
+import { HomeHeroGlyph } from "@effy/web-kit/category-icon"
 import { HomeHeroPoster } from "@effy/web-kit/home-hero"
 import { Bone, Callout, DetailPageSkeleton, PageHeader, Panel, PanelSkeleton } from "@effy/web-kit/patterns"
 import { tourStatus, useTourPage } from "@effy/web-kit/tour"
@@ -278,7 +279,12 @@ function Editor({
                 <ToggleGroupItem value="dark" className="px-3">Dark</ToggleGroupItem>
               </ToggleGroup>
               <div className="overflow-hidden rounded-xl border" style={{ zoom: 0.82 }} aria-label="Preview" role="img">
-                <HomeHeroPoster slide={posterOf(d, current?.picture ?? null)} size="phone" appearance={appearance} />
+                <HomeHeroPoster
+                  slide={posterOf(d, current?.picture ?? null)}
+                  size="phone"
+                  appearance={appearance}
+                  glyph={<HomeHeroGlyph glyph={posterOf(d, current?.picture ?? null).glyph} />}
+                />
               </div>
             </div>
           </Panel>

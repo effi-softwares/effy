@@ -5,8 +5,6 @@ import { ArrowRight, Bell, ChevronDown, Search } from "lucide-react";
 
 import { HERO_INK_COLOURS, renditionUrl, type HomeHeroSlideDTO } from "@effy/shared-types";
 
-import { categoryIconComponent } from "../category-icon";
-
 /**
  * 126 Home hero: one slide drawn as the approved "editorial poster" - the slide's colour, its words in the ink the server chose,
  * the picture (or glyph) on the right and never under the words, a pill button in the ink with the colour as its words. Used by
@@ -17,6 +15,8 @@ import { categoryIconComponent } from "../category-icon";
  *    then fades in while moving 14px from the right (280ms; at once when cached or under reduced motion) - never a placeholder;
  *  · `size="phone"` is the app's top of Home (status bar, address or effy., bell, the search on the bottom edge) for the preview,
  *    drawn to the app's own measures (60% of the screen, a 206px headline column, a 250px picture).
+ *  · the glyph (a slide with no picture) is drawn by the CALLER and passed in as `glyph`: importing the category icon set here
+ *    put all of it in the website's first-load JavaScript for Home (over its budget). customer-web draws it on the server.
  */
 
 export type HomeHeroPosterSlide = Pick<
@@ -49,6 +49,11 @@ export interface HomeHeroPosterProps {
   place?: string | null;
   /** `sizes` for the picture's copies. */
   imageSizes?: string;
+  /**
+   * The slide's glyph as an icon element, drawn where there is no picture: `categoryIconComponent(slide.glyph)` from
+   * `@effy/web-kit/category-icon`, rendered with `size="100%"` and `strokeWidth={1.75}`. It takes the ink by `currentColor`.
+   */
+  glyph: ReactNode;
   children?: ReactNode;
 }
 
@@ -103,15 +108,15 @@ function Picture({ picture, imageSizes, style }: { picture: NonNullable<HomeHero
   );
 }
 
-function Glyph({ slide, ink, size, style }: { slide: HomeHeroPosterSlide; ink: string; size: number; style: CSSProperties }) {
-  const Icon = categoryIconComponent(slide.glyph);
+function Glyph({ glyph, ink, size, style }: { glyph: ReactNode; ink: string; size: number; style: CSSProperties }) {
+  const inner = Math.round(size * 0.49);
   return (
     <span
       data-testid="home-hero-glyph"
       aria-hidden
       style={{ ...style, width: size, height: size, borderRadius: "50%", background: alpha(ink, 0.14), display: "grid", placeItems: "center" }}
     >
-      <Icon color={ink} size={Math.round(size * 0.49)} strokeWidth={1.75} />
+      <span style={{ width: inner, height: inner, color: ink, display: "grid" }}>{glyph}</span>
     </span>
   );
 }
@@ -185,7 +190,7 @@ function Dots({ dots, ink }: { dots: { count: number; index: number }; ink: stri
   );
 }
 
-export function HomeHeroPoster({ slide, size = "wide", appearance = "light", href, onOpen, link, dots, place, imageSizes, children }: HomeHeroPosterProps) {
+export function HomeHeroPoster({ slide, size = "wide", appearance = "light", href, onOpen, link, dots, place, imageSizes, glyph, children }: HomeHeroPosterProps) {
   const ink = HERO_INK_COLOURS[slide.ink];
   if (size === "phone") {
     const page = appearance === "dark" ? { ground: "#18181B", field: "#27272A", text: "#A1A1AA" } : { ground: "#FFFFFF", field: "#FFFFFF", text: "#71717A" };
@@ -217,7 +222,7 @@ export function HomeHeroPoster({ slide, size = "wide", appearance = "light", hre
           </div>
           {/* Centred between the header and the search; the picture rides on the headline and the dots on the button's row (see Words). */}
           <div style={{ position: "absolute", left: 20, right: 0, top: 24 + 64, bottom: SEARCH_HALF, display: "flex", alignItems: "center" }}>
-            <Words slide={slide} ink={ink} phone art={phoneArt(slide, ink)} aside={dots && dots.count > 1 ? <Dots dots={dots} ink={ink} /> : undefined} />
+            <Words slide={slide} ink={ink} phone art={phoneArt(slide, ink, glyph)} aside={dots && dots.count > 1 ? <Dots dots={dots} ink={ink} /> : undefined} />
           </div>
         </div>
         <div
@@ -241,7 +246,7 @@ export function HomeHeroPoster({ slide, size = "wide", appearance = "light", hre
       style={{ position: "absolute", top: "50%", right: "calc(-1 * clamp(36px, 6vw, 84px))", marginTop: "calc(-1 * clamp(100px, 18vw, 200px))", width: "clamp(200px, 36vw, 400px)", height: "clamp(200px, 36vw, 400px)" }}
     />
   ) : (
-    <Glyph slide={slide} ink={ink} size={200} style={{ position: "absolute", top: "50%", right: "clamp(24px, 5vw, 64px)", marginTop: -100 }} />
+    <Glyph glyph={glyph} ink={ink} size={200} style={{ position: "absolute", top: "50%", right: "clamp(24px, 5vw, 64px)", marginTop: -100 }} />
   );
   return (
     <section
@@ -353,11 +358,11 @@ function appHeadline(text: string, family: string): { size: number; width: numbe
  * The picture in the phone preview: 250px, its middle level with the headline's, its right edge 62px past the screen's
  * (360 − 20 column start + 62 − 250 = 152px from the headline's left) - drawn under the words (z-index −1, see Words).
  */
-function phoneArt(slide: HomeHeroPosterSlide, ink: string): ReactNode {
+function phoneArt(slide: HomeHeroPosterSlide, ink: string, glyph: ReactNode): ReactNode {
   if (slide.picture?.url) {
     return <Picture picture={slide.picture} imageSizes="250px" style={{ position: "absolute", top: "50%", left: 152, marginTop: -125, width: 250, height: 250, zIndex: -1 }} />;
   }
-  return <Glyph slide={slide} ink={ink} size={180} style={{ position: "absolute", top: "50%", left: 360 - 20 - 20 - 180, marginTop: -90, zIndex: -1 }} />;
+  return <Glyph glyph={glyph} ink={ink} size={180} style={{ position: "absolute", top: "50%", left: 360 - 20 - 20 - 180, marginTop: -90, zIndex: -1 }} />;
 }
 
 /** The poster's shape while the home answer loads: its own band with bones where the words and picture will be. */

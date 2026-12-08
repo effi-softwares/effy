@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 
 import type { HomeHeroSlideDTO } from "@effy/shared-types"
+import { HomeHeroGlyph } from "@effy/web-kit/category-icon"
 import { HomeHeroPosterSkeleton } from "@effy/web-kit/home-hero"
 
 import { btnClass } from "@/components/storefront/actions"
@@ -34,7 +35,10 @@ export function HomeHero({ slides, side }: { slides: HomeHeroSlideDTO[]; side: P
     <section aria-roledescription="carousel" aria-label="Featured" className="container pt-6">
       <div className={tiles.length > 0 ? "grid gap-4 lg:grid-cols-3" : undefined}>
         <div className={cn("relative isolate flex flex-col overflow-hidden rounded-3xl", tiles.length > 0 && "lg:col-span-2")}>
-          <HomeHeroCarousel slides={slides.map((slide) => ({ slide, href: heroHref(slide.target) }))} />
+          <HomeHeroCarousel
+            // The glyph is drawn here, on the server: the icon set never reaches the browser (Home's first-load budget).
+            slides={slides.map((slide) => ({ slide, href: heroHref(slide.target), glyph: <HomeHeroGlyph glyph={slide.glyph} /> }))}
+          />
         </div>
         {tiles.length > 0 ? (
           // Stacked, equal rows, and absent below `md` - a phone gets the hero and then the store.

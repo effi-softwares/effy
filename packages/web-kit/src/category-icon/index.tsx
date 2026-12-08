@@ -138,3 +138,13 @@ export function CategoryGlyph({ icon, ...props }: { icon: CategoryIcon | null | 
   const Icon = categoryIconComponent(icon)
   return <Icon aria-hidden {...props} />
 }
+
+/**
+ * 126: a home hero slide's glyph as the element `HomeHeroPoster` takes (`glyph`): fills its box, takes the ink by
+ * `currentColor`. Render it where the icon set is cheap - on the server (customer-web) or in back-office - never inside the
+ * poster, or every icon ships to the website's Home.
+ */
+export function HomeHeroGlyph({ glyph }: { glyph: CategoryIcon | null | undefined }) {
+  const Icon = categoryIconComponent(glyph)
+  return <Icon size="100%" strokeWidth={1.75} />
+}
