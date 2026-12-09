@@ -49,4 +49,16 @@ class LegalLinksTest {
         assertEquals(LegalLinkTarget.None, d("javascript:alert(1)"))
         assertEquals(LegalLinkTarget.None, d("terms"))
     }
+
+    @Test
+    fun `the app's own pages - only those the app says it has (128 A)`() {
+        val pages = setOf("/orders", "/account/points")
+        fun app(href: String) = legalLinkTarget(href, customer, host, hasDocumentList = true, isAppPage = { it in pages })
+        assertEquals(LegalLinkTarget.AppPage("/orders"), app("/orders"))
+        assertEquals(LegalLinkTarget.AppPage("/orders"), app("/orders/?from=help#top"))
+        assertEquals(LegalLinkTarget.AppPage("/account/points"), app("/account/points"))
+        assertEquals(LegalLinkTarget.None, app("/sign-in"), "a page the app does not open is not a link")
+        assertEquals(LegalLinkTarget.Document("eula"), app("/legal/eula"), "documents keep their own rule")
+        assertEquals(LegalLinkTarget.None, c("/orders"), "no pages unless the caller names them")
+    }
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * legal:check. Fails on drift (the generated TS, the apps' built-in sets or the parser fixtures differ from a fresh build), integrity (a manifest
+ * legal:check. Fails on drift (the generated TS, the apps' built-in sets or the parser fixtures differ from a fresh build;
+ * an app's dependency files changed since `make licences`), integrity (a manifest
  * slug with no document, or a stray directory) and broken /legal/<slug> links. An unresolved
  * [UPPER_SNAKE] placeholder warns, and fails only with `--release`.
  */
@@ -19,6 +20,8 @@ import {
   emitBuiltInSet,
   MARKDOWN_FIXTURE_KT_PATH,
   emitMarkdownFixtureKotlin,
+  LICENCE_LOCK_PATH,
+  licenceFingerprints,
 } from "./build.mjs"
 
 const RELEASE = process.argv.includes("--release")
@@ -63,6 +66,16 @@ try {
 const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : "")
 if (emitConsentTs(consent) !== read(CONSENT_TS_PATH)) fail("drift: src/generated/consent.ts is stale - run `legal:gen` and commit.")
 if (emitConsentKotlin(consent) !== read(CONSENT_KT_PATH)) fail("drift: mobile MarketingConsent.kt is stale - run `legal:gen` and commit.")
+
+// 128 A: each app's open-source licences were made from its dependency files as they are now.
+{
+  const lock = existsSync(LICENCE_LOCK_PATH) ? JSON.parse(readFileSync(LICENCE_LOCK_PATH, "utf8")).files ?? {} : {}
+  const now = licenceFingerprints()
+  const changed = Object.keys(now).filter((path) => now[path] !== lock[path])
+  if (changed.length) {
+    fail(`the open-source licences are out of date (${changed.join(", ")} changed) - run \`make licences\` and commit.`)
+  }
+}
 
 // Unresolved placeholder (fails with --release)
 const placeholder = /\[[A-Z][A-Z0-9_]{2,}\]/g

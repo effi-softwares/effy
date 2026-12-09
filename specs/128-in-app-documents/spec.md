@@ -174,6 +174,28 @@ A customer opens Account › Legal & policies and sees every customer document, 
 - **SC-006**: In testing, none of these reaches a phone, each being refused by the publish: an uncommitted change, broken formatting, an unfilled gap in production, or a missing document.
 - **SC-007**: No driver document appears in the customer app and no customer document in the driver app, and the driver app opens none of its documents in a browser.
 
+## Amendment A - Help, common questions and open-source licences (2026-12-08)
+
+After 128 was built, three pieces of writing in the apps were still fixed at release: the customer help answers (written
+twice, once for the website and once for the app, and already different), the driver app's "Common questions", and no
+open-source licences at all. They move onto the same path.
+
+- **FR-024**: The customer help answers MUST be one document for customers, kept out of the policy lists, from which the
+  website's Help page and the customer app's Help screen both draw their questions, grouped by topic. A wording change
+  reaches both like any other document.
+- **FR-025**: A help answer that points at one of the customer's own pages (their orders, addresses, points, payment
+  methods, security, privacy, deleting the account) MUST open that page inside the customer app, and on the website.
+- **FR-026**: The help answer on deleting an account MUST be, word for word, the one statement of it (122).
+- **FR-027**: The driver app's common questions MUST be a section of the driver handbook, and its Help screen MUST draw
+  them from the handbook it holds: one place for the wording, readable offline.
+- **FR-028**: Each app MUST list the open-source software it includes, with each component's licence and the licence
+  texts, as a document for its audience. The list MUST be generated from what the app is built with, MUST refuse a
+  licence it has not been told about, and the checks MUST fail when the app's dependencies change and the list was not
+  generated again.
+
+- **SC-008**: The website's Help page and the customer app's Help screen show the same questions and answers.
+- **SC-009**: A dependency change that is not followed by a fresh licence list fails the document checks.
+
 ## Assumptions
 
 - **The wording is unchanged.** This feature changes how documents reach the apps; it does not rewrite any document. The open policy gaps (`[DRIVER_RECORD_RETENTION]`, `[UNATTENDED_DELIVERY_RULE]`, `[AGE_RESTRICTED_DELIVERY_RULE]`, `[ACCIDENT_REPORT_STEPS]`) and legal review stay open.

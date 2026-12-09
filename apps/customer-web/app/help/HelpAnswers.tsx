@@ -1,10 +1,13 @@
 "use client"
 
-import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { ChevronDown, Search } from "lucide-react"
 
-import { HELP_ANSWERS, HELP_TOPICS } from "./answers"
+/** One topic of the `help` document, drawn on the server (page.tsx). */
+export interface HelpTopic {
+  title: string
+  answers: { id: string; question: string; /** The answer's plain words, for the search. */ words: string; answer: ReactNode }[]
+}
 
 /**
  * The answers, grouped by topic, with a search that narrows them on the page.
@@ -15,17 +18,19 @@ import { HELP_ANSWERS, HELP_TOPICS } from "./answers"
  *
  * A search with no match says so and points at the message form, which is always below.
  */
-export function HelpAnswers() {
+export function HelpAnswers({ topics }: { topics: HelpTopic[] }) {
   const [query, setQuery] = useState("")
   const q = query.trim().toLowerCase()
 
   const matches = useMemo(
     () =>
-      q
-        ? HELP_ANSWERS.filter((a) => `${a.question} ${a.answer} ${a.topic}`.toLowerCase().includes(q))
-        : HELP_ANSWERS,
-    [q],
+      topics.map((t) => ({
+        ...t,
+        answers: q ? t.answers.filter((a) => `${a.question} ${a.words} ${t.title}`.toLowerCase().includes(q)) : t.answers,
+      })),
+    [q, topics],
   )
+  const count = matches.reduce((n, t) => n + t.answers.length, 0)
 
   return (
     <div>
@@ -42,10 +47,10 @@ export function HelpAnswers() {
       </label>
 
       <p role="status" aria-live="polite" className="sr-only">
-        {q ? `${matches.length} ${matches.length === 1 ? "answer" : "answers"}` : ""}
+        {q ? `${count} ${count === 1 ? "answer" : "answers"}` : ""}
       </p>
 
-      {matches.length === 0 ? (
+      {count === 0 ? (
         <p className="mt-8 rounded-lg bg-muted p-4 text-sm">
           No answer matches “{query.trim()}”.{" "}
           <a href="#message" className="font-medium text-primary underline underline-offset-4">
@@ -55,12 +60,11 @@ export function HelpAnswers() {
         </p>
       ) : (
         <div className="mt-8 grid gap-x-12 gap-y-8 lg:grid-cols-2">
-          {HELP_TOPICS.map((topic) => {
-            const answers = matches.filter((a) => a.topic === topic)
+          {matches.map(({ title, answers }) => {
             if (answers.length === 0) return null
             return (
-              <section key={topic}>
-                <h2 className="text-lg font-semibold">{topic}</h2>
+              <section key={title}>
+                <h2 className="text-lg font-semibold">{title}</h2>
                 <div className="mt-2 divide-y border-y">
                   {answers.map((a) => (
                     <details key={a.id} className="group" open={q ? true : undefined}>
@@ -71,14 +75,7 @@ export function HelpAnswers() {
                           className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
                         />
                       </summary>
-                      <div className="pb-4 text-sm leading-relaxed text-muted-foreground">
-                        <p>{a.answer}</p>
-                        {a.link && (
-                          <Link href={a.link.href} className="mt-2 inline-block font-medium text-primary underline underline-offset-4">
-                            {a.link.label}
-                          </Link>
-                        )}
-                      </div>
+                      <div className="pb-4 text-sm leading-relaxed text-muted-foreground">{a.answer}</div>
                     </details>
                   ))}
                 </div>

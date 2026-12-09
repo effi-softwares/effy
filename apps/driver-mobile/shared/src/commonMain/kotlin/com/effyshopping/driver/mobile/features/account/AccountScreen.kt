@@ -74,6 +74,7 @@ import com.effyshopping.driver.mobile.resources.lucide_circle_help
 import com.effyshopping.driver.mobile.resources.lucide_file_text
 import com.effyshopping.driver.mobile.resources.lucide_shield
 import com.effyshopping.driver.mobile.resources.lucide_info
+import com.effyshopping.driver.mobile.resources.lucide_scroll_text
 import com.effyshopping.driver.mobile.resources.lucide_key_round
 import com.effyshopping.driver.mobile.resources.lucide_lock
 import com.effyshopping.driver.mobile.resources.lucide_log_out
@@ -104,7 +105,8 @@ fun AccountScreen(
     dispatchPhone: String?,
     hubDeskPhone: String?,
     onDial: (String) -> Unit,
-    /** 128: opens one of the driver's documents (`driver-privacy`, `driver-terms`, `driver-handbook`) in the app. */
+    /** 128: opens one of the driver's documents (`driver-privacy`, `driver-terms`, `driver-handbook`,
+     *  `driver-open-source-licences`) in the app. */
     onOpenDocument: (String) -> Unit,
     /** Stops and drops still on the driver's run, for the sign-out sheet; null when not known. */
     outstandingWork: Int? = null,
@@ -213,6 +215,7 @@ fun AccountScreen(
         DriverRows(inset = DriverEdge) {
             DriverListRow("Driver privacy notice", Res.drawable.lucide_shield, meta = "What Effy holds about you, and why", onClick = { onOpenDocument("driver-privacy") })
             DriverListRow("Driver app terms of use", Res.drawable.lucide_file_text, onClick = { onOpenDocument("driver-terms") })
+            DriverListRow("Open-source licences", Res.drawable.lucide_scroll_text, onClick = { onOpenDocument("driver-open-source-licences") })
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = DriverEdge).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

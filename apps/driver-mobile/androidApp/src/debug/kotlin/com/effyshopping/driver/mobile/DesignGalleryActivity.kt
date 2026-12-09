@@ -400,7 +400,7 @@ private fun Gallery(screen: String) {
             ) { route ->
                 if (route != DriverTab.TODAY.name) com.effyshopping.driver.mobile.core.presentation.StatusBarOn(com.effyshopping.driver.mobile.core.theme.LocalEffyDark.current)
                 when (route) {
-                    "inbox" -> com.effyshopping.driver.mobile.features.account.HelpScreen(driver, { deep = false }, "0390000000", "0390000001", {}, {})
+                    "inbox" -> com.effyshopping.driver.mobile.features.account.HelpScreen(driver, { deep = false }, "0390000000", "0390000001", {}, {}, com.effyshopping.mobile.kit.legal.LegalDocsState.Loading, "")
                     DriverTab.TODAY.name -> TodayScreen(
                         driver, TodayUiState(dutyStatus = DutyStatus.ON_DUTY, today = Today(Phase.IDLE, null, null, emptyList(), 0)), noop, noop, noop, { _, _ -> }, { _, _ -> }, { _, _ -> }, {},
                         bell = { com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell(2, { deep = true }) }, onCallDispatch = noop,

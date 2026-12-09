@@ -11,5 +11,8 @@
   { "slug": "about", "category": "info", "order": 10, "audience": "customer" },
   { "slug": "driver-privacy", "category": "legal", "order": 11, "audience": "driver" },
   { "slug": "driver-terms", "category": "legal", "order": 12, "audience": "driver" },
-  { "slug": "driver-handbook", "category": "guide", "order": 13, "audience": "driver" }
+  { "slug": "driver-handbook", "category": "guide", "order": 13, "audience": "driver" },
+  { "slug": "help", "category": "guide", "order": 14, "audience": "customer" },
+  { "slug": "open-source-licences", "category": "info", "order": 15, "audience": "customer" },
+  { "slug": "driver-open-source-licences", "category": "info", "order": 16, "audience": "driver" }
 ]

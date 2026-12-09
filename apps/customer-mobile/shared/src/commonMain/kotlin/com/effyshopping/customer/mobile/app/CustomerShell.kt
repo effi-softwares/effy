@@ -790,9 +790,9 @@ fun CustomerShell(
                 }
                 // Three routes, one help page (Help board). The old keys stay so a restored back
                 // stack still resolves.
-                entry<CustomerNavKey.Faqs> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
-                entry<CustomerNavKey.HelpCenter> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
-                entry<CustomerNavKey.CustomerService> { HelpScreen(onOpenOrders = { navState.openOrders() }) }
+                entry<CustomerNavKey.Faqs> { HelpScreen(container, onOpenOrders = { navState.openOrders() }) }
+                entry<CustomerNavKey.HelpCenter> { HelpScreen(container, onOpenOrders = { navState.openOrders() }) }
+                entry<CustomerNavKey.CustomerService> { HelpScreen(container, onOpenOrders = { navState.openOrders() }) }
                 entry<CustomerNavKey.Feedback>(metadata = PinnedBarPage) {
                     val vm = remember { container.feedbackViewModel() }
                     FeedbackScreen(viewModel = vm, onBack = { navState.pop() })

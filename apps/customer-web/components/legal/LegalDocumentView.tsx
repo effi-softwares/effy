@@ -123,6 +123,17 @@ export function LegalBody({ slug }: { slug: string }) {
   )
 }
 
+/** A piece of document Markdown on its own - a help answer (128 A): the same blocks, links and type as a document. */
+export function LegalMarkdown({ markdown }: { markdown: string }) {
+  return (
+    <div className="space-y-3">
+      {parseMarkdown(markdown).map((block, i) => (
+        <BlockView key={i} block={block} />
+      ))}
+    </div>
+  )
+}
+
 function BlockView({ block, id }: { block: Block; id?: string }) {
   switch (block.kind) {
     case "heading": {

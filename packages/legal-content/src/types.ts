@@ -14,10 +14,13 @@ export type DocumentSlug =
   | "driver-privacy"
   | "driver-terms"
   | "driver-handbook"
+  | "help"
+  | "open-source-licences"
+  | "driver-open-source-licences"
 
 /**
- * `legal` = an agreement/notice; `info` = informational (about, acknowledgements); `guide` = how to do the work (the driver
- * handbook), served at its own address, never under /legal.
+ * `legal` = an agreement/notice; `info` = informational (about, the open-source licences); `guide` = how to do things (the
+ * driver handbook, the customer help answers), served at its own address, never under /legal and never in a policy list.
  */
 export type DocumentCategory = "legal" | "info" | "guide"
 

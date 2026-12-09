@@ -338,7 +338,8 @@ Then **Dashboard › Set up your app**, every item:
 6. **Submit and roll out.** Play: staged rollout. Apple: phased release. Halt or pause if
    Crashlytics shows a new crash.
 7. **Documents first:** if a document changed, `make legal-docs ENV=prod` before the store build (128) - phones that already
-   have the app get the new wording without it; the build carries it as its built-in copy.
+   have the app get the new wording without it; the build carries it as its built-in copy. If a dependency changed,
+   `make licences` first and commit (128 A): the checks refuse a stale open-source licences list.
    **Raise "latest"** for each platform **after** that store shows the build live: edit
    `config/app-updates/prod/<app>.json`, commit, `make app-updates ENV=prod`. Raise "recommended" too
    for an important release. Rules: [config/app-updates/README.md](../../config/app-updates/README.md).

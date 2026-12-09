@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.presentation.DriverDivider
 import com.effyshopping.driver.mobile.core.presentation.DriverInlineBar
@@ -68,14 +69,7 @@ fun DriverDocumentScreen(
     LaunchedEffect(slug) { documents.refresh() }
 
     val uriHandler = LocalUriHandler.current
-    val onLink: (LegalLinkTarget) -> Unit = { target ->
-        when (target) {
-            is LegalLinkTarget.Document -> onOpenDocument(target.slug)
-            is LegalLinkTarget.Browser -> runCatching { uriHandler.openUri(target.url) }
-            is LegalLinkTarget.Mail -> runCatching { uriHandler.openUri(target.uri) }
-            LegalLinkTarget.DocumentList, LegalLinkTarget.None -> Unit
-        }
-    }
+    val onLink: (LegalLinkTarget) -> Unit = { openDriverLegalLink(it, uriHandler, onOpenDocument) }
 
     val taken = shown.value
     val doc = taken?.first
@@ -110,6 +104,19 @@ fun DriverDocumentScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Where a link in a driver document goes: another driver document inside the app, a website or an email to the phone.
+ * The driver app names no pages of its own and has no list of documents, so those links are words only.
+ */
+internal fun openDriverLegalLink(target: LegalLinkTarget, uriHandler: UriHandler, onOpenDocument: (String) -> Unit) {
+    when (target) {
+        is LegalLinkTarget.Document -> onOpenDocument(target.slug)
+        is LegalLinkTarget.Browser -> runCatching { uriHandler.openUri(target.url) }
+        is LegalLinkTarget.Mail -> runCatching { uriHandler.openUri(target.uri) }
+        is LegalLinkTarget.AppPage, LegalLinkTarget.DocumentList, LegalLinkTarget.None -> Unit
     }
 }
 

@@ -9,8 +9,16 @@ import {
   requiredSlugs,
   parseMarkdown,
   MarkdownSubsetError,
+  questionGroups,
 } from "./index"
-import { DELETION_GRACE_DAYS, DELIVERY_PHOTO_DAYS, ERASED_ITEMS, KEPT_ITEMS, PUBLIC_DELETION_TIMELINE } from "../../shared-types/src/account-deletion"
+import {
+  DELETION_GRACE_DAYS,
+  DELETION_HELP_ANSWER,
+  DELIVERY_PHOTO_DAYS,
+  ERASED_ITEMS,
+  KEPT_ITEMS,
+  PUBLIC_DELETION_TIMELINE,
+} from "../../shared-types/src/account-deletion"
 import { retainedAfterDeletion, subProcessors } from "./inventory"
 
 describe("legal document catalogue", () => {
@@ -97,7 +105,7 @@ describe("markdown subset parser", () => {
 describe("driver documents - for the driver app, never the customer's", () => {
   it("the storefront sees customer documents only (each app's set is tested below)", () => {
     expect(allDocuments().every((d) => d.audience === "customer")).toBe(true)
-    expect(allDocuments("driver").map((d) => d.slug)).toEqual(["driver-privacy", "driver-terms", "driver-handbook"])
+    expect(allDocuments("driver").map((d) => d.slug)).toEqual(["driver-privacy", "driver-terms", "driver-handbook", "driver-open-source-licences"])
   })
 
   it("the handbook is a guide, never listed with the legal documents", () => {
@@ -157,3 +165,48 @@ describe("128 - the Markdown fixtures and the apps' built-in sets", () => {
     })
   }
 })
+
+// 128 amendment A - the questions inside the customer help answers and the driver handbook.
+describe("128 A - questions inside documents", () => {
+  const fixtures = JSON.parse(readFileSync(join(__dirname, "markdown.fixtures.json"), "utf8")) as {
+    questions: { name: string; input: string; groups: unknown }[]
+  }
+
+  it("every questions fixture splits to exactly its groups", () => {
+    expect(fixtures.questions.length).toBeGreaterThan(2)
+    for (const c of fixtures.questions) expect(questionGroups(c.input), c.name).toEqual(c.groups)
+  })
+
+  it("the help answers: four topics, a guide for customers, never a policy", () => {
+    const help = getDocument("help")
+    expect(help.audience).toBe("customer")
+    expect(help.category).toBe("guide")
+    const groups = questionGroups(help.body)
+    expect(groups.map((g) => g.title)).toEqual(["Orders & delivery", "Payments & refunds", "Effy points", "Your account"])
+    for (const g of groups) for (const q of g.questions) expect(q.answer.length, q.question).toBeGreaterThan(20)
+  })
+
+  it("the help answer on deleting an account is the one statement of it, word for word (122)", () => {
+    const answer = questionGroups(getDocument("help").body)
+      .flatMap((g) => g.questions)
+      .find((q) => q.question === "How do I delete my account?")
+    expect(answer).toBeDefined()
+    const words = parseMarkdown(answer!.answer)[0]
+    expect(words?.kind).toBe("paragraph")
+    expect(words?.kind === "paragraph" && words.runs.map((r) => r.text).join("")).toBe(DELETION_HELP_ANSWER)
+  })
+
+  it("the help answers name no supplier count, no fee amount and no delivery date (customer words)", () => {
+    const body = getDocument("help").body
+    expect(body).not.toMatch(/\$\d/)
+    expect(body).not.toMatch(/\b(shop|shops|supplier|suppliers|package|packages)\b/i)
+  })
+
+  it("the driver handbook ends with its common questions", () => {
+    const groups = questionGroups(getDocument("driver-handbook").body)
+    const common = groups.find((g) => g.title === "Common questions")
+    expect(common?.questions.length).toBeGreaterThanOrEqual(6)
+    expect(groups.at(-1)?.title).toBe("Common questions")
+  })
+})
+

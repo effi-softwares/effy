@@ -55,8 +55,9 @@ fun LegalIndexScreen(container: AppContainer) {
             return@EffyPage
         }
         val open: (LegalDoc) -> Unit = { nav.push(CustomerNavKey.LegalDocument(it.slug)) }
+        // 128 A: a guide (the help answers) is drawn by its own screen, never listed with the documents.
         val legal = ready.documents.filter { it.category == "legal" }
-        val about = ready.documents.filter { it.category != "legal" }
+        val about = ready.documents.filter { it.category != "legal" && it.category != "guide" }
         if (legal.isNotEmpty()) {
             EffyGroup(caption = "Policies and agreements") {
                 legal.forEach { doc ->
@@ -118,12 +119,14 @@ fun LegalDocumentScreen(container: AppContainer, slug: String) {
                     slugsInSet = taken.second,
                     webSiteHost = AppConfig.webSiteHost,
                     hasDocumentList = true,
+                    isAppPage = ::isCustomerAppPage,
                     onLink = { target ->
                         openLegalLink(
                             target,
                             uriHandler,
                             onOpenDocument = { nav.push(CustomerNavKey.LegalDocument(it)) },
                             onOpenList = { nav.push(CustomerNavKey.LegalIndex) },
+                            onOpenPage = { openCustomerAppPage(container, it) },
                         )
                     },
                 )

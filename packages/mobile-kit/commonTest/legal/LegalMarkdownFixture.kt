@@ -400,6 +400,73 @@ internal const val LEGAL_MARKDOWN_FIXTURE: String = """
         }
       ]
     }
+  ],
+  "_comment_questions": "128 amendment A - questionGroups (TypeScript) and legalQuestionGroups (Kotlin): ## starts a group, ### a question, the rest is its answer (Markdown, trimmed).",
+  "questions": [
+    {
+      "name": "a topic with two questions",
+      "input": "## Orders\n\n### Who delivers?\n\nIt depends.\n\n[Your orders](/orders)\n\n### When?\n\nIn your window.",
+      "groups": [
+        {
+          "title": "Orders",
+          "questions": [
+            {
+              "question": "Who delivers?",
+              "answer": "It depends.\n\n[Your orders](/orders)"
+            },
+            {
+              "question": "When?",
+              "answer": "In your window."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "text before the first question belongs to the group, and a group with no question is left out",
+      "input": "Intro words.\n\n## Signing in\n\nUse your email.\n\n## Common questions\n\nAsk away.\n\n### Is my work saved?\n\nYes.\n\n- on this phone\n- sent later",
+      "groups": [
+        {
+          "title": "Common questions",
+          "questions": [
+            {
+              "question": "Is my work saved?",
+              "answer": "Yes.\n\n- on this phone\n- sent later"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a question before any topic is in an untitled group; a level-1 heading ends an answer",
+      "input": "### First?\n\nOne.\n\n# Title\n\nNot an answer.",
+      "groups": [
+        {
+          "title": "",
+          "questions": [
+            {
+              "question": "First?",
+              "answer": "One."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Windows line ends; a heading needs its space",
+      "input": "## A\r\n\r\n### Q?\r\n\r\nLine one\r\nline two\r\n\r\n##Not a heading",
+      "groups": [
+        {
+          "title": "A",
+          "questions": [
+            {
+              "question": "Q?",
+              "answer": "Line one\nline two\n\n##Not a heading"
+            }
+          ]
+        }
+      ]
+    }
   ]
 }
 """

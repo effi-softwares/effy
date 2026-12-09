@@ -1,6 +1,11 @@
 package com.effyshopping.customer.mobile.features.legal
 
+import com.effyshopping.customer.mobile.core.nav.CustomerNavKey
+import com.effyshopping.customer.mobile.features.help.presentation.helpTopics
+import com.effyshopping.customer.mobile.features.legal.presentation.customerAppPage
+import com.effyshopping.customer.mobile.features.legal.presentation.isCustomerAppPage
 import com.effyshopping.mobile.kit.legal.DecodedLegalDocuments
+import com.effyshopping.mobile.kit.legal.LegalDocsState
 import com.effyshopping.mobile.kit.legal.LegalBlock
 import com.effyshopping.mobile.kit.legal.LegalDocumentSet
 import com.effyshopping.mobile.kit.legal.LegalLinkTarget
@@ -24,7 +29,7 @@ class LegalCatalogueTest {
     private val requiredSlugs = listOf(
         "privacy-policy", "terms-of-service", "refunds-returns", "delivery-policy",
         "promotions-terms", "food-safety-allergens", "cookies-tracking", "acceptable-use",
-        "eula", "about",
+        "eula", "about", "help", "open-source-licences",
     )
 
     private val set: LegalDocumentSet by lazy {
@@ -89,6 +94,34 @@ class LegalCatalogueTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun theHelpAnswersAreTheHelpDocument_andTheirLinksOpenTheApp() {
+        // 128 A: Help draws these topics; a link opens a document or one of the shopper's own pages, and only Sign in
+        // (which the app shows by itself when it is needed) is words only.
+        val topics = helpTopics(LegalDocsState.Ready(docs))
+        assertEquals(listOf("Orders & delivery", "Payments & refunds", "Effy points", "Your account"), topics?.map { it.title })
+        assertTrue(topics!!.sumOf { it.questions.size } >= 15)
+        val slugs = docs.map { it.slug }.toSet()
+        val help = docs.first { it.slug == "help" }
+        assertEquals("guide", help.category, "Help is never listed with the documents")
+        for (href in collectHrefs(parseLegalMarkdown(help.body)).filter { it.startsWith("/") && it != "/sign-in" }) {
+            val target = legalLinkTarget(href, slugs, webSiteHost = "", hasDocumentList = true, isAppPage = ::isCustomerAppPage)
+            assertTrue(target is LegalLinkTarget.Document || target is LegalLinkTarget.AppPage, "Help links to $href, which the app cannot open")
+        }
+        assertEquals(null, helpTopics(LegalDocsState.Loading))
+    }
+
+    @Test
+    fun theShoppersOwnPagesByTheirWebsiteAddress() {
+        assertEquals(CustomerNavKey.Orders, customerAppPage("/orders"))
+        assertEquals(CustomerNavKey.OrderDetail("abc"), customerAppPage("/orders/abc"))
+        assertEquals(null, customerAppPage("/orders/abc/def"))
+        assertEquals(CustomerNavKey.Points, customerAppPage("/account/points"))
+        assertEquals(CustomerNavKey.DeleteAccount, customerAppPage("/delete-account"))
+        assertEquals(null, customerAppPage("/sign-in"))
+        assertEquals(null, customerAppPage("/checkout"))
     }
 
     private fun collectHrefs(blocks: List<LegalBlock>): List<String> {

@@ -475,3 +475,28 @@ Across:       US1 (driver app), US3 (ops), US4 (customer app) touch disjoint fil
 3. **Then US4:** the customer app moves to the same module and the generated Kotlin goes.
 4. **Then polish and records.** Hand the user: `make apply ENV=dev` → set `LEGAL_PUBLISH_ROLE_DEV` and
    `AWS_REGION_DEV` → `make legal-docs ENV=dev` → build both apps.
+
+## Phase 8: Amendment A - help, common questions, open-source licences (FR-024–FR-028)
+
+- [X] T046 Add `help` (customer, guide), `open-source-licences` (customer, info) and `driver-open-source-licences`
+  (driver, info) to `packages/legal-content/src/manifest.json` and `types.ts`; write `documents/help/v1.md` from the
+  website's answers (`apps/customer-web/app/help/answers.ts`) plus the app's delivery-windows answer, as
+  `## Topic` / `### Question` / answer.
+- [X] T047 Add `## Common questions` to `documents/driver-handbook/v1.md` from the driver app's `HELP_QUESTIONS`.
+- [X] T048 One question splitter: `questionGroups` in `packages/legal-content/src/questions.ts` and
+  `legalQuestionGroups` in `packages/mobile-kit/common/legal/LegalQuestions.kt`, both held to the `questions` cases in
+  `markdown.fixtures.json`.
+- [X] T049 `LegalLinkTarget.AppPage` and `isAppPage` in `packages/mobile-kit/common/legal/LegalLinks.kt` (and the two
+  renderers); tests in `LegalLinksTest.kt`; `contracts/in-app-links.md` updated.
+- [X] T050 Customer app: `HelpScreen` draws its questions from the `help` document (links open the app's own pages:
+  `customerAppPage`), `LegalIndexScreen` leaves guides out; `FAQS` removed.
+- [X] T051 Driver app: `HelpScreen` draws its questions from the handbook's Common questions; `HELP_QUESTIONS` removed;
+  Account › Privacy and terms gains "Open-source licences".
+- [X] T052 Website: `/help` draws from the `help` document; `answers.ts` removed; the deletion answer is held to
+  `DELETION_HELP_ANSWER` by `documents.test.ts`.
+- [X] T053 `make licences`: `packages/legal-content/scripts/licences.mjs` reads each app's Android release runtime
+  classpath (each component's licence from its published POM) and its Swift packages, maps licences through
+  `src/licences/licences.json` (refusing an unknown one), writes the two licence documents with the licence texts, and
+  records the dependency files' fingerprints in `src/licences/inputs.lock.json`; `legal:check` fails when they differ.
+- [X] T054 Records: FEATURE-HISTORY, CLAUDE.md, the release runbook (run `make licences` before a store build), memory.
+

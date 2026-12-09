@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -28,9 +29,13 @@ import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.presentation.DriverGroup
 import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverInlineBar
+import com.effyshopping.driver.mobile.core.presentation.DriverLoading
+import com.effyshopping.driver.mobile.core.presentation.DriverSkeletonText
 import com.effyshopping.driver.mobile.core.presentation.DriverRow
 import com.effyshopping.driver.mobile.core.presentation.DriverSectionLabel
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
+import com.effyshopping.driver.mobile.features.documents.driverLegalLook
+import com.effyshopping.driver.mobile.features.documents.openDriverLegalLink
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_chevron_down
@@ -38,23 +43,21 @@ import com.effyshopping.driver.mobile.resources.lucide_chevron_up
 import com.effyshopping.driver.mobile.resources.lucide_file_text
 import com.effyshopping.driver.mobile.resources.lucide_map_pin
 import com.effyshopping.driver.mobile.resources.lucide_phone
+import com.effyshopping.mobile.kit.legal.LegalDocsState
+import com.effyshopping.mobile.kit.legal.LegalDocumentBody
+import com.effyshopping.mobile.kit.legal.LegalQuestion
+import com.effyshopping.mobile.kit.legal.legalQuestionGroups
 
-/** The questions drivers ask, answered in the app's own words. */
-internal val HELP_QUESTIONS: List<Pair<String, String>> = listOf(
-    "Nobody's home - what do I do?" to
-        "If the customer asked for \"leave at the door\", leave it safely and take a photo. Otherwise try " +
-        "calling them, then choose Can't deliver → Nobody home and keep the parcels for the hub.",
-    "A package is missing at the shop" to
-        "On the stop, report the package as missing or short and collect the rest. Dispatch is told straight away.",
-    "My run says it isn't open yet" to
-        "Work is given to you before it can be done. Look through it now - the buttons unlock by themselves at the time shown.",
-    "I'm offline - is my work saved?" to
-        "Yes. What you do is saved on this phone and sends by itself when you're back online. Today says how many updates are waiting.",
-    "How do I return parcels to the hub?" to
-        "When only parcels you couldn't deliver are left, Today shows the return step. Scan them in at the hub, or return them all by hand.",
-    "The customer wants to change the address" to
-        "The address can't be changed in the app. Call dispatch - they can move the order.",
-)
+/** 128 A: the handbook section whose questions Help shows - one place for the wording, readable offline. */
+internal const val HANDBOOK_QUESTIONS_SECTION = "Common questions"
+
+/** The handbook's common questions, or null while the phone's documents are read. Empty when the section is missing. */
+internal fun handbookQuestions(state: LegalDocsState): List<LegalQuestion>? = when (state) {
+    LegalDocsState.Loading -> null
+    is LegalDocsState.Ready -> state.documents.firstOrNull { it.slug == "driver-handbook" }
+        ?.let { doc -> legalQuestionGroups(doc.body).firstOrNull { it.title == HANDBOOK_QUESTIONS_SECTION }?.questions }
+        .orEmpty()
+}
 
 /**
  * Help (canvas `Help`). The contacts are operator-supplied at build time and never sample content: a
@@ -69,7 +72,13 @@ fun HelpScreen(
     onDial: (String) -> Unit,
     /** 128: opens one of the driver's documents in the app. */
     onOpenDocument: (String) -> Unit,
+    /** 128 A: the phone's documents - the common questions are the handbook's. */
+    documents: LegalDocsState,
+    webSiteHost: String,
 ) {
+    val questions = handbookQuestions(documents)
+    val slugs = (documents as? LegalDocsState.Ready)?.documents?.map { it.slug }?.toSet().orEmpty()
+    val uriHandler = LocalUriHandler.current
     Column(Modifier.fillMaxSize()) {
         DriverInlineBar("Help", backLabel = "Account", onBack = onBack)
         Column(
@@ -99,11 +108,27 @@ fun HelpScreen(
                     )
                 }
             }
-            Column {
-                DriverSectionLabel("Common questions")
-                DriverGroup {
-                    HELP_QUESTIONS.forEachIndexed { i, (q, a) ->
-                        Question(q, a, startOpen = i == 0)
+            if (questions == null || questions.isNotEmpty()) {
+                Column {
+                    DriverSectionLabel("Common questions")
+                    DriverGroup {
+                        if (questions == null) {
+                            QuestionsSkeleton()
+                        } else {
+                            questions.forEachIndexed { i, q ->
+                                Question(q.question, startOpen = i == 0) {
+                                    LegalDocumentBody(
+                                        body = q.answer,
+                                        look = driverLegalLook(),
+                                        slugsInSet = slugs,
+                                        webSiteHost = webSiteHost,
+                                        hasDocumentList = false,
+                                        onLink = { openDriverLegalLink(it, uriHandler, onOpenDocument) },
+                                        modifier = Modifier.padding(bottom = 16.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -112,7 +137,7 @@ fun HelpScreen(
 }
 
 @Composable
-private fun Question(question: String, answer: String, startOpen: Boolean) {
+private fun Question(question: String, startOpen: Boolean, answer: @Composable () -> Unit) {
     var open by rememberSaveable(question) { mutableStateOf(startOpen) }
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         Row(
@@ -127,8 +152,25 @@ private fun Question(question: String, answer: String, startOpen: Boolean) {
             Text(question, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             DriverIcon(if (open) Res.drawable.lucide_chevron_up else Res.drawable.lucide_chevron_down, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (open) {
-            Text(answer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 16.dp))
+        if (open) answer()
+    }
+}
+
+/** The questions' own shape while the phone's documents are read: question rows, the first one open. */
+@Composable
+private fun QuestionsSkeleton() {
+    val type = MaterialTheme.typography
+    DriverLoading(label = "Loading the questions") {
+        Column(Modifier.fillMaxWidth()) {
+            repeat(4) { i ->
+                Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DriverSkeletonText(type.labelLarge, Modifier.fillMaxWidth(), widthFraction = 0.7f)
+                    if (i == 0) {
+                        DriverSkeletonText(type.bodyMedium, Modifier.fillMaxWidth())
+                        DriverSkeletonText(type.bodyMedium, Modifier.fillMaxWidth(), widthFraction = 0.6f)
+                    }
+                }
+            }
         }
     }
 }

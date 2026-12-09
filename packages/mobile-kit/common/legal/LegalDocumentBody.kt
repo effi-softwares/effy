@@ -42,7 +42,7 @@ data class LegalDocumentLook(
 /**
  * A document's body, drawn natively in both apps (128). Every link is decided by [legalLinkTarget]: a document this app
  * holds ([slugsInSet]) comes back as [LegalLinkTarget.Document]; [onLink] opens it, or hands a browser or mail link to the
- * platform. A [LegalLinkTarget.None] is shown as plain words.
+ * platform. A [LegalLinkTarget.None] is shown as plain words. [isAppPage] names the app's own pages a link may open.
  */
 @Composable
 fun LegalDocumentBody(
@@ -53,9 +53,10 @@ fun LegalDocumentBody(
     hasDocumentList: Boolean,
     onLink: (LegalLinkTarget) -> Unit,
     modifier: Modifier = Modifier,
+    isAppPage: (String) -> Boolean = { false },
 ) {
     val blocks = remember(body) { parseLegalMarkdown(body) }
-    val resolve: (String) -> LegalLinkTarget = { legalLinkTarget(it, slugsInSet, webSiteHost, hasDocumentList) }
+    val resolve: (String) -> LegalLinkTarget = { legalLinkTarget(it, slugsInSet, webSiteHost, hasDocumentList, isAppPage) }
     Column(modifier) {
         blocks.forEach { block -> LegalBlockView(block, look, resolve, onLink) }
     }
@@ -75,9 +76,10 @@ fun LegalLinksText(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    isAppPage: (String) -> Boolean = { false },
 ) {
     val runs = remember(markdown) { parseLegalInline(markdown) }
-    val resolve: (String) -> LegalLinkTarget = { legalLinkTarget(it, slugsInSet, webSiteHost, hasDocumentList) }
+    val resolve: (String) -> LegalLinkTarget = { legalLinkTarget(it, slugsInSet, webSiteHost, hasDocumentList, isAppPage) }
     Text(inline(runs, resolve, onLink), style = style, color = color, modifier = modifier)
 }
 

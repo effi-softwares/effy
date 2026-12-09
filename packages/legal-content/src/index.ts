@@ -1,12 +1,14 @@
 /**
- * The source of truth for Effy's legal and informational documents. Web imports it; mobile uses the
- * generated Kotlin. src/generated/documents.ts is generated: run `pnpm --filter @effy/legal-content legal:gen`.
+ * The source of truth for Effy's legal and informational documents. Web imports it; the apps read their published
+ * set (128). src/generated/documents.ts is generated: run `pnpm --filter @effy/legal-content legal:gen`.
  */
 import { documents } from "./generated/documents"
 import type { DocumentAudience, DocumentSlug, LegalDocument } from "./types"
 
 export * from "./types"
 export { parseMarkdown, parseInline, MarkdownSubsetError } from "./markdown"
+export { questionGroups } from "./questions"
+export type { DocumentQuestion, QuestionGroup } from "./questions"
 export { identifiers } from "./identifiers"
 export type { Identifiers, IdentifierToken } from "./identifiers"
 export { sellerIdentity, isPlaceholder, supplied } from "./seller"

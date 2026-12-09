@@ -2,14 +2,36 @@ import type { Metadata } from "next"
 import { Suspense } from "react"
 import type { CustomerDTO } from "@effy/shared-types"
 
+import { getDocument, parseMarkdown, questionGroups } from "@effy/legal-content"
+
 import { FeedbackForm } from "@/app/feedback/_components/FeedbackForm"
+import { LegalMarkdown } from "@/components/legal/LegalDocumentView"
 import { Card } from "@/components/ui/card"
 import { Breadcrumb } from "@/components/ui/misc"
 import { edgeApi, perCustomer } from "@/lib/api/edge"
 import { getSession } from "@/lib/dal"
 import { Bone, Loading } from "@/components/ui/skeletons"
 
-import { HelpAnswers } from "./HelpAnswers"
+import { HelpAnswers, type HelpTopic } from "./HelpAnswers"
+
+/**
+ * The answers are the `help` document (128 A) - the same Markdown the customer app's Help screen draws, published to the
+ * app with the other documents. Drawn here on the server; the search filters on each answer's plain words.
+ */
+function helpTopics(): HelpTopic[] {
+  return questionGroups(getDocument("help").body).map((group) => ({
+    title: group.title,
+    answers: group.questions.map((q, i) => ({
+      id: `${group.title}-${i}`,
+      question: q.question,
+      words: parseMarkdown(q.answer)
+        .flatMap((b) => (b.kind === "paragraph" || b.kind === "heading" ? [b.runs] : b.kind === "list" ? b.items : []))
+        .flatMap((runs) => runs.map((r) => r.text))
+        .join(" "),
+      answer: <LegalMarkdown markdown={q.answer} />,
+    })),
+  }))
+}
 
 export const metadata: Metadata = {
   title: "Help & feedback",
@@ -28,7 +50,7 @@ export default function HelpPage({ searchParams }: { searchParams: Promise<{ fro
         Find a quick answer, or send us a message and we&rsquo;ll reply by email.
       </p>
 
-      <HelpAnswers />
+      <HelpAnswers topics={helpTopics()} />
 
       <Card id="message" className="mt-12 max-w-2xl scroll-mt-44 gap-0 p-6">
         <h2 className="text-lg font-semibold">Send us a message</h2>

@@ -189,6 +189,12 @@ GitHub). Both apps draw it natively, offline, with mobile-kit `common/legal/` (`
 - ⚠ **A PRODUCTION WORDING CHANGE MOVES THE VERSION OR THE DATE** - the publish refuses rewording under the same ones, an unfilled
   `[GAP]`, an uncommitted change, Markdown that differs from the website's branch, a dropped document and a lower version
   (contracts: `specs/128-in-app-documents/contracts/`). The customer app's generated `LegalContent.kt` is gone.
+- ⚠ **HELP IS A DOCUMENT TOO (128 A)** - the customer help answers are the `help` document (category `guide`, never listed),
+  drawn by the website's `/help` and the app's Help screen; the driver's common questions are the handbook's last section.
+  A link in an answer opens the shopper's own page in the app (`LegalLinkTarget.AppPage`, `customerAppPage`).
+- ⚠ **OPEN-SOURCE LICENCES ARE GENERATED (128 A)** - `make licences` writes each app's list from its build; `legal:check`
+  fails (and so every publish) when `libs.versions.toml` or `Package.resolved` changed since. A new licence is refused until
+  it is added to `packages/legal-content/src/licences/licences.json`.
 
 ### Back-office products (102)
 - ⚠ **A HOLD IS A STATUS, GUARDED BY A CHECK** - Effy's hold sets `status = 'unavailable'` and
@@ -731,7 +737,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
-- **128-in-app-documents** - In-App Documents (both apps draw their audience's documents natively and offline - the driver's privacy notice, terms and handbook no longer open the browser; the wording is the repo's Markdown, published to the media CDN by `make legal-docs` with no app release, dev automatically from GitHub; the built-in copy until then; refusals listed in the publish contract) - built 2026-12-08; not applied, published or walked
+- **128-in-app-documents** - In-App Documents (amendment A 2026-12-09: customer help as one document, driver common questions in the handbook, generated open-source licences; both apps draw their audience's documents natively and offline - the driver's privacy notice, terms and handbook no longer open the browser; the wording is the repo's Markdown, published to the media CDN by `make legal-docs` with no app release, dev automatically from GitHub; the built-in copy until then; refusals listed in the publish contract) - built 2026-12-08; not applied, published or walked
 - **127-category-pictures** - Category Pictures (3D cut-out pictures per category, drawn whole in the app's and website's aisle wells; back-office Upload pictures matches files to categories by key; the server keeps a PNG/WebP with transparency ≥ 512 px only; the app loads a copy sized to the well and prefetches each browse level; pictures produced in `~/Projects/category-icon-kit`) - built 2026-12-03; not deployed or walked
 - **126-home-hero** - Home Hero (the top of Home is staff-written slides, never promotions: words with limits, any colour held to AA by `heroInk` with the words' colour chosen on the server, a transparent PNG/WebP or a safe SVG (converted to WebP by the media worker), a destination, a schedule; any number, ordered by drag; back-office › Home hero with a live phone preview in light and dark; the app's poster and the website's hero draw the same slides; no slide → a plain blue header; constitution v4.3.0; staff gateway 233/300) - built 2026-12-02; not migrated, deployed or walked
 - **125-driver-avatars** - Driver Avatars (a driver with none chooses one of 72 as they come in, never on shift or offline; Account changes it; id only, no gender; ONE list for drivers and customers, `@effy/shared-types/avatars.ts` (90; defaults `a14` / `u01`), its one Kotlin twin and the shared chooser in `packages/mobile-kit/common/avatar/`, both apps' pictures guarded; a released id is permanent) - built 2026-12-01; not migrated, deployed or walked

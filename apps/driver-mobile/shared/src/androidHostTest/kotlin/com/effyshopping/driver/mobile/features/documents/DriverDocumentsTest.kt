@@ -1,6 +1,8 @@
 package com.effyshopping.driver.mobile.features.documents
 
+import com.effyshopping.driver.mobile.features.account.handbookQuestions
 import com.effyshopping.mobile.kit.legal.DecodedLegalDocuments
+import com.effyshopping.mobile.kit.legal.LegalDocsState
 import com.effyshopping.mobile.kit.legal.decodeLegalDocumentSet
 import java.io.File
 import kotlin.test.Test
@@ -31,10 +33,24 @@ class DriverDocumentsTest {
     }
 
     @Test
-    fun `it holds exactly the three driver documents`() {
+    fun `it holds exactly the driver documents`() {
         val set = (decodeLegalDocumentSet(builtIn, "driver") as DecodedLegalDocuments.Ok).set
-        assertEquals(setOf("driver-privacy", "driver-terms", "driver-handbook"), set.documents.map { it.slug }.toSet())
+        assertEquals(
+            setOf("driver-privacy", "driver-terms", "driver-handbook", "driver-open-source-licences"),
+            set.documents.map { it.slug }.toSet(),
+        )
         assertTrue(set.documents.none { !it.slug.startsWith("driver-") }, "no customer document is in the driver app")
         assertTrue(set.documents.all { it.body.isNotBlank() && it.version.isNotBlank() && it.effectiveDate.isNotBlank() })
+    }
+
+    @Test
+    fun `Help's common questions come from the handbook built into the app (128 A)`() {
+        val set = (decodeLegalDocumentSet(builtIn, "driver") as DecodedLegalDocuments.Ok).set
+        val questions = handbookQuestions(LegalDocsState.Ready(set.documents))
+        assertTrue(questions != null && questions.size >= 6, "the handbook's Common questions")
+        assertTrue(questions.all { it.answer.isNotBlank() })
+        assertEquals("Nobody's home - what do I do?", questions.first().question)
+        assertEquals(null, handbookQuestions(LegalDocsState.Loading), "a skeleton while the documents are read")
+        assertEquals(emptyList(), handbookQuestions(LegalDocsState.Ready(set.documents.filter { it.slug != "driver-handbook" })))
     }
 }

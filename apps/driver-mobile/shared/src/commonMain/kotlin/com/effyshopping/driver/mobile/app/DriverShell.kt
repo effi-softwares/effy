@@ -553,6 +553,8 @@ fun DriverShell(
                 hubDeskPhone = AppConfig.hubDeskPhone,
                 onDial = mapLauncher::dial,
                 onOpenDocument = { tabs.push(DriverDocumentRoute(it)) },
+                documents = container.legalDocuments.documents.collectAsState().value,
+                webSiteHost = AppConfig.webSiteHost,
             )
             is DriverDocumentRoute -> DriverDocumentScreen(
                 slug = route.slug,
