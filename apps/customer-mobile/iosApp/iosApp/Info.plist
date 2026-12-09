@@ -40,5 +40,9 @@
 	</array>
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<false/>
+	<!-- Store release (2026-12-09): the app uses only the encryption built into iOS (HTTPS), which is exempt, so App Store
+	     Connect does not ask about export compliance at every upload. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

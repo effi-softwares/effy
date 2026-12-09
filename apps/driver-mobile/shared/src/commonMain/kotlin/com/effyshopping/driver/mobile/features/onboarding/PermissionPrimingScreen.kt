@@ -49,7 +49,7 @@ fun PermissionPrimingScreen(firstName: String?, onContinue: () -> Unit) {
             Text("Two things the app needs", style = MaterialTheme.typography.headlineLarge)
             Text("Your phone will ask next. Here's what each one is for.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Reason(Res.drawable.lucide_bell, "Notifications", "So you hear the moment a run is assigned or changes - even with the app closed.")
-            Reason(Res.drawable.lucide_camera, "Camera", "To photograph proof of delivery at the door. Photos are only taken when you press the shutter.")
+            Reason(Res.drawable.lucide_camera, "Camera", "To scan parcel labels, and to photograph proof of delivery at the door. Photos are only taken when you press the shutter.")
         }
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DriverButton("Continue", onClick = request, modifier = Modifier.fillMaxWidth())

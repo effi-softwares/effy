@@ -4,7 +4,7 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
-**128-in-app-documents** (2026-12-08, spec → plan → tasks → build). **BUILT; NOT APPLIED, PUBLISHED OR WALKED.**
+**128-in-app-documents** (2026-12-08, spec → plan → tasks → build). **COMPLETE IN DEV (2026-12-09): applied, published, deployed and walked, amendment A included.** Production publish waits for the gaps.
 Both apps draw their audience's documents inside the app, offline, and new wording reaches phones with no app release.
 Spec, contracts and walks: [specs/128-in-app-documents/](specs/128-in-app-documents/).
 - **Amendment A (2026-12-09) - help, common questions, open-source licences** (spec FR-024–FR-028, tasks T046–T054):

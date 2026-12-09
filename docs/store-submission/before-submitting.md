@@ -3,13 +3,16 @@
 The one list of open items, kept up to date. Tick an item here when it is done. How to do each step is in
 [publishing-runbook.md](./publishing-runbook.md); the item-by-item rules are in [submission-checklist.md](./submission-checklist.md).
 
+Last checked against the code: **2026-12-09**.
+
 `[OP]` you do it · `[LAW]` needs a lawyer · `[DECIDE]` needs your decision · `[CODE]` needs building first
 
 ## Account deletion (spec 122)
 
 Built 2026-11-29. Deploy steps: [quickstart](../../specs/122-account-deletion-store-ready/quickstart.md).
 
-- [ ] `[OP]` Deployed to dev and walked.
+- [x] `[OP]` Deployed to dev (2026-12-09).
+- [ ] `[OP]` Walked in dev: the three steps, the done screen, signing in during the 30 days (date + Restore), the emails.
 - [ ] `[OP]` **A demo account with a password**, in production. Reviewers can't receive an emailed code. Enter it in App Store Connect ›
       App Review Information and Play › App content › App access, and nowhere else. Sign in with it before **every**
       submission: a reviewer may have deleted it.
@@ -39,8 +42,8 @@ Built 2026-11-29. Deploy steps: [quickstart](../../specs/122-account-deletion-st
 - [ ] `[LAW]` **The retention wording**: orders, receipts and refunds kept for tax; a barred account's scrambled email and phone; and
       **delivery photos for 6 months**. 180 days is our default, not legal advice.
 - [ ] `[DECIDE]` How long order records are kept. The policy gives no end date today.
-- [ ] `[DECIDE]` The policies name `support@effyshopping.com` (terms, refunds and others). It is not an approved mailbox: change it to
-      `hello@`, or create it.
+- [x] `[DECIDE]` The policies named `support@effyshopping.com`, which is not an approved mailbox. Now `hello@effyshopping.com`
+      (`supportContactEmail` in `packages/legal-content/src/identifiers.json`, 2026-12-09); published with the next `make legal-docs`.
 - [ ] `[OP]` The two consent wordings (111, 115) approved.
 
 ## Accounts and production
@@ -59,6 +62,7 @@ Built 2026-11-29. Deploy steps: [quickstart](../../specs/122-account-deletion-st
       and before the first store build. It refuses an unfilled gap, so it passes only once the company details and the driver
       decisions are written in. ⚠ After that, a production wording change needs a **new version or effective date** - the publish
       refuses rewording under the same ones.
+- [x] Open-source licences inside the app (128 A, 2026-12-09): Legal & policies › About. After a dependency change, `make licences`.
 - [ ] Google sign-in stays **off**. Turning it on in the iPhone app also needs Sign in with Apple.
 
 ## The driver app
@@ -82,16 +86,22 @@ track** on Play. Both are still reviewed by the stores.
       [Driver App Terms of Use](../../packages/legal-content/src/documents/driver-terms/v1.md). A lawyer to review, and
       `[DECIDE]` `[DRIVER_RECORD_RETENTION]` - how long a driver's record is kept after they leave (`legal:check --release` fails until
       it is written in).
-- [ ] `[CODE]` **An iPhone privacy manifest** (`PrivacyInfo.xcprivacy`). The customer app has one; this has none.
+- [x] `[CODE]` **An iPhone privacy manifest** (2026-12-09): `apps/driver-mobile/iosApp/iosApp/PrivacyInfo.xcprivacy` - email, delivery
+      photos, notes and signatures, internal account id, usage analytics, crash data, notification token; no tracking; UserDefaults
+      CA92.1. It follows the Driver Privacy Notice; the App Privacy answers must match it. Check the report in an Xcode archive.
+- [x] `[CODE]` Open-source licences inside the app (128 A, 2026-12-09): Account › Privacy and terms.
 
 **Likely to be questioned**
-- [ ] `[CODE]` **The camera reason is incomplete.** iPhone and the first-run screen say "photograph proof of delivery"; the app also scans labels.
-- [ ] `[OP]` **The Help contacts.** The handbook is written (2026-12-08), opens inside the app (128) and is also on the website at
+- [x] `[CODE]` **The camera reason** (2026-12-09): iPhone and the first-run screen now say it scans parcel labels and photographs proof of
+      delivery.
+- [ ] `[OP]` **The Help contacts.** The handbook is written (2026-12-08), opens inside the app (128), and Help's common questions are
+      its last section (128 A) and is also on the website at
       `https://<WEB_SITE_HOST>/driver-handbook` (no `HANDBOOK_URL` any more). `DISPATCH_PHONE` and `HUB_DESK_PHONE` still need real numbers: the local dev file has numbers
       from the reserved fictional ranges. `[DECIDE]` three handbook rules, written in as placeholders that fail `legal:check --release`:
       `[UNATTENDED_DELIVERY_RULE]`, `[AGE_RESTRICTED_DELIVERY_RULE]`, `[ACCIDENT_REPORT_STEPS]`.
-- [ ] `[DECIDE]` **iPad.** The target allows it, so Apple tests on one and wants iPad screenshots. Recommended: iPhone only, portrait.
-- [ ] `[CODE]` `ITSAppUsesNonExemptEncryption = false` in `Info.plist`, or Apple asks at every upload.
+- [x] `[DECIDE]` **iPad** (2026-12-09): iPhone only (`TARGETED_DEVICE_FAMILY = 1`), so no iPad testing or screenshots. Orientation is
+      unchanged (portrait and landscape, as on Android).
+- [x] `[CODE]` `ITSAppUsesNonExemptEncryption = false` in `Info.plist` (2026-12-09, both apps).
 - [ ] `[CODE]` **Account deletion: not required, explained anyway.** No account can be made in the app (it says so on the sign-in screen), so
       Apple 5.1.1(v) and Google's rule don't apply. Google's page doesn't mention accounts made by an employer, so an Account row
       "Your account and data" (made by Effy, how to ask for it to be removed) answers the question before it is asked.
