@@ -186,8 +186,8 @@ review-seed: ## OPERATOR: the hidden demo shop + the demo postcode for store rev
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
 		psql "$$DSN" -v ON_ERROR_STOP=1 -v postcode="$(POSTCODE)" -q -f db/seeds/129_review_demo.sql
 
-seed-products: ## OPERATOR: load one product list into several shops via the import's own steps, pictures included (129; SHOPS="FRESH=<code> CHILLED=<code> PANTRY=<code>" [LIST=…] [MARGIN=percent:25] ENV=dev); re-runnable
-	@test -n "$(SHOPS)" || { echo 'seed-products: SHOPS="FRESH=<code> CHILLED=<code> PANTRY=<code>" is required - the shop codes each supplier group goes to'; exit 1; }
+seed-products: ## OPERATOR: load one product list into several shops via the import's own steps, pictures included (129; SHOPS="NTH01=<code> PTM01=<code> BRU01=<code>" [LIST=…] [MARGIN=percent:25] ENV=dev); re-runnable
+	@test -n "$(SHOPS)" || { echo 'seed-products: SHOPS="NTH01=<code> PTM01=<code> BRU01=<code>" is required - the shop codes each supplier group goes to'; exit 1; }
 	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) SHOPS="$(SHOPS)" MARGIN="$(or $(MARGIN),percent:25)" \
 		bash scripts/seed-products.sh $(or $(LIST),db/seeds/129_review_catalogue.csv)
 

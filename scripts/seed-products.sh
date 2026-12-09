@@ -3,7 +3,7 @@
 # (apis/edge-api/catalog/scripts/seed-products.ts). Reads the database and media bucket from SSM with the operator's
 # profile, as db-dsn.sh does for goose; nothing is written to disk.
 #
-# Usage: ENV=dev SHOPS="FRESH=<code> CHILLED=<code> PANTRY=<code>" [MARGIN=percent:25] scripts/seed-products.sh <list.csv>
+# Usage: ENV=dev SHOPS="NTH01=<code> PTM01=<code> BRU01=<code>" [MARGIN=percent:25] scripts/seed-products.sh <list.csv>
 set -euo pipefail
 
 ENV="${ENV:-dev}"
@@ -13,7 +13,7 @@ export AWS_PROFILE AWS_REGION="$REGION"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIST="${1:?usage: seed-products.sh <list.csv>}"
 [[ -f "$LIST" ]] || { echo "seed-products: no such file $LIST" >&2; exit 1; }
-[[ -n "${SHOPS:-}" ]] || { echo 'seed-products: SHOPS is required, e.g. SHOPS="FRESH=<code> CHILLED=<code> PANTRY=<code>"' >&2; exit 1; }
+[[ -n "${SHOPS:-}" ]] || { echo 'seed-products: SHOPS is required, e.g. SHOPS="NTH01=<code> PTM01=<code> BRU01=<code>"' >&2; exit 1; }
 
 param() { aws ssm get-parameter --name "$1" --region "$REGION" --query Parameter.Value --output text; }
 
