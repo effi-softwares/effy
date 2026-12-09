@@ -108,9 +108,8 @@ ALTER TABLE public.delivery_zone_postcode ADD CONSTRAINT delivery_zone_postcode_
 
 -- The daily top-up of review customers' points.
 ALTER TABLE public.points_entry DROP CONSTRAINT points_entry_reason_check;
-ALTER TABLE public.points_entry ADD CONSTRAINT points_entry_reason_check CHECK (reason = ANY (ARRAY[
-    'late_delivery', 'missing_item', 'quality_issue', 'goodwill', 'correction', 'other', 'credited_in_error',
-    'courier_override_compensation', 'spent', 'returned', 'expired', 'forfeited', 'review_top_up']));
+-- One line: points/vocabulary.test.ts reads the last definition of this check.
+ALTER TABLE public.points_entry ADD CONSTRAINT points_entry_reason_check CHECK (reason = ANY (ARRAY['late_delivery', 'missing_item', 'quality_issue', 'goodwill', 'correction', 'other', 'credited_in_error', 'courier_override_compensation', 'spent', 'returned', 'expired', 'forfeited', 'review_top_up']));
 
 -- Coverage gains one input: a review_only postcode is Effy's only for a review customer; for everyone else it answers
 -- exactly as a postcode nobody delivers to. Every other answer is unchanged.

@@ -6,11 +6,12 @@
 // derivation: the upkeep keeps an open demo round's due time ahead, so it is open at any hour and never late.
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { DEMO_RECIPIENTS, OPERATING_TZ, REVIEW_DEMO_IDLE_HOURS, sameStoreSlot, type ReviewSlot } from "@effy/shared-types";
+import { DEMO_RECIPIENTS, OPERATING_TZ, REVIEW_DEMO_IDLE_HOURS, REVIEW_POINTS_TARGET, sameStoreSlot, type ReviewSlot } from "@effy/shared-types";
 
 import { insertProduct } from "../catalog/authoring";
 import { recordDeliveryType } from "../delivery/delivery-type";
 import { createFirstParcels } from "../labels/parcels";
+import { credit, hold as holdPoints, spendHeld, usable } from "../points/ledger";
 import type { Queryable } from "../lib/db";
 
 /** The fields of a planner package a committed round needs (fleet's `PlannablePackage`). */
@@ -169,6 +170,8 @@ async function writeDemoOrder(
     packageStatus: "ready_for_pickup" | "collected" | "delivered";
     windowStart: Date;
     windowEnd: Date;
+    /** Paid wholly in points, spent through the ledger (a history order that is then cancelled). */
+    paidWithPoints?: boolean;
   },
 ): Promise<MadeOrder> {
   const subtotal = o.lines.reduce((s, l) => s + cents(l.item.price) * l.quantity, 0);
@@ -219,6 +222,18 @@ async function writeDemoOrder(
     [o.placedAt, orderId, o.place.shopId, o.windowStart, o.windowEnd],
   );
   await createFirstParcels(tx, { orderId });
+  if (o.paidWithPoints) {
+    const cpp = Number(
+      (await tx.query<{ c: number }>(`SELECT COALESCE((SELECT cents_per_point FROM public.points_settings WHERE id = 1), 1) AS c`)).rows[0]?.c ?? 1,
+    );
+    const points = Math.ceil(subtotal / cpp);
+    await tx.query(
+      `UPDATE public."order" SET points_used = $2, points_cents_per_point = $3, points_value_amount = grand_total_amount WHERE id = $1`,
+      [orderId, points, cpp],
+    );
+    await holdPoints(tx, { customerId: o.customerId, orderId, points, now: o.placedAt });
+    await spendHeld(tx, orderId, o.placedAt);
+  }
   return {
     orderId,
     orderNumber: number,
@@ -505,7 +520,112 @@ export async function driversWithoutDemoWork(q: Queryable): Promise<string[]> {
   ).rows.map((r) => r.id);
 }
 
-// ── A review customer's prepared history (US6, research R12) ────────────────────────────────────────────────────
+// ── A review customer's points and prepared history (US6, research R12, R13) ─────────────────────────────────────
 
-/** Exported for the history part. */
+/**
+ * Brings a review customer's usable points back up to `REVIEW_POINTS_TARGET` through the one ledger writer, once a day
+ * (the dedupe key). Quiet: no "points credited" message. Returns the points added.
+ */
+export async function topUpReviewPoints(tx: Queryable, customerId: string, now: Date): Promise<number> {
+  const have = await usable(tx, customerId, now);
+  const add = REVIEW_POINTS_TARGET - Math.max(0, have);
+  if (add <= 0) return 0;
+  const day = (await tx.query<{ d: string }>(`SELECT ((now() AT TIME ZONE '${OPERATING_TZ}')::date)::text AS d`)).rows[0]!.d;
+  const out = await credit(tx, {
+    customerId, points: add, kind: "auto_credit", reason: "review_top_up",
+    author: { kind: "system", flow: "review_upkeep" }, dedupeKey: `review_top_up:${customerId}:${day}`, quiet: true, now,
+  });
+  return out.created ? add : 0;
+}
+
+export type HistoryKind = "delivered" | "scheduled" | "cancelled";
+
+/** Which of the three prepared orders a review customer still has as prepared. */
+async function historyHave(q: Queryable, customerId: string): Promise<Set<HistoryKind>> {
+  const r = await q.query<{ kind: HistoryKind }>(
+    `SELECT CASE WHEN o.status = 'canceled' THEN 'cancelled'
+                 WHEN sf.status = 'delivered' THEN 'delivered'
+                 WHEN sf.status = 'collected' THEN 'scheduled' END AS kind
+       FROM public."order" o
+       LEFT JOIN public.shop_fulfillment sf ON sf.order_id = o.id
+      WHERE o.customer_id = $1 AND o.review = 'history'`,
+    [customerId],
+  );
+  return new Set(r.rows.map((x) => x.kind).filter((k): k is HistoryKind => k !== null));
+}
+
+/** The saved address at the demo postcode, made when missing (the default only when they have none). Returns whether made. */
+export async function ensureDemoAddress(tx: Queryable, customerId: string, place: DemoPlace): Promise<boolean> {
+  const has = await tx.query(
+    `SELECT 1 FROM public.customer_address a WHERE a.customer_id = $1 AND btrim(a.postal_code) = $2`,
+    [customerId, place.postcode],
+  );
+  if ((has.rowCount ?? 0) > 0) return false;
+  // review-exempt: a store review account's demo address, the one written outside the address book (129 FR-035).
+  await tx.query(
+    `INSERT INTO public.customer_address (customer_id, label, recipient_name, line1, city, region, postal_code, country, is_default)
+     SELECT c.id, 'Demo address', COALESCE(NULLIF(TRIM(CONCAT_WS(' ', c.given_name, c.family_name)), ''), 'App reviewer'),
+            '10 Demo Street', 'Demo', 'VIC', $2, 'AU',
+            NOT EXISTS (SELECT 1 FROM public.customer_address d WHERE d.customer_id = c.id AND d.is_default)
+       FROM public.customer c WHERE c.id = $1`,
+    [customerId, place.postcode],
+  );
+  return true;
+}
+
+/**
+ * The three prepared orders a review customer finds in Orders: delivered, packed and waiting (Scheduled), and cancelled
+ * with its points returned. Writes any that is missing; returns the ids the caller must cancel after this commits
+ * (through the refund service - money logic lives once).
+ */
+export async function ensureHistory(tx: Queryable, customerId: string, now: Date): Promise<{ made: number; toCancel: string[] }> {
+  const place = await demoPlace(tx);
+  if (!place) return { made: 0, toCancel: [] };
+  let made = (await ensureDemoAddress(tx, customerId, place)) ? 1 : 0;
+  const have = await historyHave(tx, customerId);
+  const items = await ensureDemoCatalogue(tx, place.shopId);
+  const [milk, cheese, bread, bananas, pasta, tomatoes, coffee, eggs] = items as DemoItem[];
+  const name = (await tx.query<{ n: string }>(
+    `SELECT COALESCE(NULLIF(TRIM(CONCAT_WS(' ', given_name, family_name)), ''), 'App reviewer') AS n FROM public.customer WHERE id = $1`,
+    [customerId],
+  )).rows[0]?.n ?? "App reviewer";
+  const recipient = { name, line1: "10 Demo Street", note: null };
+  const day = 86_400_000;
+  const toCancel: string[] = [];
+  if (!have.has("delivered")) {
+    const at = new Date(now.getTime() - 3 * day);
+    await writeDemoOrder(tx, {
+      customerId, kind: "history", place, recipient, placedAt: at, packageStatus: "delivered",
+      lines: [{ item: milk!, quantity: 1 }, { item: bread!, quantity: 1 }, { item: eggs!, quantity: 1 }],
+      windowStart: at, windowEnd: new Date(at.getTime() + 4 * 3_600_000),
+    });
+    made += 1;
+  }
+  if (!have.has("scheduled")) {
+    const at = new Date(now.getTime() - 3_600_000);
+    await writeDemoOrder(tx, {
+      customerId, kind: "history", place, recipient, placedAt: at, packageStatus: "collected",
+      lines: [{ item: pasta!, quantity: 2 }, { item: tomatoes!, quantity: 2 }, { item: cheese!, quantity: 1 }],
+      windowStart: new Date(now.getTime() + 3 * 3_600_000), windowEnd: new Date(now.getTime() + 7 * 3_600_000),
+    });
+    made += 1;
+  }
+  if (!have.has("cancelled")) {
+    const at = new Date(now.getTime() - 2 * day);
+    const o = await writeDemoOrder(tx, {
+      customerId, kind: "history", place, recipient, placedAt: at, packageStatus: "ready_for_pickup",
+      lines: [{ item: coffee!, quantity: 1 }, { item: bananas!, quantity: 1 }],
+      windowStart: at, windowEnd: new Date(at.getTime() + 4 * 3_600_000), paidWithPoints: true,
+    });
+    toCancel.push(o.orderId);
+    made += 1;
+  }
+  return { made, toCancel };
+}
+
+/** Marked review customers. */
+export async function reviewCustomers(q: Queryable): Promise<string[]> {
+  return (await q.query<{ id: string }>(`SELECT customer_id::text AS id FROM public.review_account WHERE customer_id IS NOT NULL ORDER BY slot`)).rows.map((r) => r.id);
+}
+
 export { writeDemoOrder, type MadeOrder, type DemoItem };

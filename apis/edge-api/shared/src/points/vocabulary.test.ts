@@ -9,7 +9,9 @@ import {
 
 /** The reasons the points_entry check holds. */
 function reasonsInSchema(): string[] {
-  const check = /points_entry_reason_check CHECK \((.*)\),?$/m.exec(migrationSql())?.[1] ?? "";
+  // The LAST definition: a later migration replaces the check (129 added review_top_up).
+  const all = [...migrationSql().matchAll(/points_entry_reason_check CHECK \((.*)\),?;?$/gm)];
+  const check = all[all.length - 1]?.[1] ?? "";
   return [...check.matchAll(/'([a-z_]+)'/g)].map((x) => x[1]!).sort();
 }
 
