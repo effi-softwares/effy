@@ -50,6 +50,12 @@ BEGIN
           FROM pg_constraint con
          WHERE con.contype = 'f' AND con.confrelid = target AND con.conrelid <> target
            AND con.confdeltype IN ('a', 'r', 'c')
+         -- A child that also holds a set-null key goes first: deleting a sibling it points at would null that key in
+         -- rows about to go anyway, and the nulling can break a unique index (product_variant_combination_uq, when
+         -- product_option_value went before product_variant).
+         ORDER BY EXISTS (SELECT 1 FROM pg_constraint c2
+                           WHERE c2.contype = 'f' AND c2.conrelid = con.conrelid AND c2.confdeltype IN ('n', 'd')) DESC,
+                  con.conrelid::regclass::text
     LOOP
         PERFORM pg_temp.purge(fk.child,
             format('(%s) IN (SELECT %s FROM %s WHERE %s)', fk.child_cols, fk.parent_cols, target, cond), depth + 1);
