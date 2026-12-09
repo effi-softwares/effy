@@ -15,7 +15,7 @@ export const STAFF_CREDIT_REASONS = ["late_delivery", "missing_item", "quality_i
 /** Reasons back-office may choose when debiting. */
 export const STAFF_DEBIT_REASONS = ["credited_in_error", "correction", "other"] as const;
 /** Reasons a platform flow may credit for. Closed: a new flow adds its own. */
-export const AUTO_CREDIT_REASONS = ["courier_override_compensation"] as const;
+export const AUTO_CREDIT_REASONS = ["courier_override_compensation", "review_top_up"] as const;
 
 /** Kinds whose reason is the kind itself. */
 const FIXED: ReadonlySet<EntryKind> = new Set(["returned", "spent", "expired", "forfeited"]);
@@ -36,6 +36,8 @@ const CREDIT_WORDS: Readonly<Record<string, string>> = {
   correction: "Balance correction",
   other: "From Effy",
   courier_override_compensation: "Your delivery changed",
+  // 129: a store review account's points, topped up each day.
+  review_top_up: "Points for reviewing the app",
 };
 
 /** The sentence a customer reads for one history line. Names at most the order's own number, never a shop. */

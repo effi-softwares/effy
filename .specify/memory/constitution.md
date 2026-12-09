@@ -1,6 +1,35 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 4.3.0 → 4.4.0  (proposed by feature 129's plan; approved by the operator 2026-12-09)
+Bump rationale: MINOR - one more bounded credential for the driver audience, and four identifiers approved. Nothing is
+removed; every existing plan stands. Directed by the operator's decisions of 2026-12-09
+(docs/store-submission/review-access.md, "Decided").
+
+Trigger: feature 129-store-review-access. Both stores review the driver app in production with reusable credentials
+(Google: "give reusable credentials that bypass" a one-time code; Apple: a working demo account), and a reviewer can
+receive neither an emailed code nor an Effy phone.
+
+What changed in the text:
+  - Principle IV, internal audiences: a second bounded exception, **review drivers (v4.4.0)** - at most two driver
+    accounts, marked in back-office as the App Store and Google Play review accounts, MAY sign in with a reusable
+    six-digit code, only while back-office's review access is on and before its end date (at most 30 days ahead). The
+    code is checked in the same platform-owned challenge as every code, limited per account on the server, never stored
+    or logged readable (a keyed digest), shown once when set; every use is recorded; replacing it, unmarking the account
+    or the end of review access ends it and the account's sessions. A review driver is given only demo work. No other
+    account, audience or pool gains anything.
+  - Real-world identifiers: four plus-addresses on the approved customer-facing mailbox are approved for those review
+    accounts only - hello+review-apple@, hello+review-google@ (customers), hello+driver-apple@, hello+driver-google@
+    (drivers), all @effyshopping.com - and are not a licence for any other address.
+Guards: `review-addresses.guard.test.ts` (the four addresses only where allowed, no other `hello+` address);
+`review.guard.test.ts` (one writer of the grant; the review predicates in every business reader).
+
+Templates and documents:
+  ✅ .specify/templates/* - unchanged.
+  ⚠ CLAUDE.md (Auth; Prohibited values) - one line each, by 129's tasks.
+
+PREVIOUS REPORT
+===============
 Version change: 4.2.0 → 4.3.0
 Bump rationale: MINOR - one content-only exception widened to a second kind of staff content; nothing removed, every
 existing plan stands. Proposed by feature 126's plan (research R3) and directed by the operator on 2026-12-02 ("separate this
@@ -807,6 +836,16 @@ Authentication uses four isolated Cognito pools: customer, driver, shop, admin.
     hash); the **email one-time code remains the root** - it sets up and resets a PIN, and it is the
     only credential on any other phone. A removed phone, a suspended driver or a cleared PIN ends
     the PIN at once. Shop and back-office sign-in are unchanged.
+  - **Review drivers (v4.4.0)** - at most **two** driver accounts, marked in back-office as the App Store
+    and Google Play review accounts, MAY sign in with a **reusable six-digit code**. This is the second
+    bounded exception, and it holds only while ALL of these do: the account is marked; back-office's
+    **review access is on and before its end date**, which is never more than 30 days ahead; the code is
+    checked in the same platform-owned challenge as every code, with its own per-account limits on the
+    server; it is never stored or logged readable (a keyed digest) and is shown once, when set; **every
+    use is recorded**; replacing the code, unmarking the account, or the end of review access ends the
+    code and the account's sessions at once; and a review driver is given only demo work, never a real
+    customer's. While review access is off a review driver cannot be used at all. Every other driver,
+    and every other pool, is unchanged.
 - **The customer audience** - the only audience the platform does not employ, and the only one open
   to the public. The customer pool MAY offer **email + password**, **email one-time code**, and
   **federated (Google) sign-in**, and it is **open to self-registration**.
@@ -1038,6 +1077,10 @@ notification endpoint, a billing reference, a social handle.
   outside Effy will see (reply-to on automated mail, the support contact in a UI). They deliver to
   one inbox; the distinction is what the address *communicates*. Any **other** identifier remains
   operator-supplied under the rule above.
+- **Four review addresses are approved (v4.4.0)**, for the App Store and Google Play review accounts
+  only: `hello+review-apple@effyshopping.com` and `hello+review-google@effyshopping.com` (customers),
+  `hello+driver-apple@effyshopping.com` and `hello+driver-google@effyshopping.com` (drivers). They deliver
+  to the `hello@` inbox. They are not a licence for any other plus-address or mailbox.
 
 **Rationale**: on 2026-08-06 that address was read out of session context and written into
 `infra/envs/dev/dev.tfvars` as the alarm endpoint. The apply created a live SNS email subscription
@@ -1093,4 +1136,4 @@ habit conflicts with it, this document wins.
 - **Runtime guidance**: `CLAUDE.md` provides day-to-day working guidance for agents and
   contributors; it elaborates but never overrides this constitution.
 
-**Version**: 4.3.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-02
+**Version**: 4.4.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-09

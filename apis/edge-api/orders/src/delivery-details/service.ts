@@ -7,6 +7,7 @@ import type { APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 import { refused, withTransaction, type Queryable, type RequestScope } from "@effy/edge-shared";
 import { coverageForPostcode } from "@effy/edge-shared/delivery";
 import { announceOrder } from "@effy/edge-shared/live";
+import { realOrderSql } from "@effy/edge-shared/review";
 import { normaliseDeliveryInstructions, phoneProblemWords, phoneProblem, type DeliveryDetailsRefusal } from "@effy/shared-types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -94,7 +95,7 @@ export async function changeDeliveryDetails(orderId: string, body: Record<string
   const run = async (tx: Queryable) => {
     const order = (
       await tx.query<{ status: string; delivery_type: "effy" | "courier" | null; delivery_address: Record<string, unknown>; delivery_handover: string | null; delivery_note: string | null }>(
-        `SELECT status, delivery_type, delivery_address, delivery_handover, delivery_note FROM public."order" WHERE id = $1 FOR UPDATE`,
+        `SELECT status, delivery_type, delivery_address, delivery_handover, delivery_note FROM public."order" o WHERE o.id = $1 AND ${realOrderSql("o")} FOR UPDATE`,
         [orderId],
       )
     ).rows[0];

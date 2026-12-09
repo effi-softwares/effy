@@ -2,6 +2,8 @@
 // @effy/edge-shared/points.
 import { dayRangeCondition, likePattern, limitOffsetClause, orderBy, PLACED_ORDER_SQL, query, runOffsetPage } from "@effy/edge-shared";
 
+import { isReviewCustomerSql, realOrderSql } from "@effy/edge-shared/review";
+
 import { CUSTOMER_LIST, type CustomerListRequest } from "./list";
 
 export interface CustomerRow {
@@ -22,6 +24,8 @@ export interface ListRow extends CustomerRow {
   joined_at: Date;
   points: number;
   order_count: number;
+  /** A store review account (129): labelled, its review orders counted nowhere. */
+  review_account: boolean;
   last_order_at: Date | null;
 }
 
@@ -34,7 +38,7 @@ const ORDER_FACTS = `
   LEFT JOIN LATERAL (
     SELECT count(*)::int AS order_count, max(x.created_at) AS last_order_at
       FROM public."order" x
-     WHERE x.customer_id = c.id AND ${PLACED_ORDER_SQL("x")}
+     WHERE x.customer_id = c.id AND ${PLACED_ORDER_SQL("x")} AND ${realOrderSql("x")}
   ) o ON TRUE`;
 
 /**
@@ -48,7 +52,7 @@ export async function list(req: CustomerListRequest) {
     const where: string[] = [`c.closure_state <> 'erased'`];
     if (req.q && ORDER_NUMBER.test(req.q)) {
       args.push(req.q.toUpperCase());
-      where.push(`c.id = (SELECT x.customer_id FROM public."order" x WHERE x.order_number = $${args.length})`);
+      where.push(`c.id = (SELECT x.customer_id FROM public."order" x WHERE x.order_number = $${args.length} AND ${realOrderSql("x")})`);
     } else if (req.q) {
       args.push(likePattern(req.q));
       where.push(`(c.email::text ILIKE $${args.length} OR ${NAME} ILIKE $${args.length} OR c.phone ILIKE $${args.length})`);
@@ -61,6 +65,7 @@ export async function list(req: CustomerListRequest) {
       `SELECT c.id::text AS id, ${NAME} AS name, c.email::text AS email, c.phone, c.created_at AS joined_at,
               GREATEST(0, public.points_usable(c.id, now()))::int AS points,
               COALESCE(o.order_count, 0) AS order_count, o.last_order_at,
+              ${isReviewCustomerSql("c.id")} AS review_account,
               count(*) OVER () AS full_count
          FROM public.customer c
          ${ORDER_FACTS}
@@ -100,7 +105,7 @@ export async function recentOrders(customerId: string, limit = 5): Promise<Recen
       `
 SELECT o.id::text AS id, o.order_number, o.placed_at, o.grand_total_amount::text AS grand_total_amount
   FROM public."order" o
- WHERE o.customer_id = $1 AND ${PLACED_ORDER_SQL("o")}
+ WHERE o.customer_id = $1 AND ${PLACED_ORDER_SQL("o")} AND ${realOrderSql("o")}
  ORDER BY o.created_at DESC
  LIMIT $2`,
       [customerId, limit],

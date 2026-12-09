@@ -13,6 +13,7 @@ import { encodeEnvelope, digestCode } from "../otp/codec.js";
 import { reserve } from "../otp/issuance.js";
 import { sendCode } from "../otp/mailer.js";
 import { envelopeFromSession, generateCode, maskDestination } from "../otp/policy.js";
+import { reviewFromSession, reviewGate, reviewMetadata } from "../otp/review.js";
 import { ticketFromSession } from "../otp/ticket.js";
 import type { CreateAuthChallengeEvent } from "../otp/types.js";
 import { CUSTOM_CHALLENGE } from "../otp/types.js";
@@ -57,6 +58,29 @@ export const handler = async (
       event.response.privateChallengeParameters = { mode: "ticket", offered: encodeOffered(ticket) };
       event.response.challengeMetadata = encodeOffered(ticket);
       emit("pin_ticket_offered", event.userPoolId);
+      return event;
+    }
+
+    // 129: a store review driver signs in with its reusable code, and is never emailed one. Decided once, on the
+    // session's first call; a retry keeps what was decided (an open offer, or closed).
+    const earlier = reviewFromSession(session);
+    const gate =
+      earlier ??
+      (session.length === 0 && !userNotFound
+        ? await reviewGate(event.userPoolId, event.request.userAttributes?.["sub"] ?? event.userName, Math.floor(Date.now() / 1000))
+        : null);
+    if (gate && gate.kind === "none" && gate.unreadable) emit("review_grant_unreadable", event.userPoolId);
+    if (gate && gate.kind === "open") {
+      event.response.privateChallengeParameters = { mode: "review", offered: reviewMetadata(gate) };
+      event.response.challengeMetadata = reviewMetadata(gate);
+      if (!earlier) emit("review_code_offered", event.userPoolId);
+      return event;
+    }
+    if (gate && gate.kind === "closed") {
+      // The same screen as a code that will not match: nothing tells the person why.
+      event.response.privateChallengeParameters = { digest: "", issuedAt: "0" };
+      event.response.challengeMetadata = reviewMetadata(gate);
+      if (!earlier) emit(gate.why === "limited" ? "review_code_limited" : "review_code_closed", event.userPoolId);
       return event;
     }
   }

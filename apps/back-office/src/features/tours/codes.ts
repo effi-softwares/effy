@@ -18,6 +18,7 @@ export const CODE_TO_KEY: Readonly<Record<string, string>> = {
   CS: "points-settings",
   CN: "notification-settings",
   HK: "housekeeping",
+  RA: "review-access",
   ML: "messages",
   ME: "message-editor",
   MS: "message",

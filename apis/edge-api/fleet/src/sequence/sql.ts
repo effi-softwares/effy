@@ -2,6 +2,7 @@
 
 import { OPERATING_TZ } from "@effy/shared-types";
 import { ROUND_STAGE_COLUMNS, ROUND_STAGE_LATERAL } from "@effy/edge-shared/delivery";
+import { realDriverSql, realPackageSql } from "@effy/edge-shared/review";
 
 /** Oldest first. */
 export const HELD_PACKAGES = `
@@ -18,6 +19,8 @@ export const HELD_PACKAGES = `
     JOIN public.shop s ON s.id = sf.shop_id
     JOIN public.driver d ON d.id = ph.driver_id
    WHERE ph.resolution IS NULL
+     -- 129: a missing bag on demo work is the review driver's, not dispatch's.
+     AND ${realPackageSql("sf.shop_id")}
    ORDER BY ph.created_at
 `;
 
@@ -41,6 +44,8 @@ const DUE = `
     ${ROUND_STAGE_LATERAL}
     CROSS JOIN ${SETTINGS}
    WHERE dr.status IN ('planned', 'in_progress')
+     -- 129: a demo run is never overdue to anyone.
+     AND ${realDriverSql("d.id")}
      AND (
            (dr.kind = 'delivery' AND stage_facts.drops_pending > 0)
         OR (dr.kind = 'collection' AND stage_facts.shops_total > 0
@@ -82,6 +87,7 @@ export const VEHICLE_CHECKS_TODAY = `
     JOIN public.driver d ON d.id = vc.driver_id
     JOIN public.vehicle v ON v.id = vc.vehicle_id
    WHERE vc.local_date = (now() AT TIME ZONE '${OPERATING_TZ}')::date
+     AND ${realDriverSql("d.id")}
      AND (vc.unsafe OR vc.minor)
    ORDER BY vc.unsafe DESC, vc.created_at DESC
 `;

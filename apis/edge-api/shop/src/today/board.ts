@@ -7,6 +7,7 @@ import { OPERATING_TZ, PACKAGE_STATUSES, type DeliveredBy, type PackageStatus } 
 
 import { DELIVERED_BY_SQL } from "../lib/delivered-by";
 import { REVIEW_STATE_SQL } from "../products/repository";
+import { realOrderSql } from "@effy/edge-shared/review";
 
 /** The start of the shop's day, in SQL: the platform's zone (shops follow it). */
 const DAY = `(date_trunc('day', now() AT TIME ZONE '${OPERATING_TZ}') AT TIME ZONE '${OPERATING_TZ}')`;
@@ -178,6 +179,7 @@ SELECT p.id::text AS product_id, p.name, SUM(oi.quantity)::int AS units,
   JOIN public.order_item oi ON oi.order_id = o.id AND oi.shop_id = $1::uuid
   JOIN public.product p ON p.id = oi.product_id
  WHERE o.status = 'paid'
+   AND ${realOrderSql("o")}
    AND COALESCE(o.placed_at, o.created_at) >= ${DAY}
  GROUP BY p.id, p.name
  ORDER BY SUM(oi.quantity) DESC, p.name

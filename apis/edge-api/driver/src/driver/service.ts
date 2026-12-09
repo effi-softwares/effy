@@ -18,6 +18,8 @@ export async function requireDriver(sub: string, authTime: number | null): Promi
   if (!record) throw new DriverAccessError("not_provisioned");
   if (record.status !== "active") throw new DriverAccessError("not_active");
   if (tokenIsEnded(authTime, record.signedOutBefore ?? null)) throw new DriverAccessError("signed_out");
+  // 129: review access is off - the review driver is signed out at once, and cannot be used until it is on again.
+  if (record.reviewClosed === true) throw new DriverAccessError("signed_out");
   return record;
 }
 

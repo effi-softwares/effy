@@ -18,7 +18,7 @@ import {
   useListState,
   type EffyColumnDef,
 } from "@effy/web-kit/data-table"
-import { PageHeader } from "@effy/web-kit/patterns"
+import { PageHeader, StatusWord } from "@effy/web-kit/patterns"
 import { initialsOf } from "@/components/shell/identity"
 import { moment } from "@/lib/format"
 
@@ -50,7 +50,11 @@ const columns: EffyColumnDef<CustomerListItemDTO>[] = [
           <AvatarFallback>{initialsOf(row.original.name || row.original.email)}</AvatarFallback>
         </Avatar>
         <span className="min-w-0">
-          <span className="block">{row.original.name || "No name given"}</span>
+          <span className="flex items-center gap-2">
+            {row.original.name || "No name given"}
+            {/* 129: a store review account - its review orders are counted nowhere. */}
+            {row.original.reviewAccount ? <StatusWord tone="info">Review account</StatusWord> : null}
+          </span>
           {row.original.phone ? (
             <span className="block text-sm font-normal text-muted-foreground">{row.original.phone}</span>
           ) : null}

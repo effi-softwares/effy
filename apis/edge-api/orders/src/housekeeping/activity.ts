@@ -50,6 +50,7 @@ export function housekeepingActivitySource(): ActivitySource {
              o.order_number,
              jsonb_build_object('order', o.order_number, 'amount', f.amount::text)
         FROM public.refund f JOIN public."order" o ON o.id = f.order_id
+       -- review-exempt: a late refund of a payment that never placed an order; a review order never pays by card.
        WHERE f.kind = 'unplaced'
       UNION ALL
       SELECT 'set:' || c.id::text, c.changed_at, 'settings', c.field, ${staffNameSql("c.changed_by")},

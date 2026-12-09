@@ -58,6 +58,7 @@ export function createCustomerService(deps: CustomerServiceDeps = {}) {
           joinedAt: x.joined_at.toISOString(),
           points: x.points,
           orderCount: x.order_count,
+          reviewAccount: x.review_account,
           lastOrderAt: x.last_order_at ? x.last_order_at.toISOString() : null,
         })),
         req,

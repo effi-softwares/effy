@@ -48,6 +48,13 @@ locals {
       threshold = 1
       stops     = "124 - sign-ins left open on Effy phones past 03:00 are not being closed in the record (a phone still signs itself out when opened), and old PIN attempts and request traces are no longer cleared."
     }
+    review-upkeep = {
+      function  = "effy-edge-fleet-review-${var.env}-reviewUpkeep"
+      period    = 900
+      periods   = 1
+      threshold = 3
+      stops     = "129 - the review upkeep is failing: store reviewers may find no demo work or a stale sign-in grant, and review orders are not being cancelled with their points returned."
+    }
     notification-drain = {
       function  = "effy-edge-notifications-${var.env}-drain"
       period    = 300

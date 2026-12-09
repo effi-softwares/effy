@@ -1,0 +1,44 @@
+import type {
+  ReviewAccessRequest,
+  ReviewAccessView,
+  ReviewCapped,
+  ReviewOrderRow,
+  ReviewSignInRow,
+  ReviewSlot,
+} from "@effy/shared-types"
+
+import { api } from "@/lib/api"
+
+/** Settings › Review access (129), the fleet-review stack on the staff gateway. */
+export function getReviewAccess(): Promise<ReviewAccessView> {
+  return api.get<ReviewAccessView>("/fleet/v1/review-access")
+}
+
+export function setReviewAccess(body: ReviewAccessRequest): Promise<ReviewAccessView> {
+  return api.put<ReviewAccessView>("/fleet/v1/review-access", body)
+}
+
+export function markAccount(slot: ReviewSlot): Promise<ReviewAccessView> {
+  return api.post<ReviewAccessView>(`/fleet/v1/review-access/accounts/${slot}/mark`, {})
+}
+
+export function unmarkAccount(slot: ReviewSlot): Promise<ReviewAccessView> {
+  return api.post<ReviewAccessView>(`/fleet/v1/review-access/accounts/${slot}/unmark`, {})
+}
+
+/** ⚠ The only answer that ever carries a code: shown once, never kept. */
+export function newDriverCode(slot: ReviewSlot): Promise<{ code: string; setAt: string }> {
+  return api.post<{ code: string; setAt: string }>(`/fleet/v1/review-access/accounts/${slot}/code`, {})
+}
+
+export function resetAccount(slot: ReviewSlot): Promise<ReviewAccessView> {
+  return api.post<ReviewAccessView>(`/fleet/v1/review-access/accounts/${slot}/reset`, {})
+}
+
+export function getSignIns(): Promise<ReviewCapped<ReviewSignInRow>> {
+  return api.get<ReviewCapped<ReviewSignInRow>>("/fleet/v1/review-access/sign-ins")
+}
+
+export function getReviewOrders(): Promise<ReviewCapped<ReviewOrderRow>> {
+  return api.get<ReviewCapped<ReviewOrderRow>>("/fleet/v1/review-access/orders")
+}

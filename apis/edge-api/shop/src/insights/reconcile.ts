@@ -1,6 +1,7 @@
 // Catches a writer that changed a figure without marking its bucket dirty. The count matters more than
 // the repair: non-zero means the marking path has a hole to close.
 import { query } from "@effy/edge-shared";
+import { realOrderSql } from "@effy/edge-shared/review";
 
 /** 35 days covers the longest range plus its comparison. */
 export const RECONCILE_DAYS = 35;
@@ -37,7 +38,7 @@ WITH expected AS (
          SUM(oi.shop_line_subtotal_amount) AS gross
     FROM public."order" o
     JOIN public.order_item oi ON oi.order_id = o.id AND oi.shop_id = $1::uuid
-   WHERE o.status IN ('paid', 'canceled')
+   WHERE o.status IN ('paid', 'canceled') AND ${realOrderSql("o")}
      AND COALESCE(o.placed_at, o.created_at) >= now() - make_interval(days => $3::int)
    GROUP BY 1
 )

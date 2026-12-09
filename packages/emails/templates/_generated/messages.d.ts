@@ -363,11 +363,13 @@ declare module "@email-kit/core" {
       readonly "each": { readonly quantity: MessageParam; readonly price: MessageParam }
       /** Order confirmed */
       readonly "eyebrow": {}
+      /** Your order is in */
+      readonly "fact": {}
       /** This is a record of payment. Prices include GST where it applies. Need a tax invoice? Reply to this email. */
       readonly "gst": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
-      /** What you ordered */
+      /** Receipt */
       readonly "items": {}
       /** Thanks. We have your payment and we're getting your order ready. */
       readonly "line": {}
@@ -409,8 +411,10 @@ declare module "@email-kit/core" {
       readonly "fact": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
-      /** Your order arrived on {date}. Thanks for shopping with {product}. */
-      readonly "line": { readonly date: MessageParam; readonly product: MessageParam }
+      /** Thanks for shopping with {product}. */
+      readonly "line": { readonly product: MessageParam }
+      /** Delivered on {date}. */
+      readonly "more": { readonly date: MessageParam }
       /** Order {order} */
       readonly "order": { readonly order: MessageParam }
       /** Your driver took a photo of where they left it. */
@@ -507,6 +511,8 @@ declare module "@email-kit/core" {
     readonly "order-out-for-delivery": {
       /** Out for delivery */
       readonly "eyebrow": {}
+      /** On its way */
+      readonly "fact": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
       /** Your {product} driver has your order and it's on its way to you. */
@@ -579,8 +585,10 @@ declare module "@email-kit/core" {
       readonly "why": { readonly product: MessageParam }
     }
     readonly "order-with-courier": {
-      /** With the courier */
+      /** On its way */
       readonly "eyebrow": {}
+      /** With the courier */
+      readonly "fact": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
       /** A parcel from your order is with {courier} and on its way to you. */
@@ -621,8 +629,10 @@ declare module "@email-kit/core" {
       readonly "fine": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
-      /** {reason}. They're worth {value} off anything at checkout, delivery included. */
-      readonly "line": { readonly reason: MessageParam; readonly value: MessageParam }
+      /** {reason}. Use them on anything at checkout, delivery included. */
+      readonly "line": { readonly reason: MessageParam }
+      /** Worth {value}. */
+      readonly "more": { readonly value: MessageParam }
       /** They're worth {value} off your next order. */
       readonly "preheader": { readonly value: MessageParam }
       /** Points */
@@ -645,8 +655,10 @@ declare module "@email-kit/core" {
       readonly "fact": { readonly points: MessageParam }
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
-      /** They're worth {value}. Use them before then: after that they can't be used. */
-      readonly "line": { readonly value: MessageParam }
+      /** Use them before then: after that they can't be used. */
+      readonly "line": {}
+      /** Worth {value}. */
+      readonly "more": { readonly value: MessageParam }
       /** Use them before then - they're worth {value}. */
       readonly "preheader": { readonly value: MessageParam }
       /** Points */

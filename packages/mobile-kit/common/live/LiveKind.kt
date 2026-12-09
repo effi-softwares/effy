@@ -48,7 +48,10 @@ enum class LiveKind(val wire: String) {
     PHONES("phones"),
 
     /** This driver's sign-in was ended by the office, or their phone removed (124). The driver's own channel. */
-    PHONE("phone");
+    PHONE("phone"),
+
+    /** Store review access changed (129). Back-office only; the apps never receive it. */
+    REVIEWERS("reviewers");
 
     companion object {
         /** `null` for a kind this build has never heard of (a newer backend). */

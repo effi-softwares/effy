@@ -66,9 +66,9 @@ export default defineConfig({
     typography: {
       stacks: { sans: ["Geist", "Helvetica Neue", "Helvetica", "Arial", "sans-serif"] },
       scale: {
-        display: { sizePx: 44, lineHeightPx: 48, letterSpacingPx: -1.2 },
+        display: { sizePx: 40, lineHeightPx: 44, letterSpacingPx: -1.2 },
         otp: { sizePx: 56, lineHeightPx: 64, letterSpacingPx: 6, stack: "sans" },
-        wordmark: { sizePx: 26, lineHeightPx: 30, letterSpacingPx: -0.8 },
+        wordmark: { sizePx: 22, lineHeightPx: 26, letterSpacingPx: -0.6 },
       },
     },
   },

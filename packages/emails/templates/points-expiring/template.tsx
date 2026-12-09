@@ -28,7 +28,7 @@ export default defineEmail({
   },
   component: ({ data, t, sender }) => (
     <>
-      <Panel tone="info" right={t("right")} eyebrow={t("eyebrow", { date: data.expiresOn })} fact={t("fact", { points: data.points })} line={t("line", { value: data.value })} href={data.shopUrl} cta={t("cta")} />
+      <Panel tone="info" right={t("right")} eyebrow={t("eyebrow", { date: data.expiresOn })} fact={t("fact", { points: data.points })} dot more={t("more", { value: data.value })} line={t("line")} href={data.shopUrl} cta={t("cta")} />
       <P top={28}>
         <A href={data.pointsUrl}>
           {t("balance")}

@@ -35,6 +35,7 @@ import {
   promoSentSinceSql,
   quietUntilSql,
 } from "./preferences";
+import { notDemoWorkSql } from "../review/sql";
 
 export type NotificationChannel = "push" | "email";
 
@@ -89,6 +90,21 @@ export interface NotifyOptions {
 /** A promotion must say who it is from (FR-022; Spam Act). */
 const NAMES_EFFY = /effy/i;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether a notification's subject is a demo-work order (129). */
+async function isDemoWorkSubject(tx: Queryable, entityId: string | null | undefined): Promise<boolean> {
+  if (!entityId || !UUID.test(entityId)) return false;
+  const r = await tx.query(
+    `SELECT 1 FROM public."order" o WHERE o.id = $1::uuid AND NOT ${notDemoWorkSql("o")}
+      UNION ALL
+     SELECT 1 FROM public.shop_fulfillment sf JOIN public."order" o ON o.id = sf.order_id
+      WHERE sf.id = $1::uuid AND NOT ${notDemoWorkSql("o")}`,
+    [entityId],
+  );
+  return (r.rowCount ?? 0) > 0;
+}
+
 /** How many notifications were created (0 for a repeat, or a marketing send nobody has said yes to). */
 export async function notify(tx: Queryable, input: NotifyInput, options: NotifyOptions = {}): Promise<number> {
   // One per person even when a caller's recipient list repeats someone.
@@ -102,6 +118,9 @@ export async function notify(tx: Queryable, input: NotifyInput, options: NotifyO
   if (!input.dedupeScope) throw new Error("notify: dedupeScope is required");
 
   const base = options.entry ?? catalogueEntry(input.type);
+  // 129: demo work for a store review driver is filed under a review customer's name; that customer is told nothing
+  // about it. Nothing is written, as for a promotion nobody said yes to.
+  if (base.audience === "customer" && (await isDemoWorkSubject(tx, input.subject?.entityId))) return 0;
   const message = input.message ?? null;
   if (isMessageType(input.type) !== (message !== null)) {
     throw new Error(`notify: a message type needs its message, and only a message type takes one (${input.type})`);

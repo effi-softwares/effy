@@ -12,6 +12,8 @@ import { heldPackages, overdueRuns, vehicleChecksToday } from "../sequence/servi
 import { recordAudit } from "../shared/audit";
 import { enqueueReportClosed } from "../shared/driver-push";
 import { EXCEPTION_LIST, type ExceptionListRequest } from "./list";
+import { realOrderSql } from "@effy/edge-shared/review";
+
 import { DECISION_FACTS, EXCEPTION_BY_ID, EXCEPTION_FILTERS, LIST_EXCEPTIONS, RESOLVE_EXCEPTION } from "./sql";
 
 export class ExceptionNotFoundError extends Error {
@@ -64,7 +66,13 @@ export async function listExceptions(req: ExceptionListRequest): Promise<Deliver
       );
       return r.rows;
     }),
-    query<{ n: number }>(`SELECT count(*)::int AS n FROM public.delivery_attempt_failure WHERE resolved_at IS NULL`),
+    query<{ n: number }>(
+      `SELECT count(*)::int AS n
+         FROM public.delivery_attempt_failure f
+         JOIN public.round_stop rs ON rs.id = f.stop_id
+         JOIN public."order" o ON o.id = rs.order_id
+        WHERE f.resolved_at IS NULL AND ${realOrderSql("o")}`,
+    ),
   ]);
 
   // Pilot fix 26: the door photo through a signed link; a failed signing is no photo, never a failed board.

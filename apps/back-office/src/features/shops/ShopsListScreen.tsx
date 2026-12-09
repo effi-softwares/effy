@@ -15,7 +15,7 @@ import {
   ViewSelect,
   type EffyColumnDef,
 } from "@effy/web-kit/data-table"
-import { PageHeader } from "@effy/web-kit/patterns"
+import { PageHeader, StatusWord } from "@effy/web-kit/patterns"
 import { sessionQuery } from "@/features/auth/queries"
 
 import { canManageShops } from "./access"
@@ -43,7 +43,16 @@ const columns: EffyColumnDef<ShopListItem>[] = [
   {
     id: "name",
     header: "Name",
-    cell: ({ row }) => row.original.name,
+    cell: ({ row }) =>
+      row.original.isDemo ? (
+        <span className="flex items-center gap-2">
+          {row.original.name}
+          {/* 129: the store reviewers' hidden demo shop. */}
+          <StatusWord tone="muted">Demo - hidden</StatusWord>
+        </span>
+      ) : (
+        row.original.name
+      ),
     meta: { label: "Name", phone: "meta", sortKey: "name" },
   },
   {

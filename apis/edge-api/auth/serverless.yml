@@ -67,6 +67,8 @@ provider:
           Action:
             - dynamodb:GetItem
             - dynamodb:UpdateItem
+            # 129: a sign-in with a review driver's code is recorded (review-use#…).
+            - dynamodb:PutItem
           Resource: ${ssm:/effy/${sls:stage}/auth/otp/table_arn}
 
         # Reinstates email_verified (CUSTOM_AUTH does not set it); all four pools.

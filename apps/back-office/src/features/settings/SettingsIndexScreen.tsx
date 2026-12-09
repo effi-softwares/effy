@@ -15,6 +15,7 @@ import {
   Warehouse,
   Wallet,
   Recycle,
+  UserCheck,
 } from "lucide-react"
 
 import type { BackOfficeRole } from "@effy/shared-types"
@@ -161,6 +162,14 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
         label: "Clean-ups",
         hint: "Unpaid orders closed, deleted accounts erased, old phone registrations removed - and when each last ran.",
         icon: Recycle,
+      },
+      {
+        // 129: every role may look; only an administrator changes it.
+        key: "review-access",
+        to: "/settings/review-access",
+        label: "Review access",
+        hint: "Sign-in for App Store and Google Play reviewers, and the demo work they see.",
+        icon: UserCheck,
       },
     ],
   },

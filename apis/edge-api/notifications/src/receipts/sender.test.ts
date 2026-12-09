@@ -117,7 +117,7 @@ describe("deliveryVars - 079: who delivers decides what the receipt says", () =>
 
   it("an Effy order: its window, as the order page says it", () => {
     expect(deliveryVars({ delivery_type: "effy", courier_estimate: null }, [window, window], now)).toEqual({
-      arrival: "Today, 5 pm – 7 pm", preheader: "Arriving today, 5 pm – 7 pm.",
+      arrival: "Today, 5\u00a0pm – 7\u00a0pm", preheader: "Arriving today, 5 pm – 7 pm.",
     });
   });
 

@@ -7,6 +7,7 @@ import { collectionSchedule, melbourneDate } from "./schedule";
 import { loadSlots, loadSlotSettings, nonDeliveryDates, ownLiveHoldsByDate, slotLoadByDate } from "./slots";
 import { effyDays, openWindows, windowKey, windowsUnavailable, type EffyDay } from "./windows";
 import { courierReachesPostcode, coverageForPostcode, loadCourierSettings } from "./coverage";
+import { isReviewCustomer } from "../review/reads";
 
 /** A listed postcode the active plan cannot price. Activation prevents it; if it happens the quote fails loud (never free) and the caller alarms. */
 export class ListedPostcodeUnpricedError extends Error {
@@ -170,7 +171,9 @@ export async function quote(
   now: Date,
   basketCents: number,
 ): Promise<QuoteResult> {
-  const coverage = await coverageForPostcode(q, postcode);
+  // 129: a store review customer is offered the demo postcode; nobody else is.
+  const review = customerId !== null && (await isReviewCustomer(q, customerId));
+  const coverage = await coverageForPostcode(q, postcode, { review });
   const grams = pkgs.reduce((sum, p) => sum + p.grams, 0);
   // Outside Effy's area, where a courier order can be placed.
   if (coverage.kind === "courier") return quoteCourier(q, postcode, grams, basketCents, "out_of_coverage");

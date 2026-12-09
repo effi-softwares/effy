@@ -3,6 +3,7 @@
 import { OPERATING_TZ } from "@effy/shared-types";
 import { COURIER_COLLECTION_SQL, heldSql, vehicleCheckStateSql } from "@effy/edge-shared/delivery";
 import { shopOpenNowSql } from "@effy/edge-shared";
+import { realDriverSql, realPackageSql } from "@effy/edge-shared/review";
 
 /** Who takes a parcel to the customer, over the gathers' aliases. */
 
@@ -36,6 +37,8 @@ export const GATHER_COLLECTION = `
     LEFT JOIN public.delivery_zone_postcode zp ON zp.postcode = (o.delivery_address ->> 'postalCode')
     LEFT JOIN public.delivery_zone          z  ON z.id = zp.zone_id AND z.status = 'active'
    WHERE sf.status = 'ready_for_pickup'
+     -- 129: the demo shop's packages are review drivers' demo work, never planned here.
+     AND ${realPackageSql("sf.shop_id")}
      -- A package a driver declared missing waits for a dispatcher's decision.
      AND NOT ${heldSql("sf.id")}
      -- Pilot fix 29: a shop paused or closed today is not visited (a pass only: staff may still assign one by hand).
@@ -103,6 +106,8 @@ export const GATHER_DELIVERY = `
     LEFT JOIN public.delivery_zone          z  ON z.id = zp.zone_id AND z.status = 'active'
    WHERE rp.state = 'picked_up'
      AND o.delivery_type = 'effy'
+     -- 129: demo work is never planned here.
+     AND ${realPackageSql("sf.shop_id")}
      AND (opd.window_start IS NULL OR opd.window_start <= $2::timestamptz)
      -- Declared missing at loading or check-in: held for a dispatcher, never re-planned by itself.
      AND NOT ${heldSql("sf.id")}
@@ -184,6 +189,8 @@ export const CANDIDATE_DRIVERS = `
     LEFT JOIN public.vehicle_holding    vh ON vh.driver_id = d.id AND vh.ended_at IS NULL
     LEFT JOIN public.vehicle             v ON v.id = vh.vehicle_id
    WHERE d.status <> 'offboarded'
+     -- 129: a review driver is given demo work only, never a real package.
+     AND ${realDriverSql("d.id")}
    ORDER BY d.id
 `;
 
@@ -233,6 +240,7 @@ export const BUCKET_ROUNDS = `
      AND dr.deadline_at = $2
      AND dr.window_start_at IS NOT DISTINCT FROM $3
      AND dr.status IN ('planned', 'in_progress')
+     AND ${realDriverSql("dr.driver_id")}
    ORDER BY dr.created_at ASC, dr.id ASC, rs.id ASC
 `;
 
@@ -250,6 +258,8 @@ export const UNWORKABLE_ROUNDS = `
     FROM public.driver_round dr
     JOIN public.driver d ON d.id = dr.driver_id
    WHERE dr.status IN ('planned', 'in_progress')
+     -- 129: demo rounds are the review upkeep's to end, whatever the review driver's duty.
+     AND ${realDriverSql("d.id")}
      AND (d.status <> 'active'
           OR NOT EXISTS (SELECT 1 FROM public.driver_duty_session ds
                           WHERE ds.driver_id = d.id AND ds.ended_at IS NULL))
@@ -261,6 +271,8 @@ export const PLANNED_COLLECTION_ROUNDS = `
   SELECT dr.id, dr.driver_id, dr.deadline_at
     FROM public.driver_round dr
    WHERE dr.kind = 'collection' AND dr.status = 'planned'
+     -- 129: a demo collection round follows no schedule.
+     AND ${realDriverSql("dr.driver_id")}
 `;
 
 /** Only `assigned` rows at stops still to make: a `picked_up` package is in a van. */

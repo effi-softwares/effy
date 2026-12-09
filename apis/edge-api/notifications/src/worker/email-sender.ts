@@ -10,6 +10,7 @@ import { sendEmail } from "@effy/emails/send";
 
 import type { SendResult } from "../fcm/sender";
 import type { NotificationType } from "@effy/edge-shared/notifications";
+import { keepTimes } from "../receipts/sender";
 
 /** A delivery date is the shopper's day, not the server's. */
 const TZ = OPERATING_TZ;
@@ -234,7 +235,7 @@ async function loadOutForDelivery(orderId: string, db: Queryable, now = new Date
   const arrival = timed
     ? formatArrival({ promisedFrom: null, promisedTo: null, windowStart: row.window_start!.toISOString(), windowEnd: row.window_end!.toISOString() }, now)
     : "Today";
-  return { orderNumber: row.order_number, arrival };
+  return { orderNumber: row.order_number, arrival: keepTimes(arrival) };
 }
 
 /** A date, never a time: the timestamp is a button press, not the doorbell. */

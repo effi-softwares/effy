@@ -35,6 +35,7 @@ function driver(over: Partial<AdminDriverListItem> = {}): AdminDriverListItem {
     dutyState: "off_duty",
     status: "active",
     blockedReasons: [],
+    reviewAccount: false,
     ...over,
   }
 }

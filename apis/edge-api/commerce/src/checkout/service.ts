@@ -44,6 +44,12 @@ export class PointsExceedTotalError extends Error {
     super("checkout: more points than the order total");
   }
 }
+/** 129: a store review customer's basket costs more than its points; it never pays by card. Nothing was written. */
+export class ReviewPointsOnlyError extends Error {
+  constructor() {
+    super("checkout: a review account pays with points only");
+  }
+}
 export class PointsCardRemainderTooSmallError extends Error {
   constructor(readonly maxPoints: number) {
     super("checkout: the card would be left less than the provider can charge");
@@ -367,10 +373,19 @@ export function createCheckoutService(deps: {
       if (fee.breakdown.freeApplied) emitMetric(ns(), "FreeDeliveryOrders");
       grandTotalCents += deliveryFeeCents - deliveryDiscountCents;
 
+      // 129: a store review customer pays with points only, whatever was sent - never a card. Short of points is refused
+      // before anything is written; the order has no packages, holds no window place, stock or promotion use.
+      const review = await store.isReviewCustomer(customerId);
+
       // Points pay part of the final total; refused, never clamped, so the shopper sees real figures.
       let pointsUsed = input.pointsToUse;
       let centsPerPoint = 1;
-      if (pointsUsed > 0) {
+      if (review) {
+        const held = await store.pointsFor(customerId, now);
+        centsPerPoint = held.centsPerPoint;
+        pointsUsed = Math.ceil(grandTotalCents / centsPerPoint);
+        if (grandTotalCents === 0 || pointsUsed > held.usable) throw new ReviewPointsOnlyError();
+      } else if (pointsUsed > 0) {
         ({ centsPerPoint } = await store.pointsFor(customerId, now));
         const maxForTotal = Math.floor(grandTotalCents / centsPerPoint);
         if (pointsUsed > maxForTotal) throw new PointsExceedTotalError(maxForTotal);
@@ -381,10 +396,12 @@ export function createCheckoutService(deps: {
       } else {
         pointsUsed = 0;
       }
-      const pointsValueCents = pointsUsed * centsPerPoint;
+      // A review order's points cover the whole total exactly (one point may be worth more than the last cents).
+      const pointsValueCents = review ? grandTotalCents : pointsUsed * centsPerPoint;
       const cardCents = grandTotalCents - pointsValueCents;
 
-      const reusePending = await mayReusePendingOrder(customerId);
+      // A review order is always a new row: its review mark is written when the row is created.
+      const reusePending = review ? false : await mayReusePendingOrder(customerId);
       const entered = priced.outcome.applied.find((a) => a.codeId !== null);
       const { orderId, orderNumber } = await store.upsertPendingOrder(
         customerId,
@@ -394,6 +411,7 @@ export function createCheckoutService(deps: {
           promoCode: entered?.codeText ?? null,
           grandTotalCents, currency: CURRENCY,
           pointsUsed, pointsCentsPerPoint: pointsUsed > 0 ? centsPerPoint : null, pointsValueCents,
+          review,
         },
         address, lines, reusePending,
       );
@@ -401,7 +419,7 @@ export function createCheckoutService(deps: {
       // What each promotion took is kept and its uses held under a lock per promotion, so the last use
       // goes to one shopper. A promotion that no longer fits refuses the intent.
       try {
-        await store.recordPromotions(orderId, customerId, priced, now);
+        await store.recordPromotions(orderId, customerId, priced, now, { holdUses: !review });
       } catch (err) {
         if (err instanceof PromotionsChangedError) {
           emitMetric(ns(), "PromotionsChanged");
@@ -417,7 +435,8 @@ export function createCheckoutService(deps: {
       // Held under the slot's row lock before the intent, so losing the last place costs nothing.
       let slotHeldUntil: Date | null;
       try {
-        slotHeldUntil = await store.captureDelivery(orderId, packages, hold, sold);
+        // 129: a review order's window is judged (by the quote) and never held: it takes no place in a window's room.
+        slotHeldUntil = await store.captureDelivery(orderId, packages, review ? null : hold, sold);
       } catch (err) {
         if (err instanceof SlotUnavailableError) {
           const choice = new DeliveryChoiceError("slot_unavailable");
@@ -445,7 +464,10 @@ export function createCheckoutService(deps: {
 
       // 114: the stock is held LAST, so every earlier refusal (promotions, the window, points, an address) leaves none
       // held. Under the size locks: another checkout may have taken the units since the read above.
-      const held = await store.holdStock(orderId, customerId);
+      // 129: a review order never holds stock (it never takes any).
+      const held = review
+        ? { ok: true, counted: false, shopIds: [], lapsedReplaced: 0, liveReplaced: 0 }
+        : await store.holdStock(orderId, customerId);
       meterStockHoldsEnded("replaced", { live: held.liveReplaced, lapsed: held.lapsedReplaced });
       observe?.stockChanged(held.shopIds);
       if (!held.ok) {

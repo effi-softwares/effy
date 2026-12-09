@@ -107,6 +107,10 @@ export async function finalizeSucceeded(tx: Queryable, orderId: string): Promise
   );
   if ((paid.rowCount ?? 0) === 0) return NOT_APPLIED;
 
+  // 129: an order by a store review customer takes the short way - it never reaches a shop or a driver.
+  const review = (await tx.query<{ review: string | null }>(`SELECT review FROM public."order" WHERE id = $1`, [orderId])).rows[0]?.review;
+  if (review === "order") return finalizeReviewOrder(tx, orderId);
+
   // One shop_fulfillment per shop. `subtotal_amount` is customer money; `shop_subtotal_amount` is the same goods at the shop's prices.
   await tx.query(
     `
@@ -308,6 +312,58 @@ DELETE FROM public.cart_item WHERE cart_id = (
     deliveryType: meta.delivery_type,
     stockHoldLate: holds.hadCountedLines && holds.late,
     stockHoldsEnded: holds.ended,
+  };
+}
+
+/**
+ * 129 (research R6): a store review customer's order, already marked paid. Its delivery type is recorded, its held points
+ * spent, its receipt and its "order placed" push go to the review account, and the cart is emptied - and nothing else:
+ * no package (so no shop, driver, hub, label or stock reader can see it), no bags, no window booking, no stock movement,
+ * no shop notification, no promotion use. The customer sees it as "Confirmed" until the review upkeep cancels it.
+ */
+async function finalizeReviewOrder(tx: Queryable, orderId: string): Promise<FinalizeOutcome> {
+  await recordDeliveryType(tx, { orderId, actor: { kind: "checkout" } });
+  const points = await spendHeld(tx, orderId, new Date());
+  if (points.shortfallPoints > 0) {
+    await tx.query(
+      `UPDATE public."order"
+          SET points_shortfall_amount = points_shortfall_amount + ($2::int * COALESCE(points_cents_per_point, 1))::numeric / 100
+        WHERE id = $1`,
+      [orderId, points.shortfallPoints],
+    );
+  }
+  const meta = (
+    await tx.query<{ cognito_sub: string; delivery_type: "effy" | "courier" | null }>(
+      `SELECT c.cognito_sub, o.delivery_type FROM public."order" o JOIN public.customer c ON c.id = o.customer_id WHERE o.id = $1`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!meta) throw new Error("finalize: order has no customer");
+  await notify(tx, {
+    type: "order_paid", recipients: [{ sub: meta.cognito_sub }], subject: { entityId: orderId },
+    dedupeScope: orderId, channels: ["push"],
+  });
+  await tx.query(
+    `INSERT INTO public.receipt_dispatch (order_id, reason, recipient)
+     SELECT o.id, 'order_paid', c.email FROM public."order" o JOIN public.customer c ON c.id = o.customer_id WHERE o.id = $1
+     ON CONFLICT DO NOTHING`,
+    [orderId],
+  );
+  await tx.query(`UPDATE public.payment SET status='succeeded', updated_at=now() WHERE order_id=$1`, [orderId]);
+  await tx.query(
+    `DELETE FROM public.cart_item WHERE cart_id = (
+         SELECT c.id FROM public.cart c JOIN public."order" o ON o.customer_id = c.customer_id WHERE o.id = $1)`,
+    [orderId],
+  );
+  await tx.query(
+    `UPDATE public.cart SET promotion_code_id = NULL, promo_applied_at = NULL
+      WHERE customer_id = (SELECT customer_id FROM public."order" WHERE id = $1)`,
+    [orderId],
+  );
+  return {
+    applied: true, slotConfirmed: false, slotOverCapacity: false, stockShortfall: false, shopIds: [],
+    customerSub: meta.cognito_sub, stockShopIds: [], pointsSpent: points.spent, pointsShortfall: points.shortfallPoints,
+    deliveryType: meta.delivery_type, stockHoldLate: false, stockHoldsEnded: { live: 0, lapsed: 0 },
   };
 }
 

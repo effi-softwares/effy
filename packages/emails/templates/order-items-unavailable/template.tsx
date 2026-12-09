@@ -2,7 +2,7 @@
 import { defineEmail, Each, url } from "@email-kit/core"
 import { z } from "zod"
 
-import { Foot, Gap, ItemRow, P, Panel } from "../_shared/kit"
+import { Foot, Gap, ItemRow, P, Panel, Section } from "../_shared/kit"
 
 /** Items the shops couldn't supply, in the order page's words (sold names, sizes included). */
 export default defineEmail({
@@ -48,11 +48,8 @@ export default defineEmail({
   component: ({ data, t, sender }) => (
     <>
       <Panel tone="error" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={t("fact", { count: data.count })} line={t("line")} href={data.orderUrl} cta={t("view")} />
-      <Gap h={28} />
-      <P as="h2" step="h3">
-        {t("missing")}
-      </P>
-      <Gap h={4} />
+      <Gap h={40} />
+      <Section>{t("missing")}</Section>
       <Each of={data.items}>
         {(item) => (
           <ItemRow

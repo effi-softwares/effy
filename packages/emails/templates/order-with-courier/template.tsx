@@ -33,7 +33,7 @@ export default defineEmail({
   },
   component: ({ data, t, sender }) => (
     <>
-      <Panel tone="info" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={data.courierName} line={t("line", { courier: data.courierName })} steps={[t("s1"), t("s2"), t("s3"), t("s4")]} at={2} href={data.orderUrl} cta={t("view")} />
+      <Panel tone="info" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={t("fact")} dot more={<>{data.courierName}.</>} line={t("line", { courier: data.courierName })} steps={[t("s1"), t("s2"), t("s3"), t("s4")]} at={2} href={data.orderUrl} cta={t("view")} />
       <If when={data.trackingUrl}>
         {(tracking) => (
           <P top={28}>

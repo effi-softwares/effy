@@ -45,6 +45,8 @@ export const LIVE_ROUTES: Partial<Record<LiveKind, readonly QueryKey[]>> = {
   // record (a change to you is in force on your next request - the shell follows it).
   // An Effy phone, a sign-in on one, or a driver's PIN changed (124): the phone screens, a waiting code, driver pages.
   phones: [["phones"], DRIVERS],
+  // Review access, a review account, a code, demo work or the upkeep changed (129).
+  reviewers: [["settings", "review-access"]],
   team: [
     ["back-office", "team"],
     ["back-office", "me"],

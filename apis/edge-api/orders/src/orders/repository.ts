@@ -14,6 +14,8 @@ import {
   query,
 } from "@effy/edge-shared";
 
+import { realOrderSql } from "@effy/edge-shared/review";
+
 import { ORDER_LIST, type OrderListRequest, type OrderListView } from "./list";
 
 import { DELIVERY_DUE_SQL } from "./assignments";
@@ -85,7 +87,8 @@ export interface ListParams {
  * orders arriving while paging cause no repeats. The non-view filters are shared with `viewCounts`.
  */
 function baseWhere(params: ListParams): { where: string[]; args: unknown[] } {
-  const where: string[] = [PLACED_ORDER_SQL("o")];
+  // 129: review orders, history and demo work are not Effy's business; Settings › Review access lists them.
+  const where: string[] = [PLACED_ORDER_SQL("o"), realOrderSql("o")];
   const args: unknown[] = [];
 
   if (params.q) {
@@ -355,7 +358,8 @@ export async function findOrder(orderId: string): Promise<OrderDetailRow | null>
        FROM public."order" o
        JOIN public.customer c ON c.id = o.customer_id
   LEFT JOIN public.payment pay ON pay.order_id = o.id
-      WHERE o.id = $1`,
+      -- 129: a review order is not found here, so no order tool (refund, move, re-time, cancel) can act on it.
+      WHERE o.id = $1 AND ${realOrderSql("o")}`,
     [orderId],
   );
   return res.rows[0] ?? null;
@@ -534,7 +538,7 @@ export async function milestones(packageIds: string[]): Promise<MilestoneRow[]> 
 /** The customer's paid orders, for the order page's Customer section. */
 export async function paidOrderCount(customerId: string): Promise<number> {
   const res = await query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM public."order" WHERE customer_id = $1 AND status = 'paid'`,
+    `SELECT count(*)::int AS n FROM public."order" o WHERE o.customer_id = $1 AND o.status = 'paid' AND ${realOrderSql("o")}`,
     [customerId],
   );
   return res.rows[0]?.n ?? 0;
@@ -593,7 +597,7 @@ export async function courierParcels(): Promise<CourierParcelRow[]> {
   LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
   ${COURIER_SERVICE_JOIN}
       WHERE o.status = 'paid'
-        AND o.delivery_type = 'courier'
+        AND ${realOrderSql("o")}
         AND o.delivery_type = 'courier'
         AND pa.id IS NULL
         AND sf.status NOT IN ('withdrawn', 'unfulfillable', 'delivered')
@@ -650,18 +654,18 @@ export async function today(countedRefundStatuses: readonly string[]): Promise<T
     `WITH day AS (SELECT (now() AT TIME ZONE '${OPERATING_TZ}')::date AS d)
      SELECT day.d::text AS date,
             (SELECT count(*) FROM public."order" o
-              WHERE ${PLACED_ORDER_SQL("o")}
+              WHERE ${PLACED_ORDER_SQL("o")} AND ${realOrderSql("o")}
                 AND o.delivery_type = 'effy'
                 AND (o.placed_at AT TIME ZONE '${OPERATING_TZ}')::date = day.d)::text AS effy,
             (SELECT count(*) FROM public."order" o
-              WHERE ${PLACED_ORDER_SQL("o")}
+              WHERE ${PLACED_ORDER_SQL("o")} AND ${realOrderSql("o")}
                 AND o.delivery_type = 'courier'
                 AND (o.placed_at AT TIME ZONE '${OPERATING_TZ}')::date = day.d)::text AS courier,
             (SELECT count(DISTINCT r.order_id) FROM public.refund r
-              WHERE r.status = ANY($1::text[])
+              WHERE r.status = ANY($1::text[]) AND EXISTS (SELECT 1 FROM public."order" ro WHERE ro.id = r.order_id AND ${realOrderSql("ro")})
                 AND (r.created_at AT TIME ZONE '${OPERATING_TZ}')::date = day.d)::text AS refunded_orders,
             (SELECT COALESCE(sum(r.amount), 0) FROM public.refund r
-              WHERE r.status = ANY($1::text[])
+              WHERE r.status = ANY($1::text[]) AND EXISTS (SELECT 1 FROM public."order" ro WHERE ro.id = r.order_id AND ${realOrderSql("ro")})
                 AND (r.created_at AT TIME ZONE '${OPERATING_TZ}')::date = day.d)::text AS refunded_amount
        FROM day`,
     [countedRefundStatuses],
@@ -673,7 +677,7 @@ export async function today(countedRefundStatuses: readonly string[]): Promise<T
 const TZ = OPERATING_TZ;
 const DAY0 = `date_trunc('day', now() AT TIME ZONE '${TZ}')`;
 const at = (local: string) => `((${local}) AT TIME ZONE '${TZ}')`;
-const PLACED = PLACED_ORDER_SQL("o");
+const PLACED = `${PLACED_ORDER_SQL("o")} AND ${realOrderSql("o")}`;
 
 export interface TodayFiguresRow {
   cancelled: string;
@@ -751,7 +755,7 @@ export async function onTime(): Promise<OnTimeRow> {
        JOIN public.shop_fulfillment sf ON sf.id = a.shop_fulfillment_id
        JOIN public."order" o ON o.id = sf.order_id AND o.delivery_type = 'effy'
        JOIN public.order_package_delivery opd ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
-      WHERE opd.window_end IS NOT NULL`,
+      WHERE opd.window_end IS NOT NULL AND ${realOrderSql("o")}`,
   );
   return res.rows[0]!;
 }
@@ -767,6 +771,7 @@ export async function boardPackages(): Promise<{ id: string; delivered_by: "effy
        JOIN public."order" o ON o.id = sf.order_id
        LEFT JOIN public.order_package_delivery opd ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
       WHERE o.status IN ('paid', 'canceled')
+        AND ${realOrderSql("o")}
         AND (
           (o.delivery_type = 'effy'
             AND opd.window_start >= ${at(DAY0)} AND opd.window_start < ${at(`${DAY0} + interval '1 day'`)})

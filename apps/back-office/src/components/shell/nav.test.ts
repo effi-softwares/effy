@@ -74,6 +74,7 @@ describe("back-office sidebar - who sees what", () => {
       "tax",
       "team",
       "housekeeping",
+      "review-access",
       // The index comes last.
       "settings",
     ])

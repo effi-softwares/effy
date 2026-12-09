@@ -24,16 +24,19 @@ export interface Coverage {
  * The coverage answer for a normalised four-digit postcode, from `public.coverage_for_postcode`
  * only (`coverage.guard.test.ts` fails a new reader of the list's table). "courier" means a courier order
  * can be placed now: courier on, a fee table active, a default service set.
+ *
+ * 129: `review` is true only for a marked store review customer: the demo postcode is Effy's for them, and for everyone
+ * else (guests, real customers, staff) it answers exactly as a postcode nobody delivers to.
  */
-export async function coverageForPostcode(q: Queryable, postcode: string): Promise<Coverage> {
+export async function coverageForPostcode(q: Queryable, postcode: string, opts: { review?: boolean } = {}): Promise<Coverage> {
   const row = (
     await q.query<{
       kind: CoverageKind; reason: CoverageReason; distance_km: string | null; group_id: string | null; group_name: string | null;
       today_offered: boolean;
     }>(
       `SELECT kind, reason, distance_km::text AS distance_km, group_id::text AS group_id, group_name, today_offered
-         FROM public.coverage_for_postcode($1)`,
-      [postcode],
+         FROM public.coverage_for_postcode($1, $2)`,
+      [postcode, opts.review === true],
     )
   ).rows[0];
   // The function always returns exactly one row.

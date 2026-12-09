@@ -177,6 +177,12 @@ seed-catalogue: ## OPERATOR: seed the starting category tree + attribute library
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
 		psql "$$DSN" -v ON_ERROR_STOP=1 -q -f db/seeds/101_catalogue_dev.sql
 
+review-seed: ## OPERATOR: the hidden demo shop + the demo postcode for store reviewers (129; ENV=dev|prod POSTCODE=<4 digits>, idempotent) - db/seeds/129_review_demo.sql
+	@test -n "$(POSTCODE)" || { echo "review-seed: POSTCODE=<four digits> is required - the demo postcode is the operator's choice (one no real address uses)"; exit 1; }
+	@echo "$(POSTCODE)" | grep -Eq '^[0-9]{4}$$' || { echo "review-seed: POSTCODE must be four digits"; exit 1; }
+	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
+		psql "$$DSN" -v ON_ERROR_STOP=1 -v postcode="$(POSTCODE)" -q -f db/seeds/129_review_demo.sql
+
 wipe-dev: check-goose ## OPERATOR: reset dev to empty - DB rebuilt from all migrations, all Cognito users and media deleted
 	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) bash scripts/wipe-dev.sh
 
@@ -254,6 +260,9 @@ EDGE_STACK_DIR_admin-team          := admin
 EDGE_STACK_DIR_fleet-phones          := fleet
 EDGE_STACK_CONFIG_admin-team       := serverless.team.yml
 EDGE_STACK_CONFIG_fleet-phones       := serverless.phones.yml
+# Settings › Review access (129). Deploy auth and fleet first.
+EDGE_STACK_DIR_fleet-review          := fleet
+EDGE_STACK_CONFIG_fleet-review       := serverless.review.yml
 EDGE_DIR    := apis/edge-api/$(or $(EDGE_STACK_DIR_$(SERVICE)),$(SERVICE))
 EDGE_CONFIG := $(or $(EDGE_STACK_CONFIG_$(SERVICE)),serverless.yml)
 # Which gateway the stack attaches to, read from the stack file itself - shown in the deploy prompt.
@@ -306,8 +315,8 @@ edge-offline: ## Run ONE service locally via serverless-offline (SERVICE=admin|s
 	@test -n "$(SERVICE)" || { echo "usage: make edge-offline SERVICE=admin|shop|customer|driver|notifications|orders|inventory|storefront|commerce ENV=dev"; exit 1; }
 	@cd $(EDGE_DIR) && AWS_PROFILE=$(AWS_PROFILE) pnpm exec serverless offline --config $(EDGE_CONFIG) --stage $(ENV)
 
-edge-deploy: ## OPERATOR: deploy ONE cold-path service to AWS (SERVICE=admin|admin-promotions|admin-messages|admin-team|shop|customer|driver|notifications|orders|inventory|inventory-staff|fleet|fleet-phones|catalog|storefront|commerce|live ENV=dev)
-	@test -n "$(SERVICE)" || { echo "usage: make edge-deploy SERVICE=admin|admin-promotions|admin-messages|admin-team|shop|customer|driver|notifications|orders|inventory|inventory-staff|fleet|fleet-phones|catalog|storefront|commerce|live ENV=dev"; exit 1; }
+edge-deploy: ## OPERATOR: deploy ONE cold-path service to AWS (SERVICE=admin|admin-promotions|admin-messages|admin-team|shop|customer|driver|notifications|orders|inventory|inventory-staff|fleet|fleet-phones|fleet-review|catalog|storefront|commerce|live ENV=dev)
+	@test -n "$(SERVICE)" || { echo "usage: make edge-deploy SERVICE=admin|admin-promotions|admin-messages|admin-team|shop|customer|driver|notifications|orders|inventory|inventory-staff|fleet|fleet-phones|fleet-review|catalog|storefront|commerce|live ENV=dev"; exit 1; }
 	@test -d "$(EDGE_DIR)" || { echo "edge-deploy: no such service directory: $(EDGE_DIR)"; exit 1; }
 	@test -f "$(EDGE_DIR)/$(EDGE_CONFIG)" || { echo "edge-deploy: no stack file: $(EDGE_DIR)/$(EDGE_CONFIG)"; exit 1; }
 	@printf 'serverless DEPLOY  →  service=%s stage=%s (%s, attaches to %s, live AWS)\nContinue? [y/N] ' "$(SERVICE)" "$(ENV)" "$(EDGE_DIR)/$(EDGE_CONFIG)" "$(EDGE_GATEWAY)"; \
@@ -317,7 +326,7 @@ edge-deploy: ## OPERATOR: deploy ONE cold-path service to AWS (SERVICE=admin|adm
 # Every stack, in the order a deploy must go: admin first (it frees the route keys other stacks may claim,
 # and admin-promotions is split from it), then the rest. Override with SERVICES="a b c" to deploy a subset.
 EDGE_ALL_SERVICES := admin admin-promotions admin-messages admin-team catalog shop storefront commerce fleet fleet-phones orders auth notifications driver \
-	customer inventory inventory-staff media live
+	fleet-review customer inventory inventory-staff media live
 
 edge-deploy-all: ## OPERATOR: deploy EVERY edge stack in order, one confirmation (YES=1 skips it; SERVICES="..." for a subset; FROM=<svc> to resume)
 	@services="$(or $(SERVICES),$(EDGE_ALL_SERVICES))"; \
@@ -338,6 +347,7 @@ edge-deploy-all: ## OPERATOR: deploy EVERY edge stack in order, one confirmation
 			admin-messages) dir="apis/edge-api/admin"; config="serverless.messages.yml";; \
 			admin-team) dir="apis/edge-api/admin"; config="serverless.team.yml";; \
 			fleet-phones) dir="apis/edge-api/fleet"; config="serverless.phones.yml";; \
+			fleet-review) dir="apis/edge-api/fleet"; config="serverless.review.yml";; \
 		esac; \
 		test -f "$$dir/$$config" || { echo "edge-deploy-all: no stack file $$dir/$$config"; exit 1; }; \
 		( cd "$$dir" && AWS_PROFILE=$(AWS_PROFILE) pnpm exec serverless deploy --config "$$config" --stage $(ENV) ) || { \

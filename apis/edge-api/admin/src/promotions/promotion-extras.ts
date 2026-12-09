@@ -14,6 +14,7 @@ import type {
 
 import { CODE_LIST, CODE_LIST_SPEC, CUSTOMER_LIST, CUSTOMER_LIST_SPEC } from "./list";
 import { PromoError } from "./types";
+import { realOrderSql } from "@effy/edge-shared/review";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -191,7 +192,7 @@ export async function performance(id: string): Promise<AdminPromotionPerformance
                 count(DISTINCT u.order_id)::int AS orders,
                 coalesce(sum(o.grand_total_amount), 0)::numeric(12,2)::text AS sales
            FROM public.promotion_use u JOIN public."order" o ON o.id = u.order_id
-          WHERE u.promotion_id = $1 AND u.status = 'confirmed'
+          WHERE u.promotion_id = $1 AND u.status = 'confirmed' AND ${realOrderSql("o")}
             AND ($2::int IS NULL OR u.confirmed_at >= now() - make_interval(days => $2))`,
         [id, days],
       )

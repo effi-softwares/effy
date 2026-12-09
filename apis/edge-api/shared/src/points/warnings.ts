@@ -7,6 +7,7 @@ import { OPERATING_TZ } from "@effy/shared-types";
 import type { Queryable } from "../lib/db";
 import { notify } from "../notifications/notify";
 import { loadSettings } from "./settings";
+import { realCustomerSql } from "../review/sql";
 
 const TZ = OPERATING_TZ;
 
@@ -21,6 +22,8 @@ WITH due AS (
            SUM(e.points - COALESCE((SELECT SUM(a.points) FROM public.points_allocation a WHERE a.credit_entry_id = e.id), 0))::int AS points
       FROM public.points_entry e
      WHERE e.points > 0
+       -- 129: a store review account's points are topped up daily; it is never warned.
+       AND ${realCustomerSql("e.customer_id")}
        AND e.expires_at > $1
        AND e.expires_at <= $1::timestamptz + make_interval(days => $2)
      GROUP BY 1, 2

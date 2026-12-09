@@ -17,6 +17,7 @@ import {
 import type { Queryable } from "../../lib/db";
 import { ON_DUTY_EXISTS } from "../../lib/driver-duty";
 import { consentGrantedSql } from "../preferences";
+import { realCustomerSql, realDriverSql } from "../../review/sql";
 
 export class AudienceInvalid extends Error {
   constructor(message: string) {
@@ -163,6 +164,8 @@ function peopleSql(p: Params, audience: NotificationAudience, filter: AudienceFi
     return `SELECT c.cognito_sub AS sub, c.id
               FROM public.customer c
              WHERE c.cognito_sub IS NOT NULL AND c.status = 'active' AND c.closure_state = 'open'
+               -- 129: a store review account is never in an audience.
+               AND ${realCustomerSql("c.id")}
                ${where.map((w) => `AND ${w}`).join("\n               ")}`;
   }
   if (audience === "driver") {
@@ -185,6 +188,7 @@ function peopleSql(p: Params, audience: NotificationAudience, filter: AudienceFi
     return `SELECT d.cognito_sub AS sub, d.id
               FROM public.driver d
              WHERE d.cognito_sub IS NOT NULL AND d.status = 'active'
+               AND ${realDriverSql("d.id")}
                ${where.map((w) => `AND ${w}`).join("\n               ")}`;
   }
   const f = filter as ShopAudienceFilter;

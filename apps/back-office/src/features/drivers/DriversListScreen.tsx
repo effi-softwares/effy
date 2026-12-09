@@ -60,7 +60,11 @@ const columns: EffyColumnDef<AdminDriverListItem>[] = [
             <AvatarFallback className="rounded-lg">{initialsOf(d.name)}</AvatarFallback>
           </Avatar>
           <span className="min-w-0">
-            <span className="block">{d.name}</span>
+            <span className="flex items-center gap-2">
+              {d.name}
+              {/* 129: a store review driver - demo work only. */}
+              {d.reviewAccount ? <StatusWord tone="info">Review account</StatusWord> : null}
+            </span>
             {blocked ? (
               <span className="mt-0.5 flex items-center gap-1 text-sm font-medium text-foreground">
                 <CircleAlert aria-hidden="true" className="size-3 shrink-0" />

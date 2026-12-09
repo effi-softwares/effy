@@ -50,6 +50,8 @@ export interface ShopListItem {
   status: ShopLifecycleStatus;
   userCount: number;
   labelScanning: { scanned: number; notScanned: number; sinceDays: number };
+  /** The hidden demo shop for store reviewers' demo work (129). */
+  isDemo: boolean;
 }
 
 export interface Paged<T> {

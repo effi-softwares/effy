@@ -1,5 +1,6 @@
 // The hub station's reads (`hub.container.test.ts` runs them against the real schema).
 import type { ParcelZone } from "@effy/shared-types";
+import { realDriverSql } from "@effy/edge-shared/review";
 
 type Tx = { query: (text: string, values?: unknown[]) => Promise<any> };
 
@@ -45,6 +46,8 @@ export async function expectedBags(tx: Tx): Promise<ExpectedBagRow[]> {
        JOIN public.package_parcel p ON p.shop_fulfillment_id = sf.id AND p.voided_at IS NULL
   LEFT JOIN public.order_package_delivery opd ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
       WHERE ${OPEN_RUN}
+        -- 129: a review driver's demo run never reaches the hub station.
+        AND ${realDriverSql("d.id")}
         AND NOT EXISTS (SELECT 1 FROM public.package_hold ph
                          WHERE ph.shop_fulfillment_id = sf.id AND (ph.parcel_id IS NULL OR ph.parcel_id = p.id)
                            AND (ph.resolution IS NULL OR ph.resolution = 'lost'))

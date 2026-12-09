@@ -2,6 +2,7 @@
 // is split at midnight on Effy's clock; an open session counts to now. Minutes, so nothing is rounded twice.
 
 import { csvLine, OPERATING_TZ, query } from "@effy/edge-shared";
+import { realDriverSql } from "@effy/edge-shared/review";
 import type { DriverHoursReportDTO } from "@effy/shared-types";
 
 import { validationError } from "../shared/errors";
@@ -18,6 +19,7 @@ const HOURS = `
     FROM public.driver_duty_session ds
     JOIN public.driver d ON d.id = ds.driver_id
     JOIN bounds b ON ds.started_at < b.e AND COALESCE(ds.ended_at, now()) > b.s
+   WHERE ${realDriverSql("d.id")}
    GROUP BY d.id, d.name, b.day
    ORDER BY d.name, d.id, b.day`;
 

@@ -46,12 +46,12 @@ export default defineEmail({
   },
   component: ({ data, t, sender }) => (
     <>
-      <Panel tone="success" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={t("fact")} dot line={t("line", { date: data.deliveredOn, product: sender.productName })} steps={[t("s1"), t("s2"), t("s3"), t("s4")]} at={3} href={data.orderUrl} cta={t("view")} />
-      <Gap h={28} />
-      <Photos of={data.photos} />
+      <Panel tone="success" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={t("fact")} dot more={t("more", { date: data.deliveredOn })} line={t("line", { product: sender.productName })} steps={[t("s1"), t("s2"), t("s3"), t("s4")]} at={3} href={data.orderUrl} cta={t("view")}>
+        <Photos of={data.photos} />
+      </Panel>
       <If when={data.photoUrl}>
         {(photo) => (
-          <P top={20}>
+          <P top={28}>
             {t("photo")}{" "}
             <A href={photo}>
               {t("seePhoto")}

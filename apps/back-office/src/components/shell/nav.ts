@@ -20,6 +20,7 @@ import {
   Store,
   Truck,
   PanelTop,
+  UserCheck,
 } from "lucide-react"
 
 import type { BackOfficeRole } from "@effy/shared-types"
@@ -176,6 +177,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { key: "team", label: "Team and access", to: "/settings/team", icon: ShieldCheck, requiredRole: "admin" },
       // 113 - the jobs that run by themselves, and the abandon time. Every role may look.
       { key: "housekeeping", label: "Clean-ups", to: "/settings/housekeeping", icon: Recycle },
+      // 129 - store reviewers' sign-in, the review accounts and their demo work. Every role may look.
+      { key: "review-access", label: "Review access", to: "/settings/review-access", icon: UserCheck },
       // Every settings page, grouped and explained, last (features/settings/SettingsIndexScreen.tsx - kept in step by its test).
       { key: "settings", label: "All settings", to: "/settings", icon: Settings },
     ],

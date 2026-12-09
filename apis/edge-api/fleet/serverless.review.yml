@@ -1,0 +1,207 @@
+# Settings › Review access (129): the same src/ deployed as a third stack beside fleet and fleet-phones. Staff gateway,
+# back-office authorizer. Every write goes through @effy/edge-shared/review, the one writer of review access, the marks,
+# the codes, the DynamoDB grants and the demo work (review.guard.test.ts). The upkeep runs every minute (a demo set's
+# delivery round follows its pickups within a minute); its daily
+# part (points top-up, history) runs on the first pass after 03:00 on Effy's clock.
+service: effy-edge-fleet-review
+frameworkVersion: "3"
+
+plugins:
+  - serverless-esbuild
+  - serverless-offline
+
+params:
+  default:
+    logLevel: info
+    secretsExtensionArn: arn:aws:lambda:ap-southeast-2:665172237481:layer:AWS-Parameters-and-Secrets-Lambda-Extension-Arm64:90
+  dev:
+    logLevel: debug
+
+provider:
+  name: aws
+  region: ap-southeast-2
+  stage: ${opt:stage, 'dev'}
+  runtime: nodejs22.x
+  architecture: arm64
+  memorySize: 256
+  timeout: 10
+  logRetentionInDays: 30
+  versionFunctions: false
+  tags:
+    project: effy
+    slice: 129-store-review-access
+    service: fleet-review
+  httpApi:
+    id: ${ssm:/effy/${sls:stage}/staff/http_api_id}
+  environment:
+    EFFY_ENV: ${sls:stage}
+    LOG_LEVEL: ${param:logLevel}
+    # No default: a deploy before the live channel exists must fail, not go quiet.
+    LIVE_HTTP_HOST: ${ssm:/effy/${sls:stage}/live/http_host}
+    DB_HOST: ${ssm:/effy/${sls:stage}/db/endpoint}
+    DB_PORT: ${ssm:/effy/${sls:stage}/db/port}
+    DB_NAME: ${ssm:/effy/${sls:stage}/db/name}
+    DB_USER: ${ssm:/effy/${sls:stage}/db/master_username}
+    DB_SECRET_ARN: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
+    # The driver pool: grants are keyed by it, and a replaced code ends the driver's sessions there.
+    DRIVER_USER_POOL_ID: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_id}
+    # 035's table: the grants the auth triggers read, and the sign-ins they record.
+    OTP_TABLE_NAME: ${ssm:/effy/${sls:stage}/auth/otp/table_name}
+    # The OTP key: a code is kept only as HMAC('review:' + code) under it, as the trigger computes it.
+    OTP_HMAC_SECRET_ARN: ${ssm:/effy/${sls:stage}/auth/otp/hmac_secret_arn}
+    # Review orders are cancelled through the refund service (money logic lives once); points-only, but the service
+    # is built with its gateway.
+    STRIPE_SECRET_KEY_ARN: ${ssm:/effy/${sls:stage}/stripe/secret_key_arn}
+    METRIC_NAMESPACE: Effy/Fleet
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action: appsync:EventPublish
+          Resource: ${ssm:/effy/${sls:stage}/live/api_arn}/channelNamespace/*
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource:
+            - ${ssm:/effy/${sls:stage}/db/master_secret_arn}
+            - ${ssm:/effy/${sls:stage}/auth/otp/hmac_secret_arn}
+            - ${ssm:/effy/${sls:stage}/stripe/secret_key_arn}
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+          Resource: ${ssm:/effy/${sls:stage}/auth/otp/table_arn}
+        # A replaced code or an unmarked review driver ends that driver's sessions, on the driver pool only.
+        - Effect: Allow
+          Action: cognito-idp:AdminUserGlobalSignOut
+          Resource: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_arn}
+  layers:
+    - ${param:secretsExtensionArn}
+  # No provider.vpc: without NAT an in-VPC Lambda cannot reach AWS APIs (dev only).
+
+custom:
+  esbuild:
+    bundle: true
+    # Build-time: baked into the bundle, so a change takes a deploy. No default on purpose.
+    define:
+      process.env.OPERATING_TZ: '"${ssm:/effy/${sls:stage}/operating_tz}"'
+    minify: false
+    sourcemap: true
+    platform: node
+    target: node22
+    format: esm
+    outputFileExtension: .mjs
+    banner:
+      js: import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+
+package:
+  individually: true
+
+functions:
+  reviewAccessV1:
+    handler: src/functions/review-access-v1-get.handler
+    description: Settings › Review access - the switch, the four accounts and their readiness - 129
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/review-access
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewAccessSetV1:
+    handler: src/functions/review-access-v1-put.handler
+    description: Turn review access on (with an end date) or off - admin only - 129
+    events:
+      - httpApi:
+          method: PUT
+          path: /fleet/v1/review-access
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewAccountMarkV1:
+    handler: src/functions/review-account-mark-v1-post.handler
+    description: Mark the account at a review slot's address - admin only - 129
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/review-access/accounts/{slot}/mark
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewAccountUnmarkV1:
+    handler: src/functions/review-account-unmark-v1-post.handler
+    description: Unmark a review account - admin only - 129
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/review-access/accounts/{slot}/unmark
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewAccountCodeV1:
+    handler: src/functions/review-account-code-v1-post.handler
+    description: Make a new code for a review driver, shown once - admin only - 129
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/review-access/accounts/{slot}/code
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewAccountResetV1:
+    handler: src/functions/review-account-reset-v1-post.handler
+    description: Reset a review driver's demo work or a review customer's history - admin only - 129
+    timeout: 30
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/review-access/accounts/{slot}/reset
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewSignInsV1:
+    handler: src/functions/review-sign-ins-v1-get.handler
+    description: Sign-ins with a review driver's code, newest 50 - 129
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/review-access/sign-ins
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewOrdersV1:
+    handler: src/functions/review-orders-v1-get.handler
+    description: Orders placed by review customers, newest 50 - 129
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/review-access/orders
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewActivityV1:
+    handler: src/functions/review-activity-v1-get.handler
+    description: Review access's activity log (104) - 129
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/review-access/activity
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  reviewUpkeep:
+    handler: src/functions/review-upkeep-scheduled.handler
+    description: Every minute - grants, demo work kept open, review orders cancelled after 24 h; daily top-up and history - 129
+    timeout: 55
+    events:
+      - schedule: rate(1 minute)

@@ -4,6 +4,7 @@ import { OPERATING_TZ } from "@effy/shared-types";
 import { staffNameSql } from "@effy/edge-shared";
 import { COURIER_COLLECTION_SQL } from "@effy/edge-shared/delivery";
 import { ROUND_STAGE_COLUMNS, ROUND_STAGE_LATERAL, TO_RETURN_SQL } from "@effy/edge-shared/delivery";
+import { realDriverSql, realPackageSql } from "@effy/edge-shared/review";
 
 /** A dispatcher's waiver of the cross-run gate, and who gave it. */
 const WAIVER = `
@@ -36,11 +37,13 @@ export const DAY_ROUNDS = `
    -- ⚠ EVERY UNFINISHED ROUND, plus what was finished or created today. This read "created
    -- today", which was the same thing while a round existed for 45 minutes. A round is now assigned
    -- the evening before its run, and "created today" would hide it on the morning it is due.
-   WHERE dr.status IN ('planned', 'in_progress')
+   -- 129: a review driver's demo rounds are not Effy's operation.
+   WHERE ${realDriverSql("d.id")}
+     AND (dr.status IN ('planned', 'in_progress')
       OR dr.created_at >= date_trunc('day', now() AT TIME ZONE '${OPERATING_TZ}')
                             AT TIME ZONE '${OPERATING_TZ}'
       OR dr.updated_at >= date_trunc('day', now() AT TIME ZONE '${OPERATING_TZ}')
-                            AT TIME ZONE '${OPERATING_TZ}'
+                            AT TIME ZONE '${OPERATING_TZ}')
    ORDER BY dr.status NOT IN ('completed', 'cancelled') DESC, dr.deadline_at ASC
 `;
 
@@ -76,6 +79,7 @@ export const UNASSIGNED_WORK = `
     LEFT JOIN public.assignment_exclusion   ae ON ae.shop_fulfillment_id = sf.id
                                               AND ae.kind = 'collection'
    WHERE sf.status = 'ready_for_pickup'
+     AND ${realPackageSql("sf.shop_id")}
      AND ${COURIER_COLLECTION_SQL("o")} <> 'supplier'
      AND NOT EXISTS (
            SELECT 1 FROM public.round_package rp
@@ -114,6 +118,7 @@ export const UNASSIGNED_WORK = `
                                               AND ae.kind = 'delivery'
    WHERE rp.state = 'picked_up'
      AND o.delivery_type = 'effy'
+     AND ${realPackageSql("sf.shop_id")}
      AND (opd.window_start IS NULL OR opd.window_start <= $1::timestamptz)
      AND sf.status = 'collected'
      AND NOT EXISTS (
@@ -211,10 +216,12 @@ export const FAILED_PARCEL_COUNTS = `
     (SELECT count(*) FROM public.round_package rp
        JOIN public.round_stop   rs ON rs.id = rp.stop_id
        JOIN public.driver_round dr ON dr.id = rs.round_id
-      WHERE ${TO_RETURN_SQL})::int AS with_drivers,
+      WHERE ${TO_RETURN_SQL} AND ${realDriverSql("dr.driver_id")})::int AS with_drivers,
     (SELECT count(*) FROM public.round_package rp
        JOIN public.round_stop rs ON rs.id = rp.stop_id
+       JOIN public.shop_fulfillment rsf ON rsf.id = rp.shop_fulfillment_id
       WHERE rp.state = 'returned'
+        AND ${realPackageSql("rsf.shop_id")}
         AND EXISTS (SELECT 1 FROM public.delivery_attempt_failure f
                      WHERE f.stop_id = rs.id AND f.resolved_at IS NULL))::int AS returned_awaiting_decision
 `;

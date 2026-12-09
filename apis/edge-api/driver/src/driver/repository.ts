@@ -9,6 +9,7 @@ import {
 import { vehicleCheckStateSql } from "@effy/edge-shared/delivery";
 
 import { type DriverRecord, type DriverStatus } from "./types";
+import { isReviewDriverSql } from "@effy/edge-shared/review";
 
 interface DriverRow {
   id: string;
@@ -26,6 +27,7 @@ interface DriverRow {
   vehicle_check: "none" | "ok" | "due" | "unsafe";
   status: DriverStatus;
   signed_out_before: Date | null;
+  review_closed: boolean;
   on_duty_since: Date | null;
   expected_end_at: Date | null;
 }
@@ -51,6 +53,8 @@ const SELECT_BY_SUB = `
          ${vehicleCheckStateSql("d", "hv")} AS vehicle_check,
          d.status,
          d.signed_out_before,
+         -- 129: a store review driver while review access is off - it cannot be used at all.
+         (${isReviewDriverSql("d.id")} AND NOT public.review_access_on()) AS review_closed,
          s.started_at       AS on_duty_since,
          s.expected_end_at  AS expected_end_at
     FROM public.driver d
@@ -79,6 +83,7 @@ function mapRow(row: DriverRow): DriverRecord {
     vehicleCheck: row.vehicle_check,
     status: row.status,
     signedOutBefore: row.signed_out_before,
+    reviewClosed: row.review_closed === true,
     dutyStatus: row.on_duty_since ? "on_duty" : "off_duty",
     onDutySince: row.on_duty_since ? row.on_duty_since.toISOString() : null,
     // Null means the driver did not say; never a defaulted shift length.

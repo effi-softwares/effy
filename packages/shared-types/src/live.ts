@@ -38,6 +38,8 @@ export const LIVE_KINDS = [
   // This driver's sign-in was ended from back-office, or their phone removed (124). The driver's own channel: the app
   // re-reads and is refused, so a removed phone signs out at once.
   "phone",
+  // Store review access, a review account, a code or the demo work changed (129). Back-office only.
+  "reviewers",
 ] as const;
 
 export type LiveKind = (typeof LIVE_KINDS)[number];

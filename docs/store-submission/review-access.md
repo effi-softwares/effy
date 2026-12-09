@@ -109,6 +109,17 @@ route is reviewed the same way, so none of this avoids the work above.
    (`hello+review-apple@…`) count as new addresses and need your yes.
 4. Where demo work lives: a demo shop and demo postcodes in production that no real customer can order to.
 
+### Decided (2026-12-09, the operator)
+
+1. **Yes** - a fixed six-digit code for two review driver accounts (one per store), working only while back-office's review
+   access is on, with an end date; a narrow constitution amendment.
+2. **Let them order** - a review customer places a real order paid with points; it never reaches a shop or a driver and is
+   cancelled with the points returned.
+3. **Yes** - plus-addresses on `hello@`: `hello+review-apple@`, `hello+review-google@` (customers), `hello+driver-apple@`,
+   `hello+driver-google@` (drivers). Approved for these four review accounts only.
+4. **A demo shop and a demo postcode in production** that no real customer can order to; review drivers see only that work,
+   real drivers never see it.
+
 ## What it costs to build (rough)
 
 | Part | Where |

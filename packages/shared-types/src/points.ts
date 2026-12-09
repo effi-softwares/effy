@@ -91,6 +91,8 @@ export interface CustomerListItemDTO {
   orderCount: WireInt
   /** The latest paid order; null when there is none. */
   lastOrderAt: string | null
+  /** A store review account (129): back-office labels it. */
+  reviewAccount: boolean
 }
 
 export type CustomerListDTO = import("./list").ListPage<CustomerListItemDTO>

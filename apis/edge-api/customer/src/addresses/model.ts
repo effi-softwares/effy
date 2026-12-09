@@ -1,4 +1,5 @@
 import type { AddressDTO, CoverageKind, HandoverPreference } from "@effy/shared-types";
+import { isReviewCustomerSql } from "@effy/edge-shared/review";
 
 /** The address book. Checkout reads `public.customer_address` directly for its order snapshot. */
 export interface AddressRow {
@@ -27,7 +28,7 @@ export interface AddressRow {
 export const ADDRESS_COLUMNS = `id::text, label, recipient_name, phone, line1, line2,
           city, region, postal_code, country, is_default,
           default_delivery_handover, default_delivery_note,
-          (SELECT c.kind FROM public.coverage_for_postcode(btrim(postal_code)) c) AS coverage`;
+          (SELECT c.kind FROM public.coverage_for_postcode(btrim(postal_code), ${isReviewCustomerSql("customer_id")}) c) AS coverage`;
 
 export function toDTO(row: AddressRow): AddressDTO {
   return {

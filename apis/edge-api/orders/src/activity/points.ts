@@ -50,6 +50,7 @@ export function pointsActivitySource(customerId: string): ActivitySource {
              concat_ws(' ', e.reason, e.note, o.order_number) AS search_text,
              jsonb_build_object('points', e.points, 'reason', e.reason, 'note', e.note, 'orderNumber', o.order_number) AS facts
         FROM public.points_entry e
+        -- review-exempt: one customer's own ledger, opened from their page (a review account is labelled there).
         LEFT JOIN public."order" o ON o.id = e.order_id
        WHERE e.customer_id = $1::uuid`,
     args: [customerId],

@@ -3,6 +3,7 @@
 // dirty table is the queue; what is monitored is the age of its oldest row.
 import { OPERATING_TZ } from "@effy/shared-types";
 import { query, withTransaction } from "@effy/edge-shared";
+import { realOrderSql } from "@effy/edge-shared/review";
 
 /** Bounded so a backlog drains steadily instead of in one long lock. */
 export const CLAIM_LIMIT = 500;
@@ -77,7 +78,7 @@ SELECT $1::uuid,
       FROM public."order" o
       JOIN public.order_item oi ON oi.order_id = o.id AND oi.shop_id = $1::uuid
       JOIN public.shop_fulfillment sf ON sf.order_id = o.id AND sf.shop_id = $1::uuid
-     WHERE o.status IN ('paid', 'canceled')
+     WHERE o.status IN ('paid', 'canceled') AND ${realOrderSql("o")}
        AND public.shop_local_hour(COALESCE(o.placed_at, o.created_at), $3) = b.bucket_start
   ) sales ON true
   LEFT JOIN LATERAL (
@@ -194,10 +195,10 @@ SELECT $1::uuid,
                    JOIN public.order_item oi2 ON oi2.order_id = o2.id AND oi2.shop_id = $1::uuid
                   WHERE o2.customer_id = o.customer_id
                     AND o2.id <> o.id
-                    AND o2.status IN ('paid', 'canceled')
+                    AND o2.status IN ('paid', 'canceled') AND ${realOrderSql("o2")}
                     AND COALESCE(o2.placed_at, o2.created_at) < COALESCE(o.placed_at, o.created_at)) AS returning
           FROM public."order" o
-         WHERE o.status IN ('paid', 'canceled')
+         WHERE o.status IN ('paid', 'canceled') AND ${realOrderSql("o")}
            AND EXISTS (SELECT 1 FROM public.shop_fulfillment sf WHERE sf.order_id = o.id AND sf.shop_id = $1::uuid)
            AND public.shop_local_hour(COALESCE(o.placed_at, o.created_at), $3) = b.bucket_start
       ) x
@@ -257,7 +258,7 @@ SELECT $1::uuid,
   FROM public."order" o
   JOIN public.order_item oi ON oi.order_id = o.id AND oi.shop_id = $1::uuid
   LEFT JOIN public.fulfillment_item fi ON fi.order_item_id = oi.id
- WHERE o.status IN ('paid', 'canceled')
+ WHERE o.status IN ('paid', 'canceled') AND ${realOrderSql("o")}
    AND (public.shop_local_hour(COALESCE(o.placed_at, o.created_at), $3) AT TIME ZONE $3)::date
        IN (SELECT local_date FROM days)
  GROUP BY 2, 3
@@ -362,7 +363,7 @@ lines AS (
          (public.shop_local_hour(COALESCE(o.placed_at, o.created_at), $3) AT TIME ZONE $3)::date AS local_date
     FROM public."order" o
     JOIN public.order_item oi ON oi.order_id = o.id AND oi.shop_id = $1::uuid
-   WHERE o.status IN ('paid', 'canceled')
+   WHERE o.status IN ('paid', 'canceled') AND ${realOrderSql("o")}
      AND (public.shop_local_hour(COALESCE(o.placed_at, o.created_at), $3) AT TIME ZONE $3)::date
          IN (SELECT local_date FROM days)
 )
@@ -441,7 +442,7 @@ export async function markCurrentHours(): Promise<number> {
               SELECT 1 FROM public.order_item oi
                 JOIN public."order" o ON o.id = oi.order_id
                WHERE oi.shop_id = s.id
-                 AND o.status IN ('paid','canceled')
+                 AND o.status IN ('paid','canceled') AND ${realOrderSql("o")}
                  AND COALESCE(o.placed_at, o.created_at) >= now() - interval '1 hour')
      ON CONFLICT DO NOTHING`,
     [],

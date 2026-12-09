@@ -34,6 +34,7 @@ const PLACEMENT: Record<string, Gateway | null> = {
   fleet: "staff",
   // 124: Fleet › Phones, a second stack of the fleet service.
   "fleet-phones": "staff",
+  "fleet-review": "staff",
   orders: "staff",
   // 124: the catalogue gateway (constitution v4.1.0) - back-office catalogue and stock.
   catalog: "catalogue",

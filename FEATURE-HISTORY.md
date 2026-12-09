@@ -63,6 +63,10 @@ Spec, contracts and walks: [specs/128-in-app-documents/](specs/128-in-app-docume
 **Emails on email-kit, redesigned** (2026-12-04, design → build, no spec). **DEPLOYED TO DEV; sign-in code autofill confirmed on a phone. Not yet checked in every mail app.**
 `packages/email-kit` (our own MJML + Handlebars kit) is **deleted**; every email is now [`packages/emails`](packages/emails/README.md)
 (`@effy/emails`), built with [email-kit](https://email-kit.dev) 1.1.0.
+- ⚠ **Restyled 2026-12-09 ("A · colour top", operator's pick; NOT DEPLOYED):** the panel's headline is two-tone (`fact` + a quieter
+  `more`), up to four product photos sit ON the panel (the receipt now sends `photos`; its rows have none), the button label takes the
+  panel's colour, the receipt is an uppercase label over an ink rule with hairline rows, and the foot is a grey band. Times in a
+  headline keep "4 pm" together (`keepTimes`, notifications). Deploy `notifications` (it sends the new `photos` field) with the rest.
 - **Design "all in the colour"** (operator's pick): every email opens on one coloured panel - wordmark, eyebrow, ONE big fact, the
   order's steps, a white button. Blue = in progress, green = done, rose = a problem, black = security and the account.
 - **32 templates**: the 29 before, `message` split into `message` + `message-offer` (marketing), and two welcomes - `driver-welcome`

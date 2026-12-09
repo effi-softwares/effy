@@ -9,6 +9,7 @@ import type {
   DriverBlockedReason,
   DriverEmploymentStatus,
 } from "@effy/shared-types";
+import { isReviewDriverSql } from "@effy/edge-shared/review";
 import type pg from "pg";
 
 import { listForDriver, summariseForDrivers } from "../capabilities/repository";
@@ -22,6 +23,7 @@ interface ListRow {
   on_duty: boolean;
   status: DriverEmploymentStatus;
   blocked: string[];
+  review_account?: boolean;
 }
 
 interface ProfileRow extends ListRow {
@@ -58,6 +60,7 @@ function toListItem(r: ListRow, summary: DriverCapabilitySummary): AdminDriverLi
     dutyState: r.on_duty ? "on_duty" : "off_duty",
     status: r.status,
     blockedReasons: (r.blocked ?? []) as DriverBlockedReason[],
+    reviewAccount: r.review_account === true,
   };
 }
 
@@ -73,7 +76,8 @@ const LIST_SELECT = `
          d.work_email,
          ${ON_DUTY_EXISTS}  AS on_duty,
          d.status,
-         ${BLOCKED_REASONS} AS blocked
+         ${BLOCKED_REASONS} AS blocked,
+         ${isReviewDriverSql("d.id")} AS review_account
     FROM public.driver d
 `;
 

@@ -24,6 +24,7 @@ const SOURCES = [
   "settings/housekeeping",
   "team",
   "phones",
+  "review-access",
 ]
   .map((slice) => readFileSync(resolve(features, slice, "queries.ts"), "utf8"))
   // 114: a shop's stock counts live beside its other queries.
@@ -59,6 +60,7 @@ describe("LIVE_ROUTES", () => {
       "products",
       "promotions",
       "review",
+      "reviewers",
       "slots",
       "stock",
       "taxonomy",

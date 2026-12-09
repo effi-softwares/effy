@@ -579,6 +579,47 @@ export const BACK_OFFICE_TOURS = defineTours([
       },
     ],
   },
+  // RA - Review access (129)
+  {
+    key: "review-access",
+    version: 1,
+    title: "Review access",
+    path: "/settings/review-access",
+    steps: [
+      {
+        target: "page-title",
+        title: "Review access",
+        text: "How App Store and Google Play reviewers sign in to Effy's apps, and the demo work and orders they see.",
+      },
+      {
+        target: "reviewAccess.accounts",
+        title: "Four review accounts",
+        text: "Store reviewers use four accounts: a customer and a driver for each store.",
+      },
+      {
+        target: "reviewAccess.status",
+        title: "Turn it on to submit",
+        text: "Turn review access on before you submit a driver app build, with an end date after the review.",
+      },
+      {
+        target: "reviewAccess.accounts",
+        title: "A code, once",
+        text: "A driver's code is shown once. Paste it into the store's sign-in fields.",
+        roles: ["admin"],
+        shownWhen: "Admin",
+      },
+      {
+        target: "reviewAccess.signIns",
+        title: "Who signed in",
+        text: "Every sign-in with a code is listed here.",
+      },
+      {
+        target: "page-activity",
+        title: "Every change",
+        text: "Every time review access was turned on or off, every new code and every reset, with who did it.",
+      },
+    ],
+  },
   // ML - Messages (112)
   {
     key: "messages",

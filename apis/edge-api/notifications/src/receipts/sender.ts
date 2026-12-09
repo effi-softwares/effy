@@ -73,6 +73,9 @@ const METHOD_LABEL: Record<string, string> = { same_day: "Same-day", standard: "
  * first. Worded by `formatArrival`, as the confirmation and order pages are; with no promise it says
  * so rather than inventing a date.
  */
+/** "4 pm" never breaks across lines in the headline. */
+export const keepTimes = (s: string) => s.replace(/(\d) (am|pm)\b/g, "$1\u00a0$2")
+
 export function arrivalText(
   arrivals: ReceiptArrivalRow[],
   now: Date = new Date(),
@@ -104,7 +107,7 @@ export function deliveryVars(
 ): { arrival: string; arrivalNote?: string; preheader: string } {
   if (order.delivery_type === "courier" && order.courier_estimate) {
     return {
-      arrival: capitalise(order.courier_estimate),
+      arrival: keepTimes(capitalise(order.courier_estimate)),
       arrivalNote: courierLines(order.courier_estimate).join(" "),
       preheader: courierEstimateSentence(order.courier_estimate),
     };
@@ -118,13 +121,13 @@ export function deliveryVars(
   if (order.delivery_promise === "day") {
     const arrival = arrivalText(arrivals.map((a) => ({ ...a, window_start: null, window_end: null })), now);
     return {
-      arrival: capitalise(arrival.estimate),
+      arrival: keepTimes(capitalise(arrival.estimate)),
       arrivalNote: DELIVERY_WINDOW_WORDS.anyTimeDay,
       preheader: `Arriving ${arrival.estimate}, ${DELIVERY_WINDOW_WORDS.anyTimeDay.toLowerCase()}.`,
     };
   }
   const arrival = arrivalText(arrivals, now);
-  return { arrival: capitalise(arrival.estimate), preheader: `Arriving ${arrival.estimate}.` };
+  return { arrival: keepTimes(capitalise(arrival.estimate)), preheader: `Arriving ${arrival.estimate}.` };
 }
 
 function capitalise(text: string): string {
@@ -182,6 +185,12 @@ export function createReceiptSender(opts: ReceiptSenderOptions) {
       const currency = order.currency || "AUD";
 
       const paidWith = paymentText(order.method_type, order.method_brand, order.method_last4);
+      const photos = items
+        .flatMap((i: ReceiptItemRow) => {
+          const imageUrl = emailPictureAddress(i.image_key, i.email_copy, "thumb");
+          return imageUrl ? [{ name: i.product_name, imageUrl }] : [];
+        })
+        .slice(0, 4);
       const vars: DataFor<"order-confirmation"> = {
         orderNumber: order.order_number,
         placedAt: formatPlacedAt(order.placed_at) || "-",
@@ -191,8 +200,8 @@ export function createReceiptSender(opts: ReceiptSenderOptions) {
           quantity: String(i.quantity),
           unitPrice: money(i.unit_price_amount, currency),
           lineTotal: money(i.line_subtotal_amount, currency),
-          imageUrl: emailPictureAddress(i.image_key, i.email_copy, "thumb"),
         })),
+        ...(photos.length ? { photos } : {}),
         ...(items.length > MAX_LINES ? { moreItems: `And ${items.length - MAX_LINES} more on your order page.` } : {}),
         subtotal: money(order.item_subtotal_amount, currency),
         // One line for every promotion's saving, so the lines add up; a zero component is omitted, never "$0.00".

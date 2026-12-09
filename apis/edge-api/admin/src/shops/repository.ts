@@ -52,6 +52,7 @@ interface ShopListRow {
   has_address: boolean;
   scanned: number;
   not_scanned: number;
+  is_demo: boolean;
   total: string;
 }
 
@@ -147,7 +148,7 @@ export async function listShops(req: ShopListRequest): Promise<{ items: ShopList
     const args: unknown[] = [req.filters.status ?? null, req.q ? likePattern(req.q) : null, LABEL_SCAN_DAYS];
     const paging = limitOffsetClause(read, args);
     const res = await query<ShopListRow & { full_count: string }>(
-      `SELECT s.id, s.code, s.name, s.status,
+      `SELECT s.id, s.code, s.name, s.status, s.is_demo,
               -- ⚠ whether a driver could be sent here at all. The address itself is NOT
               -- selected - a register does not need a street, and a shop's location should not travel
               -- further than it has to.
@@ -183,6 +184,7 @@ export async function listShops(req: ShopListRequest): Promise<{ items: ShopList
       userCount: Number(r.user_count),
       hasAddress: r.has_address,
       labelScanning: { scanned: Number(r.scanned ?? 0), notScanned: Number(r.not_scanned ?? 0), sinceDays: LABEL_SCAN_DAYS },
+      isDemo: r.is_demo === true,
     })),
     total: result.total,
     page: result.page,

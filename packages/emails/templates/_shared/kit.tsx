@@ -1,6 +1,7 @@
 /** @jsxImportSource @email-kit/core */
-// Every email opens on one coloured panel: blue = in progress, green = done or good news, rose = a problem,
-// black = security and the account. Colours are theme roles (email-kit.config.ts); every text cell carries `dir`.
+// Every email opens on one coloured panel with an editorial headline: blue = in progress, green = done or good news,
+// rose = a problem, black = security and the account. Below it the details sit on white, and the foot is a quiet band.
+// Colours are theme roles (email-kit.config.ts); every text cell carries `dir`.
 import { font } from "@email-kit/components"
 import { type Child, Each, If, type ListPlaceholder, type MaybePlaceholder, type TextValue, type ThemeRole, type TypeStep, role, useDirection } from "@email-kit/core"
 
@@ -70,13 +71,13 @@ export function Gap(p: { readonly h: number }) {
   )
 }
 
-/** A hairline across the page. */
-export function Rule() {
+/** A hairline across the page; `strong` in the ink, under a section's label. */
+export function Rule(p: { readonly strong?: boolean } = {}) {
   return (
     <table {...T}>
       <tbody>
         <tr>
-          <td height="1" style={{ height: "1px", lineHeight: "1px", fontSize: "1px", backgroundColor: role("hairline") }}>
+          <td height="1" style={{ height: "1px", lineHeight: "1px", fontSize: "1px", backgroundColor: role(p.strong ? "ink" : "hairline") }}>
             &nbsp;
           </td>
         </tr>
@@ -98,10 +99,10 @@ function Steps(p: { readonly labels: readonly Child[]; readonly at: number; read
                 <tbody>
                   <tr>
                     <td
-                      height="6"
+                      height="5"
                       style={{
-                        height: "6px",
-                        lineHeight: "6px",
+                        height: "5px",
+                        lineHeight: "5px",
                         fontSize: "1px",
                         borderRadius: "3px",
                         backgroundColor: role(i <= p.at ? onFill(p.tone) : track(p.tone)),
@@ -132,8 +133,8 @@ export function A(p: { readonly href: TextValue; readonly children?: Child }) {
   )
 }
 
-/** The white button on the coloured panel. */
-function PanelButton(p: { readonly href: TextValue; readonly children?: Child }) {
+/** The white button on the coloured panel, its label in the panel's colour. */
+function PanelButton(p: { readonly tone: Tone; readonly href: TextValue; readonly children?: Child }) {
   return (
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" style={{ borderCollapse: "separate" }}>
       <tbody>
@@ -143,7 +144,7 @@ function PanelButton(p: { readonly href: TextValue; readonly children?: Child })
               href={p.href}
               target="_blank"
               rel="noopener"
-              style={{ display: "inline-block", padding: "14px 26px", ...font("button"), color: role("inverse"), textDecoration: "none" }}
+              style={{ display: "inline-block", padding: "14px 26px", ...font("button"), color: role(fill(p.tone)), textDecoration: "none" }}
             >
               {p.children}
             </a>
@@ -160,10 +161,12 @@ interface PanelProps {
   readonly right?: Child
   /** The short line above the fact: "Order confirmed". */
   readonly eyebrow: Child
-  /** The one fact, as the email's only h1: "Today, 4 pm – 6 pm", "It's here", "482917". */
+  /** The one fact, as the email's only h1: "Your order is in", "It's here", "482917". */
   readonly fact: Child
   /** End the fact with a full stop (words, times); not for codes or amounts. */
   readonly dot?: boolean
+  /** The headline's quieter second half, after the fact: "Today, 4 pm – 6 pm." */
+  readonly more?: Child
   /** Set the fact as a one-time code. */
   readonly code?: boolean
   /** One or two sentences under the fact. */
@@ -173,7 +176,7 @@ interface PanelProps {
   readonly at?: number
   readonly href?: TextValue
   readonly cta?: Child
-  /** More content on the panel, after the line (before the steps). */
+  /** More content on the panel, after the line (before the steps): the order's photos. */
   readonly children?: Child
 }
 
@@ -184,16 +187,16 @@ export function Panel(p: PanelProps) {
     <table {...T} style={{ borderCollapse: "separate" }}>
       <tbody>
         <tr>
-          <td style={{ backgroundColor: role(fill(p.tone)), borderRadius: "16px", padding: "24px 24px 28px" }}>
+          <td style={{ backgroundColor: role(fill(p.tone)), borderRadius: "20px", padding: "28px 28px 32px" }}>
             <table {...T}>
               <tbody>
                 <tr>
-                  <td valign="middle" style={{ padding: "0 0 48px" }}>
+                  <td valign="middle" style={{ padding: "0 0 56px" }}>
                     <P step="wordmark" tone={on} bold>
                       effy.
                     </P>
                   </td>
-                  <td valign="middle" style={{ padding: "0 0 48px" }}>
+                  <td valign="middle" style={{ padding: "0 0 56px" }}>
                     {p.right !== undefined && (
                       <P step="bodySm" tone={on} align="end">
                         {p.right}
@@ -203,19 +206,30 @@ export function Panel(p: PanelProps) {
                 </tr>
               </tbody>
             </table>
-            <P tone={on} bold>
+            <P step="bodySm" tone={on} bold>
               {p.eyebrow}
             </P>
-            <P as="h1" step={p.code ? "otp" : "display"} tone={on} top={6}>
+            <P as="h1" step={p.code ? "otp" : "display"} tone={on} top={10}>
               {p.fact}
               {p.dot && "."}
+              {p.more !== undefined && (
+                <>
+                  {" "}
+                  <span style={{ opacity: 0.72 }}>{p.more}</span>
+                </>
+              )}
             </P>
             {p.line !== undefined && (
-              <P step="lead" tone={on} top={12}>
+              <P step="lead" tone={on} top={14}>
                 {p.line}
               </P>
             )}
-            {p.children}
+            {p.children !== undefined && (
+              <>
+                <Gap h={28} />
+                {p.children}
+              </>
+            )}
             {p.steps && (
               <>
                 <Gap h={28} />
@@ -225,13 +239,28 @@ export function Panel(p: PanelProps) {
             {p.href !== undefined && (
               <>
                 <Gap h={28} />
-                <PanelButton href={p.href}>{p.cta}</PanelButton>
+                <PanelButton tone={p.tone} href={p.href}>
+                  {p.cta}
+                </PanelButton>
               </>
             )}
           </td>
         </tr>
       </tbody>
     </table>
+  )
+}
+
+/** A section's label over an ink rule: "Receipt". */
+export function Section(p: { readonly children?: Child }) {
+  return (
+    <>
+      <P as="h2" step="caption" tone="mutedInk" bold cls="ek-section">
+        <span style={{ textTransform: "uppercase", letterSpacing: "1.2px" }}>{p.children}</span>
+      </P>
+      <Gap h={10} />
+      <Rule strong />
+    </>
   )
 }
 
@@ -247,75 +276,90 @@ export function Detail(p: { readonly label: Child; readonly children?: Child; re
   )
 }
 
-/** A label and an amount on one line; `strong` for the total. */
+/** A receipt line: a label and an amount over a hairline; `strong` for the total, which has none. */
 export function MoneyRow(p: { readonly label: Child; readonly amount: Child; readonly strong?: boolean }) {
   return (
-    <table {...T}>
-      <tbody>
-        <tr>
-          <td valign="bottom" style={{ padding: p.strong ? "10px 0 0" : "4px 0" }}>
-            <P step={p.strong ? "h3" : "body"} tone={p.strong ? "ink" : "mutedInk"}>
-              {p.label}
-            </P>
-          </td>
-          <td align={side("end")} valign="bottom" style={{ padding: p.strong ? "10px 0 0" : "4px 0", whiteSpace: "nowrap" }}>
-            <P step={p.strong ? "h2" : "body"} tone={p.strong ? "ink" : "mutedInk"} align="end">
-              {p.amount}
-            </P>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <>
+      <table {...T}>
+        <tbody>
+          <tr>
+            <td valign="bottom" style={{ padding: p.strong ? "18px 0 0" : "13px 0" }}>
+              <P step={p.strong ? "h2" : "body"} tone={p.strong ? "ink" : "mutedInk"} bold={p.strong}>
+                {p.label}
+              </P>
+            </td>
+            <td align={side("end")} valign="bottom" style={{ padding: p.strong ? "18px 0 0" : "13px 0", whiteSpace: "nowrap" }}>
+              <P step={p.strong ? "h2" : "body"} tone={p.strong ? "ink" : "mutedInk"} align="end" bold={p.strong}>
+                {p.amount}
+              </P>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      {!p.strong && <Rule />}
+    </>
   )
 }
 
-/** One line of an order: its picture when it has one, name, a quiet second line, and an amount at the end. */
-export function ItemRow(p: { readonly image: MaybePlaceholder<string>; readonly name: Child; readonly sub?: Child; readonly amount?: Child }) {
+/** One line of an order over a hairline: its picture when it has one, name, a quiet second line, an amount at the end. */
+export function ItemRow(p: { readonly image?: MaybePlaceholder<string>; readonly name: Child; readonly sub?: Child; readonly amount?: Child }) {
   return (
-    <table {...T}>
-      <tbody>
-        <tr>
-          <If when={p.image}>
-            {(src) => (
-              <td width="78" valign="middle" style={{ padding: "8px 14px 8px 0" }}>
-                <img src={src} alt="" width="64" height="64" style={{ display: "block", border: "0", borderRadius: "12px" }} />
+    <>
+      <table {...T}>
+        <tbody>
+          <tr>
+            {p.image !== undefined && (
+              <If when={p.image}>
+                {(src) => (
+                  <td width="70" valign="middle" style={{ padding: "12px 14px 12px 0" }}>
+                    <img src={src} alt="" width="56" height="56" style={{ display: "block", border: "0", borderRadius: "10px" }} />
+                  </td>
+                )}
+              </If>
+            )}
+            <td valign="middle" style={{ padding: "13px 12px 13px 0" }}>
+              <P>{p.name}</P>
+              {p.sub !== undefined && (
+                <P step="bodySm" tone="mutedInk" top={2}>
+                  {p.sub}
+                </P>
+              )}
+            </td>
+            {p.amount !== undefined && (
+              <td align={side("end")} valign="top" style={{ padding: "13px 0", whiteSpace: "nowrap" }}>
+                <P align="end">{p.amount}</P>
               </td>
             )}
-          </If>
-          <td valign="middle" style={{ padding: "10px 12px 10px 0" }}>
-            <P bold>{p.name}</P>
-            {p.sub !== undefined && (
-              <P step="bodySm" tone="mutedInk" top={2}>
-                {p.sub}
-              </P>
-            )}
-          </td>
-          {p.amount !== undefined && (
-            <td align={side("end")} valign="middle" style={{ padding: "10px 0", whiteSpace: "nowrap" }}>
-              <P align="end">{p.amount}</P>
-            </td>
-          )}
-        </tr>
-      </tbody>
-    </table>
+          </tr>
+        </tbody>
+      </table>
+      <Rule />
+    </>
   )
 }
 
 type Photo = { name: string; imageUrl: string }
 
-/** A row of the order's product pictures, under the panel of the delivery emails. */
+/** Up to four of the order's product pictures in a row, on the panel. They shrink to fit a phone. */
 export function Photos(p: { readonly of: ListPlaceholder<Photo> | MaybePlaceholder<readonly Photo[]> }) {
   return (
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+    <table {...T}>
       <tbody>
         <tr>
           <Each of={p.of}>
             {(photo) => (
-              <td style={{ padding: "0 10px 0 0" }}>
-                <img src={photo.imageUrl} alt={photo.name} width="64" height="64" style={{ display: "block", border: "0", borderRadius: "12px" }} />
+              <td width="25%" valign="top" style={{ padding: "0 10px 0 0" }}>
+                <img
+                  src={photo.imageUrl}
+                  alt={photo.name}
+                  width="96"
+                  height="96"
+                  style={{ display: "block", border: "0", borderRadius: "14px", width: "100%", maxWidth: "96px", height: "auto" }}
+                />
               </td>
             )}
           </Each>
+          <td>&nbsp;</td>
         </tr>
       </tbody>
     </table>
@@ -335,30 +379,34 @@ export function Quote(p: { readonly children?: Child }) {
   )
 }
 
-/** The foot of every email: help, why they got it, who sent it and from where. */
+/** The foot of every email, on a quiet band: help, why they got it, who sent it and from where. */
 export function Foot(p: { readonly help: Child; readonly why: Child; readonly sender: Child; readonly address: Child }) {
   return (
-    <table {...T}>
-      <tbody>
-        <tr>
-          <td style={{ padding: "28px 0 8px" }}>
-            <Rule />
-            <Gap h={20} />
-            <P step="footer" tone="mutedInk" cls="ek-footer-help">
-              {p.help}
-            </P>
-            <P step="footer" tone="mutedInk" top={8} cls="ek-footer-reason">
-              {p.why}
-            </P>
-            <P step="footer" tone="mutedInk" top={8} cls="ek-footer-sender">
-              {p.sender}
-            </P>
-            <P step="footer" tone="mutedInk" cls="ek-footer-address">
-              {p.address}
-            </P>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <>
+      <Gap h={36} />
+      <table {...T} style={{ borderCollapse: "separate" }}>
+        <tbody>
+          <tr>
+            <td style={{ backgroundColor: role("muted"), borderRadius: "20px", padding: "24px 28px 28px" }}>
+              <P step="h3" tone="subtleInk" bold>
+                effy.
+              </P>
+              <P step="footer" tone="mutedInk" top={12} cls="ek-footer-help">
+                {p.help}
+              </P>
+              <P step="footer" tone="mutedInk" top={8} cls="ek-footer-reason">
+                {p.why}
+              </P>
+              <P step="footer" tone="mutedInk" top={8} cls="ek-footer-sender">
+                {p.sender}
+              </P>
+              <P step="footer" tone="mutedInk" cls="ek-footer-address">
+                {p.address}
+              </P>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </>
   )
 }

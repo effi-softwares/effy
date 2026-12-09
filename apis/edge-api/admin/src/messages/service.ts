@@ -206,6 +206,7 @@ async function checkDirect(db: Queryable, w: MessageWrite): Promise<void> {
     throw new MessageError(409, "recipient_unavailable", a.audience === "customer" ? "This customer's account is closed." : "This driver is not active.");
   }
   if (a.audience === "customer" && a.destination.kind === "order") {
+    // review-exempt: one named customer's own order, chosen by staff for a direct message.
     const own = (await db.query(`SELECT 1 FROM public."order" WHERE id = $1 AND customer_id = $2`, [a.destination.orderId, personId])).rowCount;
     if (!own) throw new MessageError(400, "invalid_destination", "that order is not this customer's");
   }

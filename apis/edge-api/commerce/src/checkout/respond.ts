@@ -3,13 +3,13 @@ import {
 } from "@effy/edge-shared";
 import { CourierNotPurchasableError } from "@effy/edge-shared/delivery";
 import { InsufficientPointsError } from "@effy/edge-shared/points";
-import { COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE, DELIVERY_FEE_CHANGED_CODE, PROMOTIONS_CHANGED_CODE, DELIVERY_FEE_WORDS, DELIVERY_WINDOW_WORDS, ADDRESS_PHONE_WORDS, PHONE_REQUIRED_CODE, STOCK_CHANGED_CODE, STOCK_CHANGED_MESSAGE } from "@effy/shared-types";
+import { COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE, REVIEW_POINTS_ONLY_SENTENCE, DELIVERY_FEE_CHANGED_CODE, PROMOTIONS_CHANGED_CODE, DELIVERY_FEE_WORDS, DELIVERY_WINDOW_WORDS, ADDRESS_PHONE_WORDS, PHONE_REQUIRED_CODE, STOCK_CHANGED_CODE, STOCK_CHANGED_MESSAGE } from "@effy/shared-types";
 import type { APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 
 import { DeliveryChoiceError } from "./delivery-choice";
 import {
   AddressNotFoundError, BelowMinimumError, EmptyCartError, NotServiceableError, OrderNotFoundError, PaymentInProgressError,
-  PaymentMethodNotFoundError, PhoneRequiredError, PointsCardRemainderTooSmallError, PointsExceedTotalError,
+  PaymentMethodNotFoundError, PhoneRequiredError, PointsCardRemainderTooSmallError, PointsExceedTotalError, ReviewPointsOnlyError,
 } from "./service";
 
 const CHOICE_DETAIL = {
@@ -98,6 +98,10 @@ export function checkoutError(scope: RequestScope, err: unknown, what: string): 
   }
   if (err instanceof PointsExceedTotalError) {
     return refused(scope, 422, "points_exceed_total", "that's more points than the order total", { code: "points_exceed_total", maxPoints: err.maxPoints });
+  }
+  // 129: the one review-only sentence a customer can read.
+  if (err instanceof ReviewPointsOnlyError) {
+    return refused(scope, 409, "review_points_only", REVIEW_POINTS_ONLY_SENTENCE, { code: "review_points_only" });
   }
   if (err instanceof PointsCardRemainderTooSmallError) {
     return refused(scope, 422, "points_card_remainder_too_small", "use fewer points so the card amount can be charged", {

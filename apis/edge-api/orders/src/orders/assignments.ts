@@ -52,6 +52,7 @@ const ASSIGNMENTS = `
        ORDER BY rp.created_at DESC, rp.id DESC
        LIMIT 1
     ) a ON TRUE
+   -- review-exempt: the packages of one order already found through findOrder, which never finds a review order.
    WHERE sf.id = ANY($1::uuid[])
 `;
 

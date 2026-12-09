@@ -82,8 +82,8 @@ describe("071 — the channel's infrastructure", () => {
     // holds at most 10 metrics, and a stale back-office screen, category picker, shop product page or bell count
     // (re-read whenever the app comes back to the front) is the only cost. `team` (119) likewise: Team and access
     // re-reads when it opens. `phones` and `phone` (124): Fleet › Phones re-reads likewise, and an ended sign-in is
-    // refused by the driver guard whether or not its update arrived.
-    const unwatched = new Set(["promotions", "taxonomy", "products", "inbox", "messages", "housekeeping", "team", "phones", "phone"]);
+    // refused by the driver guard whether or not its update arrived. `reviewers` (129): Review access re-reads when it opens.
+    const unwatched = new Set(["promotions", "taxonomy", "products", "inbox", "messages", "housekeeping", "team", "phones", "phone", "reviewers"]);
     expect(list("live_kinds")).toEqual(LIVE_KINDS.filter((k) => !unwatched.has(k)));
   });
 

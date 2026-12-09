@@ -75,6 +75,11 @@ export const ACTIVITY_LOGS = {
     kinds: { phone: "Phone", pin: "PINs" },
     subject: null,
   },
+  // 129: Settings › Review access.
+  "bo-review-access": {
+    kinds: { access: "Review access", account: "Accounts and codes", demo: "Demo work and history" },
+    subject: null,
+  },
   "bo-vehicle": {
     kinds: {
       vehicle: "Vehicle details",

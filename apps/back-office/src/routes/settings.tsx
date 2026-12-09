@@ -5,6 +5,7 @@ import { withActivityLog } from "@effy/web-kit/activity-log"
 import { PointsSettingsScreen } from "@/features/customers/PointsSettingsScreen"
 import { NotificationSettingsScreen } from "@/features/settings/notifications/NotificationSettingsScreen"
 import { HousekeepingScreen } from "@/features/settings/housekeeping/HousekeepingScreen"
+import { ReviewAccessScreen } from "@/features/review-access/ReviewAccessScreen"
 import { coverageList } from "@/features/delivery/coverage/list"
 import { DeliveryDaysScreen } from "@/features/delivery/DeliveryDaysScreen"
 import {
@@ -108,6 +109,14 @@ export const housekeepingRoute = createRoute({
   path: "settings/housekeeping",
   validateSearch: (search: Record<string, unknown>) => withActivityLog(search),
   component: HousekeepingScreen,
+})
+
+// 129 - store reviewer access and its activity drawer (104).
+export const reviewAccessRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "settings/review-access",
+  validateSearch: (search: Record<string, unknown>) => withActivityLog(search),
+  component: ReviewAccessScreen,
 })
 
 export const taxSettingsRoute = createRoute({

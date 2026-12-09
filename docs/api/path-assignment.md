@@ -158,6 +158,11 @@ See the numbers: `make gateway-usage ENV=<env>` (deployed) · `pnpm --filter @ef
 > 213 → **224/300**), and `driver` (shared) seven under `/driver/v1/phone…` and `/driver/v1/pin…` - three of them
 > PUBLIC (`phone/register`, `phone/roster`, `phone/sign-in`): no authorizer, the phone's signature is the credential
 > (`verifyPhoneRequest`). Shared 192 → **199/300**. `gateway-capacity.contract.test.ts` now also holds staff ≤ 270.
+>
+> **129 - store reviewer access.** A new stack `fleet-review` (staff, from `fleet`'s source, `serverless.review.yml`)
+> with nine routes under `/fleet/v1/review-access…` for Settings › Review access, and the five-minute `reviewUpkeep`
+> (demo work, review orders cancelled after 24 h, the daily top-up). Staff 233 → **242/300**. The one writer is
+> `@effy/edge-shared/review`; the stack may write 035's OTP table (the review grants the auth triggers read).
 | `driver` | shared | driver | driver app |
 | `admin` | **staff** | back-office | staff, shops, delivery configuration |
 | `admin-promotions` (same source as `admin`, 095) | **staff** | back-office | promotions, display groups, skins and pictures (`/admin/v1/promotions…`, `/admin/v1/promotion-groups…`, `/admin/v1/promotion-skins…`) - split out at CloudFormation's 500-resource limit |
@@ -166,6 +171,7 @@ See the numbers: `make gateway-usage ENV=<env>` (deployed) · `pnpm --filter @ef
 | `catalog` | **catalogue** (124) | back-office | the catalogue taxonomy (categories, attribute library, attachments, `/catalog/v1/taxonomy/…`), extra placements, product review and margin (101 moved the taxonomy here from `admin`); every shop's products, holds, Effy-created products and imports (`/catalog/v1/products…`, `/catalog/v1/imports…`, 102) |
 | `fleet` | **staff** | back-office | drivers, wave planning, delivery slots and days |
 | `fleet-phones` (same source as `fleet`, 124) | **staff** | back-office | Fleet › Phones: registered shared phones, registration codes, sign-ins on a phone, a driver's PIN unlock/clear (`/fleet/v1/phones…`, `/fleet/v1/drivers/{id}/pin/…`); the hourly close of sign-ins past 03:00. The one writer is `@effy/edge-shared/phones` |
+| `fleet-review` (same source as `fleet`, 129) | **staff** | back-office | Settings › Review access: the switch with an end date, the four review accounts, review drivers' codes, code sign-ins, review orders (`/fleet/v1/review-access…`); the five-minute review upkeep. The one writer is `@effy/edge-shared/review` |
 | `orders` | **staff** | back-office | order console, handovers, arrivals, refunds, cancellation; the clean-ups page (113) |
 | `notifications` | shared | none (workers) | push and receipt drains; the back-office message sender (112); old phone registrations removed by the purge (113) |
 | `auth` | none | none (Cognito triggers) | one-time-code issuance; the driver pool's PIN ticket (124) |

@@ -9,6 +9,7 @@ import {
 } from "@effy/edge-shared/delivery";
 import type { PaymentMethodSummary } from "@effy/edge-shared/payments";
 import { holdUses } from "@effy/edge-shared/promotions";
+import { isReviewCustomer } from "@effy/edge-shared/review";
 import { holdStock as holdOrderStock, releaseStockHolds as releaseOrderStock, type HoldStockResult, type ReleaseResult } from "@effy/edge-shared/stock";
 import type { DeliveryPromise } from "@effy/shared-types";
 import { hold as holdLedgerPoints, loadSettings as loadPointsSettings, usable as usablePoints } from "@effy/edge-shared/points";
@@ -94,6 +95,8 @@ export interface OrderAmounts {
   /** Snapshotted; null when no points are used. */
   pointsCentsPerPoint: number | null;
   pointsValueCents: number;
+  /** 129: placed by a store review customer - written once, on the order's first row. */
+  review?: boolean;
 }
 
 export interface PaymentProfile {
@@ -143,8 +146,13 @@ export interface CheckoutStore {
   placePointsOnly(orderId: string): Promise<void>;
   orderIntentForCustomer(customerId: string, orderId: string): Promise<string | null>;
   pendingOrderIntent(customerId: string): Promise<{ orderId: string; intentId: string } | null>;
-  /** Writes the promotion records and holds their uses in one transaction; throws `PromotionsChangedError`. */
-  recordPromotions(orderId: string, customerId: string, priced: Pricing, now: Date): Promise<void>;
+  /**
+   * Writes the promotion records and holds their uses in one transaction; throws `PromotionsChangedError`. 129: a review
+   * order (`holdUses: false`) records them and holds no use - it never uses up a promotion's limited uses.
+   */
+  recordPromotions(orderId: string, customerId: string, priced: Pricing, now: Date, opts?: { holdUses?: boolean }): Promise<void>;
+  /** 129: whether this customer is a marked store review account. */
+  isReviewCustomer(customerId: string): Promise<boolean>;
   savePaymentMethod(orderId: string, m: PaymentMethodSummary): Promise<void>;
   /** 114: holds the order's counted sizes for the hold time (its own transaction, the size locks), or nothing. */
   holdStock(orderId: string, customerId: string): Promise<HoldStockResult>;
@@ -281,15 +289,16 @@ FOR UPDATE`,
 INSERT INTO public."order"
     (customer_id, order_number, status, currency, item_subtotal_amount,
      discount_amount, promo_code, grand_total_amount, delivery_address, delivery_fee_amount,
-     points_used, points_cents_per_point, points_value_amount, delivery_fee_breakdown)
+     points_used, points_cents_per_point, points_value_amount, delivery_fee_breakdown, review)
 VALUES ($1, $2, 'pending_payment', $3, $4::numeric,
         $7::numeric, $8, $5::numeric, $6::jsonb, $9::numeric,
-        $10, $11, $12::numeric, $13::jsonb)
+        $10, $11, $12::numeric, $13::jsonb, CASE WHEN $14 THEN 'order' END)
 RETURNING id::text AS id`,
               [
                 customerId, orderNumber, a.currency, formatCents(a.itemSubtotalCents), formatCents(a.grandTotalCents),
                 JSON.stringify(address), formatCents(a.discountCents), a.promoCode, formatCents(a.deliveryFeeCents),
                 a.pointsUsed, a.pointsCentsPerPoint, formatCents(a.pointsValueCents), JSON.stringify(a.deliveryFeeBreakdown),
+                a.review === true,
               ],
             )
           ).rows[0]!.id;
@@ -487,7 +496,9 @@ WHERE o.id = $1 AND o.customer_id = $2 AND pay.stripe_payment_intent_id IS NOT N
     },
 
     /** null when there is none, or it never reached an intent. */
-    recordPromotions: (orderId, customerId, priced, now) =>
+    isReviewCustomer: (customerId) => isReviewCustomer(db, customerId),
+
+    recordPromotions: (orderId, customerId, priced, now, opts) =>
       transact(async (tx) => {
         const o = priced.outcome;
         await tx.query(`UPDATE public."order" SET delivery_discount_amount = $2::numeric, updated_at = now() WHERE id = $1`, [
@@ -514,6 +525,7 @@ WHERE o.id = $1 AND o.customer_id = $2 AND pay.stripe_payment_intent_id IS NOT N
         const holdMin = (
           await tx.query<{ m: number }>(`SELECT coalesce((SELECT slot_hold_min FROM public.delivery_settings WHERE id = 1), 10)::int AS m`)
         ).rows[0]!.m;
+        if (opts?.holdUses === false) return;
         await holdUses(tx, {
           orderId,
           customerId,

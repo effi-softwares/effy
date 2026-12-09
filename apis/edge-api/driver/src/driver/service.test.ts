@@ -108,3 +108,17 @@ describe("chooseAvatar (125)", () => {
     expect(write).not.toHaveBeenCalled();
   });
 });
+
+describe("requireDriver - a store review driver (129)", () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it("while review access is off, is signed out: 401, the app returns to sign-in", async () => {
+    vi.spyOn(repo, "findBySubject").mockResolvedValue({ ...ACTIVE, reviewClosed: true });
+    await expect(requireDriver("sub-1", 1_796_025_600)).rejects.toMatchObject({ name: "DriverAccessError", kind: "signed_out" });
+  });
+
+  it("while it is on, works like any driver", async () => {
+    vi.spyOn(repo, "findBySubject").mockResolvedValue({ ...ACTIVE, reviewClosed: false });
+    await expect(requireDriver("sub-1", 1_796_025_600)).resolves.toMatchObject({ id: "d1" });
+  });
+});

@@ -50,8 +50,8 @@ describe("Settings index (settings redesign)", () => {
       expect(keys(r)).not.toContain("tax")
       expect(keys(r)).not.toContain("team")
     }
-    // 113: the Business group keeps only Clean-ups for them (every role may look at it).
-    expect(visibleSettings(["csa"]).find((g) => g.title === "Business")?.entries.map((e) => e.key)).toEqual(["housekeeping"])
+    // 113, 129: the Business group keeps only Clean-ups and Review access for them (every role may look at both).
+    expect(visibleSettings(["csa"]).find((g) => g.title === "Business")?.entries.map((e) => e.key)).toEqual(["housekeeping", "review-access"])
   })
 
   it("draws each page as a link with its sentence", async () => {

@@ -2,6 +2,7 @@
 // of the books, every amount in dollars as stored. Days are Effy's (OPERATING_TZ). Admin and manager only.
 
 import { csvLine, OPERATING_TZ, type Queryable } from "@effy/edge-shared";
+import { realCustomerSql, realOrderSql } from "@effy/edge-shared/review";
 
 export const MONEY_REPORTS = ["sales", "refunds", "points", "shops"] as const;
 export type MoneyReport = (typeof MONEY_REPORTS)[number];
@@ -40,7 +41,7 @@ const QUERIES: Record<MoneyReport, { header: string[]; money: number[]; sql: str
              sum(o.grand_total_amount)::text AS total, sum(o.points_value_amount)::text AS by_points,
              sum(o.grand_total_amount - o.points_value_amount)::text AS by_card
         FROM public."order" o
-       WHERE o.status IN ('paid', 'canceled') AND o.placed_at IS NOT NULL AND ${IN_PERIOD("o.placed_at")}
+       WHERE o.status IN ('paid', 'canceled') AND o.placed_at IS NOT NULL AND ${realOrderSql("o")} AND ${IN_PERIOD("o.placed_at")}
        GROUP BY 1 ORDER BY 1`,
   },
   // Every refund recorded in the period, whatever became of it (the status says).
@@ -52,7 +53,7 @@ const QUERIES: Record<MoneyReport, { header: string[]; money: number[]; sql: str
              COALESCE(r.card_amount, r.amount)::text AS to_card, r.points_returned::text AS points, r.status,
              COALESCE(r.provider_refund_id, '') AS provider_ref
         FROM public.refund r JOIN public."order" o ON o.id = r.order_id
-       WHERE ${IN_PERIOD("r.created_at")}
+       WHERE ${realOrderSql("o")} AND ${IN_PERIOD("r.created_at")}
        ORDER BY r.created_at, r.id`,
   },
   // The points ledger: every entry, so spent, returned, expired and staff changes reconcile to the balances.
@@ -62,7 +63,7 @@ const QUERIES: Record<MoneyReport, { header: string[]; money: number[]; sql: str
     sql: `
       SELECT ${DAY_OF("e.created_at")} AS day, e.kind, e.points::text AS points, COALESCE(o.order_number, '') AS order_number
         FROM public.points_entry e LEFT JOIN public."order" o ON o.id = e.order_id
-       WHERE ${IN_PERIOD("e.created_at")}
+       WHERE ${realCustomerSql("e.customer_id")} AND ${IN_PERIOD("e.created_at")}
        ORDER BY e.created_at, e.id`,
   },
   // What each shop is owed at its own prices for orders placed in the period: what it supplied, less what it was short
@@ -79,7 +80,7 @@ const QUERIES: Record<MoneyReport, { header: string[]; money: number[]; sql: str
           JOIN public."order" o ON o.id = sf.order_id
           JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
           LEFT JOIN public.fulfillment_item fi ON fi.shop_fulfillment_id = sf.id AND fi.order_item_id = oi.id
-         WHERE o.status = 'paid' AND sf.status NOT IN ('unfulfillable', 'withdrawn') AND ${IN_PERIOD("o.placed_at")}
+         WHERE o.status = 'paid' AND ${realOrderSql("o")} AND sf.status NOT IN ('unfulfillable', 'withdrawn') AND ${IN_PERIOD("o.placed_at")}
       )
       SELECT s.name, count(DISTINCT l.order_id)::text AS orders, sum(l.sold)::text AS sold, sum(l.short)::text AS short,
              (sum(l.sold) - sum(l.short))::text AS owed

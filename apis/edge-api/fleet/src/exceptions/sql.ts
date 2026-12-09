@@ -1,5 +1,6 @@
 import { OPERATING_TZ } from "@effy/shared-types";
 import { TO_RETURN_SQL } from "@effy/edge-shared/delivery";
+import { realOrderSql } from "@effy/edge-shared/review";
 
 /**
  * Failed deliveries, open and resolved - filtered, ordered and paged by the caller (103; it stopped at 200). `package_location` (with the driver until a hub check-in or arrival,
@@ -50,7 +51,9 @@ export const LIST_EXCEPTIONS = `
 
 /** The view (open, resolved or both) and the search, over `LIST_EXCEPTIONS`' columns: $1 view, $2 search pattern. */
 export const EXCEPTION_FILTERS = `
-   WHERE ($1::text = 'all' OR ($1::text = 'open') = (f.resolved_at IS NULL))
+   -- 129: a review driver's failed demo drop is not a delivery problem.
+   WHERE ${realOrderSql("o")}
+     AND ($1::text = 'all' OR ($1::text = 'open') = (f.resolved_at IS NULL))
      AND ($2::text IS NULL OR o.order_number ILIKE $2 OR d.name ILIKE $2 OR (o.delivery_address ->> 'city') ILIKE $2)
 `;
 
@@ -86,5 +89,5 @@ export const DECISION_FACTS = `
     FROM public.delivery_attempt_failure f
     JOIN public.round_stop rs ON rs.id = f.stop_id
     JOIN public."order" o ON o.id = rs.order_id
-   WHERE f.id = $1
+   WHERE f.id = $1 AND ${realOrderSql("o")}
 `;

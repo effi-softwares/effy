@@ -778,6 +778,8 @@ export interface AdminDriverListItem {
   status: DriverEmploymentStatus;
   /** Empty when the driver can receive work; causes are shown inline. */
   blockedReasons: DriverBlockedReason[];
+  /** A store review driver (129): back-office labels it; it gets demo work only. */
+  reviewAccount: boolean;
 }
 
 /** The driver register as a console list (103). */

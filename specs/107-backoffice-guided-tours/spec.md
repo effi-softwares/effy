@@ -430,6 +430,17 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 | 4 | Hold time | Stock at checkout | How long a shopper's items stay held for them after they press Pay. Unused holds go back on sale by themselves. | |
 | 5 | Activity | Earlier runs | Every run and every change to these settings, with who changed it. | |
 
+### RA - Review access (129: specs/129-store-review-access/contracts/words.md)
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | Review access | How App Store and Google Play reviewers sign in to Effy's apps, and the demo work and orders they see. | |
+| 2 | The accounts | Four review accounts | Store reviewers use four accounts: a customer and a driver for each store. | |
+| 3 | The switch | Turn it on to submit | Turn review access on before you submit a driver app build, with an end date after the review. | |
+| 4 | The accounts | A code, once | A driver's code is shown once. Paste it into the store's sign-in fields. | Admin |
+| 5 | Code sign-ins | Who signed in | Every sign-in with a code is listed here. | |
+| 6 | Activity | Every change | Every time review access was turned on or off, every new code and every reset, with who did it. | |
+
 ### ML - Messages (112: specs/112-backoffice-messages/spec.md › Guided tours)
 
 | # | Points at | Title | Text | Shown when |

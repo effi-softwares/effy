@@ -1,6 +1,7 @@
 // Every read is scoped to the owner at the first statement; nothing here selects a shop.
 import { orderStages, pooled, renditionWidthsSql, type Queryable } from "@effy/edge-shared";
 import type { DeliveryPromise, OrderStage } from "@effy/shared-types";
+import { notDemoWorkSql } from "@effy/edge-shared/review";
 
 export interface SummaryRow {
   id: string;
@@ -184,6 +185,8 @@ SELECT o.id::text AS id, o.order_number AS order_number, o.status AS status,
           FROM public.refund r WHERE r.order_id = o.id) AS refunds
 FROM public."order" o
 WHERE o.customer_id = $1
+  -- 129: demo work for a review driver is under a review customer's name, never theirs to see.
+  AND ${notDemoWorkSql("o")}
   -- 113 FR-004: an order that ended unpaid (abandoned or failed) never was an order; one still awaiting payment shows.
   AND (o.placed_at IS NOT NULL OR o.status = 'pending_payment')
 ORDER BY o.created_at DESC`,
@@ -238,7 +241,7 @@ LEFT JOIN LATERAL (
    ORDER BY x.created_at DESC, x.id DESC
    LIMIT 1
 ) mv ON true
-WHERE o.id = $1 AND o.customer_id = $2
+WHERE o.id = $1 AND o.customer_id = $2 AND ${notDemoWorkSql("o")}
   AND (o.placed_at IS NOT NULL OR o.status = 'pending_payment')`,
             [orderId, customerId],
           )

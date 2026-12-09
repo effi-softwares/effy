@@ -18,6 +18,8 @@ export interface DriverRecord {
   status: DriverStatus;
   /** A token from before this was ended by back-office (124: a phone removed, the driver suspended). */
   signedOutBefore?: Date | null;
+  /** 129: a store review driver while review access is off. */
+  reviewClosed?: boolean;
   dutyStatus: DutyStatus;
   onDutySince: string | null;
   /** null: the driver did not say when they expect to finish. */

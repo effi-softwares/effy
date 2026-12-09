@@ -63,7 +63,8 @@ export interface CancelInput {
   /** Set for a customer cancellation: their window closes when picking begins. */
   customerId: string | null;
   actorKind: string;
-  actorSub: string;
+  /** Null only for the system (129: the review upkeep cancelling a store review order). */
+  actorSub: string | null;
 }
 
 export interface StuckRefund {

@@ -21,7 +21,9 @@
     "./notifications": "./src/notifications/index.ts",
     "./team": "./src/team/index.ts",
     "./phones": "./src/phones/index.ts",
-    "./phone-ticket": "./src/phones/ticket.ts"
+    "./phone-ticket": "./src/phones/ticket.ts",
+    "./review": "./src/review/index.ts",
+    "./review-digest": "./src/review/digest.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

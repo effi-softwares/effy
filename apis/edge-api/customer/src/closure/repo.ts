@@ -3,6 +3,7 @@ import { pooled, query, withTransaction } from "@effy/edge-shared"
 import { balanceSummary } from "@effy/edge-shared/points"
 
 import { CUSTOMER_COLUMNS, type CustomerRow } from "../customer/model"
+import { realOrderSql } from "@effy/edge-shared/review"
 
 /** Every statement is scoped by the resolved internal customer id. */
 
@@ -37,6 +38,8 @@ export async function findBlockingOrders(customerId: string): Promise<BlockingOr
         -- Only a paid order on its way blocks. An unpaid checkout no longer does (113): closing the
         -- account closes it (findUnpaidOrders + abandonOrder).
         AND o.status = 'paid'
+        -- 129: a review account's prepared history and demo work never block, and are never named.
+        AND ${realOrderSql("o")}
         AND o.created_at > now() - ($2 || ' days')::interval
         -- The fulfilment term: an order blocks while ANY package is not yet finished.
         -- ⚠ The finished states are LISTED, so a new working state blocks (safe by default)

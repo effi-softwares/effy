@@ -52,8 +52,18 @@ export type DeliveryConfigAuditAction =
 /** Whether every bag must be scanned as packed. */
 export type ShopOpsAuditAction = "shop.pack_scanning_changed";
 
+/** Store reviewer access (129). Never a code in `detail`. */
+export type ReviewAuditAction =
+  | "review.access_on"
+  | "review.access_off"
+  | "review.marked"
+  | "review.unmarked"
+  | "review.code_set"
+  | "review.reset";
+
 export type FleetAuditAction =
   | ShopOpsAuditAction
+  | ReviewAuditAction
   | DriverAuditAction
   | VehicleAuditAction
   | DispatchAuditAction
@@ -69,7 +79,8 @@ export type AuditTargetType =
   | "delivery_settings"
   | "package_hold"
   | "vehicle_check"
-  | "shop";
+  | "shop"
+  | "review_access";
 
 /** Field names whose values never reach admin.audit_log; keep in step with the PII columns. */
 export const REDACTED_FIELDS = new Set([

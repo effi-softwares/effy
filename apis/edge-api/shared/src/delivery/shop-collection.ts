@@ -6,6 +6,7 @@ import { dueRun, nextRunInstant, type CollectionRun, type RunCalendar } from "..
 import { pooled, type Queryable } from "../lib/db";
 
 import { COURIER_COLLECTION_SQL } from "./consignment";
+import { realPackageSql } from "../review/sql";
 import { heldSql } from "./held";
 import { nonDeliveryDates } from "./slots";
 
@@ -51,6 +52,8 @@ SELECT sf.id::text AS id,
    AND o.delivery_type IS NOT NULL
    AND ${COURIER_COLLECTION_SQL("o")} <> 'supplier'
    AND NOT ${heldSql("sf.id")}
+   -- 129: the demo shop's packages are demo work, never a run's.
+   AND ${realPackageSql("sf.shop_id")}
    ${where}
 `;
 

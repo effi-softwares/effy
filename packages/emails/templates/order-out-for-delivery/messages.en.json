@@ -4,6 +4,7 @@
   "order": "Order {order}",
   "view": "Follow your order",
   "eyebrow": "Out for delivery",
+  "fact": "On its way",
   "line": "Your {product} driver has your order and it's on its way to you.",
   "s1": "Confirmed",
   "s2": "Packed",

@@ -83,6 +83,8 @@ export interface ShopListItemDTO {
   hasAddress: boolean;
   /** How this shop's labels scanned over the last [sinceDays] days. Optional for an older deploy. */
   labelScanning?: { scanned: number; notScanned: number; sinceDays: number };
+  /** The hidden demo shop for store reviewers' demo work (129). */
+  isDemo?: boolean;
 }
 
 /** A shop user in the roster (embedded in ShopDetailDTO). */

@@ -19,7 +19,7 @@ export default defineEmail({
   fixtures: {
     "default": {
       "orderNumber": "EFY-HVX2AE",
-      "arrival": "Today, 4 pm ⁠–⁠ 6 pm",
+      "arrival": "Today, 4\u00a0pm ⁠–⁠ 6\u00a0pm",
       "orderUrl": "https://dev.effyshopping.com/orders/1",
       "photos": [
         {
@@ -44,10 +44,10 @@ export default defineEmail({
   },
   component: ({ data, t, sender }) => (
     <>
-      <Panel tone="info" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={data.arrival} dot line={t("line", { product: sender.productName })} steps={[t("s1"), t("s2"), t("s3"), t("s4")]} at={2} href={data.orderUrl} cta={t("view")} />
+      <Panel tone="info" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={t("fact")} dot more={<>{data.arrival}.</>} line={t("line", { product: sender.productName })} steps={[t("s1"), t("s2"), t("s3"), t("s4")]} at={2} href={data.orderUrl} cta={t("view")}>
+        <Photos of={data.photos} />
+      </Panel>
       <Gap h={28} />
-      <Photos of={data.photos} />
-      <Gap h={20} />
       <P tone="mutedInk">{t("phone")}</P>
       <Foot
         help={t("help", { email: sender.supportEmail })}

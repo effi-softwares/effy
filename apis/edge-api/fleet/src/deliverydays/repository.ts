@@ -1,6 +1,7 @@
 import { OPERATING_TZ } from "@effy/shared-types";
 import { query, withTransaction } from "@effy/edge-shared";
 import { ASAP_ESTIMATE_DEFAULT } from "@effy/edge-shared/delivery";
+import { realOrderSql } from "@effy/edge-shared/review";
 import type { DeliveryDaysDTO, DeliveryDaysInput, NonDeliveryDateDTO } from "@effy/shared-types";
 import type pg from "pg";
 
@@ -11,6 +12,7 @@ const AFFECTED = `
      JOIN public."order" o ON o.id = opd.order_id
      JOIN public.shop_fulfillment sf ON sf.order_id = opd.order_id AND sf.shop_id = opd.shop_id
     WHERE o.status = 'paid'
+      AND ${realOrderSql("o")}
       -- ⚠ WHATEVER ITS METHOD. A closed day now also stops Effy's own windows, so the people to
       -- tell include anyone promised a window that day, today's included.
       AND opd.promised_to = d.day

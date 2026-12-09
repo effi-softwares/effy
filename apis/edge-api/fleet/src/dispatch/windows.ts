@@ -9,6 +9,7 @@ import { anyTimeDayLabel, formatArrival, formatDeliveryDay, formatDeliveryWindow
 import { loadSchedule } from "../planner/repository";
 import { dueRun, isoDateOf } from "../planner/service";
 import { DispatchError } from "./service";
+import { realDriverSql, realOrderSql } from "@effy/edge-shared/review";
 
 const pooled: Queryable = { query: (text, values) => query(text, values) };
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -38,6 +39,7 @@ const WINDOW_PARCELS = `
     LEFT JOIN public.delivery_zone_postcode zp ON zp.postcode = (o.delivery_address ->> 'postalCode')
     LEFT JOIN public.delivery_zone          z  ON z.id = zp.zone_id AND z.status = 'active'
    WHERE o.status = 'paid'
+     AND ${realOrderSql("o")}
      AND sf.status NOT IN ('withdrawn', 'unfulfillable')
      AND opd.window_start IS NOT NULL
      AND (opd.window_start AT TIME ZONE '${OPERATING_TZ}')::date = $1::date
@@ -53,6 +55,7 @@ const WINDOW_ROUNDS = `
     FROM public.driver_round dr
     JOIN public.driver d ON d.id = dr.driver_id
    WHERE dr.kind = 'delivery'
+     AND ${realDriverSql("d.id")}
      AND dr.status IN ('planned', 'in_progress', 'completed')
      AND dr.window_start_at IS NOT NULL
      AND (dr.window_start_at AT TIME ZONE '${OPERATING_TZ}')::date = $1::date

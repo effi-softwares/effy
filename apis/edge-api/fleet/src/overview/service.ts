@@ -4,6 +4,7 @@
 
 import { instantAtLocalTime, localDateParts, query, type Queryable } from "@effy/edge-shared";
 import { everyShopPackageRuns } from "@effy/edge-shared/delivery";
+import { realDriverSql } from "@effy/edge-shared/review";
 import type { FleetOverviewDTO, OverviewRunDTO } from "@effy/shared-types";
 
 const pooled: Queryable = { query: (text, values) => query(text, values) };
@@ -14,6 +15,7 @@ const RUN_ROUNDS = `
     FROM public.driver_round dr
    WHERE dr.kind = 'collection'
      AND dr.status <> 'cancelled'
+     AND ${realDriverSql("dr.driver_id")}
      AND dr.deadline_at >= $1 AND dr.deadline_at < $2
 `;
 
