@@ -28,7 +28,7 @@ TF_ROOTS := $(BOOTSTRAP_DIR) $(GLOBAL_DIR) $(INFRA_DIR)/envs/dev $(INFRA_DIR)/en
 .PHONY: customer-iphone driver-iphone cm-ios-version dm-ios-version app-updates app-updates-check legal-docs legal-docs-check licences gateway-usage help bootstrap-init bootstrap-apply init plan apply destroy output amplify-hooks fmt validate lint preflight \
         global-init global-plan global-apply global-output dns-verify mail-verify mail-events-verify edge-health \
         db-new db-status db-up db-up-one db-down db-shopper-role check-goose \
-        live-guards toast-guard shop-words-guard driver-words-guard purge-orders reset-dev-data seed-delivery seed-catalogue seed-banners wipe-dev create-first-admin load-localities delete-admin edge-install edge-offline edge-test edge-deploy edge-remove \
+        live-guards toast-guard shop-words-guard driver-words-guard purge-orders reset-dev-data seed-delivery seed-catalogue seed-products reset-shops seed-banners wipe-dev create-first-admin load-localities delete-admin edge-install edge-offline edge-test edge-deploy edge-remove \
         verify-pool-credentials \
         bo-dev bo-build bo-lint bo-test \
         shop-dev shop-build shop-lint shop-test \
@@ -185,6 +185,15 @@ review-seed: ## OPERATOR: the hidden demo shop + the demo postcode for store rev
 	@echo "$(POSTCODE)" | grep -Eq '^[0-9]{4}$$' || { echo "review-seed: POSTCODE must be four digits"; exit 1; }
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
 		psql "$$DSN" -v ON_ERROR_STOP=1 -v postcode="$(POSTCODE)" -q -f db/seeds/129_review_demo.sql
+
+seed-products: ## OPERATOR: load one product list into several shops via the import's own steps, pictures included (129; SHOPS="FRESH=<code> CHILLED=<code> PANTRY=<code>" [LIST=…] [MARGIN=percent:25] ENV=dev); re-runnable
+	@test -n "$(SHOPS)" || { echo 'seed-products: SHOPS="FRESH=<code> CHILLED=<code> PANTRY=<code>" is required - the shop codes each supplier group goes to'; exit 1; }
+	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) SHOPS="$(SHOPS)" MARGIN="$(or $(MARGIN),percent:25)" \
+		bash scripts/seed-products.sh $(or $(LIST),db/seeds/129_review_catalogue.csv)
+
+reset-shops: ## OPERATOR: replace every dev shop (but the demo shop) with db/seeds/shops_dev.json - logins, addresses, products (ENV=dev; DRY_RUN=1 to preview; PRODUCTS=0 skips the products); purge-orders first
+	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) PRODUCTS=$(or $(PRODUCTS),1) \
+		bash scripts/reset-shops.sh $(if $(DRY_RUN),--dry-run,)
 
 wipe-dev: check-goose ## OPERATOR: reset dev to empty - DB rebuilt from all migrations, all Cognito users and media deleted
 	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) bash scripts/wipe-dev.sh

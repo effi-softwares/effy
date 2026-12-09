@@ -1,0 +1,32 @@
+{
+  "_comment": "The dev shops `make reset-shops` creates (scripts/reset-shops.sh). `group` is the supplier group of db/seeds/129_review_catalogue.csv each shop is loaded with. Logins are the operator's own mailboxes (given 2026-12-09); phone numbers are from ACMA's range reserved for fiction (03 5550 xxxx), so none reaches a real person.",
+  "shops": [
+    {
+      "group": "FRESH",
+      "code": "FRESH01",
+      "name": "Northcote Fresh Produce",
+      "contactPhone": "03 5550 4182",
+      "notes": "Fruit, vegetables and bakery. Collections from the rear lane off Station Street; receiving dock open 6 am - 6 pm. Bread arrives from the bakery partner by 7 am.",
+      "manager": { "name": "Daniel Nguyen", "email": "janithpm9991+shop1@gmail.com" },
+      "address": { "addressLine1": "42 Station Street", "addressLine2": null, "suburb": "Fairfield", "postcode": "3078", "state": "VIC" }
+    },
+    {
+      "group": "CHILLED",
+      "code": "CHILL01",
+      "name": "Port Melbourne Cold Store",
+      "contactPhone": "03 5550 7215",
+      "notes": "Dairy, meat, seafood and frozen. Chilled and frozen bags must leave in insulated totes; collect from loading bay 2. Cold room alarms go to the duty manager.",
+      "manager": { "name": "Priya Sharma", "email": "janithpm9991+shop2@gmail.com" },
+      "address": { "addressLine1": "11 Bertie Street", "addressLine2": "Unit 4", "suburb": "Port Melbourne", "postcode": "3207", "state": "VIC" }
+    },
+    {
+      "group": "PANTRY",
+      "code": "PANTRY01",
+      "name": "Brunswick General Grocer",
+      "contactPhone": "03 5550 3946",
+      "notes": "Pantry, drinks, snacks, household and personal care. Packaged liquor licence on file - wine and beer are checked at hand-over. Parking for collections at the back of the building.",
+      "manager": { "name": "Marco Rossi", "email": "janithpm9991+shop3@gmail.com" },
+      "address": { "addressLine1": "305 Sydney Road", "addressLine2": null, "suburb": "Brunswick", "postcode": "3056", "state": "VIC" }
+    }
+  ]
+}

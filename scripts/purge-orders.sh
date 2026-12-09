@@ -16,6 +16,8 @@
 # • customer.stripe_customer_id - the link to a shopper's saved cards. Clearing
 # it would orphan real cards at the provider while leaving them charged-to-able. Not order data.
 # • driver_duty_session - a driver being on duty is not an order
+# • review_access, review_account, review_driver_code (129) - the switch and the marks are not orders; a review
+#   driver's demo sets go (they are its demo rounds), and the upkeep builds a fresh one on its next pass
 # • anything at Stripe - PaymentIntents/charges live there and cannot be
 # deleted by this or anything else. Test-mode data is cleared from the Stripe dashboard, if ever.
 #
@@ -75,6 +77,7 @@ round_package|
 hub_checkin|
 round_stop|
 parcel_return|
+review_demo_set|
 driver_round|
 dispatch_wave|
 package_arrival|
