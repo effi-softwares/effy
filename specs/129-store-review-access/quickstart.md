@@ -10,7 +10,7 @@ How to deploy, set up and prove the feature in dev. Every `make` step that touch
 
 ## Deploy order
 
-1. `make migrate ENV=dev` - the migration (data-model.md).
+1. `make db-up ENV=dev` - the migration (data-model.md).
 2. `make apply ENV=dev` - alarms; the `fleet-review` role's grants (OTP table, HMAC secret, driver pool sign-out,
    payment secret).
 3. `make edge-deploy SERVICE=auth ENV=dev` - review mode in the triggers (absent grants change nothing).
@@ -43,7 +43,7 @@ emailed a code. `fleet` before `fleet-review`: the planner must ignore the demo 
 | 1 | Driver app on a phone never registered: Apple driver address, then the code | Signed in; Settings › Review access › Code sign-ins lists it. No email arrives |
 | 2 | Same with a wrong code three times | Refused like a wrong emailed code |
 | 3 | Today at any hour | A collection run at "Effy Demo Pantry", open, and a delivery round after it |
-| 4 | Work the run: hand over each parcel by typed code or by hand, check in, load, deliver two, fail one and return it | Real steps; within 5 minutes of finishing a new set appears |
+| 4 | Work the run: hand over each parcel by typed code or by hand, check in, load, deliver two, fail one and return it | Real steps; the delivery round appears within a minute of the last pickup; a new set within a minute or two of finishing |
 | 5 | As a real driver cleared everywhere, check Today; back-office Dispatch, Hub, Orders, Exceptions, Overview | No demo parcel anywhere |
 | 6 | Customer app as the Apple review customer: Orders | Delivered, Scheduled and Cancelled orders; no demo-work order |
 | 7 | Buy two items, window on a later day, turn on points, Pay | Placed with points, no card; Orders shows it "Confirmed" |

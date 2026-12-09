@@ -69,9 +69,9 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 async function endOfDay(q: Queryable, endsOn: unknown): Promise<Date> {
   if (typeof endsOn !== "string" || !DAY.test(endsOn)) throw new ReviewRefusal("end_invalid", "choose an end date");
   const r = await q.query<{ ends_at: Date; days: number; valid: boolean }>(
-    `SELECT ((($1::date + 1)::timestamp AT TIME ZONE '${OPERATING_TZ}') - interval '1 millisecond') AS ends_at,
-            ($1::date - (now() AT TIME ZONE '${OPERATING_TZ}')::date) AS days,
-            to_char($1::date, 'YYYY-MM-DD') = $1 AS valid`,
+    `SELECT ((($1::text::date + 1)::timestamp AT TIME ZONE '${OPERATING_TZ}') - interval '1 millisecond') AS ends_at,
+            ($1::text::date - (now() AT TIME ZONE '${OPERATING_TZ}')::date) AS days,
+            to_char($1::text::date, 'YYYY-MM-DD') = $1::text AS valid`,
     [endsOn],
   ).catch(() => {
     throw new ReviewRefusal("end_invalid", "choose an end date");

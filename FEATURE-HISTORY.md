@@ -4,6 +4,46 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**129-store-review-access** (2026-12-09, spec → plan → tasks → build). **BUILT 2026-12-09; not migrated, deployed or walked.**
+App Store and Google Play reviewers can sign in to both apps and use every part of them in production, without touching a
+real customer, shop, driver, card, report or stock figure. Spec, research ("As built"), contracts and quickstart:
+[specs/129-store-review-access/](specs/129-store-review-access/). Constitution **v4.4.0** (approved by the operator 2026-12-09):
+Principle IV's second bounded exception (review drivers' reusable code) and the four approved hello+ review addresses.
+- **Review access** (back-office › Settings › Review access, stack **`fleet-review`** on the staff gateway, 9 routes, staff
+  233 → 242/300): one switch with an end date ≤ 30 days (`public.review_access_on()`, never stored, ends by itself), the four
+  review accounts (`REVIEW_ACCOUNTS`, `@effy/shared-types/review-access.ts` - only those addresses can be marked), a
+  driver's code shown once, code sign-ins, review orders, an activity drawer (`bo-review-access`), tour RA, live kind
+  `reviewers`. ONE writer: `@effy/edge-shared/review` (`access.ts`, `grants.ts`, `demo-work.ts`, `upkeep-state.ts`).
+- **Review drivers' code**: the auth triggers read a grant mirrored into 035's DynamoDB table (`review#<pool>#<sub>`,
+  written only by `grants.ts` from Postgres); review mode sends no email, limits 6 sessions an hour / 24 a day, records each
+  sign-in (`review-use#…`, 90 days). While access is off a review driver is `signed_out` in the driver service.
+- **Demo work** at the hidden demo shop (`shop.is_demo`): three orders (`order.review = 'demo_work'`, owned by the same
+  store's review customer, never shown or told to them), one chilled, one in two bags; a collection round through the planner's
+  own `commitWave`, the delivery round once every parcel is picked up; kept open at any hour by moving due times ahead
+  (`round_opens_at` unchanged); replaced when finished, idle 12 h or reset. The planner, dispatch, hub, exceptions, reports and
+  overview never see it (`realPackageSql`, `realDriverSql`). Demo proof photos go after 7 days (122's purge).
+- **Review customers**: points-only checkout (409 `review_points_only` if short); a review order (`review = 'order'`) gets
+  **no packages**, no window place, no stock hold, no promotion use; it shows "Confirmed" and is cancelled after 24 h with its
+  points returned (refund service, system actor). A daily top-up to 100,000 points (`review_top_up`), a saved address at the
+  demo postcode (`delivery_zone_postcode.review_only`; `coverage_for_postcode(p, p_review)` answers `none` to everyone
+  else), and three prepared orders (delivered, scheduled, cancelled).
+- **Kept apart by two predicates** (`review/sql.ts`): `realOrderSql` in every business reader (back-office orders, customers,
+  money report, shop Insights, promotion stats, message audiences, points warnings), `realPackageSql` in every work reader.
+  Guards: `review.guard.test.ts` (reader list, one writer, no update of `order.review`, no code logged),
+  `review-addresses.guard.test.ts` (the four addresses only where allowed, no other `hello+`).
+- **Store texts**: `docs/store-submission/review/{customer,driver}-{apple,google}.md`, `make store-texts`.
+- **Defects found while building**: the end-date query refused every date (one parameter typed two ways) - found by the container
+  test; a window needs a slot, so demo deliveries carry the day only; a manual wave needs a person, so demo rounds are
+  `schedule` waves; the planner would have released demo rounds of a review driver off shift (`UNWORKABLE_ROUNDS`).
+- **Verified**: `fleet/src/review/review.container.test.ts` (7, local Postgres); unit suites of every backend package, back-office
+  514, shared-types; existing container suites of fleet, orders, shared, commerce, customer (failures seen are pre-existing -
+  research "As built").
+- **Operator steps (deploy order, quickstart.md)**: `make db-up ENV=dev` → `make apply ENV=dev` (alarms) → `SERVICE=auth` →
+  `driver` → `fleet` → `commerce`, `customer`, `orders`, `shop`, `admin`, `admin-messages`, `notifications`, `storefront` →
+  `fleet-review` → back-office → `make review-seed ENV=dev POSTCODE=<four digits>` → create the two review drivers and register
+  the two review customers → mark, set codes, turn on → walk quickstart rows 1-15. Production: the same, then the PostHog
+  internal-users filter and the store forms.
+
 **128-in-app-documents** (2026-12-08, spec → plan → tasks → build). **COMPLETE IN DEV (2026-12-09): applied, published, deployed and walked, amendment A included.** Production publish waits for the gaps.
 Both apps draw their audience's documents inside the app, offline, and new wording reaches phones with no app release.
 Spec, contracts and walks: [specs/128-in-app-documents/](specs/128-in-app-documents/).

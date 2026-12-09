@@ -268,3 +268,33 @@ checklist (`before-submitting.md`) gains the lines of FR-040; `review-notes.md` 
 **Decision.** `make review-seed ENV=<env> POSTCODE=<four digits>`, operator-run, refuses without a postcode (fail
 loudly): creates the demo shop, its demo products (held, untracked, one chilled), and the `review_only` demo postcode
 in no group. Idempotent. The accounts are created the ordinary way (US5), never by the seed.
+
+## As built (2026-12-09) - what the implementation changed or found
+
+- **R1**: as planned. The closed state is kept in the session as `r0`, so a retry never falls through to an emailed code.
+- **R3**: the end-date query typed its one parameter two ways and refused every date - found by the container test, fixed
+  (`$1::text`).
+- **R6 / T053**: both customer apps follow a points-only answer whatever the shopper chose, so a review order needs no app
+  change. Neither shows an unknown 409's words (both fall back to their generic message), so `review_points_only`'s sentence is
+  a safety net; the store texts tell the reviewer to pay with points, and 100,000 points cover any basket.
+- **R6**: `order.review` is fixed by a guard (`review.guard.test.ts`: no UPDATE sets it), not a trigger - the platform keeps
+  triggers to analytics (`shop/src/db/triggers.guard.test.ts`).
+- **R10 / T041**: `commitWave` is reused as it is (trigger `schedule`, no person). A package can have only one open
+  assignment (`round_package_open_uq`), so the delivery round cannot be made with the collection round: it is committed once
+  every parcel is picked up. To keep that wait short **the upkeep runs every minute** (was five), claiming its row for 50 s; the
+  daily part runs on the first pass after 03:00 on Effy's clock (no second schedule). Demo deliveries carry the day only: a
+  window needs a slot (`order_package_delivery_window_ck`), and demo work takes no window's room. The driver's drop is gated
+  by the round being open, not by the window, so this costs nothing.
+- **R10**: the planner's driver pushes (run open, opening soon) are left on for review drivers - they are part of the app the
+  reviewer sees; overdue never fires because the due time is kept ahead. `UNWORKABLE_ROUNDS` and `PLANNED_COLLECTION_ROUNDS`
+  skip review drivers, or the planner would take demo work back from a review driver who has not started a shift.
+- **R10**: `notify()` writes **nothing** (not `skipped`) for a customer notification whose subject is a demo-work order.
+- **R10**: the demo shop's products are made by the upkeep through `insertProduct` (Effy's drafts, never on sale), not by the
+  seed: the seed is SQL and `insertProduct` is the one product writer. `make review-seed` makes the shop and the postcode.
+- **R12**: the prepared "cancelled" order is paid in points through the ledger (`hold` + `spendHeld`) and cancelled through the
+  refund service, so the customer reads "Used on" and "Returned from" like any order.
+- **R16**: live kind **`reviewers`** (`review` was already product review's).
+- **Pre-existing failures seen while testing** (not 129): `fleet` `driver-told.container` (a "redelivered" decision needs a
+  delivery time still to come in its fixture), `orders` `status.container` S4 (a dash in a status sentence), `shared`
+  `consignment.container` P6, `shopper-handler.container` (a role left by an earlier run), `change-map.guard` (125's avatar
+  route), `package-status.guard` (099); `commerce` 094 promotions test is timing-flaky (passes on a re-run).

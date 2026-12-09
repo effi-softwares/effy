@@ -43,6 +43,7 @@ describe("repository reads", () => {
       name: "Colombo 01",
       hasAddress: undefined,
       labelScanning: { scanned: 0, notScanned: 0, sinceDays: 30 },
+      isDemo: false,
       status: "active",
       userCount: 3,
     });

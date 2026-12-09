@@ -76,7 +76,7 @@ runs once if both schedules fire.
 
 | Table | Column | Rule |
 |---|---|---|
-| `"order"` | `review text NULL` | `CHECK (review IN ('order','history','demo_work'))`. Set at insert; `order_review_fixed` trigger refuses any change. Index `WHERE review IS NOT NULL` |
+| `"order"` | `review text NULL` | `CHECK (review IN ('order','history','demo_work'))`. Set at insert; no UPDATE sets it (`review.guard.test.ts`; no trigger - the platform keeps triggers to analytics). Index `WHERE review IS NOT NULL` |
 | `shop` | `is_demo boolean NOT NULL DEFAULT false` | unique partial index `WHERE is_demo` (at most one) |
 | `delivery_zone_postcode` | `review_only boolean NOT NULL DEFAULT false` | a `review_only` postcode has no group (`zone_id IS NULL`) |
 | `points_entry` | reason gains `review_top_up` | `points_entry_reason_check` replaced (one new value) |

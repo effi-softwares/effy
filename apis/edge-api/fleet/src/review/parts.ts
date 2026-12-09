@@ -9,8 +9,11 @@ import {
   driversWithoutDemoWork,
   endDoneDemoSets,
   endDriverDemoSet,
+  ensureHistory,
   keepDemoOpen,
   reviewAccessOn,
+  reviewCustomers,
+  topUpReviewPoints,
   type CommitDemoRound,
 } from "@effy/edge-shared/review";
 
@@ -38,7 +41,8 @@ export const commitDemoRound: CommitDemoRound = async (tx, round) => {
     exclusions: [],
     considered: round.packages.length,
   };
-  const out = await commitWave(plan, "manual", null, null, tx);
+  // "schedule": made by the system, as a planner pass is (a "manual" wave names the person who made it).
+  const out = await commitWave(plan, "schedule", null, null, tx);
   if (out.assigned === 0 || !out.waveId) return null;
   const r = await tx.query<{ id: string }>(
     `SELECT id::text AS id FROM public.driver_round WHERE wave_id = $1 AND driver_id = $2 ORDER BY created_at DESC LIMIT 1`,
@@ -95,6 +99,29 @@ export async function cancelOldReviewOrders(): Promise<number> {
   return cancelled;
 }
 
+/**
+ * One review customer, made ready (research R12, R13): points back up to the target, the saved demo address, the three
+ * prepared orders; a new "cancelled" one is cancelled after its commit, through the refund service.
+ */
+export async function readyCustomer(customerId: string, now: Date): Promise<number> {
+  const { changed, toCancel } = await withTransaction(async (tx: Queryable) => {
+    const added = await topUpReviewPoints(tx, customerId, now);
+    const h = await ensureHistory(tx, customerId, now);
+    return { changed: (added > 0 ? 1 : 0) + h.made, toCancel: h.toCancel };
+  });
+  for (const orderId of toCancel) {
+    await refundService.cancel({ orderId, customerId: null, actorKind: "system", actorSub: null });
+  }
+  return changed;
+}
+
+/** The daily part: every review customer, ready. */
+export async function readyCustomers(now: Date): Promise<number> {
+  let changed = 0;
+  for (const id of await reviewCustomers(pooled)) changed += await readyCustomer(id, now);
+  return changed;
+}
+
 let installed = false;
 
 export function installReviewParts(): void {
@@ -102,9 +129,16 @@ export function installReviewParts(): void {
   installed = true;
   addUpkeepStep({ name: "demo", run: (now) => demoPass(now) });
   addUpkeepStep({ name: "orders", run: () => cancelOldReviewOrders() });
+  addUpkeepStep({ name: "customers", daily: true, run: (now) => readyCustomers(now) });
   useReviewHooks({
     endDemoSet: async (tx, driverId, reason) => {
       await endDriverDemoSet(tx, driverId, reason);
+    },
+    afterTurnedOn: async () => {
+      await readyCustomers(new Date());
+    },
+    resetCustomer: async (customerId) => {
+      await readyCustomer(customerId, new Date());
     },
     resetDriver: async (driverId) => {
       await withTransaction(async (tx: Queryable) => {

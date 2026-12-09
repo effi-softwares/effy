@@ -48,6 +48,8 @@ No Kotlin twin: neither app learns that review accounts exist.
 | Orders section | "Review orders" · columns Order · Account · Placed · Total · State ("Placed - cancels {time}" / "Cancelled, points returned") · empty "No review orders yet." |
 | Labels elsewhere | Customer and driver lists: badge **Review account**. Shops list: badge **Demo - hidden** |
 
+Live kind: `reviewers` (back-office only).
+
 Tour `RA` (107), words in `apps/back-office/src/features/tours/tours.ts` and `specs/107-backoffice-guided-tours/spec.md`:
 1. "Store reviewers use four accounts: a customer and a driver for each store." (accounts table)
 2. "Turn review access on before you submit a driver app build, with an end date after the review." (status)

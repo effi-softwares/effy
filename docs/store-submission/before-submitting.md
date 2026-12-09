@@ -13,6 +13,10 @@ Built 2026-11-29. Deploy steps: [quickstart](../../specs/122-account-deletion-st
 
 - [x] `[OP]` Deployed to dev (2026-12-09).
 - [ ] `[OP]` Walked in dev: the three steps, the done screen, signing in during the 30 days (date + Restore), the emails.
+- [ ] `[OP]` **Review access ready (129)**, before every submission of either app: back-office › Settings › Review access on,
+      with an end date after the expected review; every row **Ready**; each store's sign-in fields filled (the review
+      account's address and its password or code); the text pasted from [review/](./review/) (`make store-texts` checks them).
+      Production first needs `make review-seed ENV=prod POSTCODE=…` and the four accounts made and marked.
 - [ ] `[OP]` **A demo account with a password**, in production. Reviewers can't receive an emailed code. Enter it in App Store Connect ›
       App Review Information and Play › App content › App access, and nowhere else. Sign in with it before **every**
       submission: a reviewer may have deleted it.
@@ -71,10 +75,11 @@ Reviewed 2026-11-29 (code, the built APK, both stores' rules). Given only to cho
 track** on Play. Both are still reviewed by the stores.
 
 **Would be rejected today**
-- [ ] `[CODE]` `[DECIDE]` **A way for a reviewer to sign in.** Drivers have emailed codes only. Play wants sign-in details that are reusable and
+- [x] `[CODE]` `[DECIDE]` **A way for a reviewer to sign in.** Built by 129 (constitution v4.4.0): two review drivers sign in with a
+      reusable code while back-office review access is on. Not deployed or walked yet. Was: Drivers have emailed codes only. Play wants sign-in details that are reusable and
       bypass a one-time code; Apple wants a working demo account. One review-only driver with a fixed code, off between
       reviews (runbook 0.5). ⚠ Needs a constitution amendment: Principle IV says internal sign-in codes are single-use.
-- [ ] `[CODE]` **Sample work for that account**: a run, parcels and a delivery that are open whenever the reviewer looks, and never a real
+- [x] `[CODE]` **Sample work for that account** - built by 129: demo work at a hidden demo shop, open at any hour. Not deployed or walked yet. Was: a run, parcels and a delivery that are open whenever the reviewer looks, and never a real
       customer. Today the account would see an empty Today screen, or a run that hasn't opened.
 - [x] `[CODE]` **A privacy policy inside the app** (2026-12-08; in-app since 128): "Privacy notice · Terms of use" on the sign-in
       screen, and a "Privacy and terms" group in Account, open the documents **inside the app**, offline too - no browser. The

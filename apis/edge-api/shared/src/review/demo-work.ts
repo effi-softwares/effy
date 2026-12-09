@@ -217,9 +217,10 @@ async function writeDemoOrder(
   );
   const placedDay = `(($1::timestamptz) AT TIME ZONE '${OPERATING_TZ}')::date`;
   await tx.query(
-    `INSERT INTO public.order_package_delivery (order_id, shop_id, method, promised_from, promised_to, window_start, window_end)
-     VALUES ($2, $3, 'same_day', ${placedDay}, ${placedDay}, $4, $5)`,
-    [o.placedAt, orderId, o.place.shopId, o.windowStart, o.windowEnd],
+    // The day only: a window is a place in a window's room (a slot), which demo work never takes.
+    `INSERT INTO public.order_package_delivery (order_id, shop_id, method, promised_from, promised_to)
+     VALUES ($2, $3, 'same_day', ${placedDay}, ${placedDay})`,
+    [o.placedAt, orderId, o.place.shopId],
   );
   await createFirstParcels(tx, { orderId });
   if (o.paidWithPoints) {

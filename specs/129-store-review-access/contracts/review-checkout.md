@@ -30,17 +30,17 @@ with points only, and the basket costs more than its points. Remove some items t
 
 `review = 'order'` takes `finalizeReviewOrder`: paid · `recordDeliveryType` · `spendHeld` · receipt dispatch ·
 `order_paid` push · cart emptied. **Not** written: `shop_fulfillment`, bags, slot booking, stock, shop notifications,
-promotion uses. `finalize.review.container.test.ts` asserts each absence.
+promotion uses. `fleet/src/review/review.container.test.ts` asserts the absences.
 
 ## Customer reads (`commerce`, `customer`)
 
 - Order list and order page: `review = 'demo_work'` is never returned (one condition in each query, from `sql.ts`).
 - A review order with no packages reads as stage `confirmed`; after cancellation as an ordinary cancellation with points
   returned.
-- Closure (122): open-order checks ignore `demo_work` orders.
-- `notify()`: a customer recipient for a notification whose subject is a `demo_work` order is recorded `skipped`.
+- Closure (122): open-order checks ignore `history` and `demo_work` orders (`realOrderSql`).
+- `notify()`: a customer notification whose subject is a `demo_work` order (or one of its packages) writes nothing.
 
 ## Cancellation by the upkeep
 
-`refundService.cancel({ orderId, actor: { kind: "system", flow: "review_upkeep" }, reason: "review_order" })` for each
+`refundService.cancel({ orderId, customerId: null, actorKind: "system", actorSub: null })` (the refund table's system actor; `CancelInput.actorSub` may now be null) for each
 `review = 'order'` order paid more than 24 h ago and not cancelled: a full refund, all of it points (`returnForRefund`).

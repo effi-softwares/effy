@@ -3,7 +3,7 @@
 New stack `fleet-review` from the `fleet` source (`apis/edge-api/fleet/serverless.review.yml`). Nine routes. Every
 back-office role may read; **admin** only may write (from the staff record, 119; anything else `403 forbidden`). Every
 write appends a `review_access_change` row, writes `admin.audit_log`, rewrites the grants after commit, and announces
-the live kind `review`. Types live in `@effy/shared-types/review-access.ts`.
+the live kind `reviewers`. Types live in `@effy/shared-types/review-access.ts`.
 
 | Route | Purpose | Answer |
 |---|---|---|
@@ -26,6 +26,7 @@ interface ReviewAccessView {
   endsSoon: boolean              // on and ends within 3 days
   turnedOnBy: string | null      // staff display name
   lastUpkeepAt: string | null
+  mayEdit: boolean               // an Administrator
   accounts: ReviewAccountRow[]   // always four, in REVIEW_ACCOUNTS order
 }
 
@@ -59,7 +60,7 @@ The customer and driver lists that already exist (`GET /orders/v1/customers…`,
 
 ## Scheduled (no route)
 
-`reviewUpkeep`, `rate(5 minutes)` and `cron` daily at 03:00 Effy time (`{ "daily": true }`):
+`reviewUpkeep`, `rate(1 minute)`; its daily part runs on the first pass after 03:00 on Effy's clock (as built, research "As built"):
 
 1. compare every grant with Postgres and rewrite any that differs; write `ended_by_date` once after an end;
 2. while on: end finished or idle (12 h) demo sets, build a set for each review driver without one, keep open demo

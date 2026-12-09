@@ -96,6 +96,9 @@ fmt: ## Format all Terraform under infra/
 validate: ## Validate one env root (ENV=...); backend not required
 	cd $(ENV_DIR) && $(TF) init -backend=false -input=false > /dev/null && $(TF) validate
 
+store-texts: ## Check the four store review texts (129): limits, no addresses, no codes - docs/store-submission/review/
+	@node scripts/check-review-texts.mjs
+
 check-no-phantm: ## ⚠ FAIL if the banned external domain (any subdomain or address) appears anywhere - constitution v1.12.0
 	@bash scripts/check-no-phantm.sh
 

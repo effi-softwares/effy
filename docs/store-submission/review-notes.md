@@ -1,5 +1,8 @@
 # App Store / Play - Reviewer Notes (customer-mobile)
 
+> ⚠ **The texts to paste are now in [review/](./review/)** (129): one per app and store, checked by `make store-texts`.
+> This page keeps the background they were written from.
+
 Paste the relevant note into App Store Connect "App Review Information → Notes" and, where useful, the
 Play Console review notes.
 
