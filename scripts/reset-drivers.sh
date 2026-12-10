@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # reset-drivers.sh - delete every dev driver, vehicle and registered Effy phone, and every driver login.
 #
-#   1. db/reset/reset_drivers.sql - drivers, vehicles, phones and everything that depends on them
+#   1. db/reset/reset_drivers.sql - drivers and vehicles and everything that depends on them; phones marked removed
 #      (refused while a driver round is left: `make purge-orders` first).
 #   2. Deletes every login in the driver Cognito pool.
 #   3. Deletes those logins' review-code items (129: the grant, recorded sign-ins, tries) from the OTP table.
