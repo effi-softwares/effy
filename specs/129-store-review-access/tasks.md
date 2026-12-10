@@ -186,3 +186,18 @@ numbers. The operator runs every Terraform, migration, seed and deploy step (mar
 3. **Driver app reviewable** (US2): demo work. The driver app can now be submitted.
 4. **Customer app reviewable** (US3, then US6): points checkout, history and top-up.
 5. **Texts** (US7), then polish and the full walk.
+
+## Amendment A - Review phones (2026-12-10, built)
+
+- [x] TA01 Constitution v4.5.0 (review phones), approved by the operator 2026-12-10
+- [x] TA02 Migration `20261210090000_review_phones.sql`: `shared_phone.review`, `review_phone_code`, two log kinds
+- [x] TA03 `@effy/edge-shared/review`: `setPhoneCode`, `phoneCodeState`, log words
+- [x] TA04 `@effy/edge-shared/phones`: review branch of `registerPhone` (cap ten), `removeReviewPhones`, roster and
+      `startSession` scoping, `VerifiedPhone.review`, `PhoneRow.review`
+- [x] TA05 fleet-review: `POST /fleet/v1/review-access/phone-code`; review phones removed at turn-off and by the upkeep
+- [x] TA06 driver: no PIN email to a review driver
+- [x] TA07 Back-office: Review phones section and dialog; "Store reviewer's phone" in the phone list
+- [x] TA08 `make review-ready` makes the setup code; `make review-check` proves it with a test phone and removes it
+- [x] TA09 Store texts: the setup-code steps; `check-review-texts.mjs` refuses a real code
+- [x] TA10 Tests: `phones.container.test.ts` "review phones" (4), back-office Review access (1), stack contract (10 routes)
+- [ ] TA11 Operator: migrate, deploy driver → fleet → fleet-review → back-office; `make review-ready`; walk on a phone

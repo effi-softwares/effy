@@ -31,6 +31,11 @@ export function newDriverCode(slot: ReviewSlot): Promise<{ code: string; setAt: 
   return api.post<{ code: string; setAt: string }>(`/fleet/v1/review-access/accounts/${slot}/code`, {})
 }
 
+/** ⚠ 129 A: carries the review phone setup code once, never kept. */
+export function newPhoneSetupCode(): Promise<{ code: string; setAt: string }> {
+  return api.post<{ code: string; setAt: string }>("/fleet/v1/review-access/phone-code", {})
+}
+
 export function resetAccount(slot: ReviewSlot): Promise<ReviewAccessView> {
   return api.post<ReviewAccessView>(`/fleet/v1/review-access/accounts/${slot}/reset`, {})
 }

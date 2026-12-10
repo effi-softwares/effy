@@ -3,9 +3,11 @@
 // tried again on the next pass. Announces `reviewers` when anything changed.
 import { emitMetric, logger, metricNamespace, pooled, withTransaction } from "@effy/edge-shared";
 import { announce } from "@effy/edge-shared/live";
-import { claimUpkeepPass, dailyUpkeepDue, noteEndedByDate, recordUpkeepOutcome, syncAllGrants } from "@effy/edge-shared/review";
+import { removeReviewPhones } from "@effy/edge-shared/phones";
+import { claimUpkeepPass, dailyUpkeepDue, logChange, noteEndedByDate, recordUpkeepOutcome, reviewAccessOn, syncAllGrants } from "@effy/edge-shared/review";
 
-import { REVIEWERS } from "./service";
+import { finishSignOut } from "../phones/service";
+import { PHONES, REVIEWERS } from "./service";
 
 export interface UpkeepStep {
   name: string;
@@ -22,6 +24,21 @@ const steps: UpkeepStep[] = [
       const ended = await withTransaction((tx) => noteEndedByDate(tx));
       await syncAllGrants(pooled);
       return ended ? 1 : 0;
+    },
+  },
+  {
+    // 129 A: while review access is off (it ended by date, or was turned off), no review phone stays registered.
+    name: "phones",
+    run: async () => {
+      if (await reviewAccessOn(pooled)) return 0;
+      const out = await withTransaction(async (tx) => {
+        const r = await removeReviewPhones(tx);
+        if (r.removed > 0) await logChange(tx, { kind: "phones_removed", actorSub: null, detail: { count: r.removed } });
+        return r;
+      });
+      await finishSignOut(out.signedOut);
+      if (out.removed > 0) await announce([PHONES]);
+      return out.removed;
     },
   },
   {

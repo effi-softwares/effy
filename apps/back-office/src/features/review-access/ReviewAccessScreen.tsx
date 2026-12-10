@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   firstMissing,
   REVIEW_NOT_READY_WORDS,
+  REVIEW_PHONES_MAX,
   type ReviewAccessView,
   type ReviewAccountRow,
   type ReviewOrderRow,
@@ -29,7 +30,7 @@ import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
 import { api } from "@/lib/api"
 
-import { SetCodeDialog, TurnOffDialog, TurnOnDialog, UnmarkDialog } from "./ReviewAccessDialogs"
+import { PhoneCodeDialog, SetCodeDialog, TurnOffDialog, TurnOnDialog, UnmarkDialog } from "./ReviewAccessDialogs"
 import { REVIEW_ACCESS_ROOT, reviewAccessQuery, reviewOrdersQuery, reviewSignInsQuery } from "./queries"
 import { markAccount, resetAccount } from "./repo"
 import {
@@ -38,6 +39,9 @@ import {
   OFF_WORDS,
   onUntil,
   ORDERS_SECTION,
+  PHONES_SECTION,
+  phoneCodeWords,
+  reviewPhonesWords,
   reviewErrorText,
   SIGN_INS_SECTION,
   SLOT_WORDS,
@@ -50,6 +54,7 @@ type Dialog =
   | { kind: "off" }
   | { kind: "code"; row: ReviewAccountRow }
   | { kind: "unmark"; row: ReviewAccountRow }
+  | { kind: "phoneCode" }
   | null
 
 /** Settings › Review access (129): store reviewers' sign-in, the four review accounts, and what they did. */
@@ -175,6 +180,24 @@ function Loaded({ value }: { value: ReviewAccessView }) {
         <StaticTable label="Review accounts" columns={columns} rows={value.accounts} getRowId={(r) => r.slot} />
       </SettingsSection>
 
+      <SettingsSection title={PHONES_SECTION.title} description={PHONES_SECTION.description}>
+        <SettingsList>
+          <SettingsRow label="Setup code">
+            <span className="text-sm">{phoneCodeWords(value.phoneCode.set, value.phoneCode.setAt)}</span>
+          </SettingsRow>
+          <SettingsRow label="Review phones">
+            <span className="text-sm">{reviewPhonesWords(value.phoneCode.phones, REVIEW_PHONES_MAX)}</span>
+          </SettingsRow>
+        </SettingsList>
+        {value.mayEdit ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setDialog({ kind: "phoneCode" })}>
+              {value.phoneCode.set ? "Replace setup code…" : "Make setup code…"}
+            </Button>
+          </div>
+        ) : null}
+      </SettingsSection>
+
       <SettingsSection tour="reviewAccess.signIns" title={SIGN_INS_SECTION.title} description={SIGN_INS_SECTION.description}>
         {signIns.isError ? (
           <ErrorState error={signIns.error} onRetry={() => void signIns.refetch()} />
@@ -209,6 +232,9 @@ function Loaded({ value }: { value: ReviewAccessView }) {
       <TurnOffDialog open={dialog?.kind === "off"} onOpenChange={(o) => setDialog(o ? { kind: "off" } : null)} onDone={update} />
       {dialog?.kind === "code" ? (
         <SetCodeDialog row={dialog.row} open onOpenChange={(o) => (o ? null : setDialog(null))} />
+      ) : null}
+      {dialog?.kind === "phoneCode" ? (
+        <PhoneCodeDialog replacing={value.phoneCode.set} open onOpenChange={(o) => (o ? null : setDialog(null))} />
       ) : null}
       {dialog?.kind === "unmark" ? (
         <UnmarkDialog row={dialog.row} open onOpenChange={(o) => (o ? null : setDialog(null))} onDone={update} />
@@ -292,6 +318,16 @@ function ReviewAccessSkeleton() {
         </SettingsSection>
         <SettingsSection title={ACCOUNTS_SECTION.title} description={ACCOUNTS_SECTION.description}>
           <StaticTable label="Review accounts" columns={accountColumns(false, null)} rows={[]} getRowId={(r) => r.slot} loading loadingRows={4} />
+        </SettingsSection>
+        <SettingsSection title={PHONES_SECTION.title} description={PHONES_SECTION.description}>
+          <SettingsList>
+            <SettingsRow label="Setup code">
+              <Bone className="w-56" />
+            </SettingsRow>
+            <SettingsRow label="Review phones">
+              <Bone className="w-32" />
+            </SettingsRow>
+          </SettingsList>
         </SettingsSection>
         <SettingsSection title={SIGN_INS_SECTION.title} description={SIGN_INS_SECTION.description}>
           <StaticTable label="Code sign-ins" columns={SIGN_IN_COLUMNS} rows={[]} getRowId={() => ""} loading loadingRows={3} />

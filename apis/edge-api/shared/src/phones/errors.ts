@@ -18,7 +18,9 @@ export type PhoneRefusal =
   | "pin_not_set"
   | "driver_not_found"
   | "current_pin_required"
-  | "session_not_found";
+  | "session_not_found"
+  /** 129 A: a real driver on a review phone, or a review driver on a real one. */
+  | "driver_unavailable";
 
 /** A phone, code or PIN write refused; the handler maps `reason` to its answer. */
 export class PhoneRefusalError extends Error {

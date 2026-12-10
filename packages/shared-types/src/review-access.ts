@@ -35,6 +35,10 @@ export function sameStoreSlot(slot: ReviewSlot, audience: ReviewAudience): Revie
 export const REVIEW_POINTS_TARGET = 100_000
 /** A review order is cancelled, points returned, this long after it was placed. */
 export const REVIEW_ORDER_HOURS = 24
+/** At most this many review phones (129 A, constitution v4.5.0) are registered at once; the setup code refuses past it. */
+export const REVIEW_PHONES_MAX = 10
+/** A review phone's name: "Review phone 1", "Review phone 2", … (the lowest number no live phone has). */
+export const REVIEW_PHONE_NAME = "Review phone"
 /** Review access's end is at most this many days after today, on Effy's clock. */
 export const REVIEW_ACCESS_MAX_DAYS = 30
 /** The page warns when review access ends within this many days. */
@@ -96,6 +100,15 @@ export interface ReviewAccessView {
   mayEdit: boolean
   /** Always four, in `REVIEW_ACCOUNTS` order. */
   accounts: ReviewAccountRow[]
+  /** The review setup code (129 A): a store reviewer makes their own phone a review Effy phone with it. Never the code. */
+  phoneCode: ReviewPhoneCodeState
+}
+
+export interface ReviewPhoneCodeState {
+  set: boolean
+  setAt: string | null
+  /** Review phones registered now (at most `REVIEW_PHONES_MAX`). */
+  phones: number
 }
 
 export interface ReviewSignInRow {

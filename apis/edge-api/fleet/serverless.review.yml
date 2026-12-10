@@ -154,6 +154,17 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
+  reviewPhoneCodeV1:
+    handler: src/functions/review-phone-code-v1-post.handler
+    description: Make a new review phone setup code, shown once - admin only - 129 A
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/review-access/phone-code
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
   reviewAccountResetV1:
     handler: src/functions/review-account-reset-v1-post.handler
     description: Reset a review driver's demo work or a review customer's history - admin only - 129

@@ -58,6 +58,16 @@ interface ReviewOrderRow { orderId: string; orderNumber: string; slot: ReviewSlo
 The customer and driver lists that already exist (`GET /orders/v1/customers…`, `GET /fleet/v1/drivers…`) gain
 `reviewAccount: boolean` on each row, for the "Review account" label (FR-010). No new route.
 
+## POST /fleet/v1/review-access/phone-code (Amendment A)
+
+Administrator only. Makes a new review phone setup code (FR-A1) and answers it **once**:
+`201 { "code": "K7P4QX2MN", "setAt": "…" }`. Nothing else ever carries it. `GET /fleet/v1/review-access` gains
+`phoneCode: { set, setAt, phones }` - never the code.
+
+The driver service's existing `POST /driver/v1/phone/register` takes the setup code like a single-use one; every refusal
+is `400 code_invalid`. `POST /driver/v1/phone/session` answers `409 driver_unavailable` for a driver on the wrong kind of
+phone.
+
 ## Scheduled (no route)
 
 `reviewUpkeep`, `rate(1 minute)`; its daily part runs on the first pass after 03:00 on Effy's clock (as built, research "As built"):

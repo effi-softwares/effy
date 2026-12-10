@@ -37,7 +37,7 @@ const columns: EffyColumnDef<PhoneRow>[] = [
       <span className="min-w-0">
         <span className="block">{row.original.name}</span>
         <span className="block text-sm text-muted-foreground">
-          {[row.original.model, row.original.appVersion ? `Driver app ${row.original.appVersion}` : null]
+          {[row.original.review ? "Store reviewer's phone" : null, row.original.model, row.original.appVersion ? `Driver app ${row.original.appVersion}` : null]
             .filter(Boolean)
             .join(" · ")}
         </span>

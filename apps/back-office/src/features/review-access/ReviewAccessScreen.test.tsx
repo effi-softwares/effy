@@ -12,6 +12,7 @@ const repo = vi.hoisted(() => ({
   markAccount: vi.fn(),
   unmarkAccount: vi.fn(),
   newDriverCode: vi.fn(),
+  newPhoneSetupCode: vi.fn(),
   resetAccount: vi.fn(),
   getSignIns: vi.fn(),
   getReviewOrders: vi.fn(),
@@ -44,6 +45,7 @@ const PAGE = (over: Partial<ReviewAccessView> = {}): ReviewAccessView => ({
   lastUpkeepAt: null,
   mayEdit: true,
   accounts: rows(false),
+  phoneCode: { set: false, setAt: null, phones: 0 },
   ...over,
 })
 
@@ -112,6 +114,21 @@ describe("Settings › Review access (129)", () => {
     expect(await screen.findByText("482913")).toBeTruthy()
     expect(screen.getByText(/only time the code is shown\. Paste it into App Store Connect now/)).toBeTruthy()
     expect(repo.newDriverCode).toHaveBeenCalledWith("apple-driver")
+  })
+
+  it("129 A: makes a review phone setup code and shows it once; says how many review phones there are", async () => {
+    repo.getReviewAccess.mockResolvedValue(PAGE({ on: true, endsAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), phoneCode: { set: true, setAt: new Date().toISOString(), phones: 2 } }))
+    repo.newPhoneSetupCode.mockResolvedValue({ code: "K7P4QX2MN", setAt: new Date().toISOString() })
+    show()
+    const user = userEvent.setup()
+    await screen.findByText("No sign-ins with a review code yet.")
+    expect(screen.getByText("2 of 10 set up now.")).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "Replace setup code…" }))
+    expect(screen.getByText(/current setup code stops working at once/)).toBeTruthy()
+    await user.click(await screen.findByRole("button", { name: "Replace code" }))
+    expect(await screen.findByText("K7P4QX2MN")).toBeTruthy()
+    expect(screen.getByText(/Paste it into the review notes of both stores now/)).toBeTruthy()
+    expect(repo.newPhoneSetupCode).toHaveBeenCalledTimes(1)
   })
 
   it("turns on with an end date", async () => {

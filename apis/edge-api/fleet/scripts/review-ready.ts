@@ -5,6 +5,7 @@
 //      with a password, then the customer app's own first sign-in and GET /customer/v1/me, which makes the record).
 //   2. All four marked; each review driver's code set - only when it has none (or NEW_CODES=1): replacing a code signs
 //      out a reviewer who is using it. Customer passwords likewise: set when the login is made (or NEW_PASSWORDS=1).
+//      The review phone setup code (129 A) likewise: made when there is none (or NEW_CODES=1).
 //   3. Review access on until UNTIL (at most 30 days ahead); running it again moves the end date.
 //   4. A free van issued to each review driver (`make seed-fleet` makes vans in dev; none is needed for the demo work).
 //   5. One upkeep pass now, daily part included: demo work, the customers' address, points and order history.
@@ -26,7 +27,7 @@ import { REVIEW_ACCOUNTS, type ReviewAccount } from "@effy/shared-types";
 
 import { installReviewParts } from "../src/review/parts";
 import { view } from "../src/review/repository";
-import { markSlot, newCode, setAccess } from "../src/review/service";
+import { markSlot, newCode, newPhoneSetupCode, setAccess } from "../src/review/service";
 import { runUpkeep } from "../src/review/upkeep";
 
 import { actorSub, ensureDriver, ensureVan } from "./seed-fleet";
@@ -152,6 +153,15 @@ async function main(): Promise<void> {
     console.log(`  ${row.slot.padEnd(16)} ${row.checks.codeSet ? "code replaced" : "code set"}`);
   }
 
+  console.log("== review phone setup code (129 A)");
+  let phoneCode: string | null = null;
+  if (page.phoneCode.set && !newCodes) {
+    console.log(`  kept (set ${page.phoneCode.setAt?.slice(0, 10)}; NEW_CODES=1 replaces it); ${page.phoneCode.phones} review phone(s) now`);
+  } else {
+    phoneCode = (await newPhoneSetupCode(actor)).code;
+    console.log(`  ${page.phoneCode.set ? "replaced" : "made"}`);
+  }
+
   console.log("== review access");
   await setAccess({ on: true, endsOn: until }, actor);
   page = await view(pooled, true);
@@ -177,12 +187,13 @@ async function main(): Promise<void> {
     console.log(`  ${row.slot.padEnd(16)} ${row.ready ? "Ready" : `NOT READY - ${missing.join(", ") || "see the page"}`}`);
   }
 
-  if (passwords.size + codes.size > 0) {
+  if (passwords.size + codes.size > 0 || phoneCode) {
     console.log("\n== shown once - copy into the store forms now; never into the repository");
     for (const a of REVIEW_ACCOUNTS) {
       const secret = passwords.get(a.slot) ?? codes.get(a.slot);
       if (secret) console.log(`  ${STORE_WORDS[a.store].padEnd(12)} ${a.audience.padEnd(9)} ${a.address}  ${a.audience === "driver" ? "code" : "password"}: ${secret}`);
     }
+    if (phoneCode) console.log(`  Both stores  driver app   review phone setup code (goes in the review notes): ${phoneCode}`);
   }
   console.log(notReady === 0 ? "\nAll four ready. Next: make review-check." : `\n${notReady} not ready yet - the upkeep runs every minute; run make review-check in a few minutes.`);
   process.exit(0);

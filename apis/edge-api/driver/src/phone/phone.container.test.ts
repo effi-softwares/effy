@@ -42,7 +42,7 @@ d("a driver's PIN (124, container)", () => {
     const code = await transact((tx) => createCode(tx, { name: "P", actorSub: "s1" }));
     const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ format: "der", type: "spki" }) as Buffer;
     const made = await transact((tx) => registerPhone(tx, { code: code.code, publicKey: key, platform: "android" }));
-    phone = { id: made.phoneId, name: "P" };
+    phone = { id: made.phoneId, name: "P", review: false };
     const { rows } = await pool.query(`INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ('d1', 'Priya Sharma', 'priya@example.test') RETURNING id::text AS id`);
     driver = { id: rows[0].id as string, subject: "d1", workEmail: "priya@example.test" };
     // On this phone's list: they used it yesterday.

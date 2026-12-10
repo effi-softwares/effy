@@ -46,12 +46,15 @@ const READERS = [
   "shared/src/points/warnings.ts",
   "shared/src/delivery/quote.ts",
   "customer/src/addresses/model.ts",
+  // 129 A: which drivers an Effy phone offers, and who may start a shift on one
+  "shared/src/phones/roster.ts",
+  "shared/src/phones/sessions.ts",
 ] as const;
 
 const USES_PREDICATE = /\b(realOrderSql|realPackageSql|realPackageIdSql|realCustomerSql|realDriverSql|notDemoWorkSql|isReviewCustomerSql|isReviewDriverSql|isReviewCustomer|is_demo)\b/;
 const EXEMPT = /review-exempt:\s*\S/;
 
-const TABLES = "review_access|review_access_change|review_account|review_driver_code|review_demo_set|review_upkeep_state";
+const TABLES = "review_access|review_access_change|review_account|review_driver_code|review_phone_code|review_demo_set|review_upkeep_state";
 const WRITE = new RegExp(`\\b(INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+(public\\.)?(${TABLES})\\b`, "i");
 const CHANGE_LOG_REWRITE = /\b(UPDATE|DELETE\s+FROM)\s+(public\.)?review_access_change\b/i;
 /** `order.review` is fixed when the order row is created: nothing updates it. */

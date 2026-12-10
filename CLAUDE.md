@@ -503,6 +503,11 @@ same Cognito challenge from a grant mirrored into the OTP table (`review#<pool>#
 `@effy/edge-shared/review`. No email is sent to a review driver; while access is off it cannot be used (`signed_out`). It gets
 only demo work at the hidden demo shop. ⚠ **REVIEW DATA IS KEPT APART BY TWO PREDICATES** - `realOrderSql` / `realPackageSql`
 (`review/sql.ts`); a review order (`order.review = 'order'`) has NO packages; `review.guard.test.ts` holds the reader list.
+⚠ **A REVIEW PHONE (129 A, constitution v4.5.0)** - one reusable review setup code (Settings › Review access › Review phones,
+digest only) makes a reviewer's own phone "Review phone N" while access is on, at most ten. Only review drivers sign in on a
+review phone and a review driver on no other (roster + `startSession`, 409 `driver_unavailable`); review phones are REMOVED
+(never deleted - a deleted phone stays stuck as an Effy phone) when access ends. Operator tools: `make review-ready` /
+`review-check` / `seed-fleet` / `reset-drivers`.
 
 ⚠ **DELETING AN ACCOUNT (122)** - closes at once, erased after 30 days. A refused account is never guessed at: `/me` answers one
 uniform 403 and the client reads `GET /customer/v1/closure` to learn whether it is closing (date + Restore) or barred (contact us,

@@ -35,7 +35,7 @@ export async function signInByPin(
   deps: PhoneServiceDeps = production,
 ): Promise<SignInOutcome> {
   const checked = await deps.transact(async (tx) => {
-    const driver = await offeredDriver(tx, phone.id, input.driverId);
+    const driver = await offeredDriver(tx, phone, input.driverId);
     // Not on this phone's list, or no longer active: one answer, and no try is counted against a person.
     if (!driver) return { kind: "unavailable" as const };
     const result = await checkPin(tx, { driverId: driver.id, pin: input.pin, phoneId: phone.id }, deps.pepper);

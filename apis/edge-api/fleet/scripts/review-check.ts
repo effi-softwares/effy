@@ -3,17 +3,22 @@
 //
 //   customer - password sign-in; /customer/v1/me; points to pay with; a saved address Effy delivers to.
 //   driver   - code sign-in; /driver/v1/me; /driver/v1/today has work, and it is open now.
+//   phone    - (129 A) "Set up as an Effy phone" with the review setup code, from a new key, as the app does; its
+//              "Who's driving?" offers exactly the review drivers. Then that test phone is removed again (as back-office's
+//              Remove would), so checks never fill the ten review phones.
 //
 // Plus review access itself: on, and not ending within REVIEW_CHECK_MIN_DAYS (default 7). Exits non-zero on any failure.
 // The passwords and codes come from scripts/review-check.sh (asked for, never stored); an account left blank is skipped.
 // Each driver check is one code sign-in: it shows in Settings › Review access › Code sign-ins and counts towards the
 // code's limit (6 an hour).
-import { pooled } from "@effy/edge-shared";
-import { REVIEW_ACCOUNTS, type AddressDTO, type CustomerPointsDTO, type TodayDTO } from "@effy/shared-types";
+import { pooled, withTransaction } from "@effy/edge-shared";
+import { removePhone } from "@effy/edge-shared/phones";
+import { REVIEW_ACCOUNTS, type AddressDTO, type CustomerPointsDTO, type RosterResponse, type TodayDTO } from "@effy/shared-types";
 
 import { view } from "../src/review/repository";
 
-import { api, signInCustomer, signInDriver } from "./review-auth";
+import { api, signInCustomer, signInDriver, TestPhone } from "./review-auth";
+import { actorSub } from "./seed-fleet";
 
 let failures = 0;
 function ok(slot: string, what: string): void {
@@ -61,6 +66,31 @@ async function checkDriver(slot: string, email: string, code: string): Promise<v
   ok(slot, `${d.phase} work open now - ${what}${d.dueLabel ? `, due ${d.dueLabel}` : ""}`);
 }
 
+async function checkPhone(code: string): Promise<void> {
+  const slot = "review-phone";
+  const phone = new TestPhone();
+  const reg = await phone.register(code);
+  if (reg.status !== 201) return bad(slot, `the setup code was refused (${reg.status} ${JSON.stringify(reg.body)})`);
+  ok(slot, `set up as "${reg.body.name}"`);
+  try {
+    const roster = await phone.request<RosterResponse>("GET", "/driver/v1/phone/roster");
+    if (roster.status !== 200) return bad(slot, `"Who's driving?" answered ${roster.status}`);
+    const offered = roster.body.people.map((p) => p.driverId).sort();
+    const expected = (
+      await pooled.query<{ id: string }>(
+        `SELECT d.id::text AS id FROM public.review_account ra JOIN public.driver d ON d.id = ra.driver_id WHERE d.status = 'active'`,
+      )
+    ).rows.map((r) => r.id).sort();
+    if (offered.length === 0) bad(slot, `"Who's driving?" is empty`);
+    else if (JSON.stringify(offered) !== JSON.stringify(expected)) bad(slot, `"Who's driving?" offers ${offered.length}, expected the ${expected.length} review driver(s)`);
+    else ok(slot, `"Who's driving?" offers the ${offered.length} review driver(s) and no one else`);
+  } finally {
+    const actor = await actorSub();
+    await withTransaction((tx) => removePhone(tx, { phoneId: phone.id, reason: "other", actorSub: actor }));
+    console.log(`  tidy  ${slot.padEnd(16)} removed the test phone again`);
+  }
+}
+
 async function main(): Promise<void> {
   const minDays = Number(process.env.REVIEW_CHECK_MIN_DAYS ?? "7");
   const page = await view(pooled, false);
@@ -88,6 +118,17 @@ async function main(): Promise<void> {
       else await checkDriver(a.slot, a.address, secret);
     } catch (err) {
       bad(a.slot, err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+    }
+  }
+
+  const phoneCode = (process.env.REVIEW_SECRET_PHONE_CODE ?? "").trim();
+  if (!page.phoneCode.set) bad("review-phone", "no review phone setup code - run make review-ready");
+  else if (!phoneCode) console.log(`  skip  ${"review-phone".padEnd(16)} no setup code given`);
+  else {
+    try {
+      await checkPhone(phoneCode);
+    } catch (err) {
+      bad("review-phone", err instanceof Error ? `${err.name}: ${err.message}` : String(err));
     }
   }
 

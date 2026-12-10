@@ -1,6 +1,19 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 4.4.0 → 4.5.0  (feature 129 amendment A; approved by the operator 2026-12-10)
+Bump rationale: MINOR - one more bounded credential beside v4.4.0's. Nothing removed; every plan stands.
+Trigger: a store reviewer meets "Set up as an Effy phone" on the driver app's sign-in screen and had no way through it
+(2.3.1: no hidden flows). The operator chose predefined codes reviewers can enter (2026-12-10).
+What changed in the text:
+  - Principle IV, internal audiences: a third bounded exception, **review phones (v4.5.0)** - one reusable review setup
+    code registers a reviewer's own phone as an Effy phone while review access is on (at most ten at once); only review
+    drivers sign in on one, review drivers on no other Effy phone; review phones are removed when access ends.
+Guards: `phones.guard.test.ts` (one writer of shared_phone); `review.guard.test.ts` (one writer of review state).
+Templates: unchanged. CLAUDE.md (Auth) - one line, by 129 A.
+
+Previous report (4.3.0 → 4.4.0)
+-------------------------------
 Version change: 4.3.0 → 4.4.0  (proposed by feature 129's plan; approved by the operator 2026-12-09)
 Bump rationale: MINOR - one more bounded credential for the driver audience, and four identifiers approved. Nothing is
 removed; every existing plan stands. Directed by the operator's decisions of 2026-12-09
@@ -846,6 +859,15 @@ Authentication uses four isolated Cognito pools: customer, driver, shop, admin.
     code and the account's sessions at once; and a review driver is given only demo work, never a real
     customer's. While review access is off a review driver cannot be used at all. Every other driver,
     and every other pool, is unchanged.
+  - **Review phones (v4.5.0)** - while review access is on, a store reviewer MAY make their own phone an Effy phone
+    with **one reusable review setup code**, so the shared-phone flow is never hidden from review. It holds only while
+    ALL of these do: the code is never stored or logged readable (a digest) and is shown once, when set; it registers a
+    phone only while review access is on, and at most **ten** review phones are registered at once; a review phone
+    proves itself with its own key exactly like any Effy phone; **only review drivers** can sign in on a review phone,
+    and a review driver on no other Effy phone; the email-code root is the review driver's own (v4.4.0); and when review
+    access ends, every review phone is removed and forgets its registration. Every other phone is still registered only
+    with a single-use code from back-office.
+
 - **The customer audience** - the only audience the platform does not employ, and the only one open
   to the public. The customer pool MAY offer **email + password**, **email one-time code**, and
   **federated (Google) sign-in**, and it is **open to self-registration**.
@@ -1136,4 +1158,4 @@ habit conflicts with it, this document wins.
 - **Runtime guidance**: `CLAUDE.md` provides day-to-day working guidance for agents and
   contributors; it elaborates but never overrides this constitution.
 
-**Version**: 4.4.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-09
+**Version**: 4.5.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-10

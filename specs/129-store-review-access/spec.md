@@ -289,9 +289,36 @@ For each app and each store, the operator finds ready text kept with the other s
 
 ## Out of Scope
 
-- Registering a reviewer's phone as an Effy phone, or showing a reviewer the PIN screen (described in the notes instead).
+- ~~Registering a reviewer's phone as an Effy phone, or showing a reviewer the PIN screen~~ - brought in by Amendment A.
 - A demo mode, a reviewer-only screen in either app, or an account that cannot be deleted.
 - Card payments by reviewers.
 - Shop console or back-office review by the stores (they are not store apps).
 - Real help contacts and the driver handbook's open rules.
 - Distribution choices (unlisted App Store, closed Play track) - already decided.
+
+## Amendment A - Review phones (2026-12-10)
+
+**Why.** The driver app's sign-in screen offers "Set up as an Effy phone" to everyone. A reviewer who taps it is asked
+for a code from the office and has none: a dead end, and a hidden flow (Apple 2.3.1; a 2.1 rejection). The operator
+chose predefined codes reviewers can enter (2026-12-10). Constitution **v4.5.0** (approved the same day).
+
+- **FR-A1** One **review setup code** (the registration code's format), made in Settings › Review access › Review phones
+  (or by `make review-ready`), shown once, kept only as a digest. Replacing it stops the old one at once.
+- **FR-A2** While review access is on, the setup code registers any phone as "Review phone N" (the lowest number free),
+  as often as needed, at most **ten** registered at once. Off, or past ten: refused exactly like a wrong code.
+- **FR-A3** A review phone's "Who's driving?" offers the **review drivers**, always, and no one else; every other phone
+  never offers a review driver (this also closes a 129 leak: a review driver with demo work today was offered on real
+  phones). A driver may start a shift only on the right kind of phone (409 `driver_unavailable`).
+- **FR-A4** On a review phone the review driver signs in once with their review code, chooses a PIN, then signs in by PIN;
+  lock, switch driver and end shift work as on any Effy phone. No PIN email is sent to a review driver.
+- **FR-A5** When review access is turned off or ends, every review phone is **removed** (it forgets its registration at
+  its next request) and anyone on one is signed out. The log says so.
+- **FR-A6** Back-office › Fleet › Phones marks a review phone "Store reviewer's phone". The store texts give the
+  setup-code steps with a placeholder the operator fills in at the store; `check-review-texts.mjs` refuses a real code.
+- **FR-A7** `make review-check` sets up a test phone with the code through the real route, checks its "Who's driving?",
+  and removes it again.
+
+As built: migration `20261210090000_review_phones.sql`; `@effy/edge-shared/review` `setPhoneCode` / `phoneCodeState`;
+`@effy/edge-shared/phones` `registerPhone` (review branch), `removeReviewPhones`, roster and `startSession` scoping;
+fleet-review `POST /fleet/v1/review-access/phone-code` (staff gateway +1) and an upkeep step `phones`; back-office
+Review phones section. Proved by `phones.container.test.ts` "review phones" (4 tests, local Postgres).

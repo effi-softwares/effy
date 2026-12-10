@@ -24,6 +24,28 @@ export const ACCOUNTS_SECTION = {
     "Store reviewers use four accounts: a customer and a driver for each store. Only these four addresses can be marked. Create the drivers in Fleet › Drivers and register the customers in the customer app, then mark them here.",
 }
 
+export const PHONES_SECTION = {
+  title: "Review phones",
+  description:
+    "A store reviewer can make their own phone an Effy phone with the setup code, so they can try picking a name and signing in with a PIN. Only the review drivers can sign in on a review phone. Review phones are removed when review access ends.",
+}
+
+/** "No setup code yet." / "Set 10 Dec, 5:51 pm." */
+export function phoneCodeWords(set: boolean, setAt: string | null): string {
+  return set && setAt ? `Set ${whenWords(setAt)}. It works only while review access is on.` : "No setup code yet."
+}
+
+/** "2 of 10 set up now." */
+export function reviewPhonesWords(n: number, max: number): string {
+  return n === 0 ? "None set up now." : `${n} of ${max} set up now.`
+}
+
+export const PHONE_CODE_DIALOG = {
+  title: "Setup code for review phones",
+  explain:
+    "This is the only time the code is shown. Paste it into the review notes of both stores now. A new code stops the old one at once; phones already set up stay until review access ends.",
+}
+
 export const SIGN_INS_SECTION = {
   title: "Code sign-ins",
   description: "Every sign-in to the driver app with a review code, newest first.",

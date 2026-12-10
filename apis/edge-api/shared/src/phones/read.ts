@@ -50,6 +50,7 @@ interface Row {
   removed_reason: PhoneRecord["removedReason"];
   revision: number;
   stale: boolean;
+  review: boolean;
   driver_id: string | null;
   driver_name: string | null;
   started_at: Date | null;
@@ -58,7 +59,7 @@ interface Row {
 
 const COLUMNS = `sp.id::text AS id, sp.name, sp.model, sp.platform, sp.app_version, sp.os_version, sp.last_seen_at, sp.registered_at,
   COALESCE(reg.name, reg.email::text) AS registered_by, sp.removed_at, COALESCE(rem.name, rem.email::text) AS removed_by,
-  sp.removed_reason, sp.revision, (sp.removed_at IS NULL AND sp.last_seen_at < now() - interval '${STALE_DAYS} days') AS stale,
+  sp.removed_reason, sp.revision, sp.review, (sp.removed_at IS NULL AND sp.last_seen_at < now() - interval '${STALE_DAYS} days') AS stale,
   d.id::text AS driver_id, d.name AS driver_name, s.started_at, s.method`;
 
 const FROM = `public.shared_phone sp
@@ -82,6 +83,7 @@ function toRow(r: Row): PhoneRow {
     registeredBy: r.registered_by,
     removedAt: r.removed_at?.toISOString() ?? null,
     stale: r.stale,
+    review: r.review,
   };
 }
 

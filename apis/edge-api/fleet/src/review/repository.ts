@@ -13,7 +13,7 @@ import {
   type ReviewSlot,
 } from "@effy/shared-types";
 import { staffNameSql, type Queryable } from "@effy/edge-shared";
-import { accountAt } from "@effy/edge-shared/review";
+import { accountAt, phoneCodeState } from "@effy/edge-shared/review";
 
 interface StateRow {
   on: boolean;
@@ -95,6 +95,7 @@ export async function view(q: Queryable, mayEdit: boolean): Promise<ReviewAccess
     lastUpkeepAt: s.last_pass_at ? s.last_pass_at.toISOString() : null,
     mayEdit,
     accounts,
+    phoneCode: await phoneCodeState(q),
   };
 }
 

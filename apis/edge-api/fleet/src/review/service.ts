@@ -3,7 +3,7 @@
 // screens. A grant that fails to write is logged and rewritten by the next upkeep pass.
 import { logger, pooled, withTransaction, type Queryable } from "@effy/edge-shared";
 import { announce, type LiveChange } from "@effy/edge-shared/live";
-import { endDriverSessions, type SignedOutDriver } from "@effy/edge-shared/phones";
+import { endDriverSessions, removeReviewPhones, type SignedOutDriver } from "@effy/edge-shared/phones";
 import {
   digestReviewCode,
   logChange,
@@ -13,6 +13,7 @@ import {
   setAccessOff,
   setAccessOn,
   setCode,
+  setPhoneCode,
   syncAllGrants,
   unmark,
   writeGrant,
@@ -58,10 +59,15 @@ function parseAccess(body: Record<string, unknown>): ReviewAccessRequest {
 
 export async function setAccess(body: Record<string, unknown>, actorSub: string): Promise<void> {
   const req = parseAccess(body);
+  let signedOut: SignedOutDriver[] = [];
   const turnedOn = await withTransaction(async (tx) => {
     if (!req.on) {
       await setAccessOff(tx, actorSub);
       await recordAudit({ actorSub, action: "review.access_off", driverId: null, targetType: "review_access" }, tx);
+      // 129 A: review phones go with review access, now rather than at the next upkeep pass.
+      const phones = await removeReviewPhones(tx);
+      if (phones.removed > 0) await logChange(tx, { kind: "phones_removed", actorSub, detail: { count: phones.removed } });
+      signedOut = phones.signedOut;
       return false;
     }
     const before = (await tx.query<{ on: boolean }>(`SELECT public.review_access_on() AS on`)).rows[0]?.on === true;
@@ -70,8 +76,23 @@ export async function setAccess(body: Record<string, unknown>, actorSub: string)
     return !before;
   });
   await mirror("access", () => syncAllGrants(pooled));
+  await finishSignOut(signedOut);
   if (turnedOn && hooks.afterTurnedOn) await mirror("turned-on", hooks.afterTurnedOn);
+  await announce(signedOut.length > 0 || !req.on ? [REVIEWERS, PHONES] : [REVIEWERS]);
+}
+
+/** Back-office's Effy phones list: announced when review phones go. */
+export const PHONES: LiveChange = { scope: "ops", kind: "phones" };
+
+/** 129 A: a new review setup code, returned once. Phones already registered with the old one stay. */
+export async function newPhoneSetupCode(actorSub: string): Promise<{ code: string; setAt: string }> {
+  const c = await withTransaction(async (tx) => {
+    const made = await setPhoneCode(tx, actorSub);
+    await recordAudit({ actorSub, action: "review.phone_code_set", driverId: null, targetType: "review_access", detail: { replaced: made.replaced } }, tx);
+    return made;
+  });
   await announce([REVIEWERS]);
+  return { code: c.code, setAt: c.setAt.toISOString() };
 }
 
 export async function markSlot(slot: string, actorSub: string): Promise<void> {

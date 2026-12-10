@@ -20,8 +20,13 @@ TRY THIS
 
 Account shows the driver's details, their avatar, notifications, and the privacy notice, terms and driver handbook, which open inside the app.
 
-NOT VISIBLE TO YOU
-Effy also registers some company-owned phones as "Effy phones". On a registered phone, drivers pick their name and sign in with a personal PIN instead of a code. It appears only on phones Effy has registered, so it will not appear on your device.
+SHARED EFFY PHONES (optional)
+Effy's company phones are shared: once a phone is set up as an "Effy phone", drivers pick their name on it and sign in with a personal PIN. You can try this on your own device:
+1. If you are signed in: Account, then sign out. On the sign-in screen, tap "Set up as an Effy phone".
+2. Enter this setup code: [REVIEW PHONE SETUP CODE]
+3. Your phone becomes "Review phone 1". Tap the review driver's name, sign in once with the email and code above, then choose a six-digit PIN.
+4. From then on, tap the name and enter the PIN. The phone locks itself after a while away, and "Switch driver" or "End shift" hand it over.
+To make it an ordinary phone again, delete and reinstall the app.
 
 The camera is used to scan parcel labels and photograph proof of delivery. The app does not use location.
 <!-- paste:end -->
@@ -31,4 +36,6 @@ The camera is used to scan parcel labels and photograph proof of delivery. The a
 - Sign-in fields: the user name is the Apple review driver's address (Settings › Review access, row "Driver app · App Store"); the
   password field holds its six-digit code. A code is shown once, when you set it there; replacing it signs the account out.
 - Before submitting: turn review access on with an end date after the expected review, and check every row is **Ready**.
+- Replace `[REVIEW PHONE SETUP CODE]` with the setup code (Settings › Review access › Review phones, or `make review-ready`)
+  when pasting. The code works only while review access is on.
 - Never write the code in this file or anywhere else in the repository.

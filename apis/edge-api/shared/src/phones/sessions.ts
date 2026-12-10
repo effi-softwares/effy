@@ -5,6 +5,7 @@ import { OPERATING_TZ, type PhoneSessionEndReason, type PhoneSessionMethod, type
 import type { Queryable } from "../lib/db";
 import { pinState, tokenBeganByPin } from "./pin";
 import { PhoneRefusalError } from "./errors";
+import { isReviewDriverSql } from "../review/sql";
 
 /** Everyone still signed in on a phone is signed out at this hour on Effy's clock. */
 export const OVERNIGHT_HOUR = 3;
@@ -21,7 +22,12 @@ export interface StartSessionInput {
 }
 
 export async function startSession(tx: Queryable, input: StartSessionInput): Promise<PhoneSessionStartResponse & { method: PhoneSessionMethod }> {
-  await tx.query(`SELECT 1 FROM public.shared_phone WHERE id = $1 FOR UPDATE`, [input.phoneId]);
+  // 129 A (constitution v4.5.0): only a review driver on a review phone, and a review driver on no other phone.
+  const fit = await tx.query<{ fits: boolean }>(
+    `SELECT sp.review = ${isReviewDriverSql("$2::uuid")} AS fits FROM public.shared_phone sp WHERE sp.id = $1 FOR UPDATE`,
+    [input.phoneId, input.driverId],
+  );
+  if (fit.rows[0]?.fits === false) throw new PhoneRefusalError("driver_unavailable");
   // Decided here, never by the app: a PIN granted on THIS phone just before this token - anything else is an email code.
   const method: PhoneSessionMethod = (await tokenBeganByPin(tx, input.driverId, input.authTime, input.phoneId)) ? "pin" : "email_code";
   // A phone has one driver at a time; the app's hand-over has normally ended the last one already.

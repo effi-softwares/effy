@@ -3,6 +3,7 @@
 import { initialsOf, OPERATING_TZ, phoneWords, shortName, type RosterPerson, type RosterResponse } from "@effy/shared-types";
 
 import type { Queryable } from "../lib/db";
+import { isReviewDriverSql, realDriverSql } from "../review/sql";
 import { phonePausedUntil } from "./pin";
 import type { VerifiedPhone } from "./signature";
 
@@ -41,7 +42,10 @@ const PEOPLE = `
     LEFT JOIN today ON today.driver_id = d.id
     LEFT JOIN here ON here.driver_id = d.id
     LEFT JOIN public.driver_pin p ON p.driver_id = d.id
-   WHERE d.status = 'active' AND (today.driver_id IS NOT NULL OR here.driver_id IS NOT NULL)
+   WHERE d.status = 'active'
+     -- 129 A: a review phone offers the review drivers, always; any other phone never offers one.
+     AND (($4 AND ${isReviewDriverSql("d.id")})
+          OR (NOT $4 AND ${realDriverSql("d.id")} AND (today.driver_id IS NOT NULL OR here.driver_id IS NOT NULL)))
    ORDER BY today.at NULLS LAST, here.last_here DESC NULLS LAST, d.name, d.id`;
 
 const clock = (at: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: OPERATING_TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
@@ -57,15 +61,15 @@ function lineOf(r: Row): string {
   return phoneWords("line.date", { date: dayMonth(r.last_here) });
 }
 
-async function rows(db: Queryable, phoneId: string): Promise<Row[]> {
-  const res = await db.query<Row>(PEOPLE, [phoneId, OPERATING_TZ, ROSTER_RECENT_DAYS]);
+async function rows(db: Queryable, phone: Pick<VerifiedPhone, "id" | "review">): Promise<Row[]> {
+  const res = await db.query<Row>(PEOPLE, [phone.id, OPERATING_TZ, ROSTER_RECENT_DAYS, phone.review]);
   const today = res.rows.filter((r) => r.kind !== null);
   const recent = res.rows.filter((r) => r.kind === null).slice(0, ROSTER_RECENT_MAX);
   return [...today, ...recent];
 }
 
 export async function roster(db: Queryable, phone: VerifiedPhone): Promise<RosterResponse> {
-  const people = await rows(db, phone.id);
+  const people = await rows(db, phone);
   const names = people.map((p) => p.name);
   const until = await phonePausedUntil(db, phone.id);
   return {
@@ -85,8 +89,12 @@ export async function roster(db: Queryable, phone: VerifiedPhone): Promise<Roste
 }
 
 /** The driver, only if this phone offers them: a PIN cannot be tried for anyone who is not on its list. */
-export async function offeredDriver(db: Queryable, phoneId: string, driverId: string): Promise<{ id: string; sub: string } | null> {
-  if (!(await rows(db, phoneId)).some((r) => r.id === driverId)) return null;
+export async function offeredDriver(
+  db: Queryable,
+  phone: Pick<VerifiedPhone, "id" | "review">,
+  driverId: string,
+): Promise<{ id: string; sub: string } | null> {
+  if (!(await rows(db, phone)).some((r) => r.id === driverId)) return null;
   const { rows: found } = await db.query<{ sub: string }>(`SELECT cognito_sub AS sub FROM public.driver WHERE id = $1 AND status = 'active'`, [driverId]);
   return found[0] ? { id: driverId, sub: found[0].sub } : null;
 }

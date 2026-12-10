@@ -25,8 +25,8 @@ import {
 import type { ReviewAccessView, ReviewAccountRow } from "@effy/shared-types"
 
 import { REVIEW_ACCESS_ROOT } from "./queries"
-import { newDriverCode, setReviewAccess, unmarkAccount } from "./repo"
-import { endDateBounds, reviewErrorText, setCodeWords, TURN_OFF, TURN_ON, unmarkWords } from "./words"
+import { newDriverCode, newPhoneSetupCode, setReviewAccess, unmarkAccount } from "./repo"
+import { endDateBounds, PHONE_CODE_DIALOG, reviewErrorText, setCodeWords, TURN_OFF, TURN_ON, unmarkWords } from "./words"
 
 function ErrorLine({ error }: { error: unknown }) {
   return (
@@ -168,11 +168,60 @@ export function SetCodeDialog({
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
-  const qc = useQueryClient()
   const words = setCodeWords(row.store)
-  const replacing = row.checks.codeSet === true
+  return (
+    <ShownOnceCodeDialog
+      title={words.title}
+      explain={words.explain}
+      replacing={row.checks.codeSet === true}
+      replacingText="The current code stops working at once, and this account is signed out."
+      spaced
+      make={() => newDriverCode(row.slot)}
+      open={open}
+      onOpenChange={onOpenChange}
+    />
+  )
+}
+
+/** 129 A: the review phone setup code, shown once. */
+export function PhoneCodeDialog({ replacing, open, onOpenChange }: { replacing: boolean; open: boolean; onOpenChange: (o: boolean) => void }) {
+  return (
+    <ShownOnceCodeDialog
+      title={PHONE_CODE_DIALOG.title}
+      explain={PHONE_CODE_DIALOG.explain}
+      replacing={replacing}
+      replacingText="The current setup code stops working at once. Phones already set up with it stay until review access ends."
+      make={newPhoneSetupCode}
+      open={open}
+      onOpenChange={onOpenChange}
+    />
+  )
+}
+
+/** Makes a code on request and shows it this once, with Copy. Nothing keeps it. */
+function ShownOnceCodeDialog({
+  title,
+  explain,
+  replacing,
+  replacingText,
+  spaced = false,
+  make: makeCode,
+  open,
+  onOpenChange,
+}: {
+  title: string
+  explain: string
+  replacing: boolean
+  replacingText: string
+  /** Six digits are read out spaced; a nine-character setup code is not. */
+  spaced?: boolean
+  make: () => Promise<{ code: string }>
+  open: boolean
+  onOpenChange: (o: boolean) => void
+}) {
+  const qc = useQueryClient()
   const make = useMutation({
-    mutationFn: () => newDriverCode(row.slot),
+    mutationFn: makeCode,
     onSettled: () => void qc.invalidateQueries({ queryKey: REVIEW_ACCESS_ROOT }),
   })
   const code = make.data?.code ?? null
@@ -186,14 +235,15 @@ export function SetCodeDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{words.title}</DialogTitle>
-          <DialogDescription>
-            {code ? words.explain : replacing ? "The current code stops working at once, and this account is signed out." : words.explain}
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{code ? explain : replacing ? replacingText : explain}</DialogDescription>
         </DialogHeader>
         {code ? (
           <div className="flex items-center justify-between gap-4 rounded-md border px-4 py-3">
-            <span className="font-mono text-3xl tracking-[0.3em]" aria-label={`Code ${code.split("").join(" ")}`}>
+            <span
+              className={spaced ? "font-mono text-3xl tracking-[0.3em]" : "font-mono text-2xl tracking-[0.15em]"}
+              aria-label={`Code ${code.split("").join(" ")}`}
+            >
               {code}
             </span>
             <Button

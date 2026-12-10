@@ -12,7 +12,7 @@ export {
   closeOvernight, emailCodeIsFresh, endDriverSessions, endSession, startSession, tokenIsEnded,
   type SignedOutDriver, type StartSessionInput,
 } from "./sessions";
-export { cancelCode, cleanPhoneName, codeState, createCode, registerPhone, removePhone, renamePhone } from "./registry";
+export { cancelCode, cleanPhoneName, codeState, createCode, newPhoneCode, registerPhone, removePhone, removeReviewPhones, renamePhone } from "./registry";
 export { offeredDriver, roster, ROSTER_RECENT_DAYS, ROSTER_RECENT_MAX } from "./roster";
 export {
   listPhones, listPhoneSessions, openPhoneSession, PHONE_LIST_SPEC, PHONE_SESSION_LIST_SPEC, phoneRecord, phoneViewCounts,

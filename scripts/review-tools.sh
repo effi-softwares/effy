@@ -62,11 +62,13 @@ case "$TOOL" in
     export UNTIL NEW_CODES="${NEW_CODES:-0}" NEW_PASSWORDS="${NEW_PASSWORDS:-0}" ;;
   review-check)
     # Asked for, never stored or echoed. Blank skips that account. Already set in the environment = not asked.
-    for slot in apple_customer google_customer apple_driver google_driver; do
+    for slot in apple_customer google_customer apple_driver google_driver phone_code; do
       var="REVIEW_SECRET_$(tr '[:lower:]' '[:upper:]' <<<"$slot")"
       if [[ -z "${!var:-}" ]]; then
-        kind="password"; [[ "$slot" == *driver ]] && kind="code"
-        read -r -s -p "  ${slot/_/ } $kind (blank to skip): " value; echo
+        if [[ "$slot" == phone_code ]]; then label="review phone setup code"
+        elif [[ "$slot" == *driver ]]; then label="${slot/_/ } code"
+        else label="${slot/_/ } password"; fi
+        read -r -s -p "  $label (blank to skip): " value; echo
         export "$var=$value"
       fi
     done

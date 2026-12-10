@@ -1,5 +1,5 @@
 // Review access, the marks and the review drivers' codes (129): the ONE writer of `review_access`, `review_account`,
-// `review_driver_code` and `review_access_change` (`review.guard.test.ts`). Every change appends to the change log in
+// `review_driver_code`, `review_phone_code` (129 A) and `review_access_change` (`review.guard.test.ts`). Every change appends to the change log in
 // the same transaction. A code is returned to the caller once and kept only as its keyed digest.
 import { randomInt } from "node:crypto";
 
@@ -11,6 +11,8 @@ import {
 } from "@effy/shared-types";
 
 import type { Queryable } from "../lib/db";
+import { newPhoneCode } from "../phones/registry";
+import { sha256 } from "../phones/signature";
 
 export type ReviewRefusalReason =
   | "end_too_far"
@@ -32,7 +34,8 @@ export class ReviewRefusal extends Error {
 
 export type ReviewChangeKind =
   | "turned_on" | "end_changed" | "turned_off" | "ended_by_date"
-  | "marked" | "unmarked" | "code_set" | "demo_reset" | "history_reset";
+  | "marked" | "unmarked" | "code_set" | "demo_reset" | "history_reset"
+  | "phone_code_set" | "phones_removed";
 
 /** Append-only. Never a code in `detail`. */
 export async function logChange(
@@ -214,4 +217,33 @@ export async function setCode(
   );
   await logChange(tx, { kind: "code_set", actorSub, slot });
   return { code, driverId: marked.driver_id, setAt: r.rows[0]!.set_at, replaced: r.rows[0]!.replaced };
+}
+
+/**
+ * 129 A (constitution v4.5.0): a new review setup code - in the registration format, so the app's "Set up as an Effy
+ * phone" takes it as it is - returned once, kept only as its SHA-256 digest, as a single-use code is. Replacing it stops
+ * the old one at once; phones already registered with it stay until review access ends.
+ */
+export async function setPhoneCode(tx: Queryable, actorSub: string): Promise<{ code: string; setAt: Date; replaced: boolean }> {
+  const staff = (await tx.query<{ id: string }>(`SELECT id::text AS id FROM admin.staff WHERE cognito_sub = $1`, [actorSub])).rows[0];
+  if (!staff) throw new Error("review: no staff record for the caller");
+  const code = newPhoneCode();
+  const r = await tx.query<{ set_at: Date; replaced: boolean }>(
+    `INSERT INTO public.review_phone_code (id, code_digest, set_by, staff_id) VALUES (1, $1, $2, $3)
+     ON CONFLICT (id) DO UPDATE SET code_digest = EXCLUDED.code_digest, set_by = EXCLUDED.set_by, staff_id = EXCLUDED.staff_id, set_at = now()
+     RETURNING set_at, (xmax <> 0) AS replaced`,
+    [sha256(code), actorSub, staff.id],
+  );
+  await logChange(tx, { kind: "phone_code_set", actorSub });
+  return { code, setAt: r.rows[0]!.set_at, replaced: r.rows[0]!.replaced };
+}
+
+/** The review setup code's state for the page, and how many review phones are registered now. Never the code. */
+export async function phoneCodeState(q: Queryable): Promise<{ set: boolean; setAt: string | null; phones: number }> {
+  const r = await q.query<{ set_at: Date | null; phones: number }>(
+    `SELECT (SELECT set_at FROM public.review_phone_code WHERE id = 1) AS set_at,
+            (SELECT count(*)::int FROM public.shared_phone WHERE review AND removed_at IS NULL) AS phones`,
+  );
+  const row = r.rows[0];
+  return { set: row?.set_at != null, setAt: row?.set_at ? row.set_at.toISOString() : null, phones: row?.phones ?? 0 };
 }

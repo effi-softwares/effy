@@ -32,6 +32,14 @@ Principle IV's second bounded exception (review drivers' reusable code) and the 
   Guards: `review.guard.test.ts` (reader list, one writer, no update of `order.review`, no code logged),
   `review-addresses.guard.test.ts` (the four addresses only where allowed, no other `hello+`).
 - **Store texts**: `docs/store-submission/review/{customer,driver}-{apple,google}.md`, `make store-texts`.
+- **Amendment A - review phones (2026-12-10, constitution v4.5.0)**: "Set up as an Effy phone" was a dead end for a
+  reviewer (a hidden flow). One reusable review setup code registers "Review phone N" while access is on (≤ 10); only review
+  drivers sign in on one, review drivers on no other; removed when access ends (turn-off and upkeep step `phones`). Closed a
+  129 leak: real phones' "Who's driving?" offered review drivers with demo work today. No PIN email to review drivers.
+  Migration `20261210090000_review_phones.sql`; route `POST /fleet/v1/review-access/phone-code` (fleet-review 10 routes);
+  back-office Review phones section. ⚠ `make reset-drivers` now MARKS phones removed - deleting them left a real iPhone
+  stuck ("Couldn't sign you in": the server said "unrecognised", which the app never acts on; reinstall clears it).
+  Proved: `phones.container.test.ts` review phones (4), fleet review + driver phone containers, back-office 515.
 - **Operator tools (2026-12-10)**, all through the writers above and the fleet service's own (`apis/edge-api/fleet/scripts/`,
   run by `scripts/review-tools.sh`): `make review-ready ENV=… UNTIL=<date>` (makes the four accounts - a customer's record
   through the app's own password sign-in and `/me` - marks them, sets a driver code only when none is set (`NEW_CODES=1`

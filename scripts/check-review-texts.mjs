@@ -28,6 +28,8 @@ for (const [name, limit] of Object.entries(FILES)) {
   const emails = paste.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? [];
   if (emails.length > 0) problems.push(`${name}: an email address in the text (${emails.join(", ")}) - accounts go in the sign-in fields`);
   if (/(?<!\d)\d{6}(?!\d)/.test(text)) problems.push(`${name}: a six-digit number - never a code or password in the repository`);
+  // 129 A: a review phone setup code (nine characters of the registration alphabet, with a digit) is pasted in, never kept.
+  if (/\b(?=[A-Z]*[2-9])[2-9A-HJ-NP-Z]{9}\b/.test(text)) problems.push(`${name}: something like a phone setup code - paste it at the store, never into the repository`);
 }
 
 if (problems.length > 0) {

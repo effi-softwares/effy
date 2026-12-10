@@ -17,8 +17,8 @@ const fns = [...section.matchAll(/\n {2}([A-Za-z]\w*):\n([\s\S]*?)(?=\n {2}[A-Za
 const routes = fns.filter((f) => f.method);
 
 describe("fleet-review - the stack (129)", () => {
-  it("has nine routes, every one behind the back-office authorizer, on the staff gateway", () => {
-    expect(routes).toHaveLength(9);
+  it("has ten routes (129 A added the phone setup code), every one behind the back-office authorizer, on the staff gateway", () => {
+    expect(routes).toHaveLength(10);
     for (const f of routes) expect(f.block, f.name).toContain("/staff/authorizer/back-office_id");
     expect(yaml).toContain("id: ${ssm:/effy/${sls:stage}/staff/http_api_id}");
   });

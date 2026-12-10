@@ -59,6 +59,7 @@ export type ReviewAuditAction =
   | "review.marked"
   | "review.unmarked"
   | "review.code_set"
+  | "review.phone_code_set"
   | "review.reset";
 
 export type FleetAuditAction =

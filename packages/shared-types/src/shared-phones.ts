@@ -266,6 +266,8 @@ export interface PhoneRow {
   removedAt: string | null
   /** Not seen for 7 days. */
   stale: boolean
+  /** A store reviewer's phone (129 A): only review drivers sign in on it; removed when review access ends. */
+  review: boolean
 }
 
 export interface PhoneRecord extends PhoneRow {

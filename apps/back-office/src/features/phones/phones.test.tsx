@@ -44,6 +44,7 @@ const row = (over: Partial<PhoneRow> = {}): PhoneRow => ({
   registeredBy: "Alex Chen",
   removedAt: null,
   stale: false,
+  review: false,
   ...over,
 })
 const record = (over: Partial<PhoneRecord> = {}): PhoneRecord => ({

@@ -10,10 +10,12 @@ import { phoneActivitySource } from "./activity";
 import { PhoneRefusalError } from "./errors";
 import { checkPin, clearPin, grantPinSignIn, phonePausedUntil, pinState, setPin, unlockPin } from "./pin";
 import { listPhones, listPhoneSessions, openPhoneSession, PHONE_LIST_SPEC, PHONE_SESSION_LIST_SPEC, phoneRecord, phoneViewCounts } from "./read";
-import { cancelCode, codeState, createCode, registerPhone, removePhone, renamePhone } from "./registry";
+import { cancelCode, codeState, createCode, registerPhone, removePhone, removeReviewPhones, renamePhone } from "./registry";
 import { offeredDriver, roster } from "./roster";
 import { closeOvernight, emailCodeIsFresh, endDriverSessions, endSession, startSession, tokenIsEnded } from "./sessions";
 import { purgePhoneTraces } from "./signature";
+import { REVIEW_ACCOUNTS, REVIEW_PHONES_MAX } from "@effy/shared-types";
+import { mark, phoneCodeState, setAccessOff, setAccessOn, setPhoneCode } from "../review/access";
 
 /** 124: phones, codes, PINs, sessions and the roster against the real schema. */
 const RUN = process.env.CONTAINER_TESTS === "1";
@@ -334,13 +336,13 @@ d("shared driver phones (124, container)", () => {
         await saved.query(`INSERT INTO public.phone_session (phone_id, driver_id, method, started_at, ends_at, ended_at, end_reason)
                            VALUES ($1, $2, 'pin', now() - interval '31 days', now(), now(), 'end_shift')`, [p, tomorrow.id]);
         await saved.query(`UPDATE public.driver SET avatar = 'w07' WHERE id = $1`, [today.id]);
-        const r = await roster(single, { id: p, name: "P" });
+        const r = await roster(single, { id: p, name: "P", review: false });
         expect(r.people.map((x) => x.avatar)).toEqual(["w07", null]);
         expect(r.people.map((x) => [x.shortName, x.group])).toEqual([["Priya S.", "today"], ["Sam R.", "recent"]]);
         expect(r.people[0]!.line).toMatch(/^Collection run · \d\d:\d\d$/);
         expect(JSON.stringify(r)).not.toMatch(/example\.test|drv-/);
-        expect(await offeredDriver(single, p, today.id)).toEqual({ id: today.id, sub: today.sub });
-        for (const x of [elsewhere, suspended, tomorrow, cancelled]) expect(await offeredDriver(single, p, x.id)).toBeNull();
+        expect(await offeredDriver(single, { id: p, review: false }, today.id)).toEqual({ id: today.id, sub: today.sub });
+        for (const x of [elsewhere, suspended, tomorrow, cancelled]) expect(await offeredDriver(single, { id: p, review: false }, x.id)).toBeNull();
       } finally {
         pool = saved;
         await single.end();
@@ -354,7 +356,7 @@ d("shared driver phones (124, container)", () => {
         await pool.query(`INSERT INTO public.phone_session (phone_id, driver_id, method, started_at, ends_at, ended_at, end_reason)
                           VALUES ($1, $2, 'pin', now() - make_interval(hours => $3), now(), now(), 'end_shift')`, [p, x.id, i + 1]);
       }
-      expect((await roster(pool, { id: p, name: "P" })).people).toHaveLength(12);
+      expect((await roster(pool, { id: p, name: "P", review: false })).people).toHaveLength(12);
     });
   });
 
@@ -387,5 +389,97 @@ d("shared driver phones (124, container)", () => {
     await pool.query(`INSERT INTO public.phone_pin_grant (phone_id, driver_id, at) VALUES ($1, $2, now() - interval '25 hours'), ($1, $2, now())`, [p, a.id]);
     await pool.query(`INSERT INTO public.phone_request_nonce (phone_key_digest, nonce, seen_at) VALUES ('\\x00', 'aaaaaaaaaaaaaaaaaa', now() - interval '25 hours')`);
     expect(await purgePhoneTraces(pool)).toEqual({ nonces: 1, attempts: 1, grants: 1 });
+  });
+
+  describe("review phones (129 A, constitution v4.5.0)", () => {
+    const appleDriver = REVIEW_ACCOUNTS.find((a) => a.slot === "apple-driver")!;
+    const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const reviewPhone = (code: string) => transact((tx) => registerPhone(tx, { code, publicKey: key(), platform: "ios", model: "iPhone" }));
+
+    beforeEach(async () => {
+      await pool.query(`TRUNCATE public.review_phone_code, public.review_account, public.review_access_change CASCADE`);
+      await transact((tx) => setAccessOff(tx, STAFF).then(() => undefined));
+    });
+
+    async function reviewDriver(): Promise<{ id: string; sub: string }> {
+      const row = await one<{ id: string }>(
+        `INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ('rev-1', 'Review driver (App Store)', $1) RETURNING id::text AS id`,
+        [appleDriver.address],
+      );
+      await transact((tx) => mark(tx, "apple-driver", STAFF));
+      return { id: row.id, sub: "rev-1" };
+    }
+
+    it("the setup code works only while review access is on, again and again, as Review phone 1, 2, …", async () => {
+      const { code } = await transact((tx) => setPhoneCode(tx, STAFF));
+      await expect(reviewPhone(code)).rejects.toEqual(refusal("code_invalid"));
+      await transact((tx) => setAccessOn(tx, ahead(5), STAFF));
+      const a = await reviewPhone(code.toLowerCase());
+      const b = await reviewPhone(code);
+      expect([a.name, b.name]).toEqual(["Review phone 1", "Review phone 2"]);
+      expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM public.shared_phone WHERE review`)).n).toBe(2);
+      expect(await phoneCodeState(pool)).toEqual(expect.objectContaining({ set: true, phones: 2 }));
+      // An ordinary code still registers an ordinary phone.
+      expect((await one<{ review: boolean }>(`SELECT review FROM public.shared_phone WHERE id = $1`, [await phone("Van 1")])).review).toBe(false);
+    });
+
+    it("at most ten at once; a replaced code stops at once", async () => {
+      await transact((tx) => setAccessOn(tx, ahead(5), STAFF));
+      const { code } = await transact((tx) => setPhoneCode(tx, STAFF));
+      for (let i = 0; i < REVIEW_PHONES_MAX; i++) await reviewPhone(code);
+      await expect(reviewPhone(code)).rejects.toEqual(refusal("code_invalid"));
+      await transact((tx) => removeReviewPhones(tx));
+      const next = await transact((tx) => setPhoneCode(tx, STAFF));
+      expect(next.replaced).toBe(true);
+      await expect(reviewPhone(code)).rejects.toEqual(refusal("code_invalid"));
+      expect((await reviewPhone(next.code)).name).toBe("Review phone 1");
+    });
+
+    it("a review phone offers only review drivers; every other phone never offers one", async () => {
+      await transact((tx) => setAccessOn(tx, ahead(5), STAFF));
+      const { code } = await transact((tx) => setPhoneCode(tx, STAFF));
+      const rp = (await reviewPhone(code)).phoneId;
+      const real = await phone("Van 2");
+      const rev = await reviewDriver();
+      const person = await driver("Priya Sharma");
+      // Both used both phones yesterday: each would be offered by "recent" use if nothing kept them apart.
+      for (const ph of [rp, real]) {
+        for (const x of [rev, person]) {
+          await pool.query(`INSERT INTO public.phone_session (phone_id, driver_id, method, started_at, ends_at, ended_at, end_reason)
+                            VALUES ($1, $2, 'pin', now() - interval '1 day', now(), now(), 'end_shift')`, [ph, x.id]);
+        }
+      }
+      const onReview = await roster(pool, { id: rp, name: "Review phone 1", review: true });
+      const onReal = await roster(pool, { id: real, name: "Van 2", review: false });
+      expect(onReview.people.map((p) => p.driverId)).toEqual([rev.id]);
+      expect(onReal.people.map((p) => p.driverId)).toEqual([person.id]);
+      expect(await offeredDriver(pool, { id: rp, review: true }, person.id)).toBeNull();
+      expect(await offeredDriver(pool, { id: real, review: false }, rev.id)).toBeNull();
+      // A review driver is offered on a fresh review phone with no history at all.
+      const fresh = (await reviewPhone(code)).phoneId;
+      expect((await roster(pool, { id: fresh, name: "Review phone 2", review: true })).people.map((p) => p.driverId)).toEqual([rev.id]);
+      // Starting a shift: refused across the line, allowed on the right side.
+      await expect(transact((tx) => startSession(tx, { phoneId: rp, driverId: person.id, authTime: nowSeconds() }))).rejects.toEqual(refusal("driver_unavailable"));
+      await expect(transact((tx) => startSession(tx, { phoneId: real, driverId: rev.id, authTime: nowSeconds() }))).rejects.toEqual(refusal("driver_unavailable"));
+      expect((await transact((tx) => startSession(tx, { phoneId: rp, driverId: rev.id, authTime: nowSeconds() }))).needsPin).toBe("choose");
+    });
+
+    it("when review access ends, every review phone is removed and whoever is on one is signed out", async () => {
+      await transact((tx) => setAccessOn(tx, ahead(5), STAFF));
+      const { code } = await transact((tx) => setPhoneCode(tx, STAFF));
+      const rp = (await reviewPhone(code)).phoneId;
+      const real = await phone("Van 3");
+      const rev = await reviewDriver();
+      await transact((tx) => startSession(tx, { phoneId: rp, driverId: rev.id, authTime: nowSeconds() }));
+      const out = await transact((tx) => removeReviewPhones(tx));
+      expect(out.removed).toBe(1);
+      expect(out.signedOut.map((x) => x.driverId)).toEqual([rev.id]);
+      const rows = (await pool.query(`SELECT id::text AS id, removed_at IS NOT NULL AS removed, removed_reason FROM public.shared_phone ORDER BY name`)).rows;
+      expect(rows).toEqual(expect.arrayContaining([
+        { id: rp, removed: true, removed_reason: "retired" },
+        { id: real, removed: false, removed_reason: null },
+      ]));
+      expect((await transact((tx) => removeReviewPhones(tx))).removed).toBe(0);
+    });
   });
 });

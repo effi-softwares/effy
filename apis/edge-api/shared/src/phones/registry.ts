@@ -3,7 +3,7 @@
 import { randomInt } from "node:crypto";
 
 import {
-  normalisePhoneCode, PHONE_CODE_ALPHABET, PHONE_CODE_LENGTH, PHONE_QR_PREFIX,
+  normalisePhoneCode, PHONE_CODE_ALPHABET, PHONE_CODE_LENGTH, PHONE_QR_PREFIX, REVIEW_PHONE_NAME, REVIEW_PHONES_MAX,
   type PhoneCodeCreated, type PhoneCodeState, type PhoneRegisterRequest, type PhoneRemovedReason,
 } from "@effy/shared-types";
 
@@ -13,6 +13,7 @@ import { auditPhone } from "./audit";
 import { PhoneRefusalError } from "./errors";
 import { PHONES_METRIC_NAMESPACE } from "./pin";
 import { endDriverSessions, type SignedOutDriver } from "./sessions";
+import { SYSTEM_124 } from "./audit";
 import { sha256 } from "./signature";
 
 export const PHONE_NAME_MAX = 40;
@@ -44,7 +45,8 @@ async function staffId(tx: Queryable, sub: string): Promise<string> {
   return rows[0].id;
 }
 
-function newCode(): string {
+/** A code in the registration format (`normalisePhoneCode`): the single-use ones here, and the review setup code (129 A). */
+export function newPhoneCode(): string {
   let code = "";
   for (let i = 0; i < PHONE_CODE_LENGTH; i++) code += PHONE_CODE_ALPHABET[randomInt(PHONE_CODE_ALPHABET.length)];
   return code;
@@ -55,7 +57,7 @@ export async function createCode(tx: Queryable, input: { name: unknown; actorSub
   const name = cleanPhoneName(input.name);
   await withRegistryLock(tx);
   if (await nameIsTaken(tx, name, null)) throw new PhoneRefusalError("phone_name_taken");
-  const code = newCode();
+  const code = newPhoneCode();
   const { rows } = await tx.query<{ id: string; expires_at: Date }>(
     `INSERT INTO public.phone_registration_code (phone_name, code_digest, created_by, expires_at)
      VALUES ($1, $2, $3, now() + make_interval(mins => $4)) RETURNING id::text AS id, expires_at`,
@@ -104,7 +106,7 @@ export async function registerPhone(
     [sha256(code)],
   );
   const found = rows[0];
-  if (!found) throw new PhoneRefusalError("code_invalid");
+  if (!found) return registerReviewPhone(tx, code, input);
   if (await nameIsTaken(tx, found.phone_name, null)) throw new PhoneRefusalError("phone_name_taken");
   const phone = await tx.query<{ id: string }>(
     `INSERT INTO public.shared_phone (name, public_key, platform, model, os_version, app_version, registered_by)
@@ -117,6 +119,75 @@ export async function registerPhone(
   await auditPhone(tx, found.creator_sub, "phone.registered", { type: "shared_phone", id: phoneId }, { name: found.phone_name });
   emitMetric(PHONES_METRIC_NAMESPACE, "PhoneRegistered");
   return { phoneId, name: found.phone_name };
+}
+
+/**
+ * 129 A (constitution v4.5.0): the review setup code, reusable while review access is on, registers a store reviewer's own
+ * phone as "Review phone N" in the name of whoever set the code. At most `REVIEW_PHONES_MAX` at once. Every refusal is
+ * `code_invalid`, as for a wrong single-use code: nothing tells a guesser that a review code exists.
+ */
+async function registerReviewPhone(
+  tx: Queryable,
+  code: string,
+  input: Pick<PhoneRegisterRequest, "platform" | "model" | "osVersion" | "appVersion"> & { publicKey: Buffer },
+): Promise<{ phoneId: string; name: string }> {
+  const { rows } = await tx.query<{ staff_id: string; set_by: string }>(
+    `SELECT rc.staff_id::text AS staff_id, rc.set_by FROM public.review_phone_code rc
+      WHERE rc.code_digest = $1 AND public.review_access_on()`,
+    [sha256(code)],
+  );
+  const setter = rows[0];
+  if (!setter) throw new PhoneRefusalError("code_invalid");
+  const live = await tx.query<{ name: string }>(`SELECT name FROM public.shared_phone WHERE removed_at IS NULL`);
+  const reviewLive = await tx.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.shared_phone WHERE review AND removed_at IS NULL`);
+  if ((reviewLive.rows[0]?.n ?? 0) >= REVIEW_PHONES_MAX) {
+    emitMetric(PHONES_METRIC_NAMESPACE, "ReviewPhoneLimit");
+    throw new PhoneRefusalError("code_invalid");
+  }
+  const taken = new Set(live.rows.map((r) => r.name.toLowerCase()));
+  let n = 1;
+  while (taken.has(`${REVIEW_PHONE_NAME} ${n}`.toLowerCase())) n += 1;
+  const name = `${REVIEW_PHONE_NAME} ${n}`;
+  const phone = await tx.query<{ id: string }>(
+    `INSERT INTO public.shared_phone (name, public_key, platform, model, os_version, app_version, registered_by, review)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, true) RETURNING id::text AS id`,
+    [name, input.publicKey, input.platform, short(input.model), short(input.osVersion), short(input.appVersion), setter.staff_id],
+  );
+  const phoneId = phone.rows[0]!.id;
+  await auditPhone(tx, setter.set_by, "phone.registered", { type: "shared_phone", id: phoneId }, { name, review: true });
+  emitMetric(PHONES_METRIC_NAMESPACE, "PhoneRegistered", 1, { review: "yes" });
+  return { phoneId, name };
+}
+
+/**
+ * Review access has ended (or is off): every review phone is removed - it is told so at its next request and forgets its
+ * registration - and whoever is signed in on one is signed out. In the name of whoever set the review code. The caller
+ * ends their refresh tokens after commit (`finishSignOut`).
+ */
+export async function removeReviewPhones(tx: Queryable): Promise<{ removed: number; signedOut: SignedOutDriver[] }> {
+  const phones = await tx.query<{ id: string; name: string }>(
+    `SELECT id::text AS id, name FROM public.shared_phone WHERE review AND removed_at IS NULL FOR UPDATE`,
+  );
+  if (phones.rows.length === 0) return { removed: 0, signedOut: [] };
+  const ids = phones.rows.map((p) => p.id);
+  const open = await tx.query<{ driver_id: string }>(
+    `SELECT DISTINCT driver_id::text AS driver_id FROM public.phone_session WHERE phone_id = ANY($1::uuid[]) AND ended_at IS NULL`,
+    [ids],
+  );
+  const out = await endDriverSessions(tx, open.rows.map((r) => r.driver_id), "phone_removed");
+  // Whoever set the code, else whoever registered the phone (the code may have been replaced since).
+  await tx.query(
+    `UPDATE public.shared_phone sp
+        SET removed_at = now(), removed_reason = 'retired', revision = revision + 1,
+            removed_by = COALESCE((SELECT rc.staff_id FROM public.review_phone_code rc WHERE rc.id = 1), sp.registered_by)
+      WHERE sp.id = ANY($1::uuid[])`,
+    [ids],
+  );
+  for (const p of phones.rows) {
+    await auditPhone(tx, SYSTEM_124, "phone.removed", { type: "shared_phone", id: p.id }, { name: p.name, reason: "review_access_ended" });
+  }
+  emitMetric(PHONES_METRIC_NAMESPACE, "PhoneRemoved", ids.length);
+  return { removed: ids.length, signedOut: out };
 }
 
 /** Display only, as the phone reports it: trimmed and bounded, never trusted. */
