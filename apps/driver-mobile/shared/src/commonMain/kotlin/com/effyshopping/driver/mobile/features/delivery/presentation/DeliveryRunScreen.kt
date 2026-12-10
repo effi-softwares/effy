@@ -46,6 +46,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverRunSkeleton
 import com.effyshopping.driver.mobile.core.presentation.DriverState
 import com.effyshopping.driver.mobile.core.presentation.DriverStatus
 import com.effyshopping.driver.mobile.core.presentation.DriverStatusPill
+import com.effyshopping.driver.mobile.core.presentation.DriverCountSkeleton
 import com.effyshopping.driver.mobile.core.presentation.DriverSwipeToConfirm
 import com.effyshopping.driver.mobile.core.presentation.rememberIsOpen
 import com.effyshopping.driver.mobile.core.presentation.timeText
@@ -411,7 +412,9 @@ fun ReturnHubScreen(
             (hubTo ?: state.run?.map?.hub?.let { "${it.lat},${it.lng}" })?.let { to ->
                 DriverButton("Navigate to the hub", onClick = { onNavigate(to) }, style = DriverButtonStyle.Outline, icon = Res.drawable.lucide_navigation, modifier = Modifier.fillMaxWidth())
             }
-            if (ret == null) {
+            if (state.run == null && state.isLoading) {
+                DriverCountSkeleton("Loading the parcels")
+            } else if (ret == null) {
                 DriverState(Res.drawable.lucide_circle_check, "Nothing to return", "Every parcel from this run is back at the hub or delivered.")
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

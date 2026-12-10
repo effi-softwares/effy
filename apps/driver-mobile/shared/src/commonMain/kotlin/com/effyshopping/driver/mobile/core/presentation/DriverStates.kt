@@ -192,6 +192,17 @@ fun DriverDetailSkeleton(listLabel: String, label: String = "Loading") {
     }
 }
 
+/** A count in large type over its rows ("3 packages in the van", "2 parcels coming back") before it reads. */
+@Composable
+fun DriverCountSkeleton(label: String, rows: Int = 2) {
+    DriverLoading(label = label) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DriverSkeletonText(MaterialTheme.typography.displaySmall, Modifier.fillMaxWidth(), widthFraction = 0.7f)
+            SkeletonGroupRows(rows = rows, numbered = false)
+        }
+    }
+}
+
 /** History before it reads: a day's label over its rows, twice. */
 @Composable
 fun DriverHistorySkeleton() {

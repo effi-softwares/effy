@@ -65,6 +65,7 @@ import com.effyshopping.driver.mobile.core.presentation.DriverRunSkeleton
 import com.effyshopping.driver.mobile.core.presentation.DriverState
 import com.effyshopping.driver.mobile.core.presentation.DriverStatus
 import com.effyshopping.driver.mobile.core.presentation.DriverStatusPill
+import com.effyshopping.driver.mobile.core.presentation.DriverCountSkeleton
 import com.effyshopping.driver.mobile.core.presentation.DriverSwipeToConfirm
 import com.effyshopping.driver.mobile.core.presentation.DriverTextField
 import com.effyshopping.driver.mobile.core.presentation.dayText
@@ -701,6 +702,7 @@ fun HubCheckinScreen(
         )
         return
     }
+    val reading = run == null && state.readingRun
     val scannable = run?.stops.orEmpty().any { it.status.done && comingBags(it).isNotEmpty() }
     val inVan = run?.stops.orEmpty().filter { it.status.done }.sumOf { it.packageCount }
     Column(Modifier.fillMaxSize()) {
@@ -726,6 +728,7 @@ fun HubCheckinScreen(
                 first.isNotEmpty() -> NotYet(hubName, first.map { it.shopName })
                 else -> {
                     Confirm(run, hubName, onNavigate, hubAddress, hubTo)
+                    if (reading) DriverCountSkeleton("Loading the van")
                     if (scannable) {
                         DriverButton("Scan bags off the van", onClick = { scanning = true }, icon = Res.drawable.lucide_scan_line, modifier = Modifier.fillMaxWidth())
                         DriverAlert(
@@ -748,6 +751,7 @@ fun HubCheckinScreen(
                     onConfirm = { if (scannable) accounting = emptyList() else onCheckIn(emptyList(), emptyList()) },
                     working = state.isWorking,
                     workingLabel = "Checking in…",
+                    enabled = !reading,
                     note = when {
                         scannable -> "Without scanning - only if the labels won't scan"
                         run != null && inVan == 0 -> "Nothing to hand over. This ends the run."

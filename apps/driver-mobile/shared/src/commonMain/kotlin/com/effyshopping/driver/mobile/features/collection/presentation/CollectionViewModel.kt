@@ -48,6 +48,8 @@ data class CollectionUiState(
      * with is read once it has been sent.
      */
     val checkInSending: Boolean = false,
+    /** The run is being read quietly (the hub): its screen shows a skeleton, and works without it if the read fails. */
+    val readingRun: Boolean = false,
 )
 
 /** What is wrong with a package the driver is leaving at the shop. [kind] is the words they chose. */
@@ -136,7 +138,9 @@ class CollectionViewModel(
             // A screen that works without the run (the stop, the hub - backlog F2) reads it with no
             // loading or error state of its own.
             else -> viewModelScope.launch {
-                runCatching { getRun(runId) }.onSuccess { fresh -> _state.update { it.copy(run = it.run ?: fresh) } }
+                _state.update { it.copy(readingRun = true) }
+                val fresh = runCatching { getRun(runId) }.getOrNull()
+                _state.update { it.copy(run = it.run ?: fresh, readingRun = false) }
             }
         }
     }
