@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -33,10 +34,14 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.platform.toPngBytes
 
-/** The strokes of a signature being drawn; [render] turns them into a PNG. */
+/**
+ * The strokes of a signature being drawn; [render] turns them into a PNG. Each stroke is itself a
+ * snapshot list so the pad redraws on every finger move - a plain list was only drawn when the next
+ * stroke began, so a line appeared one touch late.
+ */
 @Stable
 class SignatureState {
-    internal val strokes = mutableStateListOf<MutableList<Offset>>()
+    internal val strokes = mutableStateListOf<SnapshotStateList<Offset>>()
     internal var size by mutableStateOf(IntSize.Zero)
 
     val isEmpty: Boolean get() = strokes.none { it.size > 1 }
@@ -91,8 +96,11 @@ fun SignaturePad(state: SignatureState, modifier: Modifier = Modifier) {
             .semantics { contentDescription = "Signature box. Sign with a finger." }
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = { offset -> state.strokes.add(mutableListOf(offset)) },
-                    onDrag = { change, _ -> state.strokes.lastOrNull()?.add(change.position) },
+                    onDragStart = { offset -> state.strokes.add(mutableStateListOf(offset)) },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        state.strokes.lastOrNull()?.add(change.position)
+                    },
                 )
             },
     ) {
