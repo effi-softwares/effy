@@ -52,6 +52,16 @@ export async function getSecretString(arn: string): Promise<string> {
   const cached = secretMemo.get(arn);
   if (cached !== undefined) return cached;
 
+  // An operator's local tool (`make review-ready`), never a Lambda: the wrapper script reads the secrets it needs with the
+  // operator's own profile and passes them as one JSON object keyed by ARN, as it passes DB_PASSWORD.
+  if (process.env.EFFY_LOCAL_TOOL === "1") {
+    const given = JSON.parse(process.env.EFFY_LOCAL_SECRETS ?? "{}") as Record<string, string>;
+    const local = given[arn];
+    if (local === undefined) throw new Error("secrets: this local tool was not given a secret it needs");
+    secretMemo.set(arn, local);
+    return local;
+  }
+
   const token = process.env.AWS_SESSION_TOKEN;
   if (!token) throw new Error("secrets: AWS_SESSION_TOKEN missing (extension auth header)");
 

@@ -4,7 +4,7 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
-**129-store-review-access** (2026-12-09, spec → plan → tasks → build). **BUILT 2026-12-09; not migrated, deployed or walked.**
+**129-store-review-access** (2026-12-09, spec → plan → tasks → build). **Deployed to dev 2026-12-09; set up by the new tools below, not walked.**
 App Store and Google Play reviewers can sign in to both apps and use every part of them in production, without touching a
 real customer, shop, driver, card, report or stock figure. Spec, research ("As built"), contracts and quickstart:
 [specs/129-store-review-access/](specs/129-store-review-access/). Constitution **v4.4.0** (approved by the operator 2026-12-09):
@@ -32,6 +32,16 @@ Principle IV's second bounded exception (review drivers' reusable code) and the 
   Guards: `review.guard.test.ts` (reader list, one writer, no update of `order.review`, no code logged),
   `review-addresses.guard.test.ts` (the four addresses only where allowed, no other `hello+`).
 - **Store texts**: `docs/store-submission/review/{customer,driver}-{apple,google}.md`, `make store-texts`.
+- **Operator tools (2026-12-10)**, all through the writers above and the fleet service's own (`apis/edge-api/fleet/scripts/`,
+  run by `scripts/review-tools.sh`): `make review-ready ENV=… UNTIL=<date>` (makes the four accounts - a customer's record
+  through the app's own password sign-in and `/me` - marks them, sets a driver code only when none is set (`NEW_CODES=1`
+  replaces), turns access on until UNTIL, gives each review driver a free van, runs one upkeep pass, prints new secrets once);
+  `make review-check ENV=…` (signs in as each reviewer - asks for the secrets - and checks access ≥ 7 days, points, an
+  address Effy delivers to, open driver work); `make seed-fleet` (dev vans, `db/seeds/fleet_dev.json`); `make reset-drivers`
+  (dev: every driver, vehicle, phone and driver login). A local tool reads its secrets from `EFFY_LOCAL_SECRETS`
+  (`getSecretString`, `EFFY_LOCAL_TOOL=1`). The upkeep reports `review_access_days_left`; alarm `review-access-ending` < 7
+  days (`make apply`). Proved on a local database with Cognito and DynamoDB faked: all four Ready, two demo sets, a re-run
+  keeps the codes.
 - **Defects found while building**: the end-date query refused every date (one parameter typed two ways) - found by the container
   test; a window needs a slot, so demo deliveries carry the day only; a manual wave needs a person, so demo rounds are
   `schedule` waves; the planner would have released demo rounds of a review driver off shift (`UNWORKABLE_ROUNDS`).

@@ -1,0 +1,18 @@
+{
+  "_comment": "make seed-fleet (dev only): the vans, and any ordinary dev drivers. Plates are fictional (EFY-###, not a Victorian format); expiry dates are days from the run. Review drivers are never listed here: make review-ready creates them and gives each a free van. A driver listed here is created with no welcome email and signs in with an emailed code; `van` issues that plate to them.",
+  "vehicles": [
+    { "registrationPlate": "EFY-101", "make": "Toyota", "model": "HiAce", "year": 2023, "bodyType": "van", "fuelType": "diesel", "ownership": "effy_owned",
+      "payloadKg": 1200, "loadVolumeLitres": 6200, "crateCapacity": 40, "canCarryChilled": true, "canCarryFrozen": false,
+      "registrationExpiresInDays": 240, "insuranceExpiresInDays": 200, "roadworthyExpiresInDays": 300, "odometerKm": 38410 },
+    { "registrationPlate": "EFY-102", "make": "Ford", "model": "Transit Custom", "year": 2022, "bodyType": "van", "fuelType": "diesel", "ownership": "effy_owned",
+      "payloadKg": 1000, "loadVolumeLitres": 5900, "crateCapacity": 36, "canCarryChilled": true, "canCarryFrozen": true,
+      "registrationExpiresInDays": 180, "insuranceExpiresInDays": 260, "roadworthyExpiresInDays": 150, "odometerKm": 52170 },
+    { "registrationPlate": "EFY-103", "make": "Hyundai", "model": "Staria Load", "year": 2024, "bodyType": "van", "fuelType": "diesel", "ownership": "effy_owned",
+      "payloadKg": 1100, "loadVolumeLitres": 4900, "crateCapacity": 32, "canCarryChilled": false, "canCarryFrozen": false,
+      "registrationExpiresInDays": 320, "insuranceExpiresInDays": 320, "roadworthyExpiresInDays": 340, "odometerKm": 12890 },
+    { "registrationPlate": "EFY-104", "make": "Renault", "model": "Kangoo E-Tech", "year": 2024, "bodyType": "van", "fuelType": "electric", "ownership": "effy_owned",
+      "payloadKg": 600, "loadVolumeLitres": 3900, "crateCapacity": 24, "canCarryChilled": false, "canCarryFrozen": false,
+      "registrationExpiresInDays": 280, "insuranceExpiresInDays": 280, "roadworthyExpiresInDays": 300, "odometerKm": 8420 }
+  ],
+  "drivers": []
+}

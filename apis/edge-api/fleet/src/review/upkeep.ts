@@ -24,6 +24,21 @@ const steps: UpkeepStep[] = [
       return ended ? 1 : 0;
     },
   },
+  {
+    // Days left before review access ends, while it is on: the `review-access-ending` alarm (Terraform) warns the operator a
+    // week ahead, because a store that re-checks an app after its review account stops working may reject or remove it.
+    // Changes nothing.
+    name: "ending",
+    run: async () => {
+      const r = await pooled.query<{ days: string | null }>(
+        `SELECT (EXTRACT(EPOCH FROM ra.ends_at - now()) / 86400)::numeric(8, 2)::text AS days
+           FROM public.review_access ra WHERE ra.id = 1 AND public.review_access_on()`,
+      );
+      const days = r.rows[0]?.days;
+      if (days != null) emitMetric(metricNamespace(), "review_access_days_left", Number(days));
+      return 0;
+    },
+  },
 ];
 
 /** Demo work (US2), review orders (US3) and history (US6) add their steps here. */

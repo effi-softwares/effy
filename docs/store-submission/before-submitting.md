@@ -13,10 +13,13 @@ Built 2026-11-29. Deploy steps: [quickstart](../../specs/122-account-deletion-st
 
 - [x] `[OP]` Deployed to dev (2026-12-09).
 - [ ] `[OP]` Walked in dev: the three steps, the done screen, signing in during the 30 days (date + Restore), the emails.
-- [ ] `[OP]` **Review access ready (129)**, before every submission of either app: back-office › Settings › Review access on,
-      with an end date after the expected review; every row **Ready**; each store's sign-in fields filled (the review
-      account's address and its password or code); the text pasted from [review/](./review/) (`make store-texts` checks them).
-      Production first needs `make review-seed ENV=prod POSTCODE=…` and the four accounts made and marked.
+- [ ] `[OP]` **Review access ready (129)**, before every submission of either app. Once per environment:
+      `make review-seed ENV=… POSTCODE=<four digits>`. Then `make review-ready ENV=… UNTIL=<yyyy-mm-dd>` - makes, marks and
+      gives codes to the four review accounts, turns review access on until that day (at most 30 days; run again to extend),
+      runs the upkeep, and prints any **new** passwords and codes once: copy them into each store's sign-in fields there and
+      then. Then `make review-check ENV=…` - signs in as each reviewer (it asks for the passwords and codes) and must end
+      "Ready for review". Paste the text from [review/](./review/) (`make store-texts` checks them). The
+      `review-access-ending` alarm warns a week before access ends: extend it while a store may still look at the app.
 - [ ] `[OP]` **A demo account with a password**, in production. Reviewers can't receive an emailed code. Enter it in App Store Connect ›
       App Review Information and Play › App content › App access, and nowhere else. Sign in with it before **every**
       submission: a reviewer may have deleted it.

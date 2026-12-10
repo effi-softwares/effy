@@ -42,3 +42,21 @@ resource "aws_cloudwatch_metric_alarm" "review_upkeep_failed" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
 }
+
+# Review access ends by itself on its end date (at most 30 days ahead). A store may re-check a live app at any time, and
+# Google rejects or removes an app whose review sign-in stops working, so the operator is told a week before. The upkeep
+# reports the days left every pass while access is on; nothing is reported while it is off (not breaching).
+resource "aws_cloudwatch_metric_alarm" "review_access_ending" {
+  alarm_name          = "${module.shared.name_prefix}-review-access-ending"
+  alarm_description   = "129 - review access ends within 7 days. Store reviewers (and a store re-checking a live app) will be refused after that. Extend it: make review-ready ENV=<env> UNTIL=<yyyy-mm-dd>, or back-office › Settings › Review access › Change end date. Ignore if no review is expected."
+  namespace           = "Effy/Fleet"
+  metric_name         = "review_access_days_left"
+  statistic           = "Minimum"
+  period              = 3600
+  evaluation_periods  = 1
+  threshold           = 7
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
