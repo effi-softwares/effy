@@ -38,7 +38,7 @@ class HistoryViewModel(
     }
 
     /** Re-read the list without the loading state: the driver did nothing, so nothing should appear to happen. */
-    private suspend fun reloadQuietly() {
+    suspend fun reloadQuietly() {
         if (_state.value.history == null || _state.value.isLoading) return
         runCatching { getHistory() }.onSuccess { fresh -> _state.update { it.copy(history = fresh) } }
     }

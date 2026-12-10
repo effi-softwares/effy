@@ -96,7 +96,7 @@ class TodayViewModel(
      * driver did nothing, so nothing should appear to be happening - and without touching a message
      * they have not dismissed. Skipped while a visible load is already running.
      */
-    private suspend fun refreshQuietly() {
+    suspend fun refreshQuietly() {
         val now = _state.value
         if (now.dutyStatus != DutyStatus.ON_DUTY || now.isLoading) return
         // The channel also speaks when it reconnects - the moment queued writes can be sent.

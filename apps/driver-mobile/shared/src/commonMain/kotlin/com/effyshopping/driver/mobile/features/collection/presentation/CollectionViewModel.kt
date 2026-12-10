@@ -97,7 +97,7 @@ class CollectionViewModel(
      * flight and its own answer is about to replace this state. And only once a round has loaded
      * the first load is `loadRun`'s, with its own loading and error states.
      */
-    private suspend fun reloadRunQuietly() {
+    suspend fun reloadRunQuietly() {
         val now = _state.value
         if (now.run == null || now.isLoading || now.isWorking) return
         runCatching { getRun(runId) }.onSuccess { fresh ->

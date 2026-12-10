@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.history.presentation
 
+import com.effyshopping.mobile.kit.ui.EffyPullToRefresh
 import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.LocalBarRoom
 import androidx.compose.foundation.background
@@ -74,26 +75,29 @@ fun HistoryScreen(
     onOpenDrop: (String) -> Unit,
     onOpenRun: (runId: String, title: String) -> Unit,
     onRefresh: () -> Unit,
+    onPull: suspend () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         DriverLargeTitleBar("History")
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 8.dp, bottom = 8.dp + LocalBarRoom.current),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            val history = state.history
-            when {
-                history == null && state.isLoading -> DriverHistorySkeleton()
-                history == null -> DriverState(
-                    Res.drawable.lucide_circle_alert, "Your history didn't load", state.message ?: "That's on us. Check your signal and try again.",
-                    actionLabel = "Try again", onAction = onRefresh,
-                )
-                history.days.isEmpty() -> DriverState(
-                    Res.drawable.lucide_history, "Nothing finished yet", "Runs and deliveries you finish show here for 30 days.",
-                )
-                else -> {
-                    Text("What you've finished in the last 30 days. Counts only.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    history.days.forEach { day -> Day(day, onOpenDrop, onOpenRun) }
+        EffyPullToRefresh(onRefresh = onPull, modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 8.dp, bottom = 8.dp + LocalBarRoom.current),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                val history = state.history
+                when {
+                    history == null && state.isLoading -> DriverHistorySkeleton()
+                    history == null -> DriverState(
+                        Res.drawable.lucide_circle_alert, "Your history didn't load", state.message ?: "That's on us. Check your signal and try again.",
+                        actionLabel = "Try again", onAction = onRefresh,
+                    )
+                    history.days.isEmpty() -> DriverState(
+                        Res.drawable.lucide_history, "Nothing finished yet", "Runs and deliveries you finish show here for 30 days.",
+                    )
+                    else -> {
+                        Text("What you've finished in the last 30 days. Counts only.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        history.days.forEach { day -> Day(day, onOpenDrop, onOpenRun) }
+                    }
                 }
             }
         }

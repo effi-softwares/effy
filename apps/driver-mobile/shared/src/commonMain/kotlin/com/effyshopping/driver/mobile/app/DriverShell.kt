@@ -231,6 +231,7 @@ fun DriverShell(
                     },
                     onEndShift = endShift,
                     onRefresh = vm::refresh,
+                    onPull = vm::refreshQuietly,
                     onSubmitVehicleCheck = vm::submitVehicleCheck,
                     onOpenReturn = { runId, scan -> tabs.push(ReturnHubRoute(runId, scan)) },
                     onNavigate = { address -> mapLauncher.navigateTo(address) },
@@ -339,6 +340,7 @@ fun DriverShell(
                     onOpenStop = { stopId -> tabs.push(ShopStopRoute(route.runId, stopId)) },
                     onCheckIn = { tabs.push(HubCheckinRoute(route.runId)) },
                     onRefresh = { vm.loadRun() },
+                    onPull = vm::reloadRunQuietly,
                 )
             }
             is ShopStopRoute -> {
@@ -416,6 +418,7 @@ fun DriverShell(
                     onBack = { tabs.pop() },
                     onOpenDrop = { dropId -> tabs.push(DropRoute(route.runId, dropId)) },
                     onRefresh = { vm.loadRun() },
+                    onPull = vm::reloadRunQuietly,
                     onLoadVan = { handed, notLoaded -> vm.loadVan(handed, notLoaded) },
                     onOpenReturn = { scan -> tabs.push(ReturnHubRoute(route.runId, scan)) },
                 )
@@ -482,6 +485,7 @@ fun DriverShell(
                     onOpenDrop = { dropId -> tabs.push(HistoryDetailRoute("drop", dropId, "Delivery")) },
                     onOpenRun = { runId, title -> tabs.push(HistoryDetailRoute("run", runId, title)) },
                     onRefresh = vm::load,
+                    onPull = vm::reloadQuietly,
                 )
             }
             is HistoryDetailRoute -> {

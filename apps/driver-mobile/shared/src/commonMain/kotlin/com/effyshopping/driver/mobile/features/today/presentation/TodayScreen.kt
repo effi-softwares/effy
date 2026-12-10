@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.today.presentation
 
+import com.effyshopping.mobile.kit.ui.EffyPullToRefresh
 import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import com.effyshopping.driver.mobile.core.presentation.ShiftDot
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
@@ -123,6 +124,7 @@ fun TodayScreen(
     /** Asked for and confirmed here; carried out, and stopped when it must be, by whoever owns leaving. */
     onEndShift: () -> Unit,
     onRefresh: () -> Unit,
+    onPull: suspend () -> Unit,
     onOpenRun: (runId: String, phase: Phase) -> Unit,
     onOpenItem: (item: TodayItem, scan: Boolean) -> Unit,
     onOpenReturn: (runId: String, scan: Boolean) -> Unit,
@@ -167,25 +169,32 @@ fun TodayScreen(
             page < 620.dp -> 0.3f
             else -> 0.42f
         }
-        Column(Modifier.fillMaxSize()) {
-            HomeBlockView(
-                block, onDuty, Modifier.weight(1f), busy = working,
-                onDutyPill = { sheet = TodaySheet.Shift }, onLock = phone?.lock, bell = bell, onAct = act, onNavigate = onNavigate,
-                onOpen = { onOpenItem(it, false) }, onOpenRun = onOpenRun,
-            )
-            Column(Modifier.fillMaxWidth().heightIn(max = under).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 4.dp + bar)) {
-                Column(Modifier.padding(horizontal = DriverEdge)) {
-                    banners()
-                    DriverMessage(state.message?.let { DriverSaid(it) }, Modifier.padding(vertical = 4.dp), centred = false)
-                }
-                when {
-                    !onDuty -> WhereYouWork(driver, hubTo, onNavigate, onCallDispatch)
-                    state.vehicleCheck == VehicleCheckStatus.DUE -> Column(Modifier.padding(horizontal = DriverEdge)) {
-                        VehicleCheckForm(state.isSubmittingCheck, onSubmitVehicleCheck)
+        // Home is not a list: a scroll exactly its height lets a pull anywhere reach the refresh. The block's colour
+        // behind it fills the gap a pull opens.
+        Box(Modifier.fillMaxWidth().height(maxHeight / 2).background(block.tone.ground()))
+        EffyPullToRefresh(onRefresh = onPull, modifier = Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxWidth().height(this@BoxWithConstraints.maxHeight)) {
+                    HomeBlockView(
+                        block, onDuty, Modifier.weight(1f), busy = working,
+                        onDutyPill = { sheet = TodaySheet.Shift }, onLock = phone?.lock, bell = bell, onAct = act, onNavigate = onNavigate,
+                        onOpen = { onOpenItem(it, false) }, onOpenRun = onOpenRun,
+                    )
+                    Column(Modifier.fillMaxWidth().heightIn(max = under).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 4.dp + bar)) {
+                        Column(Modifier.padding(horizontal = DriverEdge)) {
+                            banners()
+                            DriverMessage(state.message?.let { DriverSaid(it) }, Modifier.padding(vertical = 4.dp), centred = false)
+                        }
+                        when {
+                            !onDuty -> WhereYouWork(driver, hubTo, onNavigate, onCallDispatch)
+                            state.vehicleCheck == VehicleCheckStatus.DUE -> Column(Modifier.padding(horizontal = DriverEdge)) {
+                                VehicleCheckForm(state.isSubmittingCheck, onSubmitVehicleCheck)
+                            }
+                            today == null && state.loadFailed -> WhereYouWork(driver, hubTo, onNavigate, onCallDispatch)
+                            today == null -> TodaySkeleton()
+                            else -> UnderTheBlock(driver, state, today, open, onOpenRun, onOpenItem) { WhereYouWork(driver, hubTo, onNavigate, onCallDispatch) }
+                        }
                     }
-                    today == null && state.loadFailed -> WhereYouWork(driver, hubTo, onNavigate, onCallDispatch)
-                    today == null -> TodaySkeleton()
-                    else -> UnderTheBlock(driver, state, today, open, onOpenRun, onOpenItem) { WhereYouWork(driver, hubTo, onNavigate, onCallDispatch) }
                 }
             }
         }

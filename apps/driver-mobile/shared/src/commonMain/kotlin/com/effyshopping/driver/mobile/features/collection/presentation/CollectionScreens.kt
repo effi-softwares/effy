@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.collection.presentation
 
+import com.effyshopping.mobile.kit.ui.EffyPullToRefresh
 import com.effyshopping.driver.mobile.core.presentation.DriverRows
 import com.effyshopping.driver.mobile.core.presentation.DriverGlyph
 import androidx.compose.foundation.background
@@ -131,24 +132,27 @@ fun CollectionRunScreen(
     onOpenStop: (String) -> Unit,
     onCheckIn: () -> Unit,
     onRefresh: () -> Unit,
+    onPull: suspend () -> Unit,
 ) {
     val run = state.run
     val open = rememberIsOpen(run?.opening)
     val next = run?.stops?.filter { !it.status.done }?.minByOrNull { it.sequence }
     Column(Modifier.fillMaxSize()) {
         DriverInlineBar("Collection run", backLabel = "Today", onBack = onBack)
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            state.message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
-            when {
-                run == null && state.isLoading -> DriverRunSkeleton("Stops, in order")
-                run == null -> DriverState(
-                    Res.drawable.lucide_circle_alert, "We couldn't load your run", "This is on us, not you. Try again, or call dispatch if it keeps happening.",
-                    actionLabel = "Try again", onAction = onRefresh, actionIcon = Res.drawable.lucide_refresh_ccw,
-                )
-                else -> RunBody(run, hubName, open, next, onOpenStop, onCheckIn)
+        EffyPullToRefresh(onRefresh = onPull, modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                state.message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
+                when {
+                    run == null && state.isLoading -> DriverRunSkeleton("Stops, in order")
+                    run == null -> DriverState(
+                        Res.drawable.lucide_circle_alert, "We couldn't load your run", "This is on us, not you. Try again, or call dispatch if it keeps happening.",
+                        actionLabel = "Try again", onAction = onRefresh, actionIcon = Res.drawable.lucide_refresh_ccw,
+                    )
+                    else -> RunBody(run, hubName, open, next, onOpenStop, onCheckIn)
+                }
             }
         }
         if (run != null && open) {

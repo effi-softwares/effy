@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile.features.delivery.presentation
 
+import com.effyshopping.mobile.kit.ui.EffyPullToRefresh
 import com.effyshopping.driver.mobile.core.presentation.DriverShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +103,7 @@ fun DeliveryRunScreen(
     onBack: () -> Unit,
     onOpenDrop: (String) -> Unit,
     onRefresh: () -> Unit,
+    onPull: suspend () -> Unit,
     /** What was handed over, and what could not be loaded (each with a reason). */
     onLoadVan: (List<HandedOver>, List<NotLoaded>) -> Unit,
     onOpenReturn: (scan: Boolean) -> Unit,
@@ -184,21 +186,23 @@ fun DeliveryRunScreen(
     }
     Column(Modifier.fillMaxSize()) {
         DriverInlineBar("Delivery run", backLabel = "Today", onBack = onBack)
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            state.message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
-            when {
-                run == null && state.isLoading -> DriverRunSkeleton("Drops, in order")
-                run == null -> DriverState(
-                    Res.drawable.lucide_circle_alert, "We couldn't load your run", "This is on us, not you. Try again, or call dispatch if it keeps happening.",
-                    actionLabel = "Try again", onAction = onRefresh, actionIcon = Res.drawable.lucide_refresh_ccw,
-                )
-                else -> RunBody(run, hubName, open, staged, next, state.isWorking, onOpenDrop, onScanLoad = { loading = true }, onLoadVan = {
-                    if (run.drops.any { it.status == DropStatus.STAGED && it.bagCodes.isNotEmpty() }) accounting = emptyList()
-                    else onLoadVan(emptyList(), emptyList())
-                }, onOpenReturn = onOpenReturn)
+        EffyPullToRefresh(onRefresh = onPull, modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DriverSize.gutter).padding(top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                state.message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
+                when {
+                    run == null && state.isLoading -> DriverRunSkeleton("Drops, in order")
+                    run == null -> DriverState(
+                        Res.drawable.lucide_circle_alert, "We couldn't load your run", "This is on us, not you. Try again, or call dispatch if it keeps happening.",
+                        actionLabel = "Try again", onAction = onRefresh, actionIcon = Res.drawable.lucide_refresh_ccw,
+                    )
+                    else -> RunBody(run, hubName, open, staged, next, state.isWorking, onOpenDrop, onScanLoad = { loading = true }, onLoadVan = {
+                        if (run.drops.any { it.status == DropStatus.STAGED && it.bagCodes.isNotEmpty() }) accounting = emptyList()
+                        else onLoadVan(emptyList(), emptyList())
+                    }, onOpenReturn = onOpenReturn)
+                }
             }
         }
         if (run != null && next != null && open && staged == 0) {
