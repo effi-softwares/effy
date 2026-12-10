@@ -41,12 +41,12 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.sin
 
-private const val STILL_WORKING = "Still working. Your signal may be weak."
+internal const val STILL_WORKING = "Still working. Your signal may be weak."
 
 /** Quick work shows the mark and nothing else: it starts to move only once it has been a moment. */
 private const val MOVES_AFTER_MS = 300f
 private const val MOVES_IN_MS = 700f
-private const val SLOW_AFTER_MS = 8_000L
+internal const val SLOW_AFTER_MS = 8_000L
 
 // The road, in wordmark units: dashes going by under DRIVER, no wider than the word, fading towards both ends.
 private const val ROAD_TOP = 92f

@@ -13,11 +13,15 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.effyshopping.driver.mobile.core.presentation.DriverAlert
+import com.effyshopping.driver.mobile.core.presentation.DriverAlertKind
 import com.effyshopping.driver.mobile.core.presentation.DriverButton
 import com.effyshopping.driver.mobile.core.presentation.DriverButtonStyle
 import com.effyshopping.driver.mobile.core.presentation.DriverChoice
 import com.effyshopping.driver.mobile.core.presentation.DriverSheet
 import com.effyshopping.driver.mobile.core.presentation.DriverTextField
+import com.effyshopping.driver.mobile.resources.Res
+import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 
 /** One package not scanned, as the account sheet lists it. */
 data class Unscanned(val code: String, val title: String, val sub: String? = null)
@@ -32,7 +36,8 @@ sealed interface Accounted {
 /**
  * Accounting for every package not scanned: the driver says of each that it is here or missing (with a
  * reason where the step asks), and the confirm waits until every one is answered; nothing moves by
- * silence. [reasons] are (key, words) pairs; empty means "missing" needs no reason.
+ * silence. [reasons] are (key, words) pairs; empty means "missing" needs no reason. It stays open while
+ * [working]; the caller closes it once the screen moves on, and a refusal shows here as [message].
  */
 @Composable
 fun AccountSheet(
@@ -45,6 +50,7 @@ fun AccountSheet(
     otherKey: String?,
     confirmLabel: String,
     working: Boolean,
+    message: String?,
     onDismiss: () -> Unit,
     onConfirm: (Map<String, Accounted>) -> Unit,
 ) {
@@ -56,7 +62,7 @@ fun AccountSheet(
             is Accounted.Missing -> (reasons.isEmpty() || a.reason != null) && (a.reason != otherKey || !a.note.isNullOrBlank())
         }
     }
-    DriverSheet(title = title, onDismiss = onDismiss, description = description, glyph = DriverGlyph.Scan, beside = true) {
+    DriverSheet(title = title, onDismiss = onDismiss, description = description, glyph = DriverGlyph.Scan, beside = true, locked = working) {
         unscanned.forEach { u ->
             val a = answers[u.code]
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -87,6 +93,7 @@ fun AccountSheet(
                 }
             }
         }
+        if (message != null && !working) DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = message)
         DriverButton(confirmLabel, onClick = { onConfirm(answers.toMap()) }, enabled = complete && !working, loading = working, modifier = Modifier.fillMaxWidth())
     }
 }

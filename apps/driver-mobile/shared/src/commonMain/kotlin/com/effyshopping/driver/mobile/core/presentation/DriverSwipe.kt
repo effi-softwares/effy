@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,14 +25,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -42,11 +48,13 @@ import androidx.compose.ui.unit.dp
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_arrow_right
-import com.effyshopping.driver.mobile.resources.lucide_check
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private const val COMMIT_FRACTION = 0.72f
+/** A commit that starts no work within this (it opened a sheet) springs back. */
+private const val START_WAIT_MS = 400L
 private val Track = 64.dp
 private val Thumb = 56.dp
 private val Inset = 4.dp
@@ -56,8 +64,11 @@ private val ThumbShape = com.effyshopping.mobile.kit.ui.EffySquircleShape(14.dp)
 
 /**
  * Swipe to confirm (canvas `SwipeConfirm`) - for the acts that commit physical facts about packages
- * (collect a stop, check in at the hub). A blue track and thumb; on commit the thumb settles at the end
- * and turns green with a tick.
+ * (collect a stop, check in at the hub). A blue track and thumb.
+ *
+ * While [working], the thumb stays at the end with a spinner and the track says [workingLabel]; after a while
+ * the note says the signal may be weak. When the work ends with the swipe still on screen it was refused, and the
+ * thumb springs back. [enabled] is only "can this be done now", never "busy".
  *
  * Cancellable: a release before 72% springs back and nothing happens. Operable without the gesture:
  * the track carries a click action for switch and screen-reader users.
@@ -68,66 +79,85 @@ private val ThumbShape = com.effyshopping.mobile.kit.ui.EffySquircleShape(14.dp)
 fun DriverSwipeToConfirm(
     label: String,
     onConfirm: () -> Unit,
+    working: Boolean,
+    workingLabel: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     note: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
     var committed by remember { mutableStateOf(false) }
+    var slow by remember { mutableStateOf(false) }
+    val offset = remember { Animatable(0f) }
+    val workingNow by rememberUpdatedState(working)
+    val busy = working || committed
+    fun reset() = scope.launch { committed = false; offset.animateTo(0f, spring()) }
+    fun commit() {
+        committed = true
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onConfirm()
+        scope.launch { delay(START_WAIT_MS); if (!workingNow) reset() }
+    }
+    LaunchedEffect(working) {
+        slow = false
+        if (working) { delay(SLOW_AFTER_MS); slow = true } else if (committed) reset()
+    }
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (note != null) {
-            Text(note, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        val line = if (working && slow) STILL_WORKING else note
+        if (line != null) {
+            Text(line, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .height(Track)
                 .clip(DriverShape.card)
-                .background(if (!enabled) scheme.surfaceVariant else if (committed) EffyRoles.brandMuted else EffyRoles.primaryMuted)
+                .background(if (!enabled) scheme.surfaceVariant else EffyRoles.primaryMuted)
                 .semantics {
                     role = Role.Button
-                    contentDescription = "$label. Swipe right to confirm."
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = if (working) workingLabel else "$label. Swipe right to confirm."
                     onClick(label = label) {
-                        if (enabled && !committed) {
-                            committed = true
-                            onConfirm()
-                        }
+                        if (enabled && !busy) commit()
                         true
                     }
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
             val maxPx = with(density) { (maxWidth - Thumb - Inset * 2).toPx() }
-            val offset = remember { Animatable(0f) }
-            LaunchedEffect(enabled) { if (enabled && !committed) offset.snapTo(0f) }
-            val progress = if (maxPx > 0f) (offset.value / maxPx).coerceIn(0f, 1f) else 0f
-            val ink = if (!enabled) scheme.onSurfaceVariant else if (committed) EffyRoles.brand else EffyRoles.link
+            LaunchedEffect(enabled) { if (enabled && !busy) offset.snapTo(0f) }
+            // Sent from a sheet, the thumb shows it too: at the end.
+            val x = if (working) maxPx else offset.value
+            val progress = if (maxPx > 0f) (x / maxPx).coerceIn(0f, 1f) else 0f
+            val ink = if (!enabled) scheme.onSurfaceVariant else EffyRoles.link
             Text(
-                label,
+                if (working) workingLabel else label,
                 style = MaterialTheme.typography.titleMedium,
                 color = ink,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.fillMaxWidth().padding(start = Thumb + Inset * 2, end = 16.dp).alpha(1f - progress * 0.8f),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(start = if (working) 16.dp else Thumb + Inset * 2, end = if (working) Thumb + Inset * 2 else 16.dp)
+                    .alpha(if (working) 1f else 1f - progress * 0.8f),
             )
             Box(
                 Modifier
-                    .offset { IntOffset(offset.value.roundToInt(), 0) }
+                    .offset { IntOffset(x.roundToInt(), 0) }
                     .padding(Inset)
                     .size(Thumb)
                     .clip(ThumbShape)
-                    .background(if (!enabled) scheme.outline else if (committed) EffyRoles.brandFill else scheme.primary)
+                    .background(if (!enabled) scheme.outline else scheme.primary)
                     .draggable(
-                        enabled = enabled && !committed,
+                        enabled = enabled && !busy,
                         orientation = Orientation.Horizontal,
                         state = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceIn(0f, maxPx)) } },
                         onDragStopped = {
                             if (offset.value >= maxPx * COMMIT_FRACTION) {
-                                committed = true
+                                commit()
                                 offset.animateTo(maxPx, tween(120))
-                                onConfirm()
                             } else {
                                 offset.animateTo(0f, spring())
                             }
@@ -135,11 +165,11 @@ fun DriverSwipeToConfirm(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                DriverIcon(
-                    if (committed) Res.drawable.lucide_check else Res.drawable.lucide_arrow_right,
-                    size = 22.dp,
-                    tint = if (committed) EffyRoles.brandForeground else scheme.onPrimary,
-                )
+                if (working) {
+                    CircularProgressIndicator(Modifier.size(22.dp), color = scheme.onPrimary, strokeWidth = 2.5.dp)
+                } else {
+                    DriverIcon(Res.drawable.lucide_arrow_right, size = 22.dp, tint = scheme.onPrimary)
+                }
             }
         }
     }

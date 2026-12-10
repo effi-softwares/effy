@@ -134,9 +134,10 @@ fun DeliveryRunScreen(
                     otherKey = MissingReason.OTHER.name,
                     confirmLabel = "Finish loading",
                     working = state.isWorking,
+                    message = state.message,
                     onDismiss = { accounting = null },
+                    // The sheet stays until the van is loaded (nothing is left staged) or refused.
                     onConfirm = { answers ->
-                        accounting = null
                         val here = answers.filterValues { it == Accounted.Here }.keys.map { HandedOver(it, HandMethod.MANUAL) }
                         val missing = answers.mapNotNull { (code, a) ->
                             (a as? Accounted.Missing)?.let { NotLoaded(code, MissingReason.valueOf(it.reason ?: MissingReason.OTHER.name), it.note) }
@@ -171,7 +172,7 @@ fun DeliveryRunScreen(
             completeVerb = "starting the run",
             working = state.isWorking, message = state.message,
             onBack = { loading = false },
-            onComplete = { handed -> loading = false; onLoadVan(handed, emptyList()) },
+            onComplete = { handed -> onLoadVan(handed, emptyList()) },
             fallbackLabel = "Can't scan? Mark all loaded",
             onFallback = { loading = false; accounting = emptyList() },
             onFallbackWith = { scanned -> loading = false; accounting = scanned },
@@ -389,7 +390,7 @@ fun ReturnHubScreen(
             completeVerb = "checking them in",
             working = state.isWorking, message = state.message,
             onBack = { scanning = false },
-            onComplete = { handed -> scanning = false; onReturn(handed) },
+            onComplete = { handed -> onReturn(handed) },
             fallbackLabel = "Can't scan? Check in by hand",
             onFallback = { scanning = false },
         )
@@ -444,7 +445,9 @@ fun ReturnHubScreen(
             DriverActionBar {
                 DriverSwipeToConfirm(
                     if (codes) "Swipe to check in without scanning" else "Swipe to check them in",
-                    onConfirm = { onReturn(emptyList()) }, enabled = !state.isWorking,
+                    onConfirm = { onReturn(emptyList()) },
+                    working = state.isWorking,
+                    workingLabel = "Checking them in…",
                     note = if (codes) "Fallback - use only if the labels won't scan" else "At the hub with the parcels",
                 )
             }

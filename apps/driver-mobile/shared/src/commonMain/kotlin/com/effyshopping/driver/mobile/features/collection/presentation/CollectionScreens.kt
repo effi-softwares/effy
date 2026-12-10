@@ -22,8 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -321,10 +319,10 @@ fun ShopStopScreen(
                 otherKey = "other",
                 confirmLabel = "Collect",
                 working = state.isWorking,
+                message = state.message,
                 onDismiss = { accounting = null },
+                // The sheet stays until the stop is collected (the screen closes) or refused.
                 onConfirm = { answers ->
-                    accounting = null
-                    scanning = false
                     val methods = scanned.associate { it.code to it.method } +
                         answers.filterValues { it == Accounted.Here }.keys.associateWith { HandMethod.MANUAL }
                     val missing = answers.mapNotNull { (code, a) -> (a as? Accounted.Missing)?.let { MissingBag(code, it.reason ?: "not_at_shop", it.note) } }
@@ -359,7 +357,6 @@ fun ShopStopScreen(
         return
     }
     var checking by rememberSaveable(stop.stopId) { mutableStateOf(false) }
-    var swipeKey by rememberSaveable(stop.stopId) { mutableIntStateOf(0) }
     val ticked = stop.packages.count { it.key in state.confirmedPackageIds }
     val reported = stop.packages.count { it.key in state.reportedPackages }
     val unticked = stop.packages.filter { it.key !in state.confirmedPackageIds && it.key !in state.reportedPackages }
@@ -425,18 +422,18 @@ fun ShopStopScreen(
         }
         if (!alreadyCollected) {
             DriverActionBar {
-                key(swipeKey) {
-                    DriverSwipeToConfirm(
-                        "Swipe to confirm collected",
-                        enabled = open && !state.isWorking,
-                        note = buildList {
-                            add("$ticked ticked")
-                            if (reported > 0) add("$reported ${state.reportedPackages.values.firstOrNull()?.kind?.lowercase() ?: "reported"}")
-                            if (unticked.isNotEmpty()) add("${unticked.size} not ticked yet")
-                        }.joinToString(" · "),
-                        onConfirm = { if (unticked.isEmpty()) onCollect() else checking = true },
-                    )
-                }
+                DriverSwipeToConfirm(
+                    "Swipe to confirm collected",
+                    working = state.isWorking,
+                    workingLabel = "Collecting…",
+                    enabled = open,
+                    note = buildList {
+                        add("$ticked ticked")
+                        if (reported > 0) add("$reported ${state.reportedPackages.values.firstOrNull()?.kind?.lowercase() ?: "reported"}")
+                        if (unticked.isNotEmpty()) add("${unticked.size} not ticked yet")
+                    }.joinToString(" · "),
+                    onConfirm = { if (unticked.isEmpty()) onCollect() else checking = true },
+                )
             }
         }
     }
@@ -455,11 +452,14 @@ fun ShopStopScreen(
                 title = if (unticked.size == 1) "1 package isn't ticked" else "${unticked.size} packages aren't ticked",
                 description = "${first.ref} · ${coverage(first)} · to ${first.destinationSuburb}. Is it in the van?",
                 glyph = DriverGlyph.Package,
-                onDismiss = { checking = false; swipeKey++ },
+                onDismiss = { checking = false },
+                locked = state.isWorking,
             ) {
-                DriverButton(if (unticked.size == 1) "Yes, it's in the van - collect" else "Yes, they're all in the van - collect", onClick = { checking = false; onCollect() }, modifier = Modifier.fillMaxWidth())
-                DriverButton("No - report a problem", onClick = { checking = false; swipeKey++; reporting = first.key }, style = DriverButtonStyle.Outline, modifier = Modifier.fillMaxWidth())
-                DriverButton("Go back and check", onClick = { checking = false; swipeKey++ }, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
+                // Stays open while sending: collected, the screen closes; refused, it says why here.
+                if (state.message != null && !state.isWorking) DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = state.message)
+                DriverButton(if (unticked.size == 1) "Yes, it's in the van - collect" else "Yes, they're all in the van - collect", onClick = onCollect, loading = state.isWorking, modifier = Modifier.fillMaxWidth())
+                DriverButton("No - report a problem", onClick = { checking = false; reporting = first.key }, enabled = !state.isWorking, style = DriverButtonStyle.Outline, modifier = Modifier.fillMaxWidth())
+                DriverButton("Go back and check", onClick = { checking = false }, enabled = !state.isWorking, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -655,9 +655,10 @@ fun HubCheckinScreen(
                     otherKey = null,
                     confirmLabel = "Check in",
                     working = state.isWorking,
+                    message = state.message,
                     onDismiss = { accounting = null },
+                    // The sheet stays until the check-in is answered (the screen moves on) or refused.
                     onConfirm = { answers ->
-                        accounting = null
                         val here = answers.filterValues { it == Accounted.Here }.keys.map { HandedOver(it, HandMethod.MANUAL) }
                         onCheckIn(scanned + here, answers.filterValues { it is Accounted.Missing }.keys.map { MissingBag(it, "not_in_van") })
                     },
@@ -691,7 +692,7 @@ fun HubCheckinScreen(
             working = state.isWorking,
             message = state.message,
             onBack = { scanning = false },
-            onComplete = { handed -> scanning = false; onCheckIn(handed, emptyList()) },
+            onComplete = { handed -> onCheckIn(handed, emptyList()) },
             fallbackLabel = "Can't scan? Check in without scanning",
             onFallback = { scanning = false; accounting = emptyList() },
             onFallbackWith = { scanned -> scanning = false; accounting = scanned },
@@ -745,7 +746,8 @@ fun HubCheckinScreen(
                 DriverSwipeToConfirm(
                     "Swipe to check in",
                     onConfirm = { if (scannable) accounting = emptyList() else onCheckIn(emptyList(), emptyList()) },
-                    enabled = !state.isWorking,
+                    working = state.isWorking,
+                    workingLabel = "Checking in…",
                     note = when {
                         scannable -> "Without scanning - only if the labels won't scan"
                         run != null && inVan == 0 -> "Nothing to hand over. This ends the run."

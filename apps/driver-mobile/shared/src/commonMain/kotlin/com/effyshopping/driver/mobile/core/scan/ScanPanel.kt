@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,6 +85,8 @@ import com.effyshopping.driver.mobile.core.presentation.DriverIcon
 import com.effyshopping.driver.mobile.core.presentation.DriverInlineBar
 import com.effyshopping.driver.mobile.core.presentation.DriverNumberCircle
 import com.effyshopping.driver.mobile.core.presentation.DriverProgress
+import com.effyshopping.driver.mobile.core.presentation.SLOW_AFTER_MS
+import com.effyshopping.driver.mobile.core.presentation.STILL_WORKING
 import com.effyshopping.driver.mobile.core.presentation.DriverSheet
 import com.effyshopping.driver.mobile.core.presentation.DriverSize
 import com.effyshopping.driver.mobile.core.theme.EffyRoles
@@ -310,6 +314,9 @@ fun ScanPanel(
                 count = total,
                 verb = completeVerb,
                 working = working || completed,
+                // Sent and still here: refused. The scans are kept for another try.
+                refused = completed && !working && message != null,
+                onRetry = { onComplete(session.scanned.map { HandedOver(it, methods[it] ?: HandMethod.MANUAL) }) },
                 onUndo = {
                     order.removeLastOrNull()?.let { session.forget(it); methods.remove(it) }
                     completed = false
@@ -639,9 +646,9 @@ private fun GroupRow(g: ScanGroup, scanned: Int, total: Int) {
     }
 }
 
-/** All in: a green bar counts three seconds with Undo, then the step completes by itself. */
+/** All in: a green bar counts three seconds with Undo, then the step completes by itself; refused, it offers Try again. */
 @Composable
-private fun AutoCompleteBar(count: Int, verb: String, working: Boolean, onUndo: () -> Unit, onGo: () -> Unit) {
+private fun AutoCompleteBar(count: Int, verb: String, working: Boolean, refused: Boolean, onUndo: () -> Unit, onGo: () -> Unit, onRetry: () -> Unit) {
     val clock = remember { Animatable(0f) }
     var left by remember { mutableIntStateOf(3) }
     LaunchedEffect(Unit) {
@@ -649,27 +656,41 @@ private fun AutoCompleteBar(count: Int, verb: String, working: Boolean, onUndo: 
         onGo()
     }
     LaunchedEffect(Unit) { clock.animateTo(1f, tween(3_000, easing = LinearEasing)) }
+    val sending = working && !refused
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(sending) { slow = false; if (sending) { delay(SLOW_AFTER_MS); slow = true } }
     Column(
-        Modifier.fillMaxWidth().background(EffyRoles.brandMuted)
+        Modifier.fillMaxWidth().background(if (refused) EffyRoles.problemMuted else EffyRoles.brandMuted)
             .navigationBarsPadding()
             .padding(horizontal = DriverSize.gutter, vertical = 16.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "All $count scanned - $verb." },
+            .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = if (refused) "Not sent. Your $count scans are kept." else "All $count scanned - $verb." },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(EffyRoles.brandFill), contentAlignment = Alignment.Center) {
-                DriverIcon(Res.drawable.lucide_check, size = 20.dp, tint = EffyRoles.brandForeground)
+            Box(Modifier.size(36.dp).clip(CircleShape).background(if (refused) EffyRoles.problemFill else EffyRoles.brandFill), contentAlignment = Alignment.Center) {
+                when {
+                    refused -> DriverIcon(Res.drawable.lucide_rotate_ccw, size = 20.dp, tint = EffyRoles.onProblemFill)
+                    sending -> CircularProgressIndicator(Modifier.size(18.dp), color = EffyRoles.brandForeground, strokeWidth = 2.dp)
+                    else -> DriverIcon(Res.drawable.lucide_check, size = 20.dp, tint = EffyRoles.brandForeground)
+                }
             }
             Column(Modifier.weight(1f)) {
-                Text("All $count scanned - $verb…", color = EffyRoles.brand, style = MaterialTheme.typography.titleMedium)
+                Text(if (refused) "Not sent" else "All $count scanned - $verb…", color = if (refused) EffyRoles.problem else EffyRoles.brand, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (working || left == 0) "Sending now" else "Sending in $left ${if (left == 1) "second" else "seconds"}",
+                    when {
+                        refused -> "Your $count scans are kept."
+                        sending && slow -> STILL_WORKING
+                        working || left == 0 -> "Sending now"
+                        else -> "Sending in $left ${if (left == 1) "second" else "seconds"}"
+                    },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (!working && left > 0) DriverButton("Undo", onClick = onUndo, style = DriverButtonStyle.Outline, compact = true)
+            if (refused) DriverButton("Try again", onClick = onRetry, compact = true)
+            else if (!working && left > 0) DriverButton("Undo", onClick = onUndo, style = DriverButtonStyle.Outline, compact = true)
         }
-        DriverProgress(clock.value, done = true)
+        if (sending) LinearProgressIndicator(Modifier.fillMaxWidth(), color = EffyRoles.brand, trackColor = EffyRoles.brandMuted)
+        else if (!refused) DriverProgress(clock.value, done = true)
     }
 }
 

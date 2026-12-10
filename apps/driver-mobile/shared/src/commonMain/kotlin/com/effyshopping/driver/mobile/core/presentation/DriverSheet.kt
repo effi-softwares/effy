@@ -23,9 +23,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
@@ -53,11 +56,14 @@ fun DriverSheet(
     /** What the sheet is about, moving: over a centred title (the sheets that ask one thing), or [beside] it (the ones filled in). */
     glyph: DriverGlyph? = null,
     beside: Boolean = false,
+    /** It can't be closed: what it asked is being sent. */
+    locked: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val held by rememberUpdatedState(locked)
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { if (!held) onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !held }),
         sheetMaxWidth = 640.dp,
         shape = EffyStorefrontShape.sheetTop,
         containerColor = MaterialTheme.colorScheme.surface,

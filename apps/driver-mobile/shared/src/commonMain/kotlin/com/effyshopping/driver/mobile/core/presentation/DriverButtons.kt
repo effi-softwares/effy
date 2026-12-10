@@ -66,7 +66,8 @@ fun DriverButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     val (fill, fg) = when {
-        !enabled -> scheme.surfaceVariant to scheme.onSurfaceVariant
+        // Loading keeps the colour: grey means "can't", not "sending".
+        !enabled && !loading -> scheme.surfaceVariant to scheme.onSurfaceVariant
         style == DriverButtonStyle.Primary -> scheme.primary to scheme.onPrimary
         style == DriverButtonStyle.Problem -> EffyRoles.problemFill to EffyRoles.onProblemFill
         style == DriverButtonStyle.Secondary -> scheme.surfaceVariant to scheme.onSurface
