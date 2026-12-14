@@ -1,6 +1,8 @@
 # How store reviewers get into both apps: research and proposal
 
-Researched 2026-12-08 for the first store release of the customer app and the driver app. ⚠ **Built as feature 129**
+Researched 2026-12-08 for the first store release of the customer app and the driver app. ⚠ **Amendment B (2026-12-12)** made it
+two review sets that never meet (one per store, ordinary names, own shop, vans and phones; constitution v4.6.0) - the four
+`hello+` addresses below are retired. ⚠ **Built as feature 129**
 (`specs/129-store-review-access/`, 2026-12-09): the store texts are in [review/](./review/). What follows is the research. The open list stays [before-submitting.md](./before-submitting.md).
 
 ## What the stores require

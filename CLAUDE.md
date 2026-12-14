@@ -428,10 +428,11 @@ Observable and measurable from day one (constitution Principle VII; full detail 
   - Both land in one inbox, so the choice is about what the address *says*, not where it goes. ⚠ They
     are approved for platform use - not a licence to invent a **third** address. Anything else is
     asked for.
-  - ⚠ **Four review addresses (constitution v4.4.0, 129)** - `hello+review-apple@`, `hello+review-google@` (review
-    customers), `hello+driver-apple@`, `hello+driver-google@` (review drivers), all `@effyshopping.com`, for the App Store /
-    Google Play review accounts ONLY. Written once in `@effy/shared-types/review-access.ts`; `review-addresses.guard.test.ts`
-    fails them elsewhere and fails any other `hello+` address.
+  - ⚠ **Six review addresses (constitution v4.6.0, 129 B)** - ordinary people's names, Workspace aliases of the operator's
+    account, for the two review sets ONLY: App Store set `olivia.hart@` (customer), `liam.brooks@`, `noah.reid@` (drivers);
+    Google Play set `emma.lane@` (customer), `jack.turner@`, `ava.collins@` (drivers), all `@effyshopping.com`. Written once in
+    `@effy/shared-types/review-access.ts`; `review-addresses.guard.test.ts` fails them elsewhere and fails ANY `hello+` address
+    outside the history (v4.4.0's four `hello+` review addresses are retired).
 - Enforced mechanically in `infra/envs/dev/variables.tf` (a validation block on `alert_email` that
   rejects the banned address) and by constitution v1.12.0.
 
@@ -497,17 +498,23 @@ sign-in on those). ⚠ Whether a token began by PIN is `phone_pin_grant`'s word,
 off an Effy phone, every queued step has an `owner`, and a new per-driver store goes in `AppContainer.clearDriver`
 (`DriverStoresGuardTest`). Words: `shared-phones.ts` and its Kotlin twin.
 
-⚠ **A REVIEW DRIVER (129, constitution v4.4.0)** - two driver accounts marked in back-office › Settings › Review access sign in
-with a reusable six-digit code, only while review access is on (an end date ≤ 30 days; on = `review_access_on()`), checked in the
+⚠ **TWO REVIEW SETS THAT NEVER MEET (129 B, constitution v4.6.0)** - `apple` (App Store review) and `google` (Google Play review)
+are internal keys a reviewer never reads (`REVIEW_SETS`). Each set has a customer, two drivers, its own hidden demo shop
+(`shop.review_set`), its own vans (`vehicle.review_set`, issued only to its drivers - `issueVehicle`), its own phone setup code and
+review phones (`shared_phone.review_set`), and its own switch and end date (`review_access`, one row per set,
+`review_access_on(set)`). Nothing of one set reaches the other (`review.container.test.ts`, `phones.container.test.ts`). Every name
+a reviewer reads is an ordinary one, never "review"/"demo"/a store (`review-access.test.ts`).
+⚠ **A REVIEW DRIVER (129, constitution v4.4.0)** - four driver accounts (two per set) marked in back-office › Settings › Review
+access sign in with their set's ONE reusable six-digit code, only while their set is on (an end date ≤ 30 days), checked in the
 same Cognito challenge from a grant mirrored into the OTP table (`review#<pool>#<sub>`). ONE writer of review state and the grant:
-`@effy/edge-shared/review`. No email is sent to a review driver; while access is off it cannot be used (`signed_out`). It gets
-only demo work at the hidden demo shop. ⚠ **REVIEW DATA IS KEPT APART BY TWO PREDICATES** - `realOrderSql` / `realPackageSql`
+`@effy/edge-shared/review`. No email is sent to a review driver; while its set is off it cannot be used (`signed_out`). It gets
+only its own set's demo work at its set's demo shop. ⚠ **REVIEW DATA IS KEPT APART BY TWO PREDICATES** - `realOrderSql` / `realPackageSql`
 (`review/sql.ts`); a review order (`order.review = 'order'`) has NO packages; `review.guard.test.ts` holds the reader list.
-⚠ **A REVIEW PHONE (129 A, constitution v4.5.0)** - one reusable review setup code (Settings › Review access › Review phones,
-digest only) makes a reviewer's own phone "Review phone N" while access is on, at most ten. Only review drivers sign in on a
-review phone and a review driver on no other (roster + `startSession`, 409 `driver_unavailable`); review phones are REMOVED
-(never deleted - a deleted phone stays stuck as an Effy phone) when access ends. Operator tools: `make review-ready` /
-`review-check` / `seed-fleet` / `reset-drivers`.
+⚠ **A REVIEW PHONE (129 A, constitution v4.5.0)** - a set's reusable setup code (digest only) makes a reviewer's own phone one of
+THAT set's phones ("Effy phone N") while the set is on, at most ten per set. Only that set's drivers sign in on it and a review
+driver on no other phone (roster + `startSession`, 409 `driver_unavailable`); a set's phones are REMOVED (never deleted - a
+deleted phone stays stuck as an Effy phone) when it ends. Operator tools: `make review-seed` (the postcode) / `review-ready SET=`
+/ `review-check SET=` / `review-retire` / `seed-fleet` / `reset-drivers`.
 
 ⚠ **DELETING AN ACCOUNT (122)** - closes at once, erased after 30 days. A refused account is never guessed at: `/me` answers one
 uniform 403 and the client reads `GET /customer/v1/closure` to learn whether it is closing (date + Restore) or barred (contact us,
@@ -753,7 +760,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
-- **129-store-review-access** - Store Reviewer Access (four review accounts at the approved hello+ addresses; back-office Settings › Review access with an end date; review drivers sign in with a reusable code (constitution v4.4.0) and always have open demo work at a hidden demo shop; review customers pay with points, their orders have no packages and are cancelled after 24 h; prepared history and a daily points top-up; four store texts; `make review-ready` / `review-check` / `seed-fleet` / `reset-drivers`) - deployed to dev 2026-12-09; not walked
+- **129-store-review-access** - Store Reviewer Access (amendment B 2026-12-12: two review sets that never meet - App Store and Google Play each get a customer, two drivers, a demo shop, vans, phone setup code, review phones and switch; six ordinary-name addresses replace the four hello+ ones (constitution v4.6.0); `make review-retire`. Before: back-office Settings › Review access with an end date; review drivers sign in with a reusable code (constitution v4.4.0) and always have open demo work at a hidden demo shop; review customers pay with points, their orders have no packages and are cancelled after 24 h; prepared history and a daily points top-up; four store texts; `make review-ready` / `review-check` / `seed-fleet` / `reset-drivers`) - deployed to dev 2026-12-09; amendment B built 2026-12-12, not migrated, deployed or walked
 - **128-in-app-documents** - In-App Documents (amendment A 2026-12-09: customer help as one document, driver common questions in the handbook, generated open-source licences; both apps draw their audience's documents natively and offline - the driver's privacy notice, terms and handbook no longer open the browser; the wording is the repo's Markdown, published to the media CDN by `make legal-docs` with no app release, dev automatically from GitHub; the built-in copy until then; refusals listed in the publish contract) - complete in dev 2026-12-09 (applied, published, deployed, walked); prod publish waits for the gaps
 - **127-category-pictures** - Category Pictures (3D cut-out pictures per category, drawn whole in the app's and website's aisle wells; back-office Upload pictures matches files to categories by key; the server keeps a PNG/WebP with transparency ≥ 512 px only; the app loads a copy sized to the well and prefetches each browse level; pictures produced in `~/Projects/category-icon-kit`) - built 2026-12-03; not deployed or walked
 - **126-home-hero** - Home Hero (the top of Home is staff-written slides, never promotions: words with limits, any colour held to AA by `heroInk` with the words' colour chosen on the server, a transparent PNG/WebP or a safe SVG (converted to WebP by the media worker), a destination, a schedule; any number, ordered by drag; back-office › Home hero with a live phone preview in light and dark; the app's poster and the website's hero draw the same slides; no slide → a plain blue header; constitution v4.3.0; staff gateway 233/300) - built 2026-12-02; not migrated, deployed or walked

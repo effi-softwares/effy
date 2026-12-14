@@ -2,6 +2,8 @@
 // phone that never leaves it. The canonical string is pinned to `phone-signature.fixtures.json` on both sides.
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 
+import type { ReviewSet } from "@effy/shared-types";
+
 import type { Queryable } from "../lib/db";
 import { PhoneRequestError } from "./errors";
 
@@ -102,8 +104,8 @@ async function firstUse(db: Queryable, spkiDer: Buffer, nonce: string): Promise<
 export interface VerifiedPhone {
   id: string;
   name: string;
-  /** A store reviewer's phone (129 A): only review drivers sign in on it. */
-  review: boolean;
+  /** A store reviewer's phone (129 A) and its review set (amendment B): only that set's drivers sign in on it. Null: a real phone. */
+  reviewSet: ReviewSet | null;
 }
 
 /**
@@ -114,8 +116,8 @@ export interface VerifiedPhone {
 export async function verifyPhoneRequest(db: Queryable, event: SignedEvent, now: Date = new Date()): Promise<VerifiedPhone> {
   const headers = headersOf(event);
   if (!headers || !UUID.test(headers.phoneId) || !timeIsNear(headers.time, now)) throw new PhoneRequestError("unrecognised");
-  const { rows } = await db.query<{ id: string; name: string; public_key: Buffer; removed: boolean; review: boolean }>(
-    `SELECT id::text AS id, name, public_key, removed_at IS NOT NULL AS removed, review FROM public.shared_phone WHERE id = $1`,
+  const { rows } = await db.query<{ id: string; name: string; public_key: Buffer; removed: boolean; review_set: ReviewSet | null }>(
+    `SELECT id::text AS id, name, public_key, removed_at IS NOT NULL AS removed, review_set FROM public.shared_phone WHERE id = $1`,
     [headers.phoneId],
   );
   const row = rows[0];
@@ -127,7 +129,7 @@ export async function verifyPhoneRequest(db: Queryable, event: SignedEvent, now:
     `UPDATE public.shared_phone SET last_seen_at = now() WHERE id = $1 AND last_seen_at < now() - interval '1 minute'`,
     [row.id],
   );
-  return { id: row.id, name: row.name, review: row.review };
+  return { id: row.id, name: row.name, reviewSet: row.review_set };
 }
 
 /** Registration: the request must be signed by the very key it registers, proving the phone holds it. */

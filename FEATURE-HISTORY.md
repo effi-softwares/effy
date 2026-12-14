@@ -40,6 +40,33 @@ Principle IV's second bounded exception (review drivers' reusable code) and the 
   back-office Review phones section. ⚠ `make reset-drivers` now MARKS phones removed - deleting them left a real iPhone
   stuck ("Couldn't sign you in": the server said "unrecognised", which the app never acts on; reinstall clears it).
   Proved: `phones.container.test.ts` review phones (4), fleet review + driver phone containers, back-office 515.
+- **Amendment B - two review sets that never meet (2026-12-12, constitution v4.6.0)**. **Built 2026-12-12; not migrated,
+  deployed or walked.** The operator wanted each store's reviewers to see nothing of the other's, and ordinary names instead of
+  `hello+driver-apple@`-style addresses. Researched first: App Store 2.1 / 2.3.1 and Play's App access policy limit neither the
+  number of demo accounts, their names, nor separate data per store. Now `apple` and `google` sets (`REVIEW_SETS`,
+  `REVIEW_ACCOUNTS` in `review-access.ts`), each: a customer + two drivers at six Workspace-alias addresses (Olivia Hart, Liam
+  Brooks, Noah Reid / Emma Lane, Jack Turner, Ava Collins), its own demo shop (Corner Larder / Laneway Pantry, `shop.review_set`,
+  made by `ensureReviewShop` from `REVIEW_SETS`), its own vans (EFY-901/902, EFY-911/912, `vehicle.review_set`; `issueVehicle`
+  refuses a set's van to anyone else and a real van to a review driver), its own phone setup code and phones
+  (`shared_phone.review_set`; a phone lists only its set's drivers - the first version listed BOTH stores' drivers on every
+  review phone), its own switch (`review_access` one row per set, `review_access_on(set)`), ONE driver code per set shared by its
+  two drivers. Recipients and the customer's "Home" address are fictional people on fictional streets in "Kingsmere" at the demo
+  postcode. ⚠ The first version's `review-ready` issued ANY free van - in production a real van would have gone to a reviewer;
+  now each set makes its own. Migration `20261212090000_review_sets.sql` (old readers keep working: `is_demo` and
+  `shared_phone.review` became GENERATED; the no-argument `review_access_on()` stays as "any set on" until a later migration
+  drops it). Routes renamed, count unchanged (10): `PUT …/review-access/sets/{set}`, `POST …/sets/{set}/code`,
+  `POST …/sets/{set}/phone-code`. Back-office page: one section per set + Shared; tour RA v2. Tools: `make review-seed` now
+  writes only the postcode; `review-ready` / `review-check` take `SET=apple|google|both`; new `make review-retire` (unmarks and
+  offboards the old hello+ accounts, read from the database; `DRY_RUN=1`). `db/seeds/061_fleet_dev.sql` deleted (it deleted
+  every vehicle). Store texts per set; `check-review-texts.mjs` fails a text naming the other set. Plan:
+  [specs/129-store-review-access/amendment-b-plan.md](specs/129-store-review-access/amendment-b-plan.md).
+  Verified: migration up → down → up on old-shape data (local Postgres 18, goose); `phones.container.test.ts` 28 (per-set phones),
+  `review.container.test.ts` 10 (two shops, no mixing, one set off), driver phone 7; unit suites shared (1 pre-existing failure:
+  `driver-avatar-v1-put` change-map), fleet, driver, auth, back-office 515, shared-types (1 pre-existing: package-status guard).
+  **Operator steps**: create the six Workspace aliases (receipts and account emails go to them) → `make db-up ENV=dev` →
+  `SERVICE=driver` → `SERVICE=fleet` → `SERVICE=fleet-review` → back-office → `make review-retire ENV=dev DRY_RUN=1`, then without
+  → `make review-ready ENV=dev UNTIL=<date>` → `make review-check ENV=dev` → `make store-texts`. Later: a migration dropping
+  `review_access_on()` (no argument) once those deploys are live.
 - **Operator tools (2026-12-10)**, all through the writers above and the fleet service's own (`apis/edge-api/fleet/scripts/`,
   run by `scripts/review-tools.sh`): `make review-ready ENV=… UNTIL=<date>` (makes the four accounts - a customer's record
   through the app's own password sign-in and `/me` - marks them, sets a driver code only when none is set (`NEW_CODES=1`

@@ -1,5 +1,14 @@
 # Contract: back-office ↔ `fleet-review` (staff gateway)
 
+> ⚠ **Amendment B (2026-12-12) changed this contract.** Ten routes still, three now per review set:
+> `PUT /fleet/v1/review-access/sets/{set}` (switch and end date, `{set}` = `apple` | `google`, `404 unknown_set`),
+> `POST /fleet/v1/review-access/sets/{set}/code` (the set's ONE driver code, both its drivers; `201 { code, setAt }`),
+> `POST /fleet/v1/review-access/sets/{set}/phone-code` (the set's phone setup code). Slots are six
+> (`apple-customer`, `apple-driver-1`, `apple-driver-2`, `google-…`); `not_a_driver_slot` is gone. `ReviewAccessView` is
+> now `{ sets: ReviewSetView[2], demoPostcode, lastUpkeepAt, mayEdit }` - each `ReviewSetView` carries its own
+> `on/endsAt/endsSoon/turnedOnBy`, `driverCode`, `phoneCode`, `shop`, `vans` and three `accounts` (each with `set` and
+> `person`). The authoritative types are `@effy/shared-types/review-access.ts`; the rest of this file is the first version.
+
 New stack `fleet-review` from the `fleet` source (`apis/edge-api/fleet/serverless.review.yml`). Nine routes. Every
 back-office role may read; **admin** only may write (from the staff record, 119; anything else `403 forbidden`). Every
 write appends a `review_access_change` row, writes `admin.audit_log`, rewrites the grants after commit, and announces

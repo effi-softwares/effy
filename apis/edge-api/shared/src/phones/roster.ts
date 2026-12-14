@@ -3,7 +3,7 @@
 import { initialsOf, OPERATING_TZ, phoneWords, shortName, type RosterPerson, type RosterResponse } from "@effy/shared-types";
 
 import type { Queryable } from "../lib/db";
-import { isReviewDriverSql, realDriverSql } from "../review/sql";
+import { realDriverSql, reviewSetOfDriverSql } from "../review/sql";
 import { phonePausedUntil } from "./pin";
 import type { VerifiedPhone } from "./signature";
 
@@ -43,9 +43,9 @@ const PEOPLE = `
     LEFT JOIN here ON here.driver_id = d.id
     LEFT JOIN public.driver_pin p ON p.driver_id = d.id
    WHERE d.status = 'active'
-     -- 129 A: a review phone offers the review drivers, always; any other phone never offers one.
-     AND (($4 AND ${isReviewDriverSql("d.id")})
-          OR (NOT $4 AND ${realDriverSql("d.id")} AND (today.driver_id IS NOT NULL OR here.driver_id IS NOT NULL)))
+     -- 129 A, amendment B: a review phone offers its OWN set's drivers, always; any other phone never offers a review driver.
+     AND (($4::text IS NOT NULL AND ${reviewSetOfDriverSql("d.id")} = $4::text)
+          OR ($4::text IS NULL AND ${realDriverSql("d.id")} AND (today.driver_id IS NOT NULL OR here.driver_id IS NOT NULL)))
    ORDER BY today.at NULLS LAST, here.last_here DESC NULLS LAST, d.name, d.id`;
 
 const clock = (at: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: OPERATING_TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
@@ -61,8 +61,8 @@ function lineOf(r: Row): string {
   return phoneWords("line.date", { date: dayMonth(r.last_here) });
 }
 
-async function rows(db: Queryable, phone: Pick<VerifiedPhone, "id" | "review">): Promise<Row[]> {
-  const res = await db.query<Row>(PEOPLE, [phone.id, OPERATING_TZ, ROSTER_RECENT_DAYS, phone.review]);
+async function rows(db: Queryable, phone: Pick<VerifiedPhone, "id" | "reviewSet">): Promise<Row[]> {
+  const res = await db.query<Row>(PEOPLE, [phone.id, OPERATING_TZ, ROSTER_RECENT_DAYS, phone.reviewSet]);
   const today = res.rows.filter((r) => r.kind !== null);
   const recent = res.rows.filter((r) => r.kind === null).slice(0, ROSTER_RECENT_MAX);
   return [...today, ...recent];
@@ -91,7 +91,7 @@ export async function roster(db: Queryable, phone: VerifiedPhone): Promise<Roste
 /** The driver, only if this phone offers them: a PIN cannot be tried for anyone who is not on its list. */
 export async function offeredDriver(
   db: Queryable,
-  phone: Pick<VerifiedPhone, "id" | "review">,
+  phone: Pick<VerifiedPhone, "id" | "reviewSet">,
   driverId: string,
 ): Promise<{ id: string; sub: string } | null> {
   if (!(await rows(db, phone)).some((r) => r.id === driverId)) return null;

@@ -1,6 +1,7 @@
 // Every refusal names what is already held ("EFY-001 is out with Sam Rivers"), carried in `fields`.
 
-import type { RequestScope } from "@effy/edge-shared";
+import { pooled, type RequestScope } from "@effy/edge-shared";
+import { reviewSetOfDriverSql } from "@effy/edge-shared/review";
 import type { HoldingIssueRequest, HoldingReturnRequest, VehicleDetail } from "@effy/shared-types";
 
 import * as driverRepo from "../drivers/repository";
@@ -58,6 +59,13 @@ export async function issueVehicle(
     ]);
   }
 
+  // 129 amendment B: a review set's own vans go to that set's drivers only, and a real van never to a review driver.
+  if (!(await vanFitsDriver(vehicleId, body.driverId))) {
+    throw conflict(`${vehicle.registrationPlate} cannot be issued to ${driver.name}`, [
+      { field: "driverId", message: "this vehicle is kept for other drivers" },
+    ]);
+  }
+
   try {
     await repo.issue(
       { vehicleId, driverId: body.driverId, odometerStartKm, note: body.note ?? null, issuedBySub: actorSub },
@@ -82,6 +90,15 @@ export async function issueVehicle(
 
   scope.log.info({ vehicleId, driverId: body.driverId }, "vehicle issued");
   return (await vehicleRepo.getVehicle(vehicleId))!;
+}
+
+/** The van's review set equals the driver's (NULL for a real van and a real driver). */
+async function vanFitsDriver(vehicleId: string, driverId: string): Promise<boolean> {
+  const r = await pooled.query<{ fits: boolean }>(
+    `SELECT v.review_set IS NOT DISTINCT FROM ${reviewSetOfDriverSql("$2::uuid")} AS fits FROM public.vehicle v WHERE v.id = $1`,
+    [vehicleId, driverId],
+  );
+  return r.rows[0]?.fits !== false;
 }
 
 /** The index says which rule broke; this read, after the failure, says who or what. */

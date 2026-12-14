@@ -1,12 +1,16 @@
-// Review access, the marks and the review drivers' codes (129): the ONE writer of `review_access`, `review_account`,
-// `review_driver_code`, `review_phone_code` (129 A) and `review_access_change` (`review.guard.test.ts`). Every change appends to the change log in
-// the same transaction. A code is returned to the caller once and kept only as its keyed digest.
+// Review access, the marks and the codes (129; amendment B: per review set): the ONE writer of `review_access`,
+// `review_account`, `review_driver_code`, `review_phone_code` (129 A) and `review_access_change` (`review.guard.test.ts`).
+// Every change appends to the change log in the same transaction. A code is returned to the caller once and kept only as
+// its digest. Each set ('apple' | 'google') has its own switch, its own driver code (both its drivers sign in with it)
+// and its own phone setup code; nothing here ever touches the other set.
 import { randomInt } from "node:crypto";
 
 import {
+  isReviewSet,
   OPERATING_TZ,
   REVIEW_ACCESS_MAX_DAYS,
   reviewAccount,
+  type ReviewSet,
   type ReviewSlot,
 } from "@effy/shared-types";
 
@@ -19,10 +23,10 @@ export type ReviewRefusalReason =
   | "end_in_past"
   | "end_invalid"
   | "unknown_slot"
+  | "unknown_set"
   | "no_account"
   | "already_marked"
-  | "not_marked"
-  | "not_a_driver_slot";
+  | "not_marked";
 
 /** A refusal the caller answers as 404/409/422; nothing was written. */
 export class ReviewRefusal extends Error {
@@ -37,15 +41,29 @@ export type ReviewChangeKind =
   | "marked" | "unmarked" | "code_set" | "demo_reset" | "history_reset"
   | "phone_code_set" | "phones_removed";
 
-/** Append-only. Never a code in `detail`. */
+/** Append-only. Never a code in `detail`. The set follows from the slot when one is named. */
 export async function logChange(
   q: Queryable,
-  c: { kind: ReviewChangeKind; actorSub: string | null; slot?: ReviewSlot | null; endsAt?: Date | null; detail?: Record<string, unknown> },
+  c: {
+    kind: ReviewChangeKind;
+    actorSub: string | null;
+    set?: ReviewSet | null;
+    slot?: ReviewSlot | null;
+    endsAt?: Date | null;
+    detail?: Record<string, unknown>;
+  },
 ): Promise<void> {
+  const set = c.set ?? (c.slot ? reviewAccount(c.slot)!.set : null);
   await q.query(
-    `INSERT INTO public.review_access_change (actor_sub, kind, slot, ends_at, detail) VALUES ($1, $2, $3, $4, $5::jsonb)`,
-    [c.actorSub, c.kind, c.slot ?? null, c.endsAt ?? null, JSON.stringify(c.detail ?? {})],
+    `INSERT INTO public.review_access_change (actor_sub, kind, set_key, slot, ends_at, detail) VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+    [c.actorSub, c.kind, set, c.slot ?? null, c.endsAt ?? null, JSON.stringify(c.detail ?? {})],
   );
+}
+
+/** The set named by a caller, as given; anything else is refused. */
+export function setOf(raw: unknown): ReviewSet {
+  if (!isReviewSet(raw)) throw new ReviewRefusal("unknown_set", "there is no such review set");
+  return raw;
 }
 
 export interface AccessState {
@@ -55,9 +73,10 @@ export interface AccessState {
   turnedOnBy: string | null;
 }
 
-export async function readAccess(q: Queryable): Promise<AccessState> {
+export async function readAccess(q: Queryable, set: ReviewSet): Promise<AccessState> {
   const r = await q.query<{ on: boolean; ends_at: Date | null; turned_on_at: Date | null; turned_on_by: string | null }>(
-    `SELECT public.review_access_on() AS on, ends_at, turned_on_at, turned_on_by FROM public.review_access WHERE id = 1`,
+    `SELECT public.review_access_on(set_key) AS on, ends_at, turned_on_at, turned_on_by FROM public.review_access WHERE set_key = $1`,
+    [set],
   );
   const row = r.rows[0];
   return { on: row?.on === true, endsAt: row?.ends_at ?? null, turnedOnAt: row?.turned_on_at ?? null, turnedOnBy: row?.turned_on_by ?? null };
@@ -86,47 +105,48 @@ async function endOfDay(q: Queryable, endsOn: unknown): Promise<Date> {
   return row.ends_at;
 }
 
-/** Turns review access on, or moves its end. Returns the end. */
-export async function setAccessOn(tx: Queryable, endsOn: unknown, actorSub: string): Promise<Date> {
+/** Turns a set's review access on, or moves its end. Returns the end. */
+export async function setAccessOn(tx: Queryable, rawSet: unknown, endsOn: unknown, actorSub: string): Promise<Date> {
+  const set = setOf(rawSet);
   const endsAt = await endOfDay(tx, endsOn);
-  const before = await readAccess(tx);
+  const before = await readAccess(tx, set);
   // Turned on: stamped now. A new end for access already on keeps who turned it on and when, unless the end would then
   // be more than the table's 31 days after it - then it is re-stamped, as if turned on again now.
   await tx.query(
     `UPDATE public.review_access
-        SET turned_on_at = CASE WHEN public.review_access_on() AND $1 <= turned_on_at + interval '31 days' THEN turned_on_at ELSE now() END,
-            turned_on_by = CASE WHEN public.review_access_on() AND $1 <= turned_on_at + interval '31 days' THEN turned_on_by ELSE $2 END,
+        SET turned_on_at = CASE WHEN public.review_access_on(set_key) AND $1 <= turned_on_at + interval '31 days' THEN turned_on_at ELSE now() END,
+            turned_on_by = CASE WHEN public.review_access_on(set_key) AND $1 <= turned_on_at + interval '31 days' THEN turned_on_by ELSE $2 END,
             ends_at = $1,
             updated_at = now()
-      WHERE id = 1`,
-    [endsAt, actorSub],
+      WHERE set_key = $3`,
+    [endsAt, actorSub, set],
   );
-  await logChange(tx, { kind: before.on ? "end_changed" : "turned_on", actorSub, endsAt });
+  await logChange(tx, { kind: before.on ? "end_changed" : "turned_on", actorSub, set, endsAt });
   return endsAt;
 }
 
-export async function setAccessOff(tx: Queryable, actorSub: string): Promise<boolean> {
-  const before = await readAccess(tx);
-  await tx.query(`UPDATE public.review_access SET ends_at = NULL, turned_on_at = NULL, turned_on_by = NULL, updated_at = now() WHERE id = 1`);
+export async function setAccessOff(tx: Queryable, rawSet: unknown, actorSub: string): Promise<boolean> {
+  const set = setOf(rawSet);
+  const before = await readAccess(tx, set);
+  await tx.query(
+    `UPDATE public.review_access SET ends_at = NULL, turned_on_at = NULL, turned_on_by = NULL, updated_at = now() WHERE set_key = $1`,
+    [set],
+  );
   if (!before.on) return false;
-  await logChange(tx, { kind: "turned_off", actorSub });
+  await logChange(tx, { kind: "turned_off", actorSub, set });
   return true;
 }
 
-/** Once per end: the log says review access ended by itself. Returns whether it wrote. */
-export async function noteEndedByDate(tx: Queryable): Promise<boolean> {
-  const r = await tx.query<{ ends_at: Date }>(
-    `UPDATE public.review_upkeep_state s
-        SET last_ended_at = ra.ends_at
-       FROM public.review_access ra
-      WHERE s.id = 1 AND ra.id = 1 AND ra.ends_at IS NOT NULL AND ra.ends_at <= now()
-        AND s.last_ended_at IS DISTINCT FROM ra.ends_at
-      RETURNING ra.ends_at`,
+/** Once per end: the log says a set's review access ended by itself. Returns the sets it wrote for. */
+export async function noteEndedByDate(tx: Queryable): Promise<ReviewSet[]> {
+  const r = await tx.query<{ set_key: ReviewSet; ends_at: Date }>(
+    `UPDATE public.review_access
+        SET end_noted_at = ends_at
+      WHERE ends_at IS NOT NULL AND ends_at <= now() AND end_noted_at IS DISTINCT FROM ends_at
+      RETURNING set_key, ends_at`,
   );
-  const ended = r.rows[0];
-  if (!ended) return false;
-  await logChange(tx, { kind: "ended_by_date", actorSub: null, endsAt: ended.ends_at });
-  return true;
+  for (const ended of r.rows) await logChange(tx, { kind: "ended_by_date", actorSub: null, set: ended.set_key, endsAt: ended.ends_at });
+  return r.rows.map((x) => x.set_key);
 }
 
 export interface MarkedAccount {
@@ -175,7 +195,7 @@ export async function mark(tx: Queryable, rawSlot: unknown, actorSub: string): P
   return { slot, customerId: a.audience === "customer" ? found.id : null, driverId: a.audience === "driver" ? found.id : null };
 }
 
-/** Unmarks: a driver's code goes with it. The caller ends its demo set, removes its grant and ends its sessions. */
+/** Unmarks. The caller ends a driver's demo set, removes its grant and ends its sessions (the set's code stays the set's). */
 export async function unmark(tx: Queryable, rawSlot: unknown, actorSub: string): Promise<MarkedAccount> {
   const slot = slotOf(rawSlot);
   const r = await tx.query<{ customer_id: string | null; driver_id: string | null }>(
@@ -184,7 +204,6 @@ export async function unmark(tx: Queryable, rawSlot: unknown, actorSub: string):
   );
   const row = r.rows[0];
   if (!row) throw new ReviewRefusal("not_marked", "this review account is not marked");
-  if (row.driver_id) await tx.query(`DELETE FROM public.review_driver_code WHERE driver_id = $1`, [row.driver_id]);
   await logChange(tx, { kind: "unmarked", actorSub, slot });
   return { slot, customerId: row.customer_id, driverId: row.driver_id };
 }
@@ -195,54 +214,66 @@ export function newReviewCode(): string {
 }
 
 /**
- * A new code for a marked review driver: stored as `digest(code)` only, the code returned once. `digest` is the caller's
- * (`digestReviewCode`, under the OTP key), so this file needs no secret.
+ * A new driver code for a set: both its drivers sign in with it (amendment B: Apple's form holds one credential). Stored
+ * as `digest(code)` only, the code returned once. `digest` is the caller's (`digestReviewCode`, under the OTP key), so this
+ * file needs no secret. Returns the set's marked drivers, whose grants and sessions the caller rewrites and ends.
  */
 export async function setCode(
   tx: Queryable,
-  rawSlot: unknown,
+  rawSet: unknown,
   actorSub: string,
   digest: (code: string) => Promise<string>,
-): Promise<{ code: string; driverId: string; setAt: Date; replaced: boolean }> {
-  const slot = slotOf(rawSlot);
-  if (reviewAccount(slot)!.audience !== "driver") throw new ReviewRefusal("not_a_driver_slot", "only a review driver has a code");
-  const marked = (await tx.query<{ driver_id: string }>(`SELECT driver_id::text AS driver_id FROM public.review_account WHERE slot = $1`, [slot])).rows[0];
-  if (!marked) throw new ReviewRefusal("not_marked", "mark this review driver first");
+): Promise<{ code: string; set: ReviewSet; driverIds: string[]; setAt: Date; replaced: boolean }> {
+  const set = setOf(rawSet);
   const code = newReviewCode();
   const r = await tx.query<{ set_at: Date; replaced: boolean }>(
-    `INSERT INTO public.review_driver_code (driver_id, digest, set_by) VALUES ($1, $2, $3)
-     ON CONFLICT (driver_id) DO UPDATE SET digest = EXCLUDED.digest, set_at = now(), set_by = EXCLUDED.set_by
+    `INSERT INTO public.review_driver_code (set_key, digest, set_by) VALUES ($1, $2, $3)
+     ON CONFLICT (set_key) DO UPDATE SET digest = EXCLUDED.digest, set_at = now(), set_by = EXCLUDED.set_by
      RETURNING set_at, (xmax <> 0) AS replaced`,
-    [marked.driver_id, await digest(code), actorSub],
+    [set, await digest(code), actorSub],
   );
-  await logChange(tx, { kind: "code_set", actorSub, slot });
-  return { code, driverId: marked.driver_id, setAt: r.rows[0]!.set_at, replaced: r.rows[0]!.replaced };
+  const drivers = await tx.query<{ driver_id: string }>(
+    `SELECT driver_id::text AS driver_id FROM public.review_account WHERE set_key = $1 AND driver_id IS NOT NULL ORDER BY slot`,
+    [set],
+  );
+  await logChange(tx, { kind: "code_set", actorSub, set });
+  return { code, set, driverIds: drivers.rows.map((d) => d.driver_id), setAt: r.rows[0]!.set_at, replaced: r.rows[0]!.replaced };
+}
+
+/** A set's driver code: whether one is set, and when. Never the code. */
+export async function driverCodeState(q: Queryable, set: ReviewSet): Promise<{ set: boolean; setAt: string | null }> {
+  const r = await q.query<{ set_at: Date }>(`SELECT set_at FROM public.review_driver_code WHERE set_key = $1`, [set]);
+  const at = r.rows[0]?.set_at ?? null;
+  return { set: at !== null, setAt: at ? at.toISOString() : null };
 }
 
 /**
- * 129 A (constitution v4.5.0): a new review setup code - in the registration format, so the app's "Set up as an Effy
- * phone" takes it as it is - returned once, kept only as its SHA-256 digest, as a single-use code is. Replacing it stops
- * the old one at once; phones already registered with it stay until review access ends.
+ * 129 A (constitution v4.5.0; amendment B: one per set): a new review setup code - in the registration format, so the
+ * app's "Set up as an Effy phone" takes it as it is - returned once, kept only as its SHA-256 digest, as a single-use code
+ * is. A phone set up with it is the set's, and offers only the set's drivers. Replacing it stops the old one at once;
+ * phones already registered with it stay until the set's access ends.
  */
-export async function setPhoneCode(tx: Queryable, actorSub: string): Promise<{ code: string; setAt: Date; replaced: boolean }> {
+export async function setPhoneCode(tx: Queryable, rawSet: unknown, actorSub: string): Promise<{ code: string; setAt: Date; replaced: boolean }> {
+  const set = setOf(rawSet);
   const staff = (await tx.query<{ id: string }>(`SELECT id::text AS id FROM admin.staff WHERE cognito_sub = $1`, [actorSub])).rows[0];
   if (!staff) throw new Error("review: no staff record for the caller");
   const code = newPhoneCode();
   const r = await tx.query<{ set_at: Date; replaced: boolean }>(
-    `INSERT INTO public.review_phone_code (id, code_digest, set_by, staff_id) VALUES (1, $1, $2, $3)
-     ON CONFLICT (id) DO UPDATE SET code_digest = EXCLUDED.code_digest, set_by = EXCLUDED.set_by, staff_id = EXCLUDED.staff_id, set_at = now()
+    `INSERT INTO public.review_phone_code (set_key, code_digest, set_by, staff_id) VALUES ($4, $1, $2, $3)
+     ON CONFLICT (set_key) DO UPDATE SET code_digest = EXCLUDED.code_digest, set_by = EXCLUDED.set_by, staff_id = EXCLUDED.staff_id, set_at = now()
      RETURNING set_at, (xmax <> 0) AS replaced`,
-    [sha256(code), actorSub, staff.id],
+    [sha256(code), actorSub, staff.id, set],
   );
-  await logChange(tx, { kind: "phone_code_set", actorSub });
+  await logChange(tx, { kind: "phone_code_set", actorSub, set });
   return { code, setAt: r.rows[0]!.set_at, replaced: r.rows[0]!.replaced };
 }
 
-/** The review setup code's state for the page, and how many review phones are registered now. Never the code. */
-export async function phoneCodeState(q: Queryable): Promise<{ set: boolean; setAt: string | null; phones: number }> {
+/** A set's review setup code for the page, and how many of its review phones are registered now. Never the code. */
+export async function phoneCodeState(q: Queryable, set: ReviewSet): Promise<{ set: boolean; setAt: string | null; phones: number }> {
   const r = await q.query<{ set_at: Date | null; phones: number }>(
-    `SELECT (SELECT set_at FROM public.review_phone_code WHERE id = 1) AS set_at,
-            (SELECT count(*)::int FROM public.shared_phone WHERE review AND removed_at IS NULL) AS phones`,
+    `SELECT (SELECT set_at FROM public.review_phone_code WHERE set_key = $1) AS set_at,
+            (SELECT count(*)::int FROM public.shared_phone WHERE review_set = $1 AND removed_at IS NULL) AS phones`,
+    [set],
   );
   const row = r.rows[0];
   return { set: row?.set_at != null, setAt: row?.set_at ? row.set_at.toISOString() : null, phones: row?.phones ?? 0 };

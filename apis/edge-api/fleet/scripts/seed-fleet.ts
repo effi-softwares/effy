@@ -1,8 +1,8 @@
 // `make seed-fleet` (dev only): the vans in db/seeds/fleet_dev.json, and any ordinary dev drivers it lists, through the
 // fleet service's own writers - `createVehicle` (the plate check and audit), `createDriverUser` + `insertDriver` (the
 // driver-pool login first, confirmed, no invite; its sub is the record's key) and `issueVehicle`. No welcome email: a
-// dev driver signs in with an emailed code, which needs nothing from it. Review drivers are never made here
-// (`make review-ready`).
+// dev driver signs in with an emailed code, which needs nothing from it. Review drivers and a review set's vans are never
+// made here (`make review-ready`).
 //
 // Safe to run again: a plate or a work email that exists is left as it is.
 //
@@ -76,7 +76,10 @@ export async function ensureDriver(
   return { id, created: true };
 }
 
-/** Issues `plate` (or, without one, the first free active van) to the driver unless they already hold a vehicle. */
+/**
+ * Issues `plate` (or, without one, the first free active REAL van - never a review set's) to the driver unless they already
+ * hold a vehicle. `issueVehicle` refuses a review set's van to anyone but that set's drivers.
+ */
 export async function ensureVan(driverId: string, actor: string, plate?: string): Promise<string | null> {
   const held = await pooled.query<{ plate: string }>(
     `SELECT v.registration_plate AS plate FROM public.vehicle_holding h JOIN public.vehicle v ON v.id = h.vehicle_id
@@ -86,7 +89,7 @@ export async function ensureVan(driverId: string, actor: string, plate?: string)
   if (held.rows[0]) return held.rows[0].plate;
   const free = await pooled.query<{ id: string; plate: string }>(
     `SELECT v.id::text AS id, v.registration_plate AS plate FROM public.vehicle v
-      WHERE v.status = 'active' AND ($1::text IS NULL OR v.registration_plate = $1)
+      WHERE v.status = 'active' AND ($1::text IS NULL OR v.registration_plate = $1) AND ($1::text IS NOT NULL OR v.review_set IS NULL)
         AND NOT EXISTS (SELECT 1 FROM public.vehicle_holding h WHERE h.vehicle_id = v.id AND h.ended_at IS NULL)
       ORDER BY v.registration_plate LIMIT 1`,
     [plate ?? null],

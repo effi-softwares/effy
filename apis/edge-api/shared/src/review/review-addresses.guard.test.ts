@@ -9,9 +9,11 @@ import { REVIEW_ACCOUNTS } from "@effy/shared-types";
 import { EDGE_API_DIR } from "../lib/serverless-stacks";
 
 /**
- * 129 (constitution v4.4.0): four plus-addresses on hello@ are approved for the store review accounts ONLY. They are
- * written once (`@effy/shared-types/review-access.ts`) and named only where the operator reads them; any other `hello+`
- * address is an address nobody approved.
+ * 129 amendment B (constitution v4.6.0): six addresses - ordinary people's names on effyshopping.com, two review sets of a
+ * customer and two drivers - are approved for the store review accounts ONLY. They are written once
+ * (`@effy/shared-types/review-access.ts`) and named only where the operator reads them. The first version's four
+ * `hello+` review addresses are retired: they may stay only in the history that records them, and no other `hello+`
+ * address is approved at all.
  */
 const REPO = resolve(EDGE_API_DIR, "../..");
 const ALLOWED = [
@@ -22,6 +24,8 @@ const ALLOWED = [
   "CLAUDE.md",
   "FEATURE-HISTORY.md",
 ];
+/** Where the retired hello+ review addresses may still be read: the records of what was built and decided. */
+const HISTORY = ["specs/129-store-review-access/", ".specify/memory/constitution.md", "FEATURE-HISTORY.md", "docs/store-submission/review-access.md"];
 const PLUS = /hello\+[a-z0-9-]+@effyshopping\.com/gi;
 
 function trackedFiles(): string[] {
@@ -30,29 +34,37 @@ function trackedFiles(): string[] {
   return out.split("\n").filter((f) => f && !/\.(png|jpe?g|webp|gif|ico|pdf|ttf|woff2?|jar|apk|aab|zip|lock)$/i.test(f));
 }
 
-describe("the four review addresses (129)", () => {
-  const approved = new Set(REVIEW_ACCOUNTS.map((a) => a.address.toLowerCase()));
-  const files = trackedFiles();
-  const hits = files.flatMap((file) => {
-    let text: string;
-    try {
-      text = readFileSync(resolve(REPO, file), "utf8");
-    } catch {
-      return [];
-    }
-    return [...text.matchAll(PLUS)].map((m) => ({ file, address: m[0].toLowerCase() }));
-  });
+function read(file: string): string | null {
+  try {
+    return readFileSync(resolve(REPO, file), "utf8");
+  } catch {
+    return null;
+  }
+}
 
-  it("are the only hello+ addresses anywhere", () => {
-    expect(hits.filter((h) => !approved.has(h.address))).toEqual([]);
+describe("the six review addresses (129 amendment B)", () => {
+  const approved = REVIEW_ACCOUNTS.map((a) => a.address.toLowerCase());
+  const files = trackedFiles();
+  const texts = files.map((file) => ({ file, text: read(file)?.toLowerCase() ?? "" }));
+
+  it("are six, each once", () => {
+    expect(new Set(approved).size).toBe(6);
   });
 
   it("are written only where they are allowed", () => {
-    const elsewhere = hits.filter((h) => !ALLOWED.some((a) => h.file === a || h.file.startsWith(a)));
-    expect(elsewhere.map((h) => `${h.file}: ${h.address}`)).toEqual([]);
+    const elsewhere = texts.flatMap(({ file, text }) =>
+      approved.filter((a) => text.includes(a) && !ALLOWED.some((p) => file === p || file.startsWith(p))).map((a) => `${file}: ${a}`),
+    );
+    expect(elsewhere).toEqual([]);
+  });
+
+  it("no hello+ address appears anywhere but in the history of the first version", () => {
+    const hits = texts.flatMap(({ file, text }) => [...text.matchAll(PLUS)].map((m) => ({ file, address: m[0] })));
+    expect(hits.filter((h) => !HISTORY.some((p) => h.file === p || h.file.startsWith(p))).map((h) => `${h.file}: ${h.address}`)).toEqual([]);
   });
 
   it("found them (the guard must not pass vacuously)", () => {
-    expect(hits.some((h) => h.file === "packages/shared-types/src/review-access.ts")).toBe(true);
+    const home = texts.find((t) => t.file === "packages/shared-types/src/review-access.ts")?.text ?? "";
+    expect(approved.every((a) => home.includes(a))).toBe(true);
   });
 });

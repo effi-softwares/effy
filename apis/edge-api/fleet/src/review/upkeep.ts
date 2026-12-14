@@ -5,6 +5,7 @@ import { emitMetric, logger, metricNamespace, pooled, withTransaction } from "@e
 import { announce } from "@effy/edge-shared/live";
 import { removeReviewPhones } from "@effy/edge-shared/phones";
 import { claimUpkeepPass, dailyUpkeepDue, logChange, noteEndedByDate, recordUpkeepOutcome, reviewAccessOn, syncAllGrants } from "@effy/edge-shared/review";
+import { REVIEW_SET_KEYS, REVIEW_SETS } from "@effy/shared-types";
 
 import { finishSignOut } from "../phones/service";
 import { PHONES, REVIEWERS } from "./service";
@@ -23,36 +24,40 @@ const steps: UpkeepStep[] = [
     run: async () => {
       const ended = await withTransaction((tx) => noteEndedByDate(tx));
       await syncAllGrants(pooled);
-      return ended ? 1 : 0;
+      return ended.length;
     },
   },
   {
-    // 129 A: while review access is off (it ended by date, or was turned off), no review phone stays registered.
+    // 129 A (amendment B: per set): while a set's access is off (it ended by date, or was turned off), none of its review
+    // phones stays registered. The other set's phones are untouched.
     name: "phones",
     run: async () => {
-      if (await reviewAccessOn(pooled)) return 0;
-      const out = await withTransaction(async (tx) => {
-        const r = await removeReviewPhones(tx);
-        if (r.removed > 0) await logChange(tx, { kind: "phones_removed", actorSub: null, detail: { count: r.removed } });
-        return r;
-      });
-      await finishSignOut(out.signedOut);
-      if (out.removed > 0) await announce([PHONES]);
-      return out.removed;
+      let removed = 0;
+      for (const set of REVIEW_SET_KEYS) {
+        if (await reviewAccessOn(pooled, set)) continue;
+        const out = await withTransaction(async (tx) => {
+          const r = await removeReviewPhones(tx, set);
+          if (r.removed > 0) await logChange(tx, { kind: "phones_removed", actorSub: null, set, detail: { count: r.removed } });
+          return r;
+        });
+        await finishSignOut(out.signedOut);
+        removed += out.removed;
+      }
+      if (removed > 0) await announce([PHONES]);
+      return removed;
     },
   },
   {
-    // Days left before review access ends, while it is on: the `review-access-ending` alarm (Terraform) warns the operator a
-    // week ahead, because a store that re-checks an app after its review account stops working may reject or remove it.
-    // Changes nothing.
+    // Days left before each set's review access ends, while it is on: the `review-access-ending` alarm (Terraform) warns
+    // the operator a week ahead, because a store that re-checks an app after its review account stops working may reject
+    // or remove it. One metric, the sooner of the two sets that are on; dimensioned per store too. Changes nothing.
     name: "ending",
     run: async () => {
-      const r = await pooled.query<{ days: string | null }>(
-        `SELECT (EXTRACT(EPOCH FROM ra.ends_at - now()) / 86400)::numeric(8, 2)::text AS days
-           FROM public.review_access ra WHERE ra.id = 1 AND public.review_access_on()`,
+      const r = await pooled.query<{ set_key: keyof typeof REVIEW_SETS; days: string }>(
+        `SELECT ra.set_key, (EXTRACT(EPOCH FROM ra.ends_at - now()) / 86400)::numeric(8, 2)::text AS days
+           FROM public.review_access ra WHERE public.review_access_on(ra.set_key) ORDER BY ra.set_key`,
       );
-      const days = r.rows[0]?.days;
-      if (days != null) emitMetric(metricNamespace(), "review_access_days_left", Number(days));
+      if (r.rows.length > 0) emitMetric(metricNamespace(), "review_access_days_left", Math.min(...r.rows.map((x) => Number(x.days))));
       return 0;
     },
   },

@@ -101,7 +101,7 @@ package:
 functions:
   reviewAccessV1:
     handler: src/functions/review-access-v1-get.handler
-    description: Settings › Review access - the switch, the four accounts and their readiness - 129
+    description: Settings › Review access - both review sets, their switches, accounts and readiness - 129 B
     events:
       - httpApi:
           method: GET
@@ -110,13 +110,13 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  reviewAccessSetV1:
-    handler: src/functions/review-access-v1-put.handler
-    description: Turn review access on (with an end date) or off - admin only - 129
+  reviewSetAccessV1:
+    handler: src/functions/review-set-v1-put.handler
+    description: Turn one review set's access on (with an end date) or off - admin only - 129 B
     events:
       - httpApi:
           method: PUT
-          path: /fleet/v1/review-access
+          path: /fleet/v1/review-access/sets/{set}
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
@@ -143,24 +143,24 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  reviewAccountCodeV1:
-    handler: src/functions/review-account-code-v1-post.handler
-    description: Make a new code for a review driver, shown once - admin only - 129
+  reviewSetCodeV1:
+    handler: src/functions/review-set-code-v1-post.handler
+    description: Make a new driver code for a review set (both its drivers), shown once - admin only - 129 B
     events:
       - httpApi:
           method: POST
-          path: /fleet/v1/review-access/accounts/{slot}/code
+          path: /fleet/v1/review-access/sets/{set}/code
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  reviewPhoneCodeV1:
-    handler: src/functions/review-phone-code-v1-post.handler
-    description: Make a new review phone setup code, shown once - admin only - 129 A
+  reviewSetPhoneCodeV1:
+    handler: src/functions/review-set-phone-code-v1-post.handler
+    description: Make a new review phone setup code for a review set, shown once - admin only - 129 A/B
     events:
       - httpApi:
           method: POST
-          path: /fleet/v1/review-access/phone-code
+          path: /fleet/v1/review-access/sets/{set}/phone-code
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}

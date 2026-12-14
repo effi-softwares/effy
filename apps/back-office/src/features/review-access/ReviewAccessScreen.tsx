@@ -6,9 +6,13 @@ import {
   firstMissing,
   REVIEW_NOT_READY_WORDS,
   REVIEW_PHONES_MAX,
+  REVIEW_SET_KEYS,
+  setAccounts,
   type ReviewAccessView,
   type ReviewAccountRow,
   type ReviewOrderRow,
+  type ReviewSet,
+  type ReviewSetView,
   type ReviewSignInRow,
 } from "@effy/shared-types"
 import { Button, toast } from "@effy/design-system/ui"
@@ -34,30 +38,31 @@ import { PhoneCodeDialog, SetCodeDialog, TurnOffDialog, TurnOnDialog, UnmarkDial
 import { REVIEW_ACCESS_ROOT, reviewAccessQuery, reviewOrdersQuery, reviewSignInsQuery } from "./queries"
 import { markAccount, resetAccount } from "./repo"
 import {
-  ACCOUNTS_SECTION,
+  driverCodeWords,
   endsSoonWords,
   OFF_WORDS,
   onUntil,
   ORDERS_SECTION,
-  PHONES_SECTION,
   phoneCodeWords,
   reviewPhonesWords,
   reviewErrorText,
+  setSection,
+  SHARED_SECTION,
   SIGN_INS_SECTION,
-  SLOT_WORDS,
-  STATUS_SECTION,
+  slotRole,
+  slotWords,
   whenWords,
 } from "./words"
 
 type Dialog =
-  | { kind: "on" }
-  | { kind: "off" }
-  | { kind: "code"; row: ReviewAccountRow }
+  | { kind: "on"; set: ReviewSet; on: boolean }
+  | { kind: "off"; set: ReviewSet }
+  | { kind: "code"; set: ReviewSet; replacing: boolean }
+  | { kind: "phoneCode"; set: ReviewSet; replacing: boolean }
   | { kind: "unmark"; row: ReviewAccountRow }
-  | { kind: "phoneCode" }
   | null
 
-/** Settings › Review access (129): store reviewers' sign-in, the four review accounts, and what they did. */
+/** Settings › Review access (129; amendment B): two review sets that never meet, their accounts, and what reviewers did. */
 export function ReviewAccessScreen() {
   const q = useQuery(reviewAccessQuery)
   useTourPage("review-access", { status: tourStatus(q) })
@@ -66,7 +71,7 @@ export function ReviewAccessScreen() {
     <>
       <PageHeader
         title="Review access"
-        description="Sign-in for App Store and Google Play reviewers, and the demo work and orders they see."
+        description="Sign-in for App Store and Google Play reviewers, and the demo work and orders they see. Each store has its own set."
         actions={<ActivityButton />}
       />
       {q.isError ? (
@@ -80,7 +85,7 @@ export function ReviewAccessScreen() {
         app="back-office"
         log="bo-review-access"
         title="Review access activity"
-        description="Every time review access was turned on or off, every account marked or unmarked, every new code and every reset."
+        description="Every time a set was turned on or off, every account marked or unmarked, every new code and every reset."
         api={api}
         path="/fleet/v1/review-access/activity"
         queryKey={[...REVIEW_ACCESS_ROOT, "activity"]}
@@ -109,22 +114,15 @@ function Loaded({ value }: { value: ReviewAccessView }) {
     mutationFn: resetAccount,
     onSuccess: (next, slot) => {
       update(next)
-      toast(slot.endsWith("-driver") ? "New demo work is being made." : "History, saved address and points restored.")
+      toast(slot.endsWith("-customer") ? "History, saved address and points restored." : "New demo work is being made.")
     },
     onError: (err) => toast(reviewErrorText(err)),
   })
 
-  const columns = accountColumns(value.on, value.mayEdit ? accountActions : null)
-
   function accountActions(row: ReviewAccountRow) {
     if (!row.marked) {
       return (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!row.account || markIt.isPending}
-          onClick={() => markIt.mutate(row.slot)}
-        >
+        <Button size="sm" variant="outline" disabled={!row.account || markIt.isPending} onClick={() => markIt.mutate(row.slot)}>
           Mark
         </Button>
       )
@@ -132,11 +130,6 @@ function Loaded({ value }: { value: ReviewAccessView }) {
     const driver = row.audience === "driver"
     return (
       <div className="flex flex-wrap justify-end gap-2">
-        {driver ? (
-          <Button size="sm" variant="outline" data-tour="reviewAccess.code" onClick={() => setDialog({ kind: "code", row })}>
-            {row.checks.codeSet ? "Replace code…" : "Set code…"}
-          </Button>
-        ) : null}
         <Button size="sm" variant="outline" disabled={resetIt.isPending} onClick={() => resetIt.mutate(row.slot)}>
           {driver ? "Reset demo work" : "Reset history"}
         </Button>
@@ -147,55 +140,30 @@ function Loaded({ value }: { value: ReviewAccessView }) {
     )
   }
 
+  const first = REVIEW_SET_KEYS[0]
   return (
     <SettingsPage>
-      <SettingsSection tour="reviewAccess.status" title={STATUS_SECTION.title} description={STATUS_SECTION.description}>
-        {value.mayEdit ? null : <SettingsReadOnly>Only an administrator can change review access.</SettingsReadOnly>}
-        <SettingsList>
-          <SettingsRow label="Now" hint={value.lastUpkeepAt ? `Last checked ${whenWords(value.lastUpkeepAt)}.` : undefined}>
-            <div className="flex flex-wrap items-center gap-3">
-              <StatusWord tone={value.on ? "moving" : "muted"}>{value.on ? "On" : "Off"}</StatusWord>
-              <span className="text-sm">{value.on && value.endsAt ? onUntil(value.endsAt) : OFF_WORDS}</span>
-            </div>
-          </SettingsRow>
-          {value.on && value.endsSoon && value.endsAt ? (
-            <SettingsRow label="Ending soon">
-              <StatusWord tone="waiting">{endsSoonWords(value.endsAt)}</StatusWord>
-            </SettingsRow>
-          ) : null}
-        </SettingsList>
-        {value.mayEdit ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={() => setDialog({ kind: "on" })}>{value.on ? "Change end date…" : "Turn on…"}</Button>
-            {value.on ? (
-              <Button variant="outline" onClick={() => setDialog({ kind: "off" })}>
-                Turn off
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </SettingsSection>
+      {value.mayEdit ? null : <SettingsReadOnly>Only an administrator can change review access.</SettingsReadOnly>}
+      {value.sets.map((set) => (
+        <SetSection
+          key={set.set}
+          value={set}
+          tour={set.set === first}
+          mayEdit={value.mayEdit}
+          actions={value.mayEdit ? accountActions : null}
+          onDialog={setDialog}
+        />
+      ))}
 
-      <SettingsSection tour="reviewAccess.accounts" title={ACCOUNTS_SECTION.title} description={ACCOUNTS_SECTION.description}>
-        <StaticTable label="Review accounts" columns={columns} rows={value.accounts} getRowId={(r) => r.slot} />
-      </SettingsSection>
-
-      <SettingsSection title={PHONES_SECTION.title} description={PHONES_SECTION.description}>
+      <SettingsSection title={SHARED_SECTION.title} description={SHARED_SECTION.description}>
         <SettingsList>
-          <SettingsRow label="Setup code">
-            <span className="text-sm">{phoneCodeWords(value.phoneCode.set, value.phoneCode.setAt)}</span>
+          <SettingsRow label="Demo postcode">
+            <span className="text-sm">{value.demoPostcode ?? "None yet. Run make review-seed."}</span>
           </SettingsRow>
-          <SettingsRow label="Review phones">
-            <span className="text-sm">{reviewPhonesWords(value.phoneCode.phones, REVIEW_PHONES_MAX)}</span>
+          <SettingsRow label="Upkeep">
+            <span className="text-sm">{value.lastUpkeepAt ? `Last checked ${whenWords(value.lastUpkeepAt)}.` : "Not run yet."}</span>
           </SettingsRow>
         </SettingsList>
-        {value.mayEdit ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setDialog({ kind: "phoneCode" })}>
-              {value.phoneCode.set ? "Replace setup code…" : "Make setup code…"}
-            </Button>
-          </div>
-        ) : null}
       </SettingsSection>
 
       <SettingsSection tour="reviewAccess.signIns" title={SIGN_INS_SECTION.title} description={SIGN_INS_SECTION.description}>
@@ -228,13 +196,17 @@ function Loaded({ value }: { value: ReviewAccessView }) {
         )}
       </SettingsSection>
 
-      <TurnOnDialog open={dialog?.kind === "on"} value={value} onOpenChange={(o) => setDialog(o ? { kind: "on" } : null)} onDone={update} />
-      <TurnOffDialog open={dialog?.kind === "off"} onOpenChange={(o) => setDialog(o ? { kind: "off" } : null)} onDone={update} />
+      {dialog?.kind === "on" ? (
+        <TurnOnDialog set={dialog.set} on={dialog.on} open onOpenChange={(o) => (o ? null : setDialog(null))} onDone={update} />
+      ) : null}
+      {dialog?.kind === "off" ? (
+        <TurnOffDialog set={dialog.set} open onOpenChange={(o) => (o ? null : setDialog(null))} onDone={update} />
+      ) : null}
       {dialog?.kind === "code" ? (
-        <SetCodeDialog row={dialog.row} open onOpenChange={(o) => (o ? null : setDialog(null))} />
+        <SetCodeDialog set={dialog.set} replacing={dialog.replacing} open onOpenChange={(o) => (o ? null : setDialog(null))} />
       ) : null}
       {dialog?.kind === "phoneCode" ? (
-        <PhoneCodeDialog replacing={value.phoneCode.set} open onOpenChange={(o) => (o ? null : setDialog(null))} />
+        <PhoneCodeDialog set={dialog.set} replacing={dialog.replacing} open onOpenChange={(o) => (o ? null : setDialog(null))} />
       ) : null}
       {dialog?.kind === "unmark" ? (
         <UnmarkDialog row={dialog.row} open onOpenChange={(o) => (o ? null : setDialog(null))} onDone={update} />
@@ -243,7 +215,78 @@ function Loaded({ value }: { value: ReviewAccessView }) {
   )
 }
 
-/** The accounts table; `actions` is null for a reader who may not change anything (and for the skeleton). */
+/** One review set: its switch, codes, shop and vans, then its three accounts. Tour marks go on the first set only. */
+function SetSection({
+  value,
+  tour,
+  mayEdit,
+  actions,
+  onDialog,
+}: {
+  value: ReviewSetView
+  tour: boolean
+  mayEdit: boolean
+  actions: ((row: ReviewAccountRow) => ReactNode) | null
+  onDialog: (d: Dialog) => void
+}) {
+  const words = setSection(value.set)
+  return (
+    <SettingsSection tour={tour ? "reviewAccess.sets" : undefined} title={words.title} description={words.description}>
+      <SettingsList>
+        <SettingsRow label="Now" tour={tour ? "reviewAccess.status" : undefined}>
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusWord tone={value.on ? "moving" : "muted"}>{value.on ? "On" : "Off"}</StatusWord>
+            <span className="text-sm">{value.on && value.endsAt ? onUntil(value.endsAt) : OFF_WORDS}</span>
+          </div>
+        </SettingsRow>
+        {value.on && value.endsSoon && value.endsAt ? (
+          <SettingsRow label="Ending soon">
+            <StatusWord tone="waiting">{endsSoonWords(value.endsAt)}</StatusWord>
+          </SettingsRow>
+        ) : null}
+        <SettingsRow label="Driver code">
+          <span className="text-sm">{driverCodeWords(value.driverCode.set, value.driverCode.setAt)}</span>
+        </SettingsRow>
+        <SettingsRow label="Phone setup code">
+          <span className="text-sm">
+            {phoneCodeWords(value.phoneCode.set, value.phoneCode.setAt)} {reviewPhonesWords(value.phoneCode.phones, REVIEW_PHONES_MAX)}
+          </span>
+        </SettingsRow>
+        <SettingsRow label="Demo shop">
+          <span className="text-sm">{value.shop ? value.shop.name : "Not made yet. Run make review-ready."}</span>
+        </SettingsRow>
+        <SettingsRow label="Vans">
+          <span className="text-sm">{value.vans.length > 0 ? value.vans.join(", ") : "None yet. Run make review-ready."}</span>
+        </SettingsRow>
+      </SettingsList>
+      {mayEdit ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={() => onDialog({ kind: "on", set: value.set, on: value.on })}>{value.on ? "Change end date…" : "Turn on…"}</Button>
+          {value.on ? (
+            <Button variant="outline" onClick={() => onDialog({ kind: "off", set: value.set })}>
+              Turn off
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            data-tour={tour ? "reviewAccess.code" : undefined}
+            onClick={() => onDialog({ kind: "code", set: value.set, replacing: value.driverCode.set })}
+          >
+            {value.driverCode.set ? "Replace driver code…" : "Set driver code…"}
+          </Button>
+          <Button variant="outline" onClick={() => onDialog({ kind: "phoneCode", set: value.set, replacing: value.phoneCode.set })}>
+            {value.phoneCode.set ? "Replace phone setup code…" : "Make phone setup code…"}
+          </Button>
+        </div>
+      ) : null}
+      <div className="mt-6">
+        <StaticTable label={`${words.title} accounts`} columns={accountColumns(value.on, actions)} rows={value.accounts} getRowId={(r) => r.slot} />
+      </div>
+    </SettingsSection>
+  )
+}
+
+/** A set's accounts table; `actions` is null for a reader who may not change anything (and for the skeleton). */
 function accountColumns(accessOn: boolean, actions: ((row: ReviewAccountRow) => ReactNode) | null): EffyColumnDef<ReviewAccountRow>[] {
   return [
     {
@@ -251,10 +294,9 @@ function accountColumns(accessOn: boolean, actions: ((row: ReviewAccountRow) => 
       header: "Account",
       cell: ({ row }) => (
         <>
-          {SLOT_WORDS[row.original.slot]}
+          {row.original.person}
           <span className="mt-0.5 block text-sm font-normal text-muted-foreground">
-            {row.original.address}
-            {row.original.account ? ` · ${row.original.account.name}` : ""}
+            {slotRole(row.original.slot)} · {row.original.address}
           </span>
         </>
       ),
@@ -284,12 +326,12 @@ function accountColumns(accessOn: boolean, actions: ((row: ReviewAccountRow) => 
 
 const SIGN_IN_COLUMNS: EffyColumnDef<ReviewSignInRow>[] = [
   { id: "at", header: "When", cell: ({ row }) => whenWords(row.original.at), meta: { label: "When", identifying: true, phone: "primary" } },
-  { id: "slot", header: "Account", cell: ({ row }) => SLOT_WORDS[row.original.slot], meta: { label: "Account" } },
+  { id: "slot", header: "Account", cell: ({ row }) => slotWords(row.original.slot), meta: { label: "Account" } },
 ]
 
 const ORDER_COLUMNS: EffyColumnDef<ReviewOrderRow>[] = [
   { id: "order", header: "Order", cell: ({ row }) => row.original.orderNumber, meta: { label: "Order", identifying: true, phone: "primary" } },
-  { id: "slot", header: "Account", cell: ({ row }) => SLOT_WORDS[row.original.slot], meta: { label: "Account" } },
+  { id: "slot", header: "Account", cell: ({ row }) => slotWords(row.original.slot), meta: { label: "Account" } },
   { id: "placed", header: "Placed", cell: ({ row }) => whenWords(row.original.placedAt), meta: { label: "Placed", priority: 2 } },
   { id: "total", header: "Total", cell: ({ row }) => `$${row.original.total}`, meta: { label: "Total", priority: 3 } },
   {
@@ -309,23 +351,37 @@ function ReviewAccessSkeleton() {
   return (
     <Loading label="Loading review access">
       <SettingsPage>
-        <SettingsSection title={STATUS_SECTION.title} description={STATUS_SECTION.description}>
+        {REVIEW_SET_KEYS.map((set) => {
+          const words = setSection(set)
+          return (
+            <SettingsSection key={set} title={words.title} description={words.description}>
+              <SettingsList>
+                {["Now", "Driver code", "Phone setup code", "Demo shop", "Vans"].map((label) => (
+                  <SettingsRow key={label} label={label}>
+                    <Bone className="w-48" />
+                  </SettingsRow>
+                ))}
+              </SettingsList>
+              <div className="mt-6">
+                <StaticTable
+                  label={`${words.title} accounts`}
+                  columns={accountColumns(false, null)}
+                  rows={[]}
+                  getRowId={(r) => r.slot}
+                  loading
+                  loadingRows={setAccounts(set).length}
+                />
+              </div>
+            </SettingsSection>
+          )
+        })}
+        <SettingsSection title={SHARED_SECTION.title} description={SHARED_SECTION.description}>
           <SettingsList>
-            <SettingsRow label="Now">
-              <Bone kind="control" className="w-48" />
+            <SettingsRow label="Demo postcode">
+              <Bone className="w-16" />
             </SettingsRow>
-          </SettingsList>
-        </SettingsSection>
-        <SettingsSection title={ACCOUNTS_SECTION.title} description={ACCOUNTS_SECTION.description}>
-          <StaticTable label="Review accounts" columns={accountColumns(false, null)} rows={[]} getRowId={(r) => r.slot} loading loadingRows={4} />
-        </SettingsSection>
-        <SettingsSection title={PHONES_SECTION.title} description={PHONES_SECTION.description}>
-          <SettingsList>
-            <SettingsRow label="Setup code">
-              <Bone className="w-56" />
-            </SettingsRow>
-            <SettingsRow label="Review phones">
-              <Bone className="w-32" />
+            <SettingsRow label="Upkeep">
+              <Bone className="w-40" />
             </SettingsRow>
           </SettingsList>
         </SettingsSection>

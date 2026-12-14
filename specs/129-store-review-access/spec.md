@@ -322,3 +322,35 @@ As built: migration `20261210090000_review_phones.sql`; `@effy/edge-shared/revie
 `@effy/edge-shared/phones` `registerPhone` (review branch), `removeReviewPhones`, roster and `startSession` scoping;
 fleet-review `POST /fleet/v1/review-access/phone-code` (staff gateway +1) and an upkeep step `phones`; back-office
 Review phones section. Proved by `phones.container.test.ts` "review phones" (4 tests, local Postgres).
+
+## Amendment B - Two review sets that never meet (2026-12-12)
+
+**Why.** Everything around the four review accounts was shared: one demo shop, one pool of vans, one phone setup code
+whose phones listed **both** stores' drivers, one switch. An App Store reviewer could meet the Google Play account, and the
+accounts were named like `driver-apple` - not ordinary people. The operator asked for two complete, separate sets with
+ordinary names (2026-12-12). Researched first: neither store limits how many demo accounts there are, what they are called,
+or whether each store's reviewers get their own data (App Store 2.1 and 2.3.1; Play's App access). Constitution **v4.6.0**.
+
+- **FR-B1** There are two **review sets**, one for App Store review and one for Google Play review. Each has one customer,
+  two drivers, its own hidden demo shop, its own vans, its own phone setup code and review phones, and its own switch with
+  its own end date (at most 30 days ahead, off by itself after it).
+- **FR-B2** **The sets never meet.** Nothing of one set - an account, its shop, a van, a phone, demo work, an order - is
+  offered to, shown to, issued to or used by the other set, or by any real account; and nothing real reaches a review
+  account. Turning one set on or off, or replacing its codes, changes nothing of the other.
+- **FR-B3** The six accounts use ordinary people's names and addresses on `effyshopping.com` (approved in v4.6.0). Every
+  name a reviewer can read - a person, a shop, a street, a suburb, a phone - is an ordinary one: never "review", "demo",
+  "test" or a store's name. The demo postcode is one no real address uses, so every street at it is fictional.
+- **FR-B4** A set's two drivers sign in with **one code** for the set (a store's form holds one credential); the second
+  driver is named in that store's notes for a second reviewer. Replacing the code signs both out.
+- **FR-B5** A set's phone setup code makes a phone one of that set's phones; its "Who's driving?" lists exactly that set's
+  two drivers. At most ten phones per set. A set's phones are removed when it is turned off or ends.
+- **FR-B6** A set's own vans are issued only to its own drivers; a real van is never issued to a review driver, and a
+  set's van never to anyone else.
+- **FR-B7** Back-office › Settings › Review access shows each set on its own (switch, end date, driver code, phone setup
+  code and phones, shop, vans, its three accounts and their readiness), then what both share (the demo postcode, the
+  upkeep), the code sign-ins and the review orders, each naming the person and the store.
+- **FR-B8** The first version's four accounts are retired: unmarked, drivers stood down, customers unable to sign in. No
+  account may use those addresses again.
+- **FR-B9** Each store text names only its own set; the check refuses a text naming the other set's shop or people.
+
+As built: see `amendment-b-plan.md` (plan, built 2026-12-12) and FEATURE-HISTORY.

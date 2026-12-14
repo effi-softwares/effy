@@ -9,7 +9,7 @@ SIGN IN
 Use the email and the six-digit code in the sign-in fields above. Enter the email, then type the code on the code screen. No email is sent to this account; the code works again in later sessions.
 
 WHAT YOU WILL SEE
-The account always has demo work open, at any time of day: a collection run at "Effy Demo Pantry" and, once the parcels are picked up, a delivery round to three demo addresses. None of it is a real customer or shop.
+The account (driver Liam Brooks) always has work open, at any time of day: a collection run at the shop "Corner Larder" and, once the parcels are picked up, a delivery round to three addresses in Kingsmere. All of it is made up for review: none of it is a real customer or shop.
 
 TRY THIS
 1. Home shows the run. Open it and go to the shop stop.
@@ -24,18 +24,20 @@ SHARED EFFY PHONES (optional)
 Effy's company phones are shared: once a phone is set up as an "Effy phone", drivers pick their name on it and sign in with a personal PIN. You can try this on your own device:
 1. If you are signed in: Account, then sign out. On the sign-in screen, tap "Set up as an Effy phone".
 2. Enter this setup code: [REVIEW PHONE SETUP CODE]
-3. Your phone becomes "Review phone 1". Tap the review driver's name, sign in once with the email and code above, then choose a six-digit PIN.
+3. Your phone becomes an Effy phone. "Who's driving?" lists Liam Brooks and Noah Reid. Tap Liam Brooks, sign in once with the email and code above, then choose a six-digit PIN.
 4. From then on, tap the name and enter the PIN. The phone locks itself after a while away, and "Switch driver" or "End shift" hand it over.
-To make it an ordinary phone again, delete and reinstall the app.
+Noah Reid is a second driver for a second reviewer: [SECOND DRIVER EMAIL], with the same code. To make the phone an ordinary one again, delete and reinstall the app.
 
 The camera is used to scan parcel labels and photograph proof of delivery. The app does not use location.
 <!-- paste:end -->
 
 ## Operator
 
-- Sign-in fields: the user name is the Apple review driver's address (Settings › Review access, row "Driver app · App Store"); the
-  password field holds its six-digit code. A code is shown once, when you set it there; replacing it signs the account out.
-- Before submitting: turn review access on with an end date after the expected review, and check every row is **Ready**.
-- Replace `[REVIEW PHONE SETUP CODE]` with the setup code (Settings › Review access › Review phones, or `make review-ready`)
-  when pasting. The code works only while review access is on.
-- Never write the code in this file or anywhere else in the repository.
+- Sign-in fields: the user name is driver 1's address (Liam Brooks, Settings › Review access › App Store set); the password
+  field holds the set's six-digit driver code. Both of the set's drivers share it. A code is shown once, when you set it
+  there (or by `make review-ready`); replacing it signs both out.
+- Replace `[SECOND DRIVER EMAIL]` with driver 2's address (Noah Reid, same page) and `[REVIEW PHONE SETUP CODE]` with the
+  App Store set's phone setup code when pasting. Both work only while the App Store set is on.
+- Before submitting: turn the App Store set on with an end date after the expected review, check its three rows are
+  **Ready**, and run `make review-check SET=apple`.
+- Never write a code in this file or anywhere else in the repository.

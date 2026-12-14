@@ -28,7 +28,7 @@ TF_ROOTS := $(BOOTSTRAP_DIR) $(GLOBAL_DIR) $(INFRA_DIR)/envs/dev $(INFRA_DIR)/en
 .PHONY: customer-iphone driver-iphone cm-ios-version dm-ios-version app-updates app-updates-check legal-docs legal-docs-check licences gateway-usage help bootstrap-init bootstrap-apply init plan apply destroy output amplify-hooks fmt validate lint preflight \
         global-init global-plan global-apply global-output dns-verify mail-verify mail-events-verify edge-health \
         db-new db-status db-up db-up-one db-down db-shopper-role check-goose \
-        live-guards toast-guard shop-words-guard driver-words-guard purge-orders reset-dev-data seed-delivery seed-catalogue seed-products reset-shops reset-drivers seed-fleet review-ready review-check seed-banners wipe-dev create-first-admin load-localities delete-admin edge-install edge-offline edge-test edge-deploy edge-remove \
+        live-guards toast-guard shop-words-guard driver-words-guard purge-orders reset-dev-data seed-delivery seed-catalogue seed-products reset-shops reset-drivers seed-fleet review-ready review-check review-retire seed-banners wipe-dev create-first-admin load-localities delete-admin edge-install edge-offline edge-test edge-deploy edge-remove \
         verify-pool-credentials \
         bo-dev bo-build bo-lint bo-test \
         shop-dev shop-build shop-lint shop-test \
@@ -180,7 +180,7 @@ seed-catalogue: ## OPERATOR: seed the starting category tree + attribute library
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
 		psql "$$DSN" -v ON_ERROR_STOP=1 -q -f db/seeds/101_catalogue_dev.sql
 
-review-seed: ## OPERATOR: the hidden demo shop + the demo postcode for store reviewers (129; ENV=dev|prod POSTCODE=<4 digits>, idempotent) - db/seeds/129_review_demo.sql
+review-seed: ## OPERATOR: the demo postcode both review sets deliver to (129; ENV=dev|prod POSTCODE=<4 digits>, idempotent; the demo shops are made by review-ready) - db/seeds/129_review_demo.sql
 	@test -n "$(POSTCODE)" || { echo "review-seed: POSTCODE=<four digits> is required - the demo postcode is the operator's choice (one no real address uses)"; exit 1; }
 	@echo "$(POSTCODE)" | grep -Eq '^[0-9]{4}$$' || { echo "review-seed: POSTCODE must be four digits"; exit 1; }
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
@@ -189,19 +189,22 @@ review-seed: ## OPERATOR: the hidden demo shop + the demo postcode for store rev
 seed-fleet: ## OPERATOR: the dev vans (and any dev drivers) in db/seeds/fleet_dev.json, through the fleet writers (ENV=dev only; re-runnable)
 	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) bash scripts/review-tools.sh seed-fleet
 
-review-ready: ## OPERATOR: the four store review accounts made, marked and given codes; review access on until UNTIL; one upkeep pass; prints new passwords/codes once (129; ENV=… UNTIL=<yyyy-mm-dd> [NEW_CODES=1] [NEW_PASSWORDS=1]); review-seed first
-	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) UNTIL=$(UNTIL) NEW_CODES=$(NEW_CODES) NEW_PASSWORDS=$(NEW_PASSWORDS) \
+review-ready: ## OPERATOR: per review set - its demo shop, customer + two drivers, marks, codes, access on until UNTIL, its own vans, one upkeep pass; prints new passwords/codes once (129 B; ENV=… UNTIL=<yyyy-mm-dd> [SET=apple|google|both] [NEW_CODES=1] [NEW_PASSWORDS=1]); review-seed first
+	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) UNTIL=$(UNTIL) SET=$(or $(SET),both) NEW_CODES=$(NEW_CODES) NEW_PASSWORDS=$(NEW_PASSWORDS) \
 		bash scripts/review-tools.sh review-ready
 
-review-check: ## OPERATOR: signs in as each store reviewer (asks for the passwords/codes) and checks access, points, address and open driver work - before every submission (129; ENV=…)
-	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) bash scripts/review-tools.sh review-check
+review-check: ## OPERATOR: signs in as each store reviewer of the set(s) (asks for the passwords/codes) and checks access, points, address, open driver work and that a set's phone offers only its own drivers - before every submission (129 B; ENV=… [SET=apple|google|both])
+	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) SET=$(or $(SET),both) bash scripts/review-tools.sh review-check
+
+review-retire: ## OPERATOR: unmark and retire every review account at an address no longer in REVIEW_ACCOUNTS - drivers offboarded, customers' logins disabled (129 B; ENV=… [DRY_RUN=1])
+	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) DRY_RUN=$(if $(DRY_RUN),1,0) bash scripts/review-tools.sh review-retire
 
 seed-products: ## OPERATOR: load one product list into several shops via the import's own steps, pictures included (129; SHOPS="NTH01=<code> PTM01=<code> BRU01=<code>" [LIST=…] [MARGIN=percent:25] ENV=dev); re-runnable
 	@test -n "$(SHOPS)" || { echo 'seed-products: SHOPS="NTH01=<code> PTM01=<code> BRU01=<code>" is required - the shop codes each supplier group goes to'; exit 1; }
 	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) SHOPS="$(SHOPS)" MARGIN="$(or $(MARGIN),percent:25)" \
 		bash scripts/seed-products.sh $(or $(LIST),db/seeds/129_review_catalogue.csv)
 
-reset-shops: ## OPERATOR: replace every dev shop (but the demo shop) with db/seeds/shops_dev.json - logins, addresses, products (ENV=dev; DRY_RUN=1 to preview; PRODUCTS=0 skips the products); purge-orders first
+reset-shops: ## OPERATOR: replace every dev shop (but the two review sets' demo shops) with db/seeds/shops_dev.json - logins, addresses, products (ENV=dev; DRY_RUN=1 to preview; PRODUCTS=0 skips the products); purge-orders first
 	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) PRODUCTS=$(or $(PRODUCTS),1) \
 		bash scripts/reset-shops.sh $(if $(DRY_RUN),--dry-run,)
 

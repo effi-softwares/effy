@@ -1,40 +1,41 @@
-// Settings › Review access's reads (129). Readiness is read live, never stored.
+// Settings › Review access's reads (129; amendment B: per review set). Readiness is read live, never stored.
 import {
   REVIEW_ACCESS_WARN_DAYS,
-  REVIEW_ACCOUNTS,
   REVIEW_LIST_CAP,
   REVIEW_ORDER_HOURS,
   REVIEW_POINTS_TARGET,
+  REVIEW_SET_KEYS,
   firstMissing,
+  reviewPersonName,
+  setAccounts,
   type ReviewAccessView,
   type ReviewAccountChecks,
   type ReviewAccountRow,
   type ReviewOrderRow,
+  type ReviewSet,
+  type ReviewSetView,
   type ReviewSlot,
 } from "@effy/shared-types";
 import { staffNameSql, type Queryable } from "@effy/edge-shared";
-import { accountAt, phoneCodeState } from "@effy/edge-shared/review";
+import { accountAt, demoPostcode, driverCodeState, phoneCodeState, reviewVanPlates } from "@effy/edge-shared/review";
 
 interface StateRow {
+  set_key: ReviewSet;
   on: boolean;
   ends_at: Date | null;
   turned_on_by: string | null;
   ends_soon: boolean;
-  last_pass_at: Date | null;
 }
 
-async function state(q: Queryable): Promise<StateRow> {
+async function states(q: Queryable): Promise<Map<ReviewSet, StateRow>> {
   const r = await q.query<StateRow>(
-    `SELECT public.review_access_on() AS on, ra.ends_at,
+    `SELECT ra.set_key, public.review_access_on(ra.set_key) AS on, ra.ends_at,
             CASE WHEN ra.turned_on_by IS NULL THEN NULL ELSE ${staffNameSql("ra.turned_on_by")} END AS turned_on_by,
-            (public.review_access_on() AND ra.ends_at <= now() + make_interval(days => $1)) AS ends_soon,
-            s.last_pass_at
-       FROM public.review_access ra
-       CROSS JOIN public.review_upkeep_state s
-      WHERE ra.id = 1 AND s.id = 1`,
+            (public.review_access_on(ra.set_key) AND ra.ends_at <= now() + make_interval(days => $1)) AS ends_soon
+       FROM public.review_access ra`,
     [REVIEW_ACCESS_WARN_DAYS],
   );
-  return r.rows[0]!;
+  return new Map(r.rows.map((x) => [x.set_key, x]));
 }
 
 interface MarkRow {
@@ -57,45 +58,59 @@ async function customerChecks(q: Queryable, customerId: string): Promise<Pick<Re
   return { notClosing: row?.open === true, savedAddress: row?.saved === true, pointsAtTarget: (row?.points ?? 0) >= REVIEW_POINTS_TARGET / 2 };
 }
 
-async function driverChecks(q: Queryable, driverId: string): Promise<Pick<ReviewAccountChecks, "codeSet" | "codeSetAt" | "demoWorkOpen">> {
-  const r = await q.query<{ set_at: Date | null; open: boolean }>(
-    `SELECT (SELECT c.set_at FROM public.review_driver_code c WHERE c.driver_id = $1) AS set_at,
-            EXISTS (SELECT 1 FROM public.review_demo_set s
-                     WHERE s.driver_id = $1 AND s.ended_at IS NULL) AS open`,
+async function driverChecks(q: Queryable, driverId: string, codeSet: boolean): Promise<Pick<ReviewAccountChecks, "codeSet" | "demoWorkOpen">> {
+  const r = await q.query<{ open: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM public.review_demo_set s WHERE s.driver_id = $1 AND s.ended_at IS NULL) AS open`,
     [driverId],
   );
-  const row = r.rows[0];
-  return { codeSet: row?.set_at != null, codeSetAt: row?.set_at ? row.set_at.toISOString() : null, demoWorkOpen: row?.open === true };
+  return { codeSet, demoWorkOpen: r.rows[0]?.open === true };
 }
 
-export async function view(q: Queryable, mayEdit: boolean): Promise<ReviewAccessView> {
-  const s = await state(q);
-  const marks = new Map(
-    (await q.query<MarkRow>(`SELECT slot, customer_id::text AS customer_id, driver_id::text AS driver_id FROM public.review_account`)).rows.map(
-      (m) => [m.slot, m],
-    ),
-  );
+async function setView(q: Queryable, set: ReviewSet, state: StateRow | undefined, marks: Map<string, MarkRow>): Promise<ReviewSetView> {
+  const on = state?.on === true;
+  const driverCode = await driverCodeState(q, set);
   const accounts: ReviewAccountRow[] = [];
-  for (const a of REVIEW_ACCOUNTS) {
+  for (const a of setAccounts(set)) {
     const found = await accountAt(q, a.slot);
     const mark = marks.get(a.slot);
     const marked = mark !== undefined && (mark.customer_id ?? mark.driver_id) === found?.id;
     let checks: ReviewAccountChecks = { exists: found !== null, marked };
     if (found && marked) {
-      checks = { ...checks, ...(a.audience === "customer" ? await customerChecks(q, found.id) : await driverChecks(q, found.id)) };
+      checks = { ...checks, ...(a.audience === "customer" ? await customerChecks(q, found.id) : await driverChecks(q, found.id, driverCode.set)) };
     }
-    const row = { slot: a.slot, address: a.address, audience: a.audience, store: a.store, account: found, marked, checks };
-    accounts.push({ ...row, ready: firstMissing(row, s.on) === null });
+    const row = { slot: a.slot, set, address: a.address, person: reviewPersonName(a), audience: a.audience, account: found, marked, checks };
+    accounts.push({ ...row, ready: firstMissing(row, on) === null });
   }
+  const shop = (await q.query<{ name: string }>(`SELECT name FROM public.shop WHERE review_set = $1`, [set])).rows[0] ?? null;
   return {
-    on: s.on,
-    endsAt: s.on && s.ends_at ? s.ends_at.toISOString() : null,
-    endsSoon: s.ends_soon === true,
-    turnedOnBy: s.on ? s.turned_on_by : null,
-    lastUpkeepAt: s.last_pass_at ? s.last_pass_at.toISOString() : null,
-    mayEdit,
+    set,
+    on,
+    endsAt: on && state?.ends_at ? state.ends_at.toISOString() : null,
+    endsSoon: state?.ends_soon === true,
+    turnedOnBy: on ? (state?.turned_on_by ?? null) : null,
+    driverCode,
+    phoneCode: await phoneCodeState(q, set),
+    shop,
+    vans: await reviewVanPlates(q, set),
     accounts,
-    phoneCode: await phoneCodeState(q),
+  };
+}
+
+export async function view(q: Queryable, mayEdit: boolean): Promise<ReviewAccessView> {
+  const byset = await states(q);
+  const marks = new Map(
+    (await q.query<MarkRow>(`SELECT slot, customer_id::text AS customer_id, driver_id::text AS driver_id FROM public.review_account`)).rows.map(
+      (m) => [m.slot, m],
+    ),
+  );
+  const sets: ReviewSetView[] = [];
+  for (const set of REVIEW_SET_KEYS) sets.push(await setView(q, set, byset.get(set), marks));
+  const upkeep = (await q.query<{ last_pass_at: Date | null }>(`SELECT last_pass_at FROM public.review_upkeep_state WHERE id = 1`)).rows[0];
+  return {
+    sets,
+    demoPostcode: await demoPostcode(q),
+    lastUpkeepAt: upkeep?.last_pass_at ? upkeep.last_pass_at.toISOString() : null,
+    mayEdit,
   };
 }
 

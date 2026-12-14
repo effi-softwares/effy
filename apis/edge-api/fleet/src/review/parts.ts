@@ -2,7 +2,7 @@
 // at module load by every fleet-review handler that may need them.
 import { emitMetric, logger, metricNamespace, pooled, withTransaction, type Queryable } from "@effy/edge-shared";
 import { createRefundRepository, createRefundService, stripeGateway } from "@effy/edge-shared/payments";
-import { REVIEW_ORDER_HOURS } from "@effy/shared-types";
+import { REVIEW_ORDER_HOURS, type ReviewSet } from "@effy/shared-types";
 import {
   advanceDemoSets,
   buildDemoSet,
@@ -11,8 +11,9 @@ import {
   endDriverDemoSet,
   ensureHistory,
   keepDemoOpen,
-  reviewAccessOn,
+  reviewCustomerOf,
   reviewCustomers,
+  setsOn,
   topUpReviewPoints,
   type CommitDemoRound,
 } from "@effy/edge-shared/review";
@@ -52,21 +53,23 @@ export const commitDemoRound: CommitDemoRound = async (tx, round) => {
 };
 
 /**
- * One demo pass: ends finished or idle sets, gives a delivery round to a set whose parcels are all picked up, builds a
- * set for each review driver without one, and keeps every demo round open. Under the planner's own lock, so a planner
- * pass and this never write rounds at once; a pass that cannot take it waits for the next minute.
+ * One demo pass, for the review sets whose access is on (amendment B): ends finished or idle demo sets, gives a delivery
+ * round to one whose parcels are all picked up, builds one for each of those sets' drivers without one (at the driver's
+ * own set's shop), and keeps every one of their demo rounds open. Under the planner's own lock, so a planner pass and this
+ * never write rounds at once; a pass that cannot take it waits for the next minute.
  */
 export async function demoPass(now: Date): Promise<number> {
-  if (!(await reviewAccessOn(pooled))) return 0;
+  const sets = await setsOn(pooled);
+  if (sets.length === 0) return 0;
   return withTransaction(async (tx: Queryable) => {
     if (!(await tryPassLock(tx))) return 0;
     let changed = await endDoneDemoSets(tx);
-    changed += await advanceDemoSets(tx, now, commitDemoRound);
-    for (const driverId of await driversWithoutDemoWork(tx)) {
+    changed += await advanceDemoSets(tx, sets, now, commitDemoRound);
+    for (const driverId of await driversWithoutDemoWork(tx, sets)) {
       const out = await buildDemoSet(tx, driverId, now, commitDemoRound);
       if (out.built) changed += 1;
     }
-    changed += await keepDemoOpen(tx, now);
+    changed += await keepDemoOpen(tx, sets, now);
     return changed;
   });
 }
@@ -134,8 +137,9 @@ export function installReviewParts(): void {
     endDemoSet: async (tx, driverId, reason) => {
       await endDriverDemoSet(tx, driverId, reason);
     },
-    afterTurnedOn: async () => {
-      await readyCustomers(new Date());
+    afterTurnedOn: async (set: ReviewSet) => {
+      const id = await reviewCustomerOf(pooled, set);
+      if (id) await readyCustomer(id, new Date());
     },
     resetCustomer: async (customerId) => {
       await readyCustomer(customerId, new Date());

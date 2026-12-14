@@ -3,13 +3,15 @@
 # the secrets it needs read from SSM and Secrets Manager under the operator's own profile. Behind three make targets:
 #
 #   seed-fleet     the vans (and any dev drivers) in db/seeds/fleet_dev.json - dev only
-#   review-ready   the four store review accounts, marked, codes set, review access on until UNTIL, one upkeep pass
-#   review-check   signs in as each reviewer and checks what they will see; asks for the passwords and codes
+#   review-ready   per review set (SET=apple|google|both): its shop, three accounts, marks, codes, access on until UNTIL,
+#                  its own vans, one upkeep pass (129 amendment B)
+#   review-check   signs in as each reviewer of the set(s) and checks what they will see; asks for the passwords and codes
+#   review-retire  unmarks and deletes every review account at an address no longer in REVIEW_ACCOUNTS (DRY_RUN=1 previews)
 #
 # The tools are apis/edge-api/fleet/scripts/<tool>.ts. Nothing here is written to disk.
 #
-# Env: ENV (default dev), AWS_PROFILE (default ef), AWS_REGION (default ap-southeast-2); review-ready: UNTIL, NEW_CODES,
-# NEW_PASSWORDS; review-check: REVIEW_CHECK_MIN_DAYS.
+# Env: ENV (default dev), AWS_PROFILE (default ef), AWS_REGION (default ap-southeast-2); review-ready and review-check: SET
+# (default both); review-ready: UNTIL, NEW_CODES, NEW_PASSWORDS; review-check: REVIEW_CHECK_MIN_DAYS; review-retire: DRY_RUN.
 set -euo pipefail
 
 TOOL="${1:-}"
@@ -22,8 +24,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 case "$TOOL" in
   seed-fleet)
     [[ "$ENV" == "dev" ]] || { echo "seed-fleet: refusing ENV=$ENV - dev only (production vans are added in back-office)." >&2; exit 1; } ;;
-  review-ready|review-check) ;;
-  *) echo "usage: review-tools.sh seed-fleet|review-ready|review-check" >&2; exit 1 ;;
+  review-ready|review-check|review-retire) ;;
+  *) echo "usage: review-tools.sh seed-fleet|review-ready|review-check|review-retire" >&2; exit 1 ;;
 esac
 for tool in aws python3; do
   command -v "$tool" >/dev/null || { echo "$TOOL: $tool not found on PATH" >&2; exit 1; }
@@ -59,20 +61,28 @@ case "$TOOL" in
   seed-fleet) ARGS=("$ROOT/db/seeds/fleet_dev.json") ;;
   review-ready)
     [[ -n "${UNTIL:-}" ]] || { echo "review-ready: UNTIL=<yyyy-mm-dd> is required - the last day reviewers may sign in (at most 30 days ahead)" >&2; exit 1; }
-    export UNTIL NEW_CODES="${NEW_CODES:-0}" NEW_PASSWORDS="${NEW_PASSWORDS:-0}" ;;
+    export UNTIL SET="${SET:-both}" NEW_CODES="${NEW_CODES:-0}" NEW_PASSWORDS="${NEW_PASSWORDS:-0}" ;;
   review-check)
-    # Asked for, never stored or echoed. Blank skips that account. Already set in the environment = not asked.
-    for slot in apple_customer google_customer apple_driver google_driver phone_code; do
-      var="REVIEW_SECRET_$(tr '[:lower:]' '[:upper:]' <<<"$slot")"
-      if [[ -z "${!var:-}" ]]; then
-        if [[ "$slot" == phone_code ]]; then label="review phone setup code"
-        elif [[ "$slot" == *driver ]]; then label="${slot/_/ } code"
-        else label="${slot/_/ } password"; fi
-        read -r -s -p "  $label (blank to skip): " value; echo
-        export "$var=$value"
-      fi
+    SET="${SET:-both}"
+    case "$SET" in apple) sets=(apple) ;; google) sets=(google) ;; both) sets=(apple google) ;; *) echo "review-check: SET must be apple, google or both" >&2; exit 1 ;; esac
+    # Asked for, never stored or echoed. Blank skips that check. Already set in the environment = not asked.
+    for set in "${sets[@]}"; do
+      for what in customer driver_code phone_code; do
+        var="REVIEW_SECRET_$(tr '[:lower:]' '[:upper:]' <<<"${set}_${what}")"
+        if [[ -z "${!var:-}" ]]; then
+          case "$what" in
+            customer) label="$set set - customer password" ;;
+            driver_code) label="$set set - driver code" ;;
+            phone_code) label="$set set - phone setup code" ;;
+          esac
+          read -r -s -p "  $label (blank to skip): " value; echo
+          export "$var=$value"
+        fi
+      done
     done
-    export REVIEW_CHECK_MIN_DAYS="${REVIEW_CHECK_MIN_DAYS:-7}" ;;
+    export SET REVIEW_CHECK_MIN_DAYS="${REVIEW_CHECK_MIN_DAYS:-7}" ;;
+  review-retire)
+    export DRY_RUN="${DRY_RUN:-0}" ;;
 esac
 
 cd "$ROOT/apis/edge-api/fleet"

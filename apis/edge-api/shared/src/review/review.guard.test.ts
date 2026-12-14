@@ -46,12 +46,14 @@ const READERS = [
   "shared/src/points/warnings.ts",
   "shared/src/delivery/quote.ts",
   "customer/src/addresses/model.ts",
-  // 129 A: which drivers an Effy phone offers, and who may start a shift on one
+  // 129 A: which drivers an Effy phone offers, and who may start a shift on one (amendment B: only the phone's own set)
   "shared/src/phones/roster.ts",
   "shared/src/phones/sessions.ts",
+  // amendment B: which vans a driver may be issued (a set's own vans to its own drivers only)
+  "fleet/src/holdings/service.ts",
 ] as const;
 
-const USES_PREDICATE = /\b(realOrderSql|realPackageSql|realPackageIdSql|realCustomerSql|realDriverSql|notDemoWorkSql|isReviewCustomerSql|isReviewDriverSql|isReviewCustomer|is_demo)\b/;
+const USES_PREDICATE = /\b(realOrderSql|realPackageSql|realPackageIdSql|realCustomerSql|realDriverSql|notDemoWorkSql|isReviewCustomerSql|isReviewDriverSql|reviewSetOfDriverSql|reviewSetOfCustomerSql|isReviewCustomer|is_demo)\b/;
 const EXEMPT = /review-exempt:\s*\S/;
 
 const TABLES = "review_access|review_access_change|review_account|review_driver_code|review_phone_code|review_demo_set|review_upkeep_state";

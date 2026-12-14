@@ -1,7 +1,7 @@
 // The review grants the auth triggers read (129 research R1; contracts/auth-review-code.md): ONE item per marked review
 // driver in 035's DynamoDB table, written ONLY here, always from Postgres (the source of truth). The trigger has 5 s and
-// no Postgres, so it reads this mirror. `expiresAt` is review access's end while it is on and a code is set, else 0
-// (closed: no code works and no email is sent). Also reads the sign-ins the trigger recorded.
+// no Postgres, so it reads this mirror. `expiresAt` is the driver's own set's end while that set is on and has a code, else 0
+// (closed: no code works and no email is sent). Amendment B: the digest is the set's code, which both its drivers share. Also reads the sign-ins the trigger recorded.
 import { REVIEW_LIST_CAP } from "@effy/shared-types";
 
 import type { Queryable } from "../lib/db";
@@ -73,10 +73,12 @@ interface GrantFacts {
 async function factsFor(q: Queryable, driverId: string): Promise<GrantFacts | null> {
   const r = await q.query<{ sub: string; marked: boolean; digest: string | null; ends_at: Date | null }>(
     `SELECT d.cognito_sub AS sub,
-            EXISTS (SELECT 1 FROM public.review_account ra WHERE ra.driver_id = d.id) AS marked,
-            (SELECT c.digest FROM public.review_driver_code c WHERE c.driver_id = d.id) AS digest,
-            (SELECT ra.ends_at FROM public.review_access ra WHERE ra.id = 1 AND public.review_access_on()) AS ends_at
-       FROM public.driver d WHERE d.id = $1`,
+            m.set_key IS NOT NULL AS marked,
+            (SELECT c.digest FROM public.review_driver_code c WHERE c.set_key = m.set_key) AS digest,
+            (SELECT ra.ends_at FROM public.review_access ra WHERE ra.set_key = m.set_key AND public.review_access_on(ra.set_key)) AS ends_at
+       FROM public.driver d
+       LEFT JOIN public.review_account m ON m.driver_id = d.id
+      WHERE d.id = $1`,
     [driverId],
   );
   const row = r.rows[0];

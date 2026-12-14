@@ -579,10 +579,10 @@ export const BACK_OFFICE_TOURS = defineTours([
       },
     ],
   },
-  // RA - Review access (129)
+  // RA - Review access (129; amendment B rewrote it: two review sets)
   {
     key: "review-access",
-    version: 1,
+    version: 2,
     title: "Review access",
     path: "/settings/review-access",
     steps: [
@@ -592,19 +592,19 @@ export const BACK_OFFICE_TOURS = defineTours([
         text: "How App Store and Google Play reviewers sign in to Effy's apps, and the demo work and orders they see.",
       },
       {
-        target: "reviewAccess.accounts",
-        title: "Four review accounts",
-        text: "Store reviewers use four accounts: a customer and a driver for each store.",
+        target: "reviewAccess.sets",
+        title: "Two sets that never meet",
+        text: "Each store's reviewers get their own customer, two drivers, shop, vans and phones. Neither sees the other's.",
       },
       {
         target: "reviewAccess.status",
         title: "Turn it on to submit",
-        text: "Turn review access on before you submit a driver app build, with an end date after the review.",
+        text: "Turn a set on before you submit a build to its store, with an end date after the review.",
       },
       {
-        target: "reviewAccess.accounts",
+        target: "reviewAccess.code",
         title: "A code, once",
-        text: "A driver's code is shown once. Paste it into the store's sign-in fields.",
+        text: "A set's driver code is shown once. Paste it into that store's sign-in fields.",
         roles: ["admin"],
         shownWhen: "Admin",
       },
@@ -616,7 +616,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "page-activity",
         title: "Every change",
-        text: "Every time review access was turned on or off, every new code and every reset, with who did it.",
+        text: "Every time a set was turned on or off, every new code and every reset, with who did it.",
       },
     ],
   },

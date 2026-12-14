@@ -1,18 +1,22 @@
-// `make review-ready ENV=<env> UNTIL=<yyyy-mm-dd>`: makes the platform ready for App Store and Google Play review in one go
-// (129), through the same writers back-office › Settings › Review access uses:
+// `make review-ready ENV=<env> UNTIL=<yyyy-mm-dd> [SET=apple|google|both]`: makes the platform ready for App Store and
+// Google Play review in one go (129; amendment B: two review sets that never meet), through the same writers back-office ›
+// Settings › Review access uses. For each set asked for:
 //
-//   1. The two review drivers (driver-pool login + record, no email) and the two review customers (customer-pool login
-//      with a password, then the customer app's own first sign-in and GET /customer/v1/me, which makes the record).
-//   2. All four marked; each review driver's code set - only when it has none (or NEW_CODES=1): replacing a code signs
-//      out a reviewer who is using it. Customer passwords likewise: set when the login is made (or NEW_PASSWORDS=1).
-//      The review phone setup code (129 A) likewise: made when there is none (or NEW_CODES=1).
-//   3. Review access on until UNTIL (at most 30 days ahead); running it again moves the end date.
-//   4. A free van issued to each review driver (`make seed-fleet` makes vans in dev; none is needed for the demo work).
-//   5. One upkeep pass now, daily part included: demo work, the customers' address, points and order history.
-//   6. The page's own readiness rows, and the new passwords and codes - shown once, for the store forms. Never written
+//   1. The set's demo shop (name and street from `REVIEW_SETS`, at the demo postcode).
+//   2. Its customer (customer-pool login with a password, then the customer app's own first sign-in and GET
+//      /customer/v1/me, which makes the record) and its two drivers (driver-pool login + record, no email), each under the
+//      person's name in `REVIEW_ACCOUNTS`.
+//   3. All three marked; the set's driver code (both drivers share it) and its phone setup code - each only when it has none
+//      (or NEW_CODES=1): replacing a code signs out a reviewer who is using it. The customer's password likewise: set when
+//      the login is made (or NEW_PASSWORDS=1).
+//   4. The set's access on until UNTIL (at most 30 days ahead); running it again moves the end date.
+//   5. The set's own vans (`REVIEW_SETS[set].vans`, through fleet's `createVehicle`), marked as the set's and issued one to
+//      each driver. Never a real van.
+//   6. One upkeep pass now, daily part included: demo work, the customers' address, points and order history.
+//   7. The page's own readiness rows, and the new passwords and codes - shown once, for the store forms. Never written
 //      anywhere else.
 //
-// Needs `make review-seed POSTCODE=…` first (the demo shop and postcode). Run by scripts/review-ready.sh, never by hand.
+// Needs `make review-seed POSTCODE=…` first (the demo postcode). Run by scripts/review-tools.sh, never by hand.
 import { randomInt } from "node:crypto";
 
 import {
@@ -22,19 +26,30 @@ import {
   CognitoIdentityProviderClient,
   UserNotFoundException,
 } from "@aws-sdk/client-cognito-identity-provider";
-import { pooled } from "@effy/edge-shared";
-import { REVIEW_ACCOUNTS, type ReviewAccount } from "@effy/shared-types";
+import { pooled, withTransaction } from "@effy/edge-shared";
+import { demoPostcode, ensureReviewShop, markReviewVan } from "@effy/edge-shared/review";
+import {
+  isReviewSet,
+  REVIEW_SET_KEYS,
+  REVIEW_SETS,
+  reviewPersonName,
+  setAccounts,
+  type ReviewAccount,
+  type ReviewSet,
+  type ReviewSetView,
+  type ReviewVan,
+} from "@effy/shared-types";
 
 import { installReviewParts } from "../src/review/parts";
 import { view } from "../src/review/repository";
 import { markSlot, newCode, newPhoneSetupCode, setAccess } from "../src/review/service";
 import { runUpkeep } from "../src/review/upkeep";
+import { createVehicle } from "../src/vehicles/service";
 
-import { actorSub, ensureDriver, ensureVan } from "./seed-fleet";
+import { actorSub, ensureDriver, ensureVan, scope } from "./seed-fleet";
 import { api, required, signInCustomer } from "./review-auth";
 
 const cognito = new CognitoIdentityProviderClient({});
-const STORE_WORDS = { apple: "App Store", google: "Google Play" } as const;
 
 function fail(message: string): never {
   console.error(`review-ready: ${message}`);
@@ -74,8 +89,8 @@ async function ensureCustomer(a: ReviewAccount, forceNewPassword: boolean): Prom
         UserAttributes: [
           { Name: "email", Value: a.address },
           { Name: "email_verified", Value: "true" },
-          { Name: "given_name", Value: STORE_WORDS[a.store] },
-          { Name: "family_name", Value: "Reviewer" },
+          { Name: "given_name", Value: a.givenName },
+          { Name: "family_name", Value: a.familyName },
         ],
       }),
     );
@@ -96,6 +111,46 @@ async function ensureCustomer(a: ReviewAccount, forceNewPassword: boolean): Prom
   return password;
 }
 
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/** One of the set's own vans: made through fleet's `createVehicle` when missing, then marked as the set's. */
+async function ensureReviewVan(set: ReviewSet, v: ReviewVan, actor: string): Promise<void> {
+  const have = await pooled.query<{ id: string; review_set: string | null }>(
+    `SELECT id::text AS id, review_set FROM public.vehicle WHERE registration_plate = $1 AND status <> 'retired'`,
+    [v.plate],
+  );
+  let id = have.rows[0]?.id;
+  if (have.rows[0] && have.rows[0].review_set !== set) {
+    fail(`${v.plate} is already on the register as ${have.rows[0].review_set ? `the ${have.rows[0].review_set} set's van` : "a real van"} - retire or re-plate it first`);
+  }
+  if (!id) {
+    const made = await createVehicle(
+      {
+        registrationPlate: v.plate,
+        make: v.make,
+        model: v.model,
+        year: v.year,
+        bodyType: "van",
+        fuelType: "diesel",
+        ownership: "effy_owned",
+        payloadKg: 1000,
+        loadVolumeLitres: 5000,
+        crateCapacity: 32,
+        canCarryChilled: v.canCarryChilled,
+        canCarryFrozen: false,
+        registrationExpiresOn: inDays(330),
+        insuranceExpiresOn: inDays(330),
+        roadworthyExpiresOn: inDays(330),
+        insurancePolicyReference: `FICTIONAL-${v.plate}`,
+      },
+      actor,
+      scope,
+    );
+    id = made.id;
+  }
+  await withTransaction((tx) => markReviewVan(tx, id!, set));
+}
+
 async function upkeepNow(): Promise<Record<string, number | string>> {
   // A pass claims the upkeep for 50 seconds (the scheduled one, or this tool's own last run): wait it out.
   for (let i = 0; i < 7; i += 1) {
@@ -107,95 +162,125 @@ async function upkeepNow(): Promise<Record<string, number | string>> {
   fail("the scheduled upkeep held its lock for a minute; run this again");
 }
 
-async function main(): Promise<void> {
-  const until = process.env.UNTIL ?? "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) fail("UNTIL=<yyyy-mm-dd> is required - the last day reviewers may sign in (at most 30 days ahead)");
-  const newCodes = process.env.NEW_CODES === "1";
-  const newPasswords = process.env.NEW_PASSWORDS === "1";
+const setView = async (set: ReviewSet): Promise<ReviewSetView> => (await view(pooled, true)).sets.find((s) => s.set === set)!;
 
-  const demo = await pooled.query(`SELECT 1 FROM public.shop WHERE is_demo`);
-  if (demo.rowCount === 0) fail("there is no demo shop - run `make review-seed ENV=… POSTCODE=<four digits>` first");
+interface Secrets {
+  passwords: Map<string, string>;
+  driverCode: string | null;
+  phoneCode: string | null;
+}
 
-  installReviewParts();
-  const actor = await actorSub();
-  const passwords = new Map<string, string>();
-  const codes = new Map<string, string>();
+async function readySet(set: ReviewSet, until: string, newCodes: boolean, newPasswords: boolean, actor: string): Promise<Secrets> {
+  const f = REVIEW_SETS[set];
+  const out: Secrets = { passwords: new Map(), driverCode: null, phoneCode: null };
+  console.log(`\n######## ${f.store} set`);
+
+  console.log("== demo shop");
+  const shop = await withTransaction((tx) => ensureReviewShop(tx, set));
+  if (!shop) fail("there is no demo postcode - run `make review-seed ENV=… POSTCODE=<four digits>` first");
+  console.log(`  ${f.shop.name} (${f.shop.code}) ${shop.made ? "made" : "already there"}`);
 
   console.log("== accounts");
-  for (const a of REVIEW_ACCOUNTS) {
+  const driverIds: string[] = [];
+  for (const a of setAccounts(set)) {
     if (a.audience === "driver") {
-      const d = await ensureDriver({ name: `Review driver (${STORE_WORDS[a.store]})`, email: a.address }, actor);
-      console.log(`  ${a.slot.padEnd(16)} ${d.created ? "made" : "already there"}`);
+      const d = await ensureDriver({ name: reviewPersonName(a), email: a.address }, actor);
+      driverIds.push(d.id);
+      console.log(`  ${a.slot.padEnd(16)} ${reviewPersonName(a)} - ${d.created ? "made" : "already there"}`);
     } else {
       const p = await ensureCustomer(a, newPasswords);
-      if (p) passwords.set(a.slot, p);
-      console.log(`  ${a.slot.padEnd(16)} ${p ? "ready, new password" : "already there"}`);
+      if (p) out.passwords.set(a.slot, p);
+      console.log(`  ${a.slot.padEnd(16)} ${reviewPersonName(a)} - ${p ? "ready, new password" : "already there"}`);
     }
   }
 
   console.log("== marks and codes");
-  let page = await view(pooled, true);
+  let page = await setView(set);
   for (const row of page.accounts) {
     if (!row.marked) {
       await markSlot(row.slot, actor);
       console.log(`  ${row.slot.padEnd(16)} marked`);
     }
   }
-  page = await view(pooled, true);
-  for (const row of page.accounts) {
-    if (row.audience !== "driver") continue;
-    if (row.checks.codeSet && !newCodes) {
-      console.log(`  ${row.slot.padEnd(16)} code kept (set ${row.checks.codeSetAt?.slice(0, 10)}; NEW_CODES=1 replaces it)`);
-      continue;
-    }
-    const c = await newCode(row.slot, actor);
-    codes.set(row.slot, c.code);
-    console.log(`  ${row.slot.padEnd(16)} ${row.checks.codeSet ? "code replaced" : "code set"}`);
-  }
-
-  console.log("== review phone setup code (129 A)");
-  let phoneCode: string | null = null;
-  if (page.phoneCode.set && !newCodes) {
-    console.log(`  kept (set ${page.phoneCode.setAt?.slice(0, 10)}; NEW_CODES=1 replaces it); ${page.phoneCode.phones} review phone(s) now`);
+  page = await setView(set);
+  if (page.driverCode.set && !newCodes) {
+    console.log(`  driver code kept (set ${page.driverCode.setAt?.slice(0, 10)}; NEW_CODES=1 replaces it)`);
   } else {
-    phoneCode = (await newPhoneSetupCode(actor)).code;
-    console.log(`  ${page.phoneCode.set ? "replaced" : "made"}`);
+    out.driverCode = (await newCode(set, actor)).code;
+    console.log(`  driver code ${page.driverCode.set ? "replaced" : "set"} (both drivers)`);
+  }
+  if (page.phoneCode.set && !newCodes) {
+    console.log(`  phone setup code kept (set ${page.phoneCode.setAt?.slice(0, 10)}); ${page.phoneCode.phones} review phone(s) now`);
+  } else {
+    out.phoneCode = (await newPhoneSetupCode(set, actor)).code;
+    console.log(`  phone setup code ${page.phoneCode.set ? "replaced" : "made"}`);
   }
 
   console.log("== review access");
-  await setAccess({ on: true, endsOn: until }, actor);
-  page = await view(pooled, true);
+  await setAccess(set, { on: true, endsOn: until }, actor);
+  page = await setView(set);
   console.log(`  on until ${page.endsAt}`);
 
   console.log("== vans");
-  for (const row of page.accounts) {
-    if (row.audience !== "driver" || !row.account) continue;
-    const plate = await ensureVan(row.account.id, actor);
-    console.log(`  ${row.slot.padEnd(16)} ${plate ? `holds ${plate}` : "no free van (fine: demo work needs none; make seed-fleet adds vans in dev)"}`);
+  for (const v of f.vans) await ensureReviewVan(set, v, actor);
+  for (let i = 0; i < driverIds.length; i += 1) {
+    const plate = f.vans[i]?.plate;
+    const held = plate ? await ensureVan(driverIds[i]!, actor, plate) : null;
+    console.log(`  ${setAccounts(set).filter((a) => a.audience === "driver")[i]!.slot.padEnd(16)} ${held ? `holds ${held}` : "no van of its own set"}`);
   }
+  return out;
+}
 
-  console.log("== upkeep pass");
+async function main(): Promise<void> {
+  const until = process.env.UNTIL ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) fail("UNTIL=<yyyy-mm-dd> is required - the last day reviewers may sign in (at most 30 days ahead)");
+  const which = process.env.SET || "both";
+  if (which !== "both" && !isReviewSet(which)) fail("SET must be apple, google or both");
+  const sets: ReviewSet[] = which === "both" ? [...REVIEW_SET_KEYS] : [which as ReviewSet];
+  const newCodes = process.env.NEW_CODES === "1";
+  const newPasswords = process.env.NEW_PASSWORDS === "1";
+
+  if (!(await demoPostcode(pooled))) fail("there is no demo postcode - run `make review-seed ENV=… POSTCODE=<four digits>` first");
+
+  installReviewParts();
+  const actor = await actorSub();
+  const secrets = new Map<ReviewSet, Secrets>();
+  for (const set of sets) secrets.set(set, await readySet(set, until, newCodes, newPasswords, actor));
+
+  console.log("\n== upkeep pass");
   console.log(`  ${JSON.stringify(await upkeepNow())}`);
 
-  page = await view(pooled, true);
+  const page = await view(pooled, true);
   console.log("== readiness (back-office › Settings › Review access)");
   let notReady = 0;
-  for (const row of page.accounts) {
-    const missing = Object.entries(row.checks).filter(([k, v]) => v === false && k !== "notClosing").map(([k]) => k);
-    if (row.checks.notClosing === false) missing.push("closing");
-    if (!row.ready) notReady += 1;
-    console.log(`  ${row.slot.padEnd(16)} ${row.ready ? "Ready" : `NOT READY - ${missing.join(", ") || "see the page"}`}`);
+  for (const s of page.sets.filter((x) => sets.includes(x.set))) {
+    for (const row of s.accounts) {
+      const missing = Object.entries(row.checks).filter(([k, v]) => v === false && k !== "notClosing").map(([k]) => k);
+      if (row.checks.notClosing === false) missing.push("closing");
+      if (!row.ready) notReady += 1;
+      console.log(`  ${row.slot.padEnd(16)} ${row.ready ? "Ready" : `NOT READY - ${missing.join(", ") || "see the page"}`}`);
+    }
   }
 
-  if (passwords.size + codes.size > 0 || phoneCode) {
+  const anySecret = [...secrets.values()].some((x) => x.passwords.size > 0 || x.driverCode || x.phoneCode);
+  if (anySecret) {
     console.log("\n== shown once - copy into the store forms now; never into the repository");
-    for (const a of REVIEW_ACCOUNTS) {
-      const secret = passwords.get(a.slot) ?? codes.get(a.slot);
-      if (secret) console.log(`  ${STORE_WORDS[a.store].padEnd(12)} ${a.audience.padEnd(9)} ${a.address}  ${a.audience === "driver" ? "code" : "password"}: ${secret}`);
+    for (const [set, x] of secrets) {
+      const f = REVIEW_SETS[set];
+      const accounts = setAccounts(set);
+      console.log(`  ${f.store} (${f.form}):`);
+      for (const a of accounts) {
+        const p = x.passwords.get(a.slot);
+        if (p) console.log(`    customer app  ${a.address}  password: ${p}`);
+      }
+      if (x.driverCode) {
+        console.log(`    driver app    ${accounts.filter((a) => a.audience === "driver").map((a) => a.address).join(" and ")}  code: ${x.driverCode}`);
+      }
+      if (x.phoneCode) console.log(`    driver app    phone setup code (goes in the review notes): ${x.phoneCode}`);
     }
-    if (phoneCode) console.log(`  Both stores  driver app   review phone setup code (goes in the review notes): ${phoneCode}`);
   }
-  console.log(notReady === 0 ? "\nAll four ready. Next: make review-check." : `\n${notReady} not ready yet - the upkeep runs every minute; run make review-check in a few minutes.`);
+  const total = sets.length * 3;
+  console.log(notReady === 0 ? `\nAll ${total} ready. Next: make review-check.` : `\n${notReady} not ready yet - the upkeep runs every minute; run make review-check in a few minutes.`);
   process.exit(0);
 }
 

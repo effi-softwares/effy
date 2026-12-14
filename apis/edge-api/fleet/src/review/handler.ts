@@ -10,10 +10,10 @@ const STATUS: Record<ReviewRefusalReason, number> = {
   end_in_past: 422,
   end_invalid: 422,
   unknown_slot: 404,
+  unknown_set: 404,
   no_account: 404,
   already_marked: 409,
   not_marked: 409,
-  not_a_driver_slot: 422,
 };
 
 type Run = (event: AuthedEvent, scope: RequestScope, sub: string) => Promise<APIGatewayProxyStructuredResultV2>;
@@ -40,4 +40,9 @@ export function reviewHandler(level: "read" | "admin", run: Run) {
 /** The slot in the path, as given; the writer refuses an unknown one. */
 export function slotOf(event: AuthedEvent): string {
   return event.pathParameters?.["slot"] ?? "";
+}
+
+/** The review set in the path (amendment B), as given; the writer refuses an unknown one. */
+export function setParamOf(event: AuthedEvent): string {
+  return event.pathParameters?.["set"] ?? "";
 }

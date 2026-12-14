@@ -9,7 +9,7 @@ import {
 import { vehicleCheckStateSql } from "@effy/edge-shared/delivery";
 
 import { type DriverRecord, type DriverStatus } from "./types";
-import { isReviewDriverSql } from "@effy/edge-shared/review";
+import { isReviewDriverSql, reviewSetOfDriverSql } from "@effy/edge-shared/review";
 
 interface DriverRow {
   id: string;
@@ -53,8 +53,8 @@ const SELECT_BY_SUB = `
          ${vehicleCheckStateSql("d", "hv")} AS vehicle_check,
          d.status,
          d.signed_out_before,
-         -- 129: a store review driver while review access is off - it cannot be used at all.
-         (${isReviewDriverSql("d.id")} AND NOT public.review_access_on()) AS review_closed,
+         -- 129 (amendment B: per set): a store review driver while its own set's review access is off - it cannot be used at all.
+         (${isReviewDriverSql("d.id")} AND NOT public.review_access_on(${reviewSetOfDriverSql("d.id")})) AS review_closed,
          s.started_at       AS on_duty_since,
          s.expected_end_at  AS expected_end_at
     FROM public.driver d

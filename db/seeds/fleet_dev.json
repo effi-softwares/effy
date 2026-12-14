@@ -1,5 +1,5 @@
 {
-  "_comment": "make seed-fleet (dev only): the vans, and any ordinary dev drivers. Plates are fictional (EFY-###, not a Victorian format); expiry dates are days from the run. Review drivers are never listed here: make review-ready creates them and gives each a free van. A driver listed here is created with no welcome email and signs in with an emailed code; `van` issues that plate to them.",
+  "_comment": "make seed-fleet (dev only): the vans, and any ordinary dev drivers. Plates are fictional (EFY-###, not a Victorian format); expiry dates are days from the run. Review drivers and their vans (EFY-9##) are never listed here: make review-ready creates each review set's own drivers and vans. A driver listed here is created with no welcome email and signs in with an emailed code; `van` issues that plate to them.",
   "vehicles": [
     { "registrationPlate": "EFY-101", "make": "Toyota", "model": "HiAce", "year": 2023, "bodyType": "van", "fuelType": "diesel", "ownership": "effy_owned",
       "payloadKg": 1200, "loadVolumeLitres": 6200, "crateCapacity": 40, "canCarryChilled": true, "canCarryFrozen": false,

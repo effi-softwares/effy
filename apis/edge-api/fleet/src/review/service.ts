@@ -1,6 +1,7 @@
-// Settings › Review access (129). Every rule and every write is `@effy/edge-shared/review`; this orders them, mirrors the
-// grants after the commit (never instead of it), ends a review driver's sessions when its code goes, and tells the open
-// screens. A grant that fails to write is logged and rewritten by the next upkeep pass.
+// Settings › Review access (129; amendment B: two review sets that never meet). Every rule and every write is
+// `@effy/edge-shared/review`; this orders them, mirrors the grants after the commit (never instead of it), ends review
+// drivers' sessions when their code goes, and tells the open screens. A grant that fails to write is logged and rewritten
+// by the next upkeep pass. Every change names ONE set and touches nothing of the other.
 import { logger, pooled, withTransaction, type Queryable } from "@effy/edge-shared";
 import { announce, type LiveChange } from "@effy/edge-shared/live";
 import { endDriverSessions, removeReviewPhones, type SignedOutDriver } from "@effy/edge-shared/phones";
@@ -13,12 +14,14 @@ import {
   setAccessOff,
   setAccessOn,
   setCode,
+  setOf,
   setPhoneCode,
+  reviewAccessOn,
   syncAllGrants,
   unmark,
   writeGrant,
 } from "@effy/edge-shared/review";
-import { isReviewSlot as reviewSlotKnown, type ReviewAccessRequest, type ReviewSlot } from "@effy/shared-types";
+import { isReviewSlot as reviewSlotKnown, type ReviewAccessRequest, type ReviewSet, type ReviewSlot } from "@effy/shared-types";
 
 import { finishSignOut } from "../phones/service";
 import { FleetError } from "../shared/errors";
@@ -31,8 +34,8 @@ export const REVIEWERS: LiveChange = { scope: "ops", kind: "reviewers" };
 export interface ReviewHooks {
   /** A review driver's open demo set ends (unmarked or reset). Inside the change's transaction. */
   endDemoSet?: (tx: Queryable, driverId: string, reason: "unmarked" | "reset", actorSub: string | null) => Promise<void>;
-  /** After review access is turned on: top up and restore every review customer (daily part, now). */
-  afterTurnedOn?: () => Promise<void>;
+  /** After a set's review access is turned on: top up and restore its review customer (daily part, now). */
+  afterTurnedOn?: (set: ReviewSet) => Promise<void>;
   /** An Administrator's reset: a fresh demo set now (driver) or history, address and points now (customer). */
   resetDriver?: (driverId: string, actorSub: string) => Promise<void>;
   resetCustomer?: (customerId: string, actorSub: string) => Promise<void>;
@@ -57,38 +60,46 @@ function parseAccess(body: Record<string, unknown>): ReviewAccessRequest {
   throw new FleetError("validation", "say whether review access is on", [{ field: "on", message: "true or false" }]);
 }
 
-export async function setAccess(body: Record<string, unknown>, actorSub: string): Promise<void> {
+export async function setAccess(rawSet: string, body: Record<string, unknown>, actorSub: string): Promise<void> {
+  const set = setOf(rawSet);
   const req = parseAccess(body);
   let signedOut: SignedOutDriver[] = [];
   const turnedOn = await withTransaction(async (tx) => {
     if (!req.on) {
-      await setAccessOff(tx, actorSub);
-      await recordAudit({ actorSub, action: "review.access_off", driverId: null, targetType: "review_access" }, tx);
-      // 129 A: review phones go with review access, now rather than at the next upkeep pass.
-      const phones = await removeReviewPhones(tx);
-      if (phones.removed > 0) await logChange(tx, { kind: "phones_removed", actorSub, detail: { count: phones.removed } });
+      await setAccessOff(tx, set, actorSub);
+      await recordAudit({ actorSub, action: "review.access_off", driverId: null, targetType: "review_access", detail: { set } }, tx);
+      // 129 A: the set's review phones go with its access, now rather than at the next upkeep pass.
+      const phones = await removeReviewPhones(tx, set);
+      if (phones.removed > 0) await logChange(tx, { kind: "phones_removed", actorSub, set, detail: { count: phones.removed } });
       signedOut = phones.signedOut;
       return false;
     }
-    const before = (await tx.query<{ on: boolean }>(`SELECT public.review_access_on() AS on`)).rows[0]?.on === true;
-    const endsAt = await setAccessOn(tx, req.endsOn, actorSub);
-    await recordAudit({ actorSub, action: "review.access_on", driverId: null, targetType: "review_access", detail: { endsAt: endsAt.toISOString() } }, tx);
+    const before = await reviewAccessOn(tx, set);
+    const endsAt = await setAccessOn(tx, set, req.endsOn, actorSub);
+    await recordAudit(
+      { actorSub, action: "review.access_on", driverId: null, targetType: "review_access", detail: { set, endsAt: endsAt.toISOString() } },
+      tx,
+    );
     return !before;
   });
   await mirror("access", () => syncAllGrants(pooled));
   await finishSignOut(signedOut);
-  if (turnedOn && hooks.afterTurnedOn) await mirror("turned-on", hooks.afterTurnedOn);
+  if (turnedOn && hooks.afterTurnedOn) await mirror("turned-on", () => hooks.afterTurnedOn!(set));
   await announce(signedOut.length > 0 || !req.on ? [REVIEWERS, PHONES] : [REVIEWERS]);
 }
 
 /** Back-office's Effy phones list: announced when review phones go. */
 export const PHONES: LiveChange = { scope: "ops", kind: "phones" };
 
-/** 129 A: a new review setup code, returned once. Phones already registered with the old one stay. */
-export async function newPhoneSetupCode(actorSub: string): Promise<{ code: string; setAt: string }> {
+/** 129 A: a set's new review setup code, returned once. Phones already registered with the old one stay. */
+export async function newPhoneSetupCode(rawSet: string, actorSub: string): Promise<{ code: string; setAt: string }> {
+  const set = setOf(rawSet);
   const c = await withTransaction(async (tx) => {
-    const made = await setPhoneCode(tx, actorSub);
-    await recordAudit({ actorSub, action: "review.phone_code_set", driverId: null, targetType: "review_access", detail: { replaced: made.replaced } }, tx);
+    const made = await setPhoneCode(tx, set, actorSub);
+    await recordAudit(
+      { actorSub, action: "review.phone_code_set", driverId: null, targetType: "review_access", detail: { set, replaced: made.replaced } },
+      tx,
+    );
     return made;
   });
   await announce([REVIEWERS]);
@@ -122,15 +133,18 @@ export async function unmarkSlot(slot: string, actorSub: string): Promise<void> 
   await announce([REVIEWERS]);
 }
 
-/** The code, returned once; a replaced one ends the driver's sessions at once. */
-export async function newCode(slot: string, actorSub: string): Promise<{ code: string; setAt: string }> {
-  const { code, setAt, driverId, signedOut } = await withTransaction(async (tx) => {
-    const c = await setCode(tx, slot, actorSub, (raw) => digestReviewCode(raw));
-    await recordAudit({ actorSub, action: "review.code_set", driverId: c.driverId, targetType: "review_access", detail: { slot, replaced: c.replaced } }, tx);
-    const out = c.replaced ? await endDriverSessions(tx, [c.driverId], "driver_suspended") : [];
-    return { code: c.code, setAt: c.setAt, driverId: c.driverId, signedOut: out };
+/** A set's driver code (both its drivers sign in with it), returned once; a replaced one ends their sessions at once. */
+export async function newCode(rawSet: string, actorSub: string): Promise<{ code: string; setAt: string }> {
+  const { code, setAt, driverIds, signedOut } = await withTransaction(async (tx) => {
+    const c = await setCode(tx, rawSet, actorSub, (raw) => digestReviewCode(raw));
+    await recordAudit(
+      { actorSub, action: "review.code_set", driverId: null, targetType: "review_access", detail: { set: c.set, replaced: c.replaced } },
+      tx,
+    );
+    const out = c.replaced && c.driverIds.length > 0 ? await endDriverSessions(tx, c.driverIds, "driver_suspended") : [];
+    return { code: c.code, setAt: c.setAt, driverIds: c.driverIds, signedOut: out };
   });
-  await mirror("code", () => writeGrant(pooled, driverId));
+  for (const id of driverIds) await mirror("code", () => writeGrant(pooled, id));
   await finishSignOut(signedOut);
   await announce([REVIEWERS]);
   return { code, setAt: setAt.toISOString() };

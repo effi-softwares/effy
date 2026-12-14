@@ -1,38 +1,54 @@
-// Settings › Review access's words (129: specs/129-store-review-access/contracts/words.md).
+// Settings › Review access's words (129: specs/129-store-review-access/contracts/words.md; amendment B: two review sets).
 import { isDomainError } from "@effy/api-client"
-import { OPERATING_TZ, REVIEW_ACCESS_MAX_DAYS, type ReviewSlot, type ReviewStore } from "@effy/shared-types"
+import {
+  OPERATING_TZ,
+  REVIEW_ACCESS_MAX_DAYS,
+  REVIEW_SETS,
+  reviewAccount,
+  reviewPersonName,
+  setAccounts,
+  type ReviewSet,
+  type ReviewSlot,
+} from "@effy/shared-types"
 
-export const STORE_WORDS: Record<ReviewStore, string> = { apple: "App Store", google: "Google Play" }
-export const STORE_FORM: Record<ReviewStore, string> = { apple: "App Store Connect", google: "Play Console" }
+/** "App Store" / "Google Play" - back-office only; a reviewer never reads a set's name. */
+export const storeWords = (set: ReviewSet): string => REVIEW_SETS[set].store
 
-export const SLOT_WORDS: Record<ReviewSlot, string> = {
-  "apple-customer": "Customer app · App Store",
-  "google-customer": "Customer app · Google Play",
-  "apple-driver": "Driver app · App Store",
-  "google-driver": "Driver app · Google Play",
+/** "Customer app" / "Driver 1" / "Driver 2": an account's part in its set. */
+export function slotRole(slot: ReviewSlot): string {
+  if (slot.endsWith("-customer")) return "Customer app"
+  return slot.endsWith("-1") ? "Driver app · driver 1" : "Driver app · driver 2"
 }
 
-export const STATUS_SECTION = {
-  title: "Review access",
-  description:
-    "While it is on, the two review drivers can sign in to the driver app with their code, and demo work is made for them. It turns itself off after the end date.",
+/** "Liam Brooks · App Store" - an account in the sign-ins and orders lists. */
+export function slotWords(slot: ReviewSlot): string {
+  const a = reviewAccount(slot)
+  return a ? `${reviewPersonName(a)} · ${storeWords(a.set)}` : slot
 }
 
-export const ACCOUNTS_SECTION = {
-  title: "Review accounts",
-  description:
-    "Store reviewers use four accounts: a customer and a driver for each store. Only these four addresses can be marked. Create the drivers in Fleet › Drivers and register the customers in the customer app, then mark them here.",
+/** "App Store set" and what it is. */
+export function setSection(set: ReviewSet): { title: string; description: string } {
+  const people = setAccounts(set).map((a) => reviewPersonName(a))
+  const other = storeWords(set === "apple" ? "google" : "apple")
+  return {
+    title: `${storeWords(set)} set`,
+    description: `For ${storeWords(set)} review: ${people[0]} (customer app), ${people[1]} and ${people[2]} (driver app), with their own shop, vans and phones. Nothing here is seen by the ${other} set. It turns itself off after its end date.`,
+  }
 }
 
-export const PHONES_SECTION = {
-  title: "Review phones",
-  description:
-    "A store reviewer can make their own phone an Effy phone with the setup code, so they can try picking a name and signing in with a PIN. Only the review drivers can sign in on a review phone. Review phones are removed when review access ends.",
+export const SHARED_SECTION = {
+  title: "Shared",
+  description: "Both sets deliver to one demo postcode no real address uses. The upkeep keeps every set's demo work, orders and points ready.",
+}
+
+/** "Set 10 Dec, 5:51 pm. Both drivers sign in with it." */
+export function driverCodeWords(set: boolean, setAt: string | null): string {
+  return set && setAt ? `Set ${whenWords(setAt)}. Both drivers sign in with it while the set is on.` : "No code yet."
 }
 
 /** "No setup code yet." / "Set 10 Dec, 5:51 pm." */
 export function phoneCodeWords(set: boolean, setAt: string | null): string {
-  return set && setAt ? `Set ${whenWords(setAt)}. It works only while review access is on.` : "No setup code yet."
+  return set && setAt ? `Set ${whenWords(setAt)}. It works only while the set is on.` : "No setup code yet."
 }
 
 /** "2 of 10 set up now." */
@@ -40,10 +56,11 @@ export function reviewPhonesWords(n: number, max: number): string {
   return n === 0 ? "None set up now." : `${n} of ${max} set up now.`
 }
 
-export const PHONE_CODE_DIALOG = {
-  title: "Setup code for review phones",
-  explain:
-    "This is the only time the code is shown. Paste it into the review notes of both stores now. A new code stops the old one at once; phones already set up stay until review access ends.",
+export function phoneCodeDialog(set: ReviewSet): { title: string; explain: string } {
+  return {
+    title: `Phone setup code for the ${storeWords(set)} set`,
+    explain: `This is the only time the code is shown. Paste it into the ${REVIEW_SETS[set].form} review notes now. A phone set up with it offers only this set's two drivers. A new code stops the old one at once; phones already set up stay until the set is turned off.`,
+  }
 }
 
 export const SIGN_INS_SECTION = {
@@ -61,10 +78,10 @@ export const ORDERS_SECTION = {
 
 /** "On until 20 December 2026." on Effy's clock. */
 export function onUntil(endsAt: string): string {
-  return `On until ${dayWords(endsAt)}. Store reviewers can sign in.`
+  return `On until ${dayWords(endsAt)}. This set's reviewers can sign in.`
 }
 
-export const OFF_WORDS = "Off. Store reviewers can't sign in to the driver app."
+export const OFF_WORDS = "Off. This set's reviewers can't sign in to the driver app."
 
 export function dayWords(iso: string): string {
   return new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: OPERATING_TZ })
@@ -90,22 +107,26 @@ export function endDateBounds(now = new Date()): { min: string; max: string } {
   return { min: iso(now), max: iso(new Date(now.getTime() + REVIEW_ACCESS_MAX_DAYS * 86_400_000)) }
 }
 
-export const TURN_ON = {
-  title: "Turn on review access",
-  label: "Ends on",
-  hint: `At most ${REVIEW_ACCESS_MAX_DAYS} days ahead.`,
-  explain: "Review drivers can sign in with their code until the end of that day. Demo work is made for them while it is on.",
-}
-
-export const TURN_OFF = {
-  title: "Turn off review access?",
-  explain: "Review drivers are signed out at once and can't sign in again until it is turned back on.",
-}
-
-export function setCodeWords(store: ReviewStore): { title: string; explain: string } {
+export function turnOnWords(set: ReviewSet): { title: string; label: string; hint: string; explain: string } {
   return {
-    title: `Code for the ${STORE_WORDS[store]} review driver`,
-    explain: `This is the only time the code is shown. Paste it into ${STORE_FORM[store]} now. Replacing it later signs this account out.`,
+    title: `Turn on the ${storeWords(set)} set`,
+    label: "Ends on",
+    hint: `At most ${REVIEW_ACCESS_MAX_DAYS} days ahead.`,
+    explain: "This set's drivers can sign in with its code until the end of that day. Demo work is made for them while it is on. The other set is not changed.",
+  }
+}
+
+export function turnOffWords(set: ReviewSet): { title: string; explain: string } {
+  return {
+    title: `Turn off the ${storeWords(set)} set?`,
+    explain: "Its drivers are signed out at once, its review phones are removed, and they can't sign in again until it is turned back on. The other set is not changed.",
+  }
+}
+
+export function setCodeWords(set: ReviewSet): { title: string; explain: string } {
+  return {
+    title: `Driver code for the ${storeWords(set)} set`,
+    explain: `This is the only time the code is shown. Paste it into ${REVIEW_SETS[set].form} now. Both of this set's drivers sign in with it. Replacing it later signs them out.`,
   }
 }
 
@@ -128,7 +149,10 @@ export function reviewErrorText(err: unknown): string {
     case "end_invalid":
       return "Choose an end date from today on."
     case "no_account":
-      return "No account has that address yet. Create it first, then mark it."
+      return "No account has that address yet. Run make review-ready, or create it first, then mark it."
+    case "unknown_set":
+    case "unknown_slot":
+      return "There is no such review account."
     case "already_marked":
       return "That account is already marked."
     case "not_marked":

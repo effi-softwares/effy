@@ -22,11 +22,11 @@ import {
   Label,
   toast,
 } from "@effy/design-system/ui"
-import type { ReviewAccessView, ReviewAccountRow } from "@effy/shared-types"
+import type { ReviewAccessView, ReviewAccountRow, ReviewSet } from "@effy/shared-types"
 
 import { REVIEW_ACCESS_ROOT } from "./queries"
 import { newDriverCode, newPhoneSetupCode, setReviewAccess, unmarkAccount } from "./repo"
-import { endDateBounds, PHONE_CODE_DIALOG, reviewErrorText, setCodeWords, TURN_OFF, TURN_ON, unmarkWords } from "./words"
+import { endDateBounds, phoneCodeDialog, reviewErrorText, setCodeWords, turnOffWords, turnOnWords, unmarkWords } from "./words"
 
 function ErrorLine({ error }: { error: unknown }) {
   return (
@@ -36,26 +36,30 @@ function ErrorLine({ error }: { error: unknown }) {
   )
 }
 
-/** Turn on, or change the end date: a date at most 30 days ahead, ending that day (129 FR-001). */
+/** Turn one set on, or change its end date: a date at most 30 days ahead, ending that day (129 FR-001, amendment B). */
 export function TurnOnDialog({
+  set,
+  on,
   open,
-  value,
   onOpenChange,
   onDone,
 }: {
+  set: ReviewSet
+  /** Whether the set is on now (the dialog then changes its end date). */
+  on: boolean
   open: boolean
-  value: ReviewAccessView
   onOpenChange: (o: boolean) => void
   onDone: (next: ReviewAccessView) => void
 }) {
+  const TURN_ON = turnOnWords(set)
   const bounds = endDateBounds()
   const [endsOn, setEndsOn] = useState("")
   const save = useMutation({
-    mutationFn: (day: string) => setReviewAccess({ on: true, endsOn: day }),
+    mutationFn: (day: string) => setReviewAccess(set, { on: true, endsOn: day }),
     onSuccess: (next) => {
       onDone(next)
       onOpenChange(false)
-      toast(value.on ? "End date changed." : "Review access is on.")
+      toast(on ? "End date changed." : "The set is on.")
     },
   })
   return (
@@ -76,7 +80,7 @@ export function TurnOnDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{value.on ? "Change the end date" : TURN_ON.title}</DialogTitle>
+            <DialogTitle>{on ? "Change the end date" : TURN_ON.title}</DialogTitle>
             <DialogDescription>{TURN_ON.explain}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -98,7 +102,7 @@ export function TurnOnDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={save.isPending || endsOn === ""}>
-              {save.isPending ? "Saving…" : value.on ? "Save" : "Turn on"}
+              {save.isPending ? "Saving…" : on ? "Save" : "Turn on"}
             </Button>
           </DialogFooter>
         </form>
@@ -108,20 +112,23 @@ export function TurnOnDialog({
 }
 
 export function TurnOffDialog({
+  set,
   open,
   onOpenChange,
   onDone,
 }: {
+  set: ReviewSet
   open: boolean
   onOpenChange: (o: boolean) => void
   onDone: (next: ReviewAccessView) => void
 }) {
+  const TURN_OFF = turnOffWords(set)
   const off = useMutation({
-    mutationFn: () => setReviewAccess({ on: false }),
+    mutationFn: () => setReviewAccess(set, { on: false }),
     onSuccess: (next) => {
       onDone(next)
       onOpenChange(false)
-      toast("Review access is off.")
+      toast("The set is off.")
     },
   })
   return (
@@ -156,42 +163,55 @@ export function TurnOffDialog({
 }
 
 /**
- * A review driver's code (FR-011): asked for, then shown ONCE, large, with Copy. Closing the dialog forgets it - the
- * page re-reads and shows only that a code is set.
+ * A set's driver code (FR-011; amendment B: both of its drivers share it): asked for, then shown ONCE, large, with Copy.
+ * Closing the dialog forgets it - the page re-reads and shows only that a code is set.
  */
 export function SetCodeDialog({
-  row,
+  set,
+  replacing,
   open,
   onOpenChange,
 }: {
-  row: ReviewAccountRow
+  set: ReviewSet
+  replacing: boolean
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
-  const words = setCodeWords(row.store)
+  const words = setCodeWords(set)
   return (
     <ShownOnceCodeDialog
       title={words.title}
       explain={words.explain}
-      replacing={row.checks.codeSet === true}
-      replacingText="The current code stops working at once, and this account is signed out."
+      replacing={replacing}
+      replacingText="The current code stops working at once, and both of this set's drivers are signed out."
       spaced
-      make={() => newDriverCode(row.slot)}
+      make={() => newDriverCode(set)}
       open={open}
       onOpenChange={onOpenChange}
     />
   )
 }
 
-/** 129 A: the review phone setup code, shown once. */
-export function PhoneCodeDialog({ replacing, open, onOpenChange }: { replacing: boolean; open: boolean; onOpenChange: (o: boolean) => void }) {
+/** 129 A: a set's review phone setup code, shown once. */
+export function PhoneCodeDialog({
+  set,
+  replacing,
+  open,
+  onOpenChange,
+}: {
+  set: ReviewSet
+  replacing: boolean
+  open: boolean
+  onOpenChange: (o: boolean) => void
+}) {
+  const words = phoneCodeDialog(set)
   return (
     <ShownOnceCodeDialog
-      title={PHONE_CODE_DIALOG.title}
-      explain={PHONE_CODE_DIALOG.explain}
+      title={words.title}
+      explain={words.explain}
       replacing={replacing}
-      replacingText="The current setup code stops working at once. Phones already set up with it stay until review access ends."
-      make={newPhoneSetupCode}
+      replacingText="The current setup code stops working at once. Phones already set up with it stay until the set is turned off."
+      make={() => newPhoneSetupCode(set)}
       open={open}
       onOpenChange={onOpenChange}
     />

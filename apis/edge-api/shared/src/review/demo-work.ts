@@ -1,12 +1,22 @@
-// Demo work for store review drivers (129 research R10), and the demo shop's small catalogue. The ONE writer of
-// `review = 'demo_work'` orders and of `review_demo_set`. A demo set is three orders at the hidden demo shop (one chilled,
-// one in two bags), owned by the same store's review customer (an order needs a customer, and no other address may
-// exist), never shown or told to that customer. Its collection round is committed through the planner's own round writer
+// Demo work for store review drivers (129 research R10), and the demo shops and their small catalogue. The ONE writer of
+// `review = 'demo_work'` orders and of `review_demo_set`. Amendment B: everything is per review set - a demo set is three
+// orders at the driver's OWN set's hidden demo shop (one chilled, one in two bags), to that set's fictional recipients,
+// owned by that set's review customer (an order needs a customer), never shown or told to that customer. Nothing here
+// reads or writes the other set's shop, customer or work. Its collection round is committed through the planner's own round writer
 // (passed in as `commit`); its delivery round once every parcel has been picked up. `round_opens_at` stays the one
 // derivation: the upkeep keeps an open demo round's due time ahead, so it is open at any hour and never late.
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { DEMO_RECIPIENTS, OPERATING_TZ, REVIEW_DEMO_IDLE_HOURS, REVIEW_POINTS_TARGET, sameStoreSlot, type ReviewSlot } from "@effy/shared-types";
+import {
+  customerSlot,
+  DEMO_SUBURB,
+  isReviewSet,
+  OPERATING_TZ,
+  REVIEW_DEMO_IDLE_HOURS,
+  REVIEW_POINTS_TARGET,
+  REVIEW_SETS,
+  type ReviewSet,
+} from "@effy/shared-types";
 
 import { insertProduct } from "../catalog/authoring";
 import { recordDeliveryType } from "../delivery/delivery-type";
@@ -65,20 +75,56 @@ interface DemoItem {
 }
 
 export interface DemoPlace {
+  set: ReviewSet;
   shopId: string;
   shopName: string;
   postcode: string;
 }
 
-/** The demo shop and the demo postcode, or null until `make review-seed` has run. */
-export async function demoPlace(q: Queryable): Promise<DemoPlace | null> {
-  const r = await q.query<{ shop_id: string; shop_name: string; postcode: string | null }>(
-    `SELECT s.id::text AS shop_id, s.name AS shop_name,
-            (SELECT zp.postcode FROM public.delivery_zone_postcode zp WHERE zp.review_only ORDER BY zp.created_at LIMIT 1) AS postcode
-       FROM public.shop s WHERE s.is_demo`,
+/** The demo postcode both sets deliver to (`make review-seed`), or null until it exists. */
+export async function demoPostcode(q: Queryable): Promise<string | null> {
+  const r = await q.query<{ postcode: string }>(
+    `SELECT zp.postcode FROM public.delivery_zone_postcode zp WHERE zp.review_only ORDER BY zp.created_at LIMIT 1`,
+  );
+  return r.rows[0]?.postcode ?? null;
+}
+
+/** A set's demo shop and the demo postcode, or null until `make review-seed` and `make review-ready` have run. */
+export async function demoPlace(q: Queryable, set: ReviewSet): Promise<DemoPlace | null> {
+  const r = await q.query<{ shop_id: string; shop_name: string }>(
+    `SELECT s.id::text AS shop_id, s.name AS shop_name FROM public.shop s WHERE s.review_set = $1`,
+    [set],
   );
   const row = r.rows[0];
-  return row && row.postcode ? { shopId: row.shop_id, shopName: row.shop_name, postcode: row.postcode } : null;
+  const postcode = row ? await demoPostcode(q) : null;
+  return row && postcode ? { set, shopId: row.shop_id, shopName: row.shop_name, postcode } : null;
+}
+
+/**
+ * A set's hidden demo shop, made or brought up to date from `REVIEW_SETS` (name, code, street) at the demo postcode - the
+ * one place a demo shop is written. Never sells (its products are Effy's drafts), never receives a real order. Returns
+ * null while there is no demo postcode (`make review-seed` first).
+ */
+export async function ensureReviewShop(tx: Queryable, set: ReviewSet): Promise<{ shopId: string; made: boolean } | null> {
+  const postcode = await demoPostcode(tx);
+  if (!postcode) return null;
+  const f = REVIEW_SETS[set];
+  const notes = "Hidden fulfilment node for app store review (129). Never sells; never receives a real order.";
+  const have = await tx.query<{ id: string }>(`SELECT id::text AS id FROM public.shop WHERE review_set = $1 FOR UPDATE`, [set]);
+  if (have.rows[0]) {
+    await tx.query(
+      `UPDATE public.shop SET code = $2, name = $3, address_line1 = $4, suburb = $5, postcode = $6, state = 'VIC', status = 'active'
+        WHERE id = $1 AND (code, name, address_line1, suburb, postcode, status) IS DISTINCT FROM ($2, $3, $4, $5, $6, 'active')`,
+      [have.rows[0].id, f.shop.code, f.shop.name, f.shop.line1, DEMO_SUBURB, postcode],
+    );
+    return { shopId: have.rows[0].id, made: false };
+  }
+  const ins = await tx.query<{ id: string }>(
+    `INSERT INTO public.shop (code, name, status, timezone, address_line1, suburb, postcode, state, notes, review_set)
+     VALUES ($1, $2, 'active', $3, $4, $5, $6, 'VIC', $7, $8) RETURNING id::text AS id`,
+    [f.shop.code, f.shop.name, OPERATING_TZ, f.shop.line1, DEMO_SUBURB, postcode, notes, set],
+  );
+  return { shopId: ins.rows[0]!.id, made: true };
 }
 
 /** The demo shop's items, created once through the one product writer as Effy's drafts (never on sale). */
@@ -179,7 +225,7 @@ async function writeDemoOrder(
     recipientName: o.recipient.name,
     line1: o.recipient.line1,
     line2: null,
-    city: "Demo",
+    city: DEMO_SUBURB,
     region: "VIC",
     postalCode: o.place.postcode,
     country: "AU",
@@ -243,7 +289,7 @@ async function writeDemoOrder(
     grams: o.lines.reduce((s, l) => s + l.item.grams * l.quantity, 0),
     items,
     recipient: o.recipient.name,
-    address: `${o.recipient.line1}, Demo VIC ${o.place.postcode}`,
+    address: `${o.recipient.line1}, ${DEMO_SUBURB} VIC ${o.place.postcode}`,
   };
 }
 
@@ -282,24 +328,32 @@ async function endOfToday(q: Queryable): Promise<Date> {
   return r.rows[0]!.at;
 }
 
-/** The review customer whose name the demo orders are under: the same store's. */
-async function ownerFor(q: Queryable, driverId: string): Promise<string | null> {
-  const slot = (await q.query<{ slot: ReviewSlot }>(`SELECT slot FROM public.review_account WHERE driver_id = $1`, [driverId])).rows[0]?.slot;
-  if (!slot) return null;
-  const owner = sameStoreSlot(slot, "customer");
-  return (await q.query<{ id: string }>(`SELECT customer_id::text AS id FROM public.review_account WHERE slot = $1`, [owner])).rows[0]?.id ?? null;
+/** The review set a marked driver belongs to, or null. */
+async function setOfDriver(q: Queryable, driverId: string): Promise<ReviewSet | null> {
+  const s = (await q.query<{ set_key: string }>(`SELECT set_key FROM public.review_account WHERE driver_id = $1`, [driverId])).rows[0]?.set_key;
+  return isReviewSet(s) ? s : null;
 }
 
-export type DemoBuildOutcome = { built: true; setId: string } | { built: false; reason: "no_demo_place" | "no_review_customer" | "already_open" | "not_committed" };
+/** A set's marked review customer, or null. Its demo orders are under this customer's name. */
+export async function reviewCustomerOf(q: Queryable, set: ReviewSet): Promise<string | null> {
+  return (await q.query<{ id: string }>(`SELECT customer_id::text AS id FROM public.review_account WHERE slot = $1`, [customerSlot(set)])).rows[0]?.id ?? null;
+}
+
+export type DemoBuildOutcome =
+  | { built: true; setId: string }
+  | { built: false; reason: "not_a_review_driver" | "no_demo_place" | "no_review_customer" | "already_open" | "not_committed" };
 
 /** A fresh demo set for one review driver: three orders and their collection round, open now. */
 export async function buildDemoSet(tx: Queryable, driverId: string, now: Date, commit: CommitDemoRound): Promise<DemoBuildOutcome> {
   const open = await tx.query(`SELECT 1 FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL FOR UPDATE`, [driverId]);
   if ((open.rowCount ?? 0) > 0) return { built: false, reason: "already_open" };
-  const place = await demoPlace(tx);
+  const set = await setOfDriver(tx, driverId);
+  if (!set) return { built: false, reason: "not_a_review_driver" };
+  const place = await demoPlace(tx, set);
   if (!place) return { built: false, reason: "no_demo_place" };
-  const owner = await ownerFor(tx, driverId);
+  const owner = await reviewCustomerOf(tx, set);
   if (!owner) return { built: false, reason: "no_review_customer" };
+  const recipients = REVIEW_SETS[set].recipients;
 
   const items = await ensureDemoCatalogue(tx, place.shopId);
   const [milk, cheese, bread, bananas, pasta, tomatoes] = items as [DemoItem, DemoItem, DemoItem, DemoItem, DemoItem, DemoItem, ...DemoItem[]];
@@ -310,13 +364,13 @@ export async function buildDemoSet(tx: Queryable, driverId: string, now: Date, c
     [{ item: pasta, quantity: 3 }, { item: tomatoes, quantity: 4 }, { item: bread, quantity: 1 }],
     [{ item: bananas, quantity: 1 }],
   ];
-  for (let i = 0; i < DEMO_RECIPIENTS.length; i++) {
+  for (let i = 0; i < recipients.length; i++) {
     orders.push(
       await writeDemoOrder(tx, {
         customerId: owner,
         kind: "demo_work",
         place,
-        recipient: DEMO_RECIPIENTS[i]!,
+        recipient: recipients[i]!,
         lines: baskets[i]!,
         placedAt: now,
         packageStatus: "ready_for_pickup",
@@ -344,26 +398,33 @@ export async function buildDemoSet(tx: Queryable, driverId: string, now: Date, c
     packages: orders.map((m) => asPackage(m, place, now, windowEnd, now)),
   });
   if (!roundId) return { built: false, reason: "not_committed" };
-  const set = await tx.query<{ id: string }>(
+  const made = await tx.query<{ id: string }>(
     `INSERT INTO public.review_demo_set (driver_id, collection_round_id) VALUES ($1, $2) RETURNING id::text AS id`,
     [driverId, roundId],
   );
-  return { built: true, setId: set.rows[0]!.id };
+  return { built: true, setId: made.rows[0]!.id };
 }
 
 interface OpenSet {
   id: string;
   driver_id: string;
+  set_key: ReviewSet;
   collection_round_id: string | null;
   delivery_round_id: string | null;
 }
 
-async function openSets(q: Queryable): Promise<OpenSet[]> {
+/** Open demo sets of the drivers in `sets` (the review sets whose access is on). */
+async function openSets(q: Queryable, sets: readonly ReviewSet[]): Promise<OpenSet[]> {
   return (
     await q.query<OpenSet>(
-      `SELECT id::text AS id, driver_id::text AS driver_id, collection_round_id::text AS collection_round_id,
-              delivery_round_id::text AS delivery_round_id
-         FROM public.review_demo_set WHERE ended_at IS NULL ORDER BY created_at FOR UPDATE`,
+      `SELECT s.id::text AS id, s.driver_id::text AS driver_id, ra.set_key, s.collection_round_id::text AS collection_round_id,
+              s.delivery_round_id::text AS delivery_round_id
+         FROM public.review_demo_set s
+         JOIN public.review_account ra ON ra.driver_id = s.driver_id
+        WHERE s.ended_at IS NULL AND ra.set_key = ANY($1::text[])
+        ORDER BY s.created_at
+          FOR UPDATE OF s`,
+      [sets],
     )
   ).rows;
 }
@@ -372,12 +433,12 @@ async function openSets(q: Queryable): Promise<OpenSet[]> {
  * Once every package of a set's collection has been picked up, its delivery round: the same driver (the collector
  * delivers, 093), open now, to the end of the day. The sequence gates make them check in and load first.
  */
-export async function advanceDemoSets(tx: Queryable, now: Date, commit: CommitDemoRound): Promise<number> {
+export async function advanceDemoSets(tx: Queryable, sets: readonly ReviewSet[], now: Date, commit: CommitDemoRound): Promise<number> {
   let made = 0;
-  const place = await demoPlace(tx);
-  if (!place) return 0;
-  for (const s of await openSets(tx)) {
+  for (const s of await openSets(tx, sets)) {
     if (s.delivery_round_id || !s.collection_round_id) continue;
+    const place = await demoPlace(tx, s.set_key);
+    if (!place) continue;
     const r = await tx.query<{ total: number; picked: number }>(
       `SELECT count(*)::int AS total, count(*) FILTER (WHERE rp.state = 'picked_up')::int AS picked
          FROM public.round_package rp JOIN public.round_stop rs ON rs.id = rp.stop_id
@@ -423,8 +484,8 @@ export async function advanceDemoSets(tx: Queryable, now: Date, commit: CommitDe
   return made;
 }
 
-/** Keeps every open demo round open and never late (research R10). Returns how many rounds moved. */
-export async function keepDemoOpen(tx: Queryable, now: Date): Promise<number> {
+/** Keeps every open demo round of the sets in `sets` open and never late (research R10). Returns how many rounds moved. */
+export async function keepDemoOpen(tx: Queryable, sets: readonly ReviewSet[], now: Date): Promise<number> {
   const lead = await leadMinutes(tx);
   const r = await tx.query(
     `UPDATE public.driver_round dr
@@ -432,12 +493,14 @@ export async function keepDemoOpen(tx: Queryable, now: Date): Promise<number> {
                                    CASE WHEN dr.kind = 'collection' THEN $1::timestamptz + make_interval(mins => $2)
                                         ELSE $1::timestamptz + interval '2 hours' END)
        FROM public.review_demo_set s
+       JOIN public.review_account ra ON ra.driver_id = s.driver_id
       WHERE s.ended_at IS NULL
+        AND ra.set_key = ANY($3::text[])
         AND dr.id IN (s.collection_round_id, s.delivery_round_id)
         AND dr.status IN ('planned', 'in_progress')
         AND dr.deadline_at < CASE WHEN dr.kind = 'collection' THEN $1::timestamptz + make_interval(mins => $2) - interval '1 minute'
                                   ELSE $1::timestamptz + interval '2 hours' - interval '1 minute' END`,
-    [now, lead],
+    [now, lead, sets],
   );
   return r.rowCount ?? 0;
 }
@@ -509,14 +572,16 @@ export async function endDoneDemoSets(tx: Queryable): Promise<number> {
   return due.rows.length;
 }
 
-/** Marked review drivers without an open set. */
-export async function driversWithoutDemoWork(q: Queryable): Promise<string[]> {
+/** Marked review drivers of the sets in `sets` without an open demo set. */
+export async function driversWithoutDemoWork(q: Queryable, sets: readonly ReviewSet[]): Promise<string[]> {
   return (
     await q.query<{ id: string }>(
       `SELECT ra.driver_id::text AS id FROM public.review_account ra
         WHERE ra.driver_id IS NOT NULL
+          AND ra.set_key = ANY($1::text[])
           AND NOT EXISTS (SELECT 1 FROM public.review_demo_set s WHERE s.driver_id = ra.driver_id AND s.ended_at IS NULL)
         ORDER BY ra.slot`,
+      [sets],
     )
   ).rows.map((r) => r.id);
 }
@@ -555,7 +620,10 @@ async function historyHave(q: Queryable, customerId: string): Promise<Set<Histor
   return new Set(r.rows.map((x) => x.kind).filter((k): k is HistoryKind => k !== null));
 }
 
-/** The saved address at the demo postcode, made when missing (the default only when they have none). Returns whether made. */
+/**
+ * The saved address at the demo postcode, on the customer's own set's street, made when missing (the default only when
+ * they have none). Returns whether made.
+ */
 export async function ensureDemoAddress(tx: Queryable, customerId: string, place: DemoPlace): Promise<boolean> {
   const has = await tx.query(
     `SELECT 1 FROM public.customer_address a WHERE a.customer_id = $1 AND btrim(a.postal_code) = $2`,
@@ -565,11 +633,11 @@ export async function ensureDemoAddress(tx: Queryable, customerId: string, place
   // review-exempt: a store review account's demo address, the one written outside the address book (129 FR-035).
   await tx.query(
     `INSERT INTO public.customer_address (customer_id, label, recipient_name, line1, city, region, postal_code, country, is_default)
-     SELECT c.id, 'Demo address', COALESCE(NULLIF(TRIM(CONCAT_WS(' ', c.given_name, c.family_name)), ''), 'App reviewer'),
-            '10 Demo Street', 'Demo', 'VIC', $2, 'AU',
+     SELECT c.id, 'Home', COALESCE(NULLIF(TRIM(CONCAT_WS(' ', c.given_name, c.family_name)), ''), 'Home'),
+            $3, $4, 'VIC', $2, 'AU',
             NOT EXISTS (SELECT 1 FROM public.customer_address d WHERE d.customer_id = c.id AND d.is_default)
        FROM public.customer c WHERE c.id = $1`,
-    [customerId, place.postcode],
+    [customerId, place.postcode, REVIEW_SETS[place.set].customerLine1, DEMO_SUBURB],
   );
   return true;
 }
@@ -580,17 +648,19 @@ export async function ensureDemoAddress(tx: Queryable, customerId: string, place
  * (through the refund service - money logic lives once).
  */
 export async function ensureHistory(tx: Queryable, customerId: string, now: Date): Promise<{ made: number; toCancel: string[] }> {
-  const place = await demoPlace(tx);
+  const set = (await tx.query<{ set_key: string }>(`SELECT set_key FROM public.review_account WHERE customer_id = $1`, [customerId])).rows[0]?.set_key;
+  if (!isReviewSet(set)) return { made: 0, toCancel: [] };
+  const place = await demoPlace(tx, set);
   if (!place) return { made: 0, toCancel: [] };
   let made = (await ensureDemoAddress(tx, customerId, place)) ? 1 : 0;
   const have = await historyHave(tx, customerId);
   const items = await ensureDemoCatalogue(tx, place.shopId);
   const [milk, cheese, bread, bananas, pasta, tomatoes, coffee, eggs] = items as DemoItem[];
   const name = (await tx.query<{ n: string }>(
-    `SELECT COALESCE(NULLIF(TRIM(CONCAT_WS(' ', given_name, family_name)), ''), 'App reviewer') AS n FROM public.customer WHERE id = $1`,
+    `SELECT COALESCE(NULLIF(TRIM(CONCAT_WS(' ', given_name, family_name)), ''), 'Home') AS n FROM public.customer WHERE id = $1`,
     [customerId],
-  )).rows[0]?.n ?? "App reviewer";
-  const recipient = { name, line1: "10 Demo Street", note: null };
+  )).rows[0]?.n ?? "Home";
+  const recipient = { name, line1: REVIEW_SETS[set].customerLine1, note: null };
   const day = 86_400_000;
   const toCancel: string[] = [];
   if (!have.has("delivered")) {

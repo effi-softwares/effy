@@ -1,6 +1,29 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 4.5.0 → 4.6.0  (feature 129 amendment B; approved by the operator 2026-12-12)
+Bump rationale: MINOR - the review exceptions are re-scoped, not widened in kind: two review SETS that never meet (one for
+App Store review, one for Google Play review), each with a customer and two drivers, its own switch and end date, its own
+driver code and its own phone setup code. Four approved review addresses are retired and six replace them.
+Trigger: the operator (2026-12-12) wanted each store's reviewers to see nothing of the other's - no shared shop, vans or
+phones (a review phone listed both stores' drivers) - and ordinary people's names instead of "driver+apple-review" style
+addresses. Researched against App Store Review Guideline 2.1 / 2.3.1 and Play's App access policy: neither limits how many
+demo accounts there are, what they are called, or whether each store's reviewers get their own data.
+What changed in the text:
+  - Principle IV, review drivers: at most FOUR driver accounts, two per review set; both drivers of a set share the set's
+    one reusable code (Apple's form holds one credential), valid only while THAT set's access is on.
+  - Principle IV, review phones: one setup code per set; a set's review phone offers only that set's drivers, a review
+    driver signs in on no phone but its own set's; at most ten per set; a set's phones are removed when its access ends.
+  - Real-world identifiers: the four `hello+` review addresses are retired; six addresses are approved for the two sets
+    only - olivia.hart@, liam.brooks@, noah.reid@ (App Store set), emma.lane@, jack.turner@, ava.collins@ (Google Play set),
+    all @effyshopping.com, Google Workspace aliases of the operator's account. Not a licence for any other address.
+Guards: `review-addresses.guard.test.ts` (the six only where allowed; no `hello+` address outside the history);
+`review-access.test.ts` (no reviewer-visible name says review/demo/test/a store); `phones.container.test.ts` and
+`review.container.test.ts` (nothing crosses between the sets).
+Templates: unchanged. CLAUDE.md (Auth; Prohibited values) - by 129 B.
+
+Previous report (4.4.0 → 4.5.0)
+-------------------------------
 Version change: 4.4.0 → 4.5.0  (feature 129 amendment A; approved by the operator 2026-12-10)
 Bump rationale: MINOR - one more bounded credential beside v4.4.0's. Nothing removed; every plan stands.
 Trigger: a store reviewer meets "Set up as an Effy phone" on the driver app's sign-in screen and had no way through it
@@ -849,24 +872,27 @@ Authentication uses four isolated Cognito pools: customer, driver, shop, admin.
     hash); the **email one-time code remains the root** - it sets up and resets a PIN, and it is the
     only credential on any other phone. A removed phone, a suspended driver or a cleared PIN ends
     the PIN at once. Shop and back-office sign-in are unchanged.
-  - **Review drivers (v4.4.0)** - at most **two** driver accounts, marked in back-office as the App Store
-    and Google Play review accounts, MAY sign in with a **reusable six-digit code**. This is the second
+  - **Review drivers (v4.4.0; re-scoped by v4.6.0)** - at most **four** driver accounts, two in each of the two
+    **review sets** (one set for App Store review, one for Google Play review), marked in back-office, MAY sign in
+    with a **reusable six-digit code** - one code per set, shared by its two drivers. This is the second
     bounded exception, and it holds only while ALL of these do: the account is marked; back-office's
-    **review access is on and before its end date**, which is never more than 30 days ahead; the code is
+    review access **for that account's set is on and before its end date**, which is never more than 30 days ahead; the code is
     checked in the same platform-owned challenge as every code, with its own per-account limits on the
     server; it is never stored or logged readable (a keyed digest) and is shown once, when set; **every
     use is recorded**; replacing the code, unmarking the account, or the end of review access ends the
-    code and the account's sessions at once; and a review driver is given only demo work, never a real
-    customer's. While review access is off a review driver cannot be used at all. Every other driver,
-    and every other pool, is unchanged.
-  - **Review phones (v4.5.0)** - while review access is on, a store reviewer MAY make their own phone an Effy phone
-    with **one reusable review setup code**, so the shared-phone flow is never hidden from review. It holds only while
-    ALL of these do: the code is never stored or logged readable (a digest) and is shown once, when set; it registers a
-    phone only while review access is on, and at most **ten** review phones are registered at once; a review phone
-    proves itself with its own key exactly like any Effy phone; **only review drivers** can sign in on a review phone,
-    and a review driver on no other Effy phone; the email-code root is the review driver's own (v4.4.0); and when review
-    access ends, every review phone is removed and forgets its registration. Every other phone is still registered only
-    with a single-use code from back-office.
+    code and the account's sessions at once; and a review driver is given only its own set's demo work, never a real
+    customer's and never the other set's. While its set's review access is off a review driver cannot be used at all.
+    **The two sets never meet**: nothing of one set (accounts, demo shop, vans, phones, work, orders) is offered to,
+    shown to, issued to or used by the other. Every other driver, and every other pool, is unchanged.
+  - **Review phones (v4.5.0; per set since v4.6.0)** - while a review set's access is on, a store reviewer MAY make
+    their own phone one of that set's Effy phones with **the set's reusable review setup code**, so the shared-phone flow
+    is never hidden from review. It holds only while ALL of these do: the code is never stored or logged readable (a
+    digest) and is shown once, when set; it registers a phone only while its set's access is on, and at most **ten**
+    review phones per set are registered at once; a review phone proves itself with its own key exactly like any Effy
+    phone; **only its own set's review drivers** can sign in on a review phone, and a review driver on no other Effy
+    phone; the email-code root is the review driver's own (v4.4.0); and when a set's access ends, every one of its review
+    phones is removed and forgets its registration. Every other phone is still registered only with a single-use code
+    from back-office.
 
 - **The customer audience** - the only audience the platform does not employ, and the only one open
   to the public. The customer pool MAY offer **email + password**, **email one-time code**, and
@@ -1099,10 +1125,13 @@ notification endpoint, a billing reference, a social handle.
   outside Effy will see (reply-to on automated mail, the support contact in a UI). They deliver to
   one inbox; the distinction is what the address *communicates*. Any **other** identifier remains
   operator-supplied under the rule above.
-- **Four review addresses are approved (v4.4.0)**, for the App Store and Google Play review accounts
-  only: `hello+review-apple@effyshopping.com` and `hello+review-google@effyshopping.com` (customers),
-  `hello+driver-apple@effyshopping.com` and `hello+driver-google@effyshopping.com` (drivers). They deliver
-  to the `hello@` inbox. They are not a licence for any other plus-address or mailbox.
+- **Six review addresses are approved (v4.6.0)**, for the two review sets' accounts only - ordinary people's
+  names, so a reviewer reads nothing that says "review" or a store: the App Store set's
+  `olivia.hart@effyshopping.com` (customer), `liam.brooks@effyshopping.com` and `noah.reid@effyshopping.com` (drivers);
+  the Google Play set's `emma.lane@effyshopping.com` (customer), `jack.turner@effyshopping.com` and
+  `ava.collins@effyshopping.com` (drivers). They are Google Workspace aliases of the operator's account, so they
+  deliver to its inbox. They are not a licence for any other address. The four `hello+` review addresses that v4.4.0
+  approved are **retired**: no account may use them, and they appear only in the history that records them.
 
 **Rationale**: on 2026-08-06 that address was read out of session context and written into
 `infra/envs/dev/dev.tfvars` as the alarm endpoint. The apply created a live SNS email subscription
@@ -1158,4 +1187,4 @@ habit conflicts with it, this document wins.
 - **Runtime guidance**: `CLAUDE.md` provides day-to-day working guidance for agents and
   contributors; it elaborates but never overrides this constitution.
 
-**Version**: 4.5.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-10
+**Version**: 4.6.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-12

@@ -13,18 +13,18 @@ export function notDemoWorkSql(o: string): string {
   return `${o}.review IS DISTINCT FROM 'demo_work'`;
 }
 
-/** A package (a `shop_fulfillment` row's shop id, e.g. `sf.shop_id`) that is real work: not at the demo shop. */
+/** A package (a `shop_fulfillment` row's shop id, e.g. `sf.shop_id`) that is real work: not at a demo shop. */
 export function realPackageSql(shopId: string): string {
   return `NOT EXISTS (SELECT 1 FROM public.shop review_ds WHERE review_ds.id = ${shopId} AND review_ds.is_demo)`;
 }
 
-/** Package id expression `packageId` (a `shop_fulfillment.id`) is real work: its shop is not the demo shop. */
+/** Package id expression `packageId` (a `shop_fulfillment.id`) is real work: its shop is not a demo shop. */
 export function realPackageIdSql(packageId: string): string {
   return `NOT EXISTS (SELECT 1 FROM public.shop_fulfillment review_sf JOIN public.shop review_dps ON review_dps.id = review_sf.shop_id
                        WHERE review_sf.id = ${packageId} AND review_dps.is_demo)`;
 }
 
-/** Shop row `s` is not the hidden demo shop. */
+/** Shop row `s` is not a hidden demo shop (either set's). */
 export function realShopSql(s: string): string {
   return `NOT ${s}.is_demo`;
 }
@@ -47,4 +47,17 @@ export function isReviewDriverSql(driverId: string): string {
 /** Driver id expression `driverId` is a real driver (not marked for review). */
 export function realDriverSql(driverId: string): string {
   return `NOT ${isReviewDriverSql(driverId)}`;
+}
+
+/**
+ * Amendment B: the review set (`'apple'` | `'google'`) driver id expression `driverId` belongs to, or NULL for a real driver.
+ * Two review accounts are in the same set exactly when these are equal; a real one is in none.
+ */
+export function reviewSetOfDriverSql(driverId: string): string {
+  return `(SELECT review_rs.set_key FROM public.review_account review_rs WHERE review_rs.driver_id = ${driverId})`;
+}
+
+/** The review set customer id expression `customerId` belongs to, or NULL for a real customer. */
+export function reviewSetOfCustomerSql(customerId: string): string {
+  return `(SELECT review_rc.set_key FROM public.review_account review_rc WHERE review_rc.customer_id = ${customerId})`;
 }

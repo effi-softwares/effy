@@ -479,8 +479,8 @@ distance; back-office can override any of them by hand.
 - **Legal name and ABN** for tax invoices. These are real identifiers the business supplies.
 - **Drivers.** They are Cognito accounts: back-office → Drivers → add, then clear each one for collection and/or
   delivery, in a group or everywhere.
-- **Vans.** `db/seeds/061_fleet_dev.sql` adds a small fleet and gives the first two shops addresses (Richmond
-  3121, Footscray 3011, both on the list).
+- **Vans.** `make seed-fleet ENV=dev` adds a small dev fleet (`db/seeds/fleet_dev.json`) through the fleet service's own
+  writers. (The older `061_fleet_dev.sql` was removed by 129 amendment B: it deleted every vehicle, review vans included.)
 
 ---
 
