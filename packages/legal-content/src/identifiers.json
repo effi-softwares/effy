@@ -1,8 +1,8 @@
 {
-  "legalEntityName": "[LEGAL_ENTITY_NAME]",
-  "abn": "[ABN]",
-  "registeredAddress": "[REGISTERED_ADDRESS]",
-  "governingLawState": "[GOVERNING_LAW_STATE]",
+  "legalEntityName": "EFFY GROUP PTY LTD",
+  "abn": "47 704 725 977",
+  "registeredAddress": "5 Highview Drive, Doncaster VIC 3108, Australia",
+  "governingLawState": "Victoria",
   "tradingName": "Effy",
   "governingLawCountry": "Australia",
   "privacyContactEmail": "hello@effyshopping.com",
