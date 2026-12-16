@@ -133,6 +133,12 @@ custom_auth_lambda_arns = {
   post_authentication = "arn:aws:lambda:ap-southeast-2:724289623101:function:effy-edge-auth-dev-postAuthentication"
 }
 
+# 132 - Google sign-in for customers. Both lines go in TOGETHER: Google without the
+# account-linking trigger gives an existing customer a second account on their first Google sign-in.
+# The ARN: aws lambda get-function --function-name effy-edge-customer-dev-preSignUp (after SERVICE=customer).
+customer_google_enabled         = true
+customer_pre_sign_up_lambda_arn = "arn:aws:lambda:ap-southeast-2:724289623101:function:effy-edge-customer-dev-preSignUp"
+
 # --- Customer storefront CI/CD (042-customer-web-cicd) ---
 
 # ⚠ TWO-STAGE custom-domain cutover (quickstart §2–3).

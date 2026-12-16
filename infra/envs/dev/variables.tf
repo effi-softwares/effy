@@ -92,6 +92,17 @@ variable "customer_pre_sign_up_lambda_arn" {
   description = "ARN of the Cognito pre-sign-up ACCOUNT-LINKING trigger (011, apis/edge-api/customer). Null until `make edge-deploy SERVICE=customer` has run once - the Lambda must EXIST before the pool can reference it, so the first apply leaves it null and a second apply wires it. Without the trigger, Google sign-in silently creates a DUPLICATE account for a customer who already has one, and there is no retroactive merge (FR-011)."
   type        = string
   default     = null
+
+  # 132: a filled-in ARN or nothing - and never Google without it (the duplicate-account case above). Fails the plan,
+  # before anything reaches the pool.
+  validation {
+    condition     = var.customer_pre_sign_up_lambda_arn == null || can(regex("^arn:aws:lambda:[a-z0-9-]+:[0-9]{12}:function:[A-Za-z0-9_-]+$", var.customer_pre_sign_up_lambda_arn))
+    error_message = "customer_pre_sign_up_lambda_arn must be the pre-sign-up function's ARN (aws lambda get-function --function-name effy-edge-customer-<env>-preSignUp), or left unset."
+  }
+  validation {
+    condition     = !var.customer_google_enabled || var.customer_pre_sign_up_lambda_arn != null
+    error_message = "customer_google_enabled = true needs customer_pre_sign_up_lambda_arn in the same change - without the linking trigger an existing customer gets a second account."
+  }
 }
 
 variable "custom_auth_lambda_arns" {
