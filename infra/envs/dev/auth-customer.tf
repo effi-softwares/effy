@@ -61,7 +61,11 @@ module "customer_pool" {
   # existing customer signing in with Google gets a second account; see `pre_sign_up_lambda_arn`).
   google = var.customer_google_enabled ? {
     domain_prefix = "${module.shared.name_prefix}-customer"
-    client_id     = data.aws_ssm_parameter.google_client_id[0].value
+    # `insecure_value`, not `value`: the client id is not a secret (Google shows it in the address bar of every sign-in),
+    # and `value` is always marked sensitive - which made all of `google` sensitive, so the hosted domain failed the plan
+    # as a root output and the clients' providers printed as "(sensitive value)". The module keeps `google`
+    # non-sensitive by design; only the secret (its own variable, read through `value` below) is secret.
+    client_id = data.aws_ssm_parameter.google_client_id[0].insecure_value
   } : null
 
   # Carried separately so its sensitivity does not taint every plan attribute computed from
