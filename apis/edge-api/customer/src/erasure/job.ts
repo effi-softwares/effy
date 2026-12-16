@@ -41,6 +41,8 @@ export interface ErasureDeps {
   writeLedger: (entry: ErasureLedgerEntry) => Promise<void>
   deleteProviderCustomer: (providerCustomerId: string) => Promise<void>
   deleteSignIn: (sub: string) => Promise<void>
+  /** 132: Effy's Sign in with Apple authorization revoked (Apple's rule). Throws to try again next run. */
+  revokeApple?: (sub: string) => Promise<void>
   /** A stored file (courier label, delivery photo), every version. */
   deleteFile: (key: string) => Promise<void>
   /** 122: null when analytics deletion isn't configured. */
@@ -83,6 +85,8 @@ export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
       await deps.writeLedger({ customerId: c.customerId, closureId: c.requestId, eraseAfter: c.eraseAfter.toISOString() })
       step = "provider"
       if (c.providerCustomerId) await deps.deleteProviderCustomer(c.providerCustomerId)
+      step = "apple"
+      if (deps.revokeApple) await deps.revokeApple(c.sub)
       step = "sign-in"
       await deps.deleteSignIn(c.sub)
       step = "database"

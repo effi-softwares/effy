@@ -4,52 +4,14 @@
 //
 // The app identifies a person by `customer.id` (opaque, AppContainer.kt); the sign-in id is sent too, in case it was ever
 // used. Neither is personal, and neither belongs to anyone after erasure.
-import { getSecretString, problemOf, type Queryable } from "@effy/edge-shared"
+import { problemOf, type DeletePerson, type Queryable } from "@effy/edge-shared"
+
+// 131: the provider's client is shared with driver erasure (`@effy/edge-shared` analytics-deletion).
+export { analyticsDeleter, type DeletePerson } from "@effy/edge-shared"
 
 export const ANALYTICS_BATCH = 100
-const TIMEOUT_MS = 8_000
 /** Accepted requests are kept long enough to show they were carried out, then go. */
 export const ANALYTICS_KEEP_DAYS = 400
-
-export type DeletePerson = (distinctIds: string[]) => Promise<void>
-
-/** null when analytics deletion isn't configured for this environment (`none` in SSM): waiting rows wait. */
-export async function analyticsDeleter(
-  env: NodeJS.ProcessEnv = process.env,
-  fetcher: typeof fetch = fetch,
-): Promise<DeletePerson | null> {
-  const host = env.POSTHOG_API_HOST
-  const project = env.POSTHOG_PROJECT_ID
-  const arn = env.POSTHOG_PRIVATE_KEY_ARN
-  if (!host || !project || !arn || host === "none" || project === "none") return null
-
-  const raw = (await getSecretString(arn)).trim()
-  const key = raw.startsWith("{") ? (JSON.parse(raw) as { key?: unknown }).key : raw
-  if (typeof key !== "string" || key.length < 10) throw new AnalyticsKeyMissing()
-
-  return async (distinctIds) => {
-    const res = await fetcher(`${host}/api/projects/${project}/persons/bulk_delete/`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ distinct_ids: distinctIds, delete_events: true, delete_recordings: true }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    if (!res.ok) throw new AnalyticsRefused(res.status)
-    // A 202 can still list people it did not delete (PostHog, "Bulk delete response").
-    const body = (await res.json().catch(() => ({}))) as { deletion_errors?: unknown }
-    if (Array.isArray(body.deletion_errors) && body.deletion_errors.length > 0) throw new AnalyticsRefused(res.status)
-  }
-}
-
-class AnalyticsKeyMissing extends Error {
-  override name = "AnalyticsKeyMissing"
-}
-class AnalyticsRefused extends Error {
-  constructor(status: number) {
-    super("the analytics provider refused")
-    this.name = `AnalyticsRefused${status}`
-  }
-}
 
 export async function deleteAnalytics(
   q: Queryable,

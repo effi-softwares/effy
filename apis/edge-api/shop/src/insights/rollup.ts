@@ -100,7 +100,7 @@ SELECT $1::uuid,
                              JOIN public.order_item oi2 ON oi2.id = rl2.order_item_id
                             WHERE r2.order_id = r.order_id
                               AND oi2.shop_id = $1::uuid
-                              AND r2.status IN ('submitted', 'succeeded')
+                              AND r2.status IN ('submitted', 'succeeded', 'held')
                          ))
                     ELSE (
                            SELECT COALESCE(SUM(rl.quantity * COALESCE(oi3.shop_unit_price_amount, oi3.unit_price_amount)), 0)
@@ -110,7 +110,7 @@ SELECT $1::uuid,
                          )
                END AS amount
           FROM public.refund r
-         WHERE r.status IN ('submitted', 'succeeded')
+         WHERE r.status IN ('submitted', 'succeeded', 'held')
            AND r.kind IN ('item', 'cancellation')
            AND public.shop_local_hour(r.created_at, $3) = b.bucket_start
       ) share

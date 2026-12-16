@@ -41,3 +41,11 @@ export class RequestAlreadyOpenError extends Error {}
 /** No such request, or one already decided. */
 export class RequestNotFoundError extends Error {}
 export class MessageRequiredError extends Error {}
+
+/** 130: the payment has an open formal dispute; the bank decides what is returned. Carries the dispute's id. */
+export class PaymentDisputedError extends Error {
+  constructor(readonly disputeId: string) {
+    super("refunds: the payment is disputed");
+    this.name = "PaymentDisputedError";
+  }
+}

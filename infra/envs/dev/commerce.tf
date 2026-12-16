@@ -67,3 +67,12 @@ resource "aws_ssm_parameter" "stripe_webhook_secret_arn" {
   value       = data.aws_secretsmanager_secret.stripe_webhook_secret.arn
   tier        = "Standard"
 }
+
+# 130: which provider mode this environment's webhook records disputes from. Dev is test mode; production is live.
+resource "aws_ssm_parameter" "stripe_livemode" {
+  name        = "/effy/${var.env}/stripe/livemode"
+  description = "\"true\" when this environment takes live payments. The commerce webhook ignores a dispute event from the other mode (130 FR-022)."
+  type        = "String"
+  value       = var.stripe_livemode ? "true" : "false"
+  tier        = "Standard"
+}

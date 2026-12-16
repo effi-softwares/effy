@@ -53,6 +53,8 @@ provider:
     MAIL_REPLY_TO: ${ssm:/effy/${sls:stage}/ses/reply_to}
     MAIL_REPLY_TO_INTERNAL: ${ssm:/effy/${sls:stage}/ses/reply_to_internal, ''}
     MAIL_CONFIGURATION_SET: ${ssm:/effy/${sls:stage}/ses/configuration_set}
+    # 131: the yearly reminder about a held driver's data links to the driver's page.
+    BACK_OFFICE_URL: ${ssm:/effy/${sls:stage}/web/back_office_url}
   iam:
     role:
       statements:
@@ -61,7 +63,10 @@ provider:
           Resource: ${ssm:/effy/${sls:stage}/live/api_arn}/channelNamespace/*
         - Effect: Allow
           Action: secretsmanager:GetSecretValue
-          Resource: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
+          Resource:
+            - ${ssm:/effy/${sls:stage}/db/master_secret_arn}
+            # 131: a departed driver's app usage is deleted at the analytics provider.
+            - ${ssm:/effy/${sls:stage}/telemetry/posthog_private_key_arn}
         # Admin actions on the driver pool ARN only; no AddUserToGroup (the pool has no groups).
         - Effect: Allow
           Action:
@@ -71,6 +76,8 @@ provider:
             - cognito-idp:AdminEnableUser
             # 124: a suspended or leaving driver's refresh tokens end with the record.
             - cognito-idp:AdminUserGlobalSignOut
+            # 131: a departed driver's sign-in account goes with their personal details.
+            - cognito-idp:AdminDeleteUser
           Resource: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_arn}
         # Pilot fix 26: read (never write) a failed drop's photo, for a signed link on Exceptions.
         - Effect: Allow
@@ -177,6 +184,59 @@ functions:
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  # 131: a departed driver's data - erased early, or held, by an administrator; and the nightly clean-up.
+  driverErasePersonalV1:
+    handler: src/functions/driver-erase-personal-v1-post.handler
+    description: Erase a departed driver's personal details now (131). Admin only. Audited.
+    timeout: 25
+    environment:
+      # `none` = not configured: the analytics step waits (122's rule).
+      POSTHOG_API_HOST: ${ssm:/effy/${sls:stage}/telemetry/posthog_api_host}
+      POSTHOG_PROJECT_ID: ${ssm:/effy/${sls:stage}/telemetry/posthog_project_id}
+      POSTHOG_PRIVATE_KEY_ARN: ${ssm:/effy/${sls:stage}/telemetry/posthog_private_key_arn}
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/drivers/{driverId}/erase-personal
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  driverErasureHoldV1:
+    handler: src/functions/driver-erasure-hold-v1-post.handler
+    description: Keep a departed driver's data for now, with a reason (131). Admin only. Audited.
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/drivers/{driverId}/erasure-hold
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  driverErasureReleaseV1:
+    handler: src/functions/driver-erasure-hold-v1-delete.handler
+    description: Release the hold on a departed driver's data (131). Admin only. Audited.
+    events:
+      - httpApi:
+          method: DELETE
+          path: /fleet/v1/drivers/{driverId}/erasure-hold
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  driverRetention:
+    handler: src/functions/driver-retention-scheduled.handler
+    description: Nightly - erase departed drivers' personal details at 90 days and stop naming them at 7 years, unless held (131).
+    timeout: 300
+    environment:
+      # `none` = not configured: the analytics step waits (122's rule).
+      POSTHOG_API_HOST: ${ssm:/effy/${sls:stage}/telemetry/posthog_api_host}
+      POSTHOG_PROJECT_ID: ${ssm:/effy/${sls:stage}/telemetry/posthog_project_id}
+      POSTHOG_PRIVATE_KEY_ARN: ${ssm:/effy/${sls:stage}/telemetry/posthog_private_key_arn}
+    events:
+      - schedule:
+          rate: cron(0 17 * * ? *)
 
   reportsDriverHoursV1:
     handler: src/functions/reports-driver-hours-v1-get.handler

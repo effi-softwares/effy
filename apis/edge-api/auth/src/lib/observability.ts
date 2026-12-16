@@ -15,6 +15,8 @@ export type OtpMetric =
   | "otp_unknown_pool"
   // 124: a driver's PIN sign-in on an Effy phone - the ticket offered in place of a code, and an answer refused.
   | "pin_ticket_offered"
+  // 132: a native Apple sign-in's ticket, offered once on the customer pool.
+  | "apple_ticket_offered"
   | "pin_ticket_failed"
   // 129: a store review driver's reusable code.
   | "review_code_offered"

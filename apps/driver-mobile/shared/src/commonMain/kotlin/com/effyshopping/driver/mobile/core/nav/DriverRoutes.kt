@@ -51,6 +51,10 @@ data class HistoryDetailRoute(val kind: String, val id: String, val title: Strin
 @Serializable
 data object HelpRoute : AppNavKey
 
+/** 131: Account › Privacy and terms › Your account and data - the privacy notice's own section, drawn offline. */
+@Serializable
+data object YourDataRoute : AppNavKey
+
 /** Rev 2 - the parcels from failed drops, coming back to the hub (redesign `11 Return parcels`). */
 @Serializable
 data class ReturnHubRoute(val runId: String, val scan: Boolean = false) : AppNavKey
@@ -104,6 +108,7 @@ val driverNavJson: Json = Json {
         // A route absent from here is not a compile error. It fails at runtime, only after
         // process death, only on that tab. RouteSerializerGuardTest makes the omission a test failure.
         subclass(HelpRoute::class, HelpRoute.serializer())
+        subclass(YourDataRoute::class, YourDataRoute.serializer())
         subclass(ReturnHubRoute::class, ReturnHubRoute.serializer())
         subclass(PermissionDeniedRoute::class, PermissionDeniedRoute.serializer())
         subclass(InboxRoute::class, InboxRoute.serializer())

@@ -47,6 +47,8 @@ export const LIVE_ROUTES: Partial<Record<LiveKind, readonly QueryKey[]>> = {
   phones: [["phones"], DRIVERS],
   // Review access, a review account, a code, demo work or the upkeep changed (129).
   reviewers: [["settings", "review-access"]],
+  // A card dispute was recorded or moved on, or a refund held for one settled (130).
+  disputes: [["disputes"], ORDERS],
   team: [
     ["back-office", "team"],
     ["back-office", "me"],

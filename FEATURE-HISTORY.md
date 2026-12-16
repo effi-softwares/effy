@@ -4,6 +4,89 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**132-google-apple-sign-in** (2026-12-16, spec → plan → tasks → build, constitution **v4.7.0** approved the same day).
+**Partly built: backend, infrastructure and website done; the customer app not started. Not applied, deployed or walked.**
+Google and Apple sign-in for customers, always into the one account per verified email. Spec, plan, tasks:
+[specs/132-google-apple-sign-in/](specs/132-google-apple-sign-in/).
+- **Built**: Cognito module takes `apple` beside `google` (one hosted domain; `federation_providers` output); dev root
+  `customer_apple` (null until the paid Apple account; key and token key in Secrets Manager), the mobile app client lists
+  the pool's federated providers, customer-web build gets `NEXT_PUBLIC_SIGN_IN_GOOGLE/APPLE` and the hosted domain.
+  Website: `ProviderButtons` (Google, Apple) drawn only when switched on - the "isn't available yet" button is gone.
+  `POST /customer/v1/sign-in/apple` (public): verifies Apple's identity token (Node crypto, Apple's keys, audience, nonce),
+  links or creates by THE linking function, keeps Apple's refresh token sealed (`customer_apple_authorization`, migration
+  `20261216110000_apple_sign_in.sql`), issues 124's single-use ticket; the auth worker offers/accepts a ticket on the
+  customer pool too. Erasure revokes Apple's authorization (`erasure/apple.ts`). Words and the iPhone rule
+  (`offeredProviders`: Google on iPhone only with Apple) in `@effy/shared-types/sign-in-words.ts` + fixtures.
+- **Still to do**: the customer app (Android: Amplify web UI sign-in + OAuth config + redirect activity; iPhone: web UI for
+  Google, the native Apple sheet through the Swift bridge, the entitlement once the Apple account exists; the Kotlin twin
+  of the words; remove "coming soon"), the account-deletion statement and privacy policy naming the Google/Apple links,
+  the store privacy forms, per-source rate limiting on the Apple route.
+- **Operator steps (Google, dev)**: create the Google OAuth client (redirect `https://<hosted domain>/oauth2/idpresponse`),
+  put its id/secret in SSM `/effy/dev/auth/customer/google_client_{id,secret}`, `make db-up`, set
+  `customer_google_enabled = true` → `make apply` → `SERVICE=customer` → set `customer_pre_sign_up_lambda_arn` → `make apply`
+  again → `SERVICE=auth` → push customer-web. Never Google without the linking trigger.
+
+**131-driver-leaving-data** (2026-12-16, spec → plan → tasks → build). **Built; not migrated, deployed or walked.**
+A driver who leaves no longer keeps their personal details on the platform for ever. Operator decision 2026-12-16: personal
+extras erased **90 days** after leaving; the work record kept **7 years** (Fair Work), then it stops naming them. Spec,
+plan, tasks: [specs/131-driver-leaving-data/](specs/131-driver-leaving-data/).
+- **The rule, once**: `@effy/shared-types/driver-retention.ts` (`DRIVER_PERSONAL_DAYS`, `DRIVER_WORK_YEARS`, the words); the
+  Driver Privacy Notice's `[DRIVER_RECORD_RETENTION]` gap is filled and a `## Your account and data` section added
+  (effective date 2026-12-16), held to the numbers by `legal-content` `documents.test.ts`.
+- **Migration** `20261216100000_driver_retention.sql`: `driver.left_on` (set by `setStatus` on offboarding, Effy's clock),
+  `personal_erased_at`, `anonymised_at`, `former_number`; `driver_erasure` (resumable stages) and `driver_erasure_hold`.
+- **Nightly `driverRetention`** (fleet, 17:00 UTC): at 90 days the personal columns, PIN, phone sign-ins, PIN grants,
+  notifications, push tokens and badge go, the audit log's personal values are scrubbed, then the driver-pool user is
+  deleted and PostHog asked to forget the sub - each outside step stamped, a failure finished the next night. At 7 years
+  name → "Former driver N", work email → `former-driver-N@erased.invalid`, dates to their year. ONE writer:
+  `fleet/src/retention/repository.ts` (`retention.guard.test.ts`). The PostHog client moved to `@effy/edge-shared`
+  (`analytics-deletion.ts`) for customers and drivers alike. A returned driver whose details were erased is refused
+  (409, "Add them again as a new driver"). Audit `REDACTED_FIELDS` now also covers notes, licence class/expiry, avatar.
+- **Back-office** (driver page, "Their data"): left on, when personal details go, when the work record stops naming them;
+  erased fields read "Erased". Administrators only: **Erase personal details now** (type the name) and **Keep for now** /
+  release (a reason; reminded to workspace-admin@ yearly, template `staff-driver-data-hold`). Three routes on `fleet`,
+  staff gateway **246 → 249 / 300**. Alarm `driver-retention` (background-functions.tf).
+- **Driver app**: Account › Privacy and terms › **Your account and data**, drawing the notice's section offline
+  (`YourDataScreen.kt`, `legalSection`).
+- **Tests**: 5 retention container tests, the guard, legal-content, 316 driver-app host tests, back-office.
+- **Operator steps**: `make db-up ENV=dev` → `make apply ENV=dev` → `make edge-deploy ENV=dev SERVICE=customer` (moved
+  analytics client) → `SERVICE=fleet` → push back-office → `make legal-docs ENV=dev` → driver app build. ⚠ Dev drivers
+  offboarded over 90 days ago are erased by the first night's run. A lawyer may still adjust the notice's wording.
+
+**130-card-disputes** (2026-12-16, spec → plan → tasks → build). **Built; not migrated, deployed or walked.**
+When a customer's bank disputes a card payment, Effy records it, tells staff at once and before its deadline, shows it in
+back-office, and keeps refunds from paying the customer twice. Evidence is sent in Stripe's dashboard (operator decision,
+"track and alert"). Spec, plan, contracts, quickstart: [specs/130-card-disputes/](specs/130-card-disputes/).
+- **Recording**: the one webhook (`commerce`) now handles `charge.dispute.created|updated|closed|funds_withdrawn|
+  funds_reinstated`. ONE writer `@effy/edge-shared/payments` `disputes.ts` (`disputes.guard.test.ts`): `payment_dispute`
+  (upsert, an older event never moves it back), `payment_dispute_event` and `payment_dispute_movement` (append-only).
+  Migration `20261216090000_payment_disputes.sql` (also `refund.status` + `held`). An event from the other Stripe mode is
+  ignored (`STRIPE_LIVEMODE`, SSM `/effy/<env>/stripe/livemode`, Terraform `stripe_livemode`).
+- **Telling staff**: the webhook fires the alarm at once (`DisputesOpened`, `card-dispute-opened` in commerce-alarms.tf).
+  The emails are sent by the **admin** service's scheduled `disputeMail` (every 5 min; template `staff-dispute` to
+  `MAIL_REPLY_TO_INTERNAL` = workspace-admin@): on opening or a warning, 3 days and 1 day before the deadline, and the
+  outcome, each claimed once (`claimDueEmails`, `claimReminders`, entry `@effy/edge-shared/disputes`). ⚠ Not sent from
+  commerce on purpose: adding the email package to commerce re-resolved shared AWS SDK versions and broke the auth
+  service's types. Words: `disputeEmailWords`. Alarm `dispute-mail` (background-functions.tf).
+- **Back-office**: Orders › Disputes (`/orders/disputes`, admin/manager, DataTable over `parseListQuery`, open first by
+  deadline) and a dispute page (status, time left, Open in Stripe, the order's evidence facts from its own detail, money
+  movements, the customer's record, held refunds); every order page shows an open or lost dispute (all roles). The
+  dispute's every step is in the order's activity drawer (kind `dispute`). Live kind `disputes` (ops only). Tours CB, CE
+  (107's spec); RX raised to version 2. Exports: `report=disputes` (each money movement on its Effy day).
+- **Refunds**: one check in `recordRefundIn` - while a formal dispute is open, staff refunds, cancellations and courier
+  compensation are refused (409 `payment_disputed`, `DISPUTED_REFUND_SENTENCE`); a customer's cancel says only "can't be
+  cancelled"; a shop's refund is written `held` and the shop sees "submitted". Won / warning closed / prevented release held
+  refunds automatically (the customer is told then); after a loss staff Send or Call off each on the dispute page
+  (`POST /orders/v1/disputes/{id}/held-refunds/{refundId}`). A lost amount comes off the card ceiling. Customers never see
+  a held refund; shops count it as pending. Staff gateway **243 → 246 / 300**.
+- **Tests**: 40 refund/dispute container tests, the orders dispute reads, the disputes money export, webhook routing,
+  guards (one writer; refund transitions now six). Pre-existing failures seen, not from this work:
+  `change-map.guard` (driver-avatar-v1-put, 125) and `package-status.guard` (shop-web collection.ts, 099).
+- **Operator steps**: `make db-up ENV=dev` → `make apply ENV=dev` → `make edge-deploy ENV=dev SERVICE=commerce`, then
+  `orders`, `shop`, `admin` (the email sender) → push back-office → Stripe dashboard (test mode) › the dev webhook endpoint › add the five
+  `charge.dispute.*` events. Walk: [quickstart](specs/130-card-disputes/quickstart.md). Production: the same five events on
+  the live endpoint, and `stripe_livemode = true` in prod.tfvars.
+
 **129-store-review-access** (2026-12-09, spec → plan → tasks → build). **Deployed to dev 2026-12-09; set up by the new tools below, not walked.**
 App Store and Google Play reviewers can sign in to both apps and use every part of them in production, without touching a
 real customer, shop, driver, card, report or stock figure. Spec, research ("As built"), contracts and quickstart:

@@ -22,6 +22,7 @@ import {
   ReceiptText,
   Route,
   Search,
+  ShieldAlert,
   Store,
   Tag,
   Truck,
@@ -29,7 +30,17 @@ import {
 } from "lucide-react"
 
 import { Avatar, AvatarFallback, Badge, Button, toast } from "@effy/design-system/ui"
-import { ERASED_CUSTOMER_WORD, leastAdvanced, ORDER_STAGE_WORDS, STATUS_WORD, type PackageStatusView } from "@effy/shared-types"
+import {
+  DISPUTE_STATUS_WORDS,
+  ERASED_CUSTOMER_WORD,
+  isEndedDispute,
+  leastAdvanced,
+  ORDER_STAGE_WORDS,
+  STATUS_WORD,
+  timeLeftWords,
+  type AdminOrderDetailDTO,
+  type PackageStatusView,
+} from "@effy/shared-types"
 import { ActionBarButton, useActionBar, useActionBarDensity } from "@effy/web-kit/action-bar"
 import { ActivityButton, ActivityLogDrawer } from "@effy/web-kit/activity-log"
 import { ErrorState, PackageStatusPill, useHeaderDetail } from "@effy/web-kit/console"
@@ -207,6 +218,8 @@ function OrderPage({
 
   const notices: BannerStackItem[] = [
     ...(actionError ? [{ key: "error", tone: "problem" as const, icon: CircleAlert, title: actionError }] : []),
+    // 130: the card payment is disputed - every role sees it, so nobody promises a refund the bank is deciding.
+    ...disputeNotices(order.disputes, order.currency, canRecord),
     ...problems.map((p) => ({
       key: `problem:${p.fulfillmentId}`,
       tone: "problem" as const,
@@ -950,3 +963,35 @@ function SelectedLinesBar({ count, onClear, onRefund }: { count: number; onClear
     ),
   })
 }
+
+/** 130: an open dispute, or one lost, as a notice above the order. The link is for those who can open Disputes. */
+function disputeNotices(
+  disputes: AdminOrderDetailDTO["disputes"],
+  currency: string,
+  mayOpen: boolean,
+): BannerStackItem[] {
+  return disputes
+    .filter((d) => !isEndedDispute(d.status) || d.status === "lost")
+    .map((d) => {
+      const left = isEndedDispute(d.status) ? null : timeLeftWords(d.dueBy)
+      return {
+        key: `dispute:${d.id}`,
+        tone: "problem" as const,
+        icon: ShieldAlert,
+        title: ["Payment disputed", DISPUTE_STATUS_WORDS[d.status], left].filter(Boolean).join(" · "),
+        children: (
+          <p>
+            {d.status === "lost"
+              ? `The bank returned ${aud(d.amount, currency)} to the customer. Nothing more can be refunded from it. `
+              : `The customer's bank disputed ${aud(d.amount, currency)}. Refunds wait until the bank decides. `}
+            {mayOpen ? (
+              <Link to="/orders/disputes/$disputeId" params={{ disputeId: d.id }} className="underline">
+                Open the dispute
+              </Link>
+            ) : null}
+          </p>
+        ),
+      }
+    })
+}
+

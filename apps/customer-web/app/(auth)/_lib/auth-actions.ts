@@ -127,10 +127,15 @@ export async function resendSignUpCodeFor(email: string) {
  * `redirectSignIn` is a fixed allowlist, so `next` is stashed first and read on the callback page.
  */
 export async function startGoogleSignIn(next: string) {
+  return startProviderSignIn("google", next)
+}
+
+/** 132: Google or Apple, through the hosted domain; the callback hands the session over and returns to `next`. */
+export async function startProviderSignIn(provider: "google" | "apple", next: string) {
   if (typeof window !== "undefined") {
     window.sessionStorage.setItem(PENDING_NEXT, next)
   }
-  return signInWithRedirect({ provider: "Google" })
+  return signInWithRedirect({ provider: provider === "google" ? "Google" : "Apple" })
 }
 
 const PENDING_NEXT = "effy_pending_next"

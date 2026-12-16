@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from "vitest"
 
 const getSecretString = vi.hoisted(() => vi.fn(async () => '{"key":"phx_test_key_value"}'))
-vi.mock("@effy/edge-shared", () => ({ getSecretString, problemOf: (s: string, e: Error) => `${s}: ${e.name}` }))
+// 131: the client moved to the shared library, with this test; it reads its secret through `./secrets`.
+vi.mock("./secrets", () => ({ getSecretString }))
 
-import { analyticsDeleter } from "./analytics"
+import { analyticsDeleter } from "./analytics-deletion"
 
 const env = { POSTHOG_API_HOST: "https://us.posthog.com", POSTHOG_PROJECT_ID: "42", POSTHOG_PRIVATE_KEY_ARN: "arn" } as NodeJS.ProcessEnv
 const answering = (status: number, body: unknown) => vi.fn(async (..._a: unknown[]) => new Response(JSON.stringify(body), { status }))
 
-describe("122: asking the analytics provider to delete a person", () => {
+describe("122/131: asking the analytics provider to delete a person", () => {
   it("sends the ids with their events and recordings, and the key only as a header", async () => {
     const f = answering(202, { persons_queued_for_deletion: 1, deletion_errors: [] })
     await (await analyticsDeleter(env, f as never))!(["c-1", "sub-1"])

@@ -5,8 +5,8 @@ import {
   emitMetric, forbidden, json, preamble, problem, ProblemType, subject, unavailable, validationFailed,
 } from "@effy/edge-shared";
 import {
-  createRefundRepository, createRefundService, LinesNotYoursError, MONEY_METRIC_NAMESPACE, optionalText, parseRefundLines, refundProblem, stripeGateway,
-  withoutPaymentSplit,
+  createRefundRepository, createRefundService, LinesNotYoursError, MONEY_METRIC_NAMESPACE, optionalText, parseRefundLines, refundProblem, REFUND_HELD,
+  REFUND_SUBMITTED, stripeGateway, withoutPaymentSplit,
 } from "@effy/edge-shared/payments";
 
 import { shopMayRefundOrder } from "../staff/service";
@@ -68,7 +68,9 @@ export const handler = async (event: AuthedEvent, context: Context): Promise<API
       actorKind: "shop",
       // Stock goes back only when the shop says the goods are fit to sell.
       skipStockReturn: body.restock !== true,
-    })), scope);
+      // 130: on a disputed payment the refund waits for the bank - and the shop is never told there is a dispute.
+      onDispute: "hold",
+    }).then(shopView)), scope);
   } catch (err) {
     if (err instanceof LinesNotYoursError) {
       denied("not_your_lines");
@@ -77,3 +79,8 @@ export const handler = async (event: AuthedEvent, context: Context): Promise<API
     return refundProblem(scope, err, "shop issue");
   }
 };
+
+/** A held refund reads to the shop exactly as a submitted one (130 FR-020). */
+export function shopView<T extends { status: string }>(result: T): T {
+  return result.status === REFUND_HELD ? { ...result, status: REFUND_SUBMITTED } : result;
+}

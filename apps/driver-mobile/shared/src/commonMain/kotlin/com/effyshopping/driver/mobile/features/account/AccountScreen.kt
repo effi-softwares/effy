@@ -73,6 +73,7 @@ import com.effyshopping.driver.mobile.resources.lucide_bell
 import com.effyshopping.driver.mobile.resources.lucide_circle_help
 import com.effyshopping.driver.mobile.resources.lucide_file_text
 import com.effyshopping.driver.mobile.resources.lucide_shield
+import com.effyshopping.driver.mobile.resources.lucide_user_round
 import com.effyshopping.driver.mobile.resources.lucide_info
 import com.effyshopping.driver.mobile.resources.lucide_scroll_text
 import com.effyshopping.driver.mobile.resources.lucide_key_round
@@ -100,6 +101,8 @@ fun AccountScreen(
     onAppearanceChange: (AppearanceMode) -> Unit,
     signingOut: Boolean,
     onOpenHelp: () -> Unit,
+    /** 131: what Effy keeps after a driver leaves, and how to ask for it to go sooner. */
+    onOpenYourData: () -> Unit,
     onSignOut: () -> Unit,
     appVersion: String?,
     dispatchPhone: String?,
@@ -214,6 +217,7 @@ fun AccountScreen(
         DriverListLabel("Privacy and terms", Modifier.padding(top = 24.dp))
         DriverRows(inset = DriverEdge) {
             DriverListRow("Driver privacy notice", Res.drawable.lucide_shield, meta = "What Effy holds about you, and why", onClick = { onOpenDocument("driver-privacy") })
+            DriverListRow("Your account and data", Res.drawable.lucide_user_round, meta = "Made by Effy, and what's kept when you leave", onClick = onOpenYourData)
             DriverListRow("Driver app terms of use", Res.drawable.lucide_file_text, onClick = { onOpenDocument("driver-terms") })
             DriverListRow("Open-source licences", Res.drawable.lucide_scroll_text, onClick = { onOpenDocument("driver-open-source-licences") })
         }

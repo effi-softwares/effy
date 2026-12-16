@@ -1,0 +1,8 @@
+{
+  "right": "Disputes",
+  "cta": "Open the dispute",
+  "customer": "Customer: {name}",
+  "how": "Evidence is sent in Stripe. The dispute page in back-office shows the order's facts - what was ordered, where and when it was delivered, the photo - and opens it in Stripe.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you run {product}."
+}

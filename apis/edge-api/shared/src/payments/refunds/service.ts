@@ -17,7 +17,7 @@ import {
 } from "./errors";
 import { splitFor, type CancelInput, type InsertLine, type LineInput, type RefundRepository } from "./repository";
 import {
-  OPERATOR_REASONS, REASON_GOODWILL, REFUND_SUBMITTED, REFUND_SUBMITTING, REFUND_SUCCEEDED, settledStatus,
+  OPERATOR_REASONS, REASON_GOODWILL, REFUND_HELD, REFUND_SUBMITTED, REFUND_SUBMITTING, REFUND_SUCCEEDED, settledStatus,
 } from "./state";
 
 /** Kept in step with `MONEY_METRIC_NAMESPACE` in `../index.ts` (not imported: that file imports this one). */
@@ -38,6 +38,8 @@ export interface IssueInput {
   actorKind: string;
   /** For a shop, stock goes back only when they ask (they know whether goods are fit to sell). */
   skipStockReturn?: boolean;
+  /** 130: `hold` for a shop (the refund waits, unsent, while the payment is disputed); staff are refused (the default). */
+  onDispute?: "refuse" | "hold";
 }
 
 export interface IssueResult {
@@ -161,7 +163,7 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
       const rec = await repo.record({
         orderId: input.orderId, kind: input.kind, amountCents, currency: "AUD", reason: input.reason,
         note: input.note === "" ? null : input.note, idempotencyKey: key,
-        actorKind: input.actorKind, actorSub: input.actorSub, lines,
+        actorKind: input.actorKind, actorSub: input.actorSub, lines, onDispute: input.onDispute,
       });
       const remaining = rec.paid.paidCents - rec.paid.refundedCents;
 
@@ -175,6 +177,17 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
 
       const split = rec.split;
       const splitFields = split.points > 0 ? { cardAmount: formatCents(split.cardCents), pointsReturned: split.points } : {};
+
+      // 130: the payment is disputed - recorded, not sent. Nobody is told yet; the dispute's end (or staff) releases it.
+      if (rec.held) {
+        emitMetric(ns(), "RefundsHeldForDispute", 1, { kind: input.kind });
+        if (input.kind === "item" && !input.skipStockReturn) await quietly(repo.returnStock(rec.refundId, input.orderId));
+        await announceOrder(input.orderId, { db: repo.db });
+        return {
+          refundId: rec.refundId, amount: formatCents(amountCents), status: REFUND_HELD,
+          remainingAmount: formatCents(remaining - amountCents), ...splitFields,
+        };
+      }
 
       // No card part: already recorded `succeeded` with the points returned.
       if (split.cardCents === 0) {
@@ -233,7 +246,7 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
      * under the row's key, retried once, then the points part back. Already sent or card-free: reports
      * the real state. A refusal is recorded and returned, not thrown.
      */
-    async submitRecorded(refundId: string): Promise<{ status: string; stalled?: true }> {
+    async submitRecorded(refundId: string, options: { tell?: boolean } = {}): Promise<{ status: string; stalled?: true }> {
       const r = await repo.recordedForSubmit(refundId);
       if (!r) {
         const row = (await repo.db.query<{ status: string }>(`SELECT status FROM public.refund WHERE id = $1`, [refundId])).rows[0];
@@ -253,7 +266,9 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
         return { status: REFUND_SUBMITTING, stalled: true };
       }
       await quietly(repo.markSubmitted(r.id, provider.id));
-      emitMetric(ns(), "RefundsIssued", 1, { kind: "delivery" });
+      emitMetric(ns(), "RefundsIssued", 1, { kind: options.tell ? "released" : "delivery" });
+      // 130: a refund held for a dispute tells the customer when it finally goes, as any refund does.
+      if (options.tell) await quietly(tellRefunded(repo.db, r.id));
       if (r.pointsReturned > 0) {
         emitMetric(ns(), "PointsReturned", 1);
         await announcePointsForOrder(r.orderId, repo.db);

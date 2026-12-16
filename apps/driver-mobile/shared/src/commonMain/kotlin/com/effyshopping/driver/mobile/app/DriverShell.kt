@@ -29,6 +29,8 @@ import com.effyshopping.driver.mobile.core.nav.DriverDocumentRoute
 import com.effyshopping.driver.mobile.core.nav.DriverTab
 import com.effyshopping.driver.mobile.core.nav.DropRoute
 import com.effyshopping.driver.mobile.core.nav.HelpRoute
+import com.effyshopping.driver.mobile.core.nav.YourDataRoute
+import com.effyshopping.driver.mobile.features.account.YourDataScreen
 import com.effyshopping.driver.mobile.core.nav.HistoryDetailRoute
 import com.effyshopping.driver.mobile.core.nav.HistoryRoot
 import com.effyshopping.driver.mobile.core.nav.HubCheckinRoute
@@ -511,6 +513,7 @@ fun DriverShell(
                     onAppearanceChange = container.appearance::setMode,
                     signingOut = signingOut,
                     onOpenHelp = { tabs.push(HelpRoute) },
+                    onOpenYourData = { tabs.push(YourDataRoute) },
                     // 121: the version and the build number the update check compares, from version.properties.
                     appVersion = "${AppConfig.appVersion} (${AppConfig.appBuild})",
                     dispatchPhone = AppConfig.dispatchPhone,
@@ -556,6 +559,12 @@ fun DriverShell(
                 dispatchPhone = AppConfig.dispatchPhone,
                 hubDeskPhone = AppConfig.hubDeskPhone,
                 onDial = mapLauncher::dial,
+                onOpenDocument = { tabs.push(DriverDocumentRoute(it)) },
+                documents = container.legalDocuments.documents.collectAsState().value,
+                webSiteHost = AppConfig.webSiteHost,
+            )
+            YourDataRoute -> YourDataScreen(
+                onBack = { tabs.pop() },
                 onOpenDocument = { tabs.push(DriverDocumentRoute(it)) },
                 documents = container.legalDocuments.documents.collectAsState().value,
                 webSiteHost = AppConfig.webSiteHost,

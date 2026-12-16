@@ -7,8 +7,9 @@ import {
   changeEffyWindow, DELIVERY_COMPENSATION_KINDS_SET, DeliveryMoveError, deliveryMovesFor, moveToCourier, moveToEffy, previewMove,
 } from "@effy/edge-shared/delivery";
 import { announceDispatch, announceOrder, announceSlots } from "@effy/edge-shared/live";
+import { PaymentDisputedError } from "@effy/edge-shared/payments";
 import { parseCents } from "@effy/edge-shared";
-import type { DeliveryCompensationKind, DeliveryMovePreviewDTO, DeliveryMoveResponse, DeliveryType } from "@effy/shared-types";
+import { DISPUTED_REFUND_SENTENCE, type DeliveryCompensationKind, type DeliveryMovePreviewDTO, type DeliveryMoveResponse, type DeliveryType } from "@effy/shared-types";
 
 import { refundService } from "../lib/money";
 
@@ -30,6 +31,10 @@ const REFUSAL_STATUS: Record<string, 404 | 409> = { not_found: 404 };
 export function deliveryMoveError(err: unknown, scope: RequestScope): APIGatewayProxyStructuredResultV2 | null {
   if (err instanceof DeliveryMoveError) {
     return refused(scope, REFUSAL_STATUS[err.code] ?? 409, err.code, err.message, { code: err.code, ...(err.preview ? { preview: err.preview } : {}) });
+  }
+  // 130: compensation would refund a disputed card payment - the bank decides what is returned.
+  if (err instanceof PaymentDisputedError) {
+    return refused(scope, 409, "payment_disputed", DISPUTED_REFUND_SENTENCE, { code: "payment_disputed", disputeId: err.disputeId });
   }
   if (err instanceof DeliveryMoveInputError) {
     return refused(scope, 400, "validation_failed", err.message, { code: "validation_failed", fields: err.fields });

@@ -31,6 +31,8 @@ describe("116 - the badge queue's writers", () => {
   it("queued by badge.ts, claimed by the drain, deleted by erasure - nothing else", () => {
     expect(where(/(INSERT INTO|UPDATE|DELETE FROM)\s+public\.notification_badge_correction\b/)).toEqual([
       "customer/src/erasure/repository.ts",
+      // 131: a departed driver's badge goes with their other personal details.
+      "fleet/src/retention/repository.ts",
       "notifications/src/worker/badge-repository.ts",
       "shared/src/notifications/badge.ts",
     ]);

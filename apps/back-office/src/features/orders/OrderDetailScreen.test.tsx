@@ -37,7 +37,7 @@ const ORDER = {
   deliveryInstructions: { handover: "leave_at_door", note: "Leave with the concierge. Buzzer 4." },
   finished: st === "delivered", awaiting: null, refunds: [], refundedAmount: "0.00", refundableAmount: "69.90",
   refundableLines: items.map((i) => ({ orderItemId: i.orderItemId, productName: i.productName, variantLabel: i.variantLabel, unitPriceAmount: i.unitPriceAmount, quantity: i.quantity })),
-  proposedRefunds: [], refundRequest: st === "delivered" ? { id: "rq", message: "The yoghurt lid was split and it leaked over the bag.", status: "open", items: [{ orderItemId: "i4", productName: "Jalna Greek Yoghurt Natural", quantity: 1 }], outcomeNote: null, createdAt: at(5), decidedAt: null } : null,
+  proposedRefunds: [], disputes: [], refundRequest: st === "delivered" ? { id: "rq", message: "The yoghurt lid was split and it leaked over the bag.", status: "open", items: [{ orderItemId: "i4", productName: "Jalna Greek Yoghurt Natural", quantity: 1 }], outcomeNote: null, createdAt: at(5), decidedAt: null } : null,
 }
 const LIST = { items: ["o0", "o1", "o2"].map((id) => ({ id })), total: 14, pageSize: 25, totalCapped: false, page: null, nextCursor: null, ignored: [] }
 

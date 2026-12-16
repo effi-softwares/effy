@@ -175,10 +175,20 @@ resource "aws_lambda_permission" "custom_message" {
 # A prefix domain. A custom domain (auth.dev.effyshopping.com) is CloudFront-fronted and would
 # require an ACM certificate in us-east-1 regardless of the platform's region — the same carve-out
 # claude.md records for 010. The prefix domain needs no certificate and costs nothing.
-resource "aws_cognito_user_pool_domain" "this" {
-  count = var.google == null ? 0 : 1
+locals {
+  # 132: any federated provider needs the hosted domain (Google, Apple - customer pool only).
+  federated = var.google != null || var.apple != null
+  federation_providers = concat(
+    var.google == null ? [] : [aws_cognito_identity_provider.google[0].provider_name],
+    var.apple == null ? [] : [aws_cognito_identity_provider.apple[0].provider_name],
+  )
+  oauth_scopes = var.google != null ? var.google.scopes : ["openid", "email", "profile"]
+}
 
-  domain       = var.google.domain_prefix
+resource "aws_cognito_user_pool_domain" "this" {
+  count = local.federated ? 1 : 0
+
+  domain       = var.google != null ? var.google.domain_prefix : var.apple.domain_prefix
   user_pool_id = aws_cognito_user_pool.this.id
 }
 
@@ -218,6 +228,33 @@ resource "aws_cognito_identity_provider" "google" {
     username       = "sub"
     given_name     = "given_name"
     family_name    = "family_name"
+  }
+}
+
+# 132 (constitution v4.7.0): Sign in with Apple, beside Google, CUSTOMER POOL ONLY. Apple asserts `email_verified` too
+# (a "Hide My Email" relay address is verified by Apple), and the same linking trigger guards it.
+resource "aws_cognito_identity_provider" "apple" {
+  count = var.apple == null ? 0 : 1
+
+  user_pool_id  = aws_cognito_user_pool.this.id
+  provider_name = "SignInWithApple"
+  provider_type = "SignInWithApple"
+
+  provider_details = {
+    client_id        = var.apple.services_id
+    team_id          = var.apple.team_id
+    key_id           = var.apple.key_id
+    private_key      = var.apple_private_key
+    authorize_scopes = "email name"
+  }
+
+  # The same security control as Google's mapping above: never remove `email_verified`.
+  attribute_mapping = {
+    email          = "email"
+    email_verified = "email_verified"
+    username       = "sub"
+    given_name     = "firstName"
+    family_name    = "lastName"
   }
 }
 
@@ -276,15 +313,12 @@ resource "aws_cognito_user_pool_client" "this" {
   # Referencing the IdP resource (rather than the literal string "Google") is what tells Terraform
   # the client must be created after it — AWS rejects a client that names a provider which does not
   # yet exist.
-  supported_identity_providers = var.google == null ? ["COGNITO"] : concat(
-    ["COGNITO"],
-    [aws_cognito_identity_provider.google[0].provider_name],
-  )
+  supported_identity_providers = concat(["COGNITO"], local.federation_providers)
 
-  allowed_oauth_flows_user_pool_client = var.google != null
+  allowed_oauth_flows_user_pool_client = local.federated
   # Authorization-code + pkce. A public client has no secret, so the implicit flow is never offered.
-  allowed_oauth_flows  = var.google == null ? null : ["code"]
-  allowed_oauth_scopes = var.google == null ? null : var.google.scopes
+  allowed_oauth_flows  = local.federated ? ["code"] : null
+  allowed_oauth_scopes = local.federated ? local.oauth_scopes : null
 
   callback_urls = length(var.callback_urls) > 0 ? var.callback_urls : null
   logout_urls   = length(var.logout_urls) > 0 ? var.logout_urls : null

@@ -70,6 +70,15 @@ module "customer_pool" {
   # replaced", and you cannot audit a diff that redacts what is changing.
   google_client_secret = var.customer_google_enabled ? data.aws_ssm_parameter.google_client_secret[0].value : null
 
+  # 132 (constitution v4.7.0): Sign in with Apple, off until the paid Apple account exists. Same linking trigger.
+  apple = var.customer_apple == null ? null : {
+    services_id   = var.customer_apple.services_id
+    team_id       = var.customer_apple.team_id
+    key_id        = var.customer_apple.key_id
+    domain_prefix = "${module.shared.name_prefix}-customer"
+  }
+  apple_private_key = var.customer_apple == null ? null : data.aws_secretsmanager_secret_version.apple_private_key[0].secret_string
+
   # `email` is in this list deliberately (see the local). `SignUp` passes it (it is the username
   # attribute) and Cognito refuses any attribute the client cannot write - excluding it blocks the
   # email-swap takeover and blocks registration. Shared with the mobile client so both register alike.
@@ -144,8 +153,11 @@ resource "aws_cognito_user_pool_client" "customer_mobile" {
   # Same writable set as the pool/web client, so registration behaves identically on both surfaces.
   write_attributes = local.customer_writable_attributes
 
-  # Google is parked, same as web. Un-parking adds it here and to the web client in the same change.
-  supported_identity_providers = ["COGNITO"]
+  # 132: the same providers as the web client (Google, Apple when on), through the hosted domain in the system browser.
+  supported_identity_providers         = concat(["COGNITO"], module.customer_pool.federation_providers)
+  allowed_oauth_flows_user_pool_client = length(module.customer_pool.federation_providers) > 0
+  allowed_oauth_flows                  = length(module.customer_pool.federation_providers) > 0 ? ["code"] : null
+  allowed_oauth_scopes                 = length(module.customer_pool.federation_providers) > 0 ? ["openid", "email", "profile"] : null
 
   # 60-minute access/ID tokens (the platform default), but a 90-DAY refresh - the one setting that
   # differs from web, and the whole reason mobile has its own client. There is NO Cognito
@@ -187,6 +199,43 @@ data "aws_ssm_parameter" "google_client_secret" {
   count           = var.customer_google_enabled ? 1 : 0
   name            = "/effy/${var.env}/auth/customer/google_client_secret"
   with_decryption = true
+}
+
+# 132: the Sign in with Apple key (.p8) and the key that seals Apple's refresh tokens (32 random bytes, base64) - both
+# operator-created in Secrets Manager. Looked up only when Apple is on; the customer service reads them by these ARNs.
+data "aws_secretsmanager_secret" "apple_private_key" {
+  count = var.customer_apple == null ? 0 : 1
+  name  = "/effy/${var.env}/auth/customer/apple_private_key"
+}
+
+data "aws_secretsmanager_secret_version" "apple_private_key" {
+  count     = var.customer_apple == null ? 0 : 1
+  secret_id = data.aws_secretsmanager_secret.apple_private_key[0].id
+}
+
+data "aws_secretsmanager_secret" "apple_token_key" {
+  count = var.customer_apple == null ? 0 : 1
+  name  = "/effy/${var.env}/auth/customer/apple_token_key"
+}
+
+# App↔infra contract for the customer service's Apple route. "off" while Apple is off - the route answers 404.
+resource "aws_ssm_parameter" "apple_sign_in" {
+  name  = "/effy/${var.env}/auth/customer/apple_sign_in"
+  type  = "String"
+  value = var.customer_apple == null ? "off" : "on"
+}
+
+resource "aws_ssm_parameter" "apple_ids" {
+  for_each = var.customer_apple == null ? {} : {
+    apple_bundle_id       = var.customer_apple.bundle_id
+    apple_team_id         = var.customer_apple.team_id
+    apple_key_id          = var.customer_apple.key_id
+    apple_private_key_arn = data.aws_secretsmanager_secret.apple_private_key[0].arn
+    apple_token_key_arn   = data.aws_secretsmanager_secret.apple_token_key[0].arn
+  }
+  name  = "/effy/${var.env}/auth/customer/${each.key}"
+  type  = "String"
+  value = each.value
 }
 
 # App↔infra contract: /effy/dev/auth/customer/{user_pool_id,app_client_id,user_pool_arn}

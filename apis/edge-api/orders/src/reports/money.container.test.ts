@@ -67,6 +67,30 @@ d("pilot fix 28 - money exports", () => {
     expect((await moneyReportCsv(db(), "points", period)).rows).toBe(0);
   });
 
+  it("130: disputes - each money movement on its own Effy day, and a warning with none", async () => {
+    const o = (await pool.query<{ id: string }>(`SELECT id FROM public."order" WHERE order_number = 'EFY-MX1'`)).rows[0]!.id;
+    const dispute = async (pdi: string, status: string, opened: string) => (await pool.query<{ id: string }>(
+      `INSERT INTO public.payment_dispute (provider_dispute_id, payment_intent_id, order_id, amount, currency, reason, status, livemode, opened_at, last_event_at, ended_at)
+       VALUES ($1, 'pi_mx', $2, 30, 'AUD', 'fraudulent', $3, false, $4, $4, CASE WHEN $3 = 'won' THEN $4::timestamptz END) RETURNING id`,
+      [pdi, o, status, opened])).rows[0]!.id;
+    const won = await dispute("dp_mx1", "won", "2026-11-12T01:00:00Z");
+    await pool.query(
+      `INSERT INTO public.payment_dispute_movement (dispute_id, provider_txn_id, direction, amount, fee, currency, occurred_at) VALUES
+         ($1, 'txn_a', 'taken', 30, 25, 'AUD', '2026-11-12T01:00:00Z'), ($1, 'txn_b', 'returned', 30, 25, 'AUD', '2026-11-20T23:30:00Z')`,
+      [won],
+    );
+    await dispute("dp_mx2", "warning_needs_response", "2026-11-14T03:00:00Z");
+    const { csv } = await moneyReportCsv(db(), "disputes", period);
+    expect(csv.split("\r\n")).toEqual([
+      "Day,Order,Dispute,Movement,Amount,Fee,Currency,Status,Reason",
+      "2026-11-12,EFY-MX1,dp_mx1,taken,30.00,25.00,AUD,won,fraudulent",
+      "2026-11-14,EFY-MX1,dp_mx2,none,0.00,0.00,AUD,warning_needs_response,fraudulent",
+      // 23:30 UTC on the 20th is the 21st on Effy's clock.
+      "2026-11-21,EFY-MX1,dp_mx1,returned,30.00,25.00,AUD,won,fraudulent",
+      "",
+    ]);
+  });
+
   it("a period is dates, forwards, at most 92 days", () => {
     expect(() => parsePeriod("2026-11-30", "2026-11-01")).toThrow(/after/);
     expect(() => parsePeriod("2026-01-01", "2026-06-01")).toThrow(/92/);

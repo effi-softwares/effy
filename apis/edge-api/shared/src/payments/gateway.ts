@@ -5,6 +5,8 @@
  */
 import Stripe from "stripe";
 
+import { isDisputeStatus, type DisputeStatus } from "@effy/shared-types";
+
 import { getSecretString, invalidateSecret } from "../lib/secrets";
 
 /** Our normalised PaymentIntent status. */
@@ -55,6 +57,28 @@ export interface WebhookEvent {
   refundAmountCents?: number;
   /** The intent the refund was taken against. */
   refundPaymentIntentId?: string;
+  // Dispute events only (130).
+  dispute?: DisputeEventData;
+}
+
+/** A dispute as the provider reports it in a `charge.dispute.*` event: the whole object, so the newest event is enough. */
+export interface DisputeEventData {
+  id: string;
+  paymentIntentId: string;
+  amountCents: number;
+  currency: string;
+  reason: string;
+  status: DisputeStatus;
+  /** The evidence deadline, ISO; null when the provider gives none. */
+  dueBy: string | null;
+  evidenceSubmitted: boolean;
+  livemode: boolean;
+  /** When the dispute was opened, ISO. */
+  createdAt: string;
+  /** When this event was created, ISO - the order-proofing clock. */
+  eventCreatedAt: string;
+  /** Money the provider moved for it: negative amount = taken from Effy, positive = returned. Integer cents. */
+  movements: { id: string; amountCents: number; feeCents: number; currency: string; createdAt: string }[];
 }
 
 export const EVENT_PAYMENT_SUCCEEDED = "payment_intent.succeeded";
@@ -63,6 +87,15 @@ export const EVENT_REFUND_CREATED = "refund.created";
 export const EVENT_REFUND_UPDATED = "refund.updated";
 /** How the platform learns a refund it made did not happen. */
 export const EVENT_REFUND_FAILED = "refund.failed";
+
+/** 130: every dispute event the platform records. The provider's endpoint must be subscribed to all five. */
+export const DISPUTE_EVENTS = [
+  "charge.dispute.created",
+  "charge.dispute.updated",
+  "charge.dispute.closed",
+  "charge.dispute.funds_withdrawn",
+  "charge.dispute.funds_reinstated",
+] as const;
 
 export interface CreateRefundInput {
   paymentIntentId: string;
@@ -224,8 +257,42 @@ const toRefund = (r: Stripe.Refund): Refund => ({
 
 const idOf = (v: string | { id: string } | null | undefined): string => (typeof v === "string" ? v : (v?.id ?? ""));
 
+const iso = (unixSeconds: number | null | undefined): string | null =>
+  typeof unixSeconds === "number" && unixSeconds > 0 ? new Date(unixSeconds * 1000).toISOString() : null;
+
+/** A dispute object to what the platform keeps. An unknown status is not recorded (null): a newer provider, not an error. */
+export function toDisputeData(
+  d: Stripe.Dispute,
+  event: { created?: number; livemode?: boolean },
+): DisputeEventData | null {
+  if (!isDisputeStatus(d.status)) return null;
+  const evidence = d.evidence_details;
+  return {
+    id: d.id,
+    paymentIntentId: idOf(d.payment_intent as string | { id: string } | null),
+    amountCents: d.amount,
+    currency: (d.currency ?? "").toUpperCase(),
+    reason: d.reason ?? "general",
+    status: d.status,
+    dueBy: iso(evidence?.due_by),
+    evidenceSubmitted: Boolean(evidence?.has_evidence) || (evidence?.submission_count ?? 0) > 0,
+    livemode: Boolean(d.livemode ?? event.livemode),
+    createdAt: iso(d.created) ?? new Date(0).toISOString(),
+    eventCreatedAt: iso(event.created) ?? iso(d.created) ?? new Date(0).toISOString(),
+    movements: (d.balance_transactions ?? []).map((t) => ({
+      id: t.id,
+      amountCents: t.amount,
+      feeCents: t.fee,
+      currency: (t.currency ?? "").toUpperCase(),
+      createdAt: iso(t.created) ?? new Date(0).toISOString(),
+    })),
+  };
+}
+
 /** Reduces an already-verified provider event to what the platform acts on. */
-export function toWebhookEvent(event: { id: string; type: string; data: { object: unknown } }): WebhookEvent {
+export function toWebhookEvent(
+  event: { id: string; type: string; data: { object: unknown }; created?: number; livemode?: boolean },
+): WebhookEvent {
   const out: WebhookEvent = { id: event.id, type: event.type, paymentIntentId: "" };
 
   switch (event.type) {
@@ -248,6 +315,13 @@ export function toWebhookEvent(event: { id: string; type: string; data: { object
       out.refundPaymentIntentId = idOf(r.payment_intent);
       out.paymentIntentId = out.refundPaymentIntentId;
       break;
+    }
+    default: {
+      // 130: keyed on the dispute's own id. `paymentIntentId` stays "" so payment routing never sees it.
+      if ((DISPUTE_EVENTS as readonly string[]).includes(event.type)) {
+        const dispute = toDisputeData(event.data.object as Stripe.Dispute, event);
+        if (dispute) out.dispute = dispute;
+      }
     }
   }
   return out;

@@ -11,7 +11,7 @@ export function getDriverHoursCsv(from: string, to: string): Promise<{ csv: stri
 }
 
 /** Pilot fix 28. */
-export type MoneyReport = "sales" | "refunds" | "points" | "shops"
+export type MoneyReport = "sales" | "refunds" | "points" | "shops" | "disputes"
 export function getMoneyReport(report: MoneyReport, from: string, to: string): Promise<{ csv: string; rows: number }> {
   return api.get<{ csv: string; rows: number }>(`/orders/v1/reports/money?${new URLSearchParams({ report, from, to })}`)
 }

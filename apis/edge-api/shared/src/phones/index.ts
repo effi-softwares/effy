@@ -19,3 +19,4 @@ export {
 } from "./read";
 export { phoneActivitySource } from "./activity";
 export type { PhoneAuditAction } from "./audit";
+export * from "./erase";

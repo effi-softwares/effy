@@ -52,6 +52,9 @@ provider:
     STRIPE_WEBHOOK_SECRET_ARN: ${ssm:/effy/${sls:stage}/stripe/webhook_secret_arn}
     # Publishable by design; echoed in the intent response. Empty until the operator sets it.
     STRIPE_PUBLISHABLE_KEY: ${ssm:/effy/${sls:stage}/stripe/publishable_key, ''}
+    # 130: this environment's provider mode ("false" in dev, "true" in production). No default: a wrong mode would record
+    # another environment's disputes, or none.
+    STRIPE_LIVEMODE: ${ssm:/effy/${sls:stage}/stripe/livemode}
   iam:
     role:
       statements:

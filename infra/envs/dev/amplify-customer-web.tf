@@ -29,11 +29,14 @@ locals {
 
   customer_web_env = {
     # public (inlined at build)
-    OPERATING_TZ                       = var.operating_timezone
-    NEXT_PUBLIC_SITE_URL               = local.storefront_url
-    NEXT_PUBLIC_COGNITO_USER_POOL_ID   = module.customer_pool.user_pool_id
-    NEXT_PUBLIC_COGNITO_CLIENT_ID      = module.customer_pool.app_client_id
-    NEXT_PUBLIC_COGNITO_DOMAIN         = "" # set only when Google federation is enabled
+    OPERATING_TZ                     = var.operating_timezone
+    NEXT_PUBLIC_SITE_URL             = local.storefront_url
+    NEXT_PUBLIC_COGNITO_USER_POOL_ID = module.customer_pool.user_pool_id
+    NEXT_PUBLIC_COGNITO_CLIENT_ID    = module.customer_pool.app_client_id
+    NEXT_PUBLIC_COGNITO_DOMAIN       = module.customer_pool.auth_domain_fqdn == null ? "" : module.customer_pool.auth_domain_fqdn # the hosted domain, once Google or Apple is on
+    # 132: which outside sign-ins the storefront shows; off is no button.
+    NEXT_PUBLIC_SIGN_IN_GOOGLE         = var.customer_google_enabled ? "on" : "off"
+    NEXT_PUBLIC_SIGN_IN_APPLE          = var.customer_apple == null ? "off" : "on"
     NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = data.aws_ssm_parameter.stripe_publishable_key.value
     # The cold path. Public-safe (an address, not a credential — the gateway's per-pool JWT
     # authorizer refuses an unauthenticated caller with a flat 401), but read only from server code:

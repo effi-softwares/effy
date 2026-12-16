@@ -270,6 +270,9 @@ for `shop-web` only.
     clients name a copy only via `renditionUrl` and only when `imageWidths` lists it.
   - ⚠ **Money logic lives once** - `@effy/edge-shared/payments`. Three services move money
     (`commerce`, `orders`, `shop`); none re-implements a refund.
+    ⚠ **A DISPUTED CARD PAYMENT IS THE BANK'S TO DECIDE (130)** - while a formal dispute is open, `recordRefundIn` refuses
+    staff refunds (409 `payment_disputed`) and writes a shop's refund `held` (the shop sees "submitted", the customer nothing).
+    The dispute tables have ONE writer, `payments/disputes.ts`; shops and customers never learn of a dispute.
   - ⚠ **Promotions live once** (094) - `@effy/edge-shared/promotions`: ONE evaluator (`engine.ts`), ONE
     reader of the promotion tables (`candidates.ts`, plus the admin service), ONE writer of `promotion_use`
     (`uses.ts`, held at the intent under a row lock, confirmed at payment). A promotion's state is never
@@ -468,8 +471,8 @@ per-audience** (constitution v1.7.0, amended by 011):
   code on the platform is now **six** digits (constitution v1.11.1: the phrase names the credential,
   not the vendor mechanism).
 - **Customer** - the only audience Effy does not employ, and the only one open to the public: **open
-  self-registration** with **three credential routes - email+password, email OTP, and Google
-  federated sign-in**. All three MUST converge on **one profile / one `sub`** (a federated identity is
+  self-registration** with **email+password, email OTP, and Google or Apple federated sign-in** (v4.7.0, 132: a native
+  Apple sign-in is completed with 124's single-use ticket). Every route MUST converge on **one profile / one `sub`** (a federated identity is
   **linked into the native profile**), and **linking requires a provider-asserted *verified* email** -
   linking on an unverified email is an account-takeover primitive, not a convenience.
 
@@ -760,6 +763,9 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
+- **132-google-apple-sign-in** - Sign In with Google and Apple (constitution v4.7.0: Apple as a customer federated route, a native Apple sign-in completed by 124's single-use ticket; Cognito module + dev switches, website buttons drawn only when on, `POST /customer/v1/sign-in/apple`, erasure revokes Apple; words in `sign-in-words.ts`) - backend, infra and website built 2026-12-16; the customer app not started; nothing applied, deployed or walked
+- **131-driver-leaving-data** - A Driver's Data When They Leave (personal extras erased 90 days after leaving by a nightly fleet job - columns, PIN, phone sign-ins, notifications, push tokens, audit values, driver-pool user, PostHog; work record named for 7 years, then "Former driver N"; admin Erase now / Keep for now; one statement `driver-retention.ts`; privacy notice gap filled; driver app "Your account and data"; staff gateway 249/300) - built 2026-12-16; not migrated, deployed or walked
+- **130-card-disputes** - Card Disputes (Stripe's dispute events recorded by one writer `payments/disputes.ts`; staff emailed (workspace-admin@) on opening, 3 and 1 days before the deadline and at the end, plus an alarm; back-office Orders › Disputes and a dispute page with the order's evidence and Open in Stripe; while open, staff refunds are refused (409 `payment_disputed`) and a shop's refund is held, unseen by the shop; lost money in a disputes export; staff gateway 246/300) - built 2026-12-16; not migrated, deployed or walked
 - **129-store-review-access** - Store Reviewer Access (amendment B 2026-12-12: two review sets that never meet - App Store and Google Play each get a customer, two drivers, a demo shop, vans, phone setup code, review phones and switch; six ordinary-name addresses replace the four hello+ ones (constitution v4.6.0); `make review-retire`. Before: back-office Settings › Review access with an end date; review drivers sign in with a reusable code (constitution v4.4.0) and always have open demo work at a hidden demo shop; review customers pay with points, their orders have no packages and are cancelled after 24 h; prepared history and a daily points top-up; four store texts; `make review-ready` / `review-check` / `seed-fleet` / `reset-drivers`) - deployed to dev 2026-12-09; amendment B built 2026-12-12, not migrated, deployed or walked
 - **128-in-app-documents** - In-App Documents (amendment A 2026-12-09: customer help as one document, driver common questions in the handbook, generated open-source licences; both apps draw their audience's documents natively and offline - the driver's privacy notice, terms and handbook no longer open the browser; the wording is the repo's Markdown, published to the media CDN by `make legal-docs` with no app release, dev automatically from GitHub; the built-in copy until then; refusals listed in the publish contract) - complete in dev 2026-12-09 (applied, published, deployed, walked); prod publish waits for the gaps
 - **127-category-pictures** - Category Pictures (3D cut-out pictures per category, drawn whole in the app's and website's aisle wells; back-office Upload pictures matches files to categories by key; the server keeps a PNG/WebP with transparency ≥ 512 px only; the app loads a copy sized to the well and prefetches each browse level; pictures produced in `~/Projects/category-icon-kit`) - built 2026-12-03; not deployed or walked
@@ -864,5 +870,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/129-store-review-access/plan.md
+at specs/130-card-disputes/plan.md
 <!-- SPECKIT END -->

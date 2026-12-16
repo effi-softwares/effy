@@ -30,6 +30,8 @@ const MONEY: { report: MoneyReport; label: string; description: string }[] = [
   { report: "refunds", label: "Refunds", description: "Every refund, its kind and reason, to card and as points, and its status." },
   { report: "points", label: "Points ledger", description: "Every points entry: credited, spent, returned, expired." },
   { report: "shops", label: "What each shop is owed", description: "At shop prices, for orders placed in the period, less what each was short of." },
+  // 130: the lines on the card provider's payouts that disputes caused.
+  { report: "disputes", label: "Card disputes", description: "Money a dispute took or returned, on the day it moved, with the fee." },
 ]
 
 /**

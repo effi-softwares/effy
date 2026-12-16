@@ -25,6 +25,7 @@ const SOURCES = [
   "team",
   "phones",
   "review-access",
+  "disputes",
 ]
   .map((slice) => readFileSync(resolve(features, slice, "queries.ts"), "utf8"))
   // 114: a shop's stock counts live beside its other queries.
@@ -51,6 +52,7 @@ describe("LIVE_ROUTES", () => {
     expect(Object.keys(LIVE_ROUTES).sort()).toEqual([
       "coverage",
       "dispatch",
+      "disputes",
       "housekeeping",
       "messages",
       "orders",

@@ -357,7 +357,26 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 | 1 | Page heading | Exports | Driver hours for payroll, and the money exports for paying shops and reconciling payments. | |
 | 2 | From | The period | Choose the dates the exports cover, up to three months. | |
 | 3 | Driver hours | Driver hours | Time on duty per driver, from their duty sessions. Download it as CSV for payroll. | |
-| 4 | Money | Money | Sales by day, refunds, the points ledger and what each shop is owed, each as a CSV. | |
+| 4 | Money | Money | Sales by day, refunds, the points ledger, what each shop is owed and card disputes, each as a CSV. | |
+
+### CB - Disputes (130; Admin or manager)
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | Card disputes | Every card payment a customer's bank has disputed. Open ones come first, the nearest deadline at the top. | |
+| 2 | Status filter | Status | Open, needing an answer, under review, won or lost - or every dispute. | |
+| 3 | Search disputes | Search | Find a dispute by order number or customer. | |
+| 4 | Answer by | Time to answer | The bank's deadline for Effy's evidence. Miss it and the dispute is lost; you are emailed three days and one day before. | There are rows |
+
+### CE - A dispute (130; needs a record; Admin or manager)
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | This dispute | How much the bank disputed, why, and where it is up to. | |
+| 2 | Answer by | The deadline | When Effy's evidence must reach the bank. | Shown |
+| 3 | Open in Stripe | Answer in Stripe | Evidence is sent in Stripe. This opens the dispute there. | |
+| 4 | Evidence | The order's facts | What was ordered, where and when it was delivered, and the photo - what usually wins a dispute. | Shown |
+| 5 | Held refunds | Held refunds | Refunds a shop made while the payment was disputed. Once the bank decides, send them or call them off. | Shown |
 
 ### CP - Courier parcels
 

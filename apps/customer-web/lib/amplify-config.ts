@@ -2,7 +2,7 @@ import type { ResourcesConfig } from "aws-amplify"
 
 import { PASSWORD_MIN_LENGTH } from "@effy/shared-types"
 
-import { cognitoConfig, siteUrl } from "@/lib/config"
+import { cognitoConfig, signInSwitches, siteUrl } from "@/lib/config"
 
 /**
  * Amplify configuration - built by hand from our own environment, not from `amplify_outputs.json`.
@@ -56,7 +56,11 @@ export function amplifyConfig(): ResourcesConfig {
                 // Authorization-code + pkce. Never the implicit flow: a public client has no
                 // secret, and `token` would put an access token in a URL fragment.
                 responseType: "code",
-                providers: ["Google"],
+                // 132: the outside sign-ins this environment offers (Google, Apple).
+                providers: [
+                  ...(signInSwitches().google ? (["Google"] as const) : []),
+                  ...(signInSwitches().apple ? (["Apple"] as const) : []),
+                ],
               },
             }
             : {}),

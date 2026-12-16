@@ -61,6 +61,9 @@ export const handleWebhook = createWebhookHandler({
   },
   afterPaid: (scope, orderId, intentId) => checkoutService.capturePaymentMethod(scope, orderId, intentId),
   submitRefund: (refundId) => refundService.submitRecorded(refundId),
+  submitReleasedRefund: (refundId) => refundService.submitRecorded(refundId, { tell: true }),
+  // 130: from SSM per environment ("false" in dev); anything but "true" is test mode.
+  livemode: process.env.STRIPE_LIVEMODE === "true",
 });
 
 export const ordersService = createOrdersService({ repo: createOrdersRepository() });

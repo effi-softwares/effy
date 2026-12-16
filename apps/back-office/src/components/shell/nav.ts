@@ -61,6 +61,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           // Pilot fixes 27-28: driver hours and the money exports.
           { key: "reports-exports", label: "Exports", to: "/reports/exports" },
           { key: "courier", label: "Courier parcels", to: "/orders/handover" },
+          // 130: card payments a customer's bank disputed.
+          { key: "disputes", label: "Disputes", to: "/orders/disputes", requiredAnyRole: ["admin", "manager"] },
         ],
       },
       {

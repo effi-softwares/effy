@@ -61,6 +61,9 @@ Built 2026-11-29. Deploy steps: [quickstart](../../specs/122-account-deletion-st
 - [ ] `[OP]` D-U-N-S number; Apple Developer (organisation) and Google Play Console (organisation) accounts.
 - [ ] `[OP]` `[DECIDE]` A production environment, with a real domain, database and Stripe live keys (runbook 0.1).
 - [ ] `[CODE]` Production builds without hand-edited files; a build with a dev value must fail (runbook 0.2).
+- [ ] `[OP]` **Card disputes (130)** in production: `stripe_livemode = true` in `prod.tfvars`, and the live webhook endpoint
+      subscribed to `charge.dispute.created`, `.updated`, `.closed`, `.funds_withdrawn`, `.funds_reinstated` as well as the
+      payment and refund events.
 
 ## The customer app
 
@@ -95,8 +98,7 @@ track** on Play. Both are still reviewed by the stores.
 - [ ] `[LAW]` **The driver privacy notice and app terms** are drafted (2026-12-08, `packages/legal-content`, audience `driver`):
       [Driver Privacy Notice](../../packages/legal-content/src/documents/driver-privacy/v1.md) and
       [Driver App Terms of Use](../../packages/legal-content/src/documents/driver-terms/v1.md). A lawyer to review, and
-      `[DECIDE]` `[DRIVER_RECORD_RETENTION]` - how long a driver's record is kept after they leave (`legal:check --release` fails until
-      it is written in).
+      `[DRIVER_RECORD_RETENTION]` filled by 131 (90 days / 7 years).
 - [x] `[CODE]` **An iPhone privacy manifest** (2026-12-09): `apps/driver-mobile/iosApp/iosApp/PrivacyInfo.xcprivacy` - email, delivery
       photos, notes and signatures, internal account id, usage analytics, crash data, notification token; no tracking; UserDefaults
       CA92.1. It follows the Driver Privacy Notice; the App Privacy answers must match it. Check the report in an Xcode archive.
@@ -113,7 +115,7 @@ track** on Play. Both are still reviewed by the stores.
 - [x] `[DECIDE]` **iPad** (2026-12-09): iPhone only (`TARGETED_DEVICE_FAMILY = 1`), so no iPad testing or screenshots. Orientation is
       unchanged (portrait and landscape, as on Android).
 - [x] `[CODE]` `ITSAppUsesNonExemptEncryption = false` in `Info.plist` (2026-12-09, both apps).
-- [ ] `[CODE]` **Account deletion: not required, explained anyway.** No account can be made in the app (it says so on the sign-in screen), so
+- [x] `[CODE]` **Account deletion: not required, explained anyway** (131: Account › Privacy and terms › Your account and data). No account can be made in the app (it says so on the sign-in screen), so
       Apple 5.1.1(v) and Google's rule don't apply. Google's page doesn't mention accounts made by an employer, so an Account row
       "Your account and data" (made by Effy, how to ask for it to be removed) answers the question before it is asked.
 
@@ -126,8 +128,8 @@ track** on Play. Both are still reviewed by the stores.
 - [ ] `[OP]` Play: closed track with the drivers' **Google account** emails (their work email only if it is one).
 
 **Not a store rule, still needed**
-- [ ] `[DECIDE]` `[CODE]` **What happens to a driver's data when they leave.** Offboarding only switches sign-in off: phone, emergency contact and
-      licence stay for ever, and nothing can erase them. Decide how long, then build it.
+- [x] `[DECIDE]` `[CODE]` **What happens to a driver's data when they leave.** Decided 2026-12-16 (90 days personal / 7 years work
+      record) and built by 131 (not yet deployed).
 - [ ] `[DECIDE]` Usage analytics are **on** for drivers unless they turn them off. Fine if the notice says so.
 
 **Already fine**: no public sign-up · camera and notifications only, asked with reasons first · no location · Android 16 KB pages (checked in the

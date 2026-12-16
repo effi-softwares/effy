@@ -28,7 +28,7 @@ import {
 } from "@effy/design-system/ui"
 import { ActivityButton, ActivityLogDrawer, useActivityLog } from "@effy/web-kit/activity-log"
 import { ErrorState, useHeaderDetail } from "@effy/web-kit/console"
-import type { AdminDriverProfile } from "@effy/shared-types"
+import { ERASED_WORD, type AdminDriverProfile } from "@effy/shared-types"
 
 import {
   Bone,
@@ -52,6 +52,7 @@ import { useSessionRoles } from "@/features/auth/useSessionRoles"
 import { api } from "@/lib/api"
 
 import { CapabilityEditor } from "./components/CapabilityEditor"
+import { DriverDataPanel } from "./components/DriverDataPanel"
 import { DriverPinPanel } from "./components/DriverPinPanel"
 import { ProfileEditForm } from "./components/ProfileEditForm"
 import { StatusControl } from "./components/StatusControl"
@@ -92,6 +93,8 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
   if (isPending) return <DriverSkeleton />
 
   const d: AdminDriverProfile = data
+  // 131: an erased field reads "Erased", never blank or "not set".
+  const gone = d.personalErased ? ERASED_WORD : dash
   const onDuty = d.dutyState === "on_duty"
   const expiry = daysUntil(d.credentials.licenceExpiresOn)
 
@@ -218,13 +221,13 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
                         </>
                       ),
                     },
-                    { label: "Phone", value: d.contactPhone ?? dash },
+                    { label: "Phone", value: d.contactPhone ?? gone },
                     {
                       label: "Emergency contact",
                       value:
                         d.emergencyContact.name || d.emergencyContact.phone
                           ? [d.emergencyContact.name, d.emergencyContact.phone].filter(Boolean).join(" · ")
-                          : dash,
+                          : gone,
                     },
                   ]}
                 />
@@ -260,8 +263,8 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
                       label: "Registration plate",
                       value: d.vehicle.plate ? <span className="font-mono">{d.vehicle.plate}</span> : dash,
                     },
-                    { label: "Licence", value: d.credentials.licenceReference ?? dash },
-                    { label: "Licence class", value: d.credentials.licenceClass ?? dash },
+                    { label: "Licence", value: d.credentials.licenceReference ?? gone },
+                    { label: "Licence class", value: d.credentials.licenceClass ?? gone },
                     {
                       label: "Licence expires",
                       value: d.credentials.licenceExpiresOn ? (
@@ -270,7 +273,7 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
                           {expiry ? <div className="mt-0.5 block text-sm text-muted-foreground">{expiry}</div> : null}
                         </>
                       ) : (
-                        dash
+                        gone
                       ),
                     },
                   ]}
@@ -304,12 +307,13 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
                   { label: "Since", value: formatDateTime(d.statusChangedAt) },
                   { label: "Reason", value: d.statusReason ?? dash },
                   { label: "Started on", value: formatDate(d.startedOn) },
-                  { label: "Notes", value: d.notes ?? dash },
+                  { label: "Notes", value: d.notes ?? gone },
                 ]}
               />
               {canManage ? <StatusControl driver={d} /> : null}
             </div>
           </Panel>
+          <DriverDataPanel driver={d} isAdmin={roles.includes("admin")} />
           <DriverPinPanel driver={d} canManage={canManage} />
           <Panel title="Today">
             <div className="space-y-3">

@@ -83,7 +83,8 @@ describe("071 — the channel's infrastructure", () => {
     // (re-read whenever the app comes back to the front) is the only cost. `team` (119) likewise: Team and access
     // re-reads when it opens. `phones` and `phone` (124): Fleet › Phones re-reads likewise, and an ended sign-in is
     // refused by the driver guard whether or not its update arrived. `reviewers` (129): Review access re-reads when it opens.
-    const unwatched = new Set(["promotions", "taxonomy", "products", "inbox", "messages", "housekeeping", "team", "phones", "phone", "reviewers"]);
+    // `disputes` (130): every dispute is also emailed to staff, and the Disputes page re-reads when it opens.
+    const unwatched = new Set(["promotions", "taxonomy", "products", "inbox", "messages", "housekeeping", "team", "phones", "phone", "reviewers", "disputes"]);
     expect(list("live_kinds")).toEqual(LIVE_KINDS.filter((k) => !unwatched.has(k)));
   });
 

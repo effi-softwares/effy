@@ -23,11 +23,10 @@ import { HAND_OVER_FAILED, handOverSession } from "../_lib/session-handoff"
 import { useStepHistory } from "../_lib/step-history"
 import { messageFor, useFieldValidation, type FieldConfig } from "../_lib/validation"
 import { CodeStep, type CodeOutcome } from "../_components/CodeStep"
-import { GoogleButton } from "../_components/GoogleButton"
+import { ProviderButtons } from "../_components/GoogleButton"
 import { NameStep } from "../_components/NameStep"
 import {
   AltJourney,
-  Divider,
   EmailChip,
   ErrorNote,
   Field,
@@ -328,16 +327,7 @@ export function SignUpForm() {
 
       {!onPassword && (
         <>
-          <Divider />
-          <GoogleButton
-            label="Continue with Google"
-            testId="google-signup"
-            disabled={pending}
-            onUnavailable={(message) => {
-              capture({ name: "auth_google_unavailable", props: { flow: "sign_up" } })
-              setError(message)
-            }}
-          />
+          <ProviderButtons flow="sign_up" next={next} disabled={pending} onError={setError} />
         </>
       )}
     </StepShell>

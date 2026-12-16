@@ -42,11 +42,17 @@ const DRIVER_WORDS: Record<string, string> = {
   "driver.pin_cleared": "PIN cleared",
   "driver.pin_locked": "PIN locked after 5 wrong tries",
   "driver.pin_unlocked": "PIN unlocked",
+  // 131
+  "driver.personal_erased": "Personal details erased",
+  "driver.anonymised": "Work record stopped naming them",
+  "driver.erasure_held": "Data kept for now",
+  "driver.erasure_released": "Hold on their data released",
 };
 
 const DRIVER_KIND = `CASE
   WHEN a.action IN ('driver.created', 'driver.updated') THEN 'profile'
   WHEN a.action = 'driver.status_changed' THEN 'status'
+  WHEN a.action IN ('driver.personal_erased', 'driver.anonymised', 'driver.erasure_held', 'driver.erasure_released') THEN 'status'
   WHEN a.action LIKE 'driver.capability_%' THEN 'clearance'
   WHEN a.action = 'driver.proof.viewed' THEN 'proof'
   WHEN a.action LIKE 'driver.pin_%' THEN 'pin'
@@ -83,6 +89,12 @@ function driverEntry(r: ActivityRow) {
     case "driver.capability_revoked":
     case "driver.pin_locked":
       return { title, tone: "problem" as const };
+    case "driver.personal_erased": {
+      const early = activityFact(r, "early") === "true";
+      return { title, detail: early ? "Erased early, on request" : `${activityFact(r, "days") ?? "90"} days after they left`, tone: "problem" as const };
+    }
+    case "driver.erasure_held":
+      return { title, detail: activityFact(r, "reason"), tone: "primary" as const };
     default:
       return { title };
   }

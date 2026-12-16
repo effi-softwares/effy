@@ -157,20 +157,14 @@ test.describe("the credential routes on offer", () => {
     await expect(page.getByText(/upper and lower case/i)).toHaveCount(0)
   })
 
-  test("⚠ Google is OFFERED, and says honestly that it is not ready (036 FR-038, FR-039)", async ({
+  test("132: Google and Apple appear only where this build switches them on - never a button that does nothing", async ({
     page,
   }) => {
-    // Inverts the old assertion of `toHaveCount(0)`. The operator asked for the control to ship now
-    // and the capability later. The mitigation for an unbacked button is FR-039: a specific,
-    // non-alarming refusal - never the generic "Something went wrong", which would be a lie, because
-    // nothing went wrong.
+    // Supersedes 036's "offered but not ready" button: a route that is off draws no button (132 FR-009, FR-012).
+    const google = process.env.NEXT_PUBLIC_SIGN_IN_GOOGLE === "on" && Boolean(process.env.NEXT_PUBLIC_COGNITO_DOMAIN)
     await page.goto("/sign-in")
-    await expect(page.getByTestId("google-signin")).toBeVisible()
-    await page.getByTestId("google-signin").click()
-    await expect(page.getByTestId("auth-error")).toContainText(/isn't available yet/i)
-
-    await page.goto("/sign-up")
-    await expect(page.getByTestId("google-signup")).toBeVisible()
+    await expect(page.getByTestId("google-signin")).toHaveCount(google ? 1 : 0)
+    await expect(page.getByText(/isn't available yet/i)).toHaveCount(0)
   })
 
   test("⚠ an unknown address produces an IDENTICAL sequence of screens (FR-024, SC-012)", async ({

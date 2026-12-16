@@ -1,5 +1,6 @@
 import {
   AdminCreateUserCommand,
+  AdminGetUserCommand,
   AdminLinkProviderForUserCommand,
   CognitoIdentityProviderClient,
   ListUsersCommand,
@@ -10,7 +11,7 @@ import type { CognitoAdmin } from "./account-linking"
 /** The AWS side of account linking; every decision is in `account-linking.ts`. IAM is scoped to the customer pool. */
 let client: CognitoIdentityProviderClient | undefined
 
-export function cognitoAdmin(): CognitoAdmin {
+export function cognitoAdmin(): CognitoAdmin & { subOf(userPoolId: string, username: string): Promise<string> } {
   client ??= new CognitoIdentityProviderClient({})
   const c = client
 
@@ -48,6 +49,14 @@ export function cognitoAdmin(): CognitoAdmin {
       const username = res.User?.Username
       if (!username) throw new Error("AdminCreateUser returned no username")
       return username
+    },
+
+    /** 132: the user's stable `sub` - the ticket is keyed on it. */
+    async subOf(userPoolId, username) {
+      const res = await c.send(new AdminGetUserCommand({ UserPoolId: userPoolId, Username: username }))
+      const sub = res.UserAttributes?.find((a) => a.Name === "sub")?.Value
+      if (!sub) throw new Error("AdminGetUser returned no sub")
+      return sub
     },
 
     async linkProvider({ userPoolId, destinationUsername, providerName, providerSub }) {

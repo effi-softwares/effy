@@ -1,0 +1,11 @@
+{
+  "subject": "Driver data still held: {name}",
+  "preheader": "A departed driver's data has been kept for another year.",
+  "right": "Drivers",
+  "eyebrow": "Data still held",
+  "line": "{name}'s data has been held since {placedOn}, so it hasn't been erased. Reason: {reason}",
+  "cta": "Open the driver",
+  "how": "Release the hold on the driver's page once it is no longer needed; their personal details are then erased the next night.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you run {product}."
+}

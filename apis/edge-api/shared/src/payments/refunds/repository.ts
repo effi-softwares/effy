@@ -10,7 +10,8 @@ import { splitRefund, type Split } from "../../points/split";
 import type { WebhookEvent } from "../gateway";
 import {
   AlreadyCancelledError, AmountInvalidError, CeilingExceededError, LineOverRefundedError, LinesNotYoursError,
-  NoLinesError, NotCancellableError, RefundOrderNotFoundError, RequestAlreadyOpenError, RequestNotFoundError,
+  NoLinesError, NotCancellableError, PaymentDisputedError, RefundOrderNotFoundError, RequestAlreadyOpenError,
+  RequestNotFoundError,
 } from "./errors";
 import { REASON_ORDER_CANCELLED, settledStatus } from "./state";
 
@@ -34,6 +35,11 @@ export interface InsertInput {
   actorKind: string;
   actorSub: string;
   lines: readonly InsertLine[];
+  /**
+   * 130: what to do while the payment has an open formal dispute. `refuse` (the default) throws `PaymentDisputedError`;
+   * `hold` (a shop's refund) writes the refund `held`, unsent, so the shop sees nothing different.
+   */
+  onDispute?: "refuse" | "hold";
 }
 
 /**
@@ -54,7 +60,7 @@ export interface PaidContext {
 
 export type RecordResult =
   /** How this refund is made up; a card part of 0 is already `succeeded`, points back. */
-  | { issued: true; refundId: string; paid: PaidContext; split: Split }
+  | { issued: true; refundId: string; paid: PaidContext; split: Split; held?: true }
   /** The idempotent hit. Carries the existing row's real state. */
   | { issued: false; refundId: string; paid: PaidContext; existingStatus: string };
 
@@ -91,7 +97,7 @@ export const IN_FLIGHT_SECONDS = 60;
  * `refused` never counts.
  */
 const COUNTS_AGAINST_CEILING = `(
-       r.status IN ('submitted', 'succeeded', 'failed')
+       r.status IN ('submitted', 'succeeded', 'failed', 'held')
     OR (r.status = 'submitting' AND r.created_at > now() - interval '${IN_FLIGHT_SECONDS} seconds')
 )`;
 
@@ -120,8 +126,11 @@ SELECT round(p.amount * 100)::bigint AS paid, p.stripe_payment_intent_id AS inte
  WHERE p.order_id = $1 AND p.status = 'succeeded'
  FOR UPDATE OF p`;
 
-function paidContext(row: PaidRow, refunded: { cents: string; card_cents: string; points: string } | undefined): PaidContext {
-  const cardPaidCents = cents(row.paid);
+function paidContext(
+  row: PaidRow, refunded: { cents: string; card_cents: string; points: string } | undefined, lostCents = 0,
+): PaidContext {
+  // 130 FR-017: what a bank took back for good is no longer Effy's to refund.
+  const cardPaidCents = Math.max(0, cents(row.paid) - lostCents);
   const pointsValueCents = cents(row.points_value);
   return {
     paidCents: cardPaidCents + pointsValueCents,
@@ -156,7 +165,8 @@ export async function recordRefundIn(tx: Queryable, input: InsertInput, beforeLo
   const locked = (await tx.query<PaidRow>(PAID_UNDER_LOCK, [input.orderId])).rows[0];
   if (!locked) throw new RefundOrderNotFoundError();
   const refunded = (await tx.query<{ cents: string; card_cents: string; points: string }>(REFUNDED_CENTS, [input.orderId])).rows[0];
-  const paid = paidContext(locked, refunded);
+  const dispute = await disputeState(tx, input.orderId);
+  const paid = paidContext(locked, refunded, dispute.lostCents);
 
   const remaining = paid.paidCents - paid.refundedCents;
   if (input.amountCents > remaining) throw new CeilingExceededError(remaining);
@@ -164,6 +174,9 @@ export async function recordRefundIn(tx: Queryable, input: InsertInput, beforeLo
   // A refund with no card part never reaches the provider: `succeeded`, points back in this transaction.
   const split = splitFor(paid, input.amountCents);
   const cardFree = split.cardCents === 0;
+  // 130: the card is disputed. Points-only refunds never touch it; anything else waits for the bank, or is refused.
+  const held = !cardFree && dispute.blockingId !== null;
+  if (held && (input.onDispute ?? "refuse") === "refuse") throw new PaymentDisputedError(dispute.blockingId!);
 
   const inserted = (
     await tx.query<{ id: string }>(
@@ -173,13 +186,13 @@ INSERT INTO public.refund
      card_amount, points_returned, points_value_amount, status, settled_at)
 VALUES ($1, $2, $3::bigint / 100.0, $4, $5, $6, $7, $8, $9,
         $10::bigint / 100.0, $11, $12::bigint / 100.0,
-        CASE WHEN $13 THEN 'succeeded' ELSE 'submitting' END, CASE WHEN $13 THEN now() END)
+        CASE WHEN $13 THEN 'succeeded' WHEN $14 THEN 'held' ELSE 'submitting' END, CASE WHEN $13 THEN now() END)
 ON CONFLICT (idempotency_key) DO NOTHING
 RETURNING id::text AS id`,
       [
         input.orderId, input.kind, input.amountCents, input.currency, input.reason, input.note,
         input.idempotencyKey, input.actorKind, input.actorSub,
-        split.cardCents, split.points, split.pointsValueCents, cardFree,
+        split.cardCents, split.points, split.pointsValueCents, cardFree, held,
       ],
     )
   ).rows[0];
@@ -202,7 +215,49 @@ RETURNING id::text AS id`,
     );
   }
   if (cardFree) await returnForRefund(tx, inserted.id, new Date());
-  return { issued: true, refundId: inserted.id, paid, split };
+  return { issued: true, refundId: inserted.id, paid, split, ...(held ? { held: true as const } : {}) };
+}
+
+/** 130: an order's open formal dispute (refunds wait), and the card money banks took back for good. */
+async function disputeState(q: Queryable, orderId: string): Promise<{ blockingId: string | null; lostCents: number }> {
+  const r = (
+    await q.query<{ blocking: string | null; lost: string }>(
+      `SELECT (SELECT id::text FROM public.payment_dispute
+                WHERE order_id = $1 AND status IN ('needs_response', 'under_review') ORDER BY opened_at LIMIT 1) AS blocking,
+              (SELECT COALESCE(SUM(round(amount * 100)), 0)::bigint::text FROM public.payment_dispute
+                WHERE order_id = $1 AND status = 'lost') AS lost`,
+      [orderId],
+    )
+  ).rows[0];
+  return { blockingId: r?.blocking ?? null, lostCents: Number(r?.lost ?? 0) };
+}
+
+/**
+ * 130: the dispute ended in Effy's favour - the order's held refunds become ordinary unsent refunds (`submitting`), in
+ * the caller's transaction; the caller submits them after the commit (`submitRecorded`). Returns their ids.
+ */
+export async function releaseHeldForOrder(tx: Queryable, orderId: string): Promise<string[]> {
+  const r = await tx.query<{ id: string }>(
+    `UPDATE public.refund SET status = 'submitting' WHERE order_id = $1 AND status = 'held' RETURNING id::text AS id`,
+    [orderId],
+  );
+  return r.rows.map((x) => x.id);
+}
+
+/** 130: staff send one held refund after a lost dispute. True when it moved (it is then `submitting`, to be submitted). */
+export async function releaseHeldRefund(q: Queryable, refundId: string): Promise<boolean> {
+  const r = await q.query(`UPDATE public.refund SET status = 'submitting' WHERE id = $1 AND status = 'held'`, [refundId]);
+  return (r.rowCount ?? 0) > 0;
+}
+
+/** 130: staff call off one held refund after a lost dispute - the bank already returned the money. Terminal. */
+export async function cancelHeldRefund(q: Queryable, refundId: string): Promise<boolean> {
+  const r = await q.query(
+    `UPDATE public.refund SET status = 'refused', failure_reason = 'dispute_lost', settled_at = now()
+      WHERE id = $1 AND status = 'held'`,
+    [refundId],
+  );
+  return (r.rowCount ?? 0) > 0;
 }
 
 export function createRefundRepository(
@@ -237,7 +292,7 @@ SELECT round(oi.unit_price_amount * 100)::bigint AS unit,
                    FROM public.refund_line rl
                    JOIN public.refund rf ON rf.id = rl.refund_id
                   WHERE rl.order_item_id = oi.id
-                    AND rf.status IN ('submitting','submitted','succeeded','failed')), 0)::bigint AS refunded
+                    AND rf.status IN ('submitting','submitted','succeeded','failed','held')), 0)::bigint AS refunded
   FROM public.order_item oi
  WHERE oi.id = $1 AND oi.order_id = $2`,
             [w.orderItemId, orderId],
@@ -446,6 +501,12 @@ SELECT o.status,
         if (!o) throw new RefundOrderNotFoundError();
         if (o.status === "canceled") throw new AlreadyCancelledError();
         if (o.status !== "paid") throw new NotCancellableError();
+        // 130: the bank decides what is returned. A customer is told only that it can't be cancelled (FR-021).
+        const dispute = await disputeState(tx, input.orderId);
+        if (dispute.blockingId) {
+          if (input.customerId !== null) throw new NotCancellableError();
+          throw new PaymentDisputedError(dispute.blockingId);
+        }
 
         const portions = (
           await tx.query<{ started: boolean; departed: boolean }>(
@@ -491,7 +552,7 @@ UPDATE public.delivery_slot_booking
         // Its promotion uses, single-use code and budget go back.
         await releaseUses(tx, input.orderId, "cancelled");
 
-        const cardPaidCents = cents(o.paid);
+        const cardPaidCents = Math.max(0, cents(o.paid) - dispute.lostCents);
         const pointsValueCents = cents(o.points_value);
         return {
           paidCents: cardPaidCents + pointsValueCents, refundedCents: cents(o.refunded), paymentIntentId: o.intent, currency: o.currency,

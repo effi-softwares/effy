@@ -159,8 +159,6 @@ export type StorefrontEvent =
   | { name: "auth_code_submitted"; props: { flow: AuthFlow; attempt: number; lengthOk: boolean } }
   | { name: "auth_code_rejected"; props: { flow: AuthFlow; attempt: number; outcome: AuthCodeOutcome } }
   | { name: "auth_step_back"; props: { flow: AuthFlow; fromStep: string } }
-  /** Sizes the demand for the Google slice that this feature deliberately did not build. */
-  | { name: "auth_google_unavailable"; props: { flow: AuthFlow } }
   | { name: "auth_name_step_shown"; props: { route: CredentialRoute } }
   | { name: "auth_name_step_completed"; props: { route: CredentialRoute } }
   /**

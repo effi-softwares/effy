@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DISPUTE_EVENTS,
   EVENT_PAYMENT_FAILED,
   EVENT_PAYMENT_SUCCEEDED,
   EVENT_REFUND_CREATED,
@@ -41,9 +42,41 @@ describe("toWebhookEvent", () => {
   });
 
   it("an event type the platform does not act on is passed through with no payload", () => {
-    expect(toWebhookEvent(ev("charge.dispute.created", { id: "dp_1" }))).toEqual({
-      id: "evt_1", type: "charge.dispute.created", paymentIntentId: "",
+    expect(toWebhookEvent(ev("charge.captured", { id: "ch_1" }))).toEqual({
+      id: "evt_1", type: "charge.captured", paymentIntentId: "",
     });
+  });
+});
+
+describe("130: dispute events", () => {
+  const dispute = {
+    id: "dp_1", object: "dispute", amount: 8460, currency: "aud", reason: "fraudulent", status: "needs_response",
+    payment_intent: "pi_7", livemode: false, created: 1_766_000_000,
+    evidence_details: { due_by: 1_767_000_000, has_evidence: false, submission_count: 0 },
+    balance_transactions: [{ id: "txn_1", amount: -8460, fee: 2500, currency: "aud", created: 1_766_000_100 }],
+  };
+
+  it.each(DISPUTE_EVENTS)("%s carries the whole dispute, keyed on its own id, and no intent for payment routing", (type) => {
+    const out = toWebhookEvent({ ...ev(type, dispute), created: 1_766_000_200 });
+    expect(out.paymentIntentId).toBe("");
+    expect(out.refundId).toBeUndefined();
+    expect(out.dispute).toEqual({
+      id: "dp_1", paymentIntentId: "pi_7", amountCents: 8460, currency: "AUD", reason: "fraudulent",
+      status: "needs_response", dueBy: new Date(1_767_000_000_000).toISOString(), evidenceSubmitted: false,
+      livemode: false, createdAt: new Date(1_766_000_000_000).toISOString(),
+      eventCreatedAt: new Date(1_766_000_200_000).toISOString(),
+      movements: [{ id: "txn_1", amountCents: -8460, feeCents: 2500, currency: "AUD", createdAt: new Date(1_766_000_100_000).toISOString() }],
+    });
+  });
+
+  it("evidence counts as sent once the provider says so", () => {
+    const out = toWebhookEvent(ev("charge.dispute.updated", { ...dispute, evidence_details: { due_by: null, has_evidence: true, submission_count: 1 } }));
+    expect(out.dispute?.evidenceSubmitted).toBe(true);
+    expect(out.dispute?.dueBy).toBeNull();
+  });
+
+  it("a status the platform has never heard of records nothing", () => {
+    expect(toWebhookEvent(ev("charge.dispute.updated", { ...dispute, status: "brand_new" })).dispute).toBeUndefined();
   });
 });
 

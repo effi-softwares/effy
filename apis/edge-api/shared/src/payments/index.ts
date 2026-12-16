@@ -7,3 +7,4 @@ export * from "./gateway";
 export * from "./finalize";
 export * from "./refunds";
 export * from "./abandon";
+export * from "./disputes";

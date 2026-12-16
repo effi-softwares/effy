@@ -8,6 +8,7 @@ import { stripeGateway } from "@effy/edge-shared/payments"
 
 import { sendAccountErased } from "../closure/emails"
 import { analyticsDeleter } from "../erasure/analytics"
+import { revokeAppleFor } from "../erasure/apple"
 import { deleteCustomerSignIn } from "../erasure/cognito"
 import { loadFingerprintKey } from "../erasure/fingerprint"
 import { accountErasure } from "../erasure/job"
@@ -16,6 +17,7 @@ export const handler = async (_event: unknown, context?: Context): Promise<void>
   await accountErasure({
     deleteProviderCustomer: (id) => stripeGateway.deleteCustomer(id),
     deleteSignIn: (sub) => deleteCustomerSignIn(sub),
+    revokeApple: (sub) => revokeAppleFor(sub),
     writeLedger: (entry) => writeErasureLedger(entry),
     deleteFile: (key) => deleteMediaVersions(key),
     analyticsDeleter: () => analyticsDeleter(),

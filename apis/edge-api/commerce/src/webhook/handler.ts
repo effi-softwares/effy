@@ -6,10 +6,10 @@
 import {
   emitMetric, metricNamespace, withTransaction, type Queryable, type RequestScope, type Transactor,
 } from "@effy/edge-shared";
-import { announceOrderOfProviderRefund } from "@effy/edge-shared/live";
+import { announce, announceOrderOfProviderRefund } from "@effy/edge-shared/live";
 import {
-  announcePaid, finalizeSucceeded, meterFinalize, refundUnplaced,
-  type FinalizeOutcome, type PaymentGateway, type WebhookEvent,
+  announcePaid, finalizeSucceeded, meterFinalize, recordDisputeEvent, refundUnplaced,
+  type DisputeRecorded, type FinalizeOutcome, type PaymentGateway, type WebhookEvent,
 } from "@effy/edge-shared/payments";
 
 import { findOrderByIntent } from "../checkout/store";
@@ -26,6 +26,10 @@ export function createWebhookHandler(deps: {
   afterRefund?: (providerRefundId: string) => Promise<void>;
   /** 113: sends a late-payment refund recorded in the event's transaction, after it commits. */
   submitRefund?: (refundId: string) => Promise<unknown>;
+  /** 130: a refund held for a dispute that ended in Effy's favour - sent after the commit, the customer told. */
+  submitReleasedRefund?: (refundId: string) => Promise<unknown>;
+  /** 130: this environment's provider mode; an event from the other mode is ignored. */
+  livemode?: boolean;
   transact?: Transactor;
 }) {
   const transact = deps.transact ?? withTransaction;
@@ -35,11 +39,17 @@ export function createWebhookHandler(deps: {
     const evt = await deps.gateway.constructWebhookEvent(rawBody, signature);
 
     // Not an event we act on: acknowledged, nothing recorded.
-    if (evt.paymentIntentId === "" && !evt.refundId) return count(evt, "ignored");
+    if (evt.paymentIntentId === "" && !evt.refundId && !evt.dispute) return count(evt, "ignored");
+    // 130 FR-022: dev records test disputes, production live ones - never the other's.
+    if (evt.dispute && evt.dispute.livemode !== (deps.livemode ?? false)) {
+      scope.log.warn({ type: evt.type, livemode: evt.dispute.livemode }, "webhook: a dispute from the other provider mode, ignored");
+      return count(evt, "ignored");
+    }
 
     let paid: { orderId: string; out: FinalizeOutcome } | null = null;
     let lateRefund: string | null = null;
     let refundSettled: string | null = null;
+    let dispute: DisputeRecorded | null = null;
     let outcome: WebhookOutcome;
     try {
       outcome = await transact(async (tx) => {
@@ -48,6 +58,12 @@ export function createWebhookHandler(deps: {
           [evt.id, evt.type],
         );
         if ((first.rowCount ?? 0) === 0) return "duplicate";
+
+        // 130: keyed on the dispute's own id.
+        if (evt.dispute) {
+          dispute = await recordDisputeEvent(tx, evt.id, evt.dispute);
+          return "handled";
+        }
 
         // Keyed on the refund's own id: an order can have several.
         if (evt.refundId) {
@@ -101,7 +117,27 @@ export function createWebhookHandler(deps: {
     if (settledRefund) {
       await (deps.afterRefund ?? announceOrderOfProviderRefund)(settledRefund);
     }
+    const recorded = dispute as DisputeRecorded | null;
+    if (recorded) await afterDispute(scope, recorded);
     return count(evt, outcome);
+  };
+
+  /**
+   * 130: what a recorded dispute event causes once committed. Each step is best-effort and never throws. The staff emails
+   * are the admin service's `disputeMail` (within five minutes); the alarm fires from here, at once.
+   */
+  async function afterDispute(scope: Pick<RequestScope, "log">, d: DisputeRecorded): Promise<void> {
+    if (d.firstSight) emitMetric(metricNamespace(), "DisputesOpened");
+    for (const refundId of d.released) {
+      try {
+        await deps.submitReleasedRefund?.(refundId);
+      } catch (err) {
+        // Recorded as submitting: refundReconcile sends it.
+        scope.log.warn({ err, refundId }, "webhook: a refund released by a dispute left for the reconciler");
+      }
+    }
+    // Back-office only: a customer's or a shop's channel never hears of a dispute (FR-020, FR-021).
+    await announce([{ scope: "ops", kind: "disputes" }, { scope: "ops", kind: "orders" }]);
   };
 }
 

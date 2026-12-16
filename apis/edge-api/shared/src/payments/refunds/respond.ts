@@ -2,11 +2,13 @@
 import type { APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 
 import { ConnectionLimitError } from "../../lib/db";
-import { internal, notFound, validationFailed, type RequestScope } from "../../lib/http";
+import { DISPUTED_REFUND_SENTENCE } from "@effy/shared-types";
+
+import { internal, notFound, refused, validationFailed, type RequestScope } from "../../lib/http";
 import { formatCents } from "../../lib/money";
 import {
   AmountInvalidError, AmountRejectedError, CeilingExceededError, InvalidReasonError, LineOverRefundedError,
-  NoLinesError, NoteRequiredError, RefundOrderNotFoundError,
+  NoLinesError, NoteRequiredError, PaymentDisputedError, RefundOrderNotFoundError,
 } from "./errors";
 import type { LineInput } from "./repository";
 import { RefundNotSplittableError } from "../../points/split";
@@ -37,6 +39,10 @@ export function refundProblem(scope: RequestScope, err: unknown, what: string): 
   // The refusal states what remains.
   if (err instanceof CeilingExceededError) return validationFailed(scope, `only ${formatCents(err.remainingCents)} remains refundable`);
   if (err instanceof RefundOrderNotFoundError) return notFound(scope);
+  // 130: back-office only - a customer's cancel answers "can't be cancelled", and a shop's refund is held, never refused.
+  if (err instanceof PaymentDisputedError) {
+    return refused(scope, 409, "payment_disputed", DISPUTED_REFUND_SENTENCE, { code: "payment_disputed", disputeId: err.disputeId });
+  }
   if (err instanceof AmountRejectedError) return validationFailed(scope, "an item-derived refund computes its own amount; remove it");
   if (err instanceof NoteRequiredError) return validationFailed(scope, "a goodwill refund must say what it is for");
   if (err instanceof InvalidReasonError || err instanceof NoLinesError || err instanceof AmountInvalidError) {

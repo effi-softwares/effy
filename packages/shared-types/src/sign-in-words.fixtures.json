@@ -1,0 +1,18 @@
+{
+  "words": {
+    "continueWithGoogle": "Continue with Google",
+    "continueWithApple": "Continue with Apple",
+    "googleUnverified": "That Google account's email isn't verified. Sign in with your email instead.",
+    "appleUnverified": "That Apple account's email isn't verified. Sign in with your email instead.",
+    "googleUnavailable": "Google isn't answering right now. Continue with your email instead.",
+    "appleUnavailable": "Sign in with Apple didn't work. Continue with your email instead."
+  },
+  "offered": [
+    { "google": true, "apple": false, "platform": "web", "providers": ["google"] },
+    { "google": true, "apple": false, "platform": "android", "providers": ["google"] },
+    { "google": true, "apple": false, "platform": "ios", "providers": [] },
+    { "google": true, "apple": true, "platform": "ios", "providers": ["google", "apple"] },
+    { "google": false, "apple": true, "platform": "ios", "providers": ["apple"] },
+    { "google": false, "apple": false, "platform": "web", "providers": [] }
+  ]
+}

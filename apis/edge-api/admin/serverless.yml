@@ -367,6 +367,16 @@ functions:
     events:
       - schedule: rate(1 hour)
 
+  # 130: the staff emails about card disputes (opened, warning, reminders, outcome), claimed once each. No route.
+  disputeMail:
+    handler: src/functions/dispute-mail-scheduled.handler
+    description: Every 5 minutes - email the operational mailbox about card disputes, each email once (130 FR-005-FR-007)
+    timeout: 60
+    environment:
+      BACK_OFFICE_URL: ${ssm:/effy/${sls:stage}/web/back_office_url}
+    events:
+      - schedule: rate(5 minutes)
+
   # Gateway usage: no route, so it is not itself an integration. Alarms in background-functions.tf and gateway-usage.tf.
   gatewayUsage:
     handler: src/functions/gateway-usage-scheduled.handler

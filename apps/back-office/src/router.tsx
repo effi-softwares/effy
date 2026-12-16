@@ -18,6 +18,8 @@ import {
   ordersAssignmentsRoute,
   ordersHandoverRoute,
   ordersIndexRoute,
+  ordersDisputesRoute,
+  disputeDetailRoute,
 } from "./routes/orders"
 import {
   productReviewIndexRoute,
@@ -88,6 +90,8 @@ const routeTree = rootRoute.addChildren([
     shopDetailRoute,
     ordersIndexRoute,
     ordersHandoverRoute,
+    ordersDisputesRoute,
+    disputeDetailRoute,
     ordersAssignmentsRoute,
     ordersAssignmentRoundRoute,
     orderDetailRoute,

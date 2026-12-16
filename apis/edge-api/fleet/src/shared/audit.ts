@@ -13,7 +13,12 @@ export type DriverAuditAction =
   | "driver.proof.viewed"
   /** A clearance is a fact about a person, so the target is `driver`. */
   | "driver.capability_granted"
-  | "driver.capability_revoked";
+  | "driver.capability_revoked"
+  // 131: a departed driver's data. Recorded with no values.
+  | "driver.personal_erased"
+  | "driver.anonymised"
+  | "driver.erasure_held"
+  | "driver.erasure_released";
 
 /** A vehicle is a different target, not a different audit trail. */
 export type VehicleAuditAction =
@@ -90,6 +95,11 @@ export const REDACTED_FIELDS = new Set([
   "emergencyContactPhone",
   "licenceReference",
   "workEmail",
+  // 131: personal extras erased 90 days after a driver leaves - the log never holds a copy.
+  "licenceClass",
+  "licenceExpiresOn",
+  "notes",
+  "avatar",
 ]);
 
 /** A redacted field contributes only its name to `changed`; nothing carries an old value. */

@@ -51,7 +51,10 @@ enum class LiveKind(val wire: String) {
     PHONE("phone"),
 
     /** Store review access changed (129). Back-office only; the apps never receive it. */
-    REVIEWERS("reviewers");
+    REVIEWERS("reviewers"),
+
+    /** A card dispute was recorded or moved on (130). Back-office only; the apps never receive it. */
+    DISPUTES("disputes");
 
     companion object {
         /** `null` for a kind this build has never heard of (a newer backend). */

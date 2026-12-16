@@ -11,6 +11,8 @@ export const CODE_TO_KEY: Readonly<Record<string, string>> = {
   RD: "round",
   HR: "handover-report",
   RX: "reports-exports",
+  CB: "disputes",
+  CE: "dispute",
   CP: "courier-parcels",
   EX: "exceptions",
   HS: "hub-station",

@@ -182,7 +182,8 @@ SELECT o.id::text AS id, o.order_number AS order_number, o.status AS status,
           JOIN public.shop_fulfillment sf ON sf.id = pa.shop_fulfillment_id
          WHERE sf.order_id = o.id)::text AS delivered_at,
        (SELECT json_agg(json_build_object('amount', r.amount::text, 'status', r.status, 'settled_at', r.settled_at::text))
-          FROM public.refund r WHERE r.order_id = o.id) AS refunds
+          -- 130: a refund held for a dispute is not shown until it is sent (the customer is told nothing of the dispute).
+          FROM public.refund r WHERE r.order_id = o.id AND r.status <> 'held') AS refunds
 FROM public."order" o
 WHERE o.customer_id = $1
   -- 129: demo work for a review driver is under a review customer's name, never theirs to see.
@@ -342,7 +343,7 @@ SELECT amount::text        AS amount,
        COALESCE(card_amount, amount)::text AS card_amount,
        points_returned     AS points_returned
 FROM public.refund
-WHERE order_id = $1
+WHERE order_id = $1 AND status <> 'held'
 ORDER BY created_at DESC, id DESC`,
         [orderId],
       ),

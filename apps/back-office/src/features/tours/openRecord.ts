@@ -17,7 +17,8 @@ interface Kind {
 }
 
 const KINDS: Record<string, Kind> = {
-  order: { to: "/orders", href: /^\/orders\/(?!assignments|handover)[^/]+$/, noun: "order" },
+  order: { to: "/orders", href: /^\/orders\/(?!assignments|handover|disputes)[^/]+$/, noun: "order" },
+  dispute: { to: "/orders/disputes", href: /^\/orders\/disputes\/[^/]+$/, noun: "dispute" },
   round: { to: "/orders/assignments", href: /^\/orders\/assignments\/rounds\/[^/]+$/, noun: "round" },
   customer: { to: "/customers", search: { tab: "customers" }, href: /^\/customers\/[^/]+$/, noun: "customer" },
   feedback: { to: "/feedback", href: /^\/feedback\/[^/]+$/, noun: "feedback" },

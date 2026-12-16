@@ -71,6 +71,23 @@ variable "customer_google_enabled" {
   default     = false
 }
 
+variable "customer_apple" {
+  description = <<-EOT
+    132: Sign in with Apple for the CUSTOMER pool (constitution v4.7.0). null until the paid Apple developer account exists.
+    Then: the web Services ID, the iPhone app's bundle id, the Team ID and the Sign in with Apple key id. Two secrets are
+    created by hand in Secrets Manager first: /effy/<env>/auth/customer/apple_private_key (the .p8) and
+    /effy/<env>/auth/customer/apple_token_key (32 random bytes, base64). Like Google, it REQUIRES
+    `customer_pre_sign_up_lambda_arn`.
+  EOT
+  type = object({
+    services_id = string
+    bundle_id   = string
+    team_id     = string
+    key_id      = string
+  })
+  default = null
+}
+
 variable "customer_pre_sign_up_lambda_arn" {
   description = "ARN of the Cognito pre-sign-up ACCOUNT-LINKING trigger (011, apis/edge-api/customer). Null until `make edge-deploy SERVICE=customer` has run once - the Lambda must EXIST before the pool can reference it, so the first apply leaves it null and a second apply wires it. Without the trigger, Google sign-in silently creates a DUPLICATE account for a customer who already has one, and there is no retroactive merge (FR-011)."
   type        = string
@@ -545,4 +562,9 @@ variable "apple_customer_bundle_id" {
   description = "The customer iOS app's bundle id (our own code's identifier). Changes with 050's \"after paying\" steps."
   type        = string
   default     = "com.effyshopping.customer.mobile"
+}
+
+variable "stripe_livemode" {
+  description = "130: whether this environment takes LIVE payments (production) or test ones (dev). No default: a production root that forgot it must not record test disputes, nor dev live ones."
+  type        = bool
 }

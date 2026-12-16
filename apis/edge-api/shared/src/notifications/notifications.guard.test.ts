@@ -53,9 +53,10 @@ describe("109 - the notification record's writers", () => {
     expect(where(/UPDATE\s+public\.notification_delivery\b/)).toEqual(["notifications/src/worker/repository.ts"]);
   });
 
-  it("notifications and deliveries are removed by the purge, and by account erasure (113), only", () => {
+  it("notifications and deliveries are removed by the purge, by account erasure (113) and by driver erasure (131), only", () => {
     expect(where(/DELETE FROM\s+public\.notification(_delivery)?\b/)).toEqual([
       "customer/src/erasure/repository.ts",
+      "fleet/src/retention/repository.ts",
       "notifications/src/purge/repository.ts",
     ]);
   });

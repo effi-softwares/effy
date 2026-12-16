@@ -4,7 +4,7 @@
 import { csvLine, OPERATING_TZ, type Queryable } from "@effy/edge-shared";
 import { realCustomerSql, realOrderSql } from "@effy/edge-shared/review";
 
-export const MONEY_REPORTS = ["sales", "refunds", "points", "shops"] as const;
+export const MONEY_REPORTS = ["sales", "refunds", "points", "shops", "disputes"] as const;
 export type MoneyReport = (typeof MONEY_REPORTS)[number];
 
 /** At most a quarter at once: a bigger file is a database job, not a page. */
@@ -86,6 +86,29 @@ const QUERIES: Record<MoneyReport, { header: string[]; money: number[]; sql: str
              (sum(l.sold) - sum(l.short))::text AS owed
         FROM lines l JOIN public.shop s ON s.id = l.shop_id
        GROUP BY s.id, s.name ORDER BY s.name`,
+  },
+  // 130: every movement of money a card dispute caused, on the day the provider moved it - the lines on its payouts. A
+  // warning (no money moves) is listed once, on the day it opened, with no movement.
+  disputes: {
+    header: ["Day", "Order", "Dispute", "Movement", "Amount", "Fee", "Currency", "Status", "Reason"],
+    money: [4, 5],
+    sql: `
+      SELECT day, order_number, dispute, movement, amount, fee, currency, status, reason FROM (
+        SELECT m.occurred_at AS at, m.id::text AS tie, ${DAY_OF("m.occurred_at")} AS day, COALESCE(o.order_number, '') AS order_number,
+               d.provider_dispute_id AS dispute, m.direction AS movement, m.amount::text AS amount, m.fee::text AS fee,
+               m.currency::text AS currency, d.status, d.reason
+          FROM public.payment_dispute_movement m
+          JOIN public.payment_dispute d ON d.id = m.dispute_id
+          LEFT JOIN public."order" o ON o.id = d.order_id
+         WHERE ${IN_PERIOD("m.occurred_at")}
+        UNION ALL
+        SELECT d.opened_at, d.id::text, ${DAY_OF("d.opened_at")}, COALESCE(o.order_number, ''), d.provider_dispute_id, 'none',
+               '0', '0', d.currency::text, d.status, d.reason
+          FROM public.payment_dispute d
+          LEFT JOIN public."order" o ON o.id = d.order_id
+         WHERE ${IN_PERIOD("d.opened_at")}
+           AND NOT EXISTS (SELECT 1 FROM public.payment_dispute_movement m WHERE m.dispute_id = d.id)
+      ) x ORDER BY at, tie`,
   },
 };
 

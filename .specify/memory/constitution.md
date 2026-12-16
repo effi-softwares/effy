@@ -1,6 +1,24 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 4.6.0 → 4.7.0  (feature 132; approved by the operator 2026-12-16)
+Bump rationale: MINOR - the customer pool gains a second federated route (Apple) and a bounded way to complete a native
+Apple sign-in. Nothing removed; every plan stands.
+Trigger: feature 132-google-apple-sign-in. The operator chose Google sign-in on every customer surface (2026-12-16); App
+Store Review Guideline 4.8 then requires Sign in with Apple in the iPhone app, and Apple's review and HIG expect Apple's
+own native sheet, whose token a Cognito user pool cannot accept directly.
+What changed in the text:
+  - Principle IV, the customer audience: federated sign-in is **Google and Apple**. The one-person-one-identity and
+    verified-email linking rules apply to both unchanged.
+  - Principle IV, the customer audience: a **native Apple sign-in (v4.7.0)** MAY be completed with a single-use platform
+    ticket - the server verifies Apple's identity token, links or creates the account by the same verified-email rule,
+    and offers the ticket once, for 60 seconds, in the same platform-owned challenge as every code. Never for any other
+    provider, pool or route.
+Guards: 132's tests (ticket single use and expiry; refusal on an unverified email; one `sub` per person).
+Templates: unchanged. CLAUDE.md (Auth) - by 132.
+
+Previous report (4.5.0 → 4.6.0)
+-------------------------------
 Version change: 4.5.0 → 4.6.0  (feature 129 amendment B; approved by the operator 2026-12-12)
 Bump rationale: MINOR - the review exceptions are re-scoped, not widened in kind: two review SETS that never meet (one for
 App Store review, one for Google Play review), each with a customer and two drivers, its own switch and end date, its own
@@ -896,7 +914,7 @@ Authentication uses four isolated Cognito pools: customer, driver, shop, admin.
 
 - **The customer audience** - the only audience the platform does not employ, and the only one open
   to the public. The customer pool MAY offer **email + password**, **email one-time code**, and
-  **federated (Google) sign-in**, and it is **open to self-registration**.
+  **federated sign-in with Google or Apple** (v4.7.0 added Apple), and it is **open to self-registration**.
   - **One person is one identity.** All credential routes MUST converge on a **single** pool profile
     (a single `sub`); a federated identity MUST be **linked into the native profile**, never left to
     stand as a second account.
@@ -905,6 +923,12 @@ Authentication uses four isolated Cognito pools: customer, driver, shop, admin.
     convenience, and is forbidden.
   - The platform record remains authoritative for the access decision (status), per the isolation
     rules above - a valid credential never overrides a barred customer.
+  - **A native Apple sign-in (v4.7.0)** - Apple's own sheet in the iPhone app returns a token the pool cannot accept
+    directly. It MAY be completed with a **single-use platform ticket**, and only while ALL of these hold: the server
+    verifies Apple's identity token (issuer, audience, expiry, nonce); it links or creates the account by the
+    verified-email rule above and no other; the ticket is offered once, expires within 60 seconds, is never stored or
+    logged readable (a keyed digest), and is checked in the same platform-owned challenge as every code. No other
+    provider, pool or route may use it.
 
 **Rationale**: Four audiences with different trust levels demand hard isolation; direct Cognito +
 per-pool validation keeps blast radius small and the trust model auditable. The credential rule
@@ -1187,4 +1211,4 @@ habit conflicts with it, this document wins.
 - **Runtime guidance**: `CLAUDE.md` provides day-to-day working guidance for agents and
   contributors; it elaborates but never overrides this constitution.
 
-**Version**: 4.6.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-12
+**Version**: 4.7.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-16

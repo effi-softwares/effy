@@ -285,7 +285,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // HR - Hand-over report
   {
     key: "reports-exports",
-    version: 1,
+    version: 2,
     title: "Exports",
     path: "/reports/exports",
     steps: [
@@ -303,7 +303,55 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "exports.money",
         title: "Money",
-        text: "Sales by day, refunds, the points ledger and what each shop is owed, each as a CSV.",
+        text: "Sales by day, refunds, the points ledger, what each shop is owed and card disputes, each as a CSV.",
+      },
+    ],
+  },
+  // CB - Disputes (130)
+  {
+    key: "disputes",
+    version: 1,
+    title: "Disputes",
+    path: "/orders/disputes",
+    roles: ["admin", "manager"],
+    steps: [
+      {
+        target: "page-title",
+        title: "Card disputes",
+        text: "Every card payment a customer's bank has disputed. Open ones come first, the nearest deadline at the top.",
+      },
+      { target: "disputes.status", title: "Status", text: "Open, needing an answer, under review, won or lost - or every dispute." },
+      { target: "disputes.search", title: "Search", text: "Find a dispute by order number or customer." },
+      {
+        target: "list.col.due",
+        title: "Time to answer",
+        text: "The bank's deadline for Effy's evidence. Miss it and the dispute is lost; you are emailed three days and one day before.",
+        shownWhen: "There are rows",
+      },
+    ],
+  },
+  // CE - A dispute (130)
+  {
+    key: "dispute",
+    version: 1,
+    title: "A dispute",
+    needsRecord: "dispute",
+    roles: ["admin", "manager"],
+    steps: [
+      { target: "page-title", title: "This dispute", text: "How much the bank disputed, why, and where it is up to." },
+      { target: "dispute.due", title: "The deadline", text: "When Effy's evidence must reach the bank.", shownWhen: "Shown" },
+      { target: "dispute.stripe", title: "Answer in Stripe", text: "Evidence is sent in Stripe. This opens the dispute there." },
+      {
+        target: "dispute.evidence",
+        title: "The order's facts",
+        text: "What was ordered, where and when it was delivered, and the photo - what usually wins a dispute.",
+        shownWhen: "Shown",
+      },
+      {
+        target: "dispute.held",
+        title: "Held refunds",
+        text: "Refunds a shop made while the payment was disputed. Once the bank decides, send them or call them off.",
+        shownWhen: "Shown",
       },
     ],
   },

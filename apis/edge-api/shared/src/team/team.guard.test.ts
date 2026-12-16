@@ -44,6 +44,8 @@ const TEAM_TABLES = /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+admin\.(staff|staf
 const AUDIT_EDIT_ALLOWED: Record<string, string> = {
   "customer/src/erasure/repository.ts":
     "113 - erasing a deleted customer strikes their address from `email_address` rows (the law); it touches no team row",
+  "fleet/src/retention/repository.ts":
+    "131 - erasing a departed driver removes their personal VALUES from driver audit rows (the privacy notice); the row, its action and who did it stay; it touches no team row",
 };
 const AUDIT_EDIT = /\b(UPDATE|DELETE\s+FROM)\s+admin\.audit_log\b/i;
 

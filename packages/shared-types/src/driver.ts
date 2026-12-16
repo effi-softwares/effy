@@ -825,6 +825,10 @@ export interface AdminDriverProfile {
   pin: DriverPinState;
   /** The Effy phone they are signed in on now, or null (124). */
   phoneSession: DriverPhoneSession | null;
+  /** 131: what happens to their data now they have left; null while they have not. */
+  retention: import("./driver-retention").DriverRetention | null;
+  /** 131: their personal extras are gone - those fields read "Erased". */
+  personalErased: boolean;
   /** The optimistic-concurrency token: a PATCH echoes what it loaded; a stale one is a named 409. */
   updatedAt: string;
 }

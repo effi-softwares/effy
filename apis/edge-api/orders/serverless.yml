@@ -339,6 +339,40 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
+  # 130: card disputes - the list, one dispute, and settling a refund held for one.
+  disputesV1:
+    handler: src/functions/disputes-v1-get.handler
+    description: Card disputes as a console list (130). Admin/manager.
+    events:
+      - httpApi:
+          method: GET
+          path: /orders/v1/disputes
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  disputeV1:
+    handler: src/functions/dispute-v1-get.handler
+    description: One card dispute - history, money, held refunds and its link in the payment provider (130). Admin/manager.
+    events:
+      - httpApi:
+          method: GET
+          path: /orders/v1/disputes/{disputeId}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  disputeHeldRefundV1:
+    handler: src/functions/dispute-held-refund-v1-post.handler
+    description: After a lost dispute, send or call off one refund a shop made while it was open (130). Admin/manager.
+    events:
+      - httpApi:
+          method: POST
+          path: /orders/v1/disputes/{disputeId}/held-refunds/{refundId}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
   orderDeliveryDetailsV1:
     handler: src/functions/order-delivery-details-v1-put.handler
     description: Correct a paid order's delivery address, phone and instructions until it is out for delivery; re-checks coverage, every change kept (pilot fix 25). Write = admin/manager.

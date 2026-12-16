@@ -27,6 +27,8 @@ import { finishSignOut } from "../phones/service";
 import { heldByDriver } from "../holdings/repository";
 import type { DriverListRequest } from "./list";
 import * as repo from "./repository";
+import { retentionOf } from "../retention/repository";
+import { RETENTION_PERIODS } from "../retention/periods";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,8 +97,10 @@ export async function getDriver(id: string, scope?: RequestScope): Promise<Admin
       "fleet: identity lookup failed; account state unverified",
     );
   }
-  const [pin, phoneSession] = await Promise.all([pinState(pooled, id), openPhoneSession(pooled, id)]);
-  return { ...row, accountState, pin, phoneSession };
+  const [pin, phoneSession, kept] = await Promise.all([
+    pinState(pooled, id), openPhoneSession(pooled, id), retentionOf(pooled, id, RETENTION_PERIODS),
+  ]);
+  return { ...row, accountState, pin, phoneSession, ...kept };
 }
 
 /** A work email already in use is refused, naming the existing driver, so a re-hire is a conscious choice. */
@@ -231,6 +235,13 @@ export async function setStatus(
 
   const current = await repo.getDriver(id);
   if (!current) throw notFound("driver not found");
+  // 131: their personal details are gone and their sign-in deleted - a return is a new driver.
+  if (status !== "offboarded" && (await repo.isPersonalErased(id))) {
+    throw conflict(
+      `${current.name}'s personal details were erased after they left. Add them again as a new driver.`,
+      [{ field: "status", message: "driver_erased" }],
+    );
+  }
 
   /**
    * Standing a driver down while they hold a vehicle is refused, naming the vehicle: otherwise it

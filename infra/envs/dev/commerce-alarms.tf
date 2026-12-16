@@ -37,6 +37,14 @@ locals {
       threshold   = 5
       description = "070 - checkouts are being trimmed because the cart asked for more than the shop has. Stock counts are behind what is being sold: look at the products running out in the shop consoles."
     }
+    card-dispute-opened = {
+      metric      = "DisputesOpened"
+      dimensions  = {}
+      statistic   = "Sum"
+      period      = 300
+      threshold   = 1
+      description = "130 - a customer's bank disputed a card payment (or warned it may). The operational mailbox has the email; open back-office > Orders > Disputes and answer it in Stripe before its deadline, or the money is lost."
+    }
     refund-failed-at-provider = {
       metric      = "RefundOutcomes"
       dimensions  = { outcome = "failed" }

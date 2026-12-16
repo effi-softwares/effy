@@ -102,6 +102,7 @@ const SILENT: Record<string, string> = {
 
   // catalog
   "catalog/review-queue-age-scheduled": "emits a metric about the queue's age; changes nothing",
+
 };
 
 /** Every admin function is configuration or administration. */

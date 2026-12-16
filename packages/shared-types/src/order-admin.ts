@@ -318,6 +318,9 @@ export interface AdminOrderDetailDTO {
   /** The customer's instructions to the driver, as given; null when none. Free text: render as a text node. */
   deliveryInstructions?: DeliveryInstructionsDTO | null;
 
+  /** 130: card disputes on this order's payment, newest first; empty when none. Every staff role sees them. */
+  disputes: import("./disputes").OrderDisputeSummary[];
+
   /** True when every package has arrived (a rollup, never a max). */
   finished: boolean;
   awaiting: OrderAwaiting | null;

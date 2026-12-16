@@ -2,7 +2,7 @@
 // packing (`fulfillment_event`), each bag's hand-overs (`package_handover`), the carrier hand-off and arrival,
 // the delivery type's history, back-office moves (`delivery_override`), courier collection changes, the
 // consignment's steps, and refunds. A read-side projection: nothing here is stored as a timeline.
-import { DELIVERY_TYPE_WORDS, REFUND_REASON_WORDS } from "@effy/shared-types";
+import { DELIVERY_TYPE_WORDS, DISPUTE_STATUS_WORDS, disputeReasonWords, isDisputeStatus, REFUND_REASON_WORDS } from "@effy/shared-types";
 import { activityFact, activityFactNumber, actionFallback, staffNameSql, type ActivityRow, type ActivitySource } from "@effy/edge-shared";
 
 const STATE_WORDS: Record<string, string> = {
@@ -61,6 +61,7 @@ const COMPENSATION_WORDS: Record<string, string> = {
 const REFUND_STATUS_WORDS: Record<string, string> = {
   submitting: "being sent",
   submitted: "sent - waiting for the bank",
+  held: "held - the payment is disputed",
   succeeded: "returned",
   failed: "failed",
   refused: "refused by the provider",
@@ -89,6 +90,8 @@ const WORDS: Record<string, string> = {
   "details.corrected": "Delivery details corrected",
   "attempt.failed": "Delivery attempt failed",
   "attempt.decided": "Failed delivery decided",
+  "dispute.opened": "Card dispute opened",
+  "dispute.changed": `Card dispute ${Object.values(DISPUTE_STATUS_WORDS).join(" ")}`,
 };
 
 /** Pilot fix 32: a failed attempt's reason, and what staff decided, in the console's words. */
@@ -223,6 +226,21 @@ function entry(r: ActivityRow) {
         tone: status === "failed" || status === "refused" ? ("problem" as const) : ("primary" as const),
       };
     }
+    case "dispute": {
+      // 130: the bank's challenge to the card payment, step by step.
+      const to = activityFact(r, "to") ?? "";
+      const words = isDisputeStatus(to) ? DISPUTE_STATUS_WORDS[to] : to;
+      const evidence = activityFact(r, "evidence") === "true";
+      const tone = to === "lost" ? ("problem" as const) : to === "won" ? ("done" as const) : ("primary" as const);
+      if (sub === "opened") {
+        return {
+          title: `Card dispute opened - ${words}, $${activityFact(r, "amount") ?? "0.00"}`,
+          detail: disputeReasonWords(activityFact(r, "reason") ?? "general"),
+          tone: "problem" as const,
+        };
+      }
+      return { title: `Card dispute: ${words}`, detail: evidence ? "Evidence sent" : null, tone };
+    }
     default:
       return { title: actionFallback(r.action) };
   }
@@ -332,7 +350,17 @@ export function orderActivitySource(orderId: string): ActivitySource {
              jsonb_build_object('outcome', f.resolution_outcome, 'note', f.resolution_note)
         FROM public.delivery_attempt_failure f
         JOIN public.round_stop rs ON rs.id = f.stop_id
-       WHERE rs.order_id = $1::uuid AND f.resolved_at IS NOT NULL`,
+       WHERE rs.order_id = $1::uuid AND f.resolved_at IS NOT NULL
+      UNION ALL
+      SELECT 'pd:' || e.id::text, e.occurred_at, 'dispute',
+             CASE WHEN e.from_status IS NULL THEN 'dispute.opened' ELSE 'dispute.changed' END,
+             'The bank',
+             concat_ws(' ', e.to_status, d.reason),
+             jsonb_build_object('to', e.to_status, 'from', e.from_status, 'evidence', e.evidence_submitted::text,
+                                'amount', d.amount::text, 'reason', d.reason)
+        FROM public.payment_dispute_event e
+        JOIN public.payment_dispute d ON d.id = e.dispute_id
+       WHERE d.order_id = $1::uuid`,
     args: [orderId],
     actionWords: WORDS,
     entry,

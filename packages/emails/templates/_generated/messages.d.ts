@@ -712,6 +712,40 @@ declare module "@email-kit/core" {
       /** You're getting this because you are an Administrator of {product}. */
       readonly "why": { readonly product: MessageParam }
     }
+    readonly "staff-dispute": {
+      /** Open the dispute */
+      readonly "cta": {}
+      /** Customer: {name} */
+      readonly "customer": { readonly name: MessageParam }
+      /** Questions? Reply to this email or write to {email}. */
+      readonly "help": { readonly email: MessageParam }
+      /** Evidence is sent in Stripe. The dispute page in back-office shows the order's facts - what was ordered, where and when it was delivered, the photo - and opens it in Stripe. */
+      readonly "how": {}
+      /** Disputes */
+      readonly "right": {}
+      /** You're getting this because you run {product}. */
+      readonly "why": { readonly product: MessageParam }
+    }
+    readonly "staff-driver-data-hold": {
+      /** Open the driver */
+      readonly "cta": {}
+      /** Data still held */
+      readonly "eyebrow": {}
+      /** Questions? Reply to this email or write to {email}. */
+      readonly "help": { readonly email: MessageParam }
+      /** Release the hold on the driver's page once it is no longer needed; their personal details are then erased the next night. */
+      readonly "how": {}
+      /** {name}'s data has been held since {placedOn}, so it hasn't been erased. Reason: {reason} */
+      readonly "line": { readonly name: MessageParam; readonly placedOn: MessageParam; readonly reason: MessageParam }
+      /** A departed driver's data has been kept for another year. */
+      readonly "preheader": {}
+      /** Drivers */
+      readonly "right": {}
+      /** Driver data still held: {name} */
+      readonly "subject": { readonly name: MessageParam }
+      /** You're getting this because you run {product}. */
+      readonly "why": { readonly product: MessageParam }
+    }
     readonly "staff-invitation": {
       /** Open Back-Office */
       readonly "cta": {}

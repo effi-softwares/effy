@@ -9,6 +9,8 @@ vi.mock("./cognito");
 vi.mock("../shared/audit");
 vi.mock("../holdings/repository");
 vi.mock("../phones/service");
+// 131: a profile's retention block is its own read.
+vi.mock("../retention/repository", () => ({ retentionOf: vi.fn(async () => ({ retention: null, personalErased: false })) }));
 vi.mock("@effy/emails/send", () => ({ sendEmail: vi.fn() }));
 vi.mock("@effy/edge-shared/phones", () => ({ endDriverSessions: vi.fn(), openPhoneSession: vi.fn(), pinState: vi.fn() }));
 

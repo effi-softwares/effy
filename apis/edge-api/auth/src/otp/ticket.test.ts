@@ -10,6 +10,7 @@ vi.mock("@effy/edge-shared/phone-ticket", async (original) => ({ ...(await origi
 
 const DRIVER = "ap-southeast-2_DRIVER";
 const CUSTOMER = "ap-southeast-2_CUSTOMER";
+const SHOP = "ap-southeast-2_SHOP";
 const TICKET = "a-ticket";
 const exp = () => Math.floor(Date.now() / 1000) + 30;
 const offered = () => ({ digest: ticketDigest(TICKET), expiresAt: exp() });
@@ -17,7 +18,7 @@ const offered = () => ({ digest: ticketDigest(TICKET), expiresAt: exp() });
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.resetModules();
-  Object.assign(process.env, { DRIVER_USER_POOL_ID: DRIVER, CUSTOMER_USER_POOL_ID: CUSTOMER, MAIL_SENDER: "Effy <no-reply@dev.effyshopping.com>" });
+  Object.assign(process.env, { DRIVER_USER_POOL_ID: DRIVER, CUSTOMER_USER_POOL_ID: CUSTOMER, SHOP_USER_POOL_ID: SHOP, MAIL_SENDER: "Effy <no-reply@dev.effyshopping.com>" });
   (await import("../lib/audience.js")).resetAudienceIndexForTests();
   vi.mocked((await import("../otp/issuance.js")).reserve).mockResolvedValue({ allowed: true, count: 1 });
 });
@@ -58,8 +59,8 @@ describe("createAuthChallenge with a PIN ticket", () => {
     expect(await sent()).toHaveBeenCalledTimes(1);
   });
 
-  it("never looks for one in another pool, or for an unknown user", async () => {
-    await create(createEvent(CUSTOMER));
+  it("never looks for one in another pool (the shop's), or for an unknown user", async () => {
+    await create(createEvent(SHOP));
     await create(createEvent(DRIVER, [], { userNotFound: true }));
     expect(await ticketPort()).not.toHaveBeenCalled();
     expect(await sent()).toHaveBeenCalledTimes(2);
@@ -93,9 +94,12 @@ describe("verifyAuthChallenge with a PIN ticket", () => {
   });
   it("refuses it late, in another pool, for an unknown user, or with nothing offered", async () => {
     expect(await verify(DRIVER, { mode: "ticket", offered: encodeOffered({ digest: ticketDigest(TICKET), expiresAt: exp() - 200 }) }, TICKET)).toBe(false);
-    expect(await verify(CUSTOMER, priv(), TICKET)).toBe(false);
+    expect(await verify(SHOP, priv(), TICKET)).toBe(false);
     expect(await verify(DRIVER, priv(), TICKET, { userNotFound: true })).toBe(false);
     expect(await verify(DRIVER, { mode: "ticket" }, TICKET)).toBe(false);
+  });
+  it("132 (v4.7.0): a native Apple sign-in's ticket opens the customer pool too", async () => {
+    expect(await verify(CUSTOMER, priv(), TICKET)).toBe(true);
   });
   it("a six-digit code never opens a ticket challenge, nor a ticket a code challenge", async () => {
     expect(await verify(DRIVER, priv(), "123456")).toBe(false);

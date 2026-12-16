@@ -53,6 +53,8 @@ export const ACTIVITY_LOGS = {
       delivery: "Delivery",
       courier: "Courier",
       refund: "Refunds",
+      // 130: a card dispute's every status change.
+      dispute: "Card disputes",
     },
     subject: "Package",
   },

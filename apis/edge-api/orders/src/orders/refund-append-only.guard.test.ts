@@ -117,16 +117,17 @@ describe("public.refund is append-only except for its state machine (055)", () =
     expect(files.length).toBeGreaterThan(40);
     expect(files.some((f) => f.endsWith("payments/refunds/repository.ts"))).toBe(true);
 
-    // It must find the three real transitions, or the column check is vacuous.
+    // It must find the real transitions, or the column check is vacuous: the three of the money moving, and 130's three
+    // for a refund held while its payment is disputed (released in bulk, released by staff, called off by staff).
     const found = assignedColumns(readFileSync(join(repoRoot, REFUND_REPOSITORY), "utf8"));
-    expect(found).toHaveLength(3);
+    expect(found).toHaveLength(6);
     expect(new Set(found.flatMap((f) => f.columns))).toEqual(MUTABLE);
   });
 
   it("every transition names the states it may leave - a settled refund is never reopened", () => {
     for (const { where } of assignedColumns(readFileSync(join(repoRoot, REFUND_REPOSITORY), "utf8"))) {
       expect(where, "an UPDATE on public.refund with no status guard can reopen a terminal refund").toMatch(
-        /status (= 'submitting'|IN \('submitting', 'submitted'\))/,
+        /status (= 'submitting'|= 'held'|IN \('submitting', 'submitted'\))/,
       );
     }
   });

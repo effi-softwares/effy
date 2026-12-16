@@ -19,11 +19,13 @@ export const handler = async (
 ): Promise<VerifyAuthChallengeEvent> => {
   const params = event.request.privateChallengeParameters ?? {};
 
-  // 124: a PIN ticket, for the driver pool only. `mode` is server-side: the client can neither see nor set it.
+  // 124: a PIN ticket (driver pool); 132: a native Apple sign-in's ticket (customer pool). `mode` is server-side: the
+  // client can neither see nor set it.
   if (params["mode"] === "ticket") {
     const offered = decodeOffered(params["offered"]);
+    const audience = audienceForPool(event.userPoolId)?.audience;
     const correct =
-      audienceForPool(event.userPoolId)?.audience === "driver" &&
+      (audience === "driver" || audience === "customer") &&
       offered !== null &&
       event.request.userNotFound !== true &&
       verifyTicket(normalizeAnswer(event.request.challengeAnswer ?? ""), offered, Math.floor(Date.now() / 1000));

@@ -10,6 +10,7 @@ import type {
   DriverEmploymentStatus,
 } from "@effy/shared-types";
 import { isReviewDriverSql } from "@effy/edge-shared/review";
+import { OPERATING_TZ } from "@effy/shared-types";
 import type pg from "pg";
 
 import { listForDriver, summariseForDrivers } from "../capabilities/repository";
@@ -182,7 +183,7 @@ const PROFILE_SELECT = `
 /** `accountState` is filled in by the service. */
 export async function getDriver(
   id: string,
-): Promise<(Omit<AdminDriverProfile, "accountState" | "pin" | "phoneSession"> & { workEmail: string }) | null> {
+): Promise<(Omit<AdminDriverProfile, "accountState" | "pin" | "phoneSession" | "retention" | "personalErased"> & { workEmail: string }) | null> {
   const res = await query<ProfileRow>(PROFILE_SELECT, [id]);
   const r = res.rows[0];
   if (!r) return null;
@@ -319,12 +320,15 @@ export async function setStatus(
   write: (tx: pg.PoolClient, driverId: string) => Promise<void>,
 ): Promise<string | null> {
   return withTransaction(async (tx) => {
+    // 131: the day a driver left starts the clock on their data; a return before it is erased stops it.
     const res = await tx.query<{ work_email: string }>(
       `UPDATE public.driver
-          SET status = $2, status_reason = $3, status_changed_at = now(), updated_at = now()
+          SET status = $2, status_reason = $3, status_changed_at = now(), updated_at = now(),
+              left_on = CASE WHEN $2 = 'offboarded' THEN COALESCE(CASE WHEN status = 'offboarded' THEN left_on END, (now() AT TIME ZONE $4)::date)
+                             ELSE NULL END
         WHERE id = $1
         RETURNING work_email`,
-      [id, status, reason],
+      [id, status, reason, OPERATING_TZ],
     );
     const email = res.rows[0]?.work_email;
     if (!email) return null;
@@ -332,3 +336,10 @@ export async function setStatus(
     return email;
   });
 }
+
+/** 131: a departed driver whose personal details were erased cannot be brought back - they are added again as new. */
+export async function isPersonalErased(id: string): Promise<boolean> {
+  const r = await query<{ erased: boolean }>(`SELECT personal_erased_at IS NOT NULL AS erased FROM public.driver WHERE id = $1`, [id]);
+  return r.rows[0]?.erased === true;
+}
+

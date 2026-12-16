@@ -114,6 +114,29 @@ variable "google_client_secret" {
   sensitive   = true
 }
 
+variable "apple" {
+  description = <<-EOT
+    132: Sign in with Apple. CUSTOMER POOL ONLY (constitution v4.7.0); null everywhere else, and null until the paid Apple
+    developer account exists. `services_id` is the web Services ID (its return URL is https://<hosted domain>/oauth2/idpresponse),
+    `team_id` and `key_id` name the Sign in with Apple key. All operator-owned; Terraform can wire them, not create them.
+    `domain_prefix` is used only when Google is off (Google's prefix wins otherwise - one hosted domain per pool).
+  EOT
+  type = object({
+    services_id   = string
+    team_id       = string
+    key_id        = string
+    domain_prefix = string
+  })
+  default = null
+}
+
+variable "apple_private_key" {
+  description = "132: the Sign in with Apple key (.p8 contents). Sensitive, from SSM SecureString, never a committed .tfvars."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 variable "pre_sign_up_lambda_arn" {
   description = "Pre-sign-up trigger. On the customer pool this is the ACCOUNT-LINKING trigger: it links a Google identity into the NATIVE profile so one person is one `sub` (FR-011), and it REFUSES to link unless the IdP asserts a verified email (FR-012) — linking on an unverified email is an account-takeover primitive, not a convenience."
   type        = string

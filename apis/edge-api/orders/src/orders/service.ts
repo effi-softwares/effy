@@ -27,6 +27,7 @@ import { judgePromise } from "./promise";
 import { consignmentsFor, nextCourierPickup, parseClock } from "@effy/edge-shared/delivery";
 import * as refundRepo from "./refunds";
 import { assignmentsFor } from "./assignments";
+import { disputesForOrder } from "../disputes/service";
 import * as repo from "./repository";
 
 // The stage word and refund statuses come from the shared library, as the shopper's page does.
@@ -297,7 +298,7 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
   if (!order) return null;
 
   // In parallel: each RDS hop is ~135 ms.
-  const [itemRows, packageRows, refundRows, refundLineRows, proposedRows, requestRow] =
+  const [itemRows, packageRows, refundRows, refundLineRows, proposedRows, requestRow, disputes] =
     await Promise.all([
       repo.items(orderId),
       repo.packages(orderId),
@@ -305,6 +306,7 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
       refundRepo.refundLines(orderId),
       refundRepo.proposedRefunds(orderId),
       refundRepo.refundRequest(orderId),
+      disputesForOrder(orderId),
     ]);
   // A second hop, only when an open request exists.
   const requestItemRows = requestRow ? await refundRepo.refundRequestItems(requestRow.request_id) : [];
@@ -405,6 +407,8 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
       order.delivery_handover === null && order.delivery_note === null
         ? null
         : { handover: order.delivery_handover, note: order.delivery_note },
+
+    disputes,
 
     // Finished only when every package has arrived.
     finished: packageRows.length > 0 && awaitingArrival === 0,

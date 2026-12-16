@@ -72,3 +72,17 @@ export async function listZones(): Promise<{ id: string; name: string }[]> {
   if (Array.isArray(res)) return res
   return res.items ?? []
 }
+
+/** 131: an administrator erases a departed driver's personal details now. `confirm` is the driver's name, typed. */
+export function erasePersonal(driverId: string, confirm: string): Promise<AdminDriverProfile> {
+  return api.post<AdminDriverProfile>(`/fleet/v1/drivers/${driverId}/erase-personal`, { confirm })
+}
+
+/** 131: keep a departed driver's data for now, with a reason. */
+export function holdErasure(driverId: string, reason: string): Promise<AdminDriverProfile> {
+  return api.post<AdminDriverProfile>(`/fleet/v1/drivers/${driverId}/erasure-hold`, { reason })
+}
+
+export function releaseErasureHold(driverId: string): Promise<AdminDriverProfile> {
+  return api.delete<AdminDriverProfile>(`/fleet/v1/drivers/${driverId}/erasure-hold`)
+}

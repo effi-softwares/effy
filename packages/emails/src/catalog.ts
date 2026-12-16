@@ -59,6 +59,10 @@ export const CATALOG: Readonly<Record<TemplateId, SendPolicy>> = {
 
   "staff-invitation": { audiences: ["back-office"], sentBy: "platform", onSendFailure: "throw" },
   "staff-admin-granted": { audiences: ["back-office"], sentBy: "platform", onSendFailure: "swallow" },
+  // 130: to the operational mailbox only.
+  "staff-dispute": { audiences: ["back-office"], sentBy: "platform", onSendFailure: "swallow" },
+  // 131: to the operational mailbox only.
+  "staff-driver-data-hold": { audiences: ["back-office"], sentBy: "platform", onSendFailure: "swallow" },
   "driver-pin": { audiences: ["driver"], sentBy: "platform", onSendFailure: "swallow" },
   "driver-welcome": { audiences: ["driver"], sentBy: "platform", onSendFailure: "swallow" },
   "shop-welcome": { audiences: ["shop"], sentBy: "platform", onSendFailure: "swallow" },

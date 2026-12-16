@@ -19,6 +19,7 @@ import {
   KEPT_ITEMS,
   PUBLIC_DELETION_TIMELINE,
 } from "../../shared-types/src/account-deletion"
+import { DRIVER_PERSONAL_DAYS, DRIVER_WORK_YEARS } from "../../shared-types/src/driver-retention"
 import { retainedAfterDeletion, subProcessors } from "./inventory"
 
 describe("legal document catalogue", () => {
@@ -130,6 +131,17 @@ describe("driver documents - for the driver app, never the customer's", () => {
 
     it("states the delivery-photo period the erasure job uses", () => {
       expect(notice).toContain(`removed ${DELIVERY_PHOTO_DAYS} days after the delivery`)
+    })
+
+    it("131: states the two periods the clean-up uses, and the gap is filled", () => {
+      expect(notice).not.toContain("[DRIVER_RECORD_RETENTION]")
+      expect(notice).toContain(`for ${DRIVER_PERSONAL_DAYS} days after you leave`)
+      expect(notice).toContain(`for ${DRIVER_WORK_YEARS} years after you leave`)
+      expect(notice).toContain(`kept for ${DRIVER_PERSONAL_DAYS} days and then erased, and your work record is kept for ${DRIVER_WORK_YEARS} years`)
+    })
+
+    it("131: has the section the app's Your account and data page shows", () => {
+      expect(getDocument("driver-privacy").body).toMatch(/^## Your account and data$/m)
     })
   })
 })

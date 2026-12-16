@@ -56,7 +56,7 @@ function paymentStateSql(total: string, refunded: string, pending: string): stri
 const REFUND_TOTALS = `
   LEFT JOIN LATERAL (
     SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status = 'succeeded'), 0)                  AS settled,
-           COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('submitting', 'submitted')), 0) AS pending
+           COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('submitting', 'submitted', 'held')), 0) AS pending
       FROM public.refund r
      WHERE r.order_id = o.id
   ) rf ON true`;

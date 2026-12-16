@@ -4,6 +4,8 @@ import { withActivityLog } from "@effy/web-kit/activity-log"
 
 import { courierList, CourierScreen } from "@/features/orders/CourierScreen"
 import { OrderDetailScreen } from "@/features/orders/OrderDetailScreen"
+import { DisputeDetailScreen } from "@/features/disputes/DisputeDetailScreen"
+import { disputesList, DisputesScreen } from "@/features/disputes/DisputesScreen"
 import { ordersList } from "@/features/orders/list"
 import { OrdersListScreen } from "@/features/orders/OrdersListScreen"
 import { DispatchDayScreen } from "@/features/dispatch/DispatchDayScreen"
@@ -24,6 +26,26 @@ export const ordersHandoverRoute = createRoute({
   validateSearch: (raw: Record<string, unknown>) => courierList.validateSearch(raw),
   component: CourierScreen,
 })
+
+// 130: card disputes.
+export const ordersDisputesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "orders/disputes",
+  validateSearch: (raw: Record<string, unknown>) => disputesList.validateSearch(raw),
+  component: DisputesScreen,
+})
+
+export const disputeDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "orders/disputes/$disputeId",
+  validateSearch: (raw: Record<string, unknown>) => withActivityLog(raw),
+  component: DisputeDetailRouteComponent,
+})
+
+function DisputeDetailRouteComponent() {
+  const { disputeId } = disputeDetailRoute.useParams()
+  return <DisputeDetailScreen disputeId={disputeId} />
+}
 
 export const ordersAssignmentsRoute = createRoute({
   getParentRoute: () => appRoute,

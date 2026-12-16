@@ -40,6 +40,8 @@ export const LIVE_KINDS = [
   "phone",
   // Store review access, a review account, a code or the demo work changed (129). Back-office only.
   "reviewers",
+  // A card dispute was recorded or moved on, or a refund held for one was settled (130). Back-office only.
+  "disputes",
 ] as const;
 
 export type LiveKind = (typeof LIVE_KINDS)[number];

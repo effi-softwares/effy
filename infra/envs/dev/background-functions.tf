@@ -118,6 +118,22 @@ locals {
       threshold = 1
       stops     = "080 - late courier parcels (at the hub, at a supplier, with the courier) are no longer being counted, so the courier-late alarms cannot fire on a real parcel (they will fire on the missing data instead)."
     }
+    # 130 - the staff emails about card disputes (opened, reminders, outcome).
+    dispute-mail = {
+      function  = "effy-edge-admin-${var.env}-disputeMail"
+      period    = 900
+      periods   = 2
+      threshold = 1
+      stops     = "130 - staff are no longer emailed about card disputes or reminded before a deadline (the card-dispute-opened alarm still fires). Check back-office > Orders > Disputes by hand until it is fixed."
+    }
+    # 131 - a departed driver's data.
+    driver-retention = {
+      function  = "effy-edge-fleet-${var.env}-driverRetention"
+      period    = 86400
+      periods   = 1
+      threshold = 1
+      stops     = "131 - departed drivers' personal details are no longer being erased on the date the privacy notice gives. Check the fleet function's logs; nothing is lost by waiting a day."
+    }
     # 113 - the clean-ups (housekeeping.tf adds their staleness alarms).
     unpaid-orders = {
       function  = "effy-edge-commerce-${var.env}-unpaidOrders"

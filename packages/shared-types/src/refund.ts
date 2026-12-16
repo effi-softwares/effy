@@ -61,6 +61,8 @@ export type RefundStatus =
   | "failed"
   /** The provider would not accept the request. Terminal. */
   | "refused"
+  /** 130: made while the payment was disputed; not sent to the card until staff or the dispute's end release it. */
+  | "held"
 
 /** One refund, as staff see it. */
 export interface RefundDTO {

@@ -38,6 +38,7 @@ export * from "./lib/activity";
 export * from "./lib/capped-set";
 export * from "./lib/housekeeping";
 export * from "./lib/erasure-ledger";
+export * from "./lib/analytics-deletion";
 export * from "./lib/placed-order";
 export * from "./lib/shopper-handler";
 export * from "./status";

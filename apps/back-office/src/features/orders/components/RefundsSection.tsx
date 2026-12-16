@@ -297,6 +297,8 @@ const STATE_WORD: Record<string, string> = {
   succeeded: "Refunded",
   failed: "Failed - needs attention",
   refused: "Refused - cannot be retried",
+  // 130: a shop's refund made while the card was disputed; settled on the dispute's page.
+  held: "Held - the payment is disputed",
 }
 
 function actorText(r: RefundDTO): string {

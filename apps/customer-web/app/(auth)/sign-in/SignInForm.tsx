@@ -24,11 +24,10 @@ import { HAND_OVER_FAILED, handOverSession } from "../_lib/session-handoff"
 import { useStepHistory } from "../_lib/step-history"
 import { messageFor, useFieldValidation, type FieldConfig } from "../_lib/validation"
 import { CodeStep, type CodeOutcome } from "../_components/CodeStep"
-import { GoogleButton } from "../_components/GoogleButton"
+import { ProviderButtons } from "../_components/GoogleButton"
 import { ReasonNotice } from "../_components/ReasonNotice"
 import {
   AltJourney,
-  Divider,
   EmailChip,
   ErrorNote,
   Field,
@@ -328,17 +327,7 @@ export function SignInForm() {
 
         {!onPassword && (
           <>
-            <Divider />
-            <GoogleButton
-              label="Continue with Google"
-              testId="google-signin"
-              disabled={pending}
-              onUnavailable={(message) => {
-                // Measures demand for Google sign-in.
-                capture({ name: "auth_google_unavailable", props: { flow: "sign_in" } })
-                setError(message)
-              }}
-            />
+            <ProviderButtons flow="sign_in" next={next} disabled={pending} onError={setError} />
           </>
         )}
     </StepShell>

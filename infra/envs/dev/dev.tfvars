@@ -189,3 +189,6 @@ android_app_cert_sha256 = ["A1:1F:EB:BD:2E:36:C2:7B:71:E3:14:72:DF:AD:18:75:1F:F
   "55:BC:D6:13:27:4D:23:4A:88:41:70:75:00:39:B9:A0:81:32:63:A2:95:5F:18:B2:F7:6F:74:0A:03:A2:50:D7",]
 # apple_team_id: the paid Apple Developer account's team id (docs/observability-apple-blockers.md, "After paying").
 apple_team_id = ""
+
+# 130: dev takes test payments only.
+stripe_livemode = false

@@ -7,10 +7,12 @@ import { migrationSql } from "../../testing/migrations";
 import { finalizeSucceeded } from "../finalize";
 import { RefusedError, type CreateRefundInput, type PaymentGateway, type Refund, type WebhookEvent } from "../gateway";
 import {
-  CeilingExceededError, LineOverRefundedError, LinesNotYoursError, NotCancellableError, ProviderRefusedError,
+  CeilingExceededError, LineOverRefundedError, LinesNotYoursError, NotCancellableError, PaymentDisputedError, ProviderRefusedError,
   RefundOrderNotFoundError, RequestAlreadyOpenError, RequestNotFoundError,
 } from "./errors";
-import { createRefundRepository, recordRefundIn } from "./repository";
+import { cancelHeldRefund, createRefundRepository, recordRefundIn, releaseHeldRefund } from "./repository";
+import { claimDueEmails, claimReminders, recordDisputeEvent } from "../disputes";
+import type { DisputeEventData } from "../gateway";
 import { createRefundService, type IssueInput, type RefundService } from "./service";
 
 /**
@@ -610,4 +612,123 @@ SELECT id::text AS id FROM p`,
     await svc.reconcile({ olderThanSeconds: 60 });
     expect(await pointsBack(o.orderId)).toBe(500);
   });
+
+  // ── 130: card disputes ──────────────────────────────────────────────────────────────────────────────────────────
+  let dispSeq = 0;
+  const dispute = (intent: string, over: Partial<DisputeEventData> = {}): DisputeEventData => ({
+    id: `dp_${intent}`, paymentIntentId: intent, amountCents: 2600, currency: "AUD", reason: "fraudulent", status: "needs_response",
+    dueBy: new Date(Date.now() + 7 * 86_400_000).toISOString(), evidenceSubmitted: false, livemode: false,
+    createdAt: new Date(Date.now() - 60_000).toISOString(), eventCreatedAt: new Date(Date.now() - 50_000 + ++dispSeq).toISOString(),
+    movements: [], ...over,
+  });
+  const recordD = (eventId: string, d: DisputeEventData) => transact((tx) => recordDisputeEvent(tx, eventId, d));
+  const disputeRow = (pdi: string) =>
+    one<{ status: string; order_id: string | null; ended: boolean; opened_emailed: boolean }>(
+      `SELECT status, order_id::text, ended_at IS NOT NULL AS ended, opened_emailed_at IS NOT NULL AS opened_emailed
+         FROM public.payment_dispute WHERE provider_dispute_id = $1`,
+      [pdi],
+    );
+
+  it("130: a dispute is recorded once against its order, with its history, its money and one opening email", async () => {
+    const o = await paidOrder();
+    const d1 = dispute(o.intent, { movements: [{ id: `txn_${o.intent}`, amountCents: -2600, feeCents: 2500, currency: "AUD", createdAt: new Date().toISOString() }] });
+    const first = await recordD(`evt_${o.intent}_1`, d1);
+    expect(first).toMatchObject({ orderId: o.orderId, firstSight: true, status: "needs_response", released: [] });
+    // The same event again (a redelivery that slipped past stripe_event) changes nothing.
+    const again = await recordD(`evt_${o.intent}_1`, d1);
+    expect(again).toMatchObject({ firstSight: false });
+    // One opening email, claimed once however often the sender runs.
+    const mine = (xs: { disputeId: string; kind: string }[]) => xs.filter((x) => x.disputeId === first.disputeId).map((x) => x.kind);
+    expect(mine(await transact((tx) => claimDueEmails(tx)))).toEqual(["opened"]);
+    expect(mine(await transact((tx) => claimDueEmails(tx)))).toEqual([]);
+    expect(await count(`SELECT 1 FROM public.payment_dispute WHERE order_id = $1`, [o.orderId])).toBe(1);
+    expect(await count(`SELECT 1 FROM public.payment_dispute_event e JOIN public.payment_dispute d ON d.id = e.dispute_id WHERE d.order_id = $1`, [o.orderId])).toBe(1);
+    expect(await one<{ direction: string; amount: string; fee: string }>(
+      `SELECT m.direction, m.amount::text AS amount, m.fee::text AS fee FROM public.payment_dispute_movement m JOIN public.payment_dispute d ON d.id = m.dispute_id WHERE d.order_id = $1`, [o.orderId],
+    )).toEqual({ direction: "taken", amount: "26.00", fee: "25.00" });
+  });
+
+  it("130: an older event never moves a dispute back, and an unknown payment is recorded with no order", async () => {
+    const o = await paidOrder();
+    const newer = dispute(o.intent, { status: "under_review", evidenceSubmitted: true });
+    const older = { ...dispute(o.intent), eventCreatedAt: new Date(Date.parse(newer.eventCreatedAt) - 10_000).toISOString() };
+    await recordD(`evt_${o.intent}_n`, newer);
+    await recordD(`evt_${o.intent}_o`, older);
+    expect((await disputeRow(`dp_${o.intent}`)).status).toBe("under_review");
+
+    const ghost = await recordD("evt_ghost", dispute("pi_nobody"));
+    expect(ghost.orderId).toBeNull();
+    expect((await disputeRow("dp_pi_nobody")).order_id).toBeNull();
+  });
+
+  it("130: while a dispute is open staff refunds and cancellations are refused, a customer is told only 'can't cancel'", async () => {
+    const o = await paidOrder();
+    await recordD(`evt_${o.intent}`, dispute(o.intent));
+    await expect(svc.issue(goodwill(o.orderId, "3.00"))).rejects.toBeInstanceOf(PaymentDisputedError);
+    await expect(svc.cancel({ orderId: o.orderId, customerId: null, actorKind: "back_office", actorSub: "staff-1" })).rejects.toBeInstanceOf(PaymentDisputedError);
+    await expect(svc.cancel({ orderId: o.orderId, customerId: o.customerId, actorKind: "customer", actorSub: "cust" })).rejects.toBeInstanceOf(NotCancellableError);
+    expect(await refunds(o.orderId)).toEqual([]);
+    expect(provider.calls).toHaveLength(0);
+  });
+
+  it("130: an early warning does not block refunds", async () => {
+    const o = await paidOrder();
+    await recordD(`evt_${o.intent}`, dispute(o.intent, { status: "warning_needs_response" }));
+    await expect(svc.issue(goodwill(o.orderId, "3.00"))).resolves.toMatchObject({ status: "submitted" });
+  });
+
+  it("130: a shop's refund is held, unsent and counted; a won dispute releases it to be sent", async () => {
+    const o = await paidOrder();
+    await recordD(`evt_${o.intent}_a`, dispute(o.intent));
+    const held = await svc.issue(items(o.orderId, [{ orderItemId: o.item.Tracked!, quantity: 1 }], { actorKind: "shop", actorSub: "mgr-1", onDispute: "hold" }));
+    expect(held).toMatchObject({ status: "held", amount: "5.00" });
+    expect(provider.calls).toHaveLength(0);
+    // Held money counts: the same unit can't be refunded again.
+    await expect(svc.issue(items(o.orderId, [{ orderItemId: o.item.Tracked!, quantity: 2 }], { actorKind: "shop", actorSub: "mgr-1", onDispute: "hold" })))
+      .rejects.toBeInstanceOf(LineOverRefundedError);
+
+    const won = await recordD(`evt_${o.intent}_b`, dispute(o.intent, { status: "won" }));
+    expect((await transact((tx) => claimDueEmails(tx))).filter((x) => x.disputeId === won.disputeId).map((x) => x.kind)).toContain("outcome");
+    expect(won.released).toEqual([held.refundId]);
+    expect(await svc.submitRecorded(held.refundId, { tell: true })).toMatchObject({ status: "submitted" });
+    expect(provider.calls).toHaveLength(1);
+  });
+
+  it("130: after a loss, held refunds wait for staff, and no refund returns what the bank took back", async () => {
+    const o = await paidOrder();
+    await recordD(`evt_${o.intent}_a`, dispute(o.intent, { amountCents: 2000 }));
+    const held = await svc.issue(goodwill(o.orderId, "1.00", { actorKind: "shop", actorSub: "mgr-1", onDispute: "hold" }));
+    const lost = await recordD(`evt_${o.intent}_b`, dispute(o.intent, { amountCents: 2000, status: "lost" }));
+    expect(lost.released).toEqual([]);
+    expect((await disputeRow(`dp_${o.intent}`)).ended).toBe(true);
+
+    // 26.00 paid, 20.00 taken back by the bank, 1.00 held: 5.00 is all that can still be refunded.
+    await expect(svc.issue(goodwill(o.orderId, "5.01"))).rejects.toBeInstanceOf(CeilingExceededError);
+    expect(await cancelHeldRefund(pool, held.refundId)).toBe(true);
+    expect(await releaseHeldRefund(pool, held.refundId)).toBe(false);
+    expect((await refunds(o.orderId)).map((r) => r.status)).toEqual(["refused"]);
+  });
+
+  it("130: reminders - three days and one day before, once each, never once evidence is sent or it has ended", async () => {
+    const day = 86_400_000;
+    const opened = new Date(Date.now() - 3 * day).toISOString();
+    const make = async (due: number, over: Partial<DisputeEventData> = {}) => {
+      const o = await paidOrder();
+      return (await recordD(`evt_${o.intent}_r`, dispute(o.intent, { dueBy: new Date(Date.now() + due).toISOString(), createdAt: opened, ...over }))).disputeId;
+    };
+    const threeDays = await make(2.5 * day);
+    const oneDay = await make(0.5 * day);
+    const answered = await make(0.5 * day, { evidenceSubmitted: true, status: "under_review" });
+    const later = await make(6 * day);
+    const fresh = await make(2.5 * day, { createdAt: new Date().toISOString() });
+
+    const first = await transact((tx) => claimReminders(tx));
+    expect(first).toEqual(expect.arrayContaining([threeDays, oneDay]));
+    expect(first).not.toContain(answered);
+    expect(first).not.toContain(later);
+    // Opened today: its opening email already said when.
+    expect(first).not.toContain(fresh);
+    expect(await transact((tx) => claimReminders(tx))).toEqual([]);
+  });
 });
+

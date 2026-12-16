@@ -13,6 +13,8 @@ import type { RefundStatus as ProviderRefundStatus } from "../gateway";
 export const REFUND_SUBMITTING = "submitting";
 export const REFUND_SUBMITTED = "submitted";
 export const REFUND_SUCCEEDED = "succeeded";
+/** 130: recorded while the payment is disputed and not sent; released when the dispute ends, or by staff. */
+export const REFUND_HELD = "held";
 export const REASON_ITEM_NOT_SUPPLIED = "item_not_supplied";
 export const REASON_ITEM_UNUSABLE = "item_unusable";
 export const REASON_ORDER_CANCELLED = "order_cancelled";

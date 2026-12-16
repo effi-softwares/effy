@@ -16,7 +16,8 @@ import { FleetError } from "./errors";
 
 const NOT_FOUND = "https://effyshopping.com/problems/not-found";
 
-export type GuardLevel = "read" | "mutate";
+/** 131: `admin` - erasing or holding a departed driver's data is an administrator's decision. */
+export type GuardLevel = "read" | "mutate" | "admin";
 
 export type GuardResult = { sub: string } | { deny: APIGatewayProxyStructuredResultV2 };
 
@@ -43,7 +44,8 @@ export async function guard(
     };
   }
   try {
-    const ok = level === "read" ? await isActiveStaff(sub) : await hasStaffRole(sub, OUTWARD_ACTION_ROLES);
+    const ok =
+      level === "read" ? await isActiveStaff(sub) : level === "admin" ? await hasStaffRole(sub, ["admin"]) : await hasStaffRole(sub, OUTWARD_ACTION_ROLES);
     if (!ok) return { deny: forbidden(scope) };
   } catch (err) {
     scope.log.error(

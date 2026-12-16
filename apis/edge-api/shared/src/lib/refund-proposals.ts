@@ -28,7 +28,7 @@ const UNRESOLVED_SHORTFALL = `
                 FROM public.refund_line rl
                 JOIN public.refund r ON r.id = rl.refund_id
                WHERE rl.order_item_id = oi.id
-                 AND r.status IN ('submitting','submitted','succeeded','failed')), 0)
+                 AND r.status IN ('submitting','submitted','succeeded','failed','held')), 0)
         -- ⚠ A human looked and said no. The ONLY thing about a proposal that is stored, because it is
         -- the one fact the derivation cannot hold.
         AND NOT EXISTS (

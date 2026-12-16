@@ -4,6 +4,7 @@
 // never edit or reactivate an existing one.
 import {
   AdminCreateUserCommand,
+  AdminDeleteUserCommand,
   AdminDisableUserCommand,
   AdminEnableUserCommand,
   AdminGetUserCommand,
@@ -92,3 +93,14 @@ export async function enableDriverUser(email: string): Promise<void> {
 export async function globalSignOutDriver(sub: string): Promise<void> {
   await getClient().send(new AdminUserGlobalSignOutCommand({ UserPoolId: poolId(), Username: sub }));
 }
+
+/** 131: a departed driver's sign-in account goes with their personal details. One already gone counts as done. */
+export async function deleteDriverUser(email: string): Promise<void> {
+  try {
+    await getClient().send(new AdminDeleteUserCommand({ UserPoolId: poolId(), Username: email }));
+  } catch (err) {
+    if (err instanceof UserNotFoundException) return;
+    throw err;
+  }
+}
+

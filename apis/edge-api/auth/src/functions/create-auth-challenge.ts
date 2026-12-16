@@ -47,7 +47,9 @@ export const handler = async (
   // 124: a driver who has just entered their PIN on a registered Effy phone. The ticket is taken once, on the first
   // call, and no email is sent; a later call in the same session keeps the ticket it was opened with. No ticket (or a
   // store that is away) is today's emailed code.
-  if (profile.audience === "driver") {
+  // 132 (constitution v4.7.0): a customer who has just signed in with Apple's native sheet - the customer service verified
+  // Apple's token and left the ticket. Same mechanism, offered once, no email.
+  if (profile.audience === "driver" || profile.audience === "customer") {
     const ticket =
       ticketFromSession(session) ??
       (session.length === 0 && !userNotFound
@@ -57,9 +59,12 @@ export const handler = async (
       event.response.publicChallengeParameters = { kind: "ticket" };
       event.response.privateChallengeParameters = { mode: "ticket", offered: encodeOffered(ticket) };
       event.response.challengeMetadata = encodeOffered(ticket);
-      emit("pin_ticket_offered", event.userPoolId);
+      emit(profile.audience === "driver" ? "pin_ticket_offered" : "apple_ticket_offered", event.userPoolId);
       return event;
     }
+  }
+
+  if (profile.audience === "driver") {
 
     // 129: a store review driver signs in with its reusable code, and is never emailed one. Decided once, on the
     // session's first call; a retry keeps what was decided (an open offer, or closed).

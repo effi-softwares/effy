@@ -55,6 +55,18 @@ export function cognitoConfig() {
   }
 }
 
+/**
+ * 132: which outside sign-ins the storefront offers - each switched on per environment at build time, and only with the
+ * hosted domain they need. Off is no button at all.
+ */
+export function signInSwitches(): { google: boolean; apple: boolean } {
+  const domain = Boolean(process.env.NEXT_PUBLIC_COGNITO_DOMAIN)
+  return {
+    google: domain && process.env.NEXT_PUBLIC_SIGN_IN_GOOGLE === "on",
+    apple: domain && process.env.NEXT_PUBLIC_SIGN_IN_APPLE === "on",
+  }
+}
+
 /** PostHog. Analytics is consent-gated (Principle VII) - see lib/telemetry.ts. */
 export function posthogConfig() {
   return {
