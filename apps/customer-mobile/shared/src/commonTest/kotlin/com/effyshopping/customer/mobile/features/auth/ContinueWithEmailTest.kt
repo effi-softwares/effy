@@ -3,6 +3,7 @@ package com.effyshopping.customer.mobile.features.auth
 import com.effyshopping.customer.mobile.core.auth.AuthDriver
 import com.effyshopping.customer.mobile.core.auth.AuthError
 import com.effyshopping.customer.mobile.core.auth.AuthStep
+import com.effyshopping.customer.mobile.features.auth.domain.SignInProvider
 import com.effyshopping.customer.mobile.core.auth.Session
 import com.effyshopping.customer.mobile.features.auth.domain.ContinueWithEmail
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,7 @@ class ContinueWithEmailTest {
         override suspend fun confirmOtp(code: String): AuthStep = error("not used")
         override suspend fun resendSignInCode(email: String): AuthStep = error("not used")
         override suspend fun startPasswordReset(email: String): AuthStep = error("not used")
+        override suspend fun signInWithProvider(provider: SignInProvider): AuthStep = error("not used")
         override suspend fun signOut() = Unit
     }
 

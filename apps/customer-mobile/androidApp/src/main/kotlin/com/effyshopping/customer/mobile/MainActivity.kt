@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.effyshopping.customer.mobile.app.App
+import com.effyshopping.customer.mobile.core.auth.AmplifyAuthDriver
 import com.effyshopping.customer.mobile.core.push.PushOpen
 import com.effyshopping.mobile.kit.update.AndroidStoreUpdater
 import androidx.lifecycle.lifecycleScope
@@ -66,6 +67,8 @@ class MainActivity : ComponentActivity() {
         // 121: the update gate's Play In-App Updates need this activity (its result launcher is registered here, before
         // the activity starts).
         (container.storeUpdater as? AndroidStoreUpdater)?.attach(this)
+        // 132: Google / Apple sign-in opens its Custom Tab over this activity.
+        (container.authDriver as? AmplifyAuthDriver)?.attach(this)
         // Opened by tapping a notification: the shell opens what it was about.
         PushOpen.consume(intent)?.let { container.openedNotification.value = it }
         // 116: opened from an Effy link (Android App Links): the shell opens its screen.

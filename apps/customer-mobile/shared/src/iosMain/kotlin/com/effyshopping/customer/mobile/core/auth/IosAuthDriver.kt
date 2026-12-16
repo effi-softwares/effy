@@ -2,6 +2,7 @@ package com.effyshopping.customer.mobile.core.auth
 
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
+import com.effyshopping.customer.mobile.features.auth.domain.SignInProvider
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,6 +57,10 @@ class IosAuthDriver(private val bridge: IosAuthBridge) : AuthDriver {
     override suspend fun signInWithEmailOtp(email: String): AuthStep =
         mapResult(await { cb -> bridge.signInWithEmailOtp(email, cb) })
 
+    /** 132: Google (and Apple, until T012's native sheet) through the hosted domain in an `ASWebAuthenticationSession`. */
+    override suspend fun signInWithProvider(provider: SignInProvider): AuthStep =
+        mapResult(await { cb -> bridge.signInWithWebUI(if (provider == SignInProvider.Google) "google" else "apple", cb) })
+
     override suspend fun confirmOtp(code: String): AuthStep =
         mapResult(await { cb -> bridge.confirmOtp(code, cb) })
 
@@ -96,6 +101,9 @@ class IosAuthDriver(private val bridge: IosAuthBridge) : AuthDriver {
         "codeExpired" -> AuthError.CodeExpired
         "rateLimited" -> AuthError.RateLimited()
         "network" -> AuthError.Network
+        "cancelled" -> AuthError.Cancelled
+        "unverified" -> AuthError.ProviderUnverified
+        "unavailable" -> AuthError.Unavailable
         else -> AuthError.Unexpected
     }
 
@@ -117,7 +125,8 @@ data class BridgeSessionResult(val outcome: String, val session: BridgeSession? 
 /**
  * A flat auth result the Swift bridge returns. [outcome] is one of `done` | `otp` | `signupConfirm` |
  * `failed`; [errorKind] (on `failed`) is one of `invalidCredentials` | `accountExists` | `notConfirmed` |
- * `codeIncorrect` | `codeExpired` | `rateLimited` | `network` | `unexpected`. Kept primitive so Swift constructs it trivially.
+ * `codeIncorrect` | `codeExpired` | `rateLimited` | `network` | `unexpected`, and from [IosAuthBridge.signInWithWebUI] (132)
+ * `cancelled` | `unverified` | `unavailable`. Kept primitive so Swift constructs it trivially.
  */
 data class BridgeAuthResult(
     val outcome: String,
@@ -139,6 +148,8 @@ interface IosAuthBridge {
     fun signInWithPassword(email: String, password: String, onResult: (BridgeAuthResult) -> Unit)
     fun signInWithEmailOtp(email: String, onResult: (BridgeAuthResult) -> Unit)
     fun confirmOtp(code: String, onResult: (BridgeAuthResult) -> Unit)
+    /** 132: [provider] is `google` | `apple`: the hosted domain's page for it, `done` or `failed`. */
+    fun signInWithWebUI(provider: String, onResult: (BridgeAuthResult) -> Unit)
     fun resendSignUpCode(email: String, onResult: (BridgeAuthResult) -> Unit)
     fun startPasswordReset(email: String, onResult: (BridgeAuthResult) -> Unit)
     fun signOut(onResult: () -> Unit)

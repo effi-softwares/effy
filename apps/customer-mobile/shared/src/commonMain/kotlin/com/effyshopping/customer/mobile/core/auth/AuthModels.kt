@@ -55,6 +55,16 @@ sealed interface AuthError {
     data class RateLimited(val retryAfterSeconds: Long? = null) : AuthError
 
     data object Network : AuthError
+
+    /** 132: the shopper closed Google's or Apple's page. Nothing changed, and nothing is said. */
+    data object Cancelled : AuthError
+
+    /**
+     * 132: the linking trigger refused - the provider has not verified the email, so no account was linked or made
+     * (`SignInWords.unverified`).
+     */
+    data object ProviderUnverified : AuthError
+
     data object Unavailable : AuthError
     data object Unexpected : AuthError
 }

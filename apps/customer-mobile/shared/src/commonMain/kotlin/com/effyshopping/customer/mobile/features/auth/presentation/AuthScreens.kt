@@ -115,7 +115,13 @@ import com.effyshopping.customer.mobile.features.auth.domain.MAX_OTP_ATTEMPTS
 import com.effyshopping.customer.mobile.features.auth.domain.ResendSignInCode
 import com.effyshopping.customer.mobile.features.auth.domain.ResendSignUpCode
 import com.effyshopping.customer.mobile.features.auth.domain.ResendVerdict
+import com.effyshopping.customer.mobile.features.auth.domain.SignInProvider
 import com.effyshopping.customer.mobile.features.auth.domain.SignInWithPassword
+import com.effyshopping.customer.mobile.features.auth.domain.SignInWithProvider
+import com.effyshopping.customer.mobile.features.auth.domain.SignInWords
+import com.effyshopping.customer.mobile.features.auth.domain.offeredProviders
+import com.effyshopping.customer.mobile.core.config.AppConfig
+import com.effyshopping.customer.mobile.core.platform.platformTag
 import com.effyshopping.customer.mobile.features.auth.domain.StartPasswordReset
 import com.effyshopping.customer.mobile.features.auth.domain.cooldownAfterSend
 import com.effyshopping.customer.mobile.features.auth.domain.emailTypoFix
@@ -160,6 +166,10 @@ enum class AuthSubmission {
     ResendingCode,
     SigningIn,
     ResettingPassword,
+
+    /** 132: Google's or Apple's page is open in the system browser. */
+    ContinuingWithGoogle,
+    ContinuingWithApple,
 }
 
 /** The sign-in journey's one observable state. The address and [returnTo] are in it, so every step knows both. */
@@ -167,8 +177,6 @@ data class AuthUiState(
     val submission: AuthSubmission = AuthSubmission.Idle,
     val error: String? = null,
     val info: String? = null,
-    /** "Google sign-in is coming soon…" - said under the welcome's buttons, in place of the terms line. */
-    val notice: String? = null,
     /** The address in play, as the shopper typed it (normalised) - the code step says where to look. */
     val email: String = "",
     /** Wrong codes so far in this session. The platform's cap is 3 (`OTP_MAX_ATTEMPTS`). */
@@ -202,6 +210,7 @@ class AuthViewModel(
     private val continueWithEmailUseCase: ContinueWithEmail,
     private val confirmSignUpUseCase: ConfirmSignUp,
     private val signInWithPasswordUseCase: SignInWithPassword,
+    private val signInWithProviderUseCase: SignInWithProvider,
     private val confirmOtpUseCase: ConfirmOtp,
     private val resendSignInCodeUseCase: ResendSignInCode,
     private val resendSignUpCodeUseCase: ResendSignUpCode,
@@ -214,11 +223,33 @@ class AuthViewModel(
     val state = _state.asStateFlow()
 
     /** Clear what a step said on entering another; never the whole state (it holds the address the code went to). */
-    fun clearTransient() { _state.value = _state.value.copy(error = null, info = null, notice = null) }
+    fun clearTransient() { _state.value = _state.value.copy(error = null, info = null) }
 
-    /** Google and Apple are offered but not built yet (no federation on the pool): a tap says so plainly. */
-    fun showComingSoon(provider: String) {
-        _state.value = _state.value.copy(notice = "$provider sign-in is coming soon. For now, continue with your email.")
+    /**
+     * 132: "Continue with Google" / "Continue with Apple". The provider's page opens in the system browser; the linking
+     * trigger puts the identity into the one account for its verified email, so there is no join here - like the
+     * website, a first Google sign-in lands where the shopper began. Closing the page says nothing.
+     */
+    fun continueWith(provider: SignInProvider, returnTo: CustomerNavKey?) {
+        if (_state.value.loading) return
+        _state.value = AuthUiState(returnTo = returnTo)
+        val action = if (provider == SignInProvider.Google) AuthSubmission.ContinuingWithGoogle else AuthSubmission.ContinuingWithApple
+        launch(action) {
+            when (val step = signInWithProviderUseCase(provider)) {
+                is AuthStep.Done -> finishJourney(_state.value)
+                is AuthStep.Failed -> _state.value = _state.value.copy(error = providerMessage(provider, step.error))
+                // The hosted page has no code step; anything else is the provider not finishing.
+                else -> _state.value = _state.value.copy(error = SignInWords.unavailable(provider))
+            }
+        }
+    }
+
+    private fun providerMessage(provider: SignInProvider, e: AuthError): String? = when (e) {
+        AuthError.Cancelled -> null
+        AuthError.ProviderUnverified -> SignInWords.unverified(provider)
+        AuthError.Network -> "No connection. Check your network and try again."
+        is AuthError.RateLimited -> "Too many attempts. Please wait a little and try again."
+        else -> SignInWords.unavailable(provider)
     }
 
     /** "Continue" on the email step, and "Email me a code instead" on the password step. */
@@ -420,7 +451,7 @@ class AuthViewModel(
         AuthError.Network -> "No connection. Check your network and try again."
         AuthError.Unavailable -> "We're having trouble right now. Try again shortly."
         // Handled by the email step before it could be shown.
-        AuthError.AccountExists, AuthError.Unexpected -> "Something went wrong. Try again."
+        AuthError.AccountExists, AuthError.Unexpected, AuthError.Cancelled, AuthError.ProviderUnverified -> "Something went wrong. Try again."
     }
 
     private fun messageForApp(e: AppException): String = when (val error = e.error) {
@@ -449,7 +480,7 @@ internal fun CustomerNavigator.endSignIn(returnTo: CustomerNavKey?, landOnHome: 
 fun AuthRoutes(container: AppContainer, route: CustomerNavKey, onTopIcons: (Boolean?) -> Unit = {}) {
     val vm = viewModel {
         AuthViewModel(
-            container.continueWithEmail, container.confirmSignUp, container.signInWithPassword, container.confirmOtp,
+            container.continueWithEmail, container.confirmSignUp, container.signInWithPassword, container.signInWithProvider, container.confirmOtp,
             container.resendSignInCode, container.resendSignUpCode, container.startPasswordReset, container.confirmPasswordReset,
             container.session, container.navigator,
         )
@@ -465,7 +496,10 @@ fun AuthRoutes(container: AppContainer, route: CustomerNavKey, onTopIcons: (Bool
     }
 }
 
-/** The welcome: the blue ground under the status bar, the full cart, the headline, and the three ways in on a white panel. */
+/**
+ * The welcome: the blue ground under the status bar, the full cart, the headline, and the ways in on a white panel - Google
+ * and Apple only where this build offers them (`offeredProviders`: on iPhone, Google only with Apple), then email.
+ */
 @Composable
 private fun WelcomeScreen(container: AppContainer, vm: AuthViewModel, returnTo: CustomerNavKey?, onTopIcons: (Boolean?) -> Unit) {
     val state by vm.state.collectAsState()
@@ -501,30 +535,39 @@ private fun WelcomeScreen(container: AppContainer, vm: AuthViewModel, returnTo: 
                 .sheetBottomPadding(),
             verticalArrangement = Arrangement.spacedBy(EffySpacing.md),
         ) {
-            // The mark is never recoloured (Google's guidelines): the four-colour G, untinted.
-            EffySecondaryButton(
-                "Continue with Google",
-                onClick = { vm.showComingSoon("Google") },
-                leading = { Image(painterResource(Res.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(18.dp)) },
-            )
-            // The ink fill (black, white in dark) Apple's guidelines ask for, the logo in the label's colour.
-            EffyPrimaryButton(
-                "Continue with Apple",
-                onClick = { vm.showComingSoon("Apple") },
-                destructive = true,
-                leading = { Icon(painterResource(Res.drawable.ic_apple_logo), contentDescription = null, modifier = Modifier.size(18.dp)) },
-            )
+            val providers = remember { offeredProviders(AppConfig.googleSignIn, AppConfig.appleSignIn, platformTag()) }
+            if (SignInProvider.Google in providers) {
+                // The mark is never recoloured (Google's guidelines): the four-colour G, untinted.
+                EffySecondaryButton(
+                    SignInWords.CONTINUE_WITH_GOOGLE,
+                    onClick = { vm.continueWith(SignInProvider.Google, returnTo) },
+                    enabled = !state.loading,
+                    loading = state.busyWith(AuthSubmission.ContinuingWithGoogle),
+                    leading = { Image(painterResource(Res.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+            }
+            if (SignInProvider.Apple in providers) {
+                // The ink fill (black, white in dark) Apple's guidelines ask for, the logo in the label's colour.
+                EffyPrimaryButton(
+                    SignInWords.CONTINUE_WITH_APPLE,
+                    onClick = { vm.continueWith(SignInProvider.Apple, returnTo) },
+                    enabled = !state.loading,
+                    loading = state.busyWith(AuthSubmission.ContinuingWithApple),
+                    destructive = true,
+                    leading = { Icon(painterResource(Res.drawable.ic_apple_logo), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+            }
             EffyPrimaryButton(
                 "Continue with email",
                 onClick = { container.navigator.push(CustomerNavKey.SignInEmail(returnTo)) },
+                enabled = !state.loading,
                 leading = { Icon(painterResource(Res.drawable.lucide_mail), contentDescription = null, modifier = Modifier.size(20.dp)) },
             )
-            val notice = state.notice
-            if (notice != null) {
-                Text(notice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            } else {
-                TermsNotice(container, centred = true)
+            val error = state.error
+            if (error != null) {
+                EffyInlineError(error, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
             }
+            TermsNotice(container, centred = true)
         }
     }
 }

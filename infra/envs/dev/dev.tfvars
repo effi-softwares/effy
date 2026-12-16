@@ -69,7 +69,7 @@ ses_suppressed_reasons = []
 # EMAIL_OTP flow talks to Cognito directly and does not use them (data-model.md E4).
 auth_urls = {
   customer = {
-    callback_urls = ["http://localhost:3000/auth/callback", "effy-customer://auth/callback"]
+    callback_urls = ["http://localhost:3000/callback", "effy-customer://auth/callback"]
     logout_urls   = ["http://localhost:3000/", "effy-customer://signed-out"]
   }
   driver = {

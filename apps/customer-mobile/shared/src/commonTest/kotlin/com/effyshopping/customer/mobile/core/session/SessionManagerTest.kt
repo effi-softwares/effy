@@ -2,6 +2,7 @@ package com.effyshopping.customer.mobile.core.session
 
 import com.effyshopping.customer.mobile.core.auth.AuthDriver
 import com.effyshopping.customer.mobile.core.auth.AuthStep
+import com.effyshopping.customer.mobile.features.auth.domain.SignInProvider
 import com.effyshopping.customer.mobile.core.auth.Session
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
@@ -94,6 +95,7 @@ class SessionManagerTest {
             override suspend fun confirmOtp(code: String) = unused()
             override suspend fun resendSignInCode(email: String) = unused()
             override suspend fun startPasswordReset(email: String) = unused()
+            override suspend fun signInWithProvider(provider: SignInProvider) = unused()
             private fun unused(): AuthStep = error("not part of these tests")
         }
 

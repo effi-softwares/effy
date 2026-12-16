@@ -33,6 +33,11 @@ class ContinueWithEmail(private val authDriver: AuthDriver) {
     }
 }
 
+/** 132: Google or Apple - one account per verified email, whichever way in (the linking trigger decides). */
+class SignInWithProvider(private val authDriver: AuthDriver) {
+    suspend operator fun invoke(provider: SignInProvider): AuthStep = authDriver.signInWithProvider(provider)
+}
+
 /** Confirm a registration's emailed code. [email] is the route's stored (already-normalized) address. */
 class ConfirmSignUp(private val authDriver: AuthDriver) {
     suspend operator fun invoke(email: String, code: String): AuthStep =

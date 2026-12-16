@@ -5,7 +5,7 @@ verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
 **132-google-apple-sign-in** (2026-12-16, spec → plan → tasks → build, constitution **v4.7.0** approved the same day).
-**Partly built: backend, infrastructure and website done; the customer app not started. Not applied, deployed or walked.**
+**Partly built: backend, infrastructure, website and the customer app's Google done; the app's native Apple sheet not started. Not applied, deployed or walked.**
 Google and Apple sign-in for customers, always into the one account per verified email. Spec, plan, tasks:
 [specs/132-google-apple-sign-in/](specs/132-google-apple-sign-in/).
 - **Built**: Cognito module takes `apple` beside `google` (one hosted domain; `federation_providers` output); dev root
@@ -17,14 +17,23 @@ Google and Apple sign-in for customers, always into the one account per verified
   `20261216110000_apple_sign_in.sql`), issues 124's single-use ticket; the auth worker offers/accepts a ticket on the
   customer pool too. Erasure revokes Apple's authorization (`erasure/apple.ts`). Words and the iPhone rule
   (`offeredProviders`: Google on iPhone only with Apple) in `@effy/shared-types/sign-in-words.ts` + fixtures.
-- **Still to do**: the customer app (Android: Amplify web UI sign-in + OAuth config + redirect activity; iPhone: web UI for
-  Google, the native Apple sheet through the Swift bridge, the entitlement once the Apple account exists; the Kotlin twin
-  of the words; remove "coming soon"), the account-deletion statement and privacy policy naming the Google/Apple links,
+- **Customer app (Google, 2026-12-16)**: `AuthDriver.signInWithProvider` - Amplify's web UI in a Custom Tab (Android,
+  `AmplifyAuthDriver.attach(activity)` from `MainActivity`, Amplify's `HostedUIRedirectActivity` claims `effy-customer://`)
+  and a PRIVATE `ASWebAuthenticationSession` (iPhone, `SwiftAuthBridge.signInWithWebUI`; no browser on sign-out). The
+  Amplify config gains `oauth` only when a switch is on: build keys `COGNITO_AUTH_DOMAIN` (output `customer_auth_domain`),
+  `GOOGLE_SIGN_IN` / `APPLE_SIGN_IN` = `on` (a switch on without the domain fails the build). The welcome draws the buttons
+  by `offeredProviders` (Kotlin twin `SignInWords.kt`, pinned to the fixtures both ways) - so **Google never shows on an
+  iPhone until Apple is on**; "coming soon" is gone. A cancelled page says nothing; the trigger's refusal says
+  `googleUnverified`; the first-link failure is retried once, like the website. No join steps after Google (as the
+  website). ⚠ On Android, signing out of a Google session opens a Custom Tab briefly (Amplify clears the hosted cookie).
+- **Still to do**: the iPhone's native Apple sheet (T012, the Swift bridge + entitlement once the Apple account exists),
+  the account-deletion statement and privacy policy naming the Google/Apple links,
   the store privacy forms, per-source rate limiting on the Apple route.
 - **Operator steps (Google, dev)**: create the Google OAuth client (redirect `https://<hosted domain>/oauth2/idpresponse`),
   put its id/secret in SSM `/effy/dev/auth/customer/google_client_{id,secret}`, `make db-up`, set
   `customer_google_enabled = true` → `make apply` → `SERVICE=customer` → set `customer_pre_sign_up_lambda_arn` → `make apply`
-  again → `SERVICE=auth` → push customer-web. Never Google without the linking trigger.
+  again → `SERVICE=auth` → push customer-web → the app: `COGNITO_AUTH_DOMAIN=<make output customer_auth_domain>` and
+  `GOOGLE_SIGN_IN=on` in `apps/customer-mobile/secrets.properties`, then build. Never Google without the linking trigger.
 
 **131-driver-leaving-data** (2026-12-16, spec → plan → tasks → build). **Built; not migrated, deployed or walked.**
 A driver who leaves no longer keeps their personal details on the platform for ever. Operator decision 2026-12-16: personal

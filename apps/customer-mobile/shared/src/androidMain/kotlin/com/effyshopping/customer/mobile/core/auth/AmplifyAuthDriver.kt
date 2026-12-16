@@ -1,10 +1,13 @@
 package com.effyshopping.customer.mobile.core.auth
 
+import android.app.Activity
 import com.amplifyframework.auth.AuthException
+import com.amplifyframework.auth.AuthProvider
 import com.amplifyframework.auth.AuthUserAttribute
 import com.amplifyframework.auth.AuthUserAttributeKey
 import com.amplifyframework.auth.cognito.AWSCognitoAuthSession
 import com.amplifyframework.auth.cognito.exceptions.invalidstate.SignedInException
+import com.amplifyframework.auth.cognito.exceptions.service.UserCancelledException
 import com.amplifyframework.auth.cognito.options.AWSCognitoAuthSignInOptions
 import com.amplifyframework.auth.cognito.options.AuthFlowType
 import com.amplifyframework.auth.exceptions.NotAuthorizedException
@@ -19,6 +22,8 @@ import com.amplifyframework.hub.HubChannel
 import com.amplifyframework.kotlin.core.Amplify
 import com.effyshopping.customer.mobile.core.error.AppError
 import com.effyshopping.customer.mobile.core.error.AppException
+import com.effyshopping.customer.mobile.features.auth.domain.SignInProvider
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +118,62 @@ class AmplifyAuthDriver : AuthDriver {
         val options = AWSCognitoAuthSignInOptions.builder().authFlowType(AuthFlowType.USER_SRP_AUTH).build()
         mapSignIn(signInRecoveringFromStaleSession { Amplify.Auth.signIn(email, password, options) })
     }
+
+    /** 132: the activity a Custom Tab opens over - `MainActivity` attaches itself in `onCreate` (weakly: it is recreated). */
+    private var host: WeakReference<Activity>? = null
+
+    fun attach(activity: Activity) {
+        host = WeakReference(activity)
+    }
+
+    /**
+     * 132: Google or Apple through the hosted domain in a Custom Tab (Amplify's web UI); the answer comes back on
+     * `effy-customer://auth/callback` to Amplify's `HostedUIRedirectActivity` (manifest). The linking trigger refuses an
+     * unverified email, which arrives here as an OAuth error carrying its reason.
+     *
+     * The first sign-in that LINKS a provider into an existing account is reported to fail once while still making the
+     * link (aws-amplify#11565; the website retries the same way), so that one failure is retried exactly once.
+     */
+    override suspend fun signInWithProvider(provider: SignInProvider): AuthStep {
+        val activity = host?.get() ?: return AuthStep.Failed(AuthError.Unexpected)
+        val idp = if (provider == SignInProvider.Google) AuthProvider.google() else AuthProvider.apple()
+        val attempt: suspend () -> AuthSignInResult = {
+            signInRecoveringFromStaleSession { Amplify.Auth.signInWithSocialWebUI(idp, activity) }
+        }
+        return try {
+            mapSignIn(
+                try {
+                    attempt()
+                } catch (e: AuthException) {
+                    if (!firstLinkFailure(e)) throw e
+                    attempt()
+                },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            AuthStep.Failed(providerError(e))
+        }
+    }
+
+    /** Cognito's words for the first federated sign-in after a link ("Already found an entry for username …"). */
+    private fun firstLinkFailure(e: Throwable): Boolean =
+        e::class.simpleName == "AliasExistsException" || messages(e).any { it.contains("Already found an entry", ignoreCase = true) }
+
+    /**
+     * Closing the tab is [AuthError.Cancelled]. The linking trigger's refusal (`account-linking.ts`: "…has not verified
+     * ownership of the email address…") reaches the redirect as `error_description`, which Amplify keeps in the message.
+     */
+    private fun providerError(e: Throwable): AuthError = when {
+        e is UserCancelledException -> AuthError.Cancelled
+        messages(e).any { it.contains("not verified", ignoreCase = true) } -> AuthError.ProviderUnverified
+        e::class.simpleName == "NetworkException" -> AuthError.Network
+        else -> AuthError.Unavailable
+    }
+
+    private fun messages(e: Throwable): List<String> = generateSequence(e) { it.cause }.take(5).flatMap {
+        listOfNotNull(it.message, (it as? AuthException)?.recoverySuggestion)
+    }.toList()
 
     override suspend fun signInWithEmailOtp(email: String): AuthStep = step {
         // The platform's own SIX-digit code, not Cognito's managed eight-digit EMAIL_OTP

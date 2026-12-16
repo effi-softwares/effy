@@ -55,6 +55,20 @@
             </intent-filter>
         </activity>
 
+        <!-- 132: Google / Apple sign-in. The hosted domain's answer comes back to effy-customer://auth/callback (and sign-out
+             to effy-customer://signed-out) - the mobile app client's callback_urls / logout_urls - and Amplify's redirect
+             activity hands it to the Custom Tab flow it started. Only this scheme; never an https host. -->
+        <activity
+            android:name="com.amplifyframework.auth.cognito.activities.HostedUIRedirectActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="effy-customer" />
+            </intent-filter>
+        </activity>
+
         <!-- 050 - FCM service (class lives in :shared/androidMain, on the classpath). Forwards token
              rotation to the app; system tray displays backgrounded notifications. -->
         <!-- Push: what the system tray uses for a notification that arrives while the app is closed - the

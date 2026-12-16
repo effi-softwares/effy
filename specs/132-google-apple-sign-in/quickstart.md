@@ -10,11 +10,19 @@
 
 ## Deploy (dev)
 
-1. `make db-up ENV=dev`.
-2. `customer_google_enabled = true` in `dev.tfvars` → `make apply ENV=dev` → `make edge-deploy ENV=dev SERVICE=customer` →
-   set `customer_pre_sign_up_lambda_arn` → `make apply ENV=dev` again (the linking trigger; never enable Google without it).
-3. `SERVICE=auth` (customer tickets), `SERVICE=customer` (Apple route, erasure step).
-4. Push customer-web with `NEXT_PUBLIC_SIGN_IN_GOOGLE=on`. Android build with `GOOGLE_SIGN_IN=on`, `APPLE_SIGN_IN=off`.
+The hosted domain is predictable before it exists: `effy-dev-customer.auth.ap-southeast-2.amazoncognito.com` (Google's
+redirect URI: `https://effy-dev-customer.auth.ap-southeast-2.amazoncognito.com/oauth2/idpresponse`).
+
+1. `make db-up ENV=dev` (132's `customer_apple_authorization`, and any other pending migration).
+2. `make apply ENV=dev` with Google still OFF - creates `/effy/dev/auth/customer/apple_sign_in` ("off"), which the customer
+   stack reads, and the web client's new `/callback` URLs.
+3. `make edge-deploy ENV=dev SERVICE=customer`, then `SERVICE=auth`.
+4. In `dev.tfvars`: `customer_google_enabled = true` AND `customer_pre_sign_up_lambda_arn = "<effy-edge-customer-dev-preSignUp
+   ARN>"` together → `make apply ENV=dev`. One apply: Google is never on without the linking trigger.
+5. customer-web: the apply set `NEXT_PUBLIC_SIGN_IN_GOOGLE=on` and `NEXT_PUBLIC_COGNITO_DOMAIN` on the Amplify app; build it
+   again (push, or Redeploy in the Amplify console).
+6. The app: `COGNITO_AUTH_DOMAIN=effy-dev-customer.auth.ap-southeast-2.amazoncognito.com` and `GOOGLE_SIGN_IN=on` in
+   `apps/customer-mobile/secrets.properties`; build Android. (iPhone shows no Google until Apple is on.)
 
 ## Walk (Google, dev)
 

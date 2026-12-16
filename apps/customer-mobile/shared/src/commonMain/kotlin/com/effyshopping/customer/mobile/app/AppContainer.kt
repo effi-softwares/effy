@@ -120,6 +120,7 @@ import com.effyshopping.customer.mobile.features.auth.domain.ConfirmPasswordRese
 import com.effyshopping.customer.mobile.features.auth.domain.ConfirmSignUp
 import com.effyshopping.customer.mobile.features.auth.domain.ContinueWithEmail
 import com.effyshopping.customer.mobile.features.auth.domain.SignInWithPassword
+import com.effyshopping.customer.mobile.features.auth.domain.SignInWithProvider
 import com.effyshopping.customer.mobile.features.auth.domain.StartPasswordReset
 import kotlinx.coroutines.CoroutineScope
 import com.effyshopping.customer.mobile.core.http.httpEngine
@@ -278,6 +279,7 @@ class AppContainer(
     val continueWithEmail by lazy { ContinueWithEmail(authDriver) }
     val confirmSignUp by lazy { ConfirmSignUp(authDriver) }
     val signInWithPassword by lazy { SignInWithPassword(authDriver) }
+    val signInWithProvider by lazy { SignInWithProvider(authDriver) }
     val confirmOtp by lazy { ConfirmOtp(authDriver) }
     val resendSignInCode by lazy { ResendSignInCode(authDriver) }
     val resendSignUpCode by lazy { ResendSignUpCode(authDriver) }

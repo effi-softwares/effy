@@ -1,5 +1,6 @@
 package com.effyshopping.customer.mobile.core.auth
 
+import com.effyshopping.customer.mobile.features.auth.domain.SignInProvider
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -72,6 +73,15 @@ interface AuthDriver {
      *  email that does not exist. That is why the ViewModel counts sends.
      */
     suspend fun resendSignInCode(email: String): AuthStep
+
+    /**
+     * 132: Google or Apple through the customer pool's hosted domain, in the system browser (a Custom Tab / an
+     * `ASWebAuthenticationSession` - never an embedded web view, which Google refuses). The linking trigger puts the
+     * identity into the one account for its verified email. [AuthStep.Done], or [AuthStep.Failed] with
+     * [AuthError.Cancelled] (closed by the shopper), [AuthError.ProviderUnverified] (the trigger refused) or another
+     * error. Offered only when `AppConfig` says so.
+     */
+    suspend fun signInWithProvider(provider: SignInProvider): AuthStep
 
     /**
      * Start account recovery (emails a code). It finishes at the backend

@@ -103,8 +103,12 @@ module "customer_pool" {
   # second account the first time they use Google, and there is no retroactive merge.
   pre_sign_up_lambda_arn = var.customer_pre_sign_up_lambda_arn
 
-  callback_urls = try(var.auth_urls["customer"].callback_urls, [])
-  logout_urls   = try(var.auth_urls["customer"].logout_urls, [])
+  # The web client's OAuth returns. 132: the deployed website's own `/callback` (customer-web `amplify-config.ts`:
+  # `${origin}/callback`) is added here, from the same storefront URL its build is given - before, only localhost was
+  # listed, under a path the website does not have, so Google on dev.effyshopping.com would have failed with
+  # redirect_mismatch.
+  callback_urls = distinct(concat(try(var.auth_urls["customer"].callback_urls, []), ["${local.storefront_url}/callback"]))
+  logout_urls   = distinct(concat(try(var.auth_urls["customer"].logout_urls, []), ["${local.storefront_url}/"]))
 
   # The platform's six-digit code, beside this audience's other routes. `disable_choice_based_auth` stays
   # false: passwordless `SignUp` needs ALLOW_USER_AUTH, so dropping it would break self-registration. The

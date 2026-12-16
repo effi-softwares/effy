@@ -168,7 +168,7 @@ class PasswordFlowViewModel(
         is AuthError.RateLimited -> "Too many attempts. Please wait a little and try again."
         AuthError.Network -> "No connection. Check your network and try again."
         AuthError.Unavailable -> "We're having trouble right now. Try again shortly."
-        AuthError.AccountExists, AuthError.Unexpected -> "Something went wrong. Try again."
+        AuthError.AccountExists, AuthError.Unexpected, AuthError.Cancelled, AuthError.ProviderUnverified -> "Something went wrong. Try again."
     }
 
     private fun message(e: AppError): String = when (e) {

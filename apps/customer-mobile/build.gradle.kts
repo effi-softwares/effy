@@ -87,7 +87,24 @@ val optionalKeys = listOf(
     // 116: the customer website's host the app opens links for (e.g. dev.effyshopping.com). Empty: the app claims no
     // links and they keep opening the website. Asked for, never derived: the host must match the published assetlinks.
     "WEB_SITE_HOST",
+    // 132: Google / Apple sign-in. COGNITO_AUTH_DOMAIN is the customer pool's hosted domain (output `customer_auth_domain`,
+    // SSM /effy/<env>/auth/customer/domain); GOOGLE_SIGN_IN / APPLE_SIGN_IN are "on" or blank. Blank: no button.
+    "COGNITO_AUTH_DOMAIN",
+    "GOOGLE_SIGN_IN",
+    "APPLE_SIGN_IN",
 )
+
+// 132: a switch that is on needs the hosted domain - a build that would draw a button leading nowhere fails here instead.
+listOf("GOOGLE_SIGN_IN", "APPLE_SIGN_IN").forEach { key ->
+    val value = configValue(key)?.trim()
+    if (value != null && value != "on" && value != "off") throw GradleException("$key must be \"on\", \"off\" or blank (got: $value)")
+    if (value == "on" && configValue("COGNITO_AUTH_DOMAIN") == null) {
+        throw GradleException("$key=on needs COGNITO_AUTH_DOMAIN (make output ENV=<env> → customer_auth_domain)")
+    }
+}
+configValue("COGNITO_AUTH_DOMAIN")?.trim()?.let { domain ->
+    if (domain.contains("://") || domain.contains("/")) throw GradleException("COGNITO_AUTH_DOMAIN is a host only, no https:// or path (got: $domain)")
+}
 
 /**
  * Effy's clock, from the line the backend and the web apps build from, so the app has no setting of its own.

@@ -8,6 +8,17 @@
 	<key>CFBundleDisplayName</key>
 	<string>Effy</string>
 	<!-- "Open Mail" beside an emailed code: iOS answers canOpenURL only for the schemes listed here. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.effyshopping.customer.mobile.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>effy-customer</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>message</string>

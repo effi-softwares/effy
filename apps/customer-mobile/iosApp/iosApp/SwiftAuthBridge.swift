@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Shared
 import Amplify
 import AWSCognitoAuthPlugin
@@ -149,6 +150,73 @@ final class SwiftAuthBridge: NSObject, IosAuthBridge {
                 onResult(mapSignIn(result))
             } catch { onResult(self.failure(error)) }
         }
+    }
+
+    // MARK: Google / Apple (132)
+
+    /// Google or Apple through the customer pool's hosted domain, in an `ASWebAuthenticationSession` (Amplify's web UI).
+    /// A PRIVATE session: no cookies are shared with Safari, iOS asks no "wants to use … to sign in" question, and
+    /// signing out needs no browser (Amplify opens one to sign a shared session out).
+    ///
+    /// The first sign-in that LINKS a provider into an existing account is reported to fail once while still making the
+    /// link (aws-amplify#11565; the website and Android retry the same way), so that one failure is retried once. A user
+    /// Amplify still holds is cleared first, as on every other route.
+    func signInWithWebUI(provider: String, onResult: @escaping (BridgeAuthResult) -> Void) {
+        Task { @MainActor in
+            guard let anchor = Self.keyWindow() else {
+                onResult(BridgeAuthResult(outcome: "failed", destination: nil, email: nil, errorKind: "unavailable")); return
+            }
+            let idp: CognitoAuthProvider = provider == "apple" ? .apple : .google
+            let options = AuthWebUISignInRequest.Options(pluginOptions: AWSAuthWebUISignInOptions(preferPrivateSession: true))
+            let attempt = { try await Amplify.Auth.signInWithWebUI(for: idp, presentationAnchor: anchor, options: options) }
+            do {
+                onResult(self.mapSignIn(try await attempt()))
+            } catch let error as CognitoAuthError where self.isInvalidState(error) || self.isFirstLinkFailure(error) {
+                if self.isInvalidState(error) { _ = await Amplify.Auth.signOut() }
+                do { onResult(self.mapSignIn(try await attempt())) } catch { onResult(self.webFailure(error)) }
+            } catch {
+                onResult(self.webFailure(error))
+            }
+        }
+    }
+
+    @MainActor private static func keyWindow() -> UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .first { $0.isKeyWindow }
+    }
+
+    private func isInvalidState(_ error: CognitoAuthError) -> Bool {
+        if case .invalidState = error { return true }
+        return false
+    }
+
+    /// Cognito's words for the first federated sign-in after a link ("Already found an entry for username …").
+    private func isFirstLinkFailure(_ error: Error) -> Bool {
+        describe(error).localizedCaseInsensitiveContains("Already found an entry")
+    }
+
+    /// Closing the sheet is `cancelled` (nothing is said). The linking trigger's refusal ("…has not verified ownership
+    /// of the email address…", `account-linking.ts`) arrives as the redirect's `error_description`.
+    private func webFailure(_ error: Error) -> BridgeAuthResult {
+        let kind: String
+        if case .service(_, _, let underlying)? = error as? CognitoAuthError,
+           let cognito = underlying as? AWSCognitoAuthError, case .userCancelled = cognito {
+            kind = "cancelled"
+        } else if describe(error).localizedCaseInsensitiveContains("not verified") {
+            kind = "unverified"
+        } else {
+            kind = "unavailable"
+        }
+        return BridgeAuthResult(outcome: "failed", destination: nil, email: nil, errorKind: kind)
+    }
+
+    private func describe(_ error: Error) -> String {
+        if let amplify = error as? CognitoAuthError {
+            return "\(amplify.errorDescription) \(amplify.recoverySuggestion) \(String(describing: amplify.underlyingError))"
+        }
+        return String(describing: error)
     }
 
     /// Send the sign-UP confirmation code again (036 FR-007).
