@@ -172,9 +172,10 @@ resource "aws_lambda_permission" "custom_message" {
 # refuses to plan ("Cycle:..."). Keeping them together lets the dependency resolve at resource
 # granularity, which is what it actually is: pool → domain → idp → client.
 
-# A prefix domain. A custom domain (auth.dev.effyshopping.com) is CloudFront-fronted and would
-# require an ACM certificate in us-east-1 regardless of the platform's region — the same carve-out
-# claude.md records for 010. The prefix domain needs no certificate and costs nothing.
+# A prefix domain, always, and optionally (132) a custom domain beside it (auth.dev.effyshopping.com). The custom
+# one is CloudFront-fronted and needs an ACM certificate in us-east-1 regardless of the platform's region - the
+# same carve-out claude.md records for 010. It exists because Google's consent screen names the redirect host
+# until the brand is verified, and only a domain Effy owns can be verified.
 locals {
   # 132: any federated provider needs the hosted domain (Google, Apple - customer pool only).
   federated = var.google != null || var.apple != null
@@ -190,6 +191,16 @@ resource "aws_cognito_user_pool_domain" "this" {
 
   domain       = var.google != null ? var.google.domain_prefix : var.apple.domain_prefix
   user_pool_id = aws_cognito_user_pool.this.id
+}
+
+# 132: the same hosted pages on Effy's own name. When present it is THE domain clients use (auth_domain_fqdn); the
+# prefix domain stays for builds made before it. The DNS alias to its CloudFront target is the caller's (outputs).
+resource "aws_cognito_user_pool_domain" "custom" {
+  count = local.federated && var.custom_domain != null ? 1 : 0
+
+  domain          = var.custom_domain.domain
+  certificate_arn = var.custom_domain.certificate_arn
+  user_pool_id    = aws_cognito_user_pool.this.id
 }
 
 resource "aws_cognito_identity_provider" "google" {

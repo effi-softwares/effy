@@ -139,6 +139,10 @@ custom_auth_lambda_arns = {
 customer_google_enabled         = true
 customer_pre_sign_up_lambda_arn = "arn:aws:lambda:ap-southeast-2:724289623101:function:effy-edge-customer-dev-preSignUp"
 
+# 132 - the sign-in pages at auth.dev.effyshopping.com, so Google's consent screen can say "Effy". Add
+# https://auth.dev.effyshopping.com/oauth2/idpresponse to the Google client BEFORE applying.
+customer_auth_custom_domain = true
+
 # --- Customer storefront CI/CD (042-customer-web-cicd) ---
 
 # ⚠ TWO-STAGE custom-domain cutover (quickstart §2–3).

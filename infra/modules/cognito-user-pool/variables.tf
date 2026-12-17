@@ -137,6 +137,26 @@ variable "apple_private_key" {
   sensitive   = true
 }
 
+variable "custom_domain" {
+  description = <<-EOT
+    132: the hosted sign-in pages on Effy's own name (auth.<zone>) BESIDE the prefix domain, so Google's consent screen
+    can show the verified brand instead of "<prefix>.auth.<region>.amazoncognito.com" (Google verifies only domains you
+    own). Cognito serves it through CloudFront: `certificate_arn` is an ISSUED certificate in us-east-1 for exactly
+    `domain`, and the parent of `domain` must already resolve (an A record), or Cognito refuses it. The pool keeps
+    its prefix domain (one of each per pool is allowed), so builds still pointing at it keep working.
+  EOT
+  type = object({
+    domain          = string
+    certificate_arn = string
+  })
+  default = null
+
+  validation {
+    condition     = var.custom_domain == null || var.google != null || var.apple != null
+    error_message = "custom_domain is only for a pool with a federated provider (google or apple) - the hosted pages exist for federation."
+  }
+}
+
 variable "pre_sign_up_lambda_arn" {
   description = "Pre-sign-up trigger. On the customer pool this is the ACCOUNT-LINKING trigger: it links a Google identity into the NATIVE profile so one person is one `sub` (FR-011), and it REFUSES to link unless the IdP asserts a verified email (FR-012) — linking on an unverified email is an account-takeover primitive, not a convenience."
   type        = string

@@ -28,8 +28,27 @@ output "app_client_ids" {
 # --- Google federation (011; null on the internal pools) ---------------------------------------
 
 output "auth_domain_fqdn" {
-  description = "Cognito hosted-domain host. The storefront's Amplify oauth.domain, and the host the Google OAuth client must authorize (redirect URI: https://<this>/oauth2/idpresponse)."
-  value = !local.federated ? null : format(
+  description = "The hosted-domain host clients use: the custom domain when set (132), else the prefix domain. The storefront's Amplify oauth.domain, the app's COGNITO_AUTH_DOMAIN, and a host the Google OAuth client must authorize (redirect URI: https://<this>/oauth2/idpresponse)."
+  value = !local.federated ? null : (
+    var.custom_domain != null ? aws_cognito_user_pool_domain.custom[0].domain : local.prefix_domain_fqdn
+  )
+}
+
+output "auth_prefix_domain_fqdn" {
+  description = "132: the prefix domain (<prefix>.auth.<region>.amazoncognito.com), live beside a custom domain. Keep its redirect URI on the Google client while any build still uses it."
+  value       = !local.federated ? null : local.prefix_domain_fqdn
+}
+
+output "custom_domain_alias_target" {
+  description = "132: where the custom domain's Route 53 alias (A) points - Cognito's CloudFront distribution. Null without a custom domain."
+  value = length(aws_cognito_user_pool_domain.custom) == 0 ? null : {
+    name    = aws_cognito_user_pool_domain.custom[0].cloudfront_distribution
+    zone_id = aws_cognito_user_pool_domain.custom[0].cloudfront_distribution_zone_id
+  }
+}
+
+locals {
+  prefix_domain_fqdn = !local.federated ? null : format(
     "%s.auth.%s.amazoncognito.com",
     aws_cognito_user_pool_domain.this[0].domain,
     data.aws_region.current.region,

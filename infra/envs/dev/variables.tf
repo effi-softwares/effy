@@ -88,6 +88,23 @@ variable "customer_apple" {
   default = null
 }
 
+variable "customer_auth_custom_domain" {
+  description = <<-EOT
+    132: serve the customer pool's hosted sign-in pages at auth.<zone> (auth.dev.effyshopping.com) beside the
+    amazoncognito.com prefix domain, and make it the domain the website and app are given. Needed for Google to show
+    "Effy" on its consent screen: brand verification accepts only domains Effy owns.
+    ⚠ Before applying, add https://auth.<zone>/oauth2/idpresponse to the Google client's redirect URIs; after, rebuild
+    the website and the app (COGNITO_AUTH_DOMAIN). The prefix domain stays live, so older builds keep working.
+  EOT
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.customer_auth_custom_domain || var.customer_google_enabled || var.customer_apple != null
+    error_message = "customer_auth_custom_domain needs a federated provider on (customer_google_enabled or customer_apple) - the hosted pages exist only for federation."
+  }
+}
+
 variable "customer_pre_sign_up_lambda_arn" {
   description = "ARN of the Cognito pre-sign-up ACCOUNT-LINKING trigger (011, apis/edge-api/customer). Null until `make edge-deploy SERVICE=customer` has run once - the Lambda must EXIST before the pool can reference it, so the first apply leaves it null and a second apply wires it. Without the trigger, Google sign-in silently creates a DUPLICATE account for a customer who already has one, and there is no retroactive merge (FR-011)."
   type        = string

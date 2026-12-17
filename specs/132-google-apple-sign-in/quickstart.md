@@ -24,6 +24,20 @@ redirect URI: `https://effy-dev-customer.auth.ap-southeast-2.amazoncognito.com/o
 6. The app: `COGNITO_AUTH_DOMAIN=effy-dev-customer.auth.ap-southeast-2.amazoncognito.com` and `GOOGLE_SIGN_IN=on` in
    `apps/customer-mobile/secrets.properties`; build Android. (iPhone shows no Google until Apple is on.)
 
+## Effy's name on Google's consent screen (dev)
+
+Until the brand is verified, Google shows the redirect host ("to continue to effy-dev-customer.auth…amazoncognito.com"),
+and it verifies only domains Effy owns. So `customer_auth_custom_domain = true` also serves the sign-in pages at
+`auth.dev.effyshopping.com` (certificate in us-east-1, an A alias; the prefix domain stays live for older builds).
+
+1. Google client (Clients › the web client): add redirect URI `https://auth.dev.effyshopping.com/oauth2/idpresponse` and
+   JavaScript origin `https://auth.dev.effyshopping.com`. Keep the amazoncognito ones.
+2. `make plan ENV=dev` - expect a certificate, its validation record, a Cognito domain, an A record, the SSM domain and the
+   website's `NEXT_PUBLIC_COGNITO_DOMAIN` changing. Nothing on the pool is replaced. Then `make apply ENV=dev`.
+3. Rebuild the website (Amplify) and the app with `COGNITO_AUTH_DOMAIN=auth.dev.effyshopping.com`.
+4. Google Auth Platform: Branding (name, logo, links, authorised domain `effyshopping.com`), Audience → In production,
+   then Verification centre → submit the brand. Search Console must show `effyshopping.com` verified by the same account.
+
 ## Walk (Google, dev)
 
 1. Website: a Google account never used with Effy → joins, name and email filled, lands where it started.

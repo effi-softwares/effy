@@ -83,6 +83,13 @@ module "customer_pool" {
   }
   apple_private_key = var.customer_apple == null ? null : data.aws_secretsmanager_secret_version.apple_private_key[0].secret_string
 
+  # 132: the sign-in pages on Effy's own name (auth.dev.effyshopping.com) so Google's consent screen can name Effy once
+  # the brand is verified. The validated certificate's ARN, so the domain is created only after the certificate issues.
+  custom_domain = var.customer_auth_custom_domain ? {
+    domain          = local.customer_auth_host
+    certificate_arn = aws_acm_certificate_validation.customer_auth[0].certificate_arn
+  } : null
+
   # `email` is in this list deliberately (see the local). `SignUp` passes it (it is the username
   # attribute) and Cognito refuses any attribute the client cannot write - excluding it blocks the
   # email-swap takeover and blocks registration. Shared with the mobile client so both register alike.
@@ -257,6 +264,64 @@ module "customer_ssm" {
   user_pool_arn = module.customer_pool.user_pool_arn
 }
 
+# ── 132: the hosted sign-in pages on Effy's own name ─────────────────────────────────────────────
+#
+# Google's consent screen says "to continue to <redirect host>" until the app's brand is verified, and Google verifies
+# only domains you own - never amazoncognito.com. So the pages also answer at auth.<zone>. Cognito fronts a custom
+# domain with CloudFront: the certificate lives in us-east-1 (the one carve-out, claude.md) and the alias is an A record.
+# Cognito refuses the domain unless its PARENT resolves - dev.effyshopping.com, the storefront's apex record.
+locals {
+  customer_auth_host = "auth.${module.dns.zone_name}"
+}
+
+resource "aws_acm_certificate" "customer_auth" {
+  count             = var.customer_auth_custom_domain ? 1 : 0
+  provider          = aws.us_east_1
+  domain_name       = local.customer_auth_host
+  validation_method = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_route53_record" "customer_auth_cert_validation" {
+  for_each = !var.customer_auth_custom_domain ? {} : {
+    for dvo in aws_acm_certificate.customer_auth[0].domain_validation_options : dvo.domain_name => {
+      name   = dvo.resource_record_name
+      type   = dvo.resource_record_type
+      record = dvo.resource_record_value
+    }
+  }
+
+  zone_id         = module.dns.zone_id
+  name            = each.value.name
+  type            = each.value.type
+  records         = [each.value.record]
+  ttl             = 300
+  allow_overwrite = true
+}
+
+resource "aws_acm_certificate_validation" "customer_auth" {
+  count                   = var.customer_auth_custom_domain ? 1 : 0
+  provider                = aws.us_east_1
+  certificate_arn         = aws_acm_certificate.customer_auth[0].arn
+  validation_record_fqdns = [for r in aws_route53_record.customer_auth_cert_validation : r.fqdn]
+}
+
+resource "aws_route53_record" "customer_auth_a" {
+  count   = var.customer_auth_custom_domain ? 1 : 0
+  zone_id = module.dns.zone_id
+  name    = local.customer_auth_host
+  type    = "A"
+
+  alias {
+    name                   = module.customer_pool.custom_domain_alias_target.name
+    zone_id                = module.customer_pool.custom_domain_alias_target.zone_id
+    evaluate_target_health = false
+  }
+}
+
 # The storefront's Amplify OAuth config needs the hosted-domain host.
 #
 # Only exists when Google does - the domain IS the federation mechanism. The storefront treats an
@@ -296,6 +361,11 @@ output "customer_user_pool_endpoint" {
 }
 
 output "customer_auth_domain" {
-  description = "Cognito hosted domain - the storefront's Amplify oauth.domain, and the host the Google OAuth client must authorize (redirect: https://<this>/oauth2/idpresponse). NULL while Google is parked."
+  description = "Cognito hosted domain clients use (auth.<zone> once customer_auth_custom_domain is on) - the storefront's Amplify oauth.domain, the app's COGNITO_AUTH_DOMAIN, and the host the Google OAuth client must authorize (redirect: https://<this>/oauth2/idpresponse). NULL while Google is parked."
   value       = module.customer_pool.auth_domain_fqdn
+}
+
+output "customer_auth_prefix_domain" {
+  description = "132: the amazoncognito.com prefix domain, still live beside the custom one. Keep its redirect URI on the Google client while any app build still uses it."
+  value       = module.customer_pool.auth_prefix_domain_fqdn
 }
