@@ -105,10 +105,7 @@ export function mapFulfillmentError(
 // Domain → wire DTOs. Nothing here selects a shop or a payment field.
 
 function toPromiseDTO(p: DeliveryPromise): DeliveryPromiseDTO {
-  return {
-    readyBy: p.readyBy.toISOString(),
-    deliveredBy: p.deliveredBy,
-  };
+  return { deliveredBy: p.deliveredBy, day: p.day };
 }
 
 export function toSummaryDTO(s: FulfillmentSummary): FulfillmentSummaryDTO {
@@ -120,9 +117,7 @@ export function toSummaryDTO(s: FulfillmentSummary): FulfillmentSummaryDTO {
     stateChangedAt: s.stateChangedAt.toISOString(),
     itemCount: s.itemCount,
     gatheredCount: s.gatheredCount,
-    unavailableCount: s.unavailableCount,
     promise: toPromiseDTO(s.promise),
-    atRisk: s.atRisk,
   };
 }
 
@@ -141,7 +136,7 @@ function toItemDTO(i: FulfillmentItem): FulfillmentItemDTO {
     imageUrl: i.imageUrl,
     orderedQuantity: i.orderedQuantity,
     gatheredQuantity: i.gatheredQuantity,
-    unavailableQuantity: i.unavailableQuantity,
+    toBuyQuantity: i.toBuyQuantity,
   };
 }
 

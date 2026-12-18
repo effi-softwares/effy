@@ -96,7 +96,7 @@ data class DeliveryPhoto(val url: String, val takenAt: String)
  * The customer-facing progress stage, derived by the server from every portion and never recomputed here.
  * [Unknown] lets a stage added later degrade to "we cannot say" rather than crash a receipt.
  */
-enum class OrderStage { Confirmed, Packing, Scheduled, OnTheWay, Delivered, AttemptFailed, Unknown }
+enum class OrderStage { Confirmed, Packing, Scheduled, OnTheWay, Delivered, AttemptFailed, SentByCourier, Unknown }
 
 /**
  * How the order was paid.

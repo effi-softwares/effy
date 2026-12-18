@@ -81,8 +81,8 @@ describe("a reason is required on anything that moves a count (FR-007)", () => {
   });
 
   it("refuses a reason the platform writes for itself", async () => {
-    // `order_paid` and `pick_shortfall` are recorded by the platform, never chosen by a person.
-    for (const reason of ["order_paid", "pick_shortfall", "tracking_enabled"]) {
+    // `order_paid` is recorded by the platform, never chosen by a person.
+    for (const reason of ["order_paid", "tracking_enabled"]) {
       const err = await refusal(() => service.setCount(shopActor, "p1", { onHand: 4, reason }));
       expect(err.kind, reason).toBe("validation");
     }

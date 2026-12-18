@@ -110,6 +110,9 @@ order_courier_collection_change|
 delivery_slot_booking|
 order_delivery_day_change|
 points_hold|
+payment_dispute_movement|
+payment_dispute_event|
+payment_dispute|
 payment|
 stock_movement|order_id IS NOT NULL
 order_item|

@@ -23,7 +23,7 @@ d("071 — live scope against the real schema", () => {
 
     const shop = async (code: string) =>
       (await pool.query<{ id: string }>(
-        `INSERT INTO public.shop (code, name) VALUES ($1, $1 || ' shop') RETURNING id`,
+        `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, $1 || ' shop', -37.8136, 144.9631) RETURNING id`,
         [code],
       )).rows[0]!.id;
     shopA = await shop("LVA");

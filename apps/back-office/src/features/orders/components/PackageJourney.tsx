@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import type { JourneyStep } from "../model"
 
 /**
- * Where a package is, step by step in the nine words, with the time it reached each — the one it is at marked and a
+ * Where a package is, step by step in the eight words (134), with the time it reached each — the one it is at marked and a
  * problem in rose. It is the package's status drawn out, not a log: the record of who did what is the order's
  * activity (104). Across from 900px; a column below.
  */

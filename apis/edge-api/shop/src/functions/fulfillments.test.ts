@@ -227,12 +227,11 @@ describe("POST /shop/v1/fulfillments/{id}/status — transitions (US3)", () => {
     )) as { statusCode: number };
 
     expect(res.statusCode).toBe(200);
-    // The trailing `undefined` is the reason, required only for `unfulfillable`.
-    expect(transition).toHaveBeenCalledWith(expect.anything(), "f-1", "ready_for_pickup", undefined);
+    expect(transition).toHaveBeenCalledWith(expect.anything(), "f-1", "ready_for_pickup");
   });
 
   // Neither `received` nor `collected` is requestable here; `withdrawn` must stay refused too.
-  it.each(["received", "collected", "withdrawn", "pending", "nonsense", 42, null])(
+  it.each(["received", "collected", "unfulfillable", "cant_supply", "withdrawn", "sent_by_courier", "pending", "nonsense", 42, null])(
     "rejects %s as a target state",
     async (to) => {
       grants();

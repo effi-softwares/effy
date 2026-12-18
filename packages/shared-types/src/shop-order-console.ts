@@ -12,19 +12,23 @@ import type { FulfillmentDeliveryDTO, FulfillmentStatus } from "./shop-order"
 import type { PackageStatusView } from "./package-status"
 import type { DeliveredBy } from "./delivery-type"
 import type { ParcelCustody, ParcelZone } from "./parcels"
+import type { CantSupplyReason } from "./warehouse-words"
 
 // The list
 
-/** The status tabs. `new` is `pending` + `received` (nobody has started picking; `pending` lasts only until first opened). */
+/**
+ * The status tabs. `new` is `pending` + `received` (nobody has started picking); `ready_for_pickup` includes bags back
+ * from a failed delivery (`returned`); `left` is everything that has left the warehouse and is not yet delivered
+ * (`with_driver`, `returning`, `sent_by_courier`, `could_not_deliver`); `cancelled` is `cant_supply` + `withdrawn`.
+ */
 export const SHOP_ORDER_TABS = [
   "all",
   "new",
   "picking",
   "ready_for_pickup",
-  "collected",
+  "left",
   "delivered",
-  "unfulfillable",
-  "withdrawn",
+  "cancelled",
 ] as const
 export type ShopOrderTab = (typeof SHOP_ORDER_TABS)[number]
 
@@ -37,10 +41,6 @@ export const SHOP_ORDER_PAYMENT_STATES = [
 ] as const
 export type ShopOrderPaymentState = (typeof SHOP_ORDER_PAYMENT_STATES)[number]
 
-/** The "Status" filter: the attention a row needs, apart from the lifecycle tabs. */
-export const SHOP_ORDER_ATTENTION = ["any", "at_risk", "short", "on_track"] as const
-export type ShopOrderAttention = (typeof SHOP_ORDER_ATTENTION)[number]
-
 /** The "Fulfilment" filter: who takes the package away. */
 export const SHOP_ORDER_DELIVERED_BY = ["any", "effy_driver", "courier"] as const
 export type ShopOrderDeliveredBy = (typeof SHOP_ORDER_DELIVERED_BY)[number]
@@ -48,18 +48,19 @@ export type ShopOrderDeliveredBy = (typeof SHOP_ORDER_DELIVERED_BY)[number]
 export const SHOP_ORDER_RANGES = ["any", "today", "7d", "30d"] as const
 export type ShopOrderRange = (typeof SHOP_ORDER_RANGES)[number]
 
-export const SHOP_ORDER_SORTS = ["placed", "number", "customer", "items", "total", "moved"] as const
+export const SHOP_ORDER_SORTS = ["day", "placed", "number", "customer", "items", "total", "moved"] as const
 export type ShopOrderSort = (typeof SHOP_ORDER_SORTS)[number]
 
 /** GET /shop/v1/orders query. Every field optional; an unrecognised value is its default. */
 export interface ShopOrderListQuery {
   tab?: ShopOrderTab
   q?: string
-  attention?: ShopOrderAttention
+  /** One batch day (YYYY-MM-DD). */
+  day?: string
   payment?: ShopOrderPaymentState | "any"
   deliveredBy?: ShopOrderDeliveredBy
   range?: ShopOrderRange
-  /** Only what has left the shop: still on its way, or delivered today. */
+  /** Only what has left the warehouse: still on its way, or delivered today. */
   leftShop?: boolean
   sort?: ShopOrderSort
   dir?: "asc" | "desc"
@@ -86,18 +87,19 @@ export interface ShopOrderRowDTO {
   customerName: string
   placedAt: string
   status: FulfillmentStatus
-  /** When `status` last changed: the moment it left while `collected`, the moment it arrived once `delivered`. */
+  /** When `status` last changed. */
   movedAt: string
-  /** Where the package really is, in the staff words (At hub, Out for delivery…); `status` is the shop's own step. `driverName` is always null here. */
+  /** Where the package is, in the eight staff words (134). `driverName` is always null here. */
   statusView: PackageStatusView
-  /** This shop's units on the order. */
+  /** This warehouse's units on the order. */
   itemCount: WireInt
   gatheredCount: WireInt
-  unavailableCount: WireInt
-  /** Who takes this package away: the only delivery fact a shop is told (never a window, day, estimate or fee). */
+  /** Who takes this package away: "Effy driver" or "Courier" - never a window, estimate or fee. */
   deliveredBy: DeliveredBy
-  /** Open and within 15 minutes of, or past, its ready-by. */
-  atRisk: boolean
+  /** The batch day (YYYY-MM-DD) this package is packed for. */
+  deliveryDay: string
+  /** This package is Ready and another part of the order is not. */
+  waitingForRest: boolean
   payment: ShopOrderPaymentState
   /** The order's grand total. */
   total: string
@@ -132,7 +134,8 @@ export interface ShopOrderLineDTO {
   imageUrl: string | null
   orderedQuantity: WireInt
   gatheredQuantity: WireInt
-  unavailableQuantity: WireInt
+  /** Not on the shelf at payment: "Not on shelf - buy from supplier". Null when the shelf count was not known. */
+  toBuyQuantity: WireInt | null
   /** Units covered by a refund that did not fail or get refused. */
   refundedQuantity: WireInt
   unitPrice: string
@@ -187,8 +190,10 @@ export interface ShopOrderPaymentDTO {
 export interface ShopOrderHandoffDTO {
   /** ISO: when it reached the customer. */
   deliveredAt: string | null
-  /** The shop's own words when it declared the portion unsuppliable. */
-  unfulfillableReason: string | null
+  /** Why this warehouse could not supply it (134); null otherwise. */
+  cantSupply: { reason: CantSupplyReason; note: string | null; by: string | null; at: string } | null
+  /** Sent by courier (134); null otherwise. */
+  courier: { sentAt: string; sentBy: string | null; trackingUrl: string | null } | null
 }
 
 export interface ShopOrderNoteDTO {
@@ -237,10 +242,12 @@ export interface ShopOrderDetailDTO {
   /** See `ShopOrderRowDTO.statusView`. Never a driver's name. */
   statusView: PackageStatusView
   stateChangedAt: string
-  readyBy: string
-  /** Who takes this package away: the only delivery fact a shop is told. */
+  /** The batch day (YYYY-MM-DD) this package is packed for. */
+  deliveryDay: string
+  /** Who takes this package away: the only delivery fact a warehouse is told. */
   deliveredBy: DeliveredBy
-  atRisk: boolean
+  /** This package is Ready and another part of the order is not. */
+  waitingForRest: boolean
   delivery: FulfillmentDeliveryDTO
   /** This package's live bags, each with its own label. */
   parcels: ShopParcelLabelDTO[]
@@ -259,11 +266,11 @@ export interface ShopOrderDetailDTO {
   notes: ShopOrderNoteDTO[]
 }
 
-/** POST /shop/v1/orders/{id}/picks: item-level picking. `full` ticks the line, `none` clears it, `part` records `units` picked (the rest is short), `unavailable` none. */
+/** POST /shop/v1/orders/{id}/picks: item-level picking. `full` ticks the line, `none` clears it, `part` records `units` gathered so far. */
 export interface ShopOrderPicksRequest {
   lines: {
     orderItemId: string
-    mode: "full" | "part" | "unavailable" | "none"
+    mode: "full" | "part" | "none"
     units?: WireInt
     note?: string
   }[]

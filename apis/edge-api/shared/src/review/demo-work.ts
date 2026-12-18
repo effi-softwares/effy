@@ -75,23 +75,34 @@ export async function demoPlace(q: Queryable, set: ReviewSet): Promise<DemoPlace
  * one place a demo shop is written. Never sells (its products are Effy's drafts), never receives a real order. Returns
  * null while there is no demo postcode (`make review-seed` first).
  */
+/**
+ * 134 (B-02): an active warehouse needs its location; a demo one takes its postcode's point from the platform's place
+ * data (the rule the migration used), so `review-ready` fails loudly when the postcode has none.
+ */
+const POINT_OF = (postcode: string, column: "latitude" | "longitude") =>
+  `(SELECT l.${column} FROM public.locality l WHERE l.postcode = ${postcode} AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
+     ORDER BY l.address_count DESC, l.name LIMIT 1)`;
+
 export async function ensureReviewShop(tx: Queryable, set: ReviewSet): Promise<{ shopId: string; made: boolean } | null> {
   const postcode = await demoPostcode(tx);
   if (!postcode) return null;
   const f = REVIEW_SETS[set];
-  const notes = "Hidden fulfilment node for app store review (129). Never sells; never receives a real order.";
+  const notes = "Hidden warehouse for app store review (129). Never sells; never receives a real order.";
   const have = await tx.query<{ id: string }>(`SELECT id::text AS id FROM public.shop WHERE review_set = $1 FOR UPDATE`, [set]);
   if (have.rows[0]) {
     await tx.query(
-      `UPDATE public.shop SET code = $2, name = $3, address_line1 = $4, suburb = $5, postcode = $6, state = 'VIC', status = 'active'
-        WHERE id = $1 AND (code, name, address_line1, suburb, postcode, status) IS DISTINCT FROM ($2, $3, $4, $5, $6, 'active')`,
+      `UPDATE public.shop SET code = $2, name = $3, address_line1 = $4, suburb = $5, postcode = $6, state = 'VIC', status = 'active',
+              latitude = ${POINT_OF("$6", "latitude")}, longitude = ${POINT_OF("$6", "longitude")}
+        WHERE id = $1 AND (code, name, address_line1, suburb, postcode, status, latitude IS NULL)
+                          IS DISTINCT FROM ($2, $3, $4, $5, $6, 'active', false)`,
       [have.rows[0].id, f.shop.code, f.shop.name, f.shop.line1, DEMO_SUBURB, postcode],
     );
     return { shopId: have.rows[0].id, made: false };
   }
   const ins = await tx.query<{ id: string }>(
-    `INSERT INTO public.shop (code, name, status, timezone, address_line1, suburb, postcode, state, notes, review_set)
-     VALUES ($1, $2, 'active', $3, $4, $5, $6, 'VIC', $7, $8) RETURNING id::text AS id`,
+    `INSERT INTO public.shop (code, name, status, timezone, address_line1, suburb, postcode, state, notes, review_set, latitude, longitude)
+     VALUES ($1, $2, 'active', $3, $4, $5, $6, 'VIC', $7, $8, ${POINT_OF("$6", "latitude")}, ${POINT_OF("$6", "longitude")})
+     RETURNING id::text AS id`,
     [f.shop.code, f.shop.name, OPERATING_TZ, f.shop.line1, DEMO_SUBURB, postcode, notes, set],
   );
   return { shopId: ins.rows[0]!.id, made: true };
@@ -183,7 +194,7 @@ async function writeDemoOrder(
     recipient: { name: string; line1: string; note: string | null };
     lines: { item: DemoItem; quantity: number }[];
     placedAt: Date;
-    packageStatus: "ready_for_pickup" | "collected" | "delivered";
+    packageStatus: "ready_for_pickup" | "delivered";
     /** The order's delivery day (yyyy-mm-dd, Effy's clock). */
     deliveryDate: string;
     /** Paid wholly in points, spent through the ledger (a history order that is then cancelled). */
@@ -352,7 +363,7 @@ async function historyHave(q: Queryable, customerId: string): Promise<Set<Histor
   const r = await q.query<{ kind: HistoryKind }>(
     `SELECT CASE WHEN o.status = 'canceled' THEN 'cancelled'
                  WHEN sf.status = 'delivered' THEN 'delivered'
-                 WHEN sf.status = 'collected' THEN 'scheduled' END AS kind
+                 WHEN sf.status = 'ready_for_pickup' THEN 'scheduled' END AS kind
        FROM public."order" o
        LEFT JOIN public.shop_fulfillment sf ON sf.order_id = o.id
       WHERE o.customer_id = $1 AND o.review = 'history'`,
@@ -416,7 +427,7 @@ export async function ensureHistory(tx: Queryable, customerId: string, now: Date
   if (!have.has("scheduled")) {
     const at = new Date(now.getTime() - 3_600_000);
     await writeDemoOrder(tx, {
-      customerId, kind: "history", place, recipient, placedAt: at, packageStatus: "collected",
+      customerId, kind: "history", place, recipient, placedAt: at, packageStatus: "ready_for_pickup",
       lines: [{ item: pasta!, quantity: 2 }, { item: tomatoes!, quantity: 2 }, { item: cheese!, quantity: 1 }],
       deliveryDate: melbourneDate(now),
     });

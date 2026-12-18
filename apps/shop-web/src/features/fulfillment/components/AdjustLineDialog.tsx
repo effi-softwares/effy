@@ -12,8 +12,7 @@ import { pickModeOf, unitsError, type OrderLine, type PickMode } from "../orderC
 
 const AVAILABILITY: { value: Exclude<PickMode, "none">; label: string; description: string }[] = [
   { value: "full", label: "Picked in full", description: "Every unit went in the bag." },
-  { value: "part", label: "Found some", description: "Say how many went in the bag." },
-  { value: "unavailable", label: "Can't find any", description: "Effy refunds the customer for this line." },
+  { value: "part", label: "Some so far", description: "Say how many are in the bag; the rest are still to get." },
 ]
 
 export function AdjustLineDialog({

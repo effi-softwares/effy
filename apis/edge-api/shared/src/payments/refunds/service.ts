@@ -3,7 +3,7 @@
  * customer cancellation): they differ only in how the actor is resolved and what they may ask for.
  */
 import { announceOrder } from "../../live";
-import { tellOrderCancelled, tellRefunded } from "../../notifications/customer-notices";
+import { tellOrderCancelled, tellOrderNotSupplied, tellRefunded, tellWarehousesCancelled } from "../../notifications/customer-notices";
 import { announcePointsForOrder } from "../../points/announce";
 import { createHash } from "node:crypto";
 
@@ -287,9 +287,11 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
       try {
         locked = await repo.cancelOrder(input);
       } catch (err) {
-        if (err instanceof AlreadyCancelledError) return { status: REFUND_SUCCEEDED };
+        // 134: a warehouse is told the order was already cancelled; everyone else gets the idempotent success.
+        if (err instanceof AlreadyCancelledError && !input.cantSupply) return { status: REFUND_SUCCEEDED };
         throw err;
       }
+      if (input.cantSupply) emitMetric(ns(), "CantSupply", 1, { reason: input.cantSupply.reason });
 
       // The order is cancelled from here whatever becomes of the refund, so it is announced now; the
       // refund's own fate is announced when known.
@@ -297,7 +299,12 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
 
       // What remains, not what was paid: the order may be partly refunded.
       // Pilot fix 20: the customer is told once, after the refund is recorded (the email says how much comes back).
-      const tell = () => quietly(tellOrderCancelled(repo.db, input.orderId));
+      // 134: a warehouse that could not supply it says so in its own words; every other warehouse on the order is
+      // told to stop packing.
+      const tell = async () => {
+        await quietly(input.cantSupply ? tellOrderNotSupplied(repo.db, input.orderId) : tellOrderCancelled(repo.db, input.orderId));
+        await quietly(tellWarehousesCancelled(repo.db, input.orderId, input.cantSupply?.shopId ?? null));
+      };
       const amountCents = locked.paidCents - locked.refundedCents;
       if (amountCents <= 0) {
         await tell();
@@ -308,9 +315,14 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
       // Split between card and points in proportion.
       const split = splitFor(locked, amountCents);
       const splitFields = split.points > 0 ? { cardAmount: formatCents(split.cardCents), pointsReturned: split.points } : {};
-      const refundId = await repo.recordCancellationRefund(input, amountCents, key, split);
+      const refundId = await repo.recordCancellationRefund(input, amountCents, key, split, locked.held && split.cardCents > 0);
       await tell();
       if (!refundId) return { amount: formatCents(amountCents), status: REFUND_SUBMITTING, stalled: true };
+      // 134: held for the bank (a disputed payment); never sent until the dispute settles (130).
+      if (locked.held && split.cardCents > 0) {
+        emitMetric(ns(), "OrdersCancelled", 1, { actor: input.actorKind });
+        return { refundId, amount: formatCents(amountCents), status: REFUND_HELD, ...splitFields };
+      }
 
       // Points-only: everything came back as points already.
       if (split.cardCents === 0) {

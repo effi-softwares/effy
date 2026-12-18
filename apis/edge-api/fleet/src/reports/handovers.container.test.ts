@@ -34,7 +34,7 @@ d("096 US6 - the hand-over report", () => {
   });
 
   it("counts every hand-over kind, every refusal and every missing bag, and the per-1,000 figure", async () => {
-    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('RPT', 'Report Shop') RETURNING id`);
+    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('RPT', 'Report Shop', -37.8136, 144.9631) RETURNING id`);
     const cust = await one<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('c1', 'c1@effyshopping.com') RETURNING id`);
     const order = await one<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)

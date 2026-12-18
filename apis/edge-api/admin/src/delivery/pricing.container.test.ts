@@ -229,7 +229,7 @@ describe.skipIf(!RUN)("077 - the pricing console, against real PostgreSQL", () =
   it("P11 - the simulator's fee for the active plan is the fee a real basket is quoted, over a table", async () => {
     const plan = await svc.createPlan(effy({ freeOverAmount: "80.00", smallOrderUnderAmount: "20.00", smallOrderFeeAmount: "3.00" }), SUB);
     await svc.activatePlan(plan.id, {}, SUB);
-    const shop = (await q<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('SIM', 'Sim') RETURNING id::text AS id`))[0]!.id;
+    const shop = (await q<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('SIM', 'Sim', -37.8136, 144.9631) RETURNING id::text AS id`))[0]!.id;
 
     for (const postcode of ["3121", "3220"])
       for (const grams of [500, 6000, 50000])

@@ -43,14 +43,12 @@ import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 const VIEW_LABEL: Record<OrderListView, string> = {
   all: "All orders",
   arrival: AWAITING_LABEL.arrival,
-  refund: AWAITING_LABEL.refund_decision,
 }
 
 /** Which count answers which view. */
 const VIEW_COUNT: Record<OrderListView, keyof AdminOrderViewCountsDTO> = {
   all: "all",
   arrival: "arrival",
-  refund: "refundDecision",
 }
 
 /** The delivery-day filter's choices: a few days back (late orders) to two weeks ahead, on Effy's clock. */

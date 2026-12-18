@@ -23,9 +23,7 @@ export async function packageStatuses(
   if (packageIds.length === 0) return out;
   const res = await db.query<PackageStatusFactsRow>(PACKAGE_STATUS_FACTS, [packageIds]);
   for (const row of res.rows) {
-    // A held bag is staff's business; the shop's word is unchanged.
-    const facts = factsOf(row);
-    const v = packageStatus(audience === "shop" ? { ...facts, bagsHeld: 0 } : facts);
+    const v = packageStatus(factsOf(row));
     out.set(row.package_id, audience === "shop" ? forShop(v) : v);
   }
   return out;

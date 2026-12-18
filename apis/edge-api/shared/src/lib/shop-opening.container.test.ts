@@ -36,7 +36,7 @@ d("pilot fix 29 - shop pause and closed days", () => {
     container = await new PostgreSqlContainer("postgres:16-alpine").start();
     pool = new Pool({ connectionString: container.getConnectionUri() });
     await pool.query(migrationSql());
-    shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('OPN', 'Open Shop') RETURNING id`)).rows[0]!.id;
+    shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('OPN', 'Open Shop', -37.8136, 144.9631) RETURNING id`)).rows[0]!.id;
     const cat = (await pool.query<{ id: string }>(`INSERT INTO public.category (key, name) VALUES ('opn', 'Opn') RETURNING id`)).rows[0]!.id;
     product = (await pool.query<{ id: string }>(
       `WITH p AS (INSERT INTO public.product (shop_id, primary_category_id, storage, gst_status, age_restricted, name, short_description, created_by, status, approved_at)

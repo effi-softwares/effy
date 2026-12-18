@@ -9,7 +9,6 @@ import type {
 import { buildBriefing } from "./briefing";
 import {
   readAisles,
-  readCantSupplyProducts,
   readComputedAt,
   readHours,
   readPairs,
@@ -18,7 +17,6 @@ import {
   readProductSales,
   readReadyByHour,
   readRhythm,
-  readRuns,
   readTopProducts,
   readWeekdaySales,
   signThumbnails,
@@ -33,7 +31,6 @@ export const PAIR_LIMIT = 5;
 export const WEEKDAY_WEEKS = 4;
 /** A pace needs this much of a usual day behind it before it says anything. */
 export const PACE_MIN_SHARE = 0.15;
-export const CANT_SUPPLY_LIMIT = 5;
 /** A week's rhythm needs more than one week behind it. */
 export const RHYTHM_MIN_WEEKS = 2;
 
@@ -46,7 +43,6 @@ export interface Totals {
   orders: number;
   units: number;
   cantSupply: number;
-  cantSupplyUnits: number;
   cancelled: number;
   finishedOrders: number;
   finishedUnitsOrdered: number;
@@ -62,7 +58,6 @@ const ZERO: Totals = {
   orders: 0,
   units: 0,
   cantSupply: 0,
-  cantSupplyUnits: 0,
   cancelled: 0,
   finishedOrders: 0,
   finishedUnitsOrdered: 0,
@@ -80,7 +75,6 @@ function sum(rows: readonly HourRow[]): Totals {
       orders: t.orders + r.orders,
       units: t.units + r.units,
       cantSupply: t.cantSupply + r.cantSupply,
-      cantSupplyUnits: t.cantSupplyUnits + r.cantSupplyUnits,
       cancelled: t.cancelled + r.cancelled,
       finishedOrders: t.finishedOrders + r.finishedOrders,
       finishedUnitsOrdered: t.finishedUnitsOrdered + r.finishedUnitsOrdered,
@@ -139,12 +133,10 @@ export function qualityOf(
   current: Totals,
   previous: Totals,
   readySpread: number[] = [0, 0, 0, 0, 0, 0],
-  runs: { due: number; ready: number; previousDue: number; previousReady: number } = { due: 0, ready: 0, previousDue: 0, previousReady: 0 },
 ): ShopInsightsDTO["quality"] {
   const avg = (t: Totals) => (t.readyOrders > 0 ? t.readySeconds / t.readyOrders : 0);
   return {
     readySpread,
-    readyBeforeDriver: rateFigure(runs.ready, runs.due, runs.previousReady, runs.previousDue),
     foundRate: rateFigure(current.finishedUnitsSupplied, current.finishedUnitsOrdered, previous.finishedUnitsSupplied, previous.finishedUnitsOrdered),
     cantSupplyRate: rateFigure(current.cantSupply, current.finishedOrders, previous.cantSupply, previous.finishedOrders),
     averageTimeToReady:
@@ -236,7 +228,7 @@ export async function readInsights(
   const plan = planFor(range, now, timezone);
 
   const today = startOfLocalDay(now, timezone);
-  const [currentRows, previousRows, computedAt, rhythm, weekdaySales, readyByHour, runs, previousRuns] = await Promise.all([
+  const [currentRows, previousRows, computedAt, rhythm, weekdaySales, readyByHour] = await Promise.all([
     readHours(actor.shopId, plan.window.from, plan.window.to),
     readHours(actor.shopId, plan.comparison.from, plan.comparison.to),
     readComputedAt(actor.shopId),
@@ -244,8 +236,6 @@ export async function readInsights(
     // The last four whole weeks, today left out: a day still running would pull its weekday down.
     readWeekdaySales(actor.shopId, timezone, addLocalDays(today, timezone, -7 * WEEKDAY_WEEKS), today),
     readReadyByHour(actor.shopId, timezone, plan.window.from, plan.window.to),
-    readRuns(actor.shopId, timezone, plan.window.from, plan.window.to),
-    readRuns(actor.shopId, timezone, plan.comparison.from, plan.comparison.to),
   ]);
 
   const current = sum(currentRows);
@@ -260,7 +250,7 @@ export async function readInsights(
   const to = localDate(addLocalDays(plan.window.to, timezone, 0));
   const previousFrom = localDate(plan.comparison.from);
   const previousTo = localDate(range === "today" ? plan.comparison.from : addLocalDays(plan.comparison.to, timezone, -1));
-  const [topRows, ranks, cantSupplyProducts, aisles, previousAisles, productSales, together, pickers, stock] = await Promise.all([
+  const [topRows, ranks, aisles, previousAisles, productSales, together, pickers, stock] = await Promise.all([
     readTopProducts(actor.shopId, from, to, TOP_PRODUCT_LIMIT),
     // A comparison window's end is exclusive, except today's, whose day is still the one to compare with.
     readProductRanks(
@@ -268,7 +258,6 @@ export async function readInsights(
       localDate(plan.comparison.from),
       localDate(range === "today" ? plan.comparison.from : addLocalDays(plan.comparison.to, timezone, -1)),
     ),
-    readCantSupplyProducts(actor.shopId, from, to, CANT_SUPPLY_LIMIT),
     readAisles(actor.shopId, from, to),
     readAisles(actor.shopId, previousFrom, previousTo),
     readProductSales(actor.shopId, from, to),
@@ -319,13 +308,7 @@ export async function readInsights(
   const lastHourRow = currentRows.at(-1);
   const days = range === "today" ? 1 : range === "7d" ? 7 : 30;
 
-  const runTotals = {
-    due: runs.reduce((n, r) => n + r.due, 0),
-    ready: runs.reduce((n, r) => n + r.ready, 0),
-    previousDue: previousRuns.reduce((n, r) => n + r.due, 0),
-    previousReady: previousRuns.reduce((n, r) => n + r.ready, 0),
-  };
-  const quality = qualityOf(current, previous, spreadOf(currentRows), runTotals);
+  const quality = qualityOf(current, previous, spreadOf(currentRows));
   const totalGross = productSales.reduce((n, x) => n + x, 0);
   const ipo = (t: Totals) => (t.orders > 0 ? t.units / t.orders : 0);
   const itemsPerOrder: InsightsFigureDTO =
@@ -349,9 +332,6 @@ export async function readInsights(
       : null;
   const previousAisle = new Map(previousAisles.map((a) => [a.categoryId, a.revenue]));
   const sizes = currentRows.reduce((total, r) => total.map((n, i) => n + (r.sizeSpread[i] ?? 0)), [0, 0, 0, 0, 0]);
-  const worstRun = runs
-    .filter((r) => r.due > r.ready)
-    .sort((a, b) => b.due - b.ready - (a.due - a.ready))[0];
   const revenue = figure(revenueOf(current), revenueOf(previous), "pct", true);
   const topProducts = topRows.map((r, i) => ({
     productId: r.productId,
@@ -402,14 +382,12 @@ export async function readInsights(
     },
     concentration: concentrationOf(productSales),
     together,
-    runs,
     pickers:
       pickers?.map((p) => ({
         staffId: p.staffId,
         name: p.name,
         orders: p.orders,
         averageTimeToReady: p.readyOrders > 0 ? Math.round(p.readySeconds / p.readyOrders) : null,
-        cantSupplyUnits: p.cantUnits,
       })) ?? null,
     stock,
     secondary: {
@@ -417,10 +395,7 @@ export async function readInsights(
         ...figure(current.refunds, previous.refunds, "pct", true),
         orders: current.refundedOrders,
       },
-      cantSupply: {
-        ...figure(current.cantSupply, previous.cantSupply, "abs"),
-        units: current.cantSupplyUnits,
-      },
+      cantSupply: figure(current.cantSupply, previous.cantSupply, "abs"),
       cancelled: figure(current.cancelled, previous.cancelled, "abs"),
     },
     series: {
@@ -431,11 +406,8 @@ export async function readInsights(
     },
     quality,
     topProducts,
-    cantSupplyProducts,
     rhythm: rhythmOk ? rhythm : null,
     briefing: buildBriefing({
-      soldOut: stock?.soldOut.find((s) => s.times > 0) ?? null,
-      worstRun: worstRun ?? null,
       range,
       weekday: WEEKDAYS[localParts(now, timezone).weekday]!,
       currency: "AUD",
@@ -443,7 +415,6 @@ export async function readInsights(
       buckets: series,
       quality,
       topProducts,
-      cantSupplyProducts,
     }),
   };
 }

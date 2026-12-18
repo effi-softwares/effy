@@ -23,7 +23,6 @@ const FORBIDDEN = [
 const ALLOWED = [
   "public.shop_sales_hour",
   "public.shop_product_sales_day",
-  "public.shop_run_figures",
   "public.shop_picker_day",
   "public.shop_product_pair_day",
 ];

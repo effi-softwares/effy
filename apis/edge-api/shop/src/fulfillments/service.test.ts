@@ -32,15 +32,9 @@ afterEach(() => {
 });
 
 describe("state machine legality (FR-011, FR-011d, FR-011f)", () => {
-  const ALL: FulfillmentStatus[] = [
-    "pending",
-    "received",
-    "picking",
-    "ready_for_pickup",
-    "collected",
-  ];
+  const ALL: FulfillmentStatus[] = ["pending", "received", "picking", "ready_for_pickup"];
 
-  it("admits exactly three edges and no others", () => {
+  it("admits exactly three warehouse edges between the packing states and no others", () => {
     const legal = ALL.flatMap((from) =>
       ALL.filter((to) => isLegalTransition(from, to)).map((to) => `${from}->${to}`),
     );
@@ -49,9 +43,15 @@ describe("state machine legality (FR-011, FR-011d, FR-011f)", () => {
     );
   });
 
-  // `collected` is never a source in the transition table, so it is immutable.
-  it.each(ALL)("refuses every transition out of collected (-> %s)", (to) => {
-    expect(isLegalTransition("collected", to)).toBe(false);
+  // 134: terminal states are never a source.
+  it.each(["cant_supply", "withdrawn", "delivered", "could_not_deliver", "sent_by_courier"] as const)("refuses every transition out of %s", (from) => {
+    for (const to of [...ALL, "with_driver", "returned"] as FulfillmentStatus[]) expect(isLegalTransition(from, to)).toBe(false);
+  });
+
+  it("a courier package leaves Ready by Sent; a returned one is ready again or goes out again", () => {
+    expect(isLegalTransition("ready_for_pickup", "sent_by_courier")).toBe(true);
+    expect(isLegalTransition("returned", "ready_for_pickup")).toBe(true);
+    expect(isLegalTransition("returning", "returned")).toBe(true);
   });
 
   // The one reversal; anything else backward is refused.
@@ -74,10 +74,7 @@ describe("transition()", () => {
     readDetail.mockResolvedValue(DETAIL);
 
     await expect(transition(ACTOR, "f-1", "picking")).resolves.toEqual(DETAIL);
-    // The trailing `undefined` is the reason, set only for `unfulfillable`.
-    expect(transitionRepo).toHaveBeenCalledWith(
-      "f-1", "shop-1", "received", "picking", "staff-1", undefined,
-    );
+    expect(transitionRepo).toHaveBeenCalledWith("f-1", "shop-1", "received", "picking", "staff-1");
   });
 
   // Two operators at once: one transition applies, and the loser sees success.
@@ -139,70 +136,11 @@ describe("transition()", () => {
   });
 });
 
-// A shop that cannot supply its portion can move it out of the active queue.
-
-describe("unfulfillable (055 US6)", () => {
-  // It moves no money: a person decides the refund.
-  it("is a state change and nothing else", async () => {
+// 134: can't supply is the whole-order cancellation (its own route, payments' one cancellation) - never a status request.
+describe("the status route", () => {
+  it.each(["unfulfillable", "cant_supply", "withdrawn", "sent_by_courier"])("cannot ask for %s", async (to) => {
     readStatus.mockResolvedValue("picking");
-    transitionRepo.mockResolvedValue(true);
-    readDetail.mockResolvedValue(DETAIL);
-
-    await transition(ACTOR, "f-1", "unfulfillable", "the chiller failed overnight");
-
-    expect(transitionRepo).toHaveBeenCalledWith(
-      "f-1", "shop-1", "picking", "unfulfillable", "staff-1", "the chiller failed overnight",
-    );
-  });
-
-  // A reason is required (the database enforces it too): back-office decides a refund on it.
-  it.each(["", "   ", undefined])("is refused with %p as a reason", async (reason) => {
-    readStatus.mockResolvedValue("picking");
-
-    await expect(transition(ACTOR, "f-1", "unfulfillable", reason)).rejects.toMatchObject({
-      kind: "validation",
-    });
-    expect(transitionRepo).not.toHaveBeenCalled();
-  });
-
-  // Once collected it is not the shop's call: `collected` is never a source.
-  it.each(["collected", "delivered"])("is refused once the portion is %s", async (from) => {
-    readStatus.mockResolvedValue(from as never);
-
-    await expect(
-      transition(ACTOR, "f-1", "unfulfillable", "we ran out"),
-    ).rejects.toMatchObject({ kind: "conflict" });
-    expect(transitionRepo).not.toHaveBeenCalled();
-  });
-
-  // A shop may know before opening the order.
-  it.each(["pending", "received", "picking", "ready_for_pickup"])(
-    "is reachable from %s",
-    async (from) => {
-      readStatus.mockResolvedValue(from as never);
-      transitionRepo.mockResolvedValue(true);
-      readDetail.mockResolvedValue(DETAIL);
-
-      await expect(
-        transition(ACTOR, "f-1", "unfulfillable", "the chiller failed"),
-      ).resolves.toEqual(DETAIL);
-    },
-  );
-
-  // Terminal: the customer may already have been refunded on it.
-  it.each(["picking", "ready_for_pickup"])("cannot be reversed to %s", async (to) => {
-    readStatus.mockResolvedValue("unfulfillable" as never);
-
     await expect(transition(ACTOR, "f-1", to as never)).rejects.toMatchObject({ kind: "conflict" });
     expect(transitionRepo).not.toHaveBeenCalled();
-  });
-
-  // `withdrawn` is a cancellation: a shop can never leave it nor claim it.
-  it("cannot be left once withdrawn by a cancellation", async () => {
-    readStatus.mockResolvedValue("withdrawn" as never);
-
-    await expect(
-      transition(ACTOR, "f-1", "unfulfillable", "we ran out"),
-    ).rejects.toMatchObject({ kind: "conflict" });
   });
 });

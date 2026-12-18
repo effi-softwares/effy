@@ -92,17 +92,15 @@ function baseWhere(params: ListParams): { where: string[]; args: unknown[] } {
   return { where, args };
 }
 
+/** A package still on its way to the customer (134: its own stored state says so - nothing else is asked). */
+const STILL_ON_ITS_WAY = (sf: string) =>
+  `${sf}.status NOT IN ('delivered', 'sent_by_courier', 'cant_supply', 'withdrawn')`;
+
 /** Expressed against the projection's own counts, so filter and badge agree. */
 const AWAITING_SQL: Record<OrderAwaiting, string> = {
-  // A portion the shop said it cannot supply.
-  refund_decision: `EXISTS (
-      SELECT 1 FROM public.shop_fulfillment sf
-       WHERE sf.order_id = o.id AND sf.status = 'unfulfillable'
-    )`,
   arrival: `EXISTS (
       SELECT 1 FROM public.shop_fulfillment sf
-        LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
-       WHERE sf.order_id = o.id AND pa.id IS NULL
+       WHERE sf.order_id = o.id AND ${STILL_ON_ITS_WAY("sf")}
     )`,
 };
 
@@ -110,15 +108,13 @@ const AWAITING_SQL: Record<OrderAwaiting, string> = {
 export interface ViewCountsRow {
   total: string;
   arrival: string;
-  refund_decision: string;
 }
 
 export async function viewCounts(params: ListParams): Promise<ViewCountsRow> {
   const { where, args } = baseWhere(params);
   const res = await query<ViewCountsRow>(
     `SELECT count(*)::text AS total,
-            count(*) FILTER (WHERE ${AWAITING_SQL.arrival})::text AS arrival,
-            count(*) FILTER (WHERE ${AWAITING_SQL.refund_decision})::text AS refund_decision
+            count(*) FILTER (WHERE ${AWAITING_SQL.arrival})::text AS arrival
        FROM public."order" o
        JOIN public.customer c ON c.id = o.customer_id
       WHERE ${where.join("\n        AND ")}`,
@@ -132,8 +128,6 @@ function viewWhere(view: OrderListView | undefined): string | null {
   switch (view) {
     case "arrival":
       return AWAITING_SQL.arrival;
-    case "refund":
-      return AWAITING_SQL.refund_decision;
     default:
       return null;
   }
@@ -188,11 +182,10 @@ export async function list(req: OrderListRequest): Promise<(OrderSummaryRow & { 
        JOIN public.customer c ON c.id = o.customer_id
   LEFT JOIN LATERAL (
             SELECT count(*)::int AS package_count,
-                   count(*) FILTER (WHERE pa.id IS NULL)::int AS awaiting_arrival,
+                   count(*) FILTER (WHERE ${STILL_ON_ITS_WAY("sf")})::int AS awaiting_arrival,
                    array_agg(sf.status ORDER BY sf.status) AS statuses,
                    array_agg(sf.id::text ORDER BY sf.id) AS package_ids
               FROM public.shop_fulfillment sf
-         LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
              WHERE sf.order_id = o.id
             ) p ON TRUE
       WHERE ${where.join("\n        AND ")}
@@ -270,13 +263,11 @@ export async function findOrder(orderId: string): Promise<OrderDetailRow | null>
             o.delivery_handover,
             o.delivery_note,
             o.delivery_type, o.courier_estimate, o.delivery_date::text AS delivery_date, o.delivery_choice,
-            EXISTS (SELECT 1 FROM public.round_package rp JOIN public.shop_fulfillment wf ON wf.id = rp.shop_fulfillment_id
-                     WHERE wf.order_id = o.id) AS with_driver,
+            EXISTS (SELECT 1 FROM public.shop_fulfillment wf
+                     WHERE wf.order_id = o.id AND wf.status IN ('with_driver', 'delivered', 'returning', 'returned', 'could_not_deliver', 'sent_by_courier')) AS with_driver,
             (EXISTS (SELECT 1 FROM public.shop_fulfillment df WHERE df.order_id = o.id)
              AND NOT EXISTS (SELECT 1 FROM public.shop_fulfillment df
-                              WHERE df.order_id = o.id
-                                AND df.status NOT IN ('withdrawn', 'unfulfillable')
-                                AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = df.id))) AS delivered,
+                              WHERE df.order_id = o.id AND df.status NOT IN ('withdrawn', 'cant_supply', 'delivered'))) AS delivered,
             pay.status AS payment_status,
             pay.method_type, pay.method_brand, pay.method_last4,
             o.points_used, o.points_value_amount::text AS points_value_amount, pay.amount::text AS card_paid_amount
@@ -347,6 +338,14 @@ export interface PackageRow {
   proof_at: Date | null;
   proof_driver: string | null;
   proof_note: string | null;
+  /** 134: why this warehouse could not supply it (the order was then cancelled), and who said so. */
+  cant_supply_reason: string | null;
+  cant_supply_note: string | null;
+  cant_supply_by: string | null;
+  cant_supply_at: Date | null;
+  /** 134: sent by courier, by hand. */
+  courier_sent_at: Date | null;
+  courier_tracking_url: string | null;
 }
 
 
@@ -358,7 +357,12 @@ export async function packages(orderId: string): Promise<PackageRow[]> {
             pa.arrived_at AS arrival_at, pa.source AS arrival_source,
             pa.recorded_by_sub AS arrival_by, pa.note AS arrival_note,
             pf.method AS proof_method, pf.media_key AS proof_media_key, pf.captured_at AS proof_at,
-            pf.driver_name AS proof_driver, pf.note AS proof_note
+            pf.driver_name AS proof_driver, pf.note AS proof_note,
+            sf.cant_supply_reason, sf.cant_supply_note,
+            (SELECT ss.name FROM public.shop_staff ss WHERE ss.id = sf.cant_supply_by_staff_id) AS cant_supply_by,
+            (SELECT max(fe.occurred_at) FROM public.fulfillment_event fe
+              WHERE fe.shop_fulfillment_id = sf.id AND fe.event_type = 'cant_supply') AS cant_supply_at,
+            sf.courier_sent_at, sf.courier_tracking_url
        FROM public.shop_fulfillment sf
        JOIN public."order" o ON o.id = sf.order_id
        JOIN public.shop s ON s.id = sf.shop_id
@@ -382,10 +386,9 @@ export interface MilestoneRow {
   package_id: string;
   placed_at: Date | null;
   ready_at: Date | null;
-  collected_at: Date | null;
-  checked_in_at: Date | null;
-  loaded_at: Date | null;
-  arrived_at: Date | null;
+  with_driver_at: Date | null;
+  delivered_at: Date | null;
+  sent_at: Date | null;
 }
 
 /**
@@ -394,20 +397,19 @@ export interface MilestoneRow {
  */
 export async function milestones(packageIds: string[]): Promise<MilestoneRow[]> {
   if (packageIds.length === 0) return [];
-  const step = (s: string) =>
-    `(SELECT min(h.recorded_at) FROM public.package_handover h WHERE h.shop_fulfillment_id = sf.id AND h.step ${s})`;
+  // 134: every step is the package's own state change.
+  const reached = (to: string, agg: "min" | "max" = "min") =>
+    `(SELECT ${agg}(fe.occurred_at) FROM public.fulfillment_event fe
+       WHERE fe.shop_fulfillment_id = sf.id AND fe.event_type = 'state_changed' AND fe.to_status = '${to}')`;
   const res = await query<MilestoneRow>(
     `SELECT sf.id::text AS package_id,
             o.placed_at,
-            (SELECT max(fe.occurred_at) FROM public.fulfillment_event fe
-              WHERE fe.shop_fulfillment_id = sf.id AND fe.to_status = 'ready_for_pickup') AS ready_at,
-            ${step("= 'collect'")} AS collected_at,
-            ${step("= 'checkin'")} AS checked_in_at,
-            ${step("= 'load'")} AS loaded_at,
-            pa.arrived_at
+            ${reached("ready_for_pickup", "max")} AS ready_at,
+            ${reached("with_driver")} AS with_driver_at,
+            ${reached("delivered")} AS delivered_at,
+            sf.courier_sent_at AS sent_at
        FROM public.shop_fulfillment sf
        JOIN public."order" o ON o.id = sf.order_id
-  LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
       WHERE sf.id = ANY($1::uuid[])`,
     [packageIds],
   );
@@ -546,8 +548,8 @@ export async function todayHours(): Promise<HourRow[]> {
 }
 
 /**
- * The packages on today's board: Effy packages for today's delivery day, and courier packages still on their way
- * (or delivered today). Their words come from `packageStatuses`, never from here.
+ * The packages on today's board: Effy packages for today's delivery day, and courier packages still at a warehouse
+ * (or sent by courier today). Their words come from `packageStatuses`, never from here.
  */
 export async function boardPackages(): Promise<{ id: string; delivered_by: "effy" | "courier" }[]> {
   const res = await query<{ id: string; delivered_by: "effy" | "courier" }>(
@@ -559,10 +561,8 @@ export async function boardPackages(): Promise<{ id: string; delivered_by: "effy
         AND (
           (o.delivery_type = 'effy' AND o.delivery_date = (${DAY0})::date)
           OR (o.delivery_type = 'courier'
-            AND (EXISTS (SELECT 1 FROM public.package_arrival pa
-                          WHERE pa.shop_fulfillment_id = sf.id AND pa.arrived_at >= ${at(DAY0)})
-                 OR (o.status = 'paid' AND sf.status <> 'withdrawn'
-                     AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = sf.id))))
+            AND ((sf.status = 'sent_by_courier' AND sf.courier_sent_at >= ${at(DAY0)})
+                 OR (o.status = 'paid' AND ${STILL_ON_ITS_WAY("sf")})))
         )`,
   );
   return res.rows;

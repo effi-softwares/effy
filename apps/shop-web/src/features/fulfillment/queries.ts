@@ -5,11 +5,10 @@ import { toast } from "@effy/design-system/ui"
 
 import { track } from "@/lib/telemetry"
 
-import { courierHandoverError, fulfillmentMutationError } from "./errorText"
+import { fulfillmentMutationError } from "./errorText"
 import type { FulfillmentStatus } from "./model"
 import { toListQuery, type OrdersSearch } from "./orderConsole"
 import {
-  courierHandover,
   addOrderNote,
   declareParcels,
   packScanParcels,
@@ -44,8 +43,7 @@ export function invalidateOrders(queryClient: ReturnType<typeof useQueryClient>)
 
 const TRANSITION_TOAST: Record<TransitionRequest["to"], string> = {
   picking: "Picking started",
-  ready_for_pickup: "Marked ready for pickup",
-  unfulfillable: "Marked can't supply - Effy will refund the customer",
+  ready_for_pickup: "Marked ready",
 }
 
 export function useTransitionFulfillment(id: string) {
@@ -75,12 +73,7 @@ export function useSetPicks(id: string) {
     mutationFn: (args: { lines: ShopOrderPicksRequest["lines"]; toast: string }) =>
       setOrderPicks(id, { lines: args.lines }),
     onSuccess: (_detail, args) => {
-      for (const l of args.lines) {
-        track({
-          name: l.mode === "unavailable" ? "shop_order_item_unavailable" : "shop_order_item_gathered",
-          fulfillmentId: id,
-        })
-      }
+      for (const _l of args.lines) track({ name: "shop_order_item_gathered", fulfillmentId: id })
       toast.success(args.toast)
       invalidateOrders(queryClient)
     },
@@ -108,21 +101,6 @@ export function useAddOrderNote(id: string) {
     mutationFn: (body: string) => addOrderNote(id, body),
     onSuccess: (detail) => {
       toast.success("Note added", { description: detail.orderNumber })
-      invalidateOrders(queryClient)
-    },
-  })
-}
-
-export function useCourierHandover(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => courierHandover(id),
-    onSuccess: (detail) => {
-      toast.success("Handed over to courier", { description: detail.orderNumber })
-      invalidateOrders(queryClient)
-    },
-    onError: (err) => {
-      toast.error(courierHandoverError(err))
       invalidateOrders(queryClient)
     },
   })

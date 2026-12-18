@@ -99,7 +99,7 @@ d("the messages worker (112 R3)", () => {
   it("an important message to customers, drivers and shops reaches each person once, then is sent", async () => {
     const ids = await customers(3);
     const drv = await driver();
-    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('W1', 'Shop') RETURNING id::text AS id`)).rows[0]!.id;
+    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('W1', 'Shop', -37.8136, 144.9631) RETURNING id::text AS id`)).rows[0]!.id;
     await pool.query(`INSERT INTO public.shop_staff (cognito_sub, email, name, status, shop_id) VALUES ('st-w1', 'st@example.test', 'Staff', 'active', $1)`, [shop]);
     // A person chosen twice (listed twice in the filter) still gets one.
     const id = await message("important", [

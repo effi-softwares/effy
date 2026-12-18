@@ -1,4 +1,5 @@
 import { isDomainError } from "@effy/api-client"
+import { WAREHOUSE_WORDS } from "@effy/shared-types"
 
 function isConflict(err: unknown): boolean {
   return isDomainError(err) && err.status === 409
@@ -10,7 +11,7 @@ const STALE_STATE_MESSAGE =
 const BAG_REFUSALS: Record<string, string> = {
   zone_bag_required: "This order has chilled or frozen items - it needs at least one bag of each.",
   parcel_count: "An order's portion has between 1 and 50 bags.",
-  parcels_with_driver: "These bags have already left the shop, so they can't be changed.",
+  parcels_with_driver: "These bags have already left the warehouse, so they can't be changed.",
   first_bag_not_voidable: "Bag 1 can't be removed. Change the number of bags instead.",
   void_last_bag_only:
     "Only the last bag can be removed once labels are printed. Change the number of bags and reprint every label.",
@@ -51,11 +52,14 @@ export function orderEditError(err: unknown): string {
   return "Something went wrong. Please try again."
 }
 
-export function courierHandoverError(err: unknown): string {
-  if (isConflict(err))
-    return "This pickup isn't booked any more, or the parcel isn't marked ready. Refresh and check with Effy."
+/** Can't supply (134): the server's own sentence for an order already cancelled or already partly gone. */
+export function cantSupplyError(err: unknown): string {
   if (isDomainError(err)) {
-    if (err.kind === "forbidden") return "This parcel isn't collected by a courier from your shop any more."
+    const code = err.type?.split("/").pop() ?? ""
+    if (code === "already_cancelled") return WAREHOUSE_WORDS.alreadyCancelled
+    if (code === "already_left") return WAREHOUSE_WORDS.alreadyLeft
+    if (code === "note_required") return "Say what happened when the reason is Other."
+    if (err.kind === "forbidden") return "You don't have access to this order."
     if (err.kind === "unavailable") return "The service is waking up or unreachable. Try again in a moment."
   }
   return "Something went wrong. Please try again."

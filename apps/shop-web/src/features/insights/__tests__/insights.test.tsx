@@ -40,7 +40,7 @@ import { CHARTS } from "../charts"
 import { insightsCsv } from "../exportCsv"
 import { ChartScreen, InsightsScreen, type InsightsTab } from "../InsightsScreen"
 import { axisStep } from "../LineChart"
-import { busiest, freshness, headline, rhythmGrid, spreadSentence, timeWords, worstRun, worthDoing } from "../model"
+import { busiest, freshness, headline, rhythmGrid, spreadSentence, worthDoing } from "../model"
 import { insightsDto, NOW } from "./fixtures"
 
 function wrap(children: ReactNode) {
@@ -98,8 +98,8 @@ describe("Overview", () => {
     open()
     await loaded()
     const worth = screen.getByRole("region", { name: "Worth doing" })
-    expect(within(worth).getByText("Selling but out of stock")).toBeInTheDocument()
-    expect(within(worth).getByText("Not ready for the 12:30 pm driver")).toBeInTheDocument()
+    expect(within(worth).getByText("Selling with none on shelf")).toBeInTheDocument()
+    expect(within(worth).getByText("Orders you couldn’t supply")).toBeInTheDocument()
     expect(within(worth).getByRole("link", { name: "Restock" })).toHaveAttribute("href", "/catalog/p1?size=v1")
   })
 
@@ -107,7 +107,9 @@ describe("Overview", () => {
     open()
     await loaded()
     const closer = screen.getByRole("region", { name: "Look closer" })
-    expect(within(closer).getByText("The 12:30 pm driver is the one you miss most").closest("a")).toHaveAttribute("href", "/insights/service/ready-for-each-driver")
+    const cards = within(closer).getAllByRole("link")
+    expect(cards.length).toBeGreaterThan(0)
+    expect(cards.some((a) => a.getAttribute("href")?.includes("/insights/sales/when-orders-come-in"))).toBe(true)
   })
 
   it("says plainly when nothing sold", async () => {
@@ -178,11 +180,11 @@ describe("Stock", () => {
 })
 
 describe("Service", () => {
-  it("shows four measures as cards, each opening its chart", async () => {
+  it("shows three measures as cards, each opening its chart", async () => {
     open("service")
     await loaded()
     expect(screen.getByText("97.8%").closest("a")).toHaveAttribute("href", "/insights/service/found-rate")
-    expect(screen.getByText("91%").closest("a")).toHaveAttribute("href", "/insights/service/ready-for-each-driver")
+    expect(screen.getByText("1.1%").closest("a")).toHaveAttribute("href", "/insights/service/cant-supply")
   })
 
   it("shows who picked only when the server sends it (managers)", async () => {
@@ -192,7 +194,7 @@ describe("Service", () => {
   })
 
   it("names who picked for a manager", async () => {
-    getInsights.mockResolvedValue(insightsDto({ pickers: [{ staffId: "s1", name: "Kim Tran", orders: 84, averageTimeToReady: 780, cantSupplyUnits: 4 }] }))
+    getInsights.mockResolvedValue(insightsDto({ pickers: [{ staffId: "s1", name: "Kim Tran", orders: 84, averageTimeToReady: 780 }] }))
     open("service")
     expect(await screen.findByText("Kim Tran")).toBeInTheDocument()
   })
@@ -236,10 +238,7 @@ describe("the words", () => {
     expect(headline(d)).toMatchObject({ mood: "", change: null })
   })
 
-  it("names the run missed most, and the busiest hour", () => {
-    expect(worstRun(insightsDto().runs)).toEqual({ time: "12:30", due: 61, ready: 52 })
-    expect(timeWords("12:30")).toBe("12:30 pm")
-    expect(timeWords("15:00")).toBe("3 pm")
+  it("names the busiest hour", () => {
     expect(busiest(insightsDto().rhythm)).toEqual({ weekday: 6, hour: 11, perHour: 6.75 })
   })
 

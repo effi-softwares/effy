@@ -44,7 +44,7 @@ SELECT d.shop_id::text, d.bucket_start, d.marked_at, s.timezone
 const RECOMPUTE = `
 INSERT INTO public.shop_sales_hour AS t (
   shop_id, bucket_start, gross_goods, refunds, refunded_orders, orders, units,
-  cant_supply, cant_supply_units, cancelled,
+  cant_supply, cancelled,
   finished_orders, finished_units_ordered, finished_units_supplied, ready_orders, ready_seconds, ready_spread,
   effy_orders, courier_orders, returning_orders, size_spread,
   computed_at)
@@ -56,7 +56,6 @@ SELECT $1::uuid,
        COALESCE(sales.orders, 0),
        COALESCE(sales.units, 0),
        COALESCE(ev.cant_supply, 0),
-       COALESCE(ev.cant_supply_units, 0),
        COALESCE(ev.cancelled, 0),
        COALESCE(q.finished_orders, 0),
        COALESCE(q.units_ordered, 0),
@@ -117,22 +116,16 @@ SELECT $1::uuid,
      WHERE share.amount > 0
   ) ref ON true
   LEFT JOIN LATERAL (
-    SELECT COUNT(*) FILTER (WHERE fe.to_status = 'unfulfillable')::int AS cant_supply,
-           COUNT(*) FILTER (WHERE fe.to_status = 'withdrawn')::int     AS cancelled,
-           COALESCE(SUM(
-             CASE WHEN fe.to_status = 'unfulfillable'
-                  THEN (SELECT COALESCE(SUM(fi.unavailable_quantity), 0)
-                          FROM public.fulfillment_item fi
-                         WHERE fi.shop_fulfillment_id = fe.shop_fulfillment_id)
-                  ELSE 0 END), 0)::int AS cant_supply_units
+    SELECT COUNT(*) FILTER (WHERE fe.to_status = 'cant_supply')::int AS cant_supply,
+           COUNT(*) FILTER (WHERE fe.to_status = 'withdrawn')::int   AS cancelled
       FROM public.fulfillment_event fe
       JOIN public.shop_fulfillment sf ON sf.id = fe.shop_fulfillment_id AND sf.shop_id = $1::uuid
-     WHERE fe.to_status IN ('unfulfillable', 'withdrawn')
+     WHERE fe.event_type = 'state_changed' AND fe.to_status IN ('cant_supply', 'withdrawn')
        AND public.shop_local_hour(fe.occurred_at, $3) = b.bucket_start
   ) ev ON true
   LEFT JOIN LATERAL (
     -- 099 quality: the portions that FINISHED in the bucket — at their first ready_for_pickup or their
-    -- unfulfillable event, whichever came first (reopened picking is not counted twice). A portion the
+    -- cant_supply event, whichever came first (reopened picking is not counted twice). A portion the
     -- customer cancelled never counts. Supplied units are what went in the bag.
     SELECT COUNT(*)::int                                                         AS finished_orders,
            COALESCE(SUM(f.ordered), 0)::int                                      AS units_ordered,
@@ -161,14 +154,14 @@ SELECT $1::uuid,
           JOIN public.shop_fulfillment sf ON sf.id = fe.shop_fulfillment_id AND sf.shop_id = $1::uuid
           JOIN public."order" o ON o.id = sf.order_id
          WHERE fe.event_type = 'state_changed'
-           AND fe.to_status IN ('ready_for_pickup', 'unfulfillable')
+           AND fe.to_status IN ('ready_for_pickup', 'cant_supply')
            AND sf.status <> 'withdrawn'
            AND public.shop_local_hour(fe.occurred_at, $3) = b.bucket_start
            AND NOT EXISTS (
                  SELECT 1 FROM public.fulfillment_event e2
                   WHERE e2.shop_fulfillment_id = fe.shop_fulfillment_id
                     AND e2.event_type = 'state_changed'
-                    AND e2.to_status IN ('ready_for_pickup', 'unfulfillable')
+                    AND e2.to_status IN ('ready_for_pickup', 'cant_supply')
                     AND (e2.occurred_at < fe.occurred_at OR (e2.occurred_at = fe.occurred_at AND e2.id < fe.id)))
       ) f
   ) q ON true
@@ -210,7 +203,6 @@ ON CONFLICT (shop_id, bucket_start) DO UPDATE SET
   orders            = EXCLUDED.orders,
   units             = EXCLUDED.units,
   cant_supply       = EXCLUDED.cant_supply,
-  cant_supply_units = EXCLUDED.cant_supply_units,
   cancelled         = EXCLUDED.cancelled,
   finished_orders         = EXCLUDED.finished_orders,
   finished_units_ordered  = EXCLUDED.finished_units_ordered,
@@ -226,8 +218,8 @@ ON CONFLICT (shop_id, bucket_start) DO UPDATE SET
 `;
 
 /**
- * The local dates a recompute touches: each hour's own, and the day before. An order sold last night and short-picked
- * this morning dirties this morning's hour, and what could not be supplied is kept on the day it sold.
+ * The local dates a recompute touches: each hour's own, and the day before. An order sold last night and finished this
+ * morning dirties this morning's hour.
  */
 const TOUCHED_DAYS = `
 SELECT DISTINCT d.local_date
@@ -248,51 +240,18 @@ DELETE FROM public.shop_product_sales_day p
 /** For the local dates the recomputed hours fall in. */
 const RECOMPUTE_PRODUCTS = `
 WITH days AS (${TOUCHED_DAYS})
-INSERT INTO public.shop_product_sales_day (shop_id, local_date, product_id, units, gross_goods, unavailable_units)
+INSERT INTO public.shop_product_sales_day (shop_id, local_date, product_id, units, gross_goods)
 SELECT $1::uuid,
        (public.shop_local_hour(COALESCE(o.placed_at, o.created_at), $3) AT TIME ZONE $3)::date,
        oi.product_id,
        SUM(oi.quantity)::int,
-       SUM(oi.shop_line_subtotal_amount),
-       COALESCE(SUM(fi.unavailable_quantity), 0)::int
+       SUM(oi.shop_line_subtotal_amount)
   FROM public."order" o
   JOIN public.order_item oi ON oi.order_id = o.id AND oi.shop_id = $1::uuid
-  LEFT JOIN public.fulfillment_item fi ON fi.order_item_id = oi.id
  WHERE o.status IN ('paid', 'canceled') AND ${realOrderSql("o")}
    AND (public.shop_local_hour(COALESCE(o.placed_at, o.created_at), $3) AT TIME ZONE $3)::date
        IN (SELECT local_date FROM days)
  GROUP BY 2, 3
-`;
-
-/**
- * Each Effy collection run that came to this shop on the touched days: the packages its driver came for, and those
- * that were ready (anything but `not_available`). Wiped first, so a run cancelled since drops out.
- */
-const WIPE_RUNS = `
-DELETE FROM public.shop_run_figures r
- USING (${TOUCHED_DAYS}) d
- WHERE r.shop_id = $1::uuid AND (r.run_at AT TIME ZONE $3)::date = d.local_date
-`;
-
-const RECOMPUTE_RUNS = `
-WITH days AS (${TOUCHED_DAYS})
-INSERT INTO public.shop_run_figures (shop_id, run_at, due, ready, computed_at)
-SELECT $1::uuid,
-       dr.deadline_at,
-       COUNT(*)::int,
-       COUNT(*) FILTER (WHERE rp.state <> 'not_available')::int,
-       now()
-  FROM public.round_stop rs
-  JOIN public.driver_round dr ON dr.id = rs.round_id
-  JOIN public.round_package rp ON rp.stop_id = rs.id
- WHERE rs.kind = 'shop_pickup'
-   AND rs.shop_id = $1::uuid
-   AND rs.status = 'done'
-   AND dr.kind = 'collection'
-   AND dr.status <> 'cancelled'
-   AND rp.state <> 'assigned'
-   AND (dr.deadline_at AT TIME ZONE $3)::date IN (SELECT local_date FROM days)
- GROUP BY dr.deadline_at
 `;
 
 /**
@@ -318,31 +277,28 @@ finished AS (
              AND pe.to_status = 'picking'
              AND pe.actor_staff_id IS NOT NULL
            ORDER BY pe.occurred_at, pe.id
-           LIMIT 1) AS staff_id,
-         (SELECT COALESCE(SUM(fi.unavailable_quantity), 0)
-            FROM public.fulfillment_item fi WHERE fi.shop_fulfillment_id = sf.id) AS cant_units
+           LIMIT 1) AS staff_id
     FROM public.fulfillment_event fe
     JOIN public.shop_fulfillment sf ON sf.id = fe.shop_fulfillment_id AND sf.shop_id = $1::uuid
     JOIN public."order" o ON o.id = sf.order_id
    WHERE fe.event_type = 'state_changed'
-     AND fe.to_status IN ('ready_for_pickup', 'unfulfillable')
+     AND fe.to_status IN ('ready_for_pickup', 'cant_supply')
      AND sf.status <> 'withdrawn'
      AND (fe.occurred_at AT TIME ZONE $3)::date IN (SELECT local_date FROM days)
      AND NOT EXISTS (
            SELECT 1 FROM public.fulfillment_event e2
             WHERE e2.shop_fulfillment_id = fe.shop_fulfillment_id
               AND e2.event_type = 'state_changed'
-              AND e2.to_status IN ('ready_for_pickup', 'unfulfillable')
+              AND e2.to_status IN ('ready_for_pickup', 'cant_supply')
               AND (e2.occurred_at < fe.occurred_at OR (e2.occurred_at = fe.occurred_at AND e2.id < fe.id)))
 )
-INSERT INTO public.shop_picker_day (shop_id, local_date, staff_id, orders, ready_orders, ready_seconds, cant_units)
+INSERT INTO public.shop_picker_day (shop_id, local_date, staff_id, orders, ready_orders, ready_seconds)
 SELECT $1::uuid,
        f.local_date,
        f.staff_id,
        COUNT(*)::int,
        COUNT(*) FILTER (WHERE f.to_status = 'ready_for_pickup')::int,
-       COALESCE(SUM(f.seconds) FILTER (WHERE f.to_status = 'ready_for_pickup'), 0)::bigint,
-       COALESCE(SUM(f.cant_units), 0)::int
+       COALESCE(SUM(f.seconds) FILTER (WHERE f.to_status = 'ready_for_pickup'), 0)::bigint
   FROM finished f
  WHERE f.staff_id IS NOT NULL
  GROUP BY f.local_date, f.staff_id
@@ -406,7 +362,7 @@ export async function runRollup(limit = CLAIM_LIMIT): Promise<RollupResult> {
       await tx.query(RECOMPUTE, [shopId, buckets, timezone]);
       await tx.query(WIPE_PRODUCTS, [shopId, buckets, timezone]);
       await tx.query(RECOMPUTE_PRODUCTS, [shopId, buckets, timezone]);
-      for (const sql of [WIPE_RUNS, RECOMPUTE_RUNS, WIPE_PICKERS, RECOMPUTE_PICKERS, WIPE_PAIRS, RECOMPUTE_PAIRS]) {
+      for (const sql of [WIPE_PICKERS, RECOMPUTE_PICKERS, WIPE_PAIRS, RECOMPUTE_PAIRS]) {
         await tx.query(sql, [shopId, buckets, timezone]);
       }
       await tx.query(CLEAR_CLAIMED, [shopId, buckets]);

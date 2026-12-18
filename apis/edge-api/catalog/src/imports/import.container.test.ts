@@ -130,7 +130,7 @@ d("102 — importing a shop's list against real PostgreSQL", () => {
     await pool.query("DELETE FROM public.product_import");
     await pool.query("DELETE FROM public.shop_staff");
     await pool.query("DELETE FROM public.shop");
-    shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('IMP', 'Deli') RETURNING id::text`)).rows[0]!.id;
+    shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('IMP', 'Deli', -37.8136, 144.9631) RETURNING id::text`)).rows[0]!.id;
     await pool.query(
       `INSERT INTO public.shop_staff (cognito_sub, email, name, status, shop_id) VALUES ('op-1', 'op1@effyshopping.com', 'Op', 'active', $1)`,
       [shopId],

@@ -12,7 +12,6 @@ const SOURCES = [
   "repository.ts",
   "service.ts",
   "handler-support.ts",
-  "promise.ts",
   "types.ts",
   // The order console reads the order row itself, one column from billing, so it is held to the same rule.
   "../orders/repository.ts",

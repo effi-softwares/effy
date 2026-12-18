@@ -21,10 +21,8 @@ import {
   RANGE_IN,
   rangeWords,
   spreadSentence,
-  timeWords,
   WEEKDAY_NAME,
   WEEKDAY_SHORT,
-  worstRun,
 } from "./model"
 import { Rhythm, shade } from "./Rhythm"
 
@@ -171,47 +169,6 @@ function Bars({ rows }: { rows: { key: string; name: string; value: number; labe
         )
       })}
     </ul>
-  )
-}
-
-/** For each run, of the orders its driver came for, how many were ready. */
-function RunsList({ d }: { d: Dto }) {
-  if (d.runs.length === 0) return <p className="border-t py-3 text-sm text-muted-foreground">No Effy driver came for your orders {RANGE_IN[d.range]}.</p>
-  return (
-    <>
-      <ul className="border-t">
-        {d.runs.map((r) => {
-          const miss = r.due - r.ready
-          const p = Math.round((r.ready / Math.max(1, r.due)) * 100)
-          return (
-            <li key={r.time} className="grid grid-cols-[120px_minmax(0,1fr)_96px_64px] items-center gap-x-3.5 border-b py-2.5 max-md:grid-cols-[96px_minmax(0,1fr)_52px]">
-              <span>
-                <b className="block font-medium">{timeWords(r.time)}</b>
-                <small className="block text-[12.5px] text-muted-foreground">{DELIVERED_BY_WORDS.effy_driver}</small>
-              </span>
-              <span aria-hidden="true" className="flex h-2.5 overflow-hidden rounded-[3px] bg-muted">
-                <i className="block h-full" style={{ flex: r.ready, background: "var(--pkg-at-hub)" }} />
-                {miss ? <i className="block h-full" style={{ flex: miss, background: "var(--pkg-problem)" }} /> : null}
-              </span>
-              <span className="text-right text-[13px] text-muted-foreground tabular-nums max-md:hidden">
-                {r.ready} of {r.due}
-              </span>
-              <span className={cn("text-right font-semibold tabular-nums", p < 90 && "text-destructive")}>{p}%</span>
-            </li>
-          )
-        })}
-      </ul>
-      <div className="mt-2 flex flex-wrap gap-3.5 text-[12.5px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <i className="ef-sw" style={{ background: "var(--pkg-at-hub)" }} />
-          Ready in time
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <i className="ef-sw" style={{ background: "var(--pkg-problem)" }} />
-          Not ready
-        </span>
-      </div>
-    </>
   )
 }
 
@@ -461,42 +418,6 @@ export const CHARTS: readonly ChartDef[] = [
     full: (d) => rateLine((b) => b.averageTimeToReady, d, (n) => minutes(String(n)), "Time to ready over the period"),
     table: (d) => ({ head: ["When", "Time to ready"], rows: d.series.buckets.map((b, i) => [bucketLabels(d)[i]!, b.averageTimeToReady === null ? "-" : minutes(String(b.averageTimeToReady))]) }),
     how: "Average minutes from the customer paying to the order being marked ready.",
-  },
-  {
-    slug: "ready-for-each-driver",
-    page: "service",
-    label: "Ready for each driver",
-    title: "Ready for each driver",
-    finding: (d) => {
-      const w = worstRun(d.runs)
-      return w ? `The ${timeWords(w.time)} driver is the one you miss most` : d.runs.length ? "Every order was ready for its driver" : "No driver came yet"
-    },
-    sub: (d) => {
-      const w = worstRun(d.runs)
-      return w ? `${plural(w.due - w.ready, "order")} not ready for it` : `${plural(d.runs.length, "run")}, ${RANGE_IN[d.range]}`
-    },
-    measure: {
-      value: (d) => (d.quality.readyBeforeDriver ? `${Math.round(Number(d.quality.readyBeforeDriver.value))}%` : "-"),
-      figure: (d) => d.quality.readyBeforeDriver,
-      unit: " pts",
-      goodWhenUp: true,
-    },
-    mini: (d) => (
-      <span className="grid h-full content-center gap-[5px]">
-        {d.runs.slice(0, 6).map((r) => (
-          <span key={r.time} className="flex h-[9px] gap-px overflow-hidden rounded-[2px]">
-            <i className="block" style={{ flex: r.ready || 0.01, background: "var(--pkg-at-hub)" }} />
-            {r.due > r.ready ? <i className="block" style={{ flex: r.due - r.ready, background: "var(--pkg-problem)" }} /> : null}
-          </span>
-        ))}
-      </span>
-    ),
-    full: (d) => <RunsList d={d} />,
-    table: (d) => ({
-      head: ["Run", "Ready in time", "Orders", "Share"],
-      rows: d.runs.map((r) => [timeWords(r.time), r.ready, r.due, `${Math.round((r.ready / Math.max(1, r.due)) * 100)}%`]),
-    }),
-    how: "For each Effy collection run, the orders its driver came for and how many were packed and ready when it came. One that wasn’t goes on a later run.",
   },
   {
     slug: "slowest",

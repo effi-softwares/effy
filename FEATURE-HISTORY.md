@@ -5,7 +5,7 @@ verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
 **133-delivery-days-checkout** (2026-12-17 → 2026-12-18, spec → plan → tasks → build; constitution **v4.8.0**, the warehouse
-model's spec A). **Built; not purged, migrated, seeded, deployed or walked.** Spec, plan, tasks, contracts:
+model's spec A). **Built; Terraform applied, dev orders purged, migrated, seeded and every edge stack deployed to dev 2026-12-18 (shared 186, staff 202, catalogue 45 of 300); web apps pushed and built (Amplify) the same day; customer app not built; not walked.** Spec, plan, tasks, contracts:
 [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/); PRD `docs/prd/2026-12-warehouse-prd.md`.
 One daily cut-off and delivery DAYS replace windows and slots; courier delivery is one estimate and one fee; stock no
 longer stops a sale. Operator rules: no legacy, fee plans stay, every section-2 value configurable.
@@ -53,6 +53,10 @@ longer stops a sale. Operator rules: no legacy, fee plans stay, every section-2 
   `make plan ENV=dev` / `make apply ENV=dev` (alarms: `NoDeliveryDay` added; stock-holds, courier, dispatch alarms and the
   wave-planner / courier-late-sweep functions removed) → `make gateway-usage ENV=dev`; then the walk in quickstart.md §3.
   The documents' `[GAP]`s need wording before a production publish.
+- **Found while applying (2026-12-18)**: `purge-orders.sh` refused - 130's `payment_dispute*` tables were not in its list
+  (added). With a review set on, 129's upkeep (every minute) rebuilds the demo orders straight after a purge, so the
+  migration then refused (orders exist) and once deadlocked on `order_package_delivery`: run the purge and
+  `db-up-one` back to back (the migration is one transaction and rolls back cleanly).
 
 **132-google-apple-sign-in** (2026-12-16, spec → plan → tasks → build, constitution **v4.7.0** approved the same day).
 **Partly built: backend, infrastructure, website and the customer app's Google done; the app's native Apple sheet not started. Google applied and deployed to dev and working (operator, 2026-12-17); the full walk not recorded.**

@@ -137,9 +137,17 @@ export interface BriefInput {
   failed: readonly string[]
 }
 
-/** How many of today's packages are still to deliver (not delivered, not cancelled). */
+/** How many of today's packages are still to deliver (not delivered, sent by courier or cancelled). */
 export function stillToGo(p: DayPackages): number {
-  return Object.entries(p).reduce((n, [s, c]) => (s === "delivered" || s === "cancelled" ? n : n + Number(c)), 0)
+  return Object.entries(p).reduce(
+    (n, [s, c]) => (s === "delivered" || s === "sent_by_courier" || s === "cancelled" ? n : n + Number(c)),
+    0,
+  )
+}
+
+/** Packages whose delivery went wrong (Returning, Could not deliver): a person decides what happens next. */
+export function problemsIn(p: Partial<DayPackages>): number {
+  return Number(p.returning ?? 0) + Number(p.could_not_deliver ?? 0)
 }
 
 export function briefOf(b: BriefInput): Brief {
@@ -160,7 +168,7 @@ export function briefOf(b: BriefInput): Brief {
   const booked = p ? stillToGo(p) + Number(p.delivered) : 0
   const delivered = p ? Number(p.delivered) : 0
   const toGo = p ? stillToGo(p) : 0
-  const problems = p ? Number(p.problem) : 0
+  const problems = p ? problemsIn(p) : 0
   const cutoff = b.cutoffH ?? null
 
   // Nothing moves: packages are due today and nobody is on duty after the cut-off.

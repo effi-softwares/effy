@@ -55,7 +55,6 @@ export const STAGE_LABEL: Record<string, string> = Object.fromEntries(
 export { formatDeliveryDay } from "@effy/shared-types"
 
 export const AWAITING_LABEL: Record<OrderAwaiting, string> = {
-  refund_decision: "Needs a refund decision",
   arrival: "Awaiting arrival",
 }
 
@@ -75,10 +74,10 @@ export const CUSTOMER_STAGES: readonly { stage: OrderDetail["stage"]; label: str
 
 type JourneyStatus = PackageMilestoneDTO["status"]
 
-/** The steps a package goes through, in order: an Effy driver's, or a courier's (collected from the shop). */
+/** The steps a package goes through, in order (134): an Effy driver's, or a courier's (sent by hand from the warehouse). */
 export function journeySteps(pkg: Pick<OrderPackage, "deliveredBy">): JourneyStatus[] {
-  if (pkg.deliveredBy === "effy") return ["preparing", "ready", "with_driver", "at_hub", "out_for_delivery", "delivered"]
-  return ["preparing", "ready", "with_carrier", "delivered"]
+  if (pkg.deliveredBy === "effy") return ["preparing", "ready", "with_driver", "delivered"]
+  return ["preparing", "ready", "sent_by_courier"]
 }
 
 export interface JourneyStep {
@@ -102,7 +101,7 @@ export function journeyOf(
   const status = pkg.statusView?.status ?? null
   const reached = steps.reduce((last, s, i) => (at.has(s) ? i : last), 0)
   const here = status !== null && (steps as string[]).includes(status) ? (steps as string[]).indexOf(status) : reached
-  const stuck = status === "problem" || status === "cancelled"
+  const stuck = status === "returning" || status === "could_not_deliver" || status === "cancelled"
   const halt = stuck ? Math.min(reached + 1, steps.length - 1) : -1
   return steps.map((s, i) => ({
     status: s,
@@ -113,7 +112,7 @@ export function journeyOf(
           ? i <= reached
             ? "done"
             : "todo"
-          : i < here || (i === here && s === "delivered")
+          : i < here || (i === here && (s === "delivered" || s === "sent_by_courier"))
             ? "done"
             : i === here
               ? "current"

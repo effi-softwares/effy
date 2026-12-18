@@ -142,7 +142,7 @@ d("098 — product variants against real PostgreSQL", () => {
 
   beforeEach(async () => {
     shopId = (await pool.query<{ id: string }>(
-      `INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`S${uuid().slice(0, 6)}`],
+      `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id`, [`S${uuid().slice(0, 6)}`],
     )).rows[0]!.id;
   });
 
@@ -253,7 +253,7 @@ d("098 — product variants against real PostgreSQL", () => {
     expect(await tx((c) => setVariantState(c, { productId: id, shopId, variantId: dear.id, state: "inactive" }))).toBe("last_variant");
     expect(await tx((c) => setVariantState(c, { productId: id, shopId, variantId: dear.id, state: "removed" }))).toBe("last_variant");
     // Another shop cannot touch it.
-    const other = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ($1, 'Other') RETURNING id`, [`O${uuid().slice(0, 6)}`])).rows[0]!.id;
+    const other = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Other', -37.8136, 144.9631) RETURNING id`, [`O${uuid().slice(0, 6)}`])).rows[0]!.id;
     expect(await tx((c) => setVariantState(c, { productId: id, shopId: other, variantId: cheap.id, state: "active" }))).toBe("not_found");
   });
 

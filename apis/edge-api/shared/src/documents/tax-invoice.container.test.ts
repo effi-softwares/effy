@@ -53,7 +53,7 @@ d("096 US8 - tax invoices and adjustment notes", () => {
     container = await new PostgreSqlContainer("postgres:16-alpine").start();
     pool = new Pool({ connectionString: container.getConnectionUri() });
     await pool.query(migrationSql());
-    shopId = (await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('TAX', 'Shop') RETURNING id`)).id;
+    shopId = (await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('TAX', 'Shop', -37.8136, 144.9631) RETURNING id`)).id;
     customerId = (await one<{ id: string }>(
       `INSERT INTO public.customer (cognito_sub, email, given_name, family_name) VALUES ('t1', 't1@effyshopping.com', 'Ada', 'Lovelace') RETURNING id`)).id;
   }, 300_000);

@@ -149,7 +149,7 @@ d("101 — rebuild_category_derived: inheritance, hiding, defaults, the closure"
   });
 
   it("product_missing_required: a gap for the whole product, then per active variant once values differ", async () => {
-    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('T101', 'T') RETURNING id::text`)).rows[0]!.id;
+    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('T101', 'T', -37.8136, 144.9631) RETURNING id::text`)).rows[0]!.id;
     const { productId, variantId } = await insertTestProduct(pool, { shopId: shop, primaryCategoryId: id["t-leaf-a"]!, name: "P", price: "1.00" });
     const missing = async () =>
       (await pool.query<{ attribute_name: string; variant_id: string | null }>(

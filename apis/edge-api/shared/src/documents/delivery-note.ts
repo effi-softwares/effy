@@ -16,12 +16,10 @@ export class NotDelivered extends Error {
 export async function buildDeliveryNote(db: Db, orderId: string): Promise<DeliveryNoteDTO | null> {
   const head = await db.query(
     `SELECT o.order_number, o.placed_at, o.created_at,
-            (SELECT max(pa.arrived_at) FROM public.package_arrival pa
-               JOIN public.shop_fulfillment sf ON sf.id = pa.shop_fulfillment_id
-              WHERE sf.order_id = o.id) AS delivered_at,
+            (SELECT max(sf.state_changed_at) FROM public.shop_fulfillment sf
+              WHERE sf.order_id = o.id AND sf.status = 'delivered') AS delivered_at,
             EXISTS (SELECT 1 FROM public.shop_fulfillment sf
-                     WHERE sf.order_id = o.id AND sf.status NOT IN ('withdrawn', 'unfulfillable')
-                       AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = sf.id)) AS still_coming
+                     WHERE sf.order_id = o.id AND sf.status NOT IN ('withdrawn', 'cant_supply', 'delivered')) AS still_coming
        FROM public."order" o
       WHERE o.id = $1 AND o.status = 'paid'`,
     [orderId],
@@ -30,15 +28,13 @@ export async function buildDeliveryNote(db: Db, orderId: string): Promise<Delive
   if (!h) return null;
   if (h.still_coming || !h.delivered_at) throw new NotDelivered();
 
-  // One row per order line: ordered, and what its package could not supply.
+  // One row per order line: ordered, and nothing short unless its package was cancelled (134: no "packed short").
   const lines = await db.query(
     // Named with its variant, so two sizes stay two lines.
     `SELECT oi.product_id, CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END AS product_name, oi.quantity AS ordered,
-            CASE WHEN sf.status IN ('withdrawn', 'unfulfillable') THEN oi.quantity
-                 ELSE COALESCE(fi.unavailable_quantity, 0) END AS unavailable
+            CASE WHEN sf.status IN ('withdrawn', 'cant_supply') THEN oi.quantity ELSE 0 END AS unavailable
        FROM public.order_item oi
   LEFT JOIN public.shop_fulfillment sf ON sf.order_id = oi.order_id AND sf.shop_id = oi.shop_id
-  LEFT JOIN public.fulfillment_item fi ON fi.order_item_id = oi.id AND fi.shop_fulfillment_id = sf.id
       WHERE oi.order_id = $1
       ORDER BY oi.product_name, oi.id`,
     [orderId],

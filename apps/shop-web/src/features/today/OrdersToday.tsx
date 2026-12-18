@@ -105,8 +105,8 @@ function Body({
   const current = buckets.map((b) => (measure === "orders" ? b.orders : Number(b.revenue)))
   const previous = buckets.map((b) => (measure === "orders" ? b.previousOrders : b.previousRevenue === null ? null : Number(b.previousRevenue)))
   const fmt = measure === "orders" ? (n: number) => String(Math.round(n)) : (n: number) => money(String(n), sales.currency)
-  const effy = Object.values(today.packages.effy_driver).reduce((n, x) => n + x, 0)
-  const courier = Object.values(today.packages.courier).reduce((n, x) => n + x, 0)
+  const effy = today.batch.counts.effy
+  const courier = today.batch.counts.courier
   const tab = (m: Measure, label: string, value: string, figure: InsightsFigureDTO) => (
     <button
       type="button"
@@ -176,15 +176,15 @@ function Body({
             <i className="block rounded-r-sm bg-muted-foreground" style={{ flex: courier || 1 }} />
           </div>
           <ul className="border-t text-sm">
-            <Item to="/orders?deliveredBy=effy_driver" label={DELIVERED_BY_WORDS.effy_driver} swatch="bg-primary-fill" value={plural(effy, "order")} />
-            <Item to="/orders?deliveredBy=courier" label={DELIVERED_BY_WORDS.courier} swatch="bg-muted-foreground" value={plural(courier, "order")} />
-            <Item to="/insights/service" label="Couldn’t supply" value={plural(sales.secondary.cantSupply.units, "item")} />
+            <Item to="/orders?deliveredBy=effy_driver" label={DELIVERED_BY_WORDS.effy_driver} swatch="bg-primary-fill" value={plural(effy, "package")} />
+            <Item to="/orders?deliveredBy=courier" label={DELIVERED_BY_WORDS.courier} swatch="bg-muted-foreground" value={plural(courier, "package")} />
+            <Item to="/insights/service" label="Couldn’t supply" value={plural(Number(sales.secondary.cantSupply.value), "order")} />
             <Item
               to="/orders?payment=refunded"
               label="Refunded"
               value={`${plural(sales.secondary.refunds.orders, "order")}${sales.secondary.refunds.orders ? ` · ${moneyCents(sales.secondary.refunds.value, sales.currency)}` : ""}`}
             />
-            <Item to="/orders?tab=withdrawn" label="Cancelled" value={plural(Number(sales.secondary.cancelled.value), "order")} />
+            <Item to="/orders?tab=cancelled" label="Cancelled" value={plural(Number(sales.secondary.cancelled.value), "order")} />
           </ul>
           {today.yesterday ? (
             <p className="mt-2 text-[12.5px] text-muted-foreground">

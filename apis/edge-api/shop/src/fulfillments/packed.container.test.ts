@@ -63,7 +63,7 @@ describe.skipIf(!RUN)("pilot fix 13 - one 'packed' message per order", () => {
   beforeEach(async () => {
     await pool.query(`TRUNCATE public.customer, public.shop, public.notification RESTART IDENTITY CASCADE`);
     await pool.query(`INSERT INTO public.customer (id, cognito_sub, email) VALUES ($1,'sub-c','a@b.c')`, [CUST]);
-    await pool.query(`INSERT INTO public.shop (id, code, name) VALUES ($1,'SA','Shop A'), ($2,'SB','Shop B')`, [SHOP_A, SHOP_B]);
+    await pool.query(`INSERT INTO public.shop (id, code, name, latitude, longitude) VALUES ($1,'SA','Shop A', -37.8136, 144.9631), ($2,'SB','Shop B', -37.8136, 144.9631)`, [SHOP_A, SHOP_B]);
   });
 
   /** A paid order with one part per shop given, each `picking`. Returns the order and its parts. */
@@ -94,7 +94,8 @@ describe.skipIf(!RUN)("pilot fix 13 - one 'packed' message per order", () => {
       )
     ).rows[0]!.n;
   const packed = (part: string, shop: string) => transition(part, shop, "picking", "ready_for_pickup", null);
-  const cannotFill = (part: string, shop: string) => transition(part, shop, "picking", "unfulfillable", null, "Out of stock");
+  // 134: a part is never given up on alone - can't supply cancels the whole order; a cancelled order's parts are withdrawn.
+  const withdraw = (part: string) => pool.query(`UPDATE public.shop_fulfillment SET status = 'withdrawn' WHERE id = $1`, [part]);
 
   it("a one-shop order is told when its part is packed", async () => {
     const { orderId, parts } = await order([SHOP_A]);
@@ -110,10 +111,10 @@ describe.skipIf(!RUN)("pilot fix 13 - one 'packed' message per order", () => {
     expect(await told(orderId)).toBe(1);
   });
 
-  it("a part already collected counts as packed", async () => {
+  it("a part already with a driver counts as packed", async () => {
     const { orderId, parts } = await order([SHOP_A, SHOP_B]);
     await packed(parts[0]!, SHOP_A);
-    await pool.query(`UPDATE public.shop_fulfillment SET status = 'collected' WHERE id = $1`, [parts[0]]);
+    await pool.query(`UPDATE public.shop_fulfillment SET status = 'with_driver' WHERE id = $1`, [parts[0]]);
     await packed(parts[1]!, SHOP_B);
     expect(await told(orderId)).toBe(1);
   });
@@ -126,18 +127,11 @@ describe.skipIf(!RUN)("pilot fix 13 - one 'packed' message per order", () => {
     }
   });
 
-  it("when the last part cannot be filled, the packed part is the order: told then", async () => {
+  it("a cancelled order is never 'packed'", async () => {
     const { orderId, parts } = await order([SHOP_A, SHOP_B]);
-    await packed(parts[0]!, SHOP_A);
-    expect(await told(orderId)).toBe(0);
-    await cannotFill(parts[1]!, SHOP_B);
-    expect(await told(orderId)).toBe(1);
-  });
-
-  it("nothing packed is never 'packed'", async () => {
-    const { orderId, parts } = await order([SHOP_A, SHOP_B]);
-    await cannotFill(parts[0]!, SHOP_A);
-    await cannotFill(parts[1]!, SHOP_B);
+    await pool.query(`UPDATE public."order" SET status = 'canceled' WHERE id = $1`, [orderId]);
+    await withdraw(parts[0]!);
+    await packed(parts[1]!, SHOP_B).catch(() => undefined);
     expect(await told(orderId)).toBe(0);
   });
 
@@ -149,9 +143,9 @@ describe.skipIf(!RUN)("pilot fix 13 - one 'packed' message per order", () => {
         [orderId],
       )
     ).rows[0]!.n;
+  // 134: delivered is the package's stored state, written by spec C's drop.
   const arrive = async (part: string) => {
     await pool.query(`UPDATE public.shop_fulfillment SET status = 'delivered' WHERE id = $1`, [part]);
-    await pool.query(`INSERT INTO public.package_arrival (shop_fulfillment_id, source) VALUES ($1, 'driver_proof')`, [part]);
   };
   const completeNow = async (orderId: string) => {
     const client = await pool.connect();
@@ -162,27 +156,19 @@ describe.skipIf(!RUN)("pilot fix 13 - one 'packed' message per order", () => {
     }
   };
 
-  it("pilot fix 15 - the last part arriving delivers the order, past a part the shop could not supply", async () => {
+  it("pilot fix 15 - the last part arriving delivers the order, past a part that is not coming", async () => {
     const { orderId, parts } = await order([SHOP_A, SHOP_B]);
-    await cannotFill(parts[1]!, SHOP_B);
+    await withdraw(parts[1]!);
     expect(await delivered(orderId)).toBe(0);
     await arrive(parts[0]!);
     expect(await completeNow(orderId)).toBe(true);
     expect(await delivered(orderId)).toBe(1);
   });
 
-  it("pilot fix 15 - a part given up on after the rest arrived delivers the order then", async () => {
-    const { orderId, parts } = await order([SHOP_A, SHOP_B]);
-    await arrive(parts[0]!);
-    expect(await completeNow(orderId)).toBe(false);
-    await cannotFill(parts[1]!, SHOP_B);
-    expect(await delivered(orderId)).toBe(1);
-  });
-
   it("pilot fix 15 - an order of which nothing arrived is never 'delivered'", async () => {
     const { orderId, parts } = await order([SHOP_A, SHOP_B]);
-    await cannotFill(parts[0]!, SHOP_A);
-    await cannotFill(parts[1]!, SHOP_B);
+    await withdraw(parts[0]!);
+    await withdraw(parts[1]!);
     expect(await completeNow(orderId)).toBe(false);
     expect(await delivered(orderId)).toBe(0);
   });

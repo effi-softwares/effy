@@ -1,8 +1,8 @@
-// What a customer is told about their order beyond its progress (pilot fixes 19-22): a refund, a cancellation, items
-// that can't be supplied, a failed delivery attempt, and a delivery running late. Push and email, "Order updates" (the
+// What a customer is told about their order beyond its progress (pilot fixes 19-22; 134): a refund, a cancellation, an
+// order a warehouse could not supply, a courier order sent, a failed delivery attempt, and a delivery running late. Push and email, "Order updates" (the
 // customer's own choices apply). One function each, written in the caller's transaction where there is one, so a
 // change that rolls back tells no one. The words are the catalogue's (push) and email-kit's (email); none of these
-// names a shop, a parcel or the number of suppliers.
+// names a warehouse, a parcel or the number of warehouses.
 
 import type { Queryable } from "../lib/db";
 import { notify } from "./notify";
@@ -43,30 +43,57 @@ export async function tellOrderCancelled(db: Queryable, orderId: string): Promis
   });
 }
 
-/**
- * 20: something in the order can't be supplied - a part packed short, or a part the shop could not supply at all. Told
- * again only when the set of unavailable items grows, so two shortfalls are not two messages unless there is more to say.
- */
-export async function tellItemsUnavailable(db: Queryable, orderId: string): Promise<void> {
-  const set = (
-    await db.query<{ items: string | null }>(
-      `SELECT string_agg(DISTINCT oi.id::text, ',' ORDER BY oi.id::text) AS items
-         FROM public.shop_fulfillment sf
-         JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
-         LEFT JOIN public.fulfillment_item fi ON fi.shop_fulfillment_id = sf.id AND fi.order_item_id = oi.id
-        WHERE sf.order_id = $1
-          AND (sf.status = 'unfulfillable'
-               OR (sf.status IN ('ready_for_pickup', 'collected', 'delivered') AND fi.unavailable_quantity > 0))`,
-      [orderId],
-    )
-  ).rows[0];
-  if (!set?.items) return;
+/** 134: a warehouse could not supply the order; it was cancelled and is being refunded in full. Once per order. */
+export async function tellOrderNotSupplied(db: Queryable, orderId: string): Promise<void> {
   const who = await customerOf(db, orderId);
   if (!who) return;
   await notify(db, {
-    type: "order_items_unavailable", recipients: [who], subject: { entityId: orderId },
-    dedupeScope: `${orderId}:${set.items}`, channels: BOTH,
+    type: "order_not_supplied", recipients: [who], subject: { entityId: orderId }, dedupeScope: orderId, channels: BOTH,
   });
+}
+
+/**
+ * 134: every courier package of the order has been sent - told ONCE PER ORDER, when the last part goes (Clarification 1).
+ * Two warehouses sending at once each see the other unsent under READ COMMITTED; the per-order advisory lock makes the
+ * second wait and then see it. The order-scoped dedupe makes a second send impossible anyway.
+ */
+export async function tellSentByCourier(db: Queryable, orderId: string): Promise<void> {
+  await db.query(`SELECT pg_advisory_xact_lock(hashtext('order_sent:' || $1::text))`, [orderId]);
+  const unsent = (
+    await db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM public.shop_fulfillment
+        WHERE order_id = $1 AND status NOT IN ('sent_by_courier', 'delivered', 'cant_supply', 'withdrawn')`,
+      [orderId],
+    )
+  ).rows[0];
+  if ((unsent?.n ?? 1) > 0) return;
+  const who = await customerOf(db, orderId);
+  if (!who) return;
+  await notify(db, {
+    type: "order_sent_by_courier", recipients: [who], subject: { entityId: orderId }, dedupeScope: orderId, channels: BOTH,
+  });
+}
+
+/** 134: the order was cancelled - tell the staff of every OTHER warehouse holding a package of it to stop packing. */
+export async function tellWarehousesCancelled(db: Queryable, orderId: string, exceptShopId: string | null): Promise<void> {
+  const packages = (
+    await db.query<{ id: string; shop_id: string }>(
+      `SELECT id::text, shop_id::text FROM public.shop_fulfillment WHERE order_id = $1 AND ($2::uuid IS NULL OR shop_id <> $2::uuid)`,
+      [orderId, exceptShopId],
+    )
+  ).rows;
+  for (const p of packages) {
+    const staff = (
+      await db.query<{ sub: string }>(
+        `SELECT cognito_sub AS sub FROM public.shop_staff WHERE shop_id = $1 AND status = 'active' AND cognito_sub IS NOT NULL`,
+        [p.shop_id],
+      )
+    ).rows;
+    if (staff.length === 0) continue;
+    await notify(db, {
+      type: "shop_order_cancelled", recipients: staff, subject: { entityId: p.id }, dedupeScope: p.id, channels: ["push"],
+    });
+  }
 }
 
 /** 21: a delivery attempt failed. Once per attempt. */

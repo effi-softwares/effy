@@ -114,20 +114,6 @@ export interface RefundRequestDTO {
   decidedAt: string | null
 }
 
-// Proposals
-
-/**
- * A refund the platform drafted from its own evidence (a pick shortfall). Not a refund until someone
- * issues it, and dismissable. Derived, never stored.
- */
-export interface ProposedRefundDTO {
-  orderItemId: string
-  productName: string
-  quantity: WireInt
-  amount: string
-  reason: RefundReason
-}
-
 // Write bodies
 
 /** Carries no amount: it is computed from the lines, and a client-supplied one is rejected. */
@@ -165,14 +151,3 @@ export interface CancelOrderBody {
  */
 export type RefundActorKind = "back_office" | "customer" | "shop" | "system"
 
-/**
- * What a shop manager sends to refund their own portion: lines, never an amount. A line outside the
- * caller's shop portion refuses the whole request rather than being dropped.
- */
-export interface ShopRefundRequest {
-  lines: { orderItemId: string; quantity: WireInt }[]
-  reason: Extract<RefundReason, "item_not_supplied" | "item_unusable">
-  note?: string
-  /** Return the refunded units to this shop's stock. Defaults to false: inventing stock is worse than not returning it. */
-  restock?: boolean
-}

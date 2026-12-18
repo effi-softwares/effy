@@ -27,7 +27,7 @@ d("101 US4 - storage and GST on every order line", () => {
 
   it("carries each product's storage and GST status onto its order line, and keeps them when the product changes", async () => {
     const store = createCheckoutStore(pool, transactorFor(pool));
-    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('GST', 'Shop') RETURNING id`);
+    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('GST', 'Shop', -37.8136, 144.9631) RETURNING id`);
     const leaf = await testLeafId(pool);
     const product = async (name: string, gstStatus: "gst_free" | "taxable", storage: "frozen" | "chilled" | "ambient") =>
       (await insertTestProduct(pool, { shopId: shop.id, primaryCategoryId: leaf, name, price: "4.50", gstStatus, storage })).productId;

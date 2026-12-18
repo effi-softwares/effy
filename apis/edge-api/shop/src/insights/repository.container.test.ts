@@ -35,7 +35,7 @@ vi.mock("@effy/edge-shared", async () => {
 import { readHours, readTopProducts } from "./repository";
 import { localParts } from "./window";
 import { runRollup } from "./rollup";
-import { readCantSupplyProducts, readProductRanks } from "./repository";
+import { readProductRanks } from "./repository";
 import { runReconcile } from "./reconcile";
 import { readInsights } from "./service";
 
@@ -71,7 +71,7 @@ describe.skipIf(!RUN)("insight rollups — real PostgreSQL, real migrations", ()
     await pool.query(`DELETE FROM public.shop_product_sales_day`);
     await pool.query(`INSERT INTO public.customer (id, cognito_sub, email) VALUES ($1,'sub-c','a@b.c')`, [CUST]);
     await pool.query(
-      `INSERT INTO public.shop (id, code, name) VALUES ($1,'S1','Shop One'), ($2,'S2','Shop Two')`,
+      `INSERT INTO public.shop (id, code, name, latitude, longitude) VALUES ($1,'S1','Shop One', -37.8136, 144.9631), ($2,'S2','Shop Two', -37.8136, 144.9631)`,
       [SHOP, OTHER_SHOP],
     );
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('dairy','Dairy')`);
@@ -414,12 +414,6 @@ SELECT id FROM p`,
          VALUES ($1, 'state_changed', 'picking', 'ready_for_pickup')`,
         [fulfillmentId],
       );
-    const short = (fulfillmentId: string, itemId: string, unavailable: number, ordered: number) =>
-      pool.query(
-        `INSERT INTO public.fulfillment_item (shop_fulfillment_id, order_item_id, ordered_quantity, gathered_quantity, unavailable_quantity)
-         VALUES ($1, $2, $3, $3::int - $4::int, $4)`,
-        [fulfillmentId, itemId, ordered, unavailable],
-      );
     const hour = (daysAgo: number, orders: number) =>
       pool.query(
         `INSERT INTO public.shop_sales_hour (shop_id, bucket_start, gross_goods, orders)
@@ -435,18 +429,6 @@ SELECT id FROM p`,
       await runRollup();
       const dto = await readInsights({ shopId: SHOP }, "today", "Australia/Melbourne");
       expect(dto.quality.readySpread).toEqual([1, 0, 1, 0, 0, 0]);
-    });
-
-    it("keeps what could not be supplied against the product, for this shop only", async () => {
-      const rice = await product("Rice");
-      const a = await paidOrder({ number: "EFY-A", productId: rice, qty: 4 });
-      await short(a.fulfillmentId, a.itemId, 3, 4);
-      const theirs = await paidOrder({ number: "EFY-T", shop: OTHER_SHOP, qty: 4 });
-      await short(theirs.fulfillmentId, theirs.itemId, 4, 4);
-      await runRollup();
-      const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-      const next = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-      expect(await readCantSupplyProducts(SHOP, yesterday, next, 5)).toEqual([{ productId: rice, name: "Rice", units: 3 }]);
     });
 
     it("ranks products in a window, ties sharing a place", async () => {
@@ -574,7 +556,7 @@ SELECT id FROM p`,
       );
       await pool.query(
         `UPDATE public.shop_fulfillment
-            SET status = $2, unfulfillable_reason = CASE WHEN $2 = 'unfulfillable' THEN 'Out of stock' END
+            SET status = $2, cant_supply_reason = CASE WHEN $2 = 'cant_supply' THEN 'supplier_out' END
           WHERE id = $1`,
         [fulfillmentId, to],
       );
@@ -582,9 +564,9 @@ SELECT id FROM p`,
 
     async function picked(p: { fulfillmentId: string; itemId: string }, ordered: number, gathered: number): Promise<void> {
       await pool.query(
-        `INSERT INTO public.fulfillment_item (shop_fulfillment_id, order_item_id, ordered_quantity, gathered_quantity, unavailable_quantity)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [p.fulfillmentId, p.itemId, ordered, gathered, ordered - gathered],
+        `INSERT INTO public.fulfillment_item (shop_fulfillment_id, order_item_id, ordered_quantity, gathered_quantity)
+         VALUES ($1, $2, $3, $4)`,
+        [p.fulfillmentId, p.itemId, ordered, gathered],
       );
     }
 
@@ -598,7 +580,7 @@ SELECT id FROM p`,
 
       const b = await paidOrder({ number: "Q-B", qty: 2, minutesAgo: 30 });
       await picked(b, 2, 0);
-      await step(b.fulfillmentId, "unfulfillable");
+      await step(b.fulfillmentId, "cant_supply");
 
       const c = await paidOrder({ number: "Q-C", qty: 5, minutesAgo: 30 });
       await picked(c, 5, 5);
@@ -683,7 +665,7 @@ SELECT id FROM p`,
       await runRollup();
 
       const dto = await readInsights({ shopId: SHOP, manager: true }, "today", TZ);
-      expect(dto.pickers).toEqual([{ staffId: staff.rows[0]!.id, name: "Kim Tran", orders: 1, averageTimeToReady: 900, cantSupplyUnits: 0 }]);
+      expect(dto.pickers).toEqual([{ staffId: staff.rows[0]!.id, name: "Kim Tran", orders: 1, averageTimeToReady: 900 }]);
     });
   });
 });

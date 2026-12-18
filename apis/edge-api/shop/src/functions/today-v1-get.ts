@@ -5,7 +5,6 @@ import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda";
 import type { AuthedEvent } from "@effy/edge-shared";
 import { preamble } from "@effy/edge-shared";
 
-import { authorizeShopManager } from "../staff/repository";
 import { gate, mapTodayError, todayResponse, toTodayDTO } from "../today/handler-support";
 import { readToday } from "../today/service";
 
@@ -18,12 +17,7 @@ export const handler = async (
   if ("deny" in g) return g.deny;
 
   try {
-    // Refund rows are filtered server-side by the refund's own manager gate.
-    const snapshot = await readToday(g.actor, {
-      canRefund: authorizeShopManager,
-      events: true,
-      board: true,
-    });
+    const snapshot = await readToday(g.actor, { events: true, board: true });
     return todayResponse(toTodayDTO(snapshot), event, scope);
   } catch (err) {
     return mapTodayError(err, scope);

@@ -38,10 +38,6 @@ export function insightsDto(over: Partial<ShopInsightsDTO> = {}, range: Insights
     customers: { effyDriver: 176, courier: 20, returning: 114 },
     concentration: { products: 85, top80: 24 },
     together: [{ a: { productId: "p1", name: "Sourdough loaf" }, b: { productId: "p2", name: "Free-range eggs" }, orders: 21 }],
-    runs: [
-      { time: "10:30", due: 38, ready: 37 },
-      { time: "12:30", due: 61, ready: 52 },
-    ],
     pickers: null,
     stock: {
       outOfStock: [{ productId: "p1", variantId: "v1", name: "Sourdough loaf", sold: 64, since: NOW }],
@@ -52,7 +48,7 @@ export function insightsDto(over: Partial<ShopInsightsDTO> = {}, range: Insights
     },
     secondary: {
       refunds: { ...pct("62.40", "40.00", "56"), orders: 4 },
-      cantSupply: { ...abs("11", "8", "3"), units: 14 },
+      cantSupply: abs("11", "8", "3"),
       cancelled: abs("2", "1", "1"),
     },
     series: {
@@ -94,12 +90,10 @@ export function insightsDto(over: Partial<ShopInsightsDTO> = {}, range: Insights
         { weekday: 1, hour: 9, orders: 4 },
       ],
     },
-    cantSupplyProducts: [{ productId: "p8", name: "Free-range eggs", units: 9 }],
     quality: {
       foundRate: abs("97.8", "98.6", "-0.8"),
       cantSupplyRate: abs("1.1", "0.7", "0.4"),
       averageTimeToReady: pct("840", "960", "-12"),
-      readyBeforeDriver: abs("90.9", "88.0", "2.9"),
       readySpread: [52, 71, 40, 19, 9, 5],
     },
     ...over,

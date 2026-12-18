@@ -69,17 +69,11 @@ export interface ItemRow {
 }
 
 export interface FulfillmentRow {
-  /** Only to attach shortfalls; never reaches the wire. */
+  /** Never reaches the wire. */
   id: string;
   status: string;
   item_count: number;
   subtotal_amount: string;
-}
-
-export interface ShortfallRow {
-  shop_fulfillment_id: string;
-  product_name: string;
-  quantity: number;
 }
 
 export interface MethodRow {
@@ -102,11 +96,12 @@ export interface OrdersRepository {
   get(customerId: string, orderId: string): Promise<OrderRow | null>;
   items(orderId: string): Promise<ItemRow[]>;
   fulfillments(orderId: string): Promise<FulfillmentRow[]>;
-  shortfalls(orderId: string): Promise<ShortfallRow[]>;
   paymentMethod(orderId: string): Promise<MethodRow | null>;
   refunds(orderId: string): Promise<RefundRow[]>;
   /** Pilot fix 24: the door photos of this order's drops, newest last; keys only (signed by the service). */
   deliveryPhotos(orderId: string): Promise<{ media_key: string; captured_at: Date }[]>;
+  /** 134: the tracking links of a courier order whose every part is sent; empty until then. */
+  courierTracking(orderId: string): Promise<string[]>;
   /** Each order's word for the customer (pilot fix 16), from where its packages really are. */
   stages(orderIds: readonly string[]): Promise<Map<string, OrderStage>>;
 }
@@ -116,6 +111,22 @@ export function createOrdersRepository(db: Queryable = pooled): OrdersRepository
 
   return {
     stages: (orderIds) => orderStages(db, orderIds),
+
+    courierTracking: async (orderId) => {
+      const r = (
+        await rows<{ links: string[] | null }>(
+          `SELECT CASE WHEN bool_and(sf.status IN ('sent_by_courier', 'delivered', 'cant_supply', 'withdrawn'))
+                         AND bool_or(sf.status = 'sent_by_courier')
+                       THEN array_agg(sf.courier_tracking_url ORDER BY sf.courier_sent_at)
+                              FILTER (WHERE sf.courier_tracking_url IS NOT NULL) END AS links
+             FROM public.shop_fulfillment sf
+             JOIN public."order" o ON o.id = sf.order_id AND o.delivery_type = 'courier'
+            WHERE sf.order_id = $1`,
+          [orderId],
+        )
+      )[0];
+      return r?.links ?? [];
+    },
 
     deliveryPhotos: (orderId) =>
       rows<{ media_key: string; captured_at: Date }>(
@@ -220,35 +231,6 @@ WHERE oi.order_id = $1 ORDER BY oi.created_at ASC`,
         `
 SELECT id::text AS id, status AS status, item_count AS item_count, subtotal_amount::text AS subtotal_amount
 FROM public.shop_fulfillment WHERE order_id = $1 ORDER BY created_at ASC`,
-        [orderId],
-      ),
-
-    // Only settled shortfalls, so an item flagged and un-flagged never flickers for the customer. A package packed short
-    // lists what it lacked (still listed once delivered - pilot fix 15: they used to vanish at delivery); a package the
-    // shop could not supply at all lists every item it held, in full.
-    shortfalls: (orderId) =>
-      rows<ShortfallRow>(
-        `
-SELECT shop_fulfillment_id, product_name, quantity FROM (
-  SELECT fi.shop_fulfillment_id::text AS shop_fulfillment_id,
-         -- A shortfall names what was SOLD, label included ("Basmati Rice - 1 kg").
-         CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END AS product_name,
-         fi.unavailable_quantity      AS quantity
-  FROM public.fulfillment_item fi
-  JOIN public.shop_fulfillment sf ON sf.id = fi.shop_fulfillment_id
-  JOIN public.order_item oi       ON oi.id = fi.order_item_id
-  WHERE sf.order_id = $1
-    AND sf.status IN ('ready_for_pickup', 'collected', 'delivered')
-    AND fi.unavailable_quantity > 0
-  UNION ALL
-  SELECT sf.id::text,
-         CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END,
-         oi.quantity
-  FROM public.shop_fulfillment sf
-  JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
-  WHERE sf.order_id = $1 AND sf.status = 'unfulfillable'
-) s
-ORDER BY product_name ASC`,
         [orderId],
       ),
 

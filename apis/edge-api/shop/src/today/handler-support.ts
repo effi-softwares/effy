@@ -27,9 +27,13 @@ export function toTodayDTO(s: TodaySnapshot): ShopTodayDTO {
       readyForPickup: s.backlog.readyForPickup,
       lowStock: { ...s.backlog.lowStock },
     },
-    packages: s.packages ?? { effy_driver: noPackages(), courier: noPackages() },
+    batch: s.batch ?? {
+      date: "", state: "preview", cutoffAt: s.now.toISOString(), fixedAt: null,
+      counts: { total: 0, byStatus: noPackages(), effy: 0, courier: 0, waitingForRest: 0 },
+    },
+    courierToSend: s.courierToSend,
+    bagsComing: s.bagsComing,
     picking: s.picking.map((p) => ({ ...p, startedAt: p.startedAt.toISOString() })),
-    late: s.late.map((l) => ({ ...l, missedRunAt: l.missedRunAt.toISOString() })),
     outOfStock: out.slice(0, OUT_OF_STOCK_LIMIT).map((x) => ({
       productId: x.productId,
       variantId: x.variantId,
@@ -38,7 +42,6 @@ export function toTodayDTO(s: TodaySnapshot): ShopTodayDTO {
       since: x.since.toISOString(),
     })),
     outOfStockMore: Math.max(0, s.backlog.lowStock.outOfStock - Math.min(out.length, OUT_OF_STOCK_LIMIT)),
-    refunds: s.proposals.map((p) => ({ fulfillmentId: p.fulfillmentId, orderNumber: p.orderNumber, amount: p.amount, since: p.since.toISOString() })),
     selling: s.selling,
     catalog: s.catalog,
     events: s.events.map((e) => ({ ...e, at: e.at.toISOString() }) as ShopTodayEventDTO),

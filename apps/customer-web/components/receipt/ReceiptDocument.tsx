@@ -28,19 +28,15 @@ import { cn } from "@/lib/utils"
  */
 export function ReceiptDocument({
   order,
-  unavailable = [],
   buyAgain = false,
   children,
 }: {
   order: OrderDTO
-  /** Names of lines that were out of stock and are not coming. They stay on the record, marked. */
-  unavailable?: readonly string[]
   /** Offer "Buy again" on each line (the order page; not the confirmation a moment after buying). */
   buyAgain?: boolean
   /** The receipt's foot - where it was sent, and to whom it was billed. */
   children?: React.ReactNode
 }) {
-  const missing = new Set(unavailable)
   return (
     <section aria-labelledby="receipt-title" className="rounded-lg border bg-card shadow-xs">
       <Masthead order={order} />
@@ -64,7 +60,6 @@ export function ReceiptDocument({
                 key={item.productId}
                 item={item}
                 currency={order.currency}
-                unavailable={missing.has(item.productName)}
                 buyAgain={buyAgain}
               />
             ))}
@@ -162,12 +157,10 @@ function Masthead({ order }: { order: OrderDTO }) {
 function LineItem({
   item,
   currency,
-  unavailable,
   buyAgain,
 }: {
   item: OrderItemDTO
   currency: string
-  unavailable: boolean
   buyAgain: boolean
 }) {
   return (
@@ -179,7 +172,7 @@ function LineItem({
             here is gated on it. Every other field is the order's own immutable snapshot,
             which is why a renamed or re-priced product still shows what was actually bought.
           */}
-          <div className={cn("relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-secondary text-muted-foreground", unavailable && "opacity-50")}>
+          <div className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-secondary text-muted-foreground">
             {item.imageUrl ? (
               <CatalogImage src={item.imageUrl} widths={item.imageWidths} alt="" fill sizes="40px" className="object-cover" />
             ) : (
@@ -187,7 +180,7 @@ function LineItem({
             )}
           </div>
           <div className="min-w-0">
-            <div className={cn("font-medium", unavailable && "text-muted-foreground")}>
+            <div className="font-medium">
               {item.productName}
               {/* The size as it was sold. */}
               {item.variantLabel ? <span className="font-normal text-muted-foreground"> · {item.variantLabel}</span> : null}
@@ -196,13 +189,12 @@ function LineItem({
             {/* The unit price beside the line total: what makes a line checkable, not merely stated. */}
             <div className="text-xs text-muted-foreground">
               <span>{formatMoney(item.unitPriceAmount, currency)} each</span>
-              {unavailable && <span> · Out of stock - not included</span>}
             </div>
           </div>
         </div>
       </td>
-      <td className={cn("px-2 py-3 text-right", unavailable && "text-muted-foreground")}>{item.quantity}</td>
-      <td className={cn("px-2 py-3 text-right", unavailable && "text-muted-foreground line-through")}>
+      <td className="px-2 py-3 text-right">{item.quantity}</td>
+      <td className="px-2 py-3 text-right">
         {formatMoney(item.lineSubtotalAmount, currency)}
       </td>
       {buyAgain && (

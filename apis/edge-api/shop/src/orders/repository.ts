@@ -3,15 +3,12 @@
 // client-supplied is spliced into SQL: sort columns come from a fixed map.
 
 import { likePattern, orderBy, packageStatuses, presignRead, query, withTransaction, type Queryable } from "@effy/edge-shared";
+import { batchDaySql } from "@effy/edge-shared/delivery";
 
-import { STATUS_WORD, parcelCustodyOf, type PackageStatusView, type ParcelZone, type ShopLabelCommonDTO, type StorageClass, OPERATING_TZ } from "@effy/shared-types";
+import { STATUS_WORD, parcelCustodyOf, type CantSupplyReason, type PackageStatusView, type ParcelZone, type ShopLabelCommonDTO, type StorageClass, OPERATING_TZ } from "@effy/shared-types";
 
-import { appendEvent, emptyShelfFromPick } from "../fulfillments/repository";
-import {
-  AT_RISK_THRESHOLD_MS,
-  DEFAULT_READY_WINDOW_MS,
-} from "../fulfillments/promise";
-import { FulfillmentError, type FulfillmentStatus } from "../fulfillments/types";
+import { appendEvent } from "../fulfillments/repository";
+import { ACTIVE_STATUSES, FulfillmentError, PACKED_IN_WAREHOUSE, type FulfillmentStatus } from "../fulfillments/types";
 import type {
   OrderDetail,
   OrderLine,
@@ -24,7 +21,7 @@ import type {
   PaymentState,
 } from "./types";
 import { SHOP_ORDER_LIST } from "./list";
-import { ORDER_TABS } from "./types";
+import { ORDER_TABS, TAB_STATUSES } from "./types";
 import { DELIVERED_BY_SQL, type DeliveredBy } from "../lib/delivered-by";
 
 // Shared fragments, one definition each for the list and the detail.
@@ -32,10 +29,16 @@ import { DELIVERED_BY_SQL, type DeliveredBy } from "../lib/delivered-by";
 /** `placed_at` from the paid transition; `created_at` covers a row without one. */
 const PLACED = `COALESCE(o.placed_at, o.created_at)`;
 
-/** At risk against its promise, in SQL so the filter and the badge agree; intervals from `promise.ts`. */
-const AT_RISK = `(sf.status IN ('pending', 'received', 'picking')
-  AND ${PLACED} + interval '${DEFAULT_READY_WINDOW_MS / 1000} seconds'
-      <= now() + interval '${AT_RISK_THRESHOLD_MS / 1000} seconds')`;
+/** Ready (or back from a failed drop) while another part of the order is still being prepared (134). */
+const WAITING_FOR_REST = `(sf.status = ANY(ARRAY[${PACKED_IN_WAREHOUSE.map((x) => `'${x}'`).join(", ")}])
+  AND EXISTS (SELECT 1 FROM public.shop_fulfillment o2
+               WHERE o2.order_id = sf.order_id AND o2.id <> sf.id
+                 AND o2.status = ANY(ARRAY[${ACTIVE_STATUSES.map((x) => `'${x}'`).join(", ")}])))`;
+
+/** Which console tab a stored state belongs to (`TAB_STATUSES`, one table). */
+const TAB_OF = `CASE ${Object.entries(TAB_STATUSES)
+  .map(([tab, states]) => `WHEN sf.status IN (${states.map((x) => `'${x}'`).join(", ")}) THEN '${tab}'`)
+  .join(" ")} END`;
 
 /**
  * Where the money stands, derived from the refund rows; one expression for list and detail.
@@ -60,9 +63,9 @@ const REFUND_TOTALS = `
   ) rf ON true`;
 
 /**
- * Every portion this shop holds. `$1` shop · `$2` search over order number, customer, items and SKUs
- * (null = none) · `$3` attention · `$4` payment · `$5` range · `$6` who takes it away · `$7` left the shop. The tab
- * is not a predicate: the per-tab counts are taken over this set.
+ * Every package this warehouse holds. `$1` warehouse · `$2` search over order number, customer, items and SKUs
+ * (null = none) · `$3` batch day (null = any) · `$4` payment · `$5` range · `$6` who takes it away · `$7` left the
+ * warehouse. The tab is not a predicate: the per-tab counts are taken over this set.
  */
 const FILTERED = `
 WITH base AS (
@@ -73,21 +76,21 @@ WITH base AS (
          sf.state_changed_at,
          sf.item_count,
          COALESCE(fi.gathered, 0)::int    AS gathered_count,
-         COALESCE(fi.unavailable, 0)::int AS unavailable_count,
          ${DELIVERED_BY_SQL} AS delivered_by,
+         ${batchDaySql("o")}::text AS delivery_day,
+         ${WAITING_FOR_REST} AS waiting_for_rest,
          COALESCE(o.delivery_address ->> 'recipientName', '') AS customer_name,
          o.grand_total_amount AS total,
          o.currency,
          ${paymentStateSql("o.grand_total_amount", "rf.settled", "rf.pending")} AS payment,
-         ${AT_RISK} AS at_risk,
          COALESCE(tg.tags, ARRAY[]::text[]) AS tags,
          COALESCE(li.items_summary, '') AS items_summary,
          COALESCE(li.skus, '') AS skus,
-         CASE WHEN sf.status IN ('pending', 'received') THEN 'new' ELSE sf.status END AS tab
+         ${TAB_OF} AS tab
     FROM public.shop_fulfillment sf
     JOIN public."order" o ON o.id = sf.order_id
     LEFT JOIN LATERAL (
-      SELECT SUM(x.gathered_quantity) AS gathered, SUM(x.unavailable_quantity) AS unavailable
+      SELECT SUM(x.gathered_quantity) AS gathered
         FROM public.fulfillment_item x
        WHERE x.shop_fulfillment_id = sf.id
     ) fi ON true
@@ -115,10 +118,7 @@ WITH base AS (
     FROM base
    WHERE ($2::text IS NULL OR order_number ILIKE $2 OR customer_name ILIKE $2
           OR items_summary ILIKE $2 OR skus ILIKE $2)
-     AND (   $3::text = 'any'
-          OR ($3::text = 'at_risk'  AND at_risk)
-          OR ($3::text = 'short'    AND unavailable_count > 0)
-          OR ($3::text = 'on_track' AND NOT at_risk AND unavailable_count = 0))
+     AND ($3::text IS NULL OR delivery_day = $3::text)
      AND ($4::text = 'any' OR payment = $4)
      -- Who takes it away.
      AND ($6::text = 'any' OR delivered_by = $6)
@@ -129,10 +129,10 @@ WITH base AS (
                                              AT TIME ZONE '${OPERATING_TZ}'))
           OR ($5::text = '7d'  AND placed_at >= now() - interval '7 days')
           OR ($5::text = '30d' AND placed_at >= now() - interval '30 days'))
-     -- Left the shop: still on its way however long ago it left, or delivered today. "Today" tests the day it
+     -- Left the warehouse: still on its way however long ago it left, or delivered today. "Today" tests the day it
      -- ARRIVED, unlike the range above, which tests the day it was placed.
      AND (   NOT $7::boolean
-          OR status = 'collected'
+          OR status IN ('with_driver', 'returning', 'sent_by_courier')
           OR (status = 'delivered' AND state_changed_at >= (date_trunc('day', now() AT TIME ZONE '${OPERATING_TZ}')
                                                             AT TIME ZONE '${OPERATING_TZ}')))
 )`;
@@ -145,13 +145,13 @@ interface RowRecord {
   state_changed_at: Date;
   item_count: number;
   gathered_count: number;
-  unavailable_count: number;
   delivered_by: DeliveredBy;
+  delivery_day: string;
+  waiting_for_rest: boolean;
   customer_name: string;
   total: string;
   currency: string;
   payment: PaymentState;
-  at_risk: boolean;
   tags: string[];
   items_summary: string;
   full_count: string;
@@ -169,7 +169,7 @@ async function shopStatuses(ids: readonly string[]): Promise<Map<string, Package
 }
 
 export async function listOrders(shopId: string, q: OrderListQuery): Promise<OrderList> {
-  const filterArgs = [shopId, q.q.trim() ? likePattern(q.q.trim()) : null, q.attention, q.payment, q.range, q.deliveredBy, q.leftShop];
+  const filterArgs = [shopId, q.q.trim() ? likePattern(q.q.trim()) : null, q.day, q.payment, q.range, q.deliveredBy, q.leftShop];
   const offset = (q.page - 1) * q.pageSize;
 
   const [page, counts] = await Promise.all([
@@ -220,9 +220,9 @@ function toRow(r: RowRecord): Omit<OrderRow, "statusView"> {
     movedAt: r.state_changed_at,
     itemCount: r.item_count,
     gatheredCount: r.gathered_count,
-    unavailableCount: r.unavailable_count,
     deliveredBy: r.delivered_by,
-    atRisk: r.at_risk,
+    deliveryDay: r.delivery_day,
+    waitingForRest: r.waiting_for_rest,
     payment: r.payment,
     total: money(r.total),
     currency: r.currency,
@@ -240,7 +240,15 @@ interface HeadRecord {
   status: FulfillmentStatus;
   state_changed_at: Date;
   delivered_by: DeliveredBy;
-  unfulfillable_reason: string | null;
+  delivery_day: string;
+  waiting_for_rest: boolean;
+  cant_supply_reason: string | null;
+  cant_supply_note: string | null;
+  cant_supply_by: string | null;
+  cant_supply_at: Date | null;
+  courier_sent_at: Date | null;
+  courier_sent_by: string | null;
+  courier_tracking_url: string | null;
   delivery_address: Record<string, unknown> | null;
   item_subtotal_amount: string;
   discount_amount: string;
@@ -254,7 +262,6 @@ interface HeadRecord {
   refunded: string;
   refund_pending: string;
   payment: PaymentState;
-  at_risk: boolean;
   delivered_at: Date | null;
 }
 
@@ -262,16 +269,23 @@ interface HeadRecord {
 const READ_HEAD = `
 SELECT sf.id, sf.order_id, o.order_number,
        ${PLACED} AS placed_at, o.placed_at AS paid_at,
-       sf.status, sf.state_changed_at, sf.unfulfillable_reason,
+       sf.status, sf.state_changed_at,
+       sf.cant_supply_reason, sf.cant_supply_note,
+       (SELECT ss.name FROM public.shop_staff ss WHERE ss.id = sf.cant_supply_by_staff_id) AS cant_supply_by,
+       (SELECT max(fe.occurred_at) FROM public.fulfillment_event fe
+         WHERE fe.shop_fulfillment_id = sf.id AND fe.event_type = 'cant_supply') AS cant_supply_at,
+       sf.courier_sent_at, sf.courier_tracking_url,
+       (SELECT ss.name FROM public.shop_staff ss WHERE ss.id = sf.courier_sent_by_staff_id) AS courier_sent_by,
        ${DELIVERED_BY_SQL} AS delivered_by,
+       ${batchDaySql("o")}::text AS delivery_day,
+       ${WAITING_FOR_REST} AS waiting_for_rest,
        o.delivery_address,
        o.item_subtotal_amount, o.discount_amount, o.promo_code,
        o.grand_total_amount, o.currency,
        p.amount AS payment_amount, p.method_type, p.method_brand, p.method_last4,
        rf.settled AS refunded, rf.pending AS refund_pending,
        ${paymentStateSql("o.grand_total_amount", "rf.settled", "rf.pending")} AS payment,
-       ${AT_RISK} AS at_risk,
-       (SELECT pa.arrived_at   FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = sf.id) AS delivered_at
+       CASE WHEN sf.status = 'delivered' THEN sf.state_changed_at END AS delivered_at
   FROM public.shop_fulfillment sf
   JOIN public."order" o ON o.id = sf.order_id
   LEFT JOIN public.payment p ON p.order_id = o.id
@@ -291,7 +305,7 @@ interface LineRecord {
   storage_class: StorageClass;
   ordered_quantity: number;
   gathered_quantity: number | null;
-  unavailable_quantity: number | null;
+  to_buy_quantity: number | null;
   refunded_quantity: string | null;
   unit_price_amount: string;
   line_subtotal_amount: string;
@@ -314,7 +328,7 @@ SELECT oi.id AS order_item_id,
        oi.storage_class,
        oi.quantity AS ordered_quantity,
        fi.gathered_quantity,
-       fi.unavailable_quantity,
+       oi.to_buy_quantity,
        fi.pick_note,
        (SELECT SUM(rl.quantity)
           FROM public.refund_line rl
@@ -457,9 +471,9 @@ export async function readOrder(fulfillmentId: string, shopId: string): Promise<
     status: row.status,
     statusView,
     stateChangedAt: row.state_changed_at,
-    readyBy: new Date(row.placed_at.getTime() + DEFAULT_READY_WINDOW_MS),
+    deliveryDay: row.delivery_day,
     deliveredBy: row.delivered_by,
-    atRisk: row.at_risk,
+    waitingForRest: row.waiting_for_rest,
     delivery: mapDelivery(row.delivery_address ?? {}),
     lines: mappedLines,
     money: {
@@ -493,7 +507,17 @@ export async function readOrder(fulfillmentId: string, shopId: string): Promise<
     ),
     handoff: {
       deliveredAt: row.delivered_at,
-      unfulfillableReason: row.unfulfillable_reason,
+      cantSupply: row.cant_supply_reason
+        ? {
+            reason: row.cant_supply_reason as CantSupplyReason,
+            note: row.cant_supply_note,
+            by: row.cant_supply_by,
+            at: row.cant_supply_at ?? row.state_changed_at,
+          }
+        : null,
+      courier: row.courier_sent_at
+        ? { sentAt: row.courier_sent_at, sentBy: row.courier_sent_by, trackingUrl: row.courier_tracking_url }
+        : null,
     },
     parcels: bags.rows.map((b) => ({
       parcelId: b.id,
@@ -537,7 +561,7 @@ async function toLine(r: LineRecord): Promise<OrderLine> {
     imageUrl: r.storage_key ? await presignRead(r.storage_key) : null,
     orderedQuantity: r.ordered_quantity,
     gatheredQuantity: r.gathered_quantity ?? 0,
-    unavailableQuantity: r.unavailable_quantity ?? 0,
+    toBuyQuantity: r.to_buy_quantity,
     refundedQuantity: Number(r.refunded_quantity ?? 0),
     pickNote: r.pick_note,
     storageClass: r.storage_class,
@@ -596,7 +620,7 @@ function mapDelivery(raw: Record<string, unknown>) {
 }
 
 export interface ActivityRecord {
-  source: "event" | "refund" | "collection" | "arrival";
+  source: "event" | "refund";
   id: string;
   at: Date;
   event_type: string | null;
@@ -615,9 +639,9 @@ export interface ActivityRecord {
 }
 
 /**
- * The portion's activity (104): a union of its events, its order's refunds and `package_arrival`, de-duplicated.
- * Nothing records the journey, so the log goes from "ready for pickup" to "arrived". `$1` is the portion, `$2`
- * the shop; the activity helper pages, searches and orders it (`activity/sources.ts`).
+ * The package's activity (104): its events and its order's refunds (134: every step - ready, sent by courier, can't
+ * supply, bag returned, delivered - is an event). `$1` is the package, `$2` the warehouse; the activity helper pages,
+ * searches and orders it (`activity/sources.ts`).
  */
 export const readActivitySql = `
   SELECT 'event'::text AS source, fe.id::text AS id, fe.occurred_at AS at,
@@ -630,9 +654,6 @@ export const readActivitySql = `
     LEFT JOIN public.order_item oi ON oi.id = fe.order_item_id
     LEFT JOIN public.shop_staff ss ON ss.id = fe.actor_staff_id
    WHERE sf.id = $1 AND sf.shop_id = $2
-     -- COALESCE: an item, note or tag event has no status, and NOT (NULL AND …) would drop it from the log.
-     AND NOT (COALESCE(fe.to_status, '') LIKE 'delivered%'
-              AND EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = sf.id))
 
   UNION ALL
 
@@ -643,15 +664,6 @@ export const readActivitySql = `
     FROM public.shop_fulfillment sf
     JOIN public.refund r ON r.order_id = sf.order_id
     LEFT JOIN public.shop_staff ss ON ss.cognito_sub = r.actor_sub AND r.actor_kind = 'shop'
-   WHERE sf.id = $1 AND sf.shop_id = $2
-
-  UNION ALL
-
-  SELECT 'arrival', pa.id::text, pa.arrived_at,
-         NULL, NULL, pa.source, NULL, NULL, NULL, NULL::int,
-         NULL, NULL, NULL, 'effy', NULL
-    FROM public.package_arrival pa
-    JOIN public.shop_fulfillment sf ON sf.id = pa.shop_fulfillment_id
    WHERE sf.id = $1 AND sf.shop_id = $2
 `;
 
@@ -726,18 +738,17 @@ export async function addNote(
 /** Absolute counts derived from the operator's mode. */
 export interface PickWrite {
   orderItemId: string;
-  mode: "full" | "part" | "unavailable" | "none";
+  mode: "full" | "part" | "none";
   /** Meaningful for `part`; derived for the others. */
   units: number;
   note: string | null;
 }
 
 /**
- * Every line and its log entry in one transaction. A mode becomes two absolute numbers:
- *  full → gathered = ordered, unavailable = 0 · part → gathered = n, unavailable = ordered − n
- *  unavailable → gathered = 0, unavailable = ordered · none → both 0.
- * "part" records the remainder as unavailable, so the shortfall path sees it. Upserted, scoped through
- * the portion. `null` when the portion is not this shop's; `validation` for a line not on it.
+ * Every line and its log entry in one transaction. A mode becomes one absolute number: full → gathered = ordered ·
+ * part → gathered = n (still to come) · none → 0. There is no "packed short" (134): a line that cannot be found or
+ * bought makes the order "Can't supply". Upserted, scoped through the package. `null` when the package is not this
+ * warehouse's; `validation` for a line not on it.
  */
 export async function applyPicks(
   fulfillmentId: string,
@@ -768,36 +779,30 @@ export async function applyPicks(
       }
       if (p.mode === "part" && (p.units < 1 || p.units > ordered)) {
         throw new FulfillmentError("validation", `only ${ordered} ordered`, [
-          { field: "units", message: p.units < 1 ? "use unavailable instead of 0" : `only ${ordered} ordered` },
+          { field: "units", message: p.units < 1 ? "use none instead of 0" : `only ${ordered} ordered` },
         ]);
       }
       const gathered = p.mode === "full" ? ordered : p.mode === "part" ? p.units : 0;
-      const unavailable =
-        p.mode === "unavailable" ? ordered : p.mode === "part" ? ordered - p.units : 0;
 
       await client.query(
         `INSERT INTO public.fulfillment_item
-                (shop_fulfillment_id, order_item_id, ordered_quantity, gathered_quantity, unavailable_quantity, pick_note)
-         VALUES ($1, $2, $3, $4, $5, $6)
+                (shop_fulfillment_id, order_item_id, ordered_quantity, gathered_quantity, pick_note)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (shop_fulfillment_id, order_item_id) DO UPDATE
             SET gathered_quantity = EXCLUDED.gathered_quantity,
-                unavailable_quantity = EXCLUDED.unavailable_quantity,
                 pick_note = EXCLUDED.pick_note,
                 updated_at = now()`,
-        [fulfillmentId, p.orderItemId, ordered, gathered, unavailable, p.note],
+        [fulfillmentId, p.orderItemId, ordered, gathered, p.note],
       );
 
       await appendEvent(client, {
         fulfillmentId,
         actorStaffId,
-        eventType: p.mode === "unavailable" ? "item_unavailable" : "item_gathered",
+        eventType: "item_gathered",
         orderItemId: p.orderItemId,
-        quantity: p.mode === "unavailable" ? ordered : gathered,
+        quantity: gathered,
         detail: p.note,
       });
-
-      // A real shortfall empties the shelf count.
-      if (unavailable > 0) await emptyShelfFromPick(client, p.orderItemId, actorStaffId);
     }
     return true;
   });

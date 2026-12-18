@@ -9,7 +9,6 @@ const totals = (over: Partial<Totals> = {}): Totals => ({
   orders: 0,
   units: 0,
   cantSupply: 0,
-  cantSupplyUnits: 0,
   cancelled: 0,
   finishedOrders: 0,
   finishedUnitsOrdered: 0,
@@ -44,6 +43,6 @@ describe("how well the shop fulfils (099)", () => {
 
   it("is null when the window has nothing to measure — never 0% or 100%", () => {
     const q = qualityOf(totals(), totals());
-    expect(q).toEqual({ readyBeforeDriver: null, foundRate: null, cantSupplyRate: null, averageTimeToReady: null, readySpread: [0, 0, 0, 0, 0, 0] });
+    expect(q).toEqual({ foundRate: null, cantSupplyRate: null, averageTimeToReady: null, readySpread: [0, 0, 0, 0, 0, 0] });
   });
 });

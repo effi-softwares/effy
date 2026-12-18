@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import type { IssueRefundRequest } from "@effy/shared-types"
 
-import { declineRefundRequest, dismissProposal, issueRefund } from "./refundRepo"
+import { declineRefundRequest, issueRefund } from "./refundRepo"
 import { orderDetailQuery } from "./queries"
 
 export function useIssueRefund(orderId: string) {
@@ -12,15 +12,6 @@ export function useIssueRefund(orderId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: orderDetailQuery(orderId).queryKey })
     },
-  })
-}
-
-export function useDismissProposal(orderId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ orderItemId, reason }: { orderItemId: string; reason: string }) =>
-      dismissProposal(orderId, orderItemId, reason),
-    onSuccess: () => qc.invalidateQueries({ queryKey: orderDetailQuery(orderId).queryKey }),
   })
 }
 

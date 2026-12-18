@@ -7,7 +7,7 @@
 
 import type { WireInt } from "./cart"
 import type { DeliveredBy } from "./delivery-type"
-import type { PackageStatus } from "./package-status"
+import type { ShopBatchCountsDTO } from "./shop-batch"
 import type { StorageClass } from "./shop-order-console"
 
 // Today: the live snapshot
@@ -29,16 +29,10 @@ export type ShopTodayEventDTO = { id: string; at: string } & (
     deliveredBy: DeliveredBy
   }
   | {
-    kind: "picking" | "ready" | "cant_supply" | "cancelled" | "delivered"
+    /** 134: `left` = handed to a driver or sent by courier; `returned` = back after a failed delivery. */
+    kind: "picking" | "ready" | "cant_supply" | "cancelled" | "left" | "delivered" | "returned"
     fulfillmentId: string
     orderNumber: string
-  }
-  | {
-    kind: "collected"
-    orders: WireInt
-    /** The order, when the hand-over took just one. */
-    fulfillmentId: string | null
-    orderNumber: string | null
   }
   | {
     kind: "sold_out" | "restocked"
@@ -49,8 +43,8 @@ export type ShopTodayEventDTO = { id: string; at: string } & (
 )
 
 /**
- * What is still to come today, soonest first: this shop's collection runs, and when its orders usually arrive on this
- * weekday. A usual time is sent only with enough weeks behind it to mean something.
+ * What is still to come today, soonest first: when this warehouse's orders usually arrive on this weekday. A usual time
+ * is sent only with enough weeks behind it to mean something.
  */
 export type ShopTodayAheadDTO = { at: string; kind: "orders_start" | "busiest" }
 
@@ -78,16 +72,6 @@ export interface ShopTodayPickingDTO {
   deliveredBy: DeliveredBy
 }
 
-/** An order still at the shop that was not ready when its Effy driver came. */
-export interface ShopTodayLateDTO {
-  fulfillmentId: string
-  orderNumber: string
-  units: WireInt
-  missedRunAt: string
-  stage: "waiting" | "picking" | "ready"
-  picker: string | null
-}
-
 export interface ShopOutOfStockDTO {
   productId: string
   /** The size that is out; `name` already says which ("Rice - 1 kg"). */
@@ -95,13 +79,6 @@ export interface ShopOutOfStockDTO {
   name: string
   /** Units sold in the last 7 days: demand the platform knows (it records no product views). */
   soldLast7Days: WireInt
-  since: string
-}
-
-export interface ShopRefundWaitingDTO {
-  fulfillmentId: string
-  orderNumber: string
-  amount: string
   since: string
 }
 
@@ -119,17 +96,17 @@ export interface ShopTodayDTO {
   /** IANA zone name: the shop's day, hours and weeks. */
   timezone: string
   backlog: ShopBacklogDTO
-  /** Today's orders by where their package is, in the nine status words, by who takes them. */
-  packages: Record<DeliveredBy, Record<PackageStatus, WireInt>>
+  /** Today's batch (134): preview until the cut-off, then fixed; its packages counted by the eight words. */
+  batch: { date: string; state: "preview" | "fixed"; cutoffAt: string; fixedAt: string | null; counts: ShopBatchCountsDTO }
+  /** Courier packages packed and waiting to be sent by hand. */
+  courierToSend: WireInt
+  /** Bags on their way back to this warehouse after a failed delivery. */
+  bagsComing: WireInt
   /** Being picked now, longest first. */
   picking: ShopTodayPickingDTO[]
-  /** Not ready when their driver came, oldest first. */
-  late: ShopTodayLateDTO[]
-  /** Out of stock, most sold first: at most 20, with `outOfStockMore` beyond. */
+  /** None on the shelf, most sold first: at most 20, with `outOfStockMore` beyond. */
   outOfStock: ShopOutOfStockDTO[]
   outOfStockMore: WireInt
-  /** Refunds Effy proposed for items this shop could not supply; empty unless the reader may refund. */
-  refunds: ShopRefundWaitingDTO[]
   /** Most sold today, at most 5. */
   selling: ShopTodaySellingDTO[]
   /** What the catalogue needs: products missing a required detail, and changes with Effy or sent back. */
@@ -304,16 +281,15 @@ export interface ShopInsightsDTO {
   concentration: { products: WireInt; top80: WireInt }
   /** This shop's products that most often share an order, most first. */
   together: Array<{ a: { productId: string; name: string }; b: { productId: string; name: string }; orders: WireInt }>
-  /** Each Effy collection run time in the window ("14:30", local): the orders its driver came for, and those ready. */
-  runs: Array<{ time: string; due: WireInt; ready: WireInt }>
   /** Who finished the window's orders. Managers only: null for staff. */
-  pickers: Array<{ staffId: string; name: string; orders: WireInt; averageTimeToReady: WireInt | null; cantSupplyUnits: WireInt }> | null
+  pickers: Array<{ staffId: string; name: string; orders: WireInt; averageTimeToReady: WireInt | null }> | null
   /** Null when stock could not be read: the rest of the page still shows. */
   stock: InsightsStockDTO | null
   /** The drill-through strip; `lowStockSkus` and `readyForPickup` are read from `ShopTodayDTO`. */
   secondary: {
     refunds: InsightsFigureDTO & { orders: WireInt }
-    cantSupply: InsightsFigureDTO & { units: WireInt }
+    /** Orders this warehouse could not supply (each cancelled and refunded in full, 134). */
+    cantSupply: InsightsFigureDTO
     cancelled: InsightsFigureDTO
   }
   series: {
@@ -326,8 +302,6 @@ export interface ShopInsightsDTO {
   briefing: InsightsBriefingDTO
   /** Null until two weeks have sold anything. */
   rhythm: InsightsRhythmDTO | null
-  /** The products it could not supply in the window, most first. */
-  cantSupplyProducts: Array<{ productId: string; name: string; units: WireInt }>
   /**
    * How well the shop fulfils (099), over the portions it finished in the window. Rates are percent
    * strings to one decimal place with an `abs` change in points; the average is whole seconds with a
@@ -337,29 +311,30 @@ export interface ShopInsightsDTO {
     foundRate: InsightsFigureDTO | null
     cantSupplyRate: InsightsFigureDTO | null
     averageTimeToReady: InsightsFigureDTO | null
-    /** Orders ready when their Effy driver came, of those it came for, in percent. Null with no run in the window. */
-    readyBeforeDriver: InsightsFigureDTO | null
     /** Orders by `READY_SPREAD_LABELS`; all zero when nothing finished. */
     readySpread: WireInt[]
   }
 }
 
-// Batch pick lists
+// Pack sheets (134 B-07): one per package of a day's batch, or one package's
 
 export interface ShopPickListDTO {
   fulfillmentId: string
   orderNumber: string
   customerName: string
   paidAt: string
-  /** Who takes this package away: the only delivery fact a shop is told. */
+  /** Who takes this package away: the only delivery fact a warehouse is told. */
   deliveredBy: DeliveredBy
-  /** `variantLabel` is the size or flavour sold; null with no options. Ambient → Chilled → Frozen (099). */
-  lines: Array<{ name: string; variantLabel?: string | null; variantCode?: string | null; sku: string | null; quantity: WireInt; storageClass: StorageClass }>
+  /**
+   * `variantLabel` is the size or flavour sold; null with no options. Ambient → Chilled → Frozen (099). `toBuy` is what
+   * was not on the shelf at payment ("Not on shelf - buy from supplier"); null when the shelf count was not known.
+   */
+  lines: Array<{ name: string; variantLabel?: string | null; variantCode?: string | null; sku: string | null; quantity: WireInt; toBuy: WireInt | null; storageClass: StorageClass }>
 }
 
-/** Every order waiting to be picked, as a printable document. No money: the sheet goes to the shelves. */
+/** GET /shop/v1/pick-lists?date= | ?fulfillmentId=, paged by `after`: no money - the sheet goes to the shelves. */
 export interface ShopPickListsDTO {
   lists: ShopPickListDTO[]
-  /** Portions beyond the 100 returned, so the print says what it left out. */
-  more: WireInt
+  /** The next page's cursor; null on the last page. The console fetches every page and prints once (no cap). */
+  next: string | null
 }

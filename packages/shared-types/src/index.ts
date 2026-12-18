@@ -74,6 +74,8 @@ export * from "./housekeeping";
 export * from "./app-updates";
 export * from "./account-deletion";
 export * from "./order-stage";
+export * from "./warehouse-words";
+export * from "./shop-batch";
 export * from "./shop-opening";
 export * from "./shared-phones";
 export * from "./review-access";

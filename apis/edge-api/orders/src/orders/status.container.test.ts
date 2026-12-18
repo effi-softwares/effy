@@ -2,7 +2,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-/** Where a package is, derived from the dispatch rows across six tables, against the real schema. */
+/** Where a package is, read from its own stored state (134), against the real schema. */
 
 const holder = vi.hoisted(() => ({ pool: null as Pool | null }));
 
@@ -10,7 +10,6 @@ vi.mock("@effy/edge-shared", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   query: (text: string, params?: unknown[]) => holder.pool!.query(text, params as never[]),
   withTransaction: async (fn: (c: unknown) => unknown) => fn(holder.pool),
-  proposedRefunds: async () => [],
   // Pilot fix 23: a signed link, without signing.
   imageUrlOrNull: async (key: string | null | undefined) => (key ? `https://signed.example/${key}` : null),
 }));
@@ -26,7 +25,7 @@ import { getOrder, listOrders } from "./service";
 
 const RUN = process.env.CONTAINER_TESTS === "1";
 
-describe.skipIf(!RUN)("073 - package status on the order reads (real migrations)", () => {
+describe.skipIf(!RUN)("134 - package status on the order reads (real migrations)", () => {
   let container: StartedPostgreSqlContainer;
   let pool: Pool;
   let seq = 0;
@@ -67,10 +66,10 @@ describe.skipIf(!RUN)("073 - package status on the order reads (real migrations)
        VALUES ($1, $2, 'paid', 10, 0, 10, '{"city":"Richmond","postalCode":"3121"}'::jsonb, now(), 'effy', current_date + 1, 'next') RETURNING id`,
       [cust.id, `EFY-ST${seq}`],
     );
-    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`S${seq}`]);
+    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id`, [`S${seq}`]);
     const sf = await one<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status)
-       VALUES ($1, $2, 1, 10, $3) RETURNING id`,
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, courier_sent_at)
+       VALUES ($1, $2, 1, 10, $3, CASE WHEN $3 = 'sent_by_courier' THEN now() END) RETURNING id`,
       [order.id, shop.id, status],
     );
     return { orderId: order.id, sfId: sf.id, shopId: shop.id };
@@ -102,51 +101,34 @@ describe.skipIf(!RUN)("073 - package status on the order reads (real migrations)
 
   const statusOf = async (orderId: string) => (await getOrder(orderId))!.packages[0]!.statusView!;
 
-  // Read "At hub" / "Out for delivery" from the shop status alone before.
-  it("S2 - a package just collected is With driver, naming them", async () => {
-    const p = await aPackage("collected");
-    await onRound("collection", p, await aDriver("Ada"), "picked_up", "done");
-
-    expect(await statusOf(p.orderId)).toEqual({ status: "with_driver", word: "With driver", detail: null, driverName: "Ada" });
-    const { items } = await listOrders(req({}));
-    expect(items.find((i) => i.id === p.orderId)!.statusView!.status).toBe("with_driver");
+  it("each stored state reads as its one word, on the order and in the list", async () => {
+    const cases: Array<[string, string, string | null]> = [
+      ["pending", "preparing", null],
+      ["received", "preparing", null],
+      ["picking", "preparing", null],
+      ["ready_for_pickup", "ready", null],
+      ["returned", "ready", "Back from a failed delivery"],
+      ["with_driver", "with_driver", null],
+      ["delivered", "delivered", null],
+      ["returning", "returning", "Coming back to the warehouse"],
+      ["could_not_deliver", "could_not_deliver", null],
+      ["sent_by_courier", "sent_by_courier", null],
+    ];
+    for (const [stored, status, detail] of cases) {
+      const p = await aPackage(stored);
+      expect(await statusOf(p.orderId), stored).toMatchObject({ status, detail });
+      const { items } = await listOrders(req({}));
+      expect(items.find((i) => i.id === p.orderId)!.statusView!.status, stored).toBe(status);
+    }
   });
 
-  it("checked in at the hub → At hub", async () => {
-    const p = await aPackage("collected");
-    const ada = await aDriver("Ada");
-    const { roundId } = await onRound("collection", p, ada, "picked_up", "done");
-    await pool.query(`INSERT INTO public.hub_checkin (round_id, driver_id, packages_expected, packages_arrived) VALUES ($1, $2, 1, 1)`, [roundId, ada]);
-
-    expect((await statusOf(p.orderId)).status).toBe("at_hub");
-  });
-
-  it("S4 - on a round → At hub; drop started → Out for delivery; proof → Delivered", async () => {
-    const p = await aPackage("collected");
-    const ada = await aDriver("Ada");
-    const ben = await aDriver("Ben");
-    const c = await onRound("collection", p, ada, "picked_up", "done");
-    await pool.query(`INSERT INTO public.hub_checkin (round_id, driver_id, packages_expected, packages_arrived) VALUES ($1, $2, 1, 1)`, [c.roundId, ada]);
-    const d = await onRound("delivery", p, ben, "assigned", "pending");
-    expect((await statusOf(p.orderId)).status).toBe("at_hub");
-
-    await pool.query(`UPDATE public.round_stop SET status = 'out_for_delivery' WHERE id = $1`, [d.stopId]);
-    expect(await statusOf(p.orderId)).toMatchObject({ status: "out_for_delivery", driverName: "Ben" });
-
-    await pool.query(`UPDATE public.shop_fulfillment SET status = 'delivered' WHERE id = $1`, [p.sfId]);
-    expect((await statusOf(p.orderId)).status).toBe("delivered");
-  });
-
-  it("S4 - a failed attempt → Problem, saying why", async () => {
-    const p = await aPackage("collected");
-    const ben = await aDriver("Ben");
-    const d = await onRound("delivery", p, ben, "assigned", "skipped");
+  it("a package the warehouse could not supply is Cancelled, saying so", async () => {
+    const p = await aPackage("pending");
     await pool.query(
-      `INSERT INTO public.delivery_attempt_failure (stop_id, reason, driver_id, failed_at, change_id)
-       VALUES ($1, 'nobody_home', $2, now(), gen_random_uuid())`,
-      [d.stopId, ben],
+      `UPDATE public.shop_fulfillment SET status = 'cant_supply', cant_supply_reason = 'supplier_out' WHERE id = $1`,
+      [p.sfId],
     );
-    expect(await statusOf(p.orderId)).toMatchObject({ status: "problem", detail: "Delivery attempt failed — nobody home" });
+    expect(await statusOf(p.orderId)).toMatchObject({ status: "cancelled", detail: "Couldn't supply" });
   });
 
   it("pilot fix 23 - a delivered package shows the driver's proof: how, who, when and a signed picture", async () => {
@@ -166,23 +148,8 @@ describe.skipIf(!RUN)("073 - package status on the order reads (real migrations)
   });
 
   it("pilot fix 23 - an arrival back-office recorded carries no proof", async () => {
-    const p = await aPackage("collected");
+    const p = await aPackage("delivered");
     await pool.query(`INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub) VALUES ($1, 'staff_recorded', 'staff')`, [p.sfId]);
     expect((await getOrder(p.orderId))!.packages[0]!.arrival!.proof).toBeUndefined();
   });
-
-;
-
-  it("not collected at the shop → Problem, not Ready", async () => {
-    const p = await aPackage("ready_for_pickup");
-    await onRound("collection", p, await aDriver("Ada"), "not_available", "done");
-    expect(await statusOf(p.orderId)).toMatchObject({ status: "problem", detail: "Not collected at the shop" });
-  });
-
-  it("ready with nobody yet → Ready", async () => {
-    const p = await aPackage();
-    expect((await statusOf(p.orderId)).status).toBe("ready");
-  });
-
 });
-

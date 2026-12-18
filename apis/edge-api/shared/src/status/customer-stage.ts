@@ -1,6 +1,4 @@
-// The customer's one word for an order, from where each package really is (pilot fix 16). Until then it came from
-// `shop_fulfillment.status` alone, which cannot tell a parcel waiting at the hub - or one whose delivery failed - from one
-// on the van: all three said "On the way".
+// The customer's one word for an order, from where each package is (pilot fix 16; 134: the package's stored state).
 
 import type { OrderStage } from "@effy/shared-types";
 
@@ -10,30 +8,45 @@ import { PACKAGE_STATUS_FACTS, type PackageStatusFactsRow } from "./sql";
 import { factsOf } from "./facts";
 import type { PackageFacts } from "./status";
 
-/** Track order; a failed attempt is ranked apart (it always wins). */
+/** Track order; a failed attempt is ranked apart (it always wins). A sent courier part ranks with "On the way". */
 const RANK: Record<Exclude<OrderStage, "attempt_failed">, number> = {
   confirmed: 0,
   packing: 1,
   scheduled: 2,
   on_the_way: 3,
+  sent_by_courier: 3,
   delivered: 4,
 };
 const BY_RANK = ["confirmed", "packing", "scheduled", "on_the_way", "delivered"] as const;
 
-const IN_TRANSIT = new Set(["out_for_delivery", "en_route", "arrived"]);
-
 /**
- * One package, in the customer's words. Null for a package that is not coming (it is left out of the order's word).
+ * One package, in the customer's words (134: from its stored state). Null for a package that is not coming (it is left
+ * out of the order's word).
  */
 export function customerStageOf(f: PackageFacts): OrderStage | null {
   if (NOT_COMING.includes(f.shopStatus)) return null;
-  if (f.shopStatus === "delivered" || f.arrived) return "delivered";
-  if (f.failedReason !== null) return "attempt_failed";
-  if (f.deliveryState === "assigned" && f.deliveryStopStatus !== null && IN_TRANSIT.has(f.deliveryStopStatus)) return "on_the_way";
-  // Left the shop: with a driver to the hub, or at the hub waiting for its delivery time.
-  if (f.checkedInAtHub || f.collectionState === "picked_up" || f.shopStatus === "collected") return "scheduled";
-  if (f.shopStatus === "pending") return "confirmed";
-  return "packing";
+  switch (f.shopStatus) {
+    case "pending":
+      return "confirmed";
+    case "received":
+    case "picking":
+      return "packing";
+    case "ready_for_pickup":
+    case "returned":
+      return "scheduled";
+    case "with_driver":
+      return "on_the_way";
+    case "delivered":
+      return "delivered";
+    case "sent_by_courier":
+      return "sent_by_courier";
+    case "returning":
+    case "could_not_deliver":
+      return "attempt_failed";
+    default:
+      // An unrecognised state can never advance anyone's view.
+      return "confirmed";
+  }
 }
 
 /**
@@ -44,6 +57,10 @@ export function orderStageOf(stages: readonly (OrderStage | null)[]): OrderStage
   const coming = stages.filter((s): s is OrderStage => s !== null);
   if (coming.length === 0) return "confirmed";
   if (coming.includes("attempt_failed")) return "attempt_failed";
+  // Every part sent by courier (or delivered, with at least one sent): the order is with the courier.
+  if (coming.every((s) => s === "sent_by_courier" || s === "delivered") && coming.includes("sent_by_courier")) {
+    return "sent_by_courier";
+  }
   let least = RANK.delivered;
   for (const s of coming) least = Math.min(least, RANK[s as Exclude<OrderStage, "attempt_failed">] ?? 0);
   return BY_RANK[least]!;

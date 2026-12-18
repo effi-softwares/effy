@@ -230,6 +230,7 @@ private fun DtoOrderStage.toDomainStage(): OrderStage = when (this) {
     DtoOrderStage.Delivered -> OrderStage.Delivered
     DtoOrderStage.Scheduled -> OrderStage.Scheduled
     DtoOrderStage.AttemptFailed -> OrderStage.AttemptFailed
+    DtoOrderStage.SentByCourier -> OrderStage.SentByCourier
 }
 
 internal fun OrderDTO.toReceipt(): Receipt {

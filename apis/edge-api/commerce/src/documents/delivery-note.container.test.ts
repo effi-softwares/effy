@@ -31,7 +31,7 @@ d("096 US7 - the customer's delivery note", () => {
   });
 
   it("is the owner's only, waits for delivery, and comes as a PDF", async () => {
-    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('CDN', 'Shop') RETURNING id`);
+    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('CDN', 'Shop', -37.8136, 144.9631) RETURNING id`);
     const product = await one<{ id: string }>(
       `WITH p AS (INSERT INTO public.product (shop_id, primary_category_id, storage, gst_status, age_restricted, name, short_description, created_by, status, approved_at) VALUES ($1, (SELECT id FROM public.category LIMIT 1), 'ambient', 'gst_free', false, 'Milk', 'A thing', 'test', 'active', now()) RETURNING *),
      pv AS (INSERT INTO public.product_variant (product_id, shop_id, shop_price_amount, price_amount) SELECT p.id, p.shop_id, COALESCE(4.50, 4.50)::numeric, (4.50)::numeric FROM p RETURNING id)
@@ -45,14 +45,14 @@ SELECT id FROM p`, [shop.id]);
       `INSERT INTO public.order_item (order_id, product_id, variant_id, shop_id, product_name, unit_price_amount, quantity, line_subtotal_amount, shop_unit_price_amount, shop_line_subtotal_amount)
        VALUES ($1, $2, (SELECT v.id FROM public.product_variant v WHERE v.product_id = ($2)::uuid ORDER BY v.position LIMIT 1), $3, 'Milk', 4.50, 2, 9.00, 4.50, 9.00)`, [order.id, product.id, shop.id]);
     const pkg = await one<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 9, 'collected') RETURNING id`,
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 9, 'with_driver') RETURNING id`,
       [order.id, shop.id]);
 
     await expect(deliveryNote(other.id, order.id)).rejects.toBeInstanceOf(DocumentNotFound);
     await expect(deliveryNote(me.id, "not-a-uuid")).rejects.toBeInstanceOf(DocumentNotFound);
     await expect(deliveryNote(me.id, order.id)).rejects.toBeInstanceOf(DocumentNotReady);
 
-    await pool.query(`INSERT INTO public.package_arrival (shop_fulfillment_id, source) VALUES ($1, 'driver_proof')`, [pkg.id]);
+    await pool.query(`UPDATE public.shop_fulfillment SET status = 'delivered' WHERE id = $1`, [pkg.id]);
     expect((await deliveryNote(me.id, order.id)).lines).toEqual([{ name: "Milk", ordered: 2, supplied: 2, status: "supplied" }]);
     const pdf = await deliveryNotePdf(me.id, order.id);
     expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe("%PDF-");

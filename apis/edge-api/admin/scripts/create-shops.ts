@@ -13,7 +13,7 @@ import { pooled } from "@effy/edge-shared";
 
 import { ensureShopUser } from "../src/shops/cognito";
 import { createShopWithManager } from "../src/shops/repository";
-import { editShop } from "../src/shops/service";
+import { editShop, locationPatch } from "../src/shops/service";
 
 interface ShopSeed {
   group: string;
@@ -23,6 +23,8 @@ interface ShopSeed {
   notes: string | null;
   manager: { name: string; email: string };
   address: { addressLine1: string; addressLine2: string | null; suburb: string; postcode: string; state: string };
+  /** 134: required for an active warehouse. */
+  location: { latitude: number; longitude: number };
 }
 
 function fail(message: string): never {
@@ -47,8 +49,10 @@ async function main(): Promise<void> {
   for (const s of shops) {
     const email = s.manager.email.trim().toLowerCase();
     const sub = await ensureShopUser(email, s.manager.name, "shop_manager");
+    const location = locationPatch({ ...s.location }) ?? null;
+    if (!location) fail(`${s.code} has no location`);
     const created = await createShopWithManager(
-      { code: s.code, name: s.name, contactPhone: s.contactPhone, notes: s.notes, primary: { sub, email, name: s.manager.name } },
+      { code: s.code, name: s.name, contactPhone: s.contactPhone, notes: s.notes, location, primary: { sub, email, name: s.manager.name } },
       actor.sub,
     );
     await editShop(created.id, { ...s.address }, actor.sub);

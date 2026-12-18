@@ -35,7 +35,6 @@ function blockFor(fn: string): string {
 const AUTHED = [
   "ordersListV1",
   "orderDetailV1",
-  "refundProposalDismissV1",
   "orderRefundV1",
   "orderCancelV1",
   "refundRequestDeclineV1",

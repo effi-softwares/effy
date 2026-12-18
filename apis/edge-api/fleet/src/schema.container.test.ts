@@ -120,7 +120,7 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
       [c.rows[0]!.id, ref],
     );
     const s = await pool.query<{ id: string }>(
-      `INSERT INTO public.shop (code, name) VALUES ($1, $2) RETURNING id`,
+      `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, $2, -37.8136, 144.9631) RETURNING id`,
       [ref, `Shop ${ref}`],
     );
     const f = await pool.query<{ id: string }>(

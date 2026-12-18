@@ -2113,6 +2113,13 @@
           "description": "May the shopper still cancel this order themselves? Server-derived and advisory: the server decides again under a row lock. `false` does not mean it can never be cancelled (staff can, before it leaves), so wording must leave that door open.",
           "type": "boolean"
         },
+        "courierTracking": {
+          "description": "134: a courier order's tracking links, in the order they were sent - links only (never a warehouse, a part or a count in words), filled only once EVERY courier part is sent; empty otherwise (an Effy order, a part still to go, or none given - then \"Tracking will follow by email\").",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "currency": {
           "type": "string"
         },
@@ -2261,6 +2268,7 @@
         "paymentStatus",
         "fulfillments",
         "stage",
+        "courierTracking",
         "cancellable",
         "delivery"
       ],
@@ -2303,28 +2311,25 @@
           "type": "number"
         },
         "status": {
-          "description": "Every state a portion can be in - the server sends it as stored. A cancelled or refunded order's portions are `withdrawn`, a portion a shop could not supply `unfulfillable`; leaving them out made the app unable to read such an order's receipt.",
+          "description": "Every state a package can be in - the server sends it as stored (134). A cancelled order's packages are `withdrawn` or `cant_supply`; leaving any out would make the app unable to read such an order's receipt. Render the order's `stage`, never this.",
           "enum": [
             "pending",
             "received",
             "picking",
             "ready_for_pickup",
-            "collected",
+            "returned",
+            "with_driver",
             "delivered",
-            "unfulfillable",
+            "returning",
+            "could_not_deliver",
+            "sent_by_courier",
+            "cant_supply",
             "withdrawn"
           ],
           "type": "string"
         },
         "subtotalAmount": {
           "type": "string"
-        },
-        "unavailableItems": {
-          "description": "Present only once the portion is terminal; absent while picking.",
-          "items": {
-            "$ref": "#/definitions/OrderShortfallDTO"
-          },
-          "type": "array"
         }
       },
       "required": [
@@ -2461,23 +2466,6 @@
       ],
       "type": "object"
     },
-    "OrderShortfallDTO": {
-      "additionalProperties": false,
-      "description": "An item the customer paid for and will not receive, disclosed only once the portion is terminal (a flag raised and undone mid-pick never reaches the customer). Carries no refund promise.",
-      "properties": {
-        "productName": {
-          "type": "string"
-        },
-        "quantity": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "productName",
-        "quantity"
-      ],
-      "type": "object"
-    },
     "OrderStage": {
       "enum": [
         "confirmed",
@@ -2485,7 +2473,8 @@
         "scheduled",
         "on_the_way",
         "delivered",
-        "attempt_failed"
+        "attempt_failed",
+        "sent_by_courier"
       ],
       "type": "string"
     },

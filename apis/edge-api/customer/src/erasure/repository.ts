@@ -61,7 +61,7 @@ export async function claimDue(tx: Queryable, limit: number): Promise<DueClosure
 
 /** "Finished": every package delivered, unfulfillable or withdrawn - or never paid, so no package at all. */
 const FINISHED = `NOT EXISTS (SELECT 1 FROM public.shop_fulfillment f
-                               WHERE f.order_id = o.id AND f.status NOT IN ('delivered', 'unfulfillable', 'withdrawn'))`
+                               WHERE f.order_id = o.id AND f.status NOT IN ('delivered', 'sent_by_courier', 'could_not_deliver', 'cant_supply', 'withdrawn'))`
 
 const KEEP_ADDRESS_KEYS = `ARRAY['city', 'region', 'postalCode', 'country']`
 const STRIP_ADDRESS = (col: string) =>

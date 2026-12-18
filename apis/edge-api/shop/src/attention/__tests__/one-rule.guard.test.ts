@@ -34,9 +34,7 @@ describe("⚠ the evaluator derives nothing of its own", () => {
     }
   });
 
-  it("⚠ reads proposals regardless of role, and filters at the RECIPIENT", () => {
-    // Filtering at derivation would lose the occurrence when no manager is online.
-    expect(CODE).toMatch(/canRefund:\s*async\s*\(\)\s*=>\s*true/);
-    expect(CODE).toMatch(/MANAGER_ONLY_KINDS\.includes\(kind\)\s*&&\s*!r\.isManager/);
+  it("134: no attention kind is manager-only any more - every recipient is told", () => {
+    expect(CODE).not.toMatch(/MANAGER_ONLY_KINDS|canRefund/);
   });
 });

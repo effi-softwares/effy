@@ -24,5 +24,5 @@ export {
   type AnnounceOrderOptions,
   type PackageMove,
 } from "./order-moves";
-export { announceCollectionShops, announceDispatch } from "./dispatch";
+export { announceDispatch } from "./dispatch";
 export { announceTaxonomy } from "./taxonomy";

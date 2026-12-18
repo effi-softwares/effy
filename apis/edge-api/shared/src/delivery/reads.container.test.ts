@@ -47,7 +47,7 @@ d("133 - delivery reads against the real schema", () => {
     await pool.query(`DELETE FROM public.delivery_fee_plan`);
 
     [shopA, shopB] = (
-      await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('DLVA', 'Delivery A'), ('DLVB', 'Delivery B') RETURNING id::text AS id`)
+      await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('DLVA', 'Delivery A', -37.8136, 144.9631), ('DLVB', 'Delivery B', -37.8136, 144.9631) RETURNING id::text AS id`)
     ).rows.map((r) => r.id) as [string, string];
     customer = (await pool.query<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('reads', 'reads@example.test') RETURNING id::text AS id`)).rows[0]!.id;
 

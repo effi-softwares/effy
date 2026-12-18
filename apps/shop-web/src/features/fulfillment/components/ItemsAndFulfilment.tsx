@@ -13,8 +13,9 @@ import { LineRow } from "./PickLine"
 import { Shipments } from "./Shipments"
 
 /**
- * The pick list, in walking order (099): tick a line as it goes in the bag, scan a barcode to tick it, or adjust a
- * line that is short. Marking it ready is the page's (the action bar's Mark ready opens the hand-over check).
+ * The pick list, in walking order (099): tick a line as it goes in the bag, scan a barcode to tick it, or record what
+ * is in the bag so far. Marking it ready is the page's (the action bar's Mark ready opens the check). 134: the order
+ * goes out whole - a line not on the shelf is bought from the supplier; one that can't be had is Can't supply.
  */
 export function ItemsAndFulfilment({ detail }: { detail: OrderDetail }) {
   const picks = useSetPicks(detail.id)
@@ -26,7 +27,7 @@ export function ItemsAndFulfilment({ detail }: { detail: OrderDetail }) {
   const modes = detail.lines.map((l) => pickModeOf(l))
   const allPicked = detail.lines.length > 0 && modes.every((m) => m === "full")
   const pickedFull = modes.filter((m) => m === "full").length
-  const shortCount = modes.filter((m) => m === "part" || m === "unavailable").length
+  const partCount = modes.filter((m) => m === "part").length
   const done = modes.filter((m) => m !== "none").length
   const busy = picks.isPending
   const zones = zonesOf(detail.lines)
@@ -50,14 +51,14 @@ export function ItemsAndFulfilment({ detail }: { detail: OrderDetail }) {
     })
   }
 
-  // Several lines at once: all picked, or none of them to be had (each still says it on its own row).
-  function markSelected(mode: "full" | "unavailable") {
+  // Several lines at once: all picked.
+  function markSelected() {
     const lines = detail.lines.filter((l) => selected.has(l.orderItemId))
     const what = `${lines.length} ${lines.length === 1 ? "line" : "lines"}`
     picks.mutate(
       {
-        lines: lines.map((l) => ({ orderItemId: l.orderItemId, mode })),
-        toast: mode === "full" ? `${what} picked` : `${what} marked unavailable`,
+        lines: lines.map((l) => ({ orderItemId: l.orderItemId, mode: "full" as const })),
+        toast: `${what} picked`,
       },
       { onSuccess: () => setSelected(new Set()) },
     )
@@ -71,11 +72,10 @@ export function ItemsAndFulfilment({ detail }: { detail: OrderDetail }) {
     onClear: () => setSelected(new Set()),
     children: (
       <>
-        <ActionBarButton onClick={() => markSelected("full")}>
+        <ActionBarButton onClick={() => markSelected()}>
           <Check aria-hidden="true" />
           Mark picked
         </ActionBarButton>
-        <ActionBarButton onClick={() => markSelected("unavailable")}>Can&apos;t supply them</ActionBarButton>
       </>
     ),
   })
@@ -102,12 +102,12 @@ export function ItemsAndFulfilment({ detail }: { detail: OrderDetail }) {
           />
           <i
             className="block h-full bg-accent2 transition-[width] duration-500"
-            style={{ width: `${n ? (shortCount / n) * 100 : 0}%` }}
+            style={{ width: `${n ? (partCount / n) * 100 : 0}%` }}
           />
         </div>
         <p className="text-[13px] text-muted-foreground tabular-nums">
           {done} of {n} {n === 1 ? "line" : "lines"}
-          {shortCount > 0 ? ` · ${shortCount} short` : ""}
+          {partCount > 0 ? ` · ${partCount} still to get` : ""}
         </p>
         {editable ? (
           <Button variant="ghost" size="sm" className="ml-auto" onClick={toggleAll} disabled={busy}>
@@ -177,7 +177,6 @@ export function ItemsAndFulfilment({ detail }: { detail: OrderDetail }) {
                     onPick={() => setLine(l, "full")}
                     onUndo={() => setLine(l, "none")}
                     onSome={() => setAdjusting({ line: l, preset: "part" })}
-                    onCantSupply={() => setAdjusting({ line: l, preset: "unavailable" })}
                     onNote={() => setAdjusting({ line: l })}
                   />
                 ))}

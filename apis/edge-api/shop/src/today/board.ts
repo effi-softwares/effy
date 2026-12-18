@@ -1,8 +1,8 @@
-// Today's board (redesign 2): every collection run today, the courier pickups, where today's orders are, who is
-// picking, what missed its driver, what is selling and what the catalogue needs. Live rows, counted on each read, like
+// Today's board (redesign 2; 134): who is picking, courier parcels to send, bags coming back, what is selling and what
+// the catalogue needs (the day's batch is the batch service's). Live rows, counted on each read, like
 // the rest of Today. A shop's own rows only: every statement is keyed on `$1` = the shop.
-import { packageStatuses, query } from "@effy/edge-shared";
-import { OPERATING_TZ, PACKAGE_STATUSES, type DeliveredBy, type PackageStatus } from "@effy/shared-types";
+import { query } from "@effy/edge-shared";
+import { OPERATING_TZ, type DeliveredBy } from "@effy/shared-types";
 
 import { DELIVERED_BY_SQL } from "../lib/delivered-by";
 import { REVIEW_STATE_SQL } from "../products/repository";
@@ -13,92 +13,6 @@ const DAY = `(date_trunc('day', now() AT TIME ZONE '${OPERATING_TZ}') AT TIME ZO
 
 /** A colleague's name as the team sees it; their email's name when they never gave one. */
 const STAFF_NAME = `COALESCE(NULLIF(btrim(st.name), ''), split_part(st.email, '@', 1))`;
-
-/**
- * What each of today's collection runs took from this shop: what the driver left with, and what was not ready when it
- * came (`not_available`). A package still `assigned` has not been collected yet and is counted from the shelf instead.
- */
-const SELECT_RUNS_DONE = `
-SELECT dr.deadline_at AS run_at,
-       COUNT(*) FILTER (WHERE rp.state <> 'not_available')::int AS collected,
-       COUNT(*) FILTER (WHERE rp.state = 'not_available')::int AS missed,
-       MAX(rp.settled_at) FILTER (WHERE rp.state <> 'not_available') AS collected_at,
-       MIN(COALESCE(o.placed_at, o.created_at)) AS first_paid_at
-  FROM public.round_stop rs
-  JOIN public.driver_round dr ON dr.id = rs.round_id
-  JOIN public.round_package rp ON rp.stop_id = rs.id
-  JOIN public.shop_fulfillment sf ON sf.id = rp.shop_fulfillment_id
-  JOIN public."order" o ON o.id = sf.order_id
- WHERE rs.kind = 'shop_pickup'
-   AND rs.shop_id = $1::uuid
-   AND dr.kind = 'collection'
-   AND dr.status <> 'cancelled'
-   AND rp.state <> 'assigned'
-   AND dr.deadline_at >= ${DAY}
-   AND dr.deadline_at < ${DAY} + interval '1 day'
- GROUP BY dr.deadline_at
-`;
-
-export interface RunDone {
-  runAt: Date;
-  collected: number;
-  missed: number;
-  collectedAt: Date | null;
-  firstPaidAt: Date | null;
-}
-
-export async function readRunsDone(shopId: string): Promise<RunDone[]> {
-  const res = await query<{ run_at: Date; collected: number; missed: number; collected_at: Date | null; first_paid_at: Date | null }>(SELECT_RUNS_DONE, [shopId]);
-  return res.rows.map((r) => ({ runAt: r.run_at, collected: r.collected, missed: r.missed, collectedAt: r.collected_at, firstPaidAt: r.first_paid_at }));
-}
-
-/** Orders still here that were not ready when a driver came for them in the last day, oldest miss first. */
-const SELECT_LATE = `
-SELECT sf.id::text AS fulfillment_id, o.order_number, sf.status,
-       (SELECT COALESCE(SUM(oi.quantity), 0) FROM public.order_item oi WHERE oi.order_id = o.id AND oi.shop_id = sf.shop_id)::int AS units,
-       MAX(dr.deadline_at) AS missed_run_at,
-       (SELECT ${STAFF_NAME}
-          FROM public.fulfillment_event fe
-          JOIN public.shop_staff st ON st.id = fe.actor_staff_id
-         WHERE fe.shop_fulfillment_id = sf.id AND fe.event_type = 'state_changed' AND fe.to_status = 'picking'
-         ORDER BY fe.occurred_at DESC
-         LIMIT 1) AS picker
-  FROM public.round_package rp
-  JOIN public.round_stop rs ON rs.id = rp.stop_id AND rs.kind = 'shop_pickup' AND rs.shop_id = $1::uuid
-  JOIN public.driver_round dr ON dr.id = rs.round_id AND dr.kind = 'collection' AND dr.status <> 'cancelled'
-  JOIN public.shop_fulfillment sf ON sf.id = rp.shop_fulfillment_id
-  JOIN public."order" o ON o.id = sf.order_id
- WHERE rp.state = 'not_available'
-   AND sf.status IN ('pending', 'received', 'picking', 'ready_for_pickup')
-   AND dr.deadline_at >= now() - interval '24 hours'
- GROUP BY sf.id, o.id, o.order_number, sf.status
- ORDER BY MAX(dr.deadline_at), o.order_number
- LIMIT 50
-`;
-
-export interface LateRow {
-  fulfillmentId: string;
-  orderNumber: string;
-  units: number;
-  missedRunAt: Date;
-  stage: "waiting" | "picking" | "ready";
-  picker: string | null;
-}
-
-const stageOf = (status: string): LateRow["stage"] =>
-  status === "ready_for_pickup" ? "ready" : status === "picking" ? "picking" : "waiting";
-
-export async function readLate(shopId: string): Promise<LateRow[]> {
-  const res = await query<{ fulfillment_id: string; order_number: string; status: string; units: number; missed_run_at: Date; picker: string | null }>(SELECT_LATE, [shopId]);
-  return res.rows.map((r) => ({
-    fulfillmentId: r.fulfillment_id,
-    orderNumber: r.order_number,
-    units: r.units,
-    missedRunAt: r.missed_run_at,
-    stage: stageOf(r.status),
-    picker: r.picker,
-  }));
-}
 
 /** Being picked now, longest first, with who started it. */
 const SELECT_PICKING = `
@@ -143,30 +57,17 @@ export async function readPicking(shopId: string): Promise<PickingRow[]> {
   }));
 }
 
-/** Today's orders, by where their package is now: the nine words, read through the one status rule. */
-const SELECT_TODAY_PACKAGES = `
-SELECT sf.id::text AS id, ${DELIVERED_BY_SQL} AS delivered_by
-  FROM public.shop_fulfillment sf
-  JOIN public."order" o ON o.id = sf.order_id
- WHERE sf.shop_id = $1::uuid
-   AND o.status IN ('paid', 'canceled')
-   AND COALESCE(o.placed_at, o.created_at) >= ${DAY}
+/** Courier packages packed and waiting to be sent by hand (134), and bags coming back after a failed delivery. */
+const SELECT_HAND_WORK = `
+SELECT (SELECT count(*)::int FROM public.shop_fulfillment sf JOIN public."order" o ON o.id = sf.order_id
+         WHERE sf.shop_id = $1::uuid AND sf.status = 'ready_for_pickup' AND o.delivery_type = 'courier') AS courier_to_send,
+       (SELECT count(*)::int FROM public.package_parcel pp JOIN public.shop_fulfillment sf ON sf.id = pp.shop_fulfillment_id
+         WHERE sf.shop_id = $1::uuid AND sf.status = 'returning' AND pp.voided_at IS NULL) AS bags_coming
 `;
 
-export type PackageCounts = Record<DeliveredBy, Record<PackageStatus, number>>;
-
-const zero = (): Record<PackageStatus, number> => Object.fromEntries(PACKAGE_STATUSES.map((s) => [s, 0])) as Record<PackageStatus, number>;
-
-export async function readPackageCounts(shopId: string): Promise<PackageCounts> {
-  const res = await query<{ id: string; delivered_by: DeliveredBy }>(SELECT_TODAY_PACKAGES, [shopId]);
-  const out: PackageCounts = { effy_driver: zero(), courier: zero() };
-  if (res.rows.length === 0) return out;
-  const statuses = await packageStatuses({ query }, res.rows.map((r) => r.id), "shop");
-  for (const r of res.rows) {
-    const s = statuses.get(r.id);
-    if (s) out[r.delivered_by][s.status] += 1;
-  }
-  return out;
+export async function readHandWork(shopId: string): Promise<{ courierToSend: number; bagsComing: number }> {
+  const r = (await query<{ courier_to_send: number; bags_coming: number }>(SELECT_HAND_WORK, [shopId])).rows[0];
+  return { courierToSend: r?.courier_to_send ?? 0, bagsComing: r?.bags_coming ?? 0 };
 }
 
 /** This shop's goods sold today, most first, with what it has left across its counted sizes. */

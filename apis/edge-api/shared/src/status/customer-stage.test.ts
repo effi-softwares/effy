@@ -1,31 +1,25 @@
 import { describe, expect, it } from "vitest";
 
 import { customerStageOf, orderStageOf } from "./customer-stage";
-import type { PackageFacts } from "./status";
 
-/** Pilot fix 16: the customer's word from where each package really is. */
-const pkg = (p: Partial<PackageFacts>): PackageFacts => ({
-  shopStatus: "picking", collectionState: null, collectionDriver: null, checkedInAtHub: false, deliveryState: null,
-  deliveryStopStatus: null, deliveryDriver: null, failedReason: null, arrived: false,
-  bagsHeld: 0, ...p,
-});
+const f = (shopStatus: string) => ({ shopStatus, cancelCause: null });
 
-describe("customerStageOf - one package", () => {
-  it.each<[string, Partial<PackageFacts>, string | null]>([
-    ["paid, the shop not started", { shopStatus: "pending" }, "confirmed"],
-    ["being picked", { shopStatus: "picking" }, "packing"],
-    ["packed at the shop", { shopStatus: "ready_for_pickup" }, "packing"],
-    ["with the driver to the hub", { shopStatus: "collected", collectionState: "picked_up" }, "scheduled"],
-    ["waiting at the hub - it used to say On the way", { shopStatus: "collected", checkedInAtHub: true }, "scheduled"],
-    ["on the van", { shopStatus: "collected", checkedInAtHub: true, deliveryState: "assigned", deliveryStopStatus: "out_for_delivery" }, "on_the_way"],
-    ["a failed attempt - it used to say On the way", { shopStatus: "collected", failedReason: "nobody_home", deliveryState: "failed" }, "attempt_failed"],
-    ["back at the hub after a failed attempt", { shopStatus: "collected", failedReason: "nobody_home", deliveryState: "returned" }, "attempt_failed"],
-    ["delivered", { shopStatus: "delivered" }, "delivered"],
-    ["arrived, recorded by staff", { shopStatus: "collected", arrived: true }, "delivered"],
-    ["the shop could not supply it", { shopStatus: "unfulfillable" }, null],
-    ["withdrawn", { shopStatus: "withdrawn" }, null],
-  ])("%s", (_name, facts, want) => {
-    expect(customerStageOf(pkg(facts))).toBe(want);
+describe("customerStageOf - one package (134: from its stored state)", () => {
+  it.each([
+    ["pending", "confirmed"],
+    ["received", "packing"],
+    ["picking", "packing"],
+    ["ready_for_pickup", "scheduled"],
+    ["returned", "scheduled"],
+    ["with_driver", "on_the_way"],
+    ["delivered", "delivered"],
+    ["sent_by_courier", "sent_by_courier"],
+    ["returning", "attempt_failed"],
+    ["could_not_deliver", "attempt_failed"],
+    ["cant_supply", null],
+    ["withdrawn", null],
+  ] as const)("%s → %s", (stored, stage) => {
+    expect(customerStageOf(f(stored))).toBe(stage);
   });
 });
 
@@ -38,6 +32,12 @@ describe("orderStageOf - the order", () => {
   it("a failed attempt on any package is what the customer hears", () => {
     expect(orderStageOf(["delivered", "attempt_failed"])).toBe("attempt_failed");
     expect(orderStageOf(["packing", "attempt_failed"])).toBe("attempt_failed");
+  });
+
+  it("says Sent by courier only once every courier part is sent (Clarification 1)", () => {
+    expect(orderStageOf(["sent_by_courier", "sent_by_courier"])).toBe("sent_by_courier");
+    expect(orderStageOf(["sent_by_courier", "scheduled"])).toBe("scheduled");
+    expect(orderStageOf(["sent_by_courier", "packing"])).toBe("packing");
   });
 
   it("leaves out what is not coming; nothing coming is Confirmed", () => {

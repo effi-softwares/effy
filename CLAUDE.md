@@ -8,7 +8,7 @@ it **spec-first** using **GitHub Spec Kit**. Read this before doing anything.
 warehouses (code name `shop` kept); one daily cut-off (default 11:00) and run times replace windows and slots; drivers collect from
 the warehouses and deliver directly - no hub, no collection runs. Until its specs (A delivery model + checkout, B warehouse batch +
 stock, C driver engine) land, the delivery and driver sections below describe the code as built, not the target.
-⚠ **SPEC A IS BUILT IN THE TREE (133, 2026-12-18; not migrated or deployed)** - delivery DAYS with one cut-off, courier = one
+⚠ **SPEC A IS BUILT IN THE TREE (133, 2026-12-18; deployed to dev, not walked)** - delivery DAYS with one cut-off, courier = one
 estimate + one fee, no stock holds, the old fleet/dispatch/hub/courier-parcel code deleted. Where a section below says
 windows, slots, ASAP, a "Delivery today" surcharge, groups, courier services/consignments, moves or stock holds, the tree
 no longer has it: read FEATURE-HISTORY 133 and [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/) (driver app untouched until C).
@@ -774,7 +774,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
-- **133-delivery-days-checkout** - Delivery Days and Checkout (warehouse spec A, constitution v4.8.0: one daily cut-off and delivery days replace windows/slots/ASAP; a later day at the same fee; daily limit, closed weekdays/dates, warehouse closed/paused; courier = one estimate + one per-parcel fee + an accept box; no stock holds - shortfall becomes "to buy"; staff Change day; settings in Delivery days / Delivery fees; the planner, rounds, dispatch, hub, consignments, courier services, moves and groups deleted; back-office 60 tours; one migration `20261218090000_delivery_days.sql`) - built 2026-12-18; not purged, migrated, seeded, deployed or walked; documents carry `[GAP]`s
+- **133-delivery-days-checkout** - Delivery Days and Checkout (warehouse spec A, constitution v4.8.0: one daily cut-off and delivery days replace windows/slots/ASAP; a later day at the same fee; daily limit, closed weekdays/dates, warehouse closed/paused; courier = one estimate + one per-parcel fee + an accept box; no stock holds - shortfall becomes "to buy"; staff Change day; settings in Delivery days / Delivery fees; the planner, rounds, dispatch, hub, consignments, courier services, moves and groups deleted; back-office 60 tours; one migration `20261218090000_delivery_days.sql`) - built 2026-12-18; Terraform applied, purged, migrated, seeded and edge stacks and web apps deployed to dev 2026-12-18; customer app not built; not walked; documents carry `[GAP]`s
 - **132-google-apple-sign-in** - Sign In with Google and Apple (constitution v4.7.0: Apple as a customer federated route, a native Apple sign-in completed by 124's single-use ticket; Cognito module + dev switches, website buttons drawn only when on, `POST /customer/v1/sign-in/apple`, erasure revokes Apple; words in `sign-in-words.ts`) - backend, infra, website and the app's Google built 2026-12-16; Google applied and deployed to dev and working 2026-12-17 (sign-in pages at `auth.dev.effyshopping.com`; Google brand verified; full walk not recorded); the app's native Apple sheet not started
 - **131-driver-leaving-data** - A Driver's Data When They Leave (personal extras erased 90 days after leaving by a nightly fleet job - columns, PIN, phone sign-ins, notifications, push tokens, audit values, driver-pool user, PostHog; work record named for 7 years, then "Former driver N"; admin Erase now / Keep for now; one statement `driver-retention.ts`; privacy notice gap filled; driver app "Your account and data"; staff gateway 249/300) - built 2026-12-16; not migrated, deployed or walked
 - **130-card-disputes** - Card Disputes (Stripe's dispute events recorded by one writer `payments/disputes.ts`; staff emailed (workspace-admin@) on opening, 3 and 1 days before the deadline and at the end, plus an alarm; back-office Orders › Disputes and a dispute page with the order's evidence and Open in Stripe; while open, staff refunds are refused (409 `payment_disputed`) and a shop's refund is held, unseen by the shop; lost money in a disputes export; staff gateway 246/300) - built 2026-12-16; not migrated, deployed or walked
@@ -882,5 +882,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/133-delivery-days-checkout/plan.md
+at specs/134-warehouse-console/plan.md
 <!-- SPECKIT END -->

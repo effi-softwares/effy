@@ -35,7 +35,7 @@ let pool: Pool;
 const one = async <T,>(sql: string, p: unknown[] = []) => (await pool.query(sql, p as never[])).rows[0] as T;
 
 async function shop(code: string) {
-  return (await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ($1, $1 || ' Grocer') RETURNING id`, [code])).id;
+  return (await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, $1 || ' Grocer', -37.8136, 144.9631) RETURNING id`, [code])).id;
 }
 async function product(shopId: string, name: string) {
   return (await one<{ id: string }>(
@@ -56,7 +56,7 @@ d("096 US7 - the delivery note", () => {
     await container?.stop();
   });
 
-  it("merges a product across packages, marks part and unavailable lines, never names a shop or a price", async () => {
+  it("merges a product across packages, waits for every package, never names a shop or a price", async () => {
     const a = await shop("DNA");
     const b = await shop("DNB");
     const c = await shop("DNC");
@@ -72,32 +72,29 @@ d("096 US7 - the delivery note", () => {
       `INSERT INTO public.order_item (order_id, product_id, variant_id, shop_id, product_name, unit_price_amount, quantity, line_subtotal_amount, shop_unit_price_amount, shop_line_subtotal_amount)
        VALUES ($1, $2, (SELECT v.id FROM public.product_variant v WHERE v.product_id = ($2)::uuid ORDER BY v.position LIMIT 1), $3, $4, 4.50, $5::int, 4.50 * $6::numeric, 4.50, 4.50 * $6::numeric) RETURNING id`, [order.id, productId, shopId, name, qty, qty])).id;
     const pkg = async (shopId: string, status: string) => (await one<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, unfulfillable_reason)
-       VALUES ($1, $2, 1, 10, $3, CASE WHEN $3 = 'unfulfillable' THEN 'Out of stock' END) RETURNING id`,
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status)
+       VALUES ($1, $2, 1, 10, $3) RETURNING id`,
       [order.id, shopId, status])).id;
-    const pa = await pkg(a, "collected");
-    const pb = await pkg(b, "collected");
-    await pkg(c, "unfulfillable");
-    const milkLineA = await line(milkA, a, "Full cream milk 2L", 2);
+    const pa = await pkg(a, "with_driver");
+    const pb = await pkg(b, "with_driver");
+    const pc = await pkg(c, "with_driver");
+    await line(milkA, a, "Full cream milk 2L", 2);
     await line(milkB, b, "Full cream milk 2L", 1);
-    const breadLine = await line(bread, a, "Sourdough loaf", 3);
+    await line(bread, a, "Sourdough loaf", 3);
     await line(eggs, c, "Free-range eggs 12 pack", 1);
-    await pool.query(
-      `INSERT INTO public.fulfillment_item (shop_fulfillment_id, order_item_id, ordered_quantity, gathered_quantity, unavailable_quantity)
-       VALUES ($1, $2, 2, 2, 0), ($1, $3, 3, 1, 2)`, [pa, milkLineA, breadLine]);
 
-    // Package B has not arrived: no note yet.
-    await pool.query(`INSERT INTO public.package_arrival (shop_fulfillment_id, source) VALUES ($1, 'driver_proof')`, [pa]);
+    // Packages B and C have not been delivered: no note yet.
+    await pool.query(`UPDATE public.shop_fulfillment SET status = 'delivered' WHERE id = $1`, [pa]);
     await expect(buildDeliveryNote(pool, order.id)).rejects.toBeInstanceOf(NotDelivered);
 
-    await pool.query(`INSERT INTO public.package_arrival (shop_fulfillment_id, source) VALUES ($1, 'driver_proof')`, [pb]);
+    await pool.query(`UPDATE public.shop_fulfillment SET status = 'delivered' WHERE id = ANY($1::uuid[])`, [[pb, pc]]);
     const note = (await buildDeliveryNote(pool, order.id))!;
     expect(note.orderNumber).toBe("EFY-DN0001");
     expect(note.contact).toBe("hello@effyshopping.com");
     expect(note.lines).toEqual([
-      { name: "Free-range eggs 12 pack", ordered: 1, supplied: 0, status: "unavailable" },
+      { name: "Free-range eggs 12 pack", ordered: 1, supplied: 1, status: "supplied" },
       { name: "Full cream milk 2L", ordered: 3, supplied: 3, status: "supplied" },
-      { name: "Sourdough loaf", ordered: 3, supplied: 1, status: "part" },
+      { name: "Sourdough loaf", ordered: 3, supplied: 3, status: "supplied" },
     ].sort((x, y) => x.name.localeCompare(y.name)));
     const json = JSON.stringify(note);
     expect(json.replace(note.contact, "")).not.toMatch(/Grocer|DNA|DNB|4\.5|price|shop/i);

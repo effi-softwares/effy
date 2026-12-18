@@ -30,6 +30,10 @@
     "attempt_failed": {
       "label": "Delivery attempt failed",
       "note": "We couldn't deliver it. We'll be in touch to arrange another time."
+    },
+    "sent_by_courier": {
+      "label": "Sent by courier",
+      "note": "On its way with the courier"
     }
   },
   "steps": {
@@ -38,6 +42,7 @@
     "scheduled": 2,
     "on_the_way": 3,
     "delivered": 4,
-    "attempt_failed": 3
+    "attempt_failed": 3,
+    "sent_by_courier": 3
   }
 }

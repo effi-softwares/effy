@@ -1,11 +1,11 @@
 import { useState } from "react"
 
-import type { AdminOrderDetailDTO, ProposedRefundDTO, RefundDTO } from "@effy/shared-types"
-import { Button, Input, Table, TableBody, TableCell, TableRow } from "@effy/design-system/ui"
+import type { AdminOrderDetailDTO, RefundDTO } from "@effy/shared-types"
+import { Button, Input } from "@effy/design-system/ui"
 import { StaticTable, type EffyColumnDef } from "@effy/web-kit/data-table"
 
 import { refundActionError } from "../refundErrorText"
-import { useDeclineRefundRequest, useDismissProposal } from "../refundQueries"
+import { useDeclineRefundRequest } from "../refundQueries"
 import { RefundPanel } from "./RefundPanel"
 
 export function RefundsSection({
@@ -22,10 +22,6 @@ export function RefundsSection({
     <div className="space-y-4">
       {order.refundRequest && order.refundRequest.status === "open" ? (
         <OpenRequest orderId={order.id} request={order.refundRequest} canAct={canIssue} />
-      ) : null}
-
-      {order.proposedRefunds.length > 0 ? (
-        <ProposedRefunds orderId={order.id} proposals={order.proposedRefunds} canAct={canIssue} />
       ) : null}
 
       {canIssue ? (
@@ -116,89 +112,6 @@ function OpenRequest({
   )
 }
 
-function ProposedRefunds({
-  orderId,
-  proposals,
-  canAct,
-}: {
-  orderId: string
-  proposals: readonly ProposedRefundDTO[]
-  canAct: boolean
-}) {
-  const dismiss = useDismissProposal(orderId)
-  const [dismissing, setDismissing] = useState<string | null>(null)
-  const [reason, setReason] = useState("")
-
-  return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <h3 className="font-medium">Owed but not refunded</h3>
-      <p className="text-sm text-muted-foreground">
-        The shop recorded these as not supplied. The customer paid for them.
-      </p>
-      <Table className="w-full text-sm">
-        <TableBody className="divide-y">
-          {proposals.map((p) => (
-            <TableRow key={p.orderItemId}>
-              <TableCell className="py-2">{p.productName}</TableCell>
-              <TableCell className="w-20 py-2 tabular-nums text-muted-foreground">{p.quantity} short</TableCell>
-              <TableCell className="w-24 py-2 tabular-nums">{p.amount}</TableCell>
-              <TableCell className="w-32 py-2 text-right">
-                {canAct ? (
-                  dismissing === p.orderItemId ? null : (
-                    <Button variant="ghost" size="sm" onClick={() => setDismissing(p.orderItemId)}>
-                      Not owed
-                    </Button>
-                  )
-                ) : null}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-
-      {dismissing ? (
-        <div className="space-y-2 border-t pt-3">
-          <label htmlFor="dismiss-reason" className="text-sm font-medium">
-            Why is this not owed?
-          </label>
-          <Input
-            id="dismiss-reason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. the shop substituted an equivalent item"
-          />
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              disabled={reason.trim() === "" || dismiss.isPending}
-              onClick={() =>
-                dismiss.mutate(
-                  { orderItemId: dismissing, reason: reason.trim() },
-                  {
-                    onSuccess: () => {
-                      setDismissing(null)
-                      setReason("")
-                    },
-                  },
-                )
-              }
-            >
-              Dismiss
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setDismissing(null)}>
-              Cancel
-            </Button>
-          </div>
-          {dismiss.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {refundActionError(dismiss.error)}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-    </section>
-  )
-}
 
 const REFUND_COLUMNS: EffyColumnDef<RefundDTO>[] = [
   {

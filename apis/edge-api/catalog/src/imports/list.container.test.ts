@@ -32,8 +32,8 @@ d("103 — the imports list", () => {
     pool = new Pool({ connectionString: container.getConnectionUri() });
     holder.pool = pool;
     await pool.query(migrationSql());
-    shopA = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('IA', 'Alpha') RETURNING id`)).rows[0]!.id;
-    const shopB = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('IB', 'Beta') RETURNING id`)).rows[0]!.id;
+    shopA = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('IA', 'Alpha', -37.8136, 144.9631) RETURNING id`)).rows[0]!.id;
+    const shopB = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('IB', 'Beta', -37.8136, 144.9631) RETURNING id`)).rows[0]!.id;
     for (let i = 0; i < 30; i += 1) {
       await pool.query(
         `INSERT INTO public.product_import (shop_id, file_name, file_sha256, columns, margin_kind, margin_value, created_by, row_count, state, created_at)

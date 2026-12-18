@@ -43,7 +43,7 @@ let department: string;
 
 async function makeShop(code: string): Promise<string> {
   return (await pool.query<{ id: string }>(
-    `INSERT INTO public.shop (code, name) VALUES ($1, $1 || ' shop') RETURNING id::text`, [code],
+    `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, $1 || ' shop', -37.8136, 144.9631) RETURNING id::text`, [code],
   )).rows[0]!.id;
 }
 

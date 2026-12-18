@@ -69,11 +69,11 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       [c.rows[0]!.id, type],
     );
     const s = await pool.query<{ id: string }>(
-      `INSERT INTO public.shop (code, name) VALUES (substr(md5(random()::text), 1, 6), 'Shop One') RETURNING id`,
+      `INSERT INTO public.shop (code, name, latitude, longitude) VALUES (substr(md5(random()::text), 1, 6), 'Shop One', -37.8136, 144.9631) RETURNING id`,
     );
     const f = await pool.query<{ id: string }>(
       `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount)
-       VALUES ($1, $2, 'collected', 1, 10) RETURNING id`,
+       VALUES ($1, $2, 'with_driver', 1, 10) RETURNING id`,
       [o.rows[0]!.id, s.rows[0]!.id],
     );
     return { orderId: o.rows[0]!.id, fulfillmentId: f.rows[0]!.id };
@@ -108,12 +108,8 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       `INSERT INTO public.fulfillment_event (shop_fulfillment_id, event_type, to_status, occurred_at) VALUES
          ($1, 'state_changed', 'ready_for_pickup', now() - interval '5 hours'),
          ($1, 'state_changed', 'picking', now() - interval '4 hours 30 minutes'),
-         ($1, 'state_changed', 'ready_for_pickup', now() - interval '4 hours')`,
-      [fulfillmentId],
-    );
-    await pool.query(
-      `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub, arrived_at)
-       VALUES ($1, 'staff_recorded', 'staff-1', now() - interval '1 hour')`,
+         ($1, 'state_changed', 'ready_for_pickup', now() - interval '4 hours'),
+         ($1, 'state_changed', 'delivered', now() - interval '1 hour')`,
       [fulfillmentId],
     );
 
@@ -167,10 +163,7 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
     it("`arrival` lists an order with a package not yet delivered, and drops it once every package has arrived", async () => {
       const { fulfillmentId } = await seed("effy");
       expect(await list(req({ view: "arrival" }))).toHaveLength(1);
-      await pool.query(
-        `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub) VALUES ($1, 'staff_recorded', 's')`,
-        [fulfillmentId],
-      );
+      await pool.query(`UPDATE public.shop_fulfillment SET status = 'delivered' WHERE id = $1`, [fulfillmentId]);
       expect(await list(req({ view: "arrival" }))).toHaveLength(0);
       expect((await list(req({})))[0]!.awaiting_arrival).toBe(0);
     });
@@ -182,8 +175,7 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       const counts = await viewCounts({});
       expect(Number(counts.total)).toBe((await list(req({}))).length);
       expect(Number(counts.arrival)).toBe((await list(req({ view: "arrival" }))).length);
-      expect(Number(counts.refund_decision)).toBe((await list(req({ view: "refund" }))).length);
-      expect(Object.keys(counts).sort()).toEqual(["arrival", "refund_decision", "total"]);
+      expect(Object.keys(counts).sort()).toEqual(["arrival", "total"]);
     });
   });
 

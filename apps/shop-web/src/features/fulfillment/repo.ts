@@ -1,6 +1,7 @@
 import type {
+  CantSupplyRequest,
+  CantSupplyResultDTO,
   LabelReadDTO,
-  ShopRefundRequest,
   FulfillmentDetailDTO,
   ShopOrderDetailDTO,
   ShopOrderListDTO,
@@ -17,11 +18,9 @@ export async function transitionFulfillment(id: string, body: TransitionRequest)
   return api.post<FulfillmentDetailDTO>(`/shop/v1/fulfillments/${id}/status`, body)
 }
 
-export async function issueShopRefund(
-  orderId: string,
-  body: ShopRefundRequest,
-): Promise<{ refundId: string; status: string; amount: string }> {
-  return api.post(`/shop/v1/orders/${orderId}/refunds`, body)
+/** 134: the whole order is cancelled and refunded in full. */
+export async function cantSupply(id: string, body: CantSupplyRequest): Promise<CantSupplyResultDTO> {
+  return api.post<CantSupplyResultDTO>(`/shop/v1/fulfillments/${id}/cant-supply`, body)
 }
 
 export async function listOrders(q: ShopOrderListQuery): Promise<ShopOrderListDTO> {
@@ -43,10 +42,6 @@ export async function setOrderTags(id: string, tags: string[]): Promise<ShopOrde
 
 export async function addOrderNote(id: string, body: string): Promise<ShopOrderDetailDTO> {
   return api.post<ShopOrderDetailDTO>(`/shop/v1/orders/${id}/notes`, { body })
-}
-
-export async function courierHandover(id: string): Promise<FulfillmentDetail> {
-  return api.post<FulfillmentDetail>(`/shop/v1/fulfillments/${id}/courier-handover`, {})
 }
 
 export async function setOrderPicks(id: string, body: ShopOrderPicksRequest): Promise<ShopOrderDetailDTO> {

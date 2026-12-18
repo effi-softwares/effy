@@ -29,7 +29,7 @@ export function parseOrderListQuery(qs: Readonly<Record<string, string | undefin
   return {
     tab: f.tab ?? "all",
     q: req.q ?? "",
-    attention: f.attention ?? "any",
+    day: f.day ?? null,
     payment: f.payment ?? "any",
     deliveredBy: f.deliveredBy ?? "any",
     range: f.range ?? "any",
@@ -137,7 +137,7 @@ export async function setPicks(
   return repo.readOrder(fulfillmentId, actor.shopId);
 }
 
-const PICK_MODES = ["full", "part", "unavailable", "none"] as const;
+const PICK_MODES = ["full", "part", "none"] as const;
 
 function parsePicks(body: Record<string, unknown>): repo.PickWrite[] {
   const raw = body.lines;
@@ -153,13 +153,13 @@ function parsePicks(body: Record<string, unknown>): repo.PickWrite[] {
     const mode = PICK_MODES.find((m) => m === line.mode);
     if (!id || !mode || seen.has(id)) {
       throw new FulfillmentError("validation", "each line needs an item and a pick state", [
-        { field: "lines", message: "orderItemId and mode (full|part|unavailable|none), each line once" },
+        { field: "lines", message: "orderItemId and mode (full|part|none), each line once" },
       ]);
     }
     seen.add(id);
     const units = line.units === undefined ? 0 : Number(line.units);
     if (mode === "part" && (!Number.isInteger(units) || units < 1)) {
-      throw new FulfillmentError("validation", "use Unavailable instead of 0", [
+      throw new FulfillmentError("validation", "clear the line instead of 0", [
         { field: "units", message: "a part pick needs at least 1 unit" },
       ]);
     }
@@ -178,10 +178,14 @@ const STATE_WORDS: Record<string, string> = {
   pending: "new",
   received: "received",
   picking: "picking",
-  ready_for_pickup: "ready for pickup",
-  collected: "collected",
+  ready_for_pickup: "ready",
+  returned: "back from a failed delivery",
+  with_driver: "with driver",
   delivered: "delivered",
-  unfulfillable: "can't supply",
+  returning: "returning",
+  could_not_deliver: "could not deliver",
+  sent_by_courier: "sent by courier",
+  cant_supply: "couldn't supply",
   withdrawn: "cancelled",
 };
 
@@ -208,14 +212,6 @@ export function toEntry(r: ActivityRecord): ActivityEntry {
         tone: r.refund_status === "failed" || r.refund_status === "refused" ? "negative" : "strong",
       };
     }
-    case "collection":
-      return {
-        ...base,
-        title: r.to_status === "short" ? "Collected by an Effy driver - reported short" : "Collected by an Effy driver",
-        tone: r.to_status === "short" ? "negative" : "quiet",
-      };
-    case "arrival":
-      return { ...base, title: "Delivered to the customer", tone: "quiet" };
     case "event":
       return { ...base, ...eventWords(r) };
   }
@@ -238,10 +234,10 @@ function eventWords(r: ActivityRecord): { title: string; tone: ActivityEntry["to
       const words = STATE_WORDS[to] ?? to;
       return {
         title: `Marked ${words}`,
-        tone: to === "unfulfillable" || to === "withdrawn" ? "negative" : "quiet",
+        tone: to === "cant_supply" || to === "withdrawn" || to === "could_not_deliver" ? "negative" : "quiet",
       };
     }
-    // "{item} - picked in full" / "{n} of {m} picked" / "marked unavailable", plus the note.
+    // "{item} - picked in full" / "{n} of {m} picked", plus the note.
     case "item_gathered": {
       const ordered = r.item_ordered;
       if (qty === 0) return { title: `${item} - picking cleared${note}`, tone: "quiet" };
@@ -251,10 +247,15 @@ function eventWords(r: ActivityRecord): { title: string; tone: ActivityEntry["to
         tone: "quiet",
       };
     }
-    case "item_unavailable":
-      return { title: `${item} - marked unavailable${note}`, tone: "negative" };
-    case "item_restored":
-      return { title: `${item} - found, no longer unavailable${note}`, tone: "quiet" };
+    // 134: the warehouse's own steps; a reason rides on `detail`.
+    case "cant_supply":
+      return { title: `Couldn't supply${note} - the order was cancelled and refunded`, tone: "negative" };
+    case "courier_sent":
+      return { title: "Sent by courier", tone: "quiet" };
+    case "tracking_changed":
+      return { title: "Tracking link changed", tone: "quiet" };
+    case "bag_returned":
+      return { title: "Bag returned to the warehouse", tone: "strong" };
     case "note_added":
       return { title: "Internal note added", tone: "quiet" };
     case "tags_changed":
@@ -271,7 +272,7 @@ function eventWords(r: ActivityRecord): { title: string; tone: ActivityEntry["to
 function actor(r: ActivityRecord): string | null {
   switch (r.actor_kind) {
     case "shop":
-      return r.actor_name ?? (r.source === "event" ? null : "Your shop");
+      return r.actor_name ?? (r.source === "event" ? null : "Your warehouse");
     case "back_office":
       return "Effy";
     case "customer":

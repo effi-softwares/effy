@@ -55,7 +55,7 @@ d("096 US5 - scan anything to find it", () => {
     const order = await one<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
        VALUES ($1, 'EFY-LK0001', 10, 12, '{}'::jsonb, 'paid', 'effy', current_date + 1, 'next') RETURNING id`, [cust.id]);
-    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('LK1', 'Shop') RETURNING id`);
+    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('LK1', 'Shop', -37.8136, 144.9631) RETURNING id`);
     const pkg = await one<{ id: string }>(
       `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount) VALUES ($1, $2, 1, 10) RETURNING id`, [order.id, shop.id]);
     await createFirstParcels(pool, { packageIds: [pkg.id] });

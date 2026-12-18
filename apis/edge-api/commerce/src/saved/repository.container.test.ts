@@ -39,7 +39,7 @@ d("070 - saved items and lists against the real schema", () => {
     pool = new Pool({ connectionString: container.getConnectionUri(), max: 12 });
     await pool.query(migrationSql());
 
-    await pool.query(`INSERT INTO public.shop (code, name) VALUES ('SVD', 'Saved test shop')`);
+    await pool.query(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('SVD', 'Saved test shop', -37.8136, 144.9631)`);
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('svd-cat', 'Saved test category')`);
     for (let i = 0; i < 12; i += 1) {
       products.push(

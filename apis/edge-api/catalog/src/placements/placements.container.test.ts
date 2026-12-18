@@ -65,7 +65,7 @@ async function refusal(p: Promise<unknown>): Promise<string> {
 }
 
 async function product(leaf: string, name = "P"): Promise<string> {
-  const shop = await one(`INSERT INTO public.shop (code, name) VALUES ($1, 'Corner Shop') RETURNING id::text`, [`S${randomUUID().slice(0, 6)}`]);
+  const shop = await one(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Corner Shop', -37.8136, 144.9631) RETURNING id::text`, [`S${randomUUID().slice(0, 6)}`]);
   return one(
     `INSERT INTO public.product (shop_id, primary_category_id, name, short_description, created_by, status, approved_at, gst_status, storage, age_restricted)
      VALUES ($1, $2, $3, 'd', 'seed', 'active', now(), 'taxable', 'ambient', false) RETURNING id::text`,

@@ -477,11 +477,89 @@ functions:
 
   pickListsV1:
     handler: src/functions/pick-lists-v1-get.handler
-    description: Batch pick lists — every order awaiting pick, as printable documents (no money) — 058
+    description: Pack sheets - one per package of a day's batch, or one package, paged (no money) - 134 B-07
     events:
       - httpApi:
           method: GET
           path: /shop/v1/pick-lists
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+
+  batchV1:
+    handler: src/functions/batch-v1-get.handler
+    description: The warehouse's day - its packages, a preview until the cut-off, then fixed (134 B-05)
+    events:
+      - httpApi:
+          method: GET
+          path: /shop/v1/batch
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+
+  batchBuyListV1:
+    handler: src/functions/batch-buy-list-v1-get.handler
+    description: The day's buy list - quantities and what to buy, summed by size (134 B-06)
+    events:
+      - httpApi:
+          method: GET
+          path: /shop/v1/batch/buy-list
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+
+  fulfillmentCantSupplyV1:
+    handler: src/functions/fulfillment-cant-supply-v1-post.handler
+    description: Can't supply - cancels the whole order and refunds it in full through the one cancellation; managers and staff (134 B-08)
+    timeout: 25
+    events:
+      - httpApi:
+          method: POST
+          path: /shop/v1/fulfillments/{id}/cant-supply
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+
+  courierV1:
+    handler: src/functions/courier-v1-get.handler
+    description: Courier - send by hand - packed courier parcels to send, and those sent recently (134 B-09)
+    events:
+      - httpApi:
+          method: GET
+          path: /shop/v1/courier
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+
+  fulfillmentCourierSentV1:
+    handler: src/functions/fulfillment-courier-sent-v1-post.handler
+    description: Mark a courier package sent, with an optional tracking link; or correct the link (134 B-09)
+    events:
+      - httpApi:
+          method: POST
+          path: /shop/v1/fulfillments/{id}/courier-sent
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+
+  returnsV1:
+    handler: src/functions/returns-v1-get.handler
+    description: Returned bags - coming back after a failed delivery, and returned recently (134 B-12)
+    events:
+      - httpApi:
+          method: GET
+          path: /shop/v1/returns
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
+
+  returnsScanV1:
+    handler: src/functions/returns-scan-v1-post.handler
+    description: Scan returned bags back in; a package is returned once every bag is (134 B-12)
+    events:
+      - httpApi:
+          method: POST
+          path: /shop/v1/returns/scan
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
@@ -767,18 +845,6 @@ functions:
             id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
 
   # A shop manager's route into @effy/edge-shared/payments; timeout 25 (it calls Stripe).
-  orderRefundV1:
-    handler: src/functions/order-refund-v1-post.handler
-    description: Shop manager — refund lines in this shop's own portion of an order. Record-gated (active manager, active shop, shop is on the order).
-    timeout: 25
-    events:
-      - httpApi:
-          method: POST
-          path: /shop/v1/orders/{orderId}/refunds
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
-
 # No `resources:` block: a server error on any route is caught by `effy-<env>-edge-api-5xx`. The three
 # scheduled functions have failure alarms in Terraform (insights.tf, background-functions.tf) that
 # address them by name; `background-alarms.contract.test.ts` fails a rename on one side only.

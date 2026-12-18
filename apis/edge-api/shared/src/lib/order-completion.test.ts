@@ -11,11 +11,12 @@ describe("stageFor", () => {
     ["a single pending package is confirmed", ["pending"], "confirmed"],
     ["received is packing", ["received"], "packing"],
     ["picking is packing", ["picking"], "packing"],
-    ["ready_for_pickup is still packing", ["ready_for_pickup"], "packing"],
-    ["collected is on the way", ["collected"], "on_the_way"],
+    ["ready_for_pickup is scheduled", ["ready_for_pickup"], "scheduled"],
+    ["with a driver is on the way", ["with_driver"], "on_the_way"],
     ["delivered is delivered", ["delivered"], "delivered"],
     ["every package delivered is delivered", ["delivered", "delivered"], "delivered"],
-    ["a packed package holds the order at packing", ["ready_for_pickup", "collected"], "packing"],
+    ["a packed package holds the order at scheduled", ["ready_for_pickup", "with_driver"], "scheduled"],
+    ["every courier part sent is sent by courier", ["sent_by_courier", "sent_by_courier"], "sent_by_courier"],
   ] as const)("%s", (_name, statuses, want) => {
     expect(stageFor(statuses)).toBe(want);
   });
@@ -26,9 +27,9 @@ describe("stageFor", () => {
     expect(stageFor(["delivered", "pending"])).toBe("confirmed");
   });
 
-  it("holds 053's correction: packed and waiting at the shop has not left", () => {
-    expect(stageFor(["ready_for_pickup"])).toBe("packing");
-    expect(stageFor(["collected"])).toBe("on_the_way");
+  it("holds 053's correction: packed and waiting at the warehouse has not left", () => {
+    expect(stageFor(["ready_for_pickup"])).toBe("scheduled");
+    expect(stageFor(["with_driver"])).toBe("on_the_way");
   });
 
   it("never lets an unknown status advance the order", () => {
@@ -37,30 +38,25 @@ describe("stageFor", () => {
   });
 
   it("pilot fix 15 - a package that is not coming no longer pins the order at Confirmed", () => {
-    expect(stageFor(["delivered", "unfulfillable"])).toBe("delivered");
-    expect(stageFor(["collected", "unfulfillable"])).toBe("on_the_way");
+    expect(stageFor(["delivered", "withdrawn"])).toBe("delivered");
+    expect(stageFor(["with_driver", "cant_supply"])).toBe("on_the_way");
     expect(stageFor(["picking", "withdrawn"])).toBe("packing");
     // Still a rollup over what IS coming.
-    expect(stageFor(["delivered", "picking", "unfulfillable"])).toBe("packing");
+    expect(stageFor(["delivered", "picking", "withdrawn"])).toBe("packing");
     // Nothing coming at all says nothing more than Confirmed.
-    expect(stageFor(["unfulfillable"])).toBe("confirmed");
-    expect(stageFor(["withdrawn", "unfulfillable"])).toBe("confirmed");
+    expect(stageFor(["cant_supply"])).toBe("confirmed");
+    expect(stageFor(["withdrawn", "cant_supply"])).toBe("confirmed");
   });
 });
 
 describe("customerViewChanged", () => {
   it("a change of word is a change", () => {
-    expect(customerViewChanged(["picking"], ["ready_for_pickup"])).toBe(false);
-    expect(customerViewChanged(["ready_for_pickup"], ["collected"])).toBe(true);
-  });
-
-  it("pilot fix 15 - a package the shop cannot supply changes the page even when the word stays", () => {
-    // The other package is still being picked: the word is Packing either way, but its items now show as not supplied.
-    expect(customerViewChanged(["picking", "picking"], ["picking", "unfulfillable"])).toBe(true);
+    expect(customerViewChanged(["picking"], ["received"])).toBe(false);
+    expect(customerViewChanged(["ready_for_pickup"], ["with_driver"])).toBe(true);
   });
 
   it("a split order is told no more often than a one-shop order for ordinary progress", () => {
-    expect(customerViewChanged(["picking", "picking"], ["ready_for_pickup", "picking"])).toBe(false);
+    expect(customerViewChanged(["picking", "picking"], ["received", "picking"])).toBe(false);
   });
 });
 

@@ -1,0 +1,12 @@
+{
+  "subject": "Your {product} order {order} is on its way",
+  "preheader": "Sent by courier. {estimate}.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "On its way",
+  "fact": "Sent by courier",
+  "track": "Track parcel",
+  "trackingLater": "Tracking will follow by email.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

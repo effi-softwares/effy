@@ -10,7 +10,6 @@ import type { OrderStatus } from "./order";
 import type { OrderStage } from "./order-stage";
 // The refund vocabulary is shared with the customer contract; what differs is how much is shown (`RefundDTO` vs `CustomerRefundDTO`).
 import type {
-  ProposedRefundDTO,
   RefundDTO,
   RefundRequestDTO,
 } from "./refund";
@@ -21,15 +20,13 @@ import type { DeliveryFeeLineDTO } from "./delivery-fee";
 import type { DeliveryInstructionsDTO } from "./delivery-instructions";
 import type { DeliveryType } from "./delivery-type";
 import type { PackageStatus, PackageStatusView } from "./package-status";
+import type { CantSupplyReason } from "./warehouse-words";
 
 /** How an arrival came to be known (`public.package_arrival.source`). */
 export type ArrivalSource = "driver_proof" | "staff_recorded" | "carrier_signal";
 /** What an order waits on, for the console's work queue. Derived (from the absence of arrival rows), never stored. */
-export type OrderAwaiting =
-  | "arrival"
-  /** A warehouse cannot supply its portion and nobody has decided what to do. Ranks first: the customer is out of pocket. */
-  | "refund_decision";
-export const ORDER_AWAITING: readonly OrderAwaiting[] = ["refund_decision", "arrival"];
+export type OrderAwaiting = "arrival";
+export const ORDER_AWAITING: readonly OrderAwaiting[] = ["arrival"];
 
 /** A row in the back-office order list. */
 export interface AdminOrderSummaryDTO {
@@ -72,10 +69,10 @@ export interface AdminParcelDTO {
   custody: ParcelCustody;
 }
 
-/** A step a package has reached, and when - in the nine words' order. Derived on read from the payment, the shop's
- * "ready", the hand-over scans, the hub check-in, loading the van and the arrival. */
+/** A step a package has reached, and when - in the eight words' order (134). Derived on read from the payment and the
+ * package's own state changes (`fulfillment_event`). */
 export interface PackageMilestoneDTO {
-  status: "preparing" | "ready" | "with_driver" | "at_hub" | "out_for_delivery" | "with_carrier" | "delivered";
+  status: "preparing" | "ready" | "with_driver" | "delivered" | "sent_by_courier";
   at: string;
 }
 
@@ -98,6 +95,10 @@ export interface AdminOrderPackageDTO {
   arrival: PackageArrivalDTO | null;
   /** The steps it has reached, oldest first, each once (the latest "ready" when picking was reopened). */
   milestones: PackageMilestoneDTO[];
+  /** 134: this warehouse could not supply it - the whole order was cancelled and refunded. Null otherwise. */
+  cantSupply: { reason: CantSupplyReason; note: string | null; staffName: string | null; at: string } | null;
+  /** 134: sent by courier, by hand, with the link the warehouse gave. Null otherwise. */
+  courier: { sentAt: string; trackingUrl: string | null } | null;
 }
 
 /** A package's arrival. */
@@ -200,7 +201,6 @@ export interface AdminOrderDetailDTO {
   /** Per-line remaining units, so the console never offers a refunded unit. */
   refundableLines: RefundableLineDTO[];
   /** Refunds the platform believes are owed but nobody has issued: derived on every read; only a dismissal is stored. */
-  proposedRefunds: ProposedRefundDTO[];
   /** An open customer request, if there is one. */
   refundRequest: RefundRequestDTO | null;
 }
@@ -317,7 +317,6 @@ export interface AdminOrdersHourDTO {
 export interface AdminOrderViewCountsDTO {
   all: WireInt;
   arrival: WireInt;
-  refundDecision: WireInt;
 }
 
 /** Back-office Orders (103): a keyset console list. */

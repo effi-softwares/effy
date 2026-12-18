@@ -13,7 +13,7 @@
  * (`lockDeliveryDay`) before it writes an order's day.
  */
 
-import { addDays, melbourneDate } from "@effy/shared-types";
+import { addDays, melbourneDate, OPERATING_TZ } from "@effy/shared-types";
 
 import type { Queryable } from "../lib/db";
 import { instantAtLocalTime } from "../lib/operating-time";
@@ -128,6 +128,20 @@ export function staffDayRange(now: Date, inputs: DayInputs): { from: string | nu
 }
 
 // ── the one reader ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 134 (R2): the batch day a package is packed for, as an SQL expression over an `order` alias - an Effy order's delivery
+ * day, or for a courier order (which has no delivery day) the day of the first cut-off after it was paid: paid before a
+ * day's cut-off → that day, at or after it → the next. The only SQL that reads the cut-off.
+ */
+export function batchDaySql(o: string): string {
+  if (!/^[A-Za-z_/]+$/.test(OPERATING_TZ)) throw new Error(`delivery: unexpected operating zone ${OPERATING_TZ}`);
+  const paidLocal = `(COALESCE(${o}.placed_at, ${o}.created_at) AT TIME ZONE '${OPERATING_TZ}')`;
+  return `(CASE WHEN ${o}.delivery_type = 'courier'
+            THEN ${paidLocal}::date
+                 + CASE WHEN ${paidLocal}::time >= (SELECT cutoff_time FROM public.delivery_settings WHERE id = 1) THEN 1 ELSE 0 END
+            ELSE ${o}.delivery_date END)`;
+}
 
 /** The SQL predicate a day's load counts (and `order_delivery_day_load_idx` covers), for an `order` alias. */
 export function dayLoadSql(o: string): string {

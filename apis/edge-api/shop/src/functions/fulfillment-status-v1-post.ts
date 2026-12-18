@@ -28,7 +28,7 @@ export const handler = async (
       "a JSON body is required", scope, parsed.errors);
   }
 
-  // `received` is implicit on open and `collected` is driver work; `withdrawn` is cancellation's alone.
+  // `received` is implicit on open; can't supply, Sent and the return scan have routes of their own (134).
   const to = parsed.value.to;
   if (typeof to !== "string" || !REQUESTABLE.includes(to)) {
     return problem(400, ProblemType.ValidationFailed, "Validation failed",
@@ -38,13 +38,7 @@ export const handler = async (
   }
 
   try {
-    // The reason is required for `unfulfillable` (and by a check).
-    const reason = typeof parsed.value.reason === "string" ? parsed.value.reason : undefined;
-    return json(
-      200,
-      toDetailDTO(await transition(g.actor, id, to as RequestableTransition, reason)),
-      scope,
-    );
+    return json(200, toDetailDTO(await transition(g.actor, id, to as RequestableTransition)), scope);
   } catch (err) {
     return mapFulfillmentError(err, scope);
   }

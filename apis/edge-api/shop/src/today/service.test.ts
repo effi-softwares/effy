@@ -3,10 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@effy/edge-shared", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   query: vi.fn(),
-  proposedRefundsForShop: vi.fn(),
 }));
-
-import { proposedRefundsForShop } from "@effy/edge-shared";
 
 import { buildAttention, DEFAULT_TIMEZONE, readToday } from "./service";
 import type { StockAttention, TodaySnapshot } from "./types";
@@ -24,13 +21,13 @@ function snapshot(over: Partial<TodaySnapshot> = {}): TodaySnapshot {
       lowStock: { skus: 0, outOfStock: 0 },
     },
     stock: [],
-    proposals: [],
     events: [],
     ahead: [],
     yesterday: null,
-    packages: null,
+    batch: null,
+    courierToSend: 0,
+    bagsComing: 0,
     picking: [],
-    late: [],
     selling: [],
     catalog: { missingDetails: 0, inReview: 0, sentBack: 0 },
     ...over,
@@ -64,14 +61,6 @@ describe("the needs-attention list (FR-004)", () => {
           stock({ productId: "low", severity: "low", onHand: 3, daysOfCover: 5 }),
           stock({ productId: "out", severity: "out" }),
         ],
-        proposals: [
-          {
-            fulfillmentId: "f1",
-            orderNumber: "EFY-4413",
-            amount: "5.40",
-            since: new Date("2026-09-14T02:00:00Z"),
-          },
-        ],
       }),
     );
 
@@ -79,7 +68,6 @@ describe("the needs-attention list (FR-004)", () => {
     expect(view.items.map((i) => i.kind)).toEqual([
       "awaiting_pick",
       "out_of_stock",
-      "refund_proposed",
       "low_stock",
     ]);
   });
@@ -131,72 +119,6 @@ describe("the needs-attention list (FR-004)", () => {
 });
 
 describe("the snapshot", () => {
-  it("⚠ asks for no proposals at all when the operator may not refund", async () => {
-    vi.spyOn(repo, "readClock").mockResolvedValue({
-      timezone: DEFAULT_TIMEZONE,
-      rawTimezone: DEFAULT_TIMEZONE,
-      now: NOW,
-    });
-    vi.spyOn(repo, "readBacklog").mockResolvedValue(snapshot().backlog);
-    vi.spyOn(repo, "readStockAttention").mockResolvedValue([]);
-
-    const out = await readToday(
-      { sub: "sub-staff", shopId: "shop-1", staffId: "staff-1" },
-      { canRefund: async () => false },
-    );
-
-    expect(out.proposals).toEqual([]);
-    // Filtered on the server, never sent to a staff operator to hide.
-    expect(proposedRefundsForShop).not.toHaveBeenCalled();
-  });
-
-  it("groups a manager's proposals to ONE row per order, summing the lines", async () => {
-    vi.spyOn(repo, "readClock").mockResolvedValue({
-      timezone: DEFAULT_TIMEZONE,
-      rawTimezone: DEFAULT_TIMEZONE,
-      now: NOW,
-    });
-    vi.spyOn(repo, "readBacklog").mockResolvedValue(snapshot().backlog);
-    vi.spyOn(repo, "readStockAttention").mockResolvedValue([]);
-    vi.mocked(proposedRefundsForShop).mockResolvedValue([
-      {
-        shop_fulfillment_id: "f1",
-        order_id: "o1",
-        order_number: "EFY-4413",
-        order_item_id: "i1",
-        product_name: "Milk",
-        quantity: 1,
-        amount: "3.40",
-        since: new Date("2026-09-14T02:00:00Z"),
-      },
-      {
-        shop_fulfillment_id: "f1",
-        order_id: "o1",
-        order_number: "EFY-4413",
-        order_item_id: "i2",
-        product_name: "Eggs",
-        quantity: 1,
-        amount: "2.00",
-        since: new Date("2026-09-14T01:00:00Z"),
-      },
-    ]);
-
-    const out = await readToday(
-      { sub: "sub-manager", shopId: "shop-1", staffId: "staff-1" },
-      { canRefund: async () => true },
-    );
-
-    // One order, one decision.
-    expect(out.proposals).toEqual([
-      {
-        fulfillmentId: "f1",
-        orderNumber: "EFY-4413",
-        amount: "5.40",
-        since: new Date("2026-09-14T01:00:00Z"),
-      },
-    ]);
-  });
-
   it("falls back to the platform timezone when a shop's is unrecognised", async () => {
     vi.spyOn(repo, "readClock").mockResolvedValue({
       timezone: null,
@@ -206,10 +128,7 @@ describe("the snapshot", () => {
     vi.spyOn(repo, "readBacklog").mockResolvedValue(snapshot().backlog);
     vi.spyOn(repo, "readStockAttention").mockResolvedValue([]);
 
-    const out = await readToday(
-      { sub: "s", shopId: "shop-1", staffId: null },
-      { canRefund: async () => false },
-    );
+    const out = await readToday({ sub: "s", shopId: "shop-1", staffId: null }, {});
     // A wrong day is worse than a default one.
     expect(out.timezone).toBe(DEFAULT_TIMEZONE);
   });

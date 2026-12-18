@@ -4,7 +4,6 @@
 import { announce } from "@effy/edge-shared/live";
 import {
   ATTENTION_TYPE,
-  MANAGER_ONLY_KINDS,
   logger,
   type AttentionKind,
 } from "@effy/edge-shared";
@@ -42,8 +41,6 @@ export function subjectKeyFor(item: AttentionItem): string {
     case "low_stock":
       // Stock is per size: restocking one size must not close another.
       return item.variantId;
-    case "refund_proposed":
-      return item.fulfillmentId;
   }
 }
 
@@ -55,8 +52,6 @@ function entityIdFor(item: AttentionItem): string {
     case "out_of_stock":
     case "low_stock":
       return item.productId;
-    case "refund_proposed":
-      return item.fulfillmentId;
   }
 }
 
@@ -91,11 +86,7 @@ export async function evaluateAll(): Promise<EvaluatorStats> {
 export async function evaluateShop(
   shopId: string,
 ): Promise<{ appeared: number; cleared: number; intents: number }> {
-  // Proposals are read regardless of role; the role filter applies to recipients, so the occurrence is always recorded.
-  const snapshot = await readToday(
-    { sub: "", shopId, staffId: null },
-    { canRefund: async () => true },
-  );
+  const snapshot = await readToday({ sub: "", shopId, staffId: null }, {});
 
   // `Infinity`, not the card's 8: every occurrence must be recorded.
   const current = buildAttention(snapshot, Number.POSITIVE_INFINITY).items;
@@ -149,9 +140,6 @@ export async function evaluateShop(
       const type = ATTENTION_TYPE[kind];
 
       for (const r of recipients) {
-        // Manager-only actions are sent only to managers, decided from the platform record.
-        if (MANAGER_ONLY_KINDS.includes(kind) && !r.isManager) continue;
-
         await enqueueIntent(tx, {
           recipientSub: r.sub,
           type,

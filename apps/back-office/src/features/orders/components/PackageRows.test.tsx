@@ -10,12 +10,14 @@ const pkg: OrderPackage = {
   packageCode: "7K3Q9M",
   shopId: "s1",
   shopName: "Shop One",
-  status: "collected",
+  status: "with_driver",
   itemCount: 2,
   subtotalAmount: "20.00",
   deliveredBy: "effy",
   arrival: null,
   milestones: [],
+  cantSupply: null,
+  courier: null,
 }
 
 describe("PackageRows - 089", () => {

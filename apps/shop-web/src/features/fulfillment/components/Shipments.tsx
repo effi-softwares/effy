@@ -2,7 +2,10 @@ import { deliveredByText, formatWhen, type OrderDetail } from "../orderConsole"
 
 export function Shipments({ detail }: { detail: OrderDetail }) {
   const handedOver =
-    detail.status === "ready_for_pickup" || detail.status === "collected" || detail.status === "delivered"
+    detail.status === "ready_for_pickup" ||
+    detail.status === "with_driver" ||
+    detail.status === "sent_by_courier" ||
+    detail.status === "delivered"
   if (!handedOver) return null
   const items = detail.lines
     .filter((l) => l.gatheredQuantity > 0)
@@ -11,9 +14,11 @@ export function Shipments({ detail }: { detail: OrderDetail }) {
   const meta =
     detail.status === "delivered"
       ? `Delivered · ${formatWhen(detail.handoff.deliveredAt ?? detail.stateChangedAt)}`
-      : detail.status === "collected"
-        ? `Collected · ${formatWhen(detail.stateChangedAt)}`
-        : `Ready for pickup · ${formatWhen(detail.stateChangedAt)}`
+      : detail.status === "with_driver"
+        ? `With an Effy driver · ${formatWhen(detail.stateChangedAt)}`
+        : detail.status === "sent_by_courier"
+          ? `Sent by courier · ${formatWhen(detail.handoff.courier?.sentAt ?? detail.stateChangedAt)}`
+          : `Ready · ${formatWhen(detail.stateChangedAt)}`
   return (
     <div className="rounded-lg border px-5 py-4 max-md:px-4">
       <div className="pb-2 text-xs font-medium text-muted-foreground">Shipments</div>

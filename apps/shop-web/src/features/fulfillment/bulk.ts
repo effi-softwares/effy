@@ -17,7 +17,7 @@ export function bulkCandidates(rows: readonly BulkRow[], selectedIds: ReadonlySe
   for (const row of rows) {
     if (!selectedIds.has(row.id)) continue
     const to = nextTransition(row.status)
-    if (to === null || to === "unfulfillable") continue
+    if (to === null) continue
     out.push({ id: row.id, orderNumber: row.orderNumber, to })
   }
   return out

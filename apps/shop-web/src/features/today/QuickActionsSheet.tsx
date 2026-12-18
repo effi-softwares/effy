@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 
-import { BarChart3, ChevronRight, Download, Inbox, PackagePlus, Plus, Printer, type LucideIcon } from "lucide-react"
+import { BarChart3, ChevronRight, Download, PackagePlus, Plus, Printer, ShoppingCart, type LucideIcon } from "lucide-react"
 
 import { Button, toast } from "@effy/design-system/ui"
 import { ResponsiveSheet } from "@effy/web-kit/patterns"
@@ -9,7 +9,7 @@ import { track } from "@/lib/telemetry"
 
 import { exportOrdersCsv } from "@/features/fulfillment/exportOrders"
 
-import { printAwaitingPickLists } from "./printPickLists"
+import { printPackSheets } from "@/features/batch/printPackSheets"
 
 export function QuickActionsSheet({
   open,
@@ -48,11 +48,11 @@ export function QuickActionsSheet({
       items: [
         {
           icon: Printer,
-          title: "Print pick lists",
-          description: `${awaitingPick} ${awaitingPick === 1 ? "order is" : "orders are"} waiting to be picked.`,
+          title: "Print pack sheets",
+          description: `One sheet per package in today’s batch · ${awaitingPick} ${awaitingPick === 1 ? "order is" : "orders are"} waiting to be picked.`,
           run: () => {
             close()
-            track({ name: "quick_action_used", action: "print_pick_lists" })
+            track({ name: "quick_action_used", action: "print_pack_sheets" })
             void printLists()
           },
         },
@@ -68,13 +68,13 @@ export function QuickActionsSheet({
           },
         },
         {
-          icon: Inbox,
-          title: "Open the attention queue",
-          description: "Flagged and high-risk orders, oldest first.",
+          icon: ShoppingCart,
+          title: "Open the buy list",
+          description: "What to buy from suppliers for today’s batch.",
           run: () => {
             close()
-            track({ name: "quick_action_used", action: "attention_queue" })
-            void navigate({ to: "/orders", search: { view: "table", attention: "at_risk", sort: "placed", dir: "asc" } })
+            track({ name: "quick_action_used", action: "buy_list" })
+            void navigate({ to: "/batch/buy-list" as never })
           },
         },
       ],
@@ -147,19 +147,16 @@ export async function exportOrders(): Promise<void> {
   }
 }
 
+/** Prints a pack sheet for every package in today's batch (134: every page, never capped). */
 export async function printLists(): Promise<void> {
   try {
-    const { printed, more } = await printAwaitingPickLists()
+    const { printed } = await printPackSheets({})
     if (printed === 0) {
-      toast("Nothing is waiting to be picked")
+      toast("Nothing in today’s batch to pack")
       return
     }
-    toast(
-      more > 0
-        ? `${printed} pick lists sent to printer · ${more} more not included`
-        : `${printed} ${printed === 1 ? "pick list" : "pick lists"} sent to printer`,
-    )
+    toast(`${printed} ${printed === 1 ? "pack sheet" : "pack sheets"} sent to printer`)
   } catch {
-    toast("Pick lists couldn't be printed. Try again in a moment.")
+    toast("Pack sheets couldn't be printed. Try again in a moment.")
   }
 }

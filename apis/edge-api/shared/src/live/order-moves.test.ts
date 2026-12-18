@@ -24,22 +24,22 @@ describe("changesForMoves", () => {
 
   // The split order.
   describe("an order split across two shops", () => {
-    it("the FASTER shop's package being collected tells the customer nothing", () => {
-      const rows = [row("f1", "o1", "shopA", "collected"), row("f2", "o1", "shopB", "picking")];
+    it("the FASTER warehouse's package going out tells the customer nothing", () => {
+      const rows = [row("f1", "o1", "shopA", "with_driver"), row("f2", "o1", "shopB", "picking")];
       const changes = changesForMoves(rows, [{ fulfillmentId: "f1", from: "ready_for_pickup" }], true);
       expect(changes).not.toContainEqual(CUSTOMER);
       // Only the shop whose package moved is told.
       expect(changes.filter((c) => c.scope === "shop")).toEqual([{ scope: "shop", shopId: "shopA", kind: "orders" }]);
     });
 
-    it("the SLOWER shop's package being collected is the moment the customer hears", () => {
-      const rows = [row("f1", "o1", "shopA", "collected"), row("f2", "o1", "shopB", "collected")];
+    it("the SLOWER warehouse's package going out is the moment the customer hears", () => {
+      const rows = [row("f1", "o1", "shopA", "with_driver"), row("f2", "o1", "shopB", "with_driver")];
       const changes = changesForMoves(rows, [{ fulfillmentId: "f2", from: "ready_for_pickup" }], true);
       expect(changes.filter((c) => c.scope === "customer")).toEqual([CUSTOMER]);
     });
 
     it("across the whole journey the customer hears exactly as often as on a one-shop order", () => {
-      const journey = ["received", "picking", "ready_for_pickup", "collected", "delivered"];
+      const journey = ["received", "picking", "ready_for_pickup", "with_driver", "delivered"];
       const heard = (shops: number) => {
         const status = Array.from({ length: shops }, () => "pending");
         let n = 0;
@@ -56,12 +56,12 @@ describe("changesForMoves", () => {
       };
       expect(heard(2)).toBe(heard(1));
       expect(heard(3)).toBe(heard(1));
-      expect(heard(1)).toBe(3); // confirmed → packing → on the way → delivered
+      expect(heard(1)).toBe(4); // confirmed → packing → scheduled → on the way → delivered
     });
 
     it("no change sent to a customer can carry a shop", () => {
       const rows = [row("f1", "o1", "shopA", "delivered"), row("f2", "o1", "shopB", "delivered")];
-      const changes = changesForMoves(rows, [{ fulfillmentId: "f2", from: "collected" }], true);
+      const changes = changesForMoves(rows, [{ fulfillmentId: "f2", from: "with_driver" }], true);
       for (const c of changes.filter((x) => x.scope === "customer")) {
         expect(Object.keys(c).sort()).toEqual(["kind", "scope", "sub"]);
       }

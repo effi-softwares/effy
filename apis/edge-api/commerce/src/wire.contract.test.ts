@@ -145,7 +145,7 @@ describe("an order line", () => {
           delivery_fee_amount: "0.00", delivery_fee_lines: [], delivery_type: "effy", delivery_date: "2026-10-06", grand_total_amount: "13.00", currency: "AUD", payment_status: "succeeded",
         }),
         items: async () => [{ order_item_id: "1a2b3c4d-0000-0000-0000-000000000009", product_id: EGGS, variant_id: "v1", variant_label: null, age_restricted: false, product_name: "Free Range Eggs 12pk", unit_price_amount: "6.50", quantity: 2, line_subtotal_amount: "13.00", discount_amount: "0.00", image_key: null, image_widths: null }],
-        fulfillments: async () => [], shortfalls: async () => [], paymentMethod: async () => null, refunds: async () => [], list: async () => [],
+        fulfillments: async () => [], courierTracking: async () => [], paymentMethod: async () => null, refunds: async () => [], list: async () => [],
       },
       imageAddress: async () => null,
     });

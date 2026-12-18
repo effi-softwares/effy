@@ -81,7 +81,7 @@ d("067 - stock is never reviewed (real PostgreSQL)", () => {
     await pool.query("DELETE FROM public.product");
     await pool.query("DELETE FROM public.shop");
     const shopId = (await pool.query<{ id: string }>(
-      `INSERT INTO public.shop (code, name) VALUES ('ST', 'Stock shop') RETURNING id`,
+      `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('ST', 'Stock shop', -37.8136, 144.9631) RETURNING id`,
     )).rows[0]!.id;
     actor = { sub: "sub-shop", shopId, kind: "shop" };
     // An approved product, on sale, with a change to its name and price waiting on Effy.

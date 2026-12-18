@@ -4,15 +4,16 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * No coordinates on shops or vehicles: sequencing is ordering, not geometry, and a column nothing reads
- * is a decision made in advance. Reads the migrations, where a column is born.
+ * No coordinates on vehicles: a column nothing reads is a decision made in advance. Reads the migrations, where a
+ * column is born. (134: a warehouse - `public.shop` - DOES carry its point, required while active: spec C's routes
+ * start from it, D23.)
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(here, "..", "..", "..", "..", "..", "db", "migrations");
 
-/** `public.locality` and `public.delivery_settings` legitimately hold points (hub, suburb centroids). */
-const FORBIDDEN_TABLES = ["public.shop", "public.vehicle"];
+/** `public.locality`, `public.delivery_settings` and `public.shop` (134) legitimately hold points. */
+const FORBIDDEN_TABLES = ["public.vehicle"];
 
 function allMigrationSql(): string {
   return readdirSync(migrationsDir)
@@ -26,7 +27,7 @@ function withoutComments(sql: string): string {
   return sql.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-describe("FR-031 - no coordinates on a shop or a vehicle", () => {
+describe("FR-031 - no coordinates on a vehicle", () => {
   const sql = withoutComments(allMigrationSql());
 
   for (const table of FORBIDDEN_TABLES) {

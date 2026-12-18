@@ -57,7 +57,7 @@ d("133 - staff change an order's delivery day", () => {
     container = await new PostgreSqlContainer("postgres:16-alpine").start();
     pool = new Pool({ connectionString: container.getConnectionUri() });
     await pool.query(migrationSql());
-    shopId = (await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('DDW', 'Warehouse') RETURNING id::text AS id`)).id;
+    shopId = (await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('DDW', 'Warehouse', -37.8136, 144.9631) RETURNING id::text AS id`)).id;
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('dd-cat', 'Cat')`);
     const primaryCategoryId = (await one<{ id: string }>(`SELECT id::text AS id FROM public.category WHERE key = 'dd-cat'`)).id;
     productId = (await insertTestProduct(pool, { shopId, primaryCategoryId, name: "Milk", price: "10.00" })).productId;

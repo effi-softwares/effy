@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { hasEmailTemplate, loadCancelled, loadDeliveryFailed, loadRefunded, loadRunningLate, loadUnavailable } from "./email-sender";
+import { hasEmailTemplate, loadCancelled, loadDeliveryFailed, loadRefunded, loadRunningLate, loadSentByCourier } from "./email-sender";
 
 /** Pilot fixes 19-22: what each email says comes from the order's own records, never a shop, a note or a parcel. */
 const db = (...answers: Array<Record<string, unknown>[]>) => {
@@ -11,7 +11,7 @@ const db = (...answers: Array<Record<string, unknown>[]>) => {
 
 describe("pilot fixes 19-22 - the emails' words", () => {
   it("every new type has a template", () => {
-    for (const t of ["order_refunded", "order_cancelled", "order_items_unavailable", "order_delivery_failed", "order_running_late"] as const) {
+    for (const t of ["order_refunded", "order_cancelled", "order_not_supplied", "order_sent_by_courier", "order_delivery_failed", "order_running_late"] as const) {
       expect(hasEmailTemplate(t), t).toBe(true);
     }
   });
@@ -32,21 +32,15 @@ describe("pilot fixes 19-22 - the emails' words", () => {
       .toEqual({ orderNumber: "EFY-1" });
   });
 
-  it("unavailable items list what was sold, with quantities; nothing unavailable sends nothing", async () => {
-    const out = await loadUnavailable("o1", db([{ order_number: "EFY-1" }], [{ name: "Eggs - 12 pack", quantity: 1, image_key: null, email_copy: null }]) as never);
-    expect(out).toEqual({ orderNumber: "EFY-1", count: 1, items: [{ name: "Eggs - 12 pack", quantity: "1", imageUrl: undefined }] });
-    expect(await loadUnavailable("o1", db([{ order_number: "EFY-1" }], []) as never)).toBeNull();
-  });
-
-  it("names a product's email picture only when its JPEG exists", async () => {
-    process.env.MEDIA_PUBLIC_BASE_URL = "https://media.dev.effyshopping.com";
-    const rows = [
-      { name: "Eggs", quantity: 1, image_key: "products/o/eggs.webp", email_copy: true },
-      { name: "Milk", quantity: 2, image_key: "products/o/milk.webp", email_copy: false },
-    ];
-    const out = await loadUnavailable("o1", db([{ order_number: "EFY-1" }], rows) as never);
-    expect(out!.items.map((i) => i.imageUrl)).toEqual(["https://media.dev.effyshopping.com/renditions/products/o/eggs/email-thumb.jpg", undefined]);
-    delete process.env.MEDIA_PUBLIC_BASE_URL;
+  it("134: sent by courier says the estimate and each tracking link - never a warehouse", async () => {
+    const out = await loadSentByCourier("o1", db([{ order_number: "EFY-1", courier_estimate: "usually 3-5 business days", links: ["https://auspost.com.au/t/1"] }]) as never);
+    expect(out).toEqual({
+      orderNumber: "EFY-1",
+      estimate: "Courier delivery - usually 3-5 business days",
+      tracking: [{ url: "https://auspost.com.au/t/1" }],
+    });
+    const none = await loadSentByCourier("o1", db([{ order_number: "EFY-1", courier_estimate: "usually 3-5 business days", links: null }]) as never);
+    expect(none).toMatchObject({ tracking: [], trackingLater: true });
   });
 
   it("a failed delivery says why in plain words, never the driver's note", async () => {

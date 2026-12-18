@@ -28,7 +28,7 @@ const entry = (r: ActivityRow) => toActivityEntry(team, r);
 
 describe("team activity (058 FR-014, 104)", () => {
   it("names the staff member who acted, and the order it was on", () => {
-    expect(entry(row())).toMatchObject({ title: "Finished picking", subject: "EFY-4415", actor: "Maya", tone: "done" });
+    expect(entry(row())).toMatchObject({ title: "Marked ready", subject: "EFY-4415", actor: "Maya", tone: "done" });
   });
 
   it("⚠ says a former colleague acted, rather than leaving it blank", () => {
@@ -43,8 +43,8 @@ describe("team activity (058 FR-014, 104)", () => {
   });
 
   it("says each kind in words, with a problem marked by its tone", () => {
-    expect(entry(row({ kind: "picking", action: "item_unavailable", facts: { orderNumber: "EFY-1", product: "Oat milk", quantity: 2, wasStaff: true } })))
-      .toMatchObject({ title: "Marked 2 × Oat milk unavailable", subject: "EFY-1", tone: "problem" });
+    expect(entry(row({ kind: "orders", action: "cant_supply", facts: { orderNumber: "EFY-1", wasStaff: true } })))
+      .toMatchObject({ title: "Couldn't supply - the order was cancelled and refunded", subject: "EFY-1", tone: "problem" });
     expect(entry(row({ kind: "refund", action: "refund_issued", facts: { orderNumber: "EFY-2", amount: "5.40", reason: "item_unusable", wasStaff: true } })))
       .toMatchObject({ title: "Issued a refund of $5.40", detail: "Item damaged, spoiled or incorrect", subject: "EFY-2" });
     expect(entry(row({ kind: "stock", action: "stock_changed", facts: { product: "Eggs", quantity: 12, reason: "received", wasStaff: true } })))

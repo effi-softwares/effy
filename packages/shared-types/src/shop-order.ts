@@ -7,19 +7,25 @@
 import type { DeliveredBy } from "./delivery-type";
 
 /**
- * The fulfilment state machine. `pending` is written at payment; `received` means a person opened it.
- * `collected` and `delivered` are written by the driver flow and are terminal.
+ * A package's stored state (134): the one fact its status word is read from (`packageStatus` in @effy/edge-shared).
+ * `pending` is written at payment; `received` means a person opened it. Spec C's driver steps write `with_driver`,
+ * `delivered`, `returning` and `could_not_deliver`; the warehouse writes the rest.
  */
 export type FulfillmentStatus =
   | "pending"
   | "received"
   | "picking"
   | "ready_for_pickup"
-  | "collected"
+  /** Back in its warehouse after a failed delivery, packed, waiting for its next day's run. */
+  | "returned"
+  | "with_driver"
   | "delivered"
-  /** A shop cannot supply its portion: out of the queue. Moves no money; a person decides the refund. */
-  | "unfulfillable"
-  /** Set by cancellation, never by a shop. Not `unfulfillable`: the shop failed nothing. */
+  | "returning"
+  | "could_not_deliver"
+  | "sent_by_courier"
+  /** The warehouse could not supply it: the whole order was cancelled and refunded in full (134). */
+  | "cant_supply"
+  /** Set by cancellation, never by a warehouse. */
   | "withdrawn";
 
 /** Which slice of the queue to read. */
@@ -29,20 +35,25 @@ export type FulfillmentQueueState = "active" | "completed";
 export const ACTIVE_STATUSES: readonly FulfillmentStatus[] = ["pending", "received", "picking"];
 export const COMPLETED_STATUSES: readonly FulfillmentStatus[] = [
   "ready_for_pickup",
-  "collected",
+  "returned",
+  "with_driver",
   "delivered",
+  "returning",
+  "could_not_deliver",
+  "sent_by_courier",
+  "cant_supply",
+  "withdrawn",
 ];
 
 /**
- * What the customer bought and when this shop must be ready, read-only. `readyBy` is a constant offset
- * from placement, so ordering by promise is ordering by arrival. Who takes the package away is one of
- * two words (`deliveredBy`); no driver name, courier company or reference.
+ * Who takes the package away and on which day's batch it is (134). The day is the order's delivery day, or for a
+ * courier order the batch of the first cut-off after payment. No driver name, courier company or reference.
  */
 export interface DeliveryPromiseDTO {
   /** Who takes this package away. Print it through `DELIVERED_BY_WORDS`. */
   deliveredBy: DeliveredBy;
-  /** ISO 8601: when this shop must be ready. */
-  readyBy: string;
+  /** YYYY-MM-DD on Effy's clock: the batch this package belongs to. */
+  day: string;
 }
 
 /** A row in the shop's order queue (GET /shop/v1/fulfillments). */
@@ -58,10 +69,7 @@ export interface FulfillmentSummaryDTO {
   /** Items this shop must gather; never the order's total count. */
   itemCount: number;
   gatheredCount: number;
-  unavailableCount: number;
   promise: DeliveryPromiseDTO;
-  /** Computed against the promise: drives in-place escalation, never reordering. */
-  atRisk: boolean;
 }
 
 export interface FulfillmentQueueDTO {
@@ -80,10 +88,7 @@ export interface FulfillmentDeliveryDTO {
   country: string;
 }
 
-/**
- * One line to pick, in absolute quantities. On a terminal portion `orderedQuantity - gatheredQuantity`
- * is the shortfall: what the customer paid for and will not receive.
- */
+/** One line to pick, in absolute quantities. There is no "packed short" (134): a line is gathered or the order can't be supplied. */
 export interface FulfillmentItemDTO {
   orderItemId: string;
   name: string;
@@ -98,16 +103,14 @@ export interface FulfillmentItemDTO {
   imageUrl: string | null;
   orderedQuantity: number;
   gatheredQuantity: number;
-  unavailableQuantity: number;
+  /** Not on the shelf at payment: buy it from a supplier. Null when the shelf count was not known. */
+  toBuyQuantity: number | null;
 }
 
 /** The pick screen (GET /shop/v1/fulfillments/{id}). */
 export interface FulfillmentDetailDTO {
   id: string;
-  /**
-   * The order's own id, for routes addressed by order (`POST /shop/v1/orders/{orderId}/refunds`). Not a
-   * disclosure: other shops' portions and order-level money stay absent.
-   */
+  /** The order's own id. Not a disclosure: other warehouses' packages and order-level money stay absent. */
   orderId: string;
   orderNumber: string;
   placedAt: string;
@@ -120,14 +123,11 @@ export interface FulfillmentDetailDTO {
 }
 
 /**
- * Advance or reverse a portion (POST /shop/v1/fulfillments/{id}/status). `ready_for_pickup → picking` is
- * the one reversal. `withdrawn` is never requestable: only an order's cancellation writes it.
+ * Advance or reverse a package (POST /shop/v1/fulfillments/{id}/status). `ready_for_pickup → picking` is the one
+ * reversal. Can't supply, Sent and the return scan have routes of their own (134).
  */
-export type RequestableTransition = "picking" | "ready_for_pickup" | "unfulfillable";
+export type RequestableTransition = "picking" | "ready_for_pickup";
 
 export interface TransitionRequest {
   to: RequestableTransition;
-  /** Required when `to` is `unfulfillable` (a check enforces it): back-office decides a refund on it. */
-  reason?: string;
 }
-

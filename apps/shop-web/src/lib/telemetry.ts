@@ -26,7 +26,6 @@ type ShopAnalyticsEvent =
   | { name: "catalog_filter_applied" }
   | { name: "availability_viewed" }
   | { name: "availability_toggled"; onSale: boolean }
-  | { name: "collection_panel_viewed"; driver: string }
   | { name: "shop_order_queue_viewed"; state: "active" | "completed" }
   // Guided tours (106): the tour key and step numbers only.
   | { name: "tour_started"; tour: string; version: number; via: "auto" | "help" | "search" | "all-tours" }
@@ -37,14 +36,17 @@ type ShopAnalyticsEvent =
   | { name: "shop_order_state_changed"; fulfillmentId: string; from: string; to: string }
   | { name: "shop_order_reversed"; fulfillmentId: string }
   | { name: "shop_order_item_gathered"; fulfillmentId: string }
-  | { name: "shop_order_item_unavailable"; fulfillmentId: string }
-  | { name: "shop_order_item_restored"; fulfillmentId: string }
-  | { name: "shop_refund_initiated"; fulfillmentId: string }
-  | { name: "shop_labels_printed"; fulfillmentId: string; layout: string; count: number }
   // Bags. Counts and ids only; never a code, name or address.
   | { name: "parcels_declared"; fulfillmentId: string; count: number }
   | { name: "labels_printed"; orders: number; count: number; layout: string; path: string }
   | { name: "pack_scanned"; fulfillmentId: string }
+  // The warehouse's day (134). Counts, reasons and flags only.
+  | { name: "batch_viewed"; state: "preview" | "fixed" }
+  | { name: "buy_list_printed"; rows: number }
+  | { name: "pack_sheets_printed"; scope: "batch" | "one"; count: number }
+  | { name: "cant_supply_confirmed"; reason: string }
+  | { name: "courier_sent"; with_link: boolean }
+  | { name: "return_scanned"; outcome: string }
   | { name: "shop_staff_invited"; role: string }
   | { name: "shop_staff_deactivated" }
   | { name: "today_viewed" }

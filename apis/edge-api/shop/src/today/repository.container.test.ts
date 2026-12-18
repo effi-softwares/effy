@@ -41,7 +41,7 @@ describe.skipIf(!RUN)("Today's reads — real PostgreSQL, real migrations", () =
     );
     await pool.query(`INSERT INTO public.customer (id, cognito_sub, email) VALUES ($1,'sub-c','a@b.c')`, [CUST]);
     await pool.query(
-      `INSERT INTO public.shop (id, code, name) VALUES ($1,'S1','Shop One'), ($2,'S2','Shop Two')`,
+      `INSERT INTO public.shop (id, code, name, latitude, longitude) VALUES ($1,'S1','Shop One', -37.8136, 144.9631), ($2,'S2','Shop Two', -37.8136, 144.9631)`,
       [SHOP, OTHER_SHOP],
     );
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('dairy','Dairy')`);
@@ -222,27 +222,16 @@ SELECT id FROM p`,
       expect(await kinds()).toEqual(["ready", "picking", "came_in"]);
     });
 
-    it("⚠ reads a driver's collection from the hand-over: one event per hand-over, not per bag or order", async () => {
-      const a = await paidOrder({ number: "EFY-A", minutesAgo: 1 });
-      const b = await paidOrder({ number: "EFY-B", minutesAgo: 1 });
-      const c = await paidOrder({ number: "EFY-C", minutesAgo: 1 });
-      const hand = (change: string, id: string, n: number) =>
-        pool.query(
-          `WITH bag AS (
-             INSERT INTO public.package_parcel (shop_fulfillment_id, parcel_code, seq, zone)
-             VALUES ($2, public.new_package_code(), $3, 'ambient') RETURNING id)
-           INSERT INTO public.package_handover (shop_fulfillment_id, step, handover_method, change_id, parcel_id, actor_kind, admin_sub)
-           SELECT $2, 'courier_handover', 'manual', $1, bag.id, 'admin_staff', 'sub-admin' FROM bag`,
-          [change, id, n],
-        );
-      const one = "11111111-aaaa-4aaa-8aaa-111111111111";
-      const two = "22222222-bbbb-4bbb-8bbb-222222222222";
-      await hand(one, a.fulfillmentId, 1);
-      await hand(one, a.fulfillmentId, 2);
-      await hand(one, b.fulfillmentId, 1);
-      await hand(two, c.fulfillmentId, 1);
-      const handed = (await readTodayEvents(SHOP)).filter((e) => e.kind === "collected");
-      expect(handed.map((e) => (e.kind === "collected" ? [e.orders, e.orderNumber] : null)).sort()).toEqual([[1, "EFY-C"], [2, null]].sort());
+    it("134: every package step is its own event - sent by courier, back from a failed delivery, can't supply", async () => {
+      const { fulfillmentId } = await paidOrder({ number: "EFY-S", minutesAgo: 1 });
+      await pool.query(
+        `INSERT INTO public.fulfillment_event (shop_fulfillment_id, event_type, from_status, to_status, occurred_at) VALUES
+           ($1,'state_changed','ready_for_pickup','sent_by_courier', now() + interval '1 second'),
+           ($1,'state_changed','returning','returned', now() + interval '2 seconds'),
+           ($1,'state_changed','picking','cant_supply', now() + interval '3 seconds')`,
+        [fulfillmentId],
+      );
+      expect(await kinds()).toEqual(["cant_supply", "returned", "left", "came_in"]);
     });
 
     it("says when a size sold out or came back, and not for every sale", async () => {

@@ -560,17 +560,15 @@ body {
    One day line (`ef-tl`, every window or run on one clock), one chart read-out (`ef-tip`), one swatch (`ef-sw`), one
    line chart host (`ef-chart`) and one two-column board layout (`ef-board-layout`), shared by both consoles. */
 .ef-board {
-  /* Package colours for the day line and "Where every package is": grey until it is at the hub, blue on the
-     way, green when done, rose for a problem. Every hex is a Tailwind palette value. */
+  /* Package colours for "Where every package is" and the warehouse's Today (134's eight words): grey at the
+     warehouse, blue on the way, green when done, rose when a delivery went wrong. Every hex is a Tailwind palette value. */
   --pkg-preparing: #e4e4e7;
   --pkg-ready: #d4d4d8;
-  --pkg-with-driver: #a1a1aa;
-  --pkg-earlier: #d4d4d8;
-  --pkg-at-hub: #60a5fa;
-  --pkg-out: #1e40af;
-  --pkg-carrier: #172554;
+  --pkg-with-driver: #60a5fa;
+  --pkg-sent: #1e40af;
   --pkg-delivered: #059669;
-  --pkg-problem: #f43f5e;
+  --pkg-returning: #fda4af;
+  --pkg-could-not-deliver: #f43f5e;
   --pkg-cancelled: #f4f4f5;
   --series: var(--primary-fill);
   --series-prev: #a1a1aa;
@@ -578,13 +576,11 @@ body {
 .dark .ef-board {
   --pkg-preparing: #3f3f46;
   --pkg-ready: #52525b;
-  --pkg-with-driver: #71717a;
-  --pkg-earlier: #52525b;
-  --pkg-at-hub: #93c5fd;
-  --pkg-out: #2563eb;
-  --pkg-carrier: #dbeafe;
+  --pkg-with-driver: #93c5fd;
+  --pkg-sent: #2563eb;
   --pkg-delivered: #059669;
-  --pkg-problem: #f43f5e;
+  --pkg-returning: #fb7185;
+  --pkg-could-not-deliver: #f43f5e;
   --pkg-cancelled: #27272a;
   --series-prev: #71717a;
 }

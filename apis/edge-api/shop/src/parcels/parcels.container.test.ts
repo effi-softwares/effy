@@ -76,7 +76,7 @@ describe.skipIf(!RUN)("096 — the shop's bags", () => {
   beforeEach(async () => {
     await pool.query(`TRUNCATE public.customer, public.shop, public.category RESTART IDENTITY CASCADE`);
     await pool.query(`INSERT INTO public.customer (id, cognito_sub, email) VALUES ($1,'sub-c','a@b.c')`, [CUST]);
-    await pool.query(`INSERT INTO public.shop (id, code, name) VALUES ($1,'S1','Shop One'), ($2,'S2','Shop Two')`, [SHOP, OTHER_SHOP]);
+    await pool.query(`INSERT INTO public.shop (id, code, name, latitude, longitude) VALUES ($1,'S1','Shop One', -37.8136, 144.9631), ($2,'S2','Shop Two', -37.8136, 144.9631)`, [SHOP, OTHER_SHOP]);
     await pool.query(`INSERT INTO public.shop_staff (id, cognito_sub, name, shop_id) VALUES ($1,'sub-staff','Maya',$2)`, [STAFF, SHOP]);
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('dairy','Dairy')`);
   });
@@ -176,7 +176,7 @@ SELECT id FROM p`, [shop],
   it("nothing changes once a bag has left the shop", async () => {
     const fid = await order(["ambient"]);
     const d = await declare(actor, fid, { changeId: cid(), ambient: 2, chilled: 0, frozen: 0 });
-    for (const step of ["collect", "courier_handover", "shop_pickup"]) {
+    for (const step of ["collect", "courier_handover"]) {
       await pool.query(`TRUNCATE public.package_handover`);
       await pool.query(
         `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, shop_staff_id, step, handover_method, change_id)

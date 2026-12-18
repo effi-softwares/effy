@@ -8,7 +8,7 @@ import { migrationSql } from "../../testing/migrations";
 import { finalizeSucceeded } from "../finalize";
 import { RefusedError, type CreateRefundInput, type PaymentGateway, type Refund, type WebhookEvent } from "../gateway";
 import {
-  CeilingExceededError, LineOverRefundedError, LinesNotYoursError, NotCancellableError, PaymentDisputedError, ProviderRefusedError,
+  AlreadyCancelledError, CeilingExceededError, LineOverRefundedError, LinesNotYoursError, NotCancellableError, PaymentDisputedError, ProviderRefusedError,
   RefundOrderNotFoundError, RequestAlreadyOpenError, RequestNotFoundError,
 } from "./errors";
 import { cancelHeldRefund, createRefundRepository, recordRefundIn, releaseHeldRefund } from "./repository";
@@ -138,7 +138,7 @@ d("070 - refunds and cancellation against the real schema", () => {
     transact = transactorFor(pool);
 
     [shopA, shopB] = (
-      await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('RFA', 'Refund A'), ('RFB', 'Refund B') RETURNING id::text AS id`)
+      await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('RFA', 'Refund A', -37.8136, 144.9631), ('RFB', 'Refund B', -37.8136, 144.9631) RETURNING id::text AS id`)
     ).rows.map((r) => r.id) as [string, string];
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('rf-cat', 'Refund category')`);
     for (const [name, shop, price, tracked] of [["Tracked", shopA, "5.00", true], ["Plain", shopB, "10.00", false]] as const) {
@@ -178,13 +178,13 @@ SELECT id::text AS id FROM p`,
     expect(await count(`SELECT 1 FROM public.stock_movement WHERE order_id = $1 AND reason = 'refund'`, [o.orderId])).toBe(1);
   });
 
-  it("stock is not returned once the goods have left the shop, nor when a shop declines to restock", async () => {
+  it("stock is not returned once the goods have left the warehouse, nor when a warehouse declines to restock", async () => {
     const o = await paidOrder();
     const before = await stockOf("Tracked");
     await svc.issue(items(o.orderId, [{ orderItemId: o.item.Tracked!, quantity: 1 }], { actorKind: "shop", actorSub: "mgr-1", skipStockReturn: true }));
     expect(await stockOf("Tracked")).toBe(before);
 
-    await setPortions(o.orderId, "collected", shopA);
+    await setPortions(o.orderId, "with_driver", shopA);
     await svc.issue(items(o.orderId, [{ orderItemId: o.item.Tracked!, quantity: 1 }], { reason: "item_unusable" }));
     expect(await stockOf("Tracked")).toBe(before);
     expect((await refunds(o.orderId)).map((r) => r.actor_kind)).toEqual(["shop", "back_office"]);
@@ -432,7 +432,7 @@ SELECT id::text AS id FROM p`,
     expect((await one<{ status: string }>(`SELECT status FROM public."order" WHERE id = $1`, [o.orderId])).status).toBe("paid");
 
     const p = await paidOrder();
-    await setPortions(p.orderId, "collected", shopB);
+    await setPortions(p.orderId, "with_driver", shopB);
     await expect(svc.cancel(asStaff(p.orderId))).rejects.toBeInstanceOf(NotCancellableError);
 
     expect(await svc.cancel(asStaff(o.orderId))).toMatchObject({ status: "submitted", amount: "26.00" });
@@ -712,5 +712,80 @@ SELECT id::text AS id FROM p`,
     expect(first).not.toContain(fresh);
     expect(await transact((tx) => claimReminders(tx))).toEqual([]);
   });
-});
 
+  // ---- 134: can't supply - the whole order cancelled and refunded in full, by the warehouse, through the one cancellation ----
+  const partOf = async (orderId: string, shop: string) =>
+    (await one<{ id: string }>(`SELECT id::text FROM public.shop_fulfillment WHERE order_id = $1 AND shop_id = $2`, [orderId, shop])).id;
+  const cantSupply = async (orderId: string, shop: string, staffId: string | null = null) => ({
+    orderId, customerId: null, actorKind: "shop", actorSub: "sub-staff",
+    cantSupply: { fulfillmentId: await partOf(orderId, shop), shopId: shop, staffId, reason: "supplier_out" as const, note: null },
+  });
+
+  it("134: a warehouse that cannot supply cancels the whole order, refunds everything, marks its part and withdraws the rest", async () => {
+    const o = await paidOrder();
+    await setPortions(o.orderId, "picking", shopA);
+    await pool.query(
+      `INSERT INTO public.shop_staff (cognito_sub, shop_id, status) VALUES ('cs-a-${o.orderId}', $1, 'active'), ('cs-b-${o.orderId}', $2, 'active')`,
+      [shopA, shopB],
+    );
+    const r = await svc.cancel(await cantSupply(o.orderId, shopA));
+    expect(r).toMatchObject({ amount: "26.00", status: "submitted" });
+    expect((await one<{ status: string }>(`SELECT status FROM public."order" WHERE id = $1`, [o.orderId])).status).toBe("canceled");
+    const parts = (await pool.query<{ shop_id: string; status: string; cant_supply_reason: string | null }>(
+      `SELECT shop_id::text, status, cant_supply_reason FROM public.shop_fulfillment WHERE order_id = $1`, [o.orderId])).rows;
+    expect(parts.find((p) => p.shop_id === shopA)).toMatchObject({ status: "cant_supply", cant_supply_reason: "supplier_out" });
+    expect(parts.find((p) => p.shop_id === shopB)).toMatchObject({ status: "withdrawn", cant_supply_reason: null });
+    expect(await refunds(o.orderId)).toMatchObject([{ kind: "cancellation", amount: "26.00", actor_kind: "shop", actor_sub: "sub-staff" }]);
+    expect(await count(`SELECT 1 FROM public.fulfillment_event fe JOIN public.shop_fulfillment sf ON sf.id = fe.shop_fulfillment_id
+                         WHERE sf.order_id = $1 AND fe.event_type = 'cant_supply'`, [o.orderId])).toBe(1);
+    // The customer is told in the warehouse's words; only the OTHER warehouse's staff are told to stop packing.
+    expect(await count(`SELECT 1 FROM public.notification WHERE type = 'order_not_supplied' AND entity_id = $1`, [o.orderId])).toBe(1);
+    expect(await count(`SELECT 1 FROM public.notification WHERE type = 'order_cancelled' AND entity_id = $1`, [o.orderId])).toBe(0);
+    expect((await pool.query<{ recipient_sub: string }>(
+      `SELECT n.recipient_sub FROM public.notification n JOIN public.shop_fulfillment sf ON sf.id::text = n.entity_id
+        WHERE n.type = 'shop_order_cancelled' AND sf.order_id = $1`, [o.orderId])).rows.map((r) => r.recipient_sub)).toEqual([`cs-b-${o.orderId}`]);
+  });
+
+  it("134 (SC-003): twenty requests from both warehouses at once refund exactly once", async () => {
+    const o = await paidOrder();
+    const asks = await Promise.all(Array.from({ length: 20 }, (_, i) => cantSupply(o.orderId, i % 2 ? shopA : shopB)));
+    const results = await Promise.allSettled(asks.map((a) => svc.cancel(a)));
+    const done = results.filter((r) => r.status === "fulfilled");
+    expect(done).toHaveLength(1);
+    for (const r of results.filter((x) => x.status === "rejected")) {
+      expect((r as PromiseRejectedResult).reason).toBeInstanceOf(AlreadyCancelledError);
+    }
+    expect(await refunds(o.orderId)).toHaveLength(1);
+    expect(provider.created()).toBe(1);
+  });
+
+  it("134: once a part has left a warehouse, can't supply is refused and nothing changes", async () => {
+    const o = await paidOrder();
+    await pool.query(`UPDATE public.shop_fulfillment SET status = 'sent_by_courier', courier_sent_at = now() WHERE order_id = $1 AND shop_id = $2`, [o.orderId, shopB]);
+    await expect(svc.cancel(await cantSupply(o.orderId, shopA))).rejects.toBeInstanceOf(NotCancellableError);
+    expect((await one<{ status: string }>(`SELECT status FROM public."order" WHERE id = $1`, [o.orderId])).status).toBe("paid");
+  });
+
+  it("134: another warehouse's package is not found", async () => {
+    const o = await paidOrder();
+    const theirs = { ...(await cantSupply(o.orderId, shopA)) };
+    theirs.cantSupply = { ...theirs.cantSupply, shopId: shopB };
+    await expect(svc.cancel(theirs)).rejects.toBeInstanceOf(RefundOrderNotFoundError);
+  });
+
+  it("134: points come back in full with the card", async () => {
+    const o = await pointsPaidOrder(1000);
+    await svc.cancel(await cantSupply(o.orderId, shopA));
+    expect(await pointsBack(o.orderId)).toBe(1600);
+  });
+
+  it("134: a disputed payment is still cancelled; its refund waits, held, for the bank", async () => {
+    const o = await paidOrder();
+    await recordD(`evt_${o.intent}_cs`, dispute(o.intent));
+    const r = await svc.cancel(await cantSupply(o.orderId, shopA));
+    expect(r.status).toBe("held");
+    expect((await one<{ status: string }>(`SELECT status FROM public."order" WHERE id = $1`, [o.orderId])).status).toBe("canceled");
+    expect((await refunds(o.orderId))[0]).toMatchObject({ status: "held" });
+    expect(provider.created()).toBe(0);
+  });
+});

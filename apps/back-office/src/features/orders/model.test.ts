@@ -16,12 +16,14 @@ const pkg = (over: Partial<OrderPackage> = {}): OrderPackage => ({
   packageCode: "7K3Q9M",
   shopId: "s1",
   shopName: "Shop One",
-  status: "collected",
+  status: "with_driver",
   itemCount: 2,
   subtotalAmount: "20.00",
   deliveredBy: "courier",
   arrival: null,
   milestones: [],
+  cantSupply: null,
+  courier: null,
   ...over,
 })
 
@@ -52,17 +54,17 @@ describe("a package's journey", () => {
     ({ status, word: status, detail, driverName: null }) as OrderPackage["statusView"]
   const ms = (...steps: [string, string][]) => steps.map(([status, at]) => ({ status, at })) as OrderPackage["milestones"]
 
-  it("walks an Effy driver's steps, and a courier's collected from the shop", () => {
-    expect(journeySteps({ deliveredBy: "effy" })).toEqual(["preparing", "ready", "with_driver", "at_hub", "out_for_delivery", "delivered"])
-    expect(journeySteps({ deliveredBy: "courier" })).toEqual(["preparing", "ready", "with_carrier", "delivered"])
+  it("walks an Effy driver's steps, and a courier's sent from the warehouse", () => {
+    expect(journeySteps({ deliveredBy: "effy" })).toEqual(["preparing", "ready", "with_driver", "delivered"])
+    expect(journeySteps({ deliveredBy: "courier" })).toEqual(["preparing", "ready", "sent_by_courier"])
   })
 
   it("marks the steps done, the one it is at, and when each was reached", () => {
     const j = journeyOf(
-      pkg({ deliveredBy: "effy", statusView: view("at_hub"), milestones: ms(["preparing", "t0"], ["ready", "t1"], ["with_driver", "t2"], ["at_hub", "t3"]) }),
+      pkg({ deliveredBy: "effy", statusView: view("with_driver"), milestones: ms(["preparing", "t0"], ["ready", "t1"], ["with_driver", "t2"]) }),
     )
-    expect(j.map((s) => s.state)).toEqual(["done", "done", "done", "current", "todo", "todo"])
-    expect(j.map((s) => s.at)).toEqual(["t0", "t1", "t2", "t3", null, null])
+    expect(j.map((s) => s.state)).toEqual(["done", "done", "current", "todo"])
+    expect(j.map((s) => s.at)).toEqual(["t0", "t1", "t2", null])
   })
 
   it("finishes on delivered: its last step is done, not current", () => {
@@ -72,10 +74,10 @@ describe("a package's journey", () => {
 
   it("puts a problem on the step after the last one reached, in its own words", () => {
     const j = journeyOf(
-      pkg({ deliveredBy: "effy", statusView: view("problem", "Not checked in at the hub"), milestones: ms(["preparing", "t0"], ["ready", "t1"], ["with_driver", "t2"]) }),
+      pkg({ deliveredBy: "effy", statusView: view("returning", "Coming back to the warehouse"), milestones: ms(["preparing", "t0"], ["ready", "t1"], ["with_driver", "t2"]) }),
     )
-    expect(j.map((s) => s.state)).toEqual(["done", "done", "done", "problem", "todo", "todo"])
-    expect(j[3]!.note).toBe("Not checked in at the hub")
+    expect(j.map((s) => s.state)).toEqual(["done", "done", "done", "problem"])
+    expect(j[3]!.note).toBe("Coming back to the warehouse")
   })
 
   it("never shows a time for a step the package has not reached (a reopened package's old \"ready\")", () => {

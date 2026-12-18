@@ -140,7 +140,7 @@ d("102 — a held product, from the shop's side, against real PostgreSQL", () =>
   beforeEach(async () => {
     holder.announced = [];
     shopId = (await pool.query<{ id: string }>(
-      `INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`S${randomUUID().slice(0, 6)}`],
+      `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id`, [`S${randomUUID().slice(0, 6)}`],
     )).rows[0]!.id;
   });
 

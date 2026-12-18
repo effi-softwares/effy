@@ -15,7 +15,6 @@ export type StockMovementReason =
   | "damage"
   | "expiry"
   | "order_paid"
-  | "pick_shortfall"
   | "tracking_enabled"
   | "tracking_disabled"
   /** Returned on an item refund of an uncollected portion. */
@@ -28,7 +27,6 @@ export const STOCK_MOVEMENT_REASONS = [
   "damage",
   "expiry",
   "order_paid",
-  "pick_shortfall",
   "refund",
   "tracking_enabled",
   "tracking_disabled",
@@ -37,7 +35,7 @@ export const STOCK_MOVEMENT_REASONS = [
 /** Who acted, kept apart from why (`reason`), so a shop sees plainly that back-office made a change. `system` is the paid-order path. */
 export type StockActorKind = "shop" | "back_office" | "system"
 
-/** The reasons a human may choose. `order_paid` and `pick_shortfall` are written by the platform. */
+/** The reasons a human may choose. `order_paid` is written by the platform. */
 export const OPERATOR_STOCK_REASONS = [
   "received",
   "correction",

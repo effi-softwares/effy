@@ -11,7 +11,7 @@ vi.mock("@effy/edge-shared", async (importOriginal) => ({
 // The ready gate (bags and prints) is proven in parcels/parcels.container.test.ts; here, the transition's SQL.
 vi.mock("../parcels/repository", () => ({ assertReadyForPickup: vi.fn(async () => undefined) }));
 
-import { emptyShelfFromPick, listQueue, readDetail, transition } from "./repository";
+import { listQueue, readDetail, transition } from "./repository";
 
 const sql = (call: unknown[] | undefined): string =>
   String(call?.[0] ?? "").replace(/\s+/g, " ");
@@ -50,10 +50,10 @@ describe("shop scoping — the isolation guarantee (FR-019, SC-007)", () => {
     query.mockResolvedValue({ rows: [] });
     await listQueue("shop-1", "completed");
 
-    // `unfulfillable` and `withdrawn` are "completed" for the shop: off the active queue, not fulfilled.
+    // Everything past packing is "completed" for the warehouse: off the active queue (134's states).
     expect(query.mock.calls[0]?.[1]).toEqual([
       "shop-1",
-      ["ready_for_pickup", "collected", "delivered", "unfulfillable", "withdrawn"],
+      ["ready_for_pickup", "returned", "with_driver", "delivered", "returning", "could_not_deliver", "sent_by_courier", "cant_supply", "withdrawn"],
     ]);
   });
 
@@ -94,8 +94,7 @@ describe("guarded transitions (FR-014, SC-005)", () => {
 
     const update = calls.map(([t]) => t.replace(/\s+/g, " "))[0];
     expect(update).toContain("WHERE id = $1 AND shop_id = $2 AND status = $3");
-    // `null` is the reason, written in the same statement as the status so the check sees both.
-    expect(calls[0]?.[1]).toEqual(["f-1", "shop-1", "received", "picking", null]);
+    expect(calls[0]?.[1]).toEqual(["f-1", "shop-1", "received", "picking"]);
   });
 
   it("reports false when the guard matched nothing, and writes no audit row", async () => {
@@ -142,32 +141,6 @@ describe("guarded transitions (FR-014, SC-005)", () => {
     await transition("f-1", "shop-1", "picking", "ready_for_pickup", "staff-1");
 
     expect(calls.some(([t]) => t.includes("INSERT INTO public.fulfillment_item"))).toBe(false);
-  });
-});
-
-// A pick shortfall corrects the shop's count: the shelf is the truth.
-describe("a pick shortfall empties the shelf", () => {
-  async function shortfallSql(): Promise<string> {
-    const calls: Array<[string, unknown[]]> = [];
-    await emptyShelfFromPick({ query: async (text: string, values: unknown[]) => calls.push([text, values]) }, "oi-1", "staff-1");
-    return sql(calls[0]);
-  }
-
-  // Sets zero rather than subtracting: payment already deducted what was ordered.
-  it("sets the variant's count to zero and records the movement as a pick shortfall", async () => {
-    const text = await shortfallSql();
-    expect(text).toContain("SET stock_on_hand = 0");
-    expect(text).toContain("'pick_shortfall'");
-  });
-
-  // `stock_movement.actor_sub` holds subjects: shop and back-office staff live in different schemas.
-  it("records the actor's cognito sub, not a shop_staff id", async () => {
-    expect(await shortfallSql()).toContain("SELECT ss.cognito_sub FROM public.shop_staff ss WHERE ss.id = $2");
-  });
-
-  // Untracked or already empty: no movement (a history of "0 → 0" says nothing).
-  it("touches only the tracked variant sold, and only when its shelf is not already empty", async () => {
-    expect(await shortfallSql()).toContain("v.stock_tracked AND v.stock_on_hand <> 0");
   });
 });
 

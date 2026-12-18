@@ -9,8 +9,8 @@ const product = (name: string, previousRank: number | null): InsightsTopProductD
 const found = (value: string, previous: string, amount: string): InsightsFigureDTO => ({ value, previous, change: { kind: "abs", amount } });
 const base = {
   range: "7d" as const, weekday: "Monday", currency: "AUD", revenue: pct("12"), buckets: [] as InsightsBucketDTO[],
-  quality: { foundRate: null, cantSupplyRate: null, averageTimeToReady: null, readyBeforeDriver: null as InsightsFigureDTO | null, readySpread: [0, 0, 0, 0, 0, 0] },
-  topProducts: [] as InsightsTopProductDTO[], cantSupplyProducts: [] as { name: string; units: number }[],
+  quality: { foundRate: null as InsightsFigureDTO | null, cantSupplyRate: null, averageTimeToReady: null, readySpread: [0, 0, 0, 0, 0, 0] },
+  topProducts: [] as InsightsTopProductDTO[],
 };
 
 describe("the mood", () => {
@@ -38,13 +38,12 @@ describe("what changed", () => {
     expect(buildBriefing({ ...base, buckets: [bucket("Mon 8", "100"), bucket("Tue 9", "0")] }).changes).toEqual([]);
   });
 
-  it("says why the found rate fell, when it can", () => {
+  it("says the found rate fell, against the comparison", () => {
     const line = buildBriefing({
       ...base,
       quality: { ...base.quality, foundRate: found("95.4", "97.1", "-1.7") },
-      cantSupplyProducts: [{ name: "Rice", units: 6 }, { name: "Eggs", units: 5 }],
     }).changes[0]!;
-    expect(line).toMatchObject({ tone: "down", title: "Found rate fell to 95.4%", detail: "Rice caused 6 of the 11 units you could not supply", page: "service" });
+    expect(line).toMatchObject({ tone: "down", title: "Found rate fell to 95.4%", detail: "From 97.1% the week before", page: "service" });
   });
 
   it("ignores a rate that barely moved", () => {
@@ -65,28 +64,8 @@ describe("what changed", () => {
   });
 });
 
-describe("the new lines (Insights redesign 2)", () => {
-  it("says what selling out cost, and opens Stock", () => {
-    const { changes } = buildBriefing({ ...base, soldOut: { name: "Sourdough loaf", times: 3, missedRevenue: "160.00" } });
-    expect(changes).toContainEqual({ tone: "down", title: "Sourdough loaf sold out 3 times", detail: "About $160 of sales it could have had", page: "stock" });
-  });
-
-  it("stays quiet about a sell-out that cost little", () => {
-    const { changes } = buildBriefing({ ...base, soldOut: { name: "Tahini", times: 1, missedRevenue: "8.00" } });
-    expect(changes.some((c) => c.page === "stock")).toBe(false);
-  });
-
-  it("names the driver missed most when the ready rate moved", () => {
-    const { changes } = buildBriefing({
-      ...base,
-      quality: { ...base.quality, readyBeforeDriver: found("93.2", "88.0", "5.2") },
-      worstRun: { time: "12:30", due: 61, ready: 52 },
-    });
-    expect(changes).toContainEqual({
-      tone: "up",
-      title: "93% ready before the driver",
-      detail: "From 88% the week before. The 12:30 pm driver is the one you miss most.",
-      page: "service",
-    });
+describe("the shelf (134)", () => {
+  it("never says a sell-out cost sales: an empty shelf no longer stops one (D17)", () => {
+    expect(buildBriefing(base).changes.some((c) => c.page === "stock")).toBe(false);
   });
 });

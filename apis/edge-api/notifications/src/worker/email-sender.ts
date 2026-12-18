@@ -2,7 +2,7 @@
 // address was snapshotted at enqueue and is never looked up here.
 import { emailCopySql, emailPictureAddress, logger, pooled, type Queryable } from "@effy/edge-shared";
 import { customerWords, type EntryKind } from "@effy/edge-shared/points";
-import { arrivesLine, customerWebUrlFor, DRIVER_PIN_EMAILS, OPERATING_TZ } from "@effy/shared-types";
+import { arrivesLine, courierSentence, customerWebUrlFor, DRIVER_PIN_EMAILS, OPERATING_TZ } from "@effy/shared-types";
 import { emailImageOf, emailRecipientOf, isSuppressed, messageEmailVars, type MessageEmail } from "@effy/edge-shared/notifications";
 import { identityFromEnv, MailConfigError } from "@effy/emails";
 import { sendEmail } from "@effy/emails/send";
@@ -20,7 +20,9 @@ const EMAIL_TEMPLATES = {
   // Pilot fixes 19-22.
   order_refunded: "order-refunded",
   order_cancelled: "order-cancelled",
-  order_items_unavailable: "order-items-unavailable",
+  // 134.
+  order_not_supplied: "order-not-supplied",
+  order_sent_by_courier: "order-sent-by-courier",
   order_delivery_failed: "order-delivery-failed",
   order_running_late: "order-running-late",
   points_credited: "points-credited",
@@ -32,9 +34,9 @@ const EMAIL_TEMPLATES = {
   driver_pin_cleared: "driver-pin",
 } as const satisfies Partial<Record<NotificationType, string>>;
 
-export { loadOutForDelivery, loadRefunded, loadCancelled, loadUnavailable, loadDeliveryFailed, loadRunningLate };
+export { loadOutForDelivery, loadRefunded, loadCancelled, loadSentByCourier, loadDeliveryFailed, loadRunningLate };
 
-// ---- pilot fixes 19-22: refund, cancellation, unavailable items, a failed and a late delivery ----
+// ---- pilot fixes 19-22 and 134: refund, cancellation (incl. could not supply), sent by courier, a failed and a late delivery ----
 
 const aud = (amount: string | number) => `$${Number(amount).toFixed(2)}`;
 
@@ -89,32 +91,26 @@ async function loadCancelled(orderId: string, db: Queryable) {
   };
 }
 
-/** Every item the customer won't get, as the order page lists it (sold names, sizes included). */
-async function loadUnavailable(orderId: string, db: Queryable) {
-  const order = (await db.query<{ order_number: string }>(`SELECT order_number FROM public."order" WHERE id = $1`, [orderId])).rows[0];
-  if (!order) return null;
-  const items = (
-    await db.query<{ name: string; quantity: number; image_key: string | null; email_copy: boolean | null }>(
-      `SELECT CASE WHEN oi.variant_label IS NULL THEN oi.product_name ELSE oi.product_name || ' - ' || oi.variant_label END AS name,
-              CASE WHEN sf.status = 'unfulfillable' THEN oi.quantity ELSE fi.unavailable_quantity END AS quantity,
-              pm.storage_key AS image_key, ${emailCopySql("pm.storage_key")} AS email_copy
-         FROM public.shop_fulfillment sf
-         JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
-         LEFT JOIN public.fulfillment_item fi ON fi.shop_fulfillment_id = sf.id AND fi.order_item_id = oi.id
-         LEFT JOIN public.product_media pm ON pm.product_id = oi.product_id AND pm.is_primary
-        WHERE sf.order_id = $1
-          AND (sf.status = 'unfulfillable'
-               OR (sf.status IN ('ready_for_pickup', 'collected', 'delivered') AND fi.unavailable_quantity > 0))
-        ORDER BY name`,
+/** 134: every courier part was sent - the estimate it was sold with and each tracking link (never a warehouse). */
+async function loadSentByCourier(orderId: string, db: Queryable) {
+  const r = (
+    await db.query<{ order_number: string; courier_estimate: string | null; links: string[] | null }>(
+      `SELECT o.order_number, o.courier_estimate,
+              array_agg(sf.courier_tracking_url ORDER BY sf.courier_sent_at) FILTER (WHERE sf.courier_tracking_url IS NOT NULL) AS links
+         FROM public."order" o
+         LEFT JOIN public.shop_fulfillment sf ON sf.order_id = o.id AND sf.status = 'sent_by_courier'
+        WHERE o.id = $1
+        GROUP BY o.id`,
       [orderId],
     )
-  ).rows;
-  if (items.length === 0) return null;
+  ).rows[0];
+  if (!r) return null;
+  const links = r.links ?? [];
   return {
-    orderNumber: order.order_number,
-    count: items.length,
-    // The email lists at most 60 (its cap); the count is all of them.
-    items: items.slice(0, 60).map((i) => ({ name: i.name, quantity: String(i.quantity), imageUrl: emailPictureAddress(i.image_key, i.email_copy, "thumb") })),
+    orderNumber: r.order_number,
+    estimate: courierSentence(r.courier_estimate ?? ""),
+    tracking: links.slice(0, 10).map((url) => ({ url })),
+    ...(links.length === 0 ? { trackingLater: true } : {}),
   };
 }
 
@@ -346,14 +342,13 @@ export function createEmailSender(opts: EmailSenderOptions) {
           { to, audience: "customer" },
           logger,
         );
-      } else if (type === "order_cancelled" || type === "order_items_unavailable" || type === "order_running_late") {
+      } else if (type === "order_cancelled" || type === "order_not_supplied" || type === "order_sent_by_courier" || type === "order_running_late") {
         const orderUrl = customerWebUrlFor(site, { kind: "order", orderId: entityId });
-        const loaded = type === "order_cancelled"
+        const loaded = type === "order_cancelled" || type === "order_not_supplied"
           ? await loadCancelled(entityId, db)
-          : type === "order_items_unavailable" ? await loadUnavailable(entityId, db) : await loadRunningLate(entityId, db);
+          : type === "order_sent_by_courier" ? await loadSentByCourier(entityId, db) : await loadRunningLate(entityId, db);
         if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
-        const template = type === "order_cancelled" ? "order-cancelled" : type === "order_items_unavailable" ? "order-items-unavailable" : "order-running-late";
-        res = await sendEmail(template, { ...loaded, orderUrl } as never, { to, audience: "customer" }, logger);
+        res = await sendEmail(EMAIL_TEMPLATES[type], { ...loaded, orderUrl } as never, { to, audience: "customer" }, logger);
       } else if (type === "order_out_for_delivery") {
         const loaded = await loadOutForDelivery(entityId, db);
         if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };

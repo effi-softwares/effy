@@ -38,9 +38,9 @@ describe("shop service points isolation (074 FR-027)", () => {
     expect(offenders).toEqual([])
   })
 
-  it("the shop-manager refund route strips how the refund was split before answering", () => {
-    // The refund result carries the points split, so the route must pass it through `withoutPaymentSplit`.
-    const route = readFileSync(resolve(here, "functions/order-refund-v1-post.ts"), "utf8")
-    expect(route).toMatch(/json\(200, withoutPaymentSplit\(await refunds\.issue\(/)
+  it("134: can't supply answers only the order's state and the refund's status and amount - never how it was split", () => {
+    const route = readFileSync(resolve(here, "functions/fulfillment-cant-supply-v1-post.ts"), "utf8")
+    expect(route).toMatch(/refund: \{ status: result\.status, amount: result\.amount \?\? null \}/)
+    expect(route).not.toMatch(/pointsReturned|cardAmount/)
   })
 })

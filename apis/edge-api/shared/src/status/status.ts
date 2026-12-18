@@ -1,7 +1,6 @@
-// Where a package is, derived from what happened to it. Pure: the repository reads the facts
-// (`PACKAGE_STATUS_FACTS`). The furthest fact wins. Not a column: check-in and drop each have their own rows, and a
-// stored status would be a second writer. (133 removed the courier consignment record; "With carrier" returns with
-// spec B's "sent by courier".)
+// Where a package is, in one of eight words (134), read from its own stored state - one writer per transition, one
+// place to read. Pure: the repository reads the facts (`PACKAGE_STATUS_FACTS`). The driver name on `with_driver` comes
+// with spec C's routes; until then it is null.
 
 import { STATUS_WORD, type PackageStatus, type PackageStatusView } from "@effy/shared-types";
 
@@ -9,70 +8,52 @@ import { STATUS_WORD, type PackageStatus, type PackageStatusView } from "@effy/s
 export interface PackageFacts {
   /** `shop_fulfillment.status`. */
   shopStatus: string;
-  /** The collection `round_package.state`, latest row; null when never on a collection round. */
-  collectionState: string | null;
-  collectionDriver: string | null;
-  /** A hub check-in exists for the collection round that picked it up. */
-  checkedInAtHub: boolean;
-  /** The latest delivery `round_package.state` and its stop's status; null when never on one. */
-  deliveryState: string | null;
-  deliveryStopStatus: string | null;
-  deliveryDriver: string | null;
-  /** An unresolved failed attempt newer than any proof, with its reason. */
-  failedReason: string | null;
-  arrived: boolean;
-  /** Bags declared missing and not yet decided. Staff only: 0 for the shop. */
-  bagsHeld?: number;
+  /** For a withdrawn package: `cant_supply`, or the actor of the order's cancellation refund. */
+  cancelCause: string | null;
+  /** The driver holding it (spec C). Staff only. */
+  driverName?: string | null;
 }
 
-const FAILURE_WORDS: Record<string, string> = {
-  nobody_home: "nobody home",
-  wrong_address: "wrong address",
-  customer_refused: "customer refused",
-  access_blocked: "couldn't get access",
-  other: "see the driver's note",
+/** Why a withdrawn package's order was cancelled, in one line. */
+const CANCEL_WORDS: Record<string, string> = {
+  cant_supply: "Another part couldn't be supplied",
+  customer: "Cancelled by the customer",
+  back_office: "Cancelled by Effy",
+  system: "Cancelled by Effy",
+  shop: "Couldn't supply",
 };
-
-const IN_TRANSIT = new Set(["out_for_delivery", "en_route", "arrived"]);
 
 function view(status: PackageStatus, detail: string | null = null, driverName: string | null = null): PackageStatusView {
   return { status, word: STATUS_WORD[status], detail, driverName };
 }
 
-/** Where this package is, in one of nine words. */
+/** Where this package is, in one of eight words. An unknown stored state reads Preparing (never a wrong "Ready"). */
 export function packageStatus(f: PackageFacts): PackageStatusView {
-  if (f.shopStatus === "withdrawn") return view("cancelled");
-  if (f.shopStatus === "unfulfillable") return view("problem", "Shop can't supply");
-
-  if (f.shopStatus === "delivered" || f.arrived) return view("delivered");
-  // Back at the hub after a failed drop, waiting for a person to choose its next step.
-  if (f.failedReason !== null && f.deliveryState === "returned") {
-    return view("at_hub", "Returned after a failed delivery — needs a next step");
+  switch (f.shopStatus) {
+    case "ready_for_pickup":
+      return view("ready");
+    case "returned":
+      return view("ready", "Back from a failed delivery");
+    case "with_driver":
+      return view("with_driver", null, f.driverName ?? null);
+    case "delivered":
+      return view("delivered");
+    case "returning":
+      return view("returning", "Coming back to the warehouse");
+    case "could_not_deliver":
+      return view("could_not_deliver");
+    case "sent_by_courier":
+      return view("sent_by_courier");
+    case "cant_supply":
+      return view("cancelled", "Couldn't supply");
+    case "withdrawn":
+      return view("cancelled", CANCEL_WORDS[f.cancelCause ?? "back_office"] ?? CANCEL_WORDS.back_office!);
+    default:
+      return view("preparing");
   }
-  if (f.failedReason !== null) {
-    return view("problem", `Delivery attempt failed — ${FAILURE_WORDS[f.failedReason] ?? f.failedReason}`, f.deliveryDriver);
-  }
-  // Part of the package is missing.
-  if ((f.bagsHeld ?? 0) > 0) {
-    return view("problem", `${f.bagsHeld} bag${f.bagsHeld === 1 ? "" : "s"} missing — see Exceptions`);
-  }
-  if (f.deliveryState === "assigned" && f.deliveryStopStatus !== null && IN_TRANSIT.has(f.deliveryStopStatus)) {
-    return view("out_for_delivery", null, f.deliveryDriver);
-  }
-  if (f.checkedInAtHub) return view("at_hub");
-  if (f.collectionState === "picked_up") return view("with_driver", null, f.collectionDriver);
-
-  // A driver came and could not take it: still at the shop, but a missed collection is shown.
-  if (f.collectionState === "not_available" && f.shopStatus === "ready_for_pickup") {
-    return view("problem", "Not collected at the shop");
-  }
-  if (f.shopStatus === "ready_for_pickup") return view("ready");
-  // `collected` with no round row: it left the shop.
-  if (f.shopStatus === "collected") return view("with_driver");
-  return view("preparing");
 }
 
-/** The same, for the shop: never a driver's name. */
+/** The same, for a warehouse: never a driver's name. */
 export function forShop(v: PackageStatusView): PackageStatusView {
   return { ...v, driverName: null };
 }

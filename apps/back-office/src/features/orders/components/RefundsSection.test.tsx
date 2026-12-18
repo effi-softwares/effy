@@ -1,13 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const dismissProposal = vi.hoisted(() => vi.fn())
 const issueRefund = vi.hoisted(() => vi.fn())
 const declineRefundRequest = vi.hoisted(() => vi.fn())
-vi.mock("../refundRepo", () => ({ dismissProposal, issueRefund, declineRefundRequest }))
+vi.mock("../refundRepo", () => ({ issueRefund, declineRefundRequest }))
 
 const { RefundsSection } = await import("./RefundsSection")
 
@@ -17,7 +16,6 @@ const BASE = {
   refundedAmount: "0.00",
   refundableAmount: "30.00",
   refundableLines: [{ orderItemId: "oi1", productName: "Milk", quantity: 3, unitPriceAmount: "10.00" }],
-  proposedRefunds: [],
   refundRequest: null,
 } as unknown as Parameters<typeof RefundsSection>[0]["order"]
 
@@ -31,51 +29,7 @@ function renderSection(over: Partial<typeof BASE> = {}, canIssue = true) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  dismissProposal.mockResolvedValue({ dismissed: true })
   declineRefundRequest.mockResolvedValue({ status: "declined" })
-})
-
-const PROPOSAL = {
-  orderItemId: "oi1",
-  productName: "Milk",
-  quantity: 2,
-  amount: "20.00",
-  reason: "item_not_supplied" as const,
-}
-
-describe("a refund the platform's own records say is owed", () => {
-  it("is shown with what is short and what it is worth", async () => {
-    renderSection({ proposedRefunds: [PROPOSAL] })
-
-    const heading = await screen.findByText(/owed but not refunded/i)
-    const section = within(heading.closest("section")!)
-    expect(section.getByText("Milk")).toBeInTheDocument()
-    expect(section.getByText(/2 short/)).toBeInTheDocument()
-    expect(section.getByText("20.00")).toBeInTheDocument()
-  })
-
-  it("cannot be dismissed without a reason", async () => {
-    renderSection({ proposedRefunds: [PROPOSAL] })
-    await userEvent.click(await screen.findByRole("button", { name: /not owed/i }))
-
-    const confirm = await screen.findByRole("button", { name: /^dismiss$/i })
-    expect(confirm).toBeDisabled()
-    expect(dismissProposal).not.toHaveBeenCalled()
-
-    await userEvent.type(screen.getByLabelText(/why is this not owed/i), "shop substituted")
-    await waitFor(() => expect(confirm).toBeEnabled())
-    await userEvent.click(confirm)
-
-    await waitFor(() => expect(dismissProposal).toHaveBeenCalledWith("o1", "oi1", "shop substituted"))
-  })
-
-  it("offers no dismissal at all to someone who cannot issue refunds", async () => {
-    renderSection({ proposedRefunds: [PROPOSAL] }, false)
-
-    // Still visible - a csa taking the call must be able to see that money is owed.
-    expect(await screen.findByText(/owed but not refunded/i)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /not owed/i })).not.toBeInTheDocument()
-  })
 })
 
 describe("the write controls follow the backend's own gate", () => {

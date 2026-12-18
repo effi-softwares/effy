@@ -36,7 +36,11 @@ import { parseOrderListQuery } from "./service";
 import { orderActivitySource } from "../activity/sources";
 import type { Actor } from "../fulfillments/service";
 import { toListDTO, toOrderDTO } from "./handler-support";
-import { readPickLists } from "../pick-lists/repository";
+import { readPackSheets } from "../pick-lists/repository";
+
+/** 134: the pack sheets of these packages, one each (by package, so no batch day is needed). */
+const sheetsOf = async (...ids: string[]) =>
+  (await Promise.all(ids.map((id) => readPackSheets(SHOP, { fulfillmentId: id }, null)))).flatMap((r) => r.lists);
 import { readTodayEvents } from "../today/repository";
 
 const RUN = process.env.CONTAINER_TESTS === "1";
@@ -71,7 +75,7 @@ describe.skipIf(!RUN)("shop order console - against real PostgreSQL and the real
     );
     await pool.query(`INSERT INTO public.customer (id, cognito_sub, email) VALUES ($1,'sub-c','a@b.c')`, [CUST]);
     await pool.query(
-      `INSERT INTO public.shop (id, code, name) VALUES ($1,'S1','Shop One'), ($2,'S2','Shop Two')`,
+      `INSERT INTO public.shop (id, code, name, latitude, longitude) VALUES ($1,'S1','Shop One', -37.8136, 144.9631), ($2,'S2','Shop Two', -37.8136, 144.9631)`,
       [SHOP, OTHER_SHOP],
     );
     await pool.query(
@@ -152,18 +156,18 @@ SELECT id FROM p`,
     const out = await listOrders(SHOP, parseOrderListQuery({ tab: "picking" }));
     expect(out.items.map((r) => r.orderNumber)).toEqual(["EFY-B"]);
     expect(out.total).toBe(1);
-    expect(out.counts).toMatchObject({ all: 3, new: 1, picking: 1, delivered: 1, collected: 0 });
+    expect(out.counts).toMatchObject({ all: 3, new: 1, picking: 1, ready_for_pickup: 0, left: 0, delivered: 1 });
   });
 
-  it("left the shop: everything still on its way, and only what arrived today (the arrival's day, not the order's)", async () => {
+  it("left the warehouse: everything still on its way, and only what was delivered today (that day, not the order's)", async () => {
     const moved = (id: string, ago: string) =>
       pool.query(`UPDATE public.shop_fulfillment SET state_changed_at = now() - $2::interval WHERE id = $1`, [id, ago]);
 
     await order({ number: "EFY-HERE", recipient: "Ann", status: "ready_for_pickup" });
     await order({ number: "EFY-GONE", recipient: "Bo", status: "withdrawn" });
-    await order({ number: "EFY-X", recipient: "Other", status: "collected", shop: OTHER_SHOP });
+    await order({ number: "EFY-X", recipient: "Other", status: "with_driver", shop: OTHER_SHOP });
     // Left days ago and still not there: it stays.
-    const old = await order({ number: "EFY-WAY", recipient: "Cy", status: "collected", placedMinutesAgo: 60 * 24 * 3 });
+    const old = await order({ number: "EFY-WAY", recipient: "Cy", status: "with_driver", placedMinutesAgo: 60 * 24 * 3 });
     await moved(old.fulfillmentId, "3 days");
     // Placed days ago, arrived just now: the one a filter on the order's own day would lose.
     await order({ number: "EFY-TODAY", recipient: "Di", status: "delivered", placedMinutesAgo: 60 * 24 * 3 });
@@ -217,15 +221,6 @@ SELECT id FROM p`,
 
     const filtered = await listOrders(SHOP, parseOrderListQuery({ payment: "partially_refunded" }));
     expect(filtered.items.map((r) => r.orderNumber)).toEqual(["EFY-P"]);
-  });
-
-  it("flags at-risk only while the shop still has work to do", async () => {
-    await order({ number: "EFY-LATE", recipient: "L", status: "picking", placedMinutesAgo: 70 });
-    await order({ number: "EFY-DONE", recipient: "D", status: "delivered", placedMinutesAgo: 70 });
-    await order({ number: "EFY-NEW", recipient: "N", status: "received", placedMinutesAgo: 1 });
-
-    const out = await listOrders(SHOP, parseOrderListQuery({ attention: "at_risk" }));
-    expect(out.items.map((r) => r.orderNumber)).toEqual(["EFY-LATE"]);
   });
 
   it("pages with a total order and a stable total", async () => {
@@ -294,10 +289,10 @@ SELECT id FROM p`,
       ["Rice", "1 kg", "R-1K", "9300000000014", 1],
       ["Rice", "500 g", "R-500", null, 2],
     ]);
-    const pick = (await readPickLists(SHOP)).lists.find((l) => l.orderNumber === "EFY-V")!;
+    const pick = (await sheetsOf(o.fulfillmentId)).find((l) => l.orderNumber === "EFY-V")!;
     expect(pick.lines.map(({ variantCode: _code, ...l }) => l)).toEqual([
-      { name: "Rice", variantLabel: "1 kg", sku: "R-1K", quantity: 1, storageClass: "ambient" },
-      { name: "Rice", variantLabel: "500 g", sku: "R-500", quantity: 2, storageClass: "ambient" },
+      { name: "Rice", variantLabel: "1 kg", sku: "R-1K", quantity: 1, toBuy: null, storageClass: "ambient" },
+      { name: "Rice", variantLabel: "500 g", sku: "R-500", quantity: 2, toBuy: null, storageClass: "ambient" },
     ]);
   });
 
@@ -318,7 +313,7 @@ SELECT id FROM p`,
     );
     const d = await readOrder(fulfillmentId, SHOP);
     expect(Object.fromEntries(d.lines.map((l) => [l.name, l.storageClass]))).toEqual({ "Ice cream": "frozen", Bread: "ambient", Yoghurt: "chilled" });
-    const pick = (await readPickLists(SHOP)).lists.find((l) => l.orderNumber === "EFY-T")!;
+    const pick = (await sheetsOf(fulfillmentId)).find((l) => l.orderNumber === "EFY-T")!;
     expect(pick.lines.map((l) => l.name)).toEqual(["Bread", "Yoghurt", "Ice cream"]);
   });
 
@@ -349,31 +344,25 @@ SELECT id FROM p`,
     expect(listed.items[0]!.tags).toEqual(["fragile", "vip"]);
   });
 
-  it("the log unions events, refunds, collection and arrival without duplicating a fact", async () => {
+  it("the log unions the package's events and its order's refunds, one entry per fact", async () => {
     const o = await order({ number: "EFY-L", recipient: "L", status: "delivered" });
     await pool.query(
       `INSERT INTO public.fulfillment_event (shop_fulfillment_id, actor_staff_id, event_type, from_status, to_status)
        VALUES ($1,$2,'state_changed','received','picking'),
-              ($1,NULL,'state_changed','collected','delivered')`,
+              ($1,NULL,'state_changed','with_driver','delivered')`,
       [o.fulfillmentId, STAFF],
-    );
-    await pool.query(
-      `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub)
-       VALUES ($1, 'staff_recorded', 'sub-admin')`,
-      [o.fulfillmentId],
     );
     await refund(o.orderId, 5, "succeeded", "back_office");
 
     const log = (await orderLog(o.fulfillmentId));
     const titles = log.map((e) => e.title);
     expect(titles).toContain("Marked picking");
-    expect(titles).toContain("Delivered to the customer");
-    // The arrival wrote both rows; it appears once.
+    expect(titles).toContain("Marked delivered");
     expect(titles.filter((t) => /deliver/i.test(t))).toHaveLength(1);
     expect(log.find((e) => e.title.startsWith("Refund"))?.actorLabel).toBe("Effy");
   });
 
-  it("records item-level picks as counts, keeps the note, logs each line, and short-picks the rest", async () => {
+  it("records item-level picks as counts, keeps the note and logs each line (134: no short picks)", async () => {
     const o = await order({
       number: "EFY-P",
       recipient: "P",
@@ -385,26 +374,26 @@ SELECT id FROM p`,
       await applyPicks(o.fulfillmentId, SHOP, [
         { orderItemId: eggs, mode: "part", units: 2, note: "one cracked" },
         { orderItemId: milk, mode: "full", units: 0, note: null },
-        { orderItemId: bread, mode: "unavailable", units: 0, note: "supplier short" },
+        { orderItemId: bread, mode: "none", units: 0, note: "buying it" },
       ], STAFF),
     ).toBe(true);
 
     const d = await readOrder(o.fulfillmentId, SHOP);
     const by = Object.fromEntries(d.lines.map((l) => [l.name, l]));
-    // A part pick records the remainder as unavailable.
-    expect(by.Eggs).toMatchObject({ gatheredQuantity: 2, unavailableQuantity: 1, pickNote: "one cracked" });
-    expect(by.Milk).toMatchObject({ gatheredQuantity: 2, unavailableQuantity: 0, pickNote: null });
-    expect(by.Bread).toMatchObject({ gatheredQuantity: 0, unavailableQuantity: 1, pickNote: "supplier short" });
+    // A part pick records what is gathered so far; the rest is still to come.
+    expect(by.Eggs).toMatchObject({ gatheredQuantity: 2, pickNote: "one cracked" });
+    expect(by.Milk).toMatchObject({ gatheredQuantity: 2, pickNote: null });
+    expect(by.Bread).toMatchObject({ gatheredQuantity: 0, pickNote: "buying it" });
 
     const log = (await orderLog(o.fulfillmentId)).map((e) => e.title);
     expect(log).toContain("Eggs - 2 of 3 picked · one cracked");
     expect(log).toContain("Milk - picked in full");
-    expect(log).toContain("Bread - marked unavailable · supplier short");
+    expect(log).toContain("Bread - picking cleared · buying it");
 
-    // Clearing a line zeroes both counts and drops the note.
+    // Clearing a line zeroes its count and drops the note.
     await applyPicks(o.fulfillmentId, SHOP, [{ orderItemId: bread, mode: "none", units: 0, note: null }], STAFF);
     const after = (await readOrder(o.fulfillmentId, SHOP)).lines.find((l) => l.name === "Bread")!;
-    expect(after).toMatchObject({ gatheredQuantity: 0, unavailableQuantity: 0, pickNote: null });
+    expect(after).toMatchObject({ gatheredQuantity: 0, pickNote: null });
   });
 
   it("refuses a line from another shop's portion", async () => {
@@ -448,7 +437,8 @@ SELECT id FROM p`,
     for (const [name, o] of Object.entries(made)) {
       expect((await readOrder(o.fulfillmentId, SHOP)).deliveredBy, name).toBe(EXPECTED[name.slice(0, 6) as keyof typeof EXPECTED]);
     }
-    expect(Object.fromEntries((await readPickLists(SHOP)).lists.map((r) => [r.orderNumber, r.deliveredBy]))).toEqual(EXPECTED);
+    const sheets = await sheetsOf(...Object.values(made).map((o) => o.fulfillmentId));
+    expect(Object.fromEntries(sheets.map((r) => [r.orderNumber, r.deliveredBy]))).toEqual(EXPECTED);
   });
 
   it("079 - the list filters by who takes it away", async () => {
@@ -469,7 +459,7 @@ SELECT id FROM p`,
       toListDTO(list),
       ...(await Promise.all(Object.values(made).map(async (o) => toOrderDTO(await readOrder(o.fulfillmentId, SHOP))))),
       ...(await readTodayEvents(SHOP)),
-      ...(await readPickLists(SHOP)).lists,
+      ...(await sheetsOf(...Object.values(made).map((o) => o.fulfillmentId))),
     ];
     const text = JSON.stringify(wire);
     expect(text).toMatch(/"deliveredBy":"courier"/);

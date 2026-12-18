@@ -33,7 +33,7 @@ d("070 - cart repository against the real schema", () => {
     pool = new Pool({ connectionString: container.getConnectionUri(), max: 8 });
     await pool.query(migrationSql());
 
-    await pool.query(`INSERT INTO public.shop (code, name) VALUES ('CRT', 'Cart test shop')`);
+    await pool.query(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('CRT', 'Cart test shop', -37.8136, 144.9631)`);
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('crt-cat', 'Cart test category')`);
     const one = async (sql: string) => (await pool.query<{ id: string }>(sql)).rows[0]!.id;
     const ids = {

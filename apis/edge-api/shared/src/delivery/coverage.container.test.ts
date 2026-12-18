@@ -53,7 +53,7 @@ d("076 - who delivers to a postcode", () => {
     await pool.query(migrationSql());
     await seed(pool);
     allPostcodes = (await pool.query<{ postcode: string }>(`SELECT DISTINCT postcode FROM public.locality ORDER BY 1`)).rows.map((r) => r.postcode);
-    shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('COV', 'Coverage shop') RETURNING id::text AS id`)).rows[0]!.id;
+    shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('COV', 'Coverage shop', -37.8136, 144.9631) RETURNING id::text AS id`)).rows[0]!.id;
   }, 240_000);
 
   afterAll(async () => {

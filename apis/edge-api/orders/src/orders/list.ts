@@ -18,7 +18,7 @@ export const ORDER_LIST = {
 } as const satisfies ListOrder<"placed" | "total">;
 
 /** The list's views (the select above it). `all` is the absence of a view. */
-export const ORDER_VIEWS = ["arrival", "refund"] as const;
+export const ORDER_VIEWS = ["arrival"] as const;
 export type OrderListView = (typeof ORDER_VIEWS)[number];
 
 /** Order states staff filter by; a pending payment is never on the list. */

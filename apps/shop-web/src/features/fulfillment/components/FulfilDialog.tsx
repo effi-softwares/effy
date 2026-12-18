@@ -17,15 +17,15 @@ export function FulfilDialog({
 }) {
   const transition = useTransitionFulfillment(detail.id)
   const picks = useSetPicks(detail.id)
-  const inParcel = detail.lines.filter((l) => l.gatheredQuantity > 0)
-  const short = detail.lines.reduce((n, l) => n + Math.max(0, l.orderedQuantity - l.gatheredQuantity), 0)
-  const untouched = detail.lines.filter((l) => pickModeOf(l) === "none")
+  // 134: the order goes out whole. Marking it ready ticks every line not yet in full: what was not on the shelf is
+  // bought from the supplier first; an order that can't be had at all is Can't supply, never packed short.
+  const notFull = detail.lines.filter((l) => pickModeOf(l) !== "full")
 
   async function save() {
-    if (untouched.length > 0) {
+    if (notFull.length > 0) {
       await picks.mutateAsync({
-        lines: untouched.map((l) => ({ orderItemId: l.orderItemId, mode: "unavailable" as const })),
-        toast: `${untouched.length} unpicked ${untouched.length === 1 ? "item" : "items"} marked unavailable`,
+        lines: notFull.map((l) => ({ orderItemId: l.orderItemId, mode: "full" as const })),
+        toast: `${notFull.length} ${notFull.length === 1 ? "line" : "lines"} ticked in full`,
       })
     }
     transition.mutate({ to: "ready_for_pickup", from: "picking" }, { onSuccess: () => onOpenChange(false) })
@@ -36,16 +36,16 @@ export function FulfilDialog({
       open={open}
       onOpenChange={onOpenChange}
       wide
-      title="Ready for collection"
-      description={`Check what goes in this package. ${detail.deliveredBy === "courier" ? "A courier" : "An Effy driver"} collects it.`}
-      saveLabel="Mark ready for pickup"
+      title="Packed and ready"
+      description={`Check everything is in this package. ${detail.deliveredBy === "courier" ? "You send it by courier" : "An Effy driver takes it"}.`}
+      saveLabel="Mark ready"
       saving={transition.isPending || picks.isPending}
-      canSave={detail.status === "picking" && inParcel.length > 0}
+      canSave={detail.status === "picking"}
       onSave={() => void save().catch(() => undefined)}
     >
       <div className="grid">
-        <div className="border-b pb-2 text-xs font-medium text-muted-foreground">In this parcel</div>
-        {inParcel.map((l) => (
+        <div className="border-b pb-2 text-xs font-medium text-muted-foreground">In this package</div>
+        {detail.lines.map((l) => (
           <div key={l.orderItemId} className="flex min-h-14 items-center justify-between gap-3 border-b py-3 text-sm">
             <div className="grid min-w-0 flex-1 gap-1">
               <div className="font-medium">
@@ -55,16 +55,17 @@ export function FulfilDialog({
               <div className="font-mono text-sm text-muted-foreground">{lineCodes(l.variantCode, l.sku)}</div>
             </div>
             <div className="whitespace-nowrap tabular-nums">
-              {l.gatheredQuantity} <span className="text-muted-foreground">of {l.orderedQuantity}</span>
+              ×{l.orderedQuantity}
             </div>
           </div>
         ))}
       </div>
-      {short > 0 ? (
+      {notFull.length > 0 ? (
         <Alert variant="muted">
           <AlertDescription className="text-foreground">
-            {short} {short === 1 ? "unit is" : "units are"} not in the package and {short === 1 ? "is" : "are"} recorded
-            as unavailable{untouched.length > 0 ? ", including every item not ticked" : ""}.
+            {notFull.length} {notFull.length === 1 ? "line isn't" : "lines aren't"} ticked in full yet. Marking it ready
+            ticks {notFull.length === 1 ? "it" : "them"}: everything goes in the package. If something can&apos;t be had,
+            use Can&apos;t supply instead.
           </AlertDescription>
         </Alert>
       ) : null}

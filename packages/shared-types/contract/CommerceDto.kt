@@ -1603,6 +1603,14 @@ data class OrderDTO (
      */
     val cancellable: Boolean,
 
+    /**
+     * 134: a courier order's tracking links, in the order they were sent - links only (never a
+     * warehouse, a part or a count in words), filled only once EVERY courier part is sent;
+     * empty otherwise (an Effy order, a part still to go, or none given - then "Tracking will
+     * follow by email").
+     */
+    val courierTracking: List<String>,
+
     val currency: String,
 
     /**
@@ -1749,47 +1757,35 @@ data class OrderFulfillmentDTO (
     val itemCount: Double,
 
     /**
-     * Every state a portion can be in - the server sends it as stored. A cancelled or refunded
-     * order's portions are `withdrawn`, a portion a shop could not supply `unfulfillable`;
-     * leaving them out made the app unable to read such an order's receipt.
+     * Every state a package can be in - the server sends it as stored (134). A cancelled
+     * order's packages are `withdrawn` or `cant_supply`; leaving any out would make the app
+     * unable to read such an order's receipt. Render the order's `stage`, never this.
      */
     val status: Status,
 
-    val subtotalAmount: String,
-
-    /**
-     * Present only once the portion is terminal; absent while picking.
-     */
-    val unavailableItems: List<OrderShortfallDTO>? = null
+    val subtotalAmount: String
 )
 
 /**
- * Every state a portion can be in - the server sends it as stored. A cancelled or refunded
- * order's portions are `withdrawn`, a portion a shop could not supply `unfulfillable`;
- * leaving them out made the app unable to read such an order's receipt.
+ * Every state a package can be in - the server sends it as stored (134). A cancelled
+ * order's packages are `withdrawn` or `cant_supply`; leaving any out would make the app
+ * unable to read such an order's receipt. Render the order's `stage`, never this.
  */
 @Serializable
 enum class Status(val value: String) {
-    @SerialName("collected") Collected("collected"),
+    @SerialName("cant_supply") CantSupply("cant_supply"),
+    @SerialName("could_not_deliver") CouldNotDeliver("could_not_deliver"),
     @SerialName("delivered") Delivered("delivered"),
     @SerialName("pending") Pending("pending"),
     @SerialName("picking") Picking("picking"),
     @SerialName("ready_for_pickup") ReadyForPickup("ready_for_pickup"),
     @SerialName("received") Received("received"),
-    @SerialName("unfulfillable") Unfulfillable("unfulfillable"),
+    @SerialName("returned") Returned("returned"),
+    @SerialName("returning") Returning("returning"),
+    @SerialName("sent_by_courier") SentByCourier("sent_by_courier"),
+    @SerialName("with_driver") WithDriver("with_driver"),
     @SerialName("withdrawn") Withdrawn("withdrawn");
 }
-
-/**
- * An item the customer paid for and will not receive, disclosed only once the portion is
- * terminal (a flag raised and undone mid-pick never reaches the customer). Carries no
- * refund promise.
- */
-@Serializable
-data class OrderShortfallDTO (
-    val productName: String,
-    val quantity: Double
-)
 
 /**
  * A line on the receipt: a product snapshot, never a shop.
@@ -1934,7 +1930,8 @@ enum class OrderStage(val value: String) {
     @SerialName("delivered") Delivered("delivered"),
     @SerialName("on_the_way") OnTheWay("on_the_way"),
     @SerialName("packing") Packing("packing"),
-    @SerialName("scheduled") Scheduled("scheduled");
+    @SerialName("scheduled") Scheduled("scheduled"),
+    @SerialName("sent_by_courier") SentByCourier("sent_by_courier");
 }
 
 /**

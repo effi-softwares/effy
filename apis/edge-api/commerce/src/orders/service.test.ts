@@ -28,7 +28,7 @@ function repoWith(over: Partial<OrdersRepository> = {}): OrdersRepository {
       { order_item_id: "i1", product_id: "p1", variant_id: "v1", variant_label: null, age_restricted: false, product_name: "Milk", unit_price_amount: "10.00", quantity: 2, line_subtotal_amount: "20.00", discount_amount: "0.00", image_key: null, image_widths: null },
     ],
     fulfillments: async () => [{ id: "f1", status: "pending", item_count: 2, subtotal_amount: "20.00" }],
-    shortfalls: async () => [],
+    courierTracking: async () => [],
     paymentMethod: async () => null,
     refunds: async () => [],
     deliveryPhotos: async () => [],
@@ -53,7 +53,7 @@ describe("the receipt", () => {
   it("carries exactly the contract's keys for an ordinary order - and none of the optional ones", async () => {
     const o = await read();
     expect(Object.keys(o).sort()).toEqual([
-      "cancellable", "currency", "delivery", "deliveryAddress", "deliveryDiscountAmount", "deliveryFee", "deliveryFeeAmount", "deliveryInstructions", "discountAmount",
+      "cancellable", "courierTracking", "currency", "delivery", "deliveryAddress", "deliveryDiscountAmount", "deliveryFee", "deliveryFeeAmount", "deliveryInstructions", "discountAmount",
       "fulfillments", "grandTotalAmount", "id", "itemSubtotalAmount", "items", "orderNumber", "paymentMethod", "paymentStatus",
       "placedAt", "promoCode", "promotions", "stage", "status",
     ]);
@@ -85,24 +85,22 @@ describe("the receipt", () => {
     expect(o.items[0]!.productName).toBe("Milk");
   });
 
-  it("attaches a shortfall to its own package, and omits the key where there is none", async () => {
+  it("says the least advanced package's stage, and carries the courier tracking links it is given (134)", async () => {
     const o = await read({
       fulfillments: async () => [
-        { id: "f1", status: "collected", item_count: 2, subtotal_amount: "12.00" },
+        { id: "f1", status: "with_driver", item_count: 2, subtotal_amount: "12.00" },
         { id: "f2", status: "picking", item_count: 1, subtotal_amount: "8.00" },
       ],
-      shortfalls: async () => [{ shop_fulfillment_id: "f1", product_name: "Eggs", quantity: 1 }],
+      courierTracking: async () => ["https://auspost.com.au/t/1"],
     });
-    expect(o.fulfillments[0]!.unavailableItems).toEqual([{ productName: "Eggs", quantity: 1 }]);
-    expect(o.fulfillments[1]).not.toHaveProperty("unavailableItems");
     expect(o.stage).toBe("packing"); // the least advanced package
     expect(o.cancellable).toBe(false);
+    expect(o.courierTracking).toEqual(["https://auspost.com.au/t/1"]);
   });
 
   it("discloses no shop and no internal id anywhere in the document", async () => {
     const o = await read({
-      fulfillments: async () => [{ id: "FULFILMENT-INTERNAL-ID", status: "collected", item_count: 2, subtotal_amount: "20.00" }],
-      shortfalls: async () => [{ shop_fulfillment_id: "FULFILMENT-INTERNAL-ID", product_name: "Eggs", quantity: 1 }],
+      fulfillments: async () => [{ id: "FULFILMENT-INTERNAL-ID", status: "with_driver", item_count: 2, subtotal_amount: "20.00" }],
       refunds: async () => [{ amount: "5.00", status: "failed", settled_at: null }],
     });
     const wire = JSON.stringify(o);
@@ -165,9 +163,9 @@ describe("what the order list says beside the totals (084)", () => {
     }).list("cust"))[0]!;
 
   it("⚠ the stage is the least advanced package's - one word, never the packages", async () => {
-    const o = await list({ status: "paid", delivery_type: "effy", portion_statuses: ["collected", "received"] });
+    const o = await list({ status: "paid", delivery_type: "effy", portion_statuses: ["with_driver", "received"] });
     expect(o.stage).toBe("packing");
-    expect(JSON.stringify(o)).not.toContain("collected");
+    expect(JSON.stringify(o)).not.toContain("with_driver");
   });
 
   it("an unpaid or cancelled order has no stage at all", async () => {

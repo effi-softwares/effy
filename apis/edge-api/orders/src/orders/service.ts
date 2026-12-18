@@ -13,7 +13,7 @@ import type {
 } from "@effy/shared-types";
 
 import { COUNTED_REFUND_STATUSES, imageUrlOrNull, keysetListPage, orderStages, packageStatuses, query, stageFor, type Queryable } from "@effy/edge-shared";
-import type { ListPage } from "@effy/shared-types";
+import type { CantSupplyReason, ListPage } from "@effy/shared-types";
 
 import type { OrderListRequest } from "./list";
 import { PACKAGE_STATUSES, type PackageStatus, leastAdvanced, parcelCustodyOf, type PackageStatusView, type ParcelZone, ERASED_CUSTOMER_WORD } from "@effy/shared-types";
@@ -25,11 +25,9 @@ import * as repo from "./repository";
 // The stage word and refund statuses come from the shared library, as the shopper's page does.
 export { COUNTED_REFUND_STATUSES, orderStages, stageFor };
 
-/** Ordered by whose money is at stake: an unsuppliable portion before a package still on its way. */
-function awaitingFor(arrival: number, unfulfillable = 0): OrderAwaiting | null {
-  if (unfulfillable > 0) return "refund_decision";
-  if (arrival > 0) return "arrival";
-  return null;
+/** A package still on its way. (134: can't supply refunds at once, so nothing waits on a refund decision.) */
+function awaitingFor(arrival: number): OrderAwaiting | null {
+  return arrival > 0 ? "arrival" : null;
 }
 
 /** Through `query`, so container tests ask their own database. */
@@ -72,7 +70,6 @@ export async function orderViewCounts(
   return {
     all: Number(r.total),
     arrival: Number(r.arrival),
-    refundDecision: Number(r.refund_decision),
   };
 }
 
@@ -125,6 +122,15 @@ export function toPackage(row: repo.PackageRow, statusView: PackageStatusView | 
     // From the dispatch rows, not the shop's `status`, which stops at `collected`.
     statusView,
     milestones: [],
+    cantSupply: row.cant_supply_reason
+      ? {
+        reason: row.cant_supply_reason as CantSupplyReason,
+        note: row.cant_supply_note,
+        staffName: row.cant_supply_by,
+        at: (row.cant_supply_at ?? new Date(0)).toISOString(),
+      }
+      : null,
+    courier: row.courier_sent_at ? { sentAt: row.courier_sent_at.toISOString(), trackingUrl: row.courier_tracking_url } : null,
     fulfillmentId: row.fulfillment_id,
     packageCode: row.package_code,
     shopId: row.shop_id,
@@ -162,10 +168,9 @@ export function toMilestones(row: repo.MilestoneRow | undefined): PackageMilesto
   const steps: [PackageMilestoneDTO["status"], Date | null][] = [
     ["preparing", row.placed_at],
     ["ready", row.ready_at],
-    ["with_driver", row.collected_at],
-    ["at_hub", row.checked_in_at],
-    ["out_for_delivery", row.loaded_at],
-    ["delivered", row.arrived_at],
+    ["with_driver", row.with_driver_at],
+    ["sent_by_courier", row.sent_at],
+    ["delivered", row.delivered_at],
   ];
   return steps.filter(([, at]) => at !== null).map(([status, at]) => ({ status, at: at!.toISOString() }));
 }
@@ -198,13 +203,12 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
   if (!order) return null;
 
   // In parallel: each RDS hop is ~135 ms.
-  const [itemRows, packageRows, refundRows, refundLineRows, proposedRows, requestRow, disputes] =
+  const [itemRows, packageRows, refundRows, refundLineRows, requestRow, disputes] =
     await Promise.all([
       repo.items(orderId),
       repo.packages(orderId),
       refundRepo.refunds(orderId),
       refundRepo.refundLines(orderId),
-      refundRepo.proposedRefunds(orderId),
       refundRepo.refundRequest(orderId),
       disputesForOrder(orderId),
     ]);
@@ -240,10 +244,6 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
   }));
   const statuses = packageRows.map((p) => p.status);
   const awaitingArrival = packageRows.filter((p) => !p.arrival_at).length;
-  // A partial refund for something else does not answer this.
-  const awaitingRefundDecision = packageRows.filter(
-    (p) => p.status === "unfulfillable",
-  ).length;
 
   return {
     id: order.id,
@@ -299,17 +299,10 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
 
     // Finished only when every package has arrived.
     finished: packageRows.length > 0 && awaitingArrival === 0,
-    awaiting: awaitingFor(awaitingArrival, awaitingRefundDecision),
+    awaiting: awaitingFor(awaitingArrival),
 
     ...refundView(order.grand_total_amount, itemRows, refundRows, refundLineRows),
     ...paymentSplitView(order, refundRows),
-    proposedRefunds: proposedRows.map((p) => ({
-      orderItemId: p.order_item_id,
-      productName: p.product_name,
-      quantity: p.quantity,
-      amount: p.amount,
-      reason: "item_not_supplied" as const,
-    })),
     refundRequest: requestRow ? toRefundRequest(requestRow, requestItemRows) : null,
   };
 }

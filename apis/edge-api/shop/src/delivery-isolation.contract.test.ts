@@ -42,9 +42,10 @@ describe("shop service delivery-config isolation (047 SC-008/SC-009)", () => {
 
   // A shop now hands parcels to couriers. It may say "handed over"; it may not configure
   // courier services, change how an order reaches the courier, or record the courier's progress.
-  it("133 — a shop has no courier route at all: no hand-over, service, mode or progress", () => {
+  it("133/134 — a warehouse's only courier routes are send-by-hand: no consignment, collection or service", () => {
     const paths = [...yaml.matchAll(/path:\s*(\S+)/g)].map((m) => m[1] ?? "")
-    expect(paths.filter((p) => /courier|consignment|collection/.test(p))).toEqual([])
+    expect(paths.filter((p) => /consignment|collection|courier-service|handover/.test(p))).toEqual([])
+    expect(paths.filter((p) => /courier/.test(p)).sort()).toEqual(["/shop/v1/courier", "/shop/v1/fulfillments/{id}/courier-sent"])
   })
 })
 

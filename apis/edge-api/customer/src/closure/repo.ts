@@ -48,7 +48,7 @@ export async function findBlockingOrders(customerId: string): Promise<BlockingOr
               SELECT 1
                 FROM public.shop_fulfillment f
                WHERE f.order_id = o.id
-                 AND f.status NOT IN ('delivered', 'unfulfillable', 'withdrawn')
+                 AND f.status NOT IN ('delivered', 'sent_by_courier', 'could_not_deliver', 'cant_supply', 'withdrawn')
             )
       ORDER BY o.created_at DESC`,
     [customerId, String(IN_TRANSIT_BLOCK_DAYS)],

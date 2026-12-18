@@ -33,7 +33,7 @@ describe.skipIf(!RUN)("shop_ops triggers — real PostgreSQL, real migrations", 
       `TRUNCATE public.customer, public.shop, public.category RESTART IDENTITY CASCADE`,
     );
     await pool.query(`INSERT INTO public.customer (id, cognito_sub, email) VALUES ($1,'sub-c','a@b.c')`, [CUST]);
-    await pool.query(`INSERT INTO public.shop (id, code, name) VALUES ($1,'S1','Shop One')`, [SHOP]);
+    await pool.query(`INSERT INTO public.shop (id, code, name, latitude, longitude) VALUES ($1,'S1','Shop One', -37.8136, 144.9631)`, [SHOP]);
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('dairy','Dairy')`);
     await pool.query(`DELETE FROM public.insights_dirty`);
   });

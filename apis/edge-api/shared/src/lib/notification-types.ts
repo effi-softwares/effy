@@ -9,7 +9,7 @@ export type ShopNotificationType =
   | "shop_awaiting_pick"
   | "shop_out_of_stock"
   | "shop_low_stock"
-  | "shop_refund_proposed"
+  | "shop_order_cancelled"
   // Effy's review decision on a submitted or changed product.
   | "shop_product_approved"
   | "shop_product_sent_back"
@@ -46,22 +46,21 @@ export const SHOP_NOTIFICATION_TYPES: readonly ShopNotificationTypeInfo[] = [
   },
   {
     type: "shop_out_of_stock",
-    label: "Products out of stock",
+    label: "Products with none on the shelf",
     group: "attention",
     section: "stock",
   },
   {
     type: "shop_low_stock",
-    label: "Products below reorder point",
+    label: "Products low on the shelf",
     group: "attention",
     section: "stock",
   },
   {
-    type: "shop_refund_proposed",
-    label: "Refunds waiting for approval",
-    group: "attention",
-    section: "refunds",
-    requiresRole: "shop_manager",
+    type: "shop_order_cancelled",
+    label: "Orders cancelled",
+    group: "orders",
+    section: "orders",
   },
   // Raised by a review decision; grouped with attention because they coalesce the same way.
   {
@@ -105,19 +104,11 @@ export const SHOP_NOTIFICATION_TYPES: readonly ShopNotificationTypeInfo[] = [
 export const KNOWN_SHOP_NOTIFICATION_TYPES: readonly ShopNotificationType[] =
   SHOP_NOTIFICATION_TYPES.map((t) => t.type);
 
-/** Four conditions, four types, independently mutable, one of them manager-only. */
-export type AttentionKind =
-  | "awaiting_pick"
-  | "out_of_stock"
-  | "low_stock"
-  | "refund_proposed";
+/** Three conditions, three types, independently mutable (134: the refund proposal is gone with "packed short"). */
+export type AttentionKind = "awaiting_pick" | "out_of_stock" | "low_stock";
 
 export const ATTENTION_TYPE: Record<AttentionKind, ShopNotificationType> = {
   awaiting_pick: "shop_awaiting_pick",
   out_of_stock: "shop_out_of_stock",
   low_stock: "shop_low_stock",
-  refund_proposed: "shop_refund_proposed",
 };
-
-/** The one kind only a `shop_manager` may act on, so the only one they are told about. */
-export const MANAGER_ONLY_KINDS: readonly AttentionKind[] = ["refund_proposed"];

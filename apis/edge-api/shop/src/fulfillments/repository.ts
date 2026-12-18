@@ -2,18 +2,19 @@
 // cross-shop access is structurally impossible. Transitions are a guarded conditional UPDATE
 // (`where id and shop_id and status = expected`): zero rows means someone else already applied it.
 
-import { enqueueOrderDeliveredIfComplete, query, withTransaction, type Queryable } from "@effy/edge-shared";
-import { tellItemsUnavailable } from "@effy/edge-shared/notifications";
+import { query, withTransaction, type Queryable } from "@effy/edge-shared";
+import { batchDaySql } from "@effy/edge-shared/delivery";
 import { notify } from "@effy/edge-shared/notifications";
 
 
 import { DELIVERED_BY_SQL, type DeliveredBy } from "../lib/delivered-by";
 import { assertReadyForPickup } from "../parcels/repository";
-import { promiseFor, isAtRisk } from "./promise";
 import {
   ACTIVE_STATUSES,
   COMPLETED_STATUSES,
+  DEPARTED_STATUSES,
   FulfillmentError,
+  PACKED_IN_WAREHOUSE,
   type FulfillmentDetail,
   type FulfillmentItem,
   type FulfillmentStatus,
@@ -29,8 +30,8 @@ interface SummaryRow {
   state_changed_at: Date;
   item_count: number;
   gathered_count: string | null;
-  unavailable_count: string | null;
   delivered_by: DeliveredBy;
+  day: string;
 }
 
 interface DetailRow {
@@ -42,6 +43,7 @@ interface DetailRow {
   state_changed_at: Date;
   delivery_address: Record<string, unknown>;
   delivered_by: DeliveredBy;
+  day: string;
 }
 
 interface ItemRow {
@@ -54,13 +56,12 @@ interface ItemRow {
   storage_key: string | null;
   ordered_quantity: number;
   gathered_quantity: number | null;
-  unavailable_quantity: number | null;
+  to_buy_quantity: number | null;
 }
 
 /**
- * Ordered by the ready-by promise (a fixed offset from placement, so FIFO), with `sf.id` as the
- * tiebreak for a total order. Progress is a left join aggregate. Payment pre-seeds rows for lines the
- * shelf could not supply, so nothing may infer "picking has started" from fulfillment_item rows.
+ * Ordered by the batch day the package is packed for (134), then the order number, with `sf.id` as the tiebreak for a
+ * total order. Progress is a left join aggregate.
  */
 const LIST_QUEUE = `
 SELECT sf.id,
@@ -69,48 +70,38 @@ SELECT sf.id,
        sf.status,
        sf.state_changed_at,
        sf.item_count,
-       -- Who takes the package away: the one thing a shop is told about delivery.
+       -- Who takes the package away: the one thing a warehouse is told about delivery.
        ${DELIVERED_BY_SQL} AS delivered_by,
-       COALESCE(SUM(fi.gathered_quantity), 0)    AS gathered_count,
-       COALESCE(SUM(fi.unavailable_quantity), 0) AS unavailable_count
+       ${batchDaySql("o")}::text AS day,
+       COALESCE(SUM(fi.gathered_quantity), 0) AS gathered_count
   FROM public.shop_fulfillment sf
   JOIN public."order" o ON o.id = sf.order_id
   LEFT JOIN public.fulfillment_item fi ON fi.shop_fulfillment_id = sf.id
  WHERE sf.shop_id = $1
    AND sf.status = ANY($2::text[])
- GROUP BY sf.id, o.order_number, o.placed_at, sf.status, sf.state_changed_at, sf.item_count, o.delivery_type
- -- Oldest first: every package has the same ready-by offset, so this is promise order.
-ORDER BY o.placed_at ASC, sf.id ASC
+ GROUP BY sf.id, o.id
+ ORDER BY 8 ASC, o.order_number ASC, sf.id ASC
 `;
 
-export async function listQueue(
-  shopId: string,
-  state: QueueState,
-  now: Date = new Date(),
-): Promise<FulfillmentSummary[]> {
+export async function listQueue(shopId: string, state: QueueState): Promise<FulfillmentSummary[]> {
   const statuses = state === "completed" ? COMPLETED_STATUSES : ACTIVE_STATUSES;
   const res = await query<SummaryRow>(LIST_QUEUE, [shopId, statuses]);
-  return res.rows.map((r) => {
-    const promise = { ...promiseFor(r.placed_at), deliveredBy: r.delivered_by };
-    return {
-      id: r.id,
-      orderNumber: r.order_number,
-      placedAt: r.placed_at,
-      status: r.status,
-      stateChangedAt: r.state_changed_at,
-      itemCount: r.item_count,
-      gatheredCount: Number(r.gathered_count ?? 0),
-      unavailableCount: Number(r.unavailable_count ?? 0),
-      promise,
-      atRisk: isAtRisk(promise, r.status, now),
-    };
-  });
+  return res.rows.map((r) => ({
+    id: r.id,
+    orderNumber: r.order_number,
+    placedAt: r.placed_at,
+    status: r.status,
+    stateChangedAt: r.state_changed_at,
+    itemCount: r.item_count,
+    gatheredCount: Number(r.gathered_count ?? 0),
+    promise: { deliveredBy: r.delivered_by, day: r.day },
+  }));
 }
 
 /** No payment columns, no order total and no other shop's anything: an order total would leak other shops' lines. */
 const READ_DETAIL = `
 SELECT sf.id, sf.order_id, o.order_number, o.placed_at, sf.status, sf.state_changed_at, o.delivery_address,
-       ${DELIVERED_BY_SQL} AS delivered_by
+       ${DELIVERED_BY_SQL} AS delivered_by, ${batchDaySql("o")}::text AS day
   FROM public.shop_fulfillment sf
   JOIN public."order" o ON o.id = sf.order_id
  WHERE sf.id = $1 AND sf.shop_id = $2
@@ -128,7 +119,7 @@ SELECT oi.id AS order_item_id,
        pm.storage_key,
        oi.quantity AS ordered_quantity,
        fi.gathered_quantity,
-       fi.unavailable_quantity
+       oi.to_buy_quantity
   FROM public.shop_fulfillment sf
   JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
   LEFT JOIN public.product_variant pv ON pv.id = oi.variant_id
@@ -177,7 +168,7 @@ function mapItem(r: ItemRow): FulfillmentItem {
     imageUrl: r.storage_key,
     orderedQuantity: r.ordered_quantity,
     gatheredQuantity: r.gathered_quantity ?? 0,
-    unavailableQuantity: r.unavailable_quantity ?? 0,
+    toBuyQuantity: r.to_buy_quantity,
   };
 }
 
@@ -216,13 +207,12 @@ export async function readDetail(
 
   return {
     id: row.id,
-    // The shop refund route addresses the order by `order_number`; selected on the detail read only.
     orderId: row.order_id,
     orderNumber: row.order_number,
     placedAt: row.placed_at,
     status: row.status,
     stateChangedAt: row.state_changed_at,
-    promise: { ...promiseFor(row.placed_at), deliveredBy: row.delivered_by },
+    promise: { deliveredBy: row.delivered_by, day: row.day },
     delivery: mapDelivery(row.delivery_address ?? {}),
     items: items.rows.map(mapItem),
   };
@@ -252,10 +242,12 @@ export interface EventInput {
   eventType:
     | "state_changed"
     | "item_gathered"
-    | "item_unavailable"
-    | "item_restored"
     | "note_added"
-    | "tags_changed";
+    | "tags_changed"
+    | "cant_supply"
+    | "courier_sent"
+    | "tracking_changed"
+    | "bag_returned";
   fromStatus?: string | null;
   toStatus?: string | null;
   orderItemId?: string | null;
@@ -285,13 +277,7 @@ export async function appendEvent(
 
 const TRANSITION = `
 UPDATE public.shop_fulfillment
-   SET status = $4,
-       -- ⚠ WRITTEN IN THE SAME STATEMENT AS THE STATUS, so the CHECK constraint sees both at
-       -- once. Setting the status first and the reason after would make the intermediate row violate
-       -- the unfulfillable-reason CHECK and fail — which is the constraint doing exactly
-       -- what it was written for.
-       unfulfillable_reason = CASE WHEN $4 = 'unfulfillable' THEN $5 ELSE NULL END,
-       state_changed_at = now(), updated_at = now()
+   SET status = $4, state_changed_at = now(), updated_at = now()
  WHERE id = $1 AND shop_id = $2 AND status = $3
  RETURNING id
 `;
@@ -313,8 +299,6 @@ export async function transition(
   from: FulfillmentStatus,
   to: FulfillmentStatus,
   actorStaffId: string | null,
-  /** Required by the database when `to` is `unfulfillable`. */
-  reason?: string,
 ): Promise<boolean> {
   return withTransaction(async (client) => {
     // The ready gate: every live bag printed (and pack-scanned where required), under the package's lock.
@@ -323,9 +307,7 @@ export async function transition(
       const locked = await client.query(`SELECT 1 FROM public.shop_fulfillment WHERE id = $1 AND shop_id = $2 FOR UPDATE`, [fulfillmentId, shopId]);
       if ((locked.rowCount ?? 0) > 0) await assertReadyForPickup(client, fulfillmentId);
     }
-    const res = await client.query<{ id: string }>(TRANSITION, [
-      fulfillmentId, shopId, from, to, reason ?? null,
-    ]);
+    const res = await client.query<{ id: string }>(TRANSITION, [fulfillmentId, shopId, from, to]);
     if ((res.rowCount ?? 0) === 0) return false;
 
     if (to === "picking") await client.query(SEED_ITEMS, [fulfillmentId, shopId]);
@@ -338,35 +320,23 @@ export async function transition(
       toStatus: to,
     });
 
-    // A part packed, or given up on, may be the order's last part to finish packing.
-    if (to === "ready_for_pickup" || to === "unfulfillable") {
-      await notifyPackedWhenLast(client, fulfillmentId);
-      // Pilot fix 20: packed short, or not suppliable at all - the customer hears what, once per new item.
-      const ofOrder = (await client.query<{ order_id: string }>(`SELECT order_id::text FROM public.shop_fulfillment WHERE id = $1`, [fulfillmentId])).rows[0];
-      if (ofOrder) await tellItemsUnavailable(client, ofOrder.order_id);
-    }
-    // A part that cannot be supplied may have been all the order was waiting for: the rest may already be delivered
-    // (pilot fix 15). Order-scoped, so it is told once whoever finishes it.
-    if (to === "unfulfillable") {
-      const order = (await client.query<{ order_id: string }>(`SELECT order_id::text FROM public.shop_fulfillment WHERE id = $1`, [fulfillmentId])).rows[0];
-      if (order) await enqueueOrderDeliveredIfComplete(client, order.order_id);
-    }
+    // A part packed may be the order's last part to finish packing.
+    if (to === "ready_for_pickup") await notifyPackedWhenLast(client, fulfillmentId);
     return true;
   });
 }
 
-/** Packed and onward. A part that left the shop was packed first. */
-const PACKED_STATUSES = ["ready_for_pickup", "collected", "delivered"] as const;
+/** Packed, in the warehouse or gone. A part that left was packed first. */
+const PACKED_STATUSES = [...PACKED_IN_WAREHOUSE, ...DEPARTED_STATUSES];
 /** Still being prepared: while any part is here, the order is not packed. */
-const PREPARING_STATUSES = ["pending", "received", "picking"] as const;
+const PREPARING_STATUSES = ACTIVE_STATUSES;
 
 /**
  * "Your order is packed" - ONCE PER ORDER, when its last part finishes packing (pilot fix 13). Sent per part, a
- * two-shop order said it twice, which tells the customer more than one supplier filled it. The order is packed when no
- * part is still being prepared and at least one part was packed (a part that cannot be filled, or was withdrawn, waits
- * for nothing; an order with nothing packed is not "packed").
+ * two-warehouse order said it twice, which tells the customer more than one warehouse filled it. The order is packed when
+ * no part is still being prepared and at least one part was packed (a cancelled order is never "packed").
  *
- * Two shops finishing at once each see the other still preparing under READ COMMITTED, so neither would send: the
+ * Two warehouses finishing at once each see the other still preparing under READ COMMITTED, so neither would send: the
  * per-order advisory lock makes the second wait for the first to commit and then see it. The order-scoped dedupe makes a
  * second send impossible anyway. No order row lock: cancellation locks the order and then its parts, the reverse order.
  */
@@ -381,7 +351,7 @@ export async function notifyPackedWhenLast(client: Queryable, fulfillmentId: str
       `SELECT c.cognito_sub AS sub
          FROM public."order" o
          JOIN public.customer c ON c.id = o.customer_id
-        WHERE o.id = $1
+        WHERE o.id = $1 AND o.status = 'paid'
           AND NOT EXISTS (SELECT 1 FROM public.shop_fulfillment sf WHERE sf.order_id = o.id AND sf.status = ANY($2::text[]))
           AND EXISTS (SELECT 1 FROM public.shop_fulfillment sf WHERE sf.order_id = o.id AND sf.status = ANY($3::text[]))`,
       [order.order_id, PREPARING_STATUSES, PACKED_STATUSES],
@@ -393,38 +363,4 @@ export async function notifyPackedWhenLast(client: Queryable, fulfillmentId: str
     type: "order_ready", recipients: [{ sub: who.sub }], subject: { entityId: order.order_id },
     dedupeScope: order.order_id, channels: ["push"],
   });
-}
-
-/**
- * A pick shortfall sets the variant's count to zero (payment already deducted the order, so never
- * subtract), in the same transaction as the pick and only when not already zero. `actor_sub` is the
- * staff member's Cognito sub (null if the record is gone). Untracked variants are untouched.
- */
-export async function emptyShelfFromPick(
-  client: { query: (text: string, values: unknown[]) => Promise<unknown> },
-  orderItemId: string,
-  actorStaffId: string | null,
-): Promise<void> {
-  await client.query(
-    // The variant that was sold, not its siblings.
-    `WITH prev AS (
-       SELECT v.id, v.product_id, v.shop_id, v.stock_on_hand
-         FROM public.product_variant v
-         JOIN public.order_item oi ON oi.variant_id = v.id
-        WHERE oi.id = $1 AND v.stock_tracked AND v.stock_on_hand <> 0
-        FOR UPDATE OF v
-     ), moved AS (
-       UPDATE public.product_variant v
-          SET stock_on_hand = 0
-         FROM prev
-        WHERE v.id = prev.id
-       RETURNING v.id, prev.product_id, prev.shop_id, prev.stock_on_hand AS before, v.stock_on_hand AS after
-     )
-     INSERT INTO public.stock_movement
-         (product_id, variant_id, shop_id, quantity_delta, quantity_before, quantity_after, reason, actor_kind, actor_sub)
-     SELECT product_id, id, shop_id, after - before, before, after, 'pick_shortfall', 'shop',
-            (SELECT ss.cognito_sub FROM public.shop_staff ss WHERE ss.id = $2)
-       FROM moved`,
-    [orderItemId, actorStaffId],
-  );
 }

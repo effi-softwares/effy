@@ -51,7 +51,7 @@ d("102 — the list at 50 000 products (SC-002)", () => {
       `SELECT category_id::text AS id FROM public.category_resolved WHERE is_leaf ORDER BY category_id LIMIT 50`,
     )).rows.map((r) => r.id);
     await pool.query(
-      `INSERT INTO public.shop (code, name) SELECT 'S' || lpad(g::text, 3, '0'), 'Shop ' || g FROM generate_series(1, 40) g`,
+      `INSERT INTO public.shop (code, name, latitude, longitude) SELECT 'S' || lpad(g::text, 3, '0'), 'Shop ' || g, -37.8136, 144.9631 FROM generate_series(1, 40) g`,
     );
     await pool.query(
       `INSERT INTO public.product (shop_id, primary_category_id, name, brand, short_description, created_by,

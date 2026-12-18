@@ -1,4 +1,6 @@
-import { Check, CircleCheck, CircleMinus, CircleX, Ellipsis, ImageOff, NotebookPen } from "lucide-react"
+import { Check, CircleCheck, CircleMinus, Ellipsis, ImageOff, NotebookPen } from "lucide-react"
+
+import { WAREHOUSE_WORDS } from "@effy/shared-types"
 
 import {
   Badge,
@@ -17,8 +19,8 @@ import { pickModeOf, type OrderLine } from "../orderConsole"
 
 /**
  * One line of the pick list: its picture, what it is, how many — and the one thing to do with it. A line not yet
- * picked offers Picked (all of it) and, under ⋯, Only some… or Can't supply it; a picked line says what went in the
- * bag and can be undone. The box on the left ticks it for doing several at once from the action bar. The next line
+ * picked offers Picked (all of it) and, under ⋯, Only some so far…; a picked line says what went in the bag and can be
+ * undone. A line not on the shelf at payment says so: it is bought from the supplier (134 - the order goes out whole). The box on the left ticks it for doing several at once from the action bar. The next line
  * to pick, in walking order, is marked.
  */
 export function LineRow({
@@ -32,7 +34,6 @@ export function LineRow({
   onPick,
   onUndo,
   onSome,
-  onCantSupply,
   onNote,
 }: {
   line: OrderLine
@@ -45,7 +46,6 @@ export function LineRow({
   onPick: () => void
   onUndo: () => void
   onSome: () => void
-  onCantSupply: () => void
   onNote: () => void
 }) {
   const mode = pickModeOf(line)
@@ -57,7 +57,6 @@ export function LineRow({
         "grid grid-cols-[28px_64px_minmax(0,1fr)_auto] items-center gap-4 rounded-lg border px-4 py-3.5 transition-colors max-md:grid-cols-[28px_52px_minmax(0,1fr)]",
         mode === "full" && "bg-sidebar",
         mode === "part" && "border-accent2/50",
-        mode === "unavailable" && "border-destructive/40",
         next && "border-primary-fill ring-1 ring-primary-fill",
         scanned && "ef-flash",
       )}
@@ -91,6 +90,11 @@ export function LineRow({
             <span className="whitespace-nowrap">{line.refundedQuantity} refunded</span>
           ) : null}
           {line.pickNote ? <span className="whitespace-nowrap">“{line.pickNote}”</span> : null}
+          {line.toBuyQuantity ? (
+            <Badge variant="warning">
+              {WAREHOUSE_WORDS.notOnShelf}: {line.toBuyQuantity}
+            </Badge>
+          ) : null}
           {next ? <Badge variant="info">Next</Badge> : null}
         </div>
       </div>
@@ -118,15 +122,11 @@ export function LineRow({
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={onSome}>
                       <CircleMinus aria-hidden="true" />
-                      Only some…
+                      Only some so far…
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={onNote}>
                       <NotebookPen aria-hidden="true" />
                       Adjust with a note…
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onSelect={onCantSupply}>
-                      <CircleX aria-hidden="true" />
-                      Can&apos;t supply it
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -140,21 +140,12 @@ export function LineRow({
                 "flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap tabular-nums [&_svg]:size-3.5",
                 mode === "full" && "text-success",
                 mode === "part" && "text-accent2",
-                mode === "unavailable" && "text-destructive",
               )}
             >
-              {mode === "full" ? (
-                <CircleCheck aria-hidden="true" />
-              ) : mode === "part" ? (
-                <CircleMinus aria-hidden="true" />
-              ) : (
-                <CircleX aria-hidden="true" />
-              )}
+              {mode === "full" ? <CircleCheck aria-hidden="true" /> : <CircleMinus aria-hidden="true" />}
               {mode === "full"
                 ? `Picked ${line.gatheredQuantity}`
-                : mode === "part"
-                  ? `${line.gatheredQuantity} of ${line.orderedQuantity} · ${short} short`
-                  : "Can't supply"}
+                : `${line.gatheredQuantity} of ${line.orderedQuantity} · ${short} still to get`}
             </span>
             {editable ? (
               <Button variant="ghost" size="sm" disabled={busy} onClick={onUndo} aria-label={`Undo ${line.name}`}>

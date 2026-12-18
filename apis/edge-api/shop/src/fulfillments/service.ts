@@ -36,26 +36,18 @@ export async function transition(
   actor: Actor,
   fulfillmentId: string,
   to: RequestableTransition,
-  /** Required when `to` is `unfulfillable` (the database enforces it too): back-office decides a refund on it. */
-  reason?: string,
 ): Promise<FulfillmentDetail> {
-  if (to === "unfulfillable" && (reason ?? "").trim() === "") {
-    throw new FulfillmentError("validation", "say why this cannot be supplied");
-  }
-
   const current = await repo.readStatus(fulfillmentId, actor.shopId);
   if (current === null) throw notFound();
 
   if (current === to) return getDetail(actor, fulfillmentId);
 
   if (!isLegalTransition(current, to)) {
-    // Covers `collected` (never a source) and every skipped or backward edge.
+    // Every skipped, backward or departed edge.
     throw new FulfillmentError("conflict", `cannot move a ${current} fulfillment to ${to}`);
   }
 
-  const applied = await repo.transition(
-    fulfillmentId, actor.shopId, current, to, actor.staffId, reason?.trim(),
-  );
+  const applied = await repo.transition(fulfillmentId, actor.shopId, current, to, actor.staffId);
   if (!applied) {
     // Lost the race between read and write: the same rule as above.
     const now = await repo.readStatus(fulfillmentId, actor.shopId);
@@ -70,9 +62,9 @@ export async function transition(
   return getDetail(actor, fulfillmentId);
 }
 
-/** Missing and another shop's are one error (every read is shop-scoped); the handler answers 403. */
+/** Missing and another warehouse's are one error (every read is warehouse-scoped); the handler answers 403. */
 function notFound(): FulfillmentError {
-  return new FulfillmentError("not_found", "fulfillment not found");
+  return new FulfillmentError("not_found", "package not found");
 }
 
 export { isLegalTransition };

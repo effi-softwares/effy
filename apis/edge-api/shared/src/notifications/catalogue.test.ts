@@ -14,10 +14,10 @@ import {
 // Written out, not imported, so adding a type without adding it here fails the exhaustiveness check.
 const ALL: NotificationType[] = [
   "order_paid", "order_ready", "order_out_for_delivery", "order_delivered", "shop_new_order", "run_assigned",
-  "shop_awaiting_pick", "shop_out_of_stock", "shop_low_stock", "shop_refund_proposed", "shop_product_approved",
+  "shop_awaiting_pick", "shop_out_of_stock", "shop_low_stock", "shop_order_cancelled", "shop_product_approved",
   "shop_product_sent_back", "shop_product_held", "shop_product_released", "shop_product_added_by_effy",
   "shop_products_imported", "points_credited", "points_expiring", "order_delivery_changed",
-  "order_refunded", "order_cancelled", "order_items_unavailable", "order_delivery_failed", "order_running_late",
+  "order_refunded", "order_cancelled", "order_not_supplied", "order_sent_by_courier", "order_delivery_failed", "order_running_late",
   "run_changed", "run_withdrawn", "run_opens_soon", "driver_runs_today",
   "run_open", "run_overdue", "run_go_ahead", "delivery_report_closed", "package_hold_settled", "vehicle_cleared",
   "vehicle_changed", "duty_ended", "returns_due", "driver_test", "driver_pin_set", "driver_pin_changed", "driver_pin_cleared",
@@ -123,7 +123,7 @@ describe("notification catalogue (109)", () => {
 
   it("shop notifications open the queue, the order, the product or the catalogue", () => {
     expect(destinationFor("shop_new_order", { entityId: "f1" })).toEqual({ kind: "queue", fulfillmentId: "f1" });
-    expect(destinationFor("shop_refund_proposed", { entityId: "f1" })).toEqual({ kind: "queue", fulfillmentId: "f1" });
+    expect(destinationFor("shop_order_cancelled", { entityId: "f1" })).toEqual({ kind: "queue", fulfillmentId: "f1" });
     expect(destinationFor("shop_awaiting_pick", { entityId: "" })).toEqual({ kind: "queue" });
     for (const t of [
       "shop_out_of_stock", "shop_low_stock", "shop_product_approved", "shop_product_sent_back", "shop_product_held",

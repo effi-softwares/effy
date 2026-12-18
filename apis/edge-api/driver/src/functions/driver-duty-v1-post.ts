@@ -1,6 +1,5 @@
 import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda";
 
-import { announceCollectionShops } from "@effy/edge-shared/live";
 
 import { announce } from "@effy/edge-shared/live";
 import type { AuthedEvent } from "@effy/edge-shared";
@@ -36,8 +35,6 @@ export const handler = async (
       body.acknowledgeHeldPackages === true,
     );
     await announce([{ scope: "ops", kind: "dispatch" }]);
-    // The shops on this driver's collection rounds: "on the way" follows duty (099).
-    await announceCollectionShops([guard.driver.id]);
     return json(200, result, guard.scope);
   } catch (err) {
     if (err instanceof HoldingPackagesError) {

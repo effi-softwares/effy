@@ -23,7 +23,6 @@ export type NotificationType =
   | "shop_awaiting_pick"
   | "shop_out_of_stock"
   | "shop_low_stock"
-  | "shop_refund_proposed"
   // Effy's review decision on a submitted or changed product.
   | "shop_product_approved"
   | "shop_product_sent_back"
@@ -40,7 +39,12 @@ export type NotificationType =
   // Pilot fixes 19-22: push + email, "Order updates". The entity is the refund / failure; the others are the order.
   | "order_refunded"
   | "order_cancelled"
-  | "order_items_unavailable"
+  // 134: a warehouse could not supply the order (cancelled, refunded in full); every courier part was sent. Important:
+  // service notices the customer cannot turn off. The entity is the order.
+  | "order_not_supplied"
+  | "order_sent_by_courier"
+  // 134: another warehouse cancelled an order this warehouse holds a package of. The entity is this package.
+  | "shop_order_cancelled"
   | "order_delivery_failed"
   | "order_running_late"
   | "run_changed"
@@ -210,8 +214,11 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   order_cancelled: {
     ...customerOrder, title: "Order cancelled", body: "Your order was cancelled and refunded. Tap to see it.", destination: theOrder,
   },
-  order_items_unavailable: {
-    ...customerOrder, title: "Some items aren't available", body: "We couldn't get everything in your order. Tap to see what.", destination: theOrder,
+  order_not_supplied: {
+    ...customerOrder, category: "important", title: "Order cancelled", body: "We couldn't supply your order. We're refunding you in full.", destination: theOrder,
+  },
+  order_sent_by_courier: {
+    ...customerOrder, category: "important", title: "Your order is on its way", body: "It was sent by courier. Tap to track it.", destination: theOrder,
   },
   order_delivery_failed: {
     ...customerOrder, title: "We couldn't deliver your order", body: "We'll be in touch to arrange another time.", destination: itsOrder,
@@ -338,9 +345,13 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   },
   // Attention: each opens the screen where the situation is resolved.
   shop_awaiting_pick: { ...shopAttention, category: "orders", title: "Orders waiting to be picked", body: "The pick queue needs attention.", destination: theQueue },
-  shop_out_of_stock: { ...shopAttention, category: "stock", title: "Out of stock", body: "A product has run out.", destination: theProduct },
-  shop_low_stock: { ...shopAttention, category: "stock", title: "Below reorder point", body: "A product is running low.", destination: theProduct },
-  shop_refund_proposed: { ...shopAttention, category: "orders", title: "Refund waiting for approval", body: "A refund needs a manager.", destination: theQueue },
+  shop_out_of_stock: { ...shopAttention, category: "stock", title: "None on shelf", body: "A product has none on the shelf.", destination: theProduct },
+  shop_low_stock: { ...shopAttention, category: "stock", title: "Low on shelf", body: "A product is low on the shelf.", destination: theProduct },
+  // 134: no number or reason on a lock screen; the order page says it.
+  shop_order_cancelled: {
+    audience: "shop", category: "orders", importance: "normal", tag: "shop-order-cancelled", group: "orders",
+    title: "Order cancelled", body: "Stop packing it - the order was cancelled.", destination: theQueue,
+  },
 
   // Review decisions: no product name, price or reason on a lock screen. Their own tag, so an approval is not replaced
   // by a later attention banner.

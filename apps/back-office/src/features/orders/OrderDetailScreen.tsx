@@ -37,6 +37,7 @@ import {
   ORDER_STAGE_WORDS,
   STATUS_WORD,
   timeLeftWords,
+  CANT_SUPPLY_REASON_WORDS,
   type AdminOrderDetailDTO,
   type PackageStatusView,
 } from "@effy/shared-types"
@@ -179,7 +180,9 @@ function OrderPage({
   const customerName = order.customerName ?? order.customerEmail ?? ERASED_CUSTOMER_WORD
   // A failed attempt is not a step on the track: its words are its own (pilot fix 16).
   const stage = CUSTOMER_STAGES.find((s) => s.stage === order.stage) ?? (order.stage === "attempt_failed" ? { stage: order.stage, ...ORDER_STAGE_WORDS.attempt_failed } : undefined)
-  const problems = order.packages.filter((p) => p.statusView?.status === "problem")
+  // 134: a package coming back or that could not be delivered needs a person; a cancelled order says who couldn't supply it.
+  const problems = order.packages.filter((p) => p.statusView?.status === "returning" || p.statusView?.status === "could_not_deliver")
+  const notSupplied = order.packages.find((p) => p.cantSupply !== null)
   const packed = order.packages.filter((p) => p.statusView && p.statusView.status !== "preparing").length
 
   // Refund: from ticked lines, from the customer's request, or from scratch — the one refund form, filled in.
@@ -192,14 +195,31 @@ function OrderPage({
   const notices: BannerStackItem[] = [
     // 130: the card payment is disputed - every role sees it, so nobody promises a refund the bank is deciding.
     ...disputeNotices(order.disputes, order.currency, canRecord),
+    ...(notSupplied?.cantSupply
+      ? [
+          {
+            key: `cant-supply:${notSupplied.fulfillmentId}`,
+            tone: "problem" as const,
+            icon: CircleAlert,
+            title: `${notSupplied.shopName} couldn’t supply it: ${CANT_SUPPLY_REASON_WORDS[notSupplied.cantSupply.reason]}`,
+            children: (
+              <p>
+                {[notSupplied.cantSupply.note, notSupplied.cantSupply.staffName ? `Marked by ${notSupplied.cantSupply.staffName}` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+                {notSupplied.cantSupply.note || notSupplied.cantSupply.staffName ? ". " : ""}
+                The whole order was cancelled and refunded in full - see Payment &amp; refunds.
+              </p>
+            ),
+          },
+        ]
+      : []),
     ...problems.map((p) => ({
       key: `problem:${p.fulfillmentId}`,
       tone: "problem" as const,
       icon: CircleAlert,
-      title: `${p.shopName}’s package: ${p.statusView?.detail ?? "a problem"}`,
-      children: (
-        <p>Its journey under Packages shows where it stopped. Every bag has to be accounted for before it moves on.</p>
-      ),
+      title: `${p.shopName}’s package: ${p.statusView?.word ?? ""}${p.statusView?.detail ? ` - ${p.statusView.detail}` : ""}`,
+      children: <p>Its journey under Packages shows where it stopped.</p>,
     })),
     ...(request
       ? [
@@ -215,16 +235,6 @@ function OrderPage({
                 </blockquote>
               </>
             ),
-          },
-        ]
-      : []),
-    ...(order.proposedRefunds.length > 0
-      ? [
-          {
-            key: "owed",
-            icon: ReceiptText,
-            title: `A refund looks owed: ${order.proposedRefunds.map((p) => `${p.quantity} × ${p.productName}`).join(", ")}`,
-            children: <p>The shop couldn’t supply it. Issue it or dismiss it under Payment &amp; refunds.</p>,
           },
         ]
       : []),
@@ -484,7 +494,7 @@ function OrderPage({
           {
             id: "payment",
             label: "Payment & refunds",
-            count: request || order.proposedRefunds.length > 0 ? 1 : undefined,
+            count: request ? 1 : undefined,
           },
         ]}
         compact={

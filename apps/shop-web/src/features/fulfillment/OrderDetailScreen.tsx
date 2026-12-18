@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-import { isShopManager, PARCEL_ZONE_WORDS } from "@effy/shared-types"
+import { CANT_SUPPLY_REASON_WORDS, PARCEL_ZONE_WORDS, WAREHOUSE_WORDS } from "@effy/shared-types"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { useHotkey } from "@tanstack/react-hotkeys"
@@ -19,7 +19,6 @@ import {
   Phone,
   Plus,
   Printer,
-  ReceiptText,
   RotateCcw,
   ShoppingBag,
   Tag,
@@ -50,7 +49,8 @@ import {
   type BannerStackItem,
 } from "@effy/web-kit/patterns"
 
-import { sessionQuery } from "@/features/auth/queries"
+import { dayWords } from "@/features/batch/model"
+import { printPackSheets } from "@/features/batch/printPackSheets"
 import { api } from "@/lib/api"
 import { track } from "@/lib/telemetry"
 
@@ -59,22 +59,20 @@ import { ItemsAndFulfilment } from "./components/ItemsAndFulfilment"
 import { OrderNoteDialog, OrderTagsDialog } from "./components/OrderNotesAndTags"
 import { PaymentPill } from "./components/OrderPill"
 import { PackBags } from "./components/PackBags"
-import { RefundSheet } from "./components/RefundSheet"
-import { CantSupplyDialog, stateNote } from "./components/StateControl"
+import { CantSupplyDialog } from "./components/CantSupplyDialog"
+import { stateNote } from "./components/StateControl"
 import { useOrderNeighbours } from "./components/useOrderNeighbours"
-import { canDeclareUnfulfillable } from "./model"
+import { canCantSupply } from "./model"
 import {
   canPick,
   formatMoney,
   formatWhen,
   paymentMethodText,
   pickModeOf,
-  refundableQuantity,
   validateOrdersSearch,
   type OrderDetail,
   type OrdersSearch,
 } from "./orderConsole"
-import { printPickLists } from "./pickList"
 import { orderDetailQuery, useTransitionFulfillment } from "./queries"
 
 const SECTIONS = [
@@ -82,9 +80,6 @@ const SECTIONS = [
   { id: "bags", icon: ShoppingBag, title: "Bags & labels" },
   { id: "notes", icon: MessageSquare, title: "Team notes" },
 ] as const
-
-/** Inside this, the ready-by time is pressing (orange); past it, a problem (rose). */
-const SOON_MINUTES = 30
 
 export function OrderDetailScreen({ fulfillmentId }: { fulfillmentId: string }) {
   const search = validateOrdersSearch(useSearch({ strict: false }) as Record<string, unknown>)
@@ -111,7 +106,7 @@ export function OrderDetailScreen({ fulfillmentId }: { fulfillmentId: string }) 
         label="Loading order"
         railTitle="About this order"
         back={back}
-        facts={["Ready by", "Collected by", "Lines picked", "Bags", "Your items"]}
+        facts={["Delivery day", "Goes with", "Lines picked", "Bags", "Your items"]}
         sections={SECTIONS}
         rail={["Where it is", "Customer", "Your money", "Tags"]}
       />
@@ -123,12 +118,10 @@ export function OrderDetailScreen({ fulfillmentId }: { fulfillmentId: string }) 
 function OrderPage({ detail, search, back }: { detail: OrderDetail; search: OrdersSearch; back: HeaderBack }) {
   const navigate = useNavigate()
   useHeaderDetail(detail.orderNumber)
-  const { data: session } = useQuery(sessionQuery)
   const transition = useTransitionFulfillment(detail.id)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [tagsOpen, setTagsOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
-  const [refundOpen, setRefundOpen] = useState(false)
   const [fulfilOpen, setFulfilOpen] = useState(false)
 
   useEffect(() => {
@@ -136,19 +129,20 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per portion, not per status change
   }, [detail.id])
 
-  // A courtesy, not the gate. The backend decides from the platform record.
-  const canRefund = session?.status === "signed-in" && isShopManager(session.identity.roles)
-  const refundable = canRefund && detail.lines.some((l) => refundableQuantity(l) > 0)
   const currency = detail.money.currency
   const units = detail.lines.reduce((n, l) => n + l.orderedQuantity, 0)
   const modes = detail.lines.map((l) => pickModeOf(l))
-  const picked = modes.filter((m) => m !== "none").length
-  const short = modes.filter((m) => m === "part" || m === "unavailable").length
+  const picked = modes.filter((m) => m === "full").length
+  const toBuy = detail.lines.filter((l) => (l.toBuyQuantity ?? 0) > 0).length
   const picking = canPick(detail.status)
   const printed = detail.parcels.filter((p) => p.printed.count > 0).length
-  const due = dueOf(detail.readyBy, picking)
   const note = stateNote(detail.status)
   const goesWith = detail.deliveredBy === "courier" ? "A courier" : "An Effy driver"
+  const day = dayWords(detail.deliveryDay)
+  const printSheet = () =>
+    void printPackSheets({ fulfillmentId: detail.id }).then(({ printed: n }) =>
+      track({ name: "pack_sheets_printed", scope: "one", count: n }),
+    )
 
   const nb = useOrderNeighbours(detail.id, search)
   const open = (to: { id: string; search: OrdersSearch } | null) =>
@@ -158,49 +152,62 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
   useHotkey("R", () => detail.status === "picking" && setFulfilOpen(true), { ignoreInputs: true })
 
   const notices: BannerStackItem[] = [
-    ...(due?.tone === "over"
+    ...(detail.handoff.cantSupply
       ? [
           {
-            key: "late",
+            key: "cant",
             tone: "problem" as const,
             icon: CircleAlert,
-            title: `It’s ${due.minutes} ${due.minutes === 1 ? "minute" : "minutes"} past its ready-by time`,
+            title: `Couldn’t supply: ${CANT_SUPPLY_REASON_WORDS[detail.handoff.cantSupply.reason]}`,
             children: (
-              <p>{goesWith} is coming for it. Finish the last lines, or say what you can’t supply and mark it ready.</p>
+              <p>
+                {detail.handoff.cantSupply.note ? `${detail.handoff.cantSupply.note} · ` : ""}
+                The whole order was cancelled and the customer refunded in full
+                {detail.handoff.cantSupply.by ? ` · by ${detail.handoff.cantSupply.by}` : ""}.
+              </p>
             ),
           },
         ]
-      : detail.atRisk
+      : note
         ? [
             {
-              key: "risk",
-              tone: "problem" as const,
-              icon: CircleAlert,
-              title: "At risk of missing its collection",
-              children: <p>Pack it by {formatWhen(detail.readyBy)}.</p>,
+              key: "state",
+              tone:
+                detail.status === "could_not_deliver" || detail.status === "returning"
+                  ? ("problem" as const)
+                  : ("info" as const),
+              icon: Info,
+              title: note,
             },
           ]
         : []),
-    ...(note
+    ...(detail.waitingForRest
+      ? [{ key: "rest", icon: Info, title: WAREHOUSE_WORDS.waitingForRest, children: <p>Another part of this order isn’t ready yet. Keep this one packed.</p> }]
+      : []),
+    ...(toBuy > 0 && picking
       ? [
           {
-            key: "state",
-            tone: detail.status === "unfulfillable" ? ("problem" as const) : ("info" as const),
+            key: "buy",
             icon: Info,
-            title: note,
+            title: toBuy === 1 ? "One line wasn’t on the shelf" : `${toBuy} lines weren’t on the shelf`,
+            children: <p>Buy them from the supplier: they are on the buy list. The order still goes out whole.</p>,
           },
         ]
       : []),
-    ...(short > 0 && picking
+    ...(detail.handoff.courier
       ? [
           {
-            key: "short",
-            icon: Info,
-            title: short === 1 ? "One line is short" : `${short} lines are short`,
-            children: (
+            key: "courier",
+            icon: Truck,
+            title: `${WAREHOUSE_WORDS.sent} ${formatWhen(detail.handoff.courier.sentAt)}`,
+            children: detail.handoff.courier.trackingUrl ? (
               <p>
-                Effy tells the customer and refunds them for what you couldn’t supply. You’re paid for what you send.
+                <a href={detail.handoff.courier.trackingUrl} target="_blank" rel="noreferrer" className="link">
+                  Track the parcel
+                </a>
               </p>
+            ) : (
+              <p>No tracking link was added.</p>
             ),
           },
         ]
@@ -217,32 +224,17 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
               <div>
                 <PackageStatusPill view={detail.statusView} />
               </div>
-              {due?.tone === "over" ? (
-                <div className="grid gap-1 rounded-lg bg-destructive-soft px-4 py-3 text-sm">
-                  <b className="font-semibold text-destructive">
-                    {due.minutes} {due.minutes === 1 ? "minute" : "minutes"} past {formatWhen(detail.readyBy)}
-                  </b>
-                  <span>
-                    {goesWith} is still coming. If you can’t finish, say what you can’t supply and mark it ready.
-                  </span>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {picking ? (
-                    <>
-                      Pack it by <b className="font-semibold text-foreground">{formatWhen(detail.readyBy)}</b>
-                      {due?.tone === "soon" ? (
-                        <span className="text-accent2"> — {due.words.replace(/^in /, "")} left</span>
-                      ) : null}
-                      . {goesWith} collects it.
-                    </>
-                  ) : detail.status === "ready_for_pickup" ? (
-                    `Ready. ${goesWith} collects it — keep chilled and frozen bags cold until then.`
-                  ) : (
-                    `${goesWith} has it. Nothing more to do.`
-                  )}
-                </p>
-              )}
+              <p className="text-sm text-muted-foreground">
+                {picking ? (
+                  <>
+                    Packed for <b className="font-semibold text-foreground">{day}</b>. {goesWith} takes it.
+                  </>
+                ) : detail.status === "ready_for_pickup" || detail.status === "returned" ? (
+                  `Ready for ${day}. ${goesWith} takes it — keep chilled and frozen bags cold until then.`
+                ) : (
+                  "It has left your hands. Nothing more to do."
+                )}
+              </p>
             </div>
           </InspectorSection>
           <InspectorSection title="Customer">
@@ -308,17 +300,6 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
             <p className="mt-3 text-xs text-muted-foreground">
               {paymentMethodText(detail.payment)} · {formatMoney(detail.payment.amount, currency)} captured at checkout
             </p>
-            {refundable ? (
-              <Button
-                variant="outline"
-                className="mt-4 w-full"
-                data-tour="order.refund"
-                onClick={() => setRefundOpen(true)}
-              >
-                <ReceiptText aria-hidden="true" />
-                Refund
-              </Button>
-            ) : null}
           </InspectorSection>
           <InspectorSection
             tour="order.tags"
@@ -355,12 +336,6 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
           <>
             <span className="font-mono tracking-[-.03em]">{detail.orderNumber}</span>
             <PackageStatusPill view={detail.statusView} />
-            {detail.atRisk ? (
-              <Badge variant="destructive">
-                <CircleAlert aria-hidden="true" />
-                At risk
-              </Badge>
-            ) : null}
           </>
         }
         meta={
@@ -382,12 +357,11 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
             <ActivityButton />
             <MoreActions
               actions={[
-                { label: "Print pick list", icon: Printer, onSelect: () => printPickList(detail) },
+                { label: "Print pack sheet", icon: Printer, onSelect: printSheet },
                 { label: "Edit tags", icon: Tag, onSelect: () => setTagsOpen(true) },
-                refundable ? { label: "Refund…", icon: ReceiptText, onSelect: () => setRefundOpen(true) } : null,
-                canDeclareUnfulfillable(detail.status)
+                canCantSupply(detail.status)
                   ? {
-                      label: "Can't supply it…",
+                      label: `${WAREHOUSE_WORDS.cantSupply}…`,
                       icon: CircleAlert,
                       destructive: true,
                       onSelect: () => setCancelOpen(true),
@@ -402,30 +376,24 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
       <RecordFacts
         facts={[
           {
-            key: "ready",
-            label: "Ready by",
-            value: <span className={due ? DUE_TONE[due.tone] : undefined}>{formatWhen(detail.readyBy)}</span>,
-            note: due ? (
-              <span className={DUE_TONE[due.tone]}>{due.words}</span>
-            ) : detail.status === "ready_for_pickup" ? (
-              "Ready"
-            ) : (
-              "Gone"
-            ),
+            key: "day",
+            label: "Delivery day",
+            value: day,
+            note: detail.statusView.word,
           },
           {
             key: "with",
-            label: "Collected by",
+            label: "Goes with",
             value: detail.deliveredBy === "courier" ? "Courier" : "Effy driver",
-            note: "—",
+            note: detail.deliveredBy === "courier" ? WAREHOUSE_WORDS.courierSendByHand : "—",
           },
           {
             key: "lines",
             label: "Lines picked",
             value: `${picked} of ${detail.lines.length}`,
             note:
-              short > 0
-                ? `${short} short`
+              toBuy > 0
+                ? `${toBuy} to buy`
                 : picked === detail.lines.length
                   ? "Every line accounted for"
                   : `${detail.lines.length - picked} to go`,
@@ -565,7 +533,7 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
             : []),
           ...(detail.status === "picking"
             ? [
-                { label: "Can't supply…", tour: "order.cant-supply", onClick: () => setCancelOpen(true) },
+                { label: `${WAREHOUSE_WORDS.cantSupply}…`, tour: "order.cant-supply", onClick: () => setCancelOpen(true) },
                 {
                   label: "Mark ready",
                   icon: PackageCheck,
@@ -586,9 +554,6 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
                 },
               ]
             : []),
-          ...(!picking && detail.status !== "ready_for_pickup" && refundable
-            ? [{ label: "Refund…", icon: ReceiptText, onClick: () => setRefundOpen(true) }]
-            : []),
         ]}
       />
 
@@ -603,42 +568,11 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
         fileName={`order-${detail.orderNumber}-activity`}
       />
       <FulfilDialog detail={detail} open={fulfilOpen} onOpenChange={setFulfilOpen} />
-      <CantSupplyDialog targets={[detail]} open={cancelOpen} onOpenChange={setCancelOpen} />
+      <CantSupplyDialog target={detail} open={cancelOpen} onOpenChange={setCancelOpen} />
       <OrderTagsDialog fulfillmentId={detail.id} tags={detail.tags} open={tagsOpen} onOpenChange={setTagsOpen} />
       <OrderNoteDialog fulfillmentId={detail.id} open={noteOpen} onOpenChange={setNoteOpen} />
-      {canRefund ? (
-        <RefundSheet
-          detail={{
-            id: detail.id,
-            orderId: detail.orderId,
-            orderNumber: detail.orderNumber,
-            currency,
-            lines: detail.lines,
-          }}
-          open={refundOpen}
-          onOpenChange={setRefundOpen}
-        />
-      ) : null}
     </RecordPage>
   )
-}
-
-const DUE_TONE = { calm: "", soon: "text-accent2", over: "font-medium text-destructive" } as const
-
-/** The ready-by time while the package is still being packed: how long is left, or how late it is. */
-function dueOf(
-  readyBy: string | null,
-  picking: boolean,
-  now = Date.now(),
-): { tone: keyof typeof DUE_TONE; minutes: number; words: string } | null {
-  if (!picking || !readyBy) return null
-  const minutes = Math.round((Date.parse(readyBy) - now) / 60_000)
-  if (minutes < 0) return { tone: "over", minutes: -minutes, words: `${-minutes} min late` }
-  return {
-    tone: minutes <= SOON_MINUTES ? "soon" : "calm",
-    minutes,
-    words: minutes >= 120 ? `in ${Math.round(minutes / 60)} h` : `in ${minutes} min`,
-  }
 }
 
 /** The package's own lines, four at a glance — its header's picture. */
@@ -769,24 +703,3 @@ function addressText(detail: OrderDetail): string {
     .join("\n")
 }
 
-function printPickList(detail: OrderDetail) {
-  printPickLists(
-    [
-      {
-        orderNumber: detail.orderNumber,
-        recipientName: detail.delivery.recipientName,
-        deliveredBy: detail.deliveredBy,
-        readyBy: detail.readyBy,
-        lines: detail.lines.map((l) => ({
-          name: l.name,
-          variantLabel: l.variantLabel,
-          variantCode: l.variantCode,
-          sku: l.sku,
-          quantity: l.orderedQuantity,
-          storageClass: l.storageClass,
-        })),
-      },
-    ],
-    `Pick list ${detail.orderNumber}`,
-  )
-}

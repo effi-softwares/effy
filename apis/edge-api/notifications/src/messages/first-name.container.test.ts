@@ -37,7 +37,7 @@ d("115 - the first name, end to end", () => {
     transact = transactorFor(pool);
     await pool.query(`INSERT INTO public.customer (cognito_sub, email, given_name) VALUES ($1, 'sam@example.test', 'Sam'), ($2, 'none@example.test', NULL)`, [subs.sam, subs.nameless]);
     await pool.query(`INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ($1, 'Riley Jones', 'riley@effyshopping.com')`, [subs.driver]);
-    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('FNS', 'Shop') RETURNING id::text AS id`)).rows[0]!.id;
+    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('FNS', 'Shop', -37.8136, 144.9631) RETURNING id::text AS id`)).rows[0]!.id;
     await pool.query(`INSERT INTO public.shop_staff (cognito_sub, email, name, shop_id) VALUES ($1, 'kim@shop.test', 'Kim Lee', $2)`, [subs.shop, shop]);
 
     messageId = (await pool.query<{ id: string }>(

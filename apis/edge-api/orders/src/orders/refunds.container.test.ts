@@ -13,7 +13,7 @@ vi.mock("../../../shared/src/lib/db", () => ({
   pingDatabase: async () => undefined,
 }));
 
-import { proposedRefunds, refundRequest, refunds } from "./refunds";
+import { refundRequest, refunds } from "./refunds";
 import { getOrder } from "./service";
 
 const RUN = process.env.CONTAINER_TESTS === "1";
@@ -46,7 +46,7 @@ describe.skipIf(!RUN)("refund reads - against real PostgreSQL and the real migra
     await pool.query(
       `INSERT INTO public.customer (id, cognito_sub, email) VALUES ($1,'sub-1','a@b.c')`, [CUST]);
     await pool.query(
-      `INSERT INTO public.shop (id, code, name) VALUES ($1,'S1','Shop One')`, [SHOP]);
+      `INSERT INTO public.shop (id, code, name, latitude, longitude) VALUES ($1,'S1','Shop One', -37.8136, 144.9631)`, [SHOP]);
     await pool.query(
       `INSERT INTO public."order" (id, customer_id, order_number, status, item_subtotal_amount,
          delivery_fee_amount, grand_total_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
@@ -69,86 +69,6 @@ SELECT p.id FROM p`, [PRODUCT, SHOP]);
     await pool.query(
       `INSERT INTO public.shop_fulfillment (id, order_id, shop_id, item_count, subtotal_amount)
        VALUES ($1,$2,$3,3,30)`, [FULFILMENT, ORDER, SHOP]);
-  });
-
-  async function recordShortfall(unavailable: number) {
-    await pool.query(
-      `INSERT INTO public.fulfillment_item (shop_fulfillment_id, order_item_id, ordered_quantity, unavailable_quantity)
-       VALUES ($1,$2,3,$3)
-       ON CONFLICT (shop_fulfillment_id, order_item_id)
-       DO UPDATE SET unavailable_quantity = EXCLUDED.unavailable_quantity`,
-      [FULFILMENT, ITEM, unavailable]);
-  }
-
-  describe("a pick shortfall proposes a refund (FR-004a)", () => {
-    it("derives the items and the amount from the shortfall and the receipt", async () => {
-      await recordShortfall(2);
-      const rows = await proposedRefunds(ORDER);
-
-      expect(rows).toHaveLength(1);
-      expect(rows[0]!.quantity).toBe(2);
-      // Priced from the receipt line, so a later price change cannot change what is owed.
-      expect(rows[0]!.amount).toBe("20.00");
-      expect(rows[0]!.product_name).toBe("Milk");
-    });
-
-    // The proposal is derived, so editing the shortfall re-derives it.
-    it("yields ONE proposal however many times the picker edits the shortfall", async () => {
-      await recordShortfall(1);
-      await recordShortfall(2);
-      await recordShortfall(3);
-
-      const rows = await proposedRefunds(ORDER);
-      expect(rows).toHaveLength(1);
-      expect(rows[0]!.quantity, "the latest shortfall, not three stale proposals").toBe(3);
-    });
-
-    it("disappears once the shortfall is refunded", async () => {
-      await recordShortfall(2);
-      const { rows } = await pool.query<{ id: string }>(
-        `INSERT INTO public.refund (order_id, kind, amount, reason, status, idempotency_key,
-           actor_kind, actor_sub)
-         VALUES ($1,'item',20,'item_not_supplied','submitted','k1','back_office','staff') RETURNING id`,
-        [ORDER]);
-      await pool.query(
-        `INSERT INTO public.refund_line (refund_id, order_item_id, quantity, amount)
-         VALUES ($1,$2,2,20)`, [rows[0]!.id, ITEM]);
-
-      expect(await proposedRefunds(ORDER)).toHaveLength(0);
-    });
-
-    it("survives a PARTIAL refund - only the remainder is still a decision", async () => {
-      await recordShortfall(3);
-      const { rows } = await pool.query<{ id: string }>(
-        `INSERT INTO public.refund (order_id, kind, amount, reason, status, idempotency_key,
-           actor_kind, actor_sub)
-         VALUES ($1,'item',10,'item_not_supplied','submitted','k2','back_office','staff') RETURNING id`,
-        [ORDER]);
-      await pool.query(
-        `INSERT INTO public.refund_line (refund_id, order_item_id, quantity, amount)
-         VALUES ($1,$2,1,10)`, [rows[0]!.id, ITEM]);
-
-      const proposals = await proposedRefunds(ORDER);
-      expect(proposals, "two of the three units are still owed").toHaveLength(1);
-    });
-
-    // A dismissal is the one fact the derivation cannot hold: a person looked and said no.
-    it("is suppressed once a human dismisses it, and no money has moved", async () => {
-      await recordShortfall(2);
-      await pool.query(
-        `INSERT INTO public.refund_proposal_dismissal
-           (shop_fulfillment_id, order_item_id, dismissed_by, reason)
-         VALUES ($1,$2,'staff-1','customer declined')`, [FULFILMENT, ITEM]);
-
-      expect(await proposedRefunds(ORDER)).toHaveLength(0);
-      const { rows } = await pool.query(`SELECT count(*)::int AS n FROM public.refund`);
-      expect(rows[0]!.n, "a dismissal must never move money").toBe(0);
-    });
-
-    it("proposes nothing when the picker found everything", async () => {
-      await recordShortfall(0);
-      expect(await proposedRefunds(ORDER)).toHaveLength(0);
-    });
   });
 
   describe("reading refunds on an order", () => {
@@ -231,8 +151,7 @@ SELECT p.id FROM p`, [PRODUCT, SHOP]);
       expect(o!.refundableAmount).toBe("0.00");
     });
 
-    it("carries the derived proposals and the customer's open request", async () => {
-      await recordShortfall(2);
+    it("carries the customer's open request", async () => {
       const { rows } = await pool.query<{ id: string }>(
         `INSERT INTO public.refund_request (order_id, customer_id, message, status)
          VALUES ($1,$2,'Two cartons were missing','open') RETURNING id`, [ORDER, CUST]);
@@ -241,49 +160,9 @@ SELECT p.id FROM p`, [PRODUCT, SHOP]);
          VALUES ($1,$2,2)`, [rows[0]!.id, ITEM]);
 
       const o = await getOrder(ORDER);
-      expect(o!.proposedRefunds).toHaveLength(1);
-      expect(o!.proposedRefunds[0]!.amount).toBe("20.00");
       expect(o!.refundRequest!.message).toBe("Two cartons were missing");
       // The request's items must survive the second query hop.
       expect(o!.refundRequest!.items[0]!.productName).toBe("Milk");
-    });
-  });
-
-  /** An unsuppliable portion is the most urgent item: the customer is out of pocket while it waits. */
-  describe("a shop that cannot supply its portion (US6)", () => {
-    async function markUnfulfillable() {
-      await pool.query(
-        `UPDATE public.shop_fulfillment
-            SET status = 'unfulfillable', unfulfillable_reason = 'the chiller failed overnight'
-          WHERE id = $1`,
-        [FULFILMENT],
-      );
-    }
-
-    it("puts the order in front of staff as awaiting a refund decision", async () => {
-      const before = await getOrder(ORDER);
-      expect(before!.awaiting).not.toBe("refund_decision");
-
-      await markUnfulfillable();
-      const after = await getOrder(ORDER);
-      expect(after!.awaiting).toBe("refund_decision");
-    });
-
-    // It outranks the others: an order can wait on several things, and this says which comes first.
-    it("outranks awaiting an arrival on the same order", async () => {
-      await markUnfulfillable();
-      const o = await getOrder(ORDER);
-      expect(o!.awaiting).toBe("refund_decision");
-    });
-
-    // It moves no money; a person decides the refund.
-    it("moves no money - it only asks for a decision", async () => {
-      await markUnfulfillable();
-      const o = await getOrder(ORDER);
-
-      expect(o!.refunds).toEqual([]);
-      expect(o!.refundedAmount).toBe("0.00");
-      expect(o!.refundableAmount).toBe("30.00");
     });
   });
 });

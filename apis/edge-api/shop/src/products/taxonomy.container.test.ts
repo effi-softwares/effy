@@ -86,7 +86,7 @@ d("101 — shop products in the category-driven catalogue", () => {
   });
 
   beforeEach(async () => {
-    shopId = await one(`INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id::text`, [`S${randomUUID().slice(0, 6)}`]);
+    shopId = await one(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id::text`, [`S${randomUUID().slice(0, 6)}`]);
   });
 
   it("files a product only in a leaf", async () => {

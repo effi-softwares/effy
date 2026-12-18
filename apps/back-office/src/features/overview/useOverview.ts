@@ -9,7 +9,7 @@ import { feedbackListQuery } from "@/features/feedback/queries"
 import { orderViewCountsQuery, ordersTodayQuery } from "@/features/orders/queries"
 import { reviewQueueQuery } from "@/features/product-review/queries"
 
-import { ageWords, briefOf, comingUp, cutoffToday, localHours, plural, stillToGo, type AttentionRow } from "./model"
+import { ageWords, briefOf, comingUp, cutoffToday, localHours, plural, problemsIn, stillToGo, type AttentionRow } from "./model"
 
 /**
  * Every read the Overview makes, joined into the attention rows, the sentence and what is coming up. 133: the day is
@@ -28,7 +28,7 @@ export function useOverview(now: number) {
   const day = today.data
   const effy = day?.packages.effy
   const courier = day?.packages.courier
-  const problems = effy && courier ? Number(effy.problem) + Number(courier.problem) : undefined
+  const problems = effy && courier ? problemsIn(effy) + problemsIn(courier) : undefined
 
   const rows: AttentionRow[] = [
     {
@@ -36,21 +36,10 @@ export function useOverview(now: number) {
       tier: "stop",
       n: problems,
       failed: today.isError,
-      title: "Packages with a problem",
+      title: "Deliveries that went wrong",
       desc: effy && courier
-        ? `${plural(Number(effy.problem), "Effy package")} · ${plural(Number(courier.problem), "courier package")}`
-        : "Stopped somewhere on the way and waiting for someone",
-      age: null,
-      old: false,
-      items: [],
-    },
-    {
-      id: "refund",
-      tier: "soon",
-      n: views.data ? Number(views.data.refundDecision) : undefined,
-      failed: views.isError,
-      title: "Refund decisions",
-      desc: "Customers asked for a refund, or a shop recorded items as not supplied",
+        ? `${plural(problemsIn(effy), "Effy package")} · ${plural(problemsIn(courier), "courier package")}`
+        : "Returning or could not be delivered, waiting for someone",
       age: null,
       old: false,
       items: [],

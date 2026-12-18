@@ -40,7 +40,7 @@ describe.skipIf(!RUN)("Availability — real PostgreSQL, real migrations", () =>
 
   beforeEach(async () => {
     await pool.query(`TRUNCATE public.shop, public.category RESTART IDENTITY CASCADE`);
-    await pool.query(`INSERT INTO public.shop (id, code, name) VALUES ($1,'S1','Shop One'), ($2,'S2','Shop Two')`, [SHOP, OTHER_SHOP]);
+    await pool.query(`INSERT INTO public.shop (id, code, name, latitude, longitude) VALUES ($1,'S1','Shop One', -37.8136, 144.9631), ($2,'S2','Shop Two', -37.8136, 144.9631)`, [SHOP, OTHER_SHOP]);
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('dairy','Dairy')`);
   });
 

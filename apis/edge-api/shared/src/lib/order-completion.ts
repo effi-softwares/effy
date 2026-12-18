@@ -1,9 +1,9 @@
-// "Is this order finished, and if so tell the customer": one implementation for the driver's proof and
-// back-office's recorded arrival. A rollup, not a max: an order is finished only when every package has
-// arrived, the same rule `stageFor` applies to the customer's progress word.
+// "Is this order finished, and if so tell the customer": one implementation for every step that delivers a package
+// (spec C's drop). A rollup, not a max: an order is finished only when every package still coming is delivered.
 
 import type { Queryable } from "./db";
 import { notify } from "../notifications/notify";
+import { customerStageOf, orderStageOf } from "../status/customer-stage";
 
 /**
  * Notifies "your order arrived" only for the last package, in the arrival's own transaction: one notification,
@@ -14,21 +14,13 @@ export async function enqueueOrderDeliveredIfComplete(
   tx: Queryable,
   orderId: string,
 ): Promise<boolean> {
-  // Complete ⇔ no package still coming lacks an arrival row, and at least one came. A package that cannot be supplied
-  // or was withdrawn is coming no more (pilot fix 15): it used to hold the order open, so "delivered" was never sent.
+  // Complete ⇔ every package still coming is delivered, and at least one is (134: the stored state says so).
   const complete = await tx.query<{ complete: boolean }>(
     `SELECT NOT EXISTS (
-       SELECT 1
-         FROM public.shop_fulfillment sf
-    LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
-        WHERE sf.order_id = $1
-          AND sf.status <> ALL($2::text[])
-          AND pa.id IS NULL
+       SELECT 1 FROM public.shop_fulfillment sf
+        WHERE sf.order_id = $1 AND sf.status <> ALL($2::text[]) AND sf.status <> 'delivered'
      ) AND EXISTS (
-       SELECT 1
-         FROM public.shop_fulfillment sf
-         JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
-        WHERE sf.order_id = $1
+       SELECT 1 FROM public.shop_fulfillment sf WHERE sf.order_id = $1 AND sf.status = 'delivered'
      ) AS complete`,
     [orderId, NOT_COMING],
   );
@@ -48,10 +40,10 @@ export async function enqueueOrderDeliveredIfComplete(
 }
 
 /**
- * A package that will never reach the customer: the shop could not supply it, or the order was cancelled. It is left
+ * A package that will never reach the customer: its order was cancelled (134: can't supply cancels the whole order). It is left
  * out of the order's progress and of "is it all delivered" - it finished, without arriving.
  */
-export const NOT_COMING: readonly string[] = ["unfulfillable", "withdrawn"];
+export const NOT_COMING: readonly string[] = ["cant_supply", "withdrawn"];
 
 // What the customer is told: one function for the shopper's page and the back-office console.
 
@@ -59,45 +51,21 @@ export const NOT_COMING: readonly string[] = ["unfulfillable", "withdrawn"];
 export type CustomerOrderStage = import("@effy/shared-types").OrderStage;
 
 /** `ready_for_pickup` scores 1, not 2: packed on a shelf, possibly until tomorrow, it has not left. */
-const STAGE_RANK: Record<string, number> = {
-  pending: 0,
-  received: 1,
-  picking: 1,
-  ready_for_pickup: 1,
-  collected: 2,
-  delivered: 3,
-};
-const STAGE_BY_RANK: readonly CustomerOrderStage[] = ["confirmed", "packing", "on_the_way", "delivered"];
-
 /**
- * ⚠ COARSE: from shop statuses alone, so it cannot see the hub or a failed attempt. The word customers are SHOWN is
- * `orderStages` (`status/customer-stage.ts`, pilot fix 16); this one only decides whether a package move is worth a live
- * refresh of the customer's page (`customerViewChanged`).
- * The least advanced package's, revealing nothing of the fulfilment structure.
- * Packages that are not coming are left out (pilot fix 15): one the shop could not supply used to score 0 and pin the
- * order at "Confirmed" for good. With nothing left that is coming, the order says "Confirmed".
+ * The customer's word from stored package states alone (134: the stored state IS where a package is, so this is the
+ * same rule as `orderStages`, applied to states already in hand). Decides whether a package move is worth a live
+ * refresh of the customer's page (`customerViewChanged`). Packages that are not coming are left out (pilot fix 15).
  */
 export function stageFor(statuses: readonly string[]): CustomerOrderStage {
-  const coming = statuses.filter((s) => !NOT_COMING.includes(s));
-  if (coming.length === 0) return "confirmed";
-  let least = 3;
-  for (const s of coming) {
-    // An unrecognised status scores 0, so it can never advance anyone's view.
-    least = Math.min(least, STAGE_RANK[s] ?? 0);
-  }
-  return STAGE_BY_RANK[least]!;
+  return orderStageOf(statuses.map((s) => customerStageOf({ shopStatus: s, cancelCause: null })));
 }
 
 /**
- * Did moving these packages change the customer's word? `before` is `after` with the moved packages set
- * back. Because the stage is the least advanced package's, a split order is told exactly as often as a
- * single-shop one.
+ * Did moving these packages change the customer's word? `before` is `after` with the moved packages set back. Because
+ * the stage is the least advanced package's, a split order is told exactly as often as a single-warehouse one.
  */
 export function customerViewChanged(before: readonly string[], after: readonly string[]): boolean {
-  if (stageFor(before) !== stageFor(after)) return true;
-  // A package that can no longer be supplied changes the page even when the word does not: its items show as not
-  // supplied (pilot fix 15).
-  return before.some((s, i) => (s === "unfulfillable") !== (after[i] === "unfulfillable"));
+  return stageFor(before) !== stageFor(after);
 }
 
 /** Advisory (the cancel re-decides under the row lock). Closes when any shop begins. */

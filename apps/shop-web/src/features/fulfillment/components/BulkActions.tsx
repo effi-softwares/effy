@@ -14,7 +14,6 @@ import type { OrderRow } from "../orderConsole"
 import { invalidateOrders } from "../queries"
 import { getOrder, recordParcelPrints, setOrderTags, transitionFulfillment } from "../repo"
 import { printLabels, rememberedLayout, type PrintJob } from "../labels/printer"
-import { CantSupplyDialog } from "./StateControl"
 
 export function BulkActions({
   rows,
@@ -31,7 +30,6 @@ export function BulkActions({
   const [running, setRunning] = useState(false)
   const [tagOpen, setTagOpen] = useState(false)
   const [tag, setTag] = useState("")
-  const [cancelOpen, setCancelOpen] = useState(false)
 
   const candidates = bulkCandidates(rows, selected)
   const chosen = rows.filter((r) => selected.has(r.id))
@@ -128,9 +126,6 @@ export function BulkActions({
       <BarButton disabled={running} onClick={() => onExport(chosen)}>
         Export
       </BarButton>
-      <BarButton disabled={running} onClick={() => setCancelOpen(true)}>
-        Can&apos;t supply
-      </BarButton>
 
       <DesignSheet
         open={tagOpen}
@@ -156,8 +151,6 @@ export function BulkActions({
           />
         </SheetField>
       </DesignSheet>
-
-      <CantSupplyDialog targets={chosen} open={cancelOpen} onOpenChange={setCancelOpen} onDone={onClear} />
     </>
   )
 }

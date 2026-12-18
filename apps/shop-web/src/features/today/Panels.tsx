@@ -1,11 +1,19 @@
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 import { Link } from "@tanstack/react-router"
-import { ArrowRight, BarChart3, ClipboardList, Package, Printer, ScanLine, type LucideIcon } from "lucide-react"
+import { ArrowRight, BarChart3, ClipboardList, Printer, ScanLine, ShoppingCart, Truck, Undo2, type LucideIcon } from "lucide-react"
 
 import { cn } from "@effy/design-system"
-import { Button, Tabs, TabsList, TabsTrigger } from "@effy/design-system/ui"
-import { DELIVERED_BY_WORDS, STATUS_WORD, type PackageStatus, type ShopTodayDTO } from "@effy/shared-types"
+import { Button } from "@effy/design-system/ui"
+import {
+  DELIVERED_BY_WORDS,
+  STATUS_WORD,
+  WAREHOUSE_WORDS,
+  fixedAtLine,
+  notFinalLine,
+  type PackageStatus,
+  type ShopTodayDTO,
+} from "@effy/shared-types"
 import { Bone, Loading } from "@effy/web-kit/patterns"
 
 import { BoardSection } from "@/components/console/BoardSection"
@@ -101,49 +109,47 @@ const initials = (name: string | null) =>
         .toUpperCase()
     : "?"
 
-// ---- where today's orders are ---------------------------------------------------------------------------------------
+// ---- today's batch --------------------------------------------------------------------------------------------------
 
-/** The eight words a package moves through, in order; Cancelled is counted under the bar. */
+/** The words a package moves through, in order; Cancelled is counted under the bar. */
 const FLOW: readonly [PackageStatus, string][] = [
   ["preparing", "--pkg-preparing"],
   ["ready", "--pkg-ready"],
   ["with_driver", "--pkg-with-driver"],
-  ["at_hub", "--pkg-at-hub"],
-  ["out_for_delivery", "--pkg-out"],
-  ["with_carrier", "--pkg-carrier"],
+  ["sent_by_courier", "--pkg-sent"],
   ["delivered", "--pkg-delivered"],
-  ["problem", "--pkg-problem"],
+  ["returning", "--pkg-returning"],
+  ["could_not_deliver", "--pkg-could-not-deliver"],
 ]
 
-type Who = "all" | "effy_driver" | "courier"
-
-/** Every order that came in today, after it leaves your hands too, in the nine status words. */
+/** Today's batch: every package this warehouse packs for today, in the status words. */
 export function OrdersFlow({ today }: { today: ShopTodayDTO | undefined }) {
-  const [who, setWho] = useState<Who>("all")
-  const p = today?.packages
-  const count = (s: PackageStatus) =>
-    p ? (who === "courier" ? 0 : p.effy_driver[s]) + (who === "effy_driver" ? 0 : p.courier[s]) : 0
+  const batch = today?.batch
+  const by = batch?.counts.byStatus
+  const count = (s: PackageStatus) => (by ? by[s] : 0)
   const total = FLOW.reduce((n, [s]) => n + count(s), 0)
+  const cutoff = batch && today ? clock(batch.cutoffAt, today.timezone) : null
   return (
     <BoardSection
       id="td-flow-t"
       tour="today.flow"
       order={4}
       className="@container"
-      title="Where today’s orders are"
-      description="Every order that came in today, after it leaves your hands too."
+      title="Today’s batch"
+      description={
+        batch && cutoff ? (batch.state === "fixed" ? fixedAtLine(cutoff) : notFinalLine(cutoff)) : undefined
+      }
       actions={
-        <Tabs value={who} onValueChange={(v) => setWho(v as Who)}>
-          <TabsList aria-label="Who takes them">
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="effy_driver">{DELIVERED_BY_WORDS.effy_driver}</TabsTrigger>
-            <TabsTrigger value="courier">{DELIVERED_BY_WORDS.courier}</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/batch">
+            Open the batch
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
       }
     >
-      {!p ? (
-        <Loading label="Loading where today’s orders are">
+      {!by || !batch ? (
+        <Loading label="Loading today’s batch">
           <Bone className="block h-2.5 w-full rounded-sm" />
           <Columns render={() => <Bone kind="heading" className="h-5 w-8" />} />
         </Loading>
@@ -172,7 +178,7 @@ export function OrdersFlow({ today }: { today: ShopTodayDTO | undefined }) {
               <b
                 className={cn(
                   "text-xl leading-[26px] font-semibold tracking-[-0.02em]",
-                  s === "problem" && count(s) > 0 && "text-destructive",
+                  (s === "returning" || s === "could_not_deliver") && count(s) > 0 && "text-destructive",
                 )}
               >
                 {count(s)}
@@ -181,13 +187,14 @@ export function OrdersFlow({ today }: { today: ShopTodayDTO | undefined }) {
           />
           <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
             <span>
-              {count("delivered")} of {total} delivered
+              {DELIVERED_BY_WORDS.effy_driver} {batch.counts.effy} · {DELIVERED_BY_WORDS.courier} {batch.counts.courier}
             </span>
-            {(() => {
-              const c =
-                (who === "courier" ? 0 : p.effy_driver.cancelled) + (who === "effy_driver" ? 0 : p.courier.cancelled)
-              return c ? <span>· {c} cancelled</span> : null
-            })()}
+            {batch.counts.waitingForRest ? (
+              <span>
+                · {batch.counts.waitingForRest} {WAREHOUSE_WORDS.waitingForRest.toLowerCase()}
+              </span>
+            ) : null}
+            {by.cancelled ? <span>· {by.cancelled} cancelled</span> : null}
           </p>
         </>
       )}
@@ -197,7 +204,7 @@ export function OrdersFlow({ today }: { today: ShopTodayDTO | undefined }) {
 
 function Columns({ render }: { render: (s: PackageStatus) => ReactNode }) {
   return (
-    <dl className="mt-3 grid grid-cols-8 gap-px border-y bg-border @max-[640px]:grid-cols-4">
+    <dl className="mt-3 grid grid-cols-7 gap-px border-y bg-border @max-[640px]:grid-cols-4">
       {FLOW.map(([s, v]) => (
         <div
           key={s}
@@ -264,7 +271,7 @@ export function SellingToday({ today }: { today: ShopTodayDTO | undefined }) {
                       out && "font-medium text-destructive",
                     )}
                   >
-                    {s.stockLeft === null ? "Stock not counted" : out ? "Out of stock" : `${s.stockLeft} left`}
+                    {s.stockLeft === null ? "Stock not counted" : out ? WAREHOUSE_WORDS.noneOnShelf : `${s.stockLeft} on shelf`}
                   </small>
                 </Link>
               </li>
@@ -333,9 +340,11 @@ export function JustHappened({ today, onActivity }: { today: ShopTodayDTO | unde
 // ---- shortcuts ------------------------------------------------------------------------------------------------------
 
 const SHORTCUTS: readonly { label: string; note: string; icon: LucideIcon; to: string }[] = [
+  { label: "Buy list", note: "What to buy from suppliers for the batch", icon: ShoppingCart, to: "/batch/buy-list" },
+  { label: "Courier to send", note: "Packed courier parcels to send by hand", icon: Truck, to: "/courier" },
+  { label: "Returned bags", note: "Scan bags back in after a failed delivery", icon: Undo2, to: "/returns" },
   { label: "Orders", note: "The queue, by stage", icon: ClipboardList, to: "/orders" },
-  { label: "Catalog", note: "Products, sizes and stock", icon: Package, to: "/catalog" },
-  { label: "Availability", note: "What is out or running low", icon: ScanLine, to: "/catalog/availability" },
+  { label: "Availability", note: "What has none or little on the shelf", icon: ScanLine, to: "/catalog/availability" },
   { label: "Insights", note: "How your week is going", icon: BarChart3, to: "/insights" },
 ]
 
@@ -351,8 +360,8 @@ export function Shortcuts({ onPrint, canPrint }: { onPrint: () => void; canPrint
             onClick={onPrint}
           >
             <Printer aria-hidden="true" />
-            Print pick lists
-            <span className="ml-auto text-[12.5px] text-muted-foreground">Every order waiting, in walking order</span>
+            Print pack sheets
+            <span className="ml-auto text-[12.5px] text-muted-foreground">One sheet per package in today’s batch</span>
           </Button>
         </li>
         {SHORTCUTS.map((s) => (

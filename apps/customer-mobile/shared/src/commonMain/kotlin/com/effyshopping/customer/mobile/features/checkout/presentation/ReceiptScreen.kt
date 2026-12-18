@@ -725,7 +725,7 @@ private fun OrderTracker(stage: OrderStage, modifier: Modifier = Modifier) {
     val current = OrderStageWords.step(stage)
     val words = when {
         current < 0 -> null
-        stage == OrderStage.AttemptFailed -> OrderStageWords.of(OrderStage.AttemptFailed)
+        stage == OrderStage.AttemptFailed || stage == OrderStage.SentByCourier -> OrderStageWords.of(stage)
         else -> OrderStageWords.of(steps[current])
     }
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {

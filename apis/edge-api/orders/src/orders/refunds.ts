@@ -1,6 +1,6 @@
 /**
  * The refund side of an order, read for back-office by any active staff. Issuing lives in
- * `@effy/edge-shared/payments`; the only write here is dismissing a proposal, which moves no money.
+ * `@effy/edge-shared/payments`.
  */
 
 import { query } from "@effy/edge-shared";
@@ -69,8 +69,6 @@ export async function refundLines(orderId: string): Promise<RefundLineRow[]> {
 }
 
 /** The derivation lives in `@effy/edge-shared`, shared with the shop's Today. */
-export type { ProposedRefundRow } from "@effy/edge-shared";
-export { proposedRefunds } from "@effy/edge-shared";
 
 export interface RefundRequestRow {
   request_id: string;
@@ -110,41 +108,4 @@ export async function refundRequestItems(requestId: string): Promise<RefundReque
     [requestId],
   );
   return res.rows;
-}
-
-/**
- * The only stored fact about a proposal (everything else is derived): who said it is not owed, and
- * why. Idempotent by primary key; the first dismissal stands.
- */
-export async function dismissProposal(input: {
-  shopFulfillmentId: string;
-  orderItemId: string;
-  dismissedBy: string;
-  reason: string;
-}): Promise<{ created: boolean }> {
-  const res = await query(
-    `INSERT INTO public.refund_proposal_dismissal
-        (shop_fulfillment_id, order_item_id, dismissed_by, reason)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (shop_fulfillment_id, order_item_id) DO NOTHING`,
-    [input.shopFulfillmentId, input.orderItemId, input.dismissedBy, input.reason],
-  );
-  return { created: (res.rowCount ?? 0) > 0 };
-}
-
-/** Keyed on (package, line): the same product short at two shops is two judgements. */
-export async function fulfillmentForProposal(
-  orderId: string,
-  orderItemId: string,
-): Promise<string | null> {
-  const res = await query<{ id: string }>(
-    `SELECT sf.id::text
-       FROM public.fulfillment_item fi
-       JOIN public.shop_fulfillment sf ON sf.id = fi.shop_fulfillment_id
-       JOIN public.order_item oi       ON oi.id = fi.order_item_id
-      WHERE oi.order_id = $1 AND oi.id = $2 AND fi.unavailable_quantity > 0
-      LIMIT 1`,
-    [orderId, orderItemId],
-  );
-  return res.rows[0]?.id ?? null;
 }

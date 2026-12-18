@@ -32,7 +32,7 @@ d("103 - shop register as a console list", () => {
     await pool.query(migrationSql());
     // 30 shops; every name is one of three, so sorting by name ties across page edges.
     for (let i = 1; i <= 30; i += 1) {
-      await pool.query(`INSERT INTO public.shop (code, name, status) VALUES ($1, $2, $3)`, [
+      await pool.query(`INSERT INTO public.shop (code, name, status, latitude, longitude) VALUES ($1, $2, $3, -37.8136, 144.9631)`, [
         `S${String(i).padStart(2, "0")}`,
         ["Alpha", "Beta", "Gamma"][i % 3],
         i % 5 === 0 ? "suspended" : "active",

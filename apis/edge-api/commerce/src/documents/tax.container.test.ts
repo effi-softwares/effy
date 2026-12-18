@@ -48,7 +48,7 @@ d("096 US8 - the customer's tax documents", () => {
   });
 
   it("owner only; not available while disabled; the business identity is set before issue; a PDF by number", async () => {
-    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('CTX', 'Shop') RETURNING id`);
+    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('CTX', 'Shop', -37.8136, 144.9631) RETURNING id`);
     const product = await one<{ id: string }>(
       `WITH p AS (INSERT INTO public.product (shop_id, primary_category_id, storage, age_restricted, name, short_description, created_by, status, approved_at, gst_status) VALUES ($1, (SELECT id FROM public.category LIMIT 1), 'ambient', false, 'Soap', 'A thing', 'test', 'active', now(), 'taxable') RETURNING *),
      pv AS (INSERT INTO public.product_variant (product_id, shop_id, shop_price_amount, price_amount) SELECT p.id, p.shop_id, COALESCE(1100, 1100)::numeric, (1100)::numeric FROM p RETURNING id)

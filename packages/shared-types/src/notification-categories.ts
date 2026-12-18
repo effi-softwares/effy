@@ -33,7 +33,7 @@ export interface NotificationCategoryPolicy {
   androidChannel: string | null;
 }
 
-const FIXED_SHOP = "These reach everyone at your shop, so nobody misses one.";
+const FIXED_SHOP = "These reach everyone at your warehouse, so nobody misses one.";
 const FIXED = "These can't be turned off.";
 const ON = { push: true, email: true } as const;
 
@@ -48,8 +48,8 @@ export const NOTIFICATION_CATEGORY_POLICY: readonly NotificationCategoryPolicy[]
   { audience: "driver", category: "work", label: "Work", description: "Your runs, changes to them, dispatch's answers and your vehicle.", reason: "Work messages can't be turned off - they're part of your job.", required: true, marketing: false, defaults: ON, changeable: [], androidChannel: "work" },
   { audience: "driver", category: "announcements", label: "Announcements", description: "Messages from Effy to every driver.", reason: FIXED, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: "announcements" },
   { audience: "driver", category: "important", label: "Important", description: "Things you need to know now, like a change to today's work.", reason: FIXED, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: "important" },
-  { audience: "shop", category: "orders", label: "Orders", description: "New orders to pick, orders waiting and refunds to approve.", reason: FIXED_SHOP, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: null },
-  { audience: "shop", category: "stock", label: "Stock", description: "Products running low or out of stock.", reason: FIXED_SHOP, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: null },
+  { audience: "shop", category: "orders", label: "Orders", description: "New orders to pack, orders waiting and orders cancelled.", reason: FIXED_SHOP, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: null },
+  { audience: "shop", category: "stock", label: "Stock", description: "Products low or none on the shelf.", reason: FIXED_SHOP, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: null },
   { audience: "shop", category: "products", label: "Products", description: "Effy's decisions about your products.", reason: FIXED_SHOP, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: null },
   { audience: "shop", category: "announcements", label: "Announcements", description: "Messages from Effy to every shop.", reason: FIXED_SHOP, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: null },
   { audience: "shop", category: "important", label: "Important", description: "Things you need to know now.", reason: FIXED_SHOP, required: true, marketing: false, defaults: ON, changeable: [], androidChannel: null },

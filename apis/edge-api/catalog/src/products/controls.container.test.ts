@@ -115,7 +115,7 @@ d("102 — Effy's other controls against real PostgreSQL", () => {
     await pool.query("DELETE FROM public.product");
     await pool.query("DELETE FROM public.shop_staff");
     await pool.query("DELETE FROM public.shop");
-    shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('HLD', 'Hold shop') RETURNING id::text`)).rows[0]!.id;
+    shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('HLD', 'Hold shop', -37.8136, 144.9631) RETURNING id::text`)).rows[0]!.id;
     await pool.query(
       `INSERT INTO public.shop_staff (cognito_sub, email, name, status, shop_id) VALUES ('op-1', 'op1@effyshopping.com', 'Op', 'active', $1)`,
       [shopId],
@@ -162,7 +162,7 @@ d("102 — Effy's other controls against real PostgreSQL", () => {
   });
 
   it("bulk hold tells each shop once per product, refuses what it cannot, and bulk release undoes it", async () => {
-    const otherShop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('OTH', 'Other') RETURNING id::text`)).rows[0]!.id;
+    const otherShop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('OTH', 'Other', -37.8136, 144.9631) RETURNING id::text`)).rows[0]!.id;
     await pool.query(
       `INSERT INTO public.shop_staff (cognito_sub, email, name, status, shop_id) VALUES ('op-9', 'op9@effyshopping.com', 'Op', 'active', $1)`,
       [otherShop],

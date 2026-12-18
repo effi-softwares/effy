@@ -26,23 +26,23 @@ describe("parseOrderListQuery - the wire is optional, the query never is", () =>
     expect(parseOrderListQuery(null)).toEqual({
       tab: "all",
       q: "",
-      attention: "any",
+      day: null,
       payment: "any",
       deliveredBy: "any",
       range: "any",
       leftShop: false,
-      sort: "placed",
-      dir: "desc",
+      sort: "day",
+      dir: "asc",
       page: 1,
       pageSize: 25,
     });
   });
 
-  /** Newest first by default; FIFO is one click away and unopened orders are marked. */
-  it("opens newest-first", () => {
+  /** 134: by the batch day the package is packed for, earliest first, then the order number. */
+  it("opens in packing order: by day", () => {
     const q = parseOrderListQuery({});
-    expect(q.sort).toBe("placed");
-    expect(q.dir).toBe("desc");
+    expect(q.sort).toBe("day");
+    expect(q.dir).toBe("asc");
   });
 
   it("still takes an explicit ascending direction - the FIFO read", () => {
@@ -52,7 +52,7 @@ describe("parseOrderListQuery - the wire is optional, the query never is", () =>
   it("treats an unrecognised value as its default, never as a wider match", () => {
     const q = parseOrderListQuery({
       tab: "everything",
-      attention: "urgent",
+      day: "someday",
       payment: "free",
       range: "forever",
       sort: "id; DROP TABLE x",
@@ -61,11 +61,11 @@ describe("parseOrderListQuery - the wire is optional, the query never is", () =>
     });
     expect(q).toMatchObject({
       tab: "all",
-      attention: "any",
+      day: null,
       payment: "any",
       range: "any",
-      sort: "placed",
-      dir: "desc",
+      sort: "day",
+      dir: "asc",
       page: 1,
     });
   });
@@ -73,7 +73,7 @@ describe("parseOrderListQuery - the wire is optional, the query never is", () =>
   it("accepts every documented value", () => {
     const q = parseOrderListQuery({
       tab: "ready_for_pickup",
-      attention: "short",
+      day: "2026-12-19",
       payment: "partially_refunded",
       range: "7d",
       sort: "total",
@@ -83,7 +83,7 @@ describe("parseOrderListQuery - the wire is optional, the query never is", () =>
     });
     expect(q).toMatchObject({
       tab: "ready_for_pickup",
-      attention: "short",
+      day: "2026-12-19",
       payment: "partially_refunded",
       range: "7d",
       sort: "total",
@@ -180,8 +180,8 @@ function record(over: Partial<ActivityRecord>): ActivityRecord {
 
 describe("the log's wording", () => {
   it("says what happened and who did it", () => {
-    const e = toEntry(record({ event_type: "item_unavailable", quantity: 2, item_name: "Oat milk" }));
-    expect(e).toMatchObject({ title: "Oat milk - marked unavailable", actorLabel: "Maya", tone: "negative" });
+    const e = toEntry(record({ event_type: "item_gathered", quantity: 2, item_name: "Oat milk", item_ordered: 2 }));
+    expect(e).toMatchObject({ title: "Oat milk - picked in full", actorLabel: "Maya", tone: "quiet" });
   });
 
   it("names the one reversal distinctly - it is the signal an order was completed too early", () => {
@@ -218,13 +218,13 @@ describe("the log's wording", () => {
     expect(toEntry(record({ event_type: "brand_new_kind" })).title).toBe("brand_new_kind");
   });
 
-  it("gives the driver's facts their own words", () => {
-    expect(toEntry(record({ source: "collection", to_status: "collected", actor_kind: "driver" }))).toMatchObject({
-      title: "Collected by an Effy driver",
-      actorLabel: "Effy driver",
-    });
-    expect(toEntry(record({ source: "collection", to_status: "short", actor_kind: "driver" })).tone).toBe("negative");
-    expect(toEntry(record({ source: "arrival", actor_kind: "effy" })).title).toBe("Delivered to the customer");
+  it("134: the warehouse's own steps have their own words", () => {
+    expect(toEntry(record({ event_type: "cant_supply", detail: "Supplier out of stock" })).title).toBe(
+      "Couldn't supply · Supplier out of stock - the order was cancelled and refunded",
+    );
+    expect(toEntry(record({ event_type: "courier_sent" })).title).toBe("Sent by courier");
+    expect(toEntry(record({ event_type: "bag_returned" })).title).toBe("Bag returned to the warehouse");
+    expect(toEntry(record({ event_type: "state_changed", from_status: "picking", to_status: "cant_supply" })).tone).toBe("negative");
   });
 });
 
@@ -237,7 +237,7 @@ describe("item-level picking (A3 revision 2)", () => {
       lines: [
         { orderItemId: "a", mode: "full" },
         { orderItemId: "b", mode: "part", units: 2, note: "  only two left  " },
-        { orderItemId: "c", mode: "unavailable" },
+        { orderItemId: "c", mode: "none" },
       ],
     });
     expect(repo.applyPicks).toHaveBeenCalledWith(
@@ -246,7 +246,7 @@ describe("item-level picking (A3 revision 2)", () => {
       [
         { orderItemId: "a", mode: "full", units: 0, note: null },
         { orderItemId: "b", mode: "part", units: 2, note: "only two left" },
-        { orderItemId: "c", mode: "unavailable", units: 0, note: null },
+        { orderItemId: "c", mode: "none", units: 0, note: null },
       ],
       "staff-1",
     );
@@ -271,10 +271,13 @@ describe("item-level picking (A3 revision 2)", () => {
     expect(repo.applyPicks).not.toHaveBeenCalled();
   });
 
-  it("refuses a part pick of 0 - use Unavailable instead", async () => {
+  it("refuses a part pick of 0 - clear the line instead; there is no Unavailable (134)", async () => {
     await expect(
       setPicks(ACTOR, "f-1", { lines: [{ orderItemId: "a", mode: "part", units: 0 }] }),
-    ).rejects.toMatchObject({ kind: "validation", message: "use Unavailable instead of 0" });
+    ).rejects.toMatchObject({ kind: "validation", message: "clear the line instead of 0" });
+    await expect(
+      setPicks(ACTOR, "f-1", { lines: [{ orderItemId: "a", mode: "unavailable" }] }),
+    ).rejects.toMatchObject({ kind: "validation" });
   });
 
   it("refuses an unknown mode, a duplicate line, or no lines", async () => {
@@ -295,11 +298,7 @@ describe("the picking log's words", () => {
     expect(ev({ quantity: 0 }).title).toBe("Eggs - picking cleared");
   });
 
-  it("gives an unavailable line the destructive dot, and routine picks the muted one", () => {
-    expect(toEntry(record({ event_type: "item_unavailable", item_name: "Eggs", quantity: 3, detail: "supplier short" }))).toMatchObject({
-      title: "Eggs - marked unavailable · supplier short",
-      tone: "negative",
-    });
+  it("gives routine picks the muted dot", () => {
     expect(ev({ quantity: 3 }).tone).toBe("quiet");
   });
 });

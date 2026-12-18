@@ -79,9 +79,9 @@ d("pilot fix 25 - correcting a paid order's delivery details", () => {
        VALUES ($1, $2, $3, 10, 10, $4::jsonb, now(), $5::text, CASE WHEN $5::text = 'effy' THEN current_date + 1 END, CASE WHEN $5::text = 'effy' THEN 'next' END, CASE WHEN $5::text = 'courier' THEN '2 to 4 business days' END) RETURNING id`,
       [c.id, `EFY-DD${n}`, status, JSON.stringify({ ...ADDRESS, line1: "41 Lydiard St", country: "AU" }), type],
     )).rows[0]!;
-    const s = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`DD${n}`])).rows[0]!;
+    const s = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id`, [`DD${n}`])).rows[0]!;
     const f = (await pool.query<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 10, 'collected') RETURNING id`,
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 10, 'with_driver') RETURNING id`,
       [o.id, s.id],
     )).rows[0]!;
     return { orderId: o.id, sfId: f.id };

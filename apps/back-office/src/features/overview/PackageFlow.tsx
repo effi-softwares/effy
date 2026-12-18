@@ -12,21 +12,23 @@ import { ordersTodayQuery } from "@/features/orders/queries"
 
 import { CouldNotLoad, Section } from "./Section"
 
-/** The eight words a package moves through, in order; Cancelled is counted under the bar. */
+/** The words a package moves through, in order; Cancelled is counted under the bar. */
 const FLOW: readonly [PackageStatus, string][] = [
   ["preparing", "--pkg-preparing"],
   ["ready", "--pkg-ready"],
   ["with_driver", "--pkg-with-driver"],
-  ["at_hub", "--pkg-at-hub"],
-  ["out_for_delivery", "--pkg-out"],
-  ["with_carrier", "--pkg-carrier"],
+  ["sent_by_courier", "--pkg-sent"],
   ["delivered", "--pkg-delivered"],
-  ["problem", "--pkg-problem"],
+  ["returning", "--pkg-returning"],
+  ["could_not_deliver", "--pkg-could-not-deliver"],
 ]
+
+/** A delivery that went wrong: a person decides what happens next. */
+const PROBLEMS: readonly PackageStatus[] = ["returning", "could_not_deliver"]
 
 type Who = "all" | "effy" | "courier"
 
-/** Every package on today's board in the nine status words, split by who delivers it. */
+/** Every package on today's board in its status words, split by who delivers it. */
 export function PackageFlow() {
   const [who, setWho] = useState<Who>("all")
   const today = useQuery(ordersTodayQuery())
@@ -41,7 +43,7 @@ export function PackageFlow() {
       order={4}
       className="@container"
       title="Where every package is"
-      description="Packages sold a window today, and courier parcels still on their way."
+      description="Packages for today's delivery day, and courier parcels still at a warehouse."
       actions={
         <Tabs value={who} onValueChange={(v) => setWho(v as Who)}>
           <TabsList aria-label="Who delivers">
@@ -84,7 +86,7 @@ export function PackageFlow() {
               <b
                 className={cn(
                   "text-xl leading-[26px] font-semibold tracking-[-0.02em]",
-                  s === "problem" && count(s) > 0 && "text-destructive",
+                  PROBLEMS.includes(s) && count(s) > 0 && "text-destructive",
                 )}
               >
                 {count(s)}
@@ -100,7 +102,7 @@ export function PackageFlow() {
                 (who === "courier" ? 0 : Number(p.effy.cancelled)) + (who === "effy" ? 0 : Number(p.courier.cancelled))
               return c ? <span>· {c} cancelled</span> : null
             })()}
-            {count("problem") > 0 ? (
+            {PROBLEMS.some((s) => count(s) > 0) ? (
               <Link to="/orders" className="link">
                 · See the problems
               </Link>
@@ -114,7 +116,7 @@ export function PackageFlow() {
 
 function Columns({ render }: { render: (s: PackageStatus) => ReactNode }) {
   return (
-    <dl className="mt-3 grid grid-cols-8 gap-px border-y bg-border @max-[640px]:grid-cols-4">
+    <dl className="mt-3 grid grid-cols-7 gap-px border-y bg-border @max-[640px]:grid-cols-4">
       {FLOW.map(([s, v]) => (
         <div
           key={s}

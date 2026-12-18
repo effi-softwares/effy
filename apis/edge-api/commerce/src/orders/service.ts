@@ -130,7 +130,7 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
       const row = await repo.get(customerId, orderId);
       if (!row) throw new OrderNotFoundError();
 
-      const [items, portions, short] = await Promise.all([repo.items(orderId), repo.fulfillments(orderId), repo.shortfalls(orderId)]);
+      const [items, portions] = await Promise.all([repo.items(orderId), repo.fulfillments(orderId)]);
       const [method, refunds] = await Promise.all([
         optional(scope, "payment method", () => repo.paymentMethod(orderId), null),
         optional(scope, "refunds", () => repo.refunds(orderId), []),
@@ -142,12 +142,6 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
         await Promise.all(photos.map(async (p) => ({ imageUrl: await imageUrlOrNull(p.media_key).catch(() => null), takenAt: p.captured_at.toISOString() })))
       ).filter((p): p is { imageUrl: string; takenAt: string } => p.imageUrl !== null);
 
-      const shortByPortion = new Map<string, { productName: string; quantity: number }[]>();
-      for (const s of short) {
-        const list = shortByPortion.get(s.shop_fulfillment_id) ?? [];
-        list.push({ productName: s.product_name, quantity: s.quantity });
-        shortByPortion.set(s.shop_fulfillment_id, list);
-      }
       const statuses = portions.map((p) => p.status);
 
       const order = {
@@ -183,15 +177,9 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
         grandTotalAmount: row.grand_total_amount,
         currency: row.currency,
         paymentStatus: row.payment_status ?? "requires_payment",
-        fulfillments: portions.map((p) => {
-          const unavailableItems = shortByPortion.get(p.id);
-          return {
-            status: p.status, itemCount: p.item_count, subtotalAmount: p.subtotal_amount,
-            // Absent while the portion is being picked, so a flag later undone never shows.
-            ...(unavailableItems ? { unavailableItems } : {}),
-          };
-        }),
+        fulfillments: portions.map((p) => ({ status: p.status, itemCount: p.item_count, subtotalAmount: p.subtotal_amount })),
         stage: (await repo.stages([orderId])).get(orderId) ?? "confirmed",
+        courierTracking: await optional(scope, "courier tracking", () => repo.courierTracking(orderId), []),
         cancellable: customerCancellable(row.status, statuses),
         ...refundBlock(row.grand_total_amount, refunds),
         ...paymentSplit(row, refunds),

@@ -107,26 +107,18 @@ export interface OrderAddressDTO {
   country: string;
 }
 
-/**
- * An item the customer paid for and will not receive, disclosed only once the portion is terminal (a
- * flag raised and undone mid-pick never reaches the customer). Carries no refund promise.
- */
-export interface OrderShortfallDTO {
-  productName: string;
-  quantity: number;
-}
-
 /** An anonymous fulfilment portion: no shop name, id, or anything implying who fulfils it. */
 export interface OrderFulfillmentDTO {
   /**
-   * Every state a portion can be in - the server sends it as stored. A cancelled or refunded order's portions are `withdrawn`, a
-   * portion a shop could not supply `unfulfillable`; leaving them out made the app unable to read such an order's receipt.
+   * Every state a package can be in - the server sends it as stored (134). A cancelled order's packages are `withdrawn` or
+   * `cant_supply`; leaving any out would make the app unable to read such an order's receipt. Render the order's `stage`,
+   * never this.
    */
-  status: "pending" | "received" | "picking" | "ready_for_pickup" | "collected" | "delivered" | "unfulfillable" | "withdrawn";
+  status:
+    | "pending" | "received" | "picking" | "ready_for_pickup" | "returned" | "with_driver" | "delivered" | "returning"
+    | "could_not_deliver" | "sent_by_courier" | "cant_supply" | "withdrawn";
   itemCount: number;
   subtotalAmount: string;
-  /** Present only once the portion is terminal; absent while picking. */
-  unavailableItems?: OrderShortfallDTO[];
 }
 
 /** Full order / receipt (GET /v1/orders/{id}). */
@@ -176,6 +168,13 @@ export interface OrderDTO {
    * rollup, not a max: a two-shop order with one portion delivered and one being picked is `packing`.
    */
   stage: OrderStage;
+
+  /**
+   * 134: a courier order's tracking links, in the order they were sent - links only (never a warehouse, a part or a
+   * count in words), filled only once EVERY courier part is sent; empty otherwise (an Effy order, a part still to go,
+   * or none given - then "Tracking will follow by email").
+   */
+  courierTracking: string[];
 
   /**
    * May the shopper still cancel this order themselves? Server-derived and advisory: the server decides

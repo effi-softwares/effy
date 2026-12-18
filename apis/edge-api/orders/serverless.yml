@@ -153,17 +153,6 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  refundProposalDismissV1:
-    handler: src/functions/refund-proposal-dismiss-v1-post.handler
-    description: Back-office - dismiss a proposed refund a shortfall implied (055 FR-004b). No money moves; write = admin|manager, the same gate as issuing.
-    events:
-      - httpApi:
-          method: POST
-          path: /orders/v1/orders/{orderId}/proposals/{orderItemId}/dismiss
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
   # Money: routes into @effy/edge-shared/payments. Timeout 25 on the two that call Stripe.
 
   orderRefundV1:

@@ -40,6 +40,8 @@ interface PackageRow {
   cognito_sub: string;
 }
 
+const DISPATCH_STATES: ReadonlySet<string> = new Set(["ready_for_pickup", "returned", "cant_supply", "withdrawn"]);
+
 /** The changes a set of package moves amounts to. Exported for its tests; use `announceMoves`. */
 export function changesForMoves(rows: readonly PackageRow[], moves: readonly PackageMove[], ops: boolean): LiveChange[] {
   const fromOf = new Map(moves.map((m) => [m.fulfillmentId, m.from]));
@@ -63,6 +65,9 @@ export function changesForMoves(rows: readonly PackageRow[], moves: readonly Pac
     }
   }
   if (ops && rows.some((r) => fromOf.has(r.id))) changes.push({ scope: "ops", kind: "orders" });
+  // 134 (B-11, B-12): a package Ready, back in its warehouse, or cancelled changes which orders are complete - the driver
+  // operation (spec C's runs, back-office dispatch) hears it.
+  if (ops && rows.some((r) => fromOf.has(r.id) && DISPATCH_STATES.has(r.status))) changes.push({ scope: "ops", kind: "dispatch" });
   return changes;
 }
 

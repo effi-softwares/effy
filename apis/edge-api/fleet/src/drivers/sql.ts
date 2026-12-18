@@ -57,11 +57,11 @@ export const READY_TO_COLLECT = `
     FROM public.shop_fulfillment sf
    WHERE sf.status = 'ready_for_pickup' AND ${realPackageSql("sf.shop_id")}`;
 
-/** An Effy parcel collected and not yet delivered (by delivery type, never the method). */
+/** An Effy package with a driver and not yet delivered (by delivery type, never the method). */
 export const READY_TO_DELIVER = `
   SELECT sf.id
     FROM public.shop_fulfillment sf
     JOIN public."order" o ON o.id = sf.order_id
-   WHERE sf.status = 'collected'
+   WHERE sf.status = 'with_driver'
      AND o.delivery_type = 'effy'
      AND ${realPackageSql("sf.shop_id")}`;

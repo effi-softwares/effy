@@ -69,7 +69,7 @@ SELECT o.status, o.delivery_type, o.delivery_date::text AS delivery_date,
                 WHERE wf.order_id = o.id) AS with_driver,
        (EXISTS (SELECT 1 FROM public.shop_fulfillment df WHERE df.order_id = o.id)
         AND NOT EXISTS (SELECT 1 FROM public.shop_fulfillment df
-                         WHERE df.order_id = o.id AND df.status NOT IN ('withdrawn', 'unfulfillable')
+                         WHERE df.order_id = o.id AND df.status NOT IN ('withdrawn', 'cant_supply')
                            AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = df.id))) AS delivered,
        COALESCE((SELECT array_agg(DISTINCT oi.shop_id::text) FROM public.order_item oi WHERE oi.order_id = o.id), ARRAY[]::text[]) AS shop_ids
   FROM public."order" o

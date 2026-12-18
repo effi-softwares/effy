@@ -138,7 +138,7 @@ d("098 US6 — a live product's sizes against real PostgreSQL", () => {
   beforeEach(async () => {
     holder.announced = [];
     shopId = (await pool.query<{ id: string }>(
-      `INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`S${randomUUID().slice(0, 6)}`],
+      `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id`, [`S${randomUUID().slice(0, 6)}`],
     )).rows[0]!.id;
   });
 
@@ -188,7 +188,7 @@ d("098 US6 — a live product's sizes against real PostgreSQL", () => {
     expect(await kindOf(setVariantState(shopId, p.id, p.large.id, { state: "removed" }))).toBe("conflict");
     expect(await kindOf(setVariantState(shopId, p.id, p.large.id, { state: "gone" }))).toBe("validation");
 
-    const other = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ($1, 'Other') RETURNING id`, [`O${randomUUID().slice(0, 6)}`])).rows[0]!.id;
+    const other = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Other', -37.8136, 144.9631) RETURNING id`, [`O${randomUUID().slice(0, 6)}`])).rows[0]!.id;
     expect(await kindOf(setVariantState(other, p.id, p.small.id, { state: "active" }))).toBe("not_found");
     expect((await liveRows(p.id)).map((r) => r.state)).toEqual(["inactive", "active"]);
   });

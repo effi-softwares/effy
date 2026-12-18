@@ -19,8 +19,8 @@ d("pilot fix 28 - money exports", () => {
     pool = new Pool({ connectionString: container.getConnectionUri() });
     await pool.query(migrationSql());
     const c = (await pool.query<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('mx', 'mx@example.com') RETURNING id`)).rows[0]!.id;
-    const a = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('MXA', 'Alpha Grocer') RETURNING id`)).rows[0]!.id;
-    const b = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('MXB', 'Beta Bakery') RETURNING id`)).rows[0]!.id;
+    const a = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('MXA', 'Alpha Grocer', -37.8136, 144.9631) RETURNING id`)).rows[0]!.id;
+    const b = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('MXB', 'Beta Bakery', -37.8136, 144.9631) RETURNING id`)).rows[0]!.id;
     const o = (await pool.query<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, discount_amount, delivery_fee_amount, grand_total_amount,
                                    points_used, points_value_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
@@ -35,11 +35,10 @@ d("pilot fix 28 - money exports", () => {
       `INSERT INTO public.order_item (order_id, product_id, variant_id, shop_id, product_name, unit_price_amount, quantity, line_subtotal_amount, shop_unit_price_amount, shop_line_subtotal_amount)
        SELECT $1, p.id, (SELECT v.id FROM public.product_variant v WHERE v.product_id = p.id LIMIT 1), $2, 'X', 5, $3::int, 5 * $3::int, 4, 4 * $3::int FROM public.product p WHERE p.id = $4 RETURNING id`,
       [o, shop, qty, await product(shop)])).rows[0]!.id;
-    const milk = await line(a, 3);
+    await line(a, 3);
     await line(b, 2);
-    const fa = (await pool.query<{ id: string }>(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 3, 12, 'delivered') RETURNING id`, [o, a])).rows[0]!.id;
-    await pool.query(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, unfulfillable_reason) VALUES ($1, $2, 2, 8, 'unfulfillable', 'Closed')`, [o, b]);
-    await pool.query(`INSERT INTO public.fulfillment_item (shop_fulfillment_id, order_item_id, ordered_quantity, unavailable_quantity) VALUES ($1, $2, 3, 1)`, [fa, milk]);
+    await pool.query(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 3, 12, 'delivered')`, [o, a]);
+    await pool.query(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 2, 8, 'withdrawn')`, [o, b]);
   }, 300_000);
 
   afterAll(async () => {
@@ -56,10 +55,10 @@ d("pilot fix 28 - money exports", () => {
     ]);
   });
 
-  it("what each shop is owed: at shop prices, less what it was short of; a part it couldn't supply is owed nothing", async () => {
+  it("what each warehouse supplied, at its own prices; a withdrawn part supplied nothing", async () => {
     const { csv, rows } = await moneyReportCsv(db(), "shops", period);
     expect(rows).toBe(1);
-    expect(csv.split("\r\n")[1]).toBe("Alpha Grocer,1,12.00,4.00,8.00");
+    expect(csv.split("\r\n").slice(0, 2)).toEqual(["Warehouse,Orders,Supplied at warehouse prices", "Alpha Grocer,1,12.00"]);
   });
 
   it("refunds and the points ledger have their headers even when empty", async () => {

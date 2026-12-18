@@ -78,6 +78,7 @@ export function toDetailDTO(d: ShopDetail): ShopDetailDTO {
     contactPhone: d.contactPhone,
     notes: d.notes,
     address: d.address,
+    location: d.location,
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
     users: d.users.map(toUserDTO),
@@ -87,6 +88,6 @@ export function toDetailDTO(d: ShopDetail): ShopDetailDTO {
 }
 
 export function toListItemDTO(i: ShopListItem): ShopListItemDTO {
-  return { id: i.id, code: i.code, name: i.name, status: i.status, userCount: i.userCount, hasAddress: i.hasAddress, labelScanning: i.labelScanning };
+  return { id: i.id, code: i.code, name: i.name, status: i.status, userCount: i.userCount, hasAddress: i.hasAddress, hasLocation: i.hasLocation, labelScanning: i.labelScanning };
 }
 

@@ -1,4 +1,4 @@
-// Body: `{ lines: [{ orderItemId, mode: "full"|"part"|"unavailable"|"none", units?, note? }] }`. All lines
+// Body: `{ lines: [{ orderItemId, mode: "full"|"part"|"none", units?, note? }] }`. All lines
 // and their log entries in one transaction. Ticking a received order starts picking.
 import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda";
 

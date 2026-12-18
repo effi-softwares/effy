@@ -203,7 +203,7 @@ d("070 / 133 - checkout, finalisation and the webhook against the real schema", 
     transact = transactorFor(pool);
 
     await pool.query(`DELETE FROM public.delivery_fee_plan`);
-    shopId = (await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('CHK', 'Checkout shop') RETURNING id::text AS id`)).id;
+    shopId = (await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('CHK', 'Checkout shop', -37.8136, 144.9631) RETURNING id::text AS id`)).id;
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('chk-cat', 'Checkout category')`);
     for (const [name, price, shopPrice, tracked, onHand] of [
       ["Milk", "4.50", "4.00", false, null],
@@ -1002,7 +1002,7 @@ d("070 / 133 - checkout, finalisation and the webhook against the real schema", 
     return product[name]!;
   }
   const otherShop = async (code: string) =>
-    (await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ($1, $1) RETURNING id::text AS id`, [code])).id;
+    (await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, $1, -37.8136, 144.9631) RETURNING id::text AS id`, [code])).id;
 
   const feeOf = (orderId: string) =>
     one<{ fee: string; lines: { kind: string; amount: string }[]; breakdown: Record<string, unknown> }>(

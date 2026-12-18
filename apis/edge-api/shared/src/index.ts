@@ -17,7 +17,6 @@ export * from "./lib/notification-types";
 export * from "./lib/back-office-authz";
 export * from "./lib/order-completion";
 export * from "./validate";
-export * from "./lib/refund-proposals";
 export * from "./lib/margin";
 export * from "./lib/low-stock";
 export * from "./lib/round-ordering";

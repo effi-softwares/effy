@@ -54,7 +54,7 @@ d("070 — storefront reads against the real schema", () => {
     pool = new Pool({ connectionString: container.getConnectionUri() });
     await pool.query(migrationSql());
 
-    await pool.query(`INSERT INTO public.shop (code, name) VALUES ('SFT', 'Storefront test shop')`);
+    await pool.query(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('SFT', 'Storefront test shop', -37.8136, 144.9631)`);
     await pool.query(`INSERT INTO public.category (key, name, "position") VALUES
       ('sft-dairy', 'Test Dairy', 9001), ('sft-bakery', 'Test Bakery', 9002), ('sft-empty', 'Test Empty', 9003)`);
     // Test departments beside the seeded taxonomy; the derived closure makes them aisles.

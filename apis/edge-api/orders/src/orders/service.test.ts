@@ -15,7 +15,7 @@ describe("the console's order rules are the shared ones, not a copy", () => {
 
   it("still says what an operator needs it to say", () => {
     expect(stageFor(["delivered", "picking"])).toBe("packing");
-    expect(stageFor(["ready_for_pickup"])).toBe("packing");
+    expect(stageFor(["ready_for_pickup"])).toBe("scheduled");
     expect(COUNTED_REFUND_STATUSES).not.toContain("submitting");
     expect(COUNTED_REFUND_STATUSES).not.toContain("refused");
   });

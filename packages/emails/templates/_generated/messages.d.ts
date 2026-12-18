@@ -484,27 +484,25 @@ declare module "@email-kit/core" {
       /** You're getting this because you placed an order with {product}. */
       readonly "why": { readonly product: MessageParam }
     }
-    readonly "order-items-unavailable": {
-      /** We couldn't get everything */
+    readonly "order-not-supplied": {
+      /** Sorry */
       readonly "eyebrow": {}
-      /** {count, plural, one {# item} other {# items}} missing */
-      readonly "fact": { readonly count: number | Placeholder<number> }
+      /** Order cancelled */
+      readonly "fact": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
-      /** You won't pay for them: we'll refund anything you were charged and email you when we do. Everything else is on its way. */
+      /** We couldn't supply your order, so we cancelled it and we're refunding you in full. */
       readonly "line": {}
-      /** What we couldn't get */
-      readonly "missing": {}
       /** Order {order} */
       readonly "order": { readonly order: MessageParam }
-      /** You won't pay for them. Everything else is on its way. */
+      /** Your order was cancelled and we're refunding you in full. */
       readonly "preheader": {}
-      /** Qty {quantity} */
-      readonly "qty": { readonly quantity: MessageParam }
+      /** We're refunding */
+      readonly "refunded": {}
       /** Something not right? Reply to this email or write to {email} and we'll sort it out. */
       readonly "sortIt": { readonly email: MessageParam }
-      /** Some items in order {order} aren't available */
-      readonly "subject": { readonly order: MessageParam }
+      /** We couldn't supply your {product} order {order} */
+      readonly "subject": { readonly product: MessageParam; readonly order: MessageParam }
       /** View your order */
       readonly "view": {}
       /** You're getting this because you placed an order with {product}. */
@@ -581,6 +579,28 @@ declare module "@email-kit/core" {
       readonly "sortIt": { readonly email: MessageParam }
       /** Your {product} order {order} is running late */
       readonly "subject": { readonly product: MessageParam; readonly order: MessageParam }
+      /** View your order */
+      readonly "view": {}
+      /** You're getting this because you placed an order with {product}. */
+      readonly "why": { readonly product: MessageParam }
+    }
+    readonly "order-sent-by-courier": {
+      /** On its way */
+      readonly "eyebrow": {}
+      /** Sent by courier */
+      readonly "fact": {}
+      /** Questions? Reply to this email or write to {email}. */
+      readonly "help": { readonly email: MessageParam }
+      /** Order {order} */
+      readonly "order": { readonly order: MessageParam }
+      /** Sent by courier. {estimate}. */
+      readonly "preheader": { readonly estimate: MessageParam }
+      /** Your {product} order {order} is on its way */
+      readonly "subject": { readonly product: MessageParam; readonly order: MessageParam }
+      /** Track parcel */
+      readonly "track": {}
+      /** Tracking will follow by email. */
+      readonly "trackingLater": {}
       /** View your order */
       readonly "view": {}
       /** You're getting this because you placed an order with {product}. */

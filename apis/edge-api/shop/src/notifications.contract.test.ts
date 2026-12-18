@@ -55,12 +55,13 @@ describe("⚠ every 059 handler is actually registered", () => {
 });
 
 describe("⚠ the notification type catalogue has one source", () => {
-  it("the eleven shop types and their keys agree", () => {
+  it("the eleven warehouse types and their keys agree", () => {
     // Written out, not derived from the export.
     expect([...KNOWN_SHOP_NOTIFICATION_TYPES].sort()).toEqual([
       "shop_awaiting_pick",
       "shop_low_stock",
       "shop_new_order",
+      "shop_order_cancelled",
       "shop_out_of_stock",
       "shop_product_added_by_effy",
       "shop_product_approved",
@@ -68,17 +69,16 @@ describe("⚠ the notification type catalogue has one source", () => {
       "shop_product_released",
       "shop_product_sent_back",
       "shop_products_imported",
-      "shop_refund_proposed",
     ]);
   });
 
-  it("every type has a label and a group, and only the refund is role-scoped", () => {
+  it("every type has a label and a group, and none is role-scoped (134)", () => {
     for (const t of SHOP_NOTIFICATION_TYPES) {
       expect(t.label.length).toBeGreaterThan(0);
       expect(["orders", "attention"]).toContain(t.group);
     }
     const scoped = SHOP_NOTIFICATION_TYPES.filter((t) => t.requiresRole);
-    expect(scoped.map((t) => t.type)).toEqual(["shop_refund_proposed"]);
+    expect(scoped.map((t) => t.type)).toEqual([]);
   });
 
   it("⚠ a label is not a notification title", () => {

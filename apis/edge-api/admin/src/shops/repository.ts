@@ -39,6 +39,8 @@ interface ShopRow {
   suburb: string | null;
   postcode: string | null;
   state: string | null;
+  latitude: string | null;
+  longitude: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -50,6 +52,7 @@ interface ShopListRow {
   status: ShopLifecycleStatus;
   user_count: string;
   has_address: boolean;
+  has_location: boolean;
   scanned: number;
   not_scanned: number;
   is_demo: boolean;
@@ -74,7 +77,6 @@ function mapShop(row: ShopRow): Shop {
     status: row.status,
     contactPhone: row.contact_phone,
     notes: row.notes,
-    // Address only, never coordinates.
     address: {
       addressLine1: row.address_line1,
       addressLine2: row.address_line2,
@@ -82,6 +84,7 @@ function mapShop(row: ShopRow): Shop {
       postcode: row.postcode,
       state: row.state as Shop["address"]["state"],
     },
+    location: row.latitude !== null && row.longitude !== null ? { latitude: row.latitude, longitude: row.longitude } : null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -153,6 +156,7 @@ export async function listShops(req: ShopListRequest): Promise<{ items: ShopList
               -- selected - a register does not need a street, and a shop's location should not travel
               -- further than it has to.
               (s.address_line1 IS NOT NULL) AS has_address,
+              (s.latitude IS NOT NULL) AS has_location,
               count(ss.id) AS user_count,
               -- The register shows each shop's label-scanning rate, the same count the shop page reads.
               (SELECT count(*) FILTER (WHERE ph.handover_method = 'scan')::int
@@ -183,6 +187,7 @@ export async function listShops(req: ShopListRequest): Promise<{ items: ShopList
       status: r.status,
       userCount: Number(r.user_count),
       hasAddress: r.has_address,
+      hasLocation: r.has_location,
       labelScanning: { scanned: Number(r.scanned ?? 0), notScanned: Number(r.not_scanned ?? 0), sinceDays: LABEL_SCAN_DAYS },
       isDemo: r.is_demo === true,
     })),
@@ -207,6 +212,7 @@ async function readShop(shopId: string): Promise<Shop | null> {
   const res = await query<ShopRow>(
     `SELECT id, code, name, status, contact_phone, notes,
             address_line1, address_line2, suburb, postcode, state,
+            latitude::text AS latitude, longitude::text AS longitude,
             created_at, updated_at
        FROM public.shop WHERE id = $1`,
     [shopId],
@@ -322,6 +328,8 @@ export async function createShopWithManager(
     name: string;
     contactPhone: string | null;
     notes: string | null;
+    /** 134: a warehouse is created active only with its location; without one it starts suspended. */
+    location: { latitude: string; longitude: string } | null;
     primary: { sub: string; email: string; name: string };
   },
   actorSub: string,
@@ -331,13 +339,17 @@ export async function createShopWithManager(
     try {
       const ins = await client.query<{ id: string }>(
         // No address on create; it is set through update.
-        `INSERT INTO public.shop (code, name, contact_phone, notes, timezone)
-              VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO public.shop (code, name, contact_phone, notes, timezone, latitude, longitude, status)
+              VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, CASE WHEN $6::numeric IS NULL THEN 'suspended' ELSE 'active' END)
            ON CONFLICT (code) DO UPDATE
               SET name = EXCLUDED.name, contact_phone = EXCLUDED.contact_phone,
-                  notes = EXCLUDED.notes, updated_at = now()
+                  notes = EXCLUDED.notes,
+                  latitude = COALESCE(EXCLUDED.latitude, public.shop.latitude),
+                  longitude = COALESCE(EXCLUDED.longitude, public.shop.longitude),
+                  updated_at = now()
           RETURNING id`,
-        [input.code, input.name, input.contactPhone, input.notes, OPERATING_TZ],
+        [input.code, input.name, input.contactPhone, input.notes, OPERATING_TZ,
+         input.location?.latitude ?? null, input.location?.longitude ?? null],
       );
       id = ins.rows[0]!.id;
     } catch (err) {
@@ -374,6 +386,8 @@ export async function updateShop(
     suburb?: string | null;
     postcode?: string | null;
     state?: string | null;
+    latitude?: string | null;
+    longitude?: string | null;
   },
   actorSub: string,
 ): Promise<ShopDetail> {
@@ -391,10 +405,12 @@ export async function updateShop(
       ["suburb", "suburb"],
       ["postcode", "postcode"],
       ["state", "state"],
+      ["latitude", "latitude"],
+      ["longitude", "longitude"],
     ] as const) {
       if (!(key in values)) continue;
       args.push(values[key] ?? null);
-      sets.push(`${col} = $${args.length}`);
+      sets.push(key === "latitude" || key === "longitude" ? `${col} = $${args.length}::numeric` : `${col} = $${args.length}`);
     }
     const res = await client.query<{ id: string }>(
       `UPDATE public.shop SET ${sets.join(", ")}, updated_at = now()
@@ -425,6 +441,12 @@ export async function changeShopStatus(
 }
 
 /** Null when the shop does not exist. */
+/** Whether the warehouse has a location (134); null when it does not exist. */
+export async function shopHasLocation(shopId: string): Promise<boolean | null> {
+  const res = await query<{ has: boolean }>(`SELECT latitude IS NOT NULL AS has FROM public.shop WHERE id = $1`, [shopId]);
+  return res.rows[0]?.has ?? null;
+}
+
 export async function shopStatus(shopId: string): Promise<ShopLifecycleStatus | null> {
   const res = await query<{ status: ShopLifecycleStatus }>(
     `SELECT status FROM public.shop WHERE id = $1`,

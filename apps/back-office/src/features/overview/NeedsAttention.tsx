@@ -9,7 +9,6 @@ import {
   MailWarning,
   MessageSquareText,
   PackageX,
-  ReceiptText,
   type LucideIcon,
 } from "lucide-react"
 
@@ -21,7 +20,6 @@ import { Section } from "./Section"
 
 const ROW: Record<string, { icon: LucideIcon; link: LinkProps }> = {
   problem: { icon: PackageX, link: { to: "/orders" } },
-  refund: { icon: ReceiptText, link: { to: "/orders", search: { view: "refund" } } as LinkProps },
   review: { icon: ClipboardCheck, link: { to: "/product-review" } },
   feedback: { icon: MessageSquareText, link: { to: "/feedback" } },
   email: { icon: MailWarning, link: { to: "/deliverability" } },

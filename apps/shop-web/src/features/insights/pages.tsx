@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react"
 
 import { Link } from "@tanstack/react-router"
 import { m } from "motion/react"
-import { ArrowDown, ArrowRight, ArrowUp, Archive, BarChart3, Check, ChevronDown, Clock, Hourglass, Lock, PackageX, Table2, TrendingDown, Users, type LucideIcon } from "lucide-react"
+import { ArrowDown, ArrowRight, ArrowUp, Archive, BarChart3, Check, ChevronDown, Hourglass, Lock, PackageX, Table2, TrendingDown, Users, type LucideIcon } from "lucide-react"
 
 import { cn } from "@effy/design-system"
 import { Button, ToggleGroup, ToggleGroupItem } from "@effy/design-system/ui"
@@ -123,7 +123,7 @@ export function OverviewPage({ dto }: { dto: Dto }) {
   const fig = "underline decoration-input decoration-2 underline-offset-[6px] hover:decoration-foreground"
   const search = searchOf(dto.range)
   const stock = dto.stock
-  const cant = dto.secondary.cantSupply.units
+  const cant = Number(dto.secondary.cantSupply.value)
   return (
     <>
       <div className="mb-8">
@@ -246,17 +246,14 @@ export function OverviewPage({ dto }: { dto: Dto }) {
               </Button>
             }
           >
-            <div className="grid grid-cols-4 border-y max-md:grid-cols-2">
+            <div className="grid grid-cols-3 border-y max-md:grid-cols-2">
               <Health chart="found-rate" range={dto.range} label="Found rate" value={q.foundRate ? `${q.foundRate.value}%` : "-"}>
                 {q.foundRate ? <Delta figure={q.foundRate} unit=" pts" small /> : null}
               </Health>
               <Health chart="time-to-ready" range={dto.range} label="Time to ready" value={q.averageTimeToReady ? minutes(q.averageTimeToReady.value) : "-"}>
                 {q.averageTimeToReady ? <Delta figure={q.averageTimeToReady} goodWhenUp={false} small /> : null}
               </Health>
-              <Health chart="ready-for-each-driver" range={dto.range} label="Ready before the driver" value={q.readyBeforeDriver ? `${Math.round(Number(q.readyBeforeDriver.value))}%` : "-"}>
-                {q.readyBeforeDriver ? <Delta figure={q.readyBeforeDriver} unit=" pts" small /> : <span className="text-[12.5px] text-muted-foreground">No driver came yet</span>}
-              </Health>
-              <Health chart="cant-supply" range={dto.range} label="Couldn’t supply" value={plural(cant, "item")}>
+              <Health chart="cant-supply" range={dto.range} label="Couldn’t supply" value={plural(cant, "order")}>
                 {q.cantSupplyRate ? <Delta figure={q.cantSupplyRate} unit=" pts" goodWhenUp={false} small /> : null}
               </Health>
             </div>
@@ -295,7 +292,7 @@ export function OverviewPage({ dto }: { dto: Dto }) {
                   </span>
                 ) : null}
               </PageCard>
-              {CHARTS.filter((c) => c.slug === "ready-for-each-driver" || c.slug === "when-orders-come-in").map((c) => (
+              {CHARTS.filter((c) => c.slug === "when-orders-come-in").map((c) => (
                 <ChartCard key={c.slug} chart={{ ...c, measure: undefined }} dto={dto} search={search} />
               ))}
             </div>
@@ -330,7 +327,6 @@ function Health({ chart, range, label, value, children }: { chart: string; range
 const WORTH_ICON: Record<WorthRow["id"], LucideIcon> = {
   oos: PackageX,
   runningOut: Hourglass,
-  missedRun: Clock,
   cantSupply: PackageX,
   busiest: Users,
   notSelling: Archive,
@@ -361,7 +357,7 @@ export function WorthDoing({ dto }: { dto: Dto }) {
                     search={search as never}
                     className="-mx-2 grid grid-cols-[32px_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-md p-2 no-underline hover:bg-row-hover"
                   >
-                    <span className={cn("grid size-8 place-items-center rounded-lg bg-muted [&_svg]:size-4", tier === "sales" && "bg-primary-muted text-primary", r.id === "missedRun" && "bg-destructive-soft text-destructive")}>
+                    <span className={cn("grid size-8 place-items-center rounded-lg bg-muted [&_svg]:size-4", tier === "sales" && "bg-primary-muted text-primary", r.id === "cantSupply" && r.n ? "bg-destructive-soft text-destructive" : null)}>
                       <Icon aria-hidden="true" />
                     </span>
                     <span className="min-w-0">
@@ -465,8 +461,8 @@ export function SalesPage({ dto }: { dto: Dto }) {
       >
         <div className="grid grid-cols-3 border-y max-md:grid-cols-1">
           <Behind to="/orders?payment=refunded" metric="Refunds" label="Refunds" value={moneyCents(refunds.value, dto.currency)} note={plural(refunds.orders, "order")} />
-          <Behind to="/orders?tab=unfulfillable" metric="Can't supply" label="Couldn’t supply" value={plural(cantSupply.units, "item")} note={plural(Number(cantSupply.value), "order")} />
-          <Behind to="/orders?tab=withdrawn" metric="Cancelled" label="Cancelled" value={plural(Number(cancelled.value), "order")} note="Withdrawn before you packed them" />
+          <Behind to="/orders?tab=cancelled" metric="Can't supply" label="Couldn’t supply" value={plural(Number(cantSupply.value), "order")} note="Each cancelled and refunded in full" />
+          <Behind to="/orders?tab=cancelled" metric="Cancelled" label="Cancelled" value={plural(Number(cancelled.value), "order")} note="Cancelled before you packed them" />
         </div>
       </BoardSection>
     </>
@@ -834,16 +830,14 @@ export function StockPage({ dto }: { dto: Dto }) {
 
 export function ServicePage({ dto }: { dto: Dto }) {
   const search = searchOf(dto.range)
-  const measures = ["found-rate", "cant-supply", "time-to-ready", "ready-for-each-driver"]
+  const measures = ["found-rate", "cant-supply", "time-to-ready"]
   return (
     <>
-      <BoardSection id="in-measures-t" tour="insights.found" title="Your four measures" description={`${periodNames(dto.range)[0]}, against ${dto.briefing.comparedWith}. Open one for its chart.`}>
-        <div className="grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
-          {measures.map((slug) => {
-            const c = CHARTS.find((x) => x.slug === slug)!
-            // As a measure, the run chart is the rate it adds up to.
-            return <ChartCard key={slug} chart={slug === "ready-for-each-driver" ? { ...c, label: "Ready before the driver" } : c} dto={dto} search={search} />
-          })}
+      <BoardSection id="in-measures-t" tour="insights.found" title="Your three measures" description={`${periodNames(dto.range)[0]}, against ${dto.briefing.comparedWith}. Open one for its chart.`}>
+        <div className="grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
+          {measures.map((slug) => (
+            <ChartCard key={slug} chart={CHARTS.find((x) => x.slug === slug)!} dto={dto} search={search} />
+          ))}
         </div>
       </BoardSection>
 
@@ -852,28 +846,7 @@ export function ServicePage({ dto }: { dto: Dto }) {
           {CHARTS.filter((c) => c.page === "service" && !measures.includes(c.slug)).map((c) => (
             <ChartCard key={c.slug} chart={c} dto={dto} search={search} />
           ))}
-          <ChartCard chart={{ ...CHARTS.find((c) => c.slug === "ready-for-each-driver")!, measure: undefined }} dto={dto} search={search} />
         </div>
-      </BoardSection>
-
-      <BoardSection id="in-cant-t" tour="insights.missed" className="mt-10 max-w-[820px]" title="What you couldn’t supply" description="Most first. Each opens the product.">
-        {dto.cantSupplyProducts.length ? (
-          <ul className="border-t">
-            {dto.cantSupplyProducts.map((p) => (
-              <li key={p.productId}>
-                <Link to="/catalog/$productId" params={{ productId: p.productId }} className="flex justify-between gap-3 border-b py-2.5 no-underline hover:bg-row-hover">
-                  <b className="font-medium">{p.name}</b>
-                  <span className="tabular-nums">{plural(p.units, "unit")}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="flex items-start gap-2 border-t py-2.5 text-sm text-muted-foreground">
-            <Check aria-hidden="true" className="mt-0.5 size-3.5 text-success" />
-            You supplied everything this period.
-          </p>
-        )}
       </BoardSection>
 
       {/* The server sends who picked to managers only: staff get null and no section. */}
@@ -904,7 +877,6 @@ export function ServicePage({ dto }: { dto: Dto }) {
                 { id: "name", header: "Name", accessorFn: (p) => p.name },
                 { id: "orders", header: "Orders", accessorFn: (p) => p.orders },
                 { id: "ready", header: "Time to ready", cell: ({ row }) => (row.original.averageTimeToReady === null ? "-" : minutes(String(row.original.averageTimeToReady))) },
-                { id: "cant", header: "Couldn’t find", cell: ({ row }) => plural(row.original.cantSupplyUnits, "item") },
               ]}
             />
           )}

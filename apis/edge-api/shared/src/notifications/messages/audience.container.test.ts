@@ -64,7 +64,7 @@ async function roundToday(driverId: string, kind: "collection" | "delivery", sta
 
 async function shop(status = "active"): Promise<string> {
   return (await one<{ id: string }>(
-    `INSERT INTO public.shop (code, name, status) VALUES ($1, 'Shop', $2) RETURNING id::text AS id`,
+    `INSERT INTO public.shop (code, name, status, latitude, longitude) VALUES ($1, 'Shop', $2, -37.8136, 144.9631) RETURNING id::text AS id`,
     [`S${++n}`, status],
   )).id;
 }

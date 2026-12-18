@@ -45,7 +45,7 @@ interface Seeded {
 }
 
 async function shop(): Promise<string> {
-  return id(`INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id::text AS id`, [`S${++seq}${Date.now() % 1e5}`])
+  return id(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id::text AS id`, [`S${++seq}${Date.now() % 1e5}`])
 }
 
 /** A customer with something personal in every place Effy keeps it, closed with a date in the past. */

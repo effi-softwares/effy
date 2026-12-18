@@ -99,7 +99,7 @@ d("101 — product details: the one writer", () => {
   });
 
   beforeEach(async () => {
-    shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id::text`, [`S${uuid().slice(0, 6)}`])).rows[0]!.id;
+    shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id::text`, [`S${uuid().slice(0, 6)}`])).rows[0]!.id;
   });
 
   it("keeps a number as entered and in its base unit, and refuses a unit outside the attribute's list", async () => {

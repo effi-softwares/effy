@@ -5,7 +5,7 @@ import { defineListSearch, searchFilter } from "@effy/web-kit/data-table"
  * Back-office Orders' view, in the address (103). Mirrors the orders service's `ORDER_LIST_SPEC`: a keyset
  * list, newest first, so a reload past page 1 starts again from the newest.
  */
-export const ORDER_LIST_VIEWS = ["arrival", "refund"] as const
+export const ORDER_LIST_VIEWS = ["arrival"] as const
 export type OrderListView = "all" | (typeof ORDER_LIST_VIEWS)[number]
 
 export const ORDER_LIST_STATUSES = ["paid", "canceled", "failed"] as const

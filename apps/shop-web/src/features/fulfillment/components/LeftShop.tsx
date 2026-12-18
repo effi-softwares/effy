@@ -15,11 +15,15 @@ import { cn } from "@/lib/utils"
 import { deliveredByText, formatPlacedShort, type OrderRow, type OrdersSearch } from "../orderConsole"
 import { orderListQuery } from "../queries"
 
-const TITLE = "Left the shop"
+const TITLE = "Left the warehouse"
 const NOTE = "On their way, and delivered today."
 
+/** A delivery that went wrong: it is coming back, or could not be delivered. */
+const PROBLEMS: readonly PackageStatus[] = ["returning", "could_not_deliver"]
+const isProblem = (s: PackageStatus) => PROBLEMS.includes(s)
+
 // Something wrong comes first; the rest in the order a package travels.
-const STAGES: readonly PackageStatus[] = ["problem", ...PACKAGE_STATUSES.filter((s) => s !== "problem")]
+const STAGES: readonly PackageStatus[] = [...PROBLEMS, ...PACKAGE_STATUSES.filter((s) => !isProblem(s))]
 
 /** The whole set, not a page of it: the strip's count and its problem dot read the same rows the column shows. */
 /** Scrolls the board to its end, where this column sits. */
@@ -42,7 +46,7 @@ export function LeftShopColumn({
 }) {
   const list = useLeftShop(q)
   const rows = list.data?.items ?? []
-  const problems = rows.filter((r) => r.statusView.status === "problem").length
+  const problems = rows.filter((r) => isProblem(r.statusView.status)).length
   const column = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const toggled = useRef(false)
@@ -231,7 +235,7 @@ function LeftTicket({ row }: { row: OrderRow }) {
       <span className="ticket__meta">
         {row.itemCount} {row.itemCount === 1 ? "item" : "items"} · {deliveredByText(row.deliveredBy)}
       </span>
-      {view.status === "problem" && view.detail ? (
+      {isProblem(view.status) && view.detail ? (
         <span className="text-sm text-destructive">{view.detail}</span>
       ) : null}
     </Link>

@@ -1,6 +1,4 @@
-import { DELIVERED_BY_WORDS, type ShopOrderRowDTO, type ShopTodayDTO, type ShopTodayEventDTO } from "@effy/shared-types"
-
-import { formatMoney } from "@/features/fulfillment/orderConsole"
+import { DELIVERED_BY_WORDS, WAREHOUSE_WORDS, type ShopOrderRowDTO, type ShopTodayDTO, type ShopTodayEventDTO } from "@effy/shared-types"
 
 // ---- words for time -------------------------------------------------------------------------------------------------
 
@@ -88,23 +86,26 @@ export interface Brief {
 
 const UPPER = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** The things that cost sales, said once after the main point: out of stock, a refund to approve. */
+/** What else needs someone, said once after the main point: courier parcels to send, bags coming back, empty shelves. */
 function extras(t: ShopTodayDTO): BriefPart[] {
   const out = t.outOfStock.length + t.outOfStockMore
   const parts: BriefPart[][] = []
+  if (t.courierToSend > 0) {
+    parts.push([
+      { text: plural(t.courierToSend, "courier parcel"), to: "/courier" },
+      { text: t.courierToSend === 1 ? " is packed and waiting to be sent" : " are packed and waiting to be sent" },
+    ])
+  }
+  if (t.bagsComing > 0) {
+    parts.push([
+      { text: plural(t.bagsComing, "bag"), to: "/returns" },
+      { text: t.bagsComing === 1 ? " is coming back after a failed delivery" : " are coming back after a failed delivery" },
+    ])
+  }
   if (out > 0) {
     parts.push([
       { text: out === 1 ? t.outOfStock[0]!.name : `${out} products`, to: "/catalog/availability?filter=out_of_stock" },
-      { text: out === 1 ? " is out of stock" : " are out of stock" },
-    ])
-  }
-  if (t.refunds.length > 0) {
-    parts.push([
-      {
-        text: t.refunds.length === 1 ? "a refund" : `${t.refunds.length} refunds`,
-        to: `/orders/${t.refunds[0]!.fulfillmentId}`,
-      },
-      { text: t.refunds.length === 1 ? " is waiting for your approval" : " are waiting for your approval" },
+      { text: out === 1 ? " has none on the shelf" : " have none on the shelf" },
     ])
   }
   if (parts.length === 0) return []
@@ -117,38 +118,41 @@ function extras(t: ShopTodayDTO): BriefPart[] {
 export function briefOf(t: ShopTodayDTO, now: number): Brief {
   const tz = t.timezone
   const tail = extras(t)
-  const pick = t.backlog.awaitingPick.orders
+  const batch = t.batch
+  const toPack = batch.counts.byStatus.preparing
+  const cutoffMs = new Date(batch.cutoffAt).getTime()
 
-  if (t.late.length > 0) {
-    return {
-      tone: "bad",
-      label: t.late.length === 1 ? "An order missed its driver" : "Orders missed a driver",
-      stopped: true,
-      lead: [
-        { text: plural(t.late.length, "order"), to: "/orders?attention=at_risk" },
-        { text: ` missed the ${clock(t.late[0]!.missedRunAt, tz)} Effy driver.` },
-      ],
-      rest: [{ text: `Finish ${t.late.length === 1 ? "it" : "these"} first. ` }, ...tail],
-    }
-  }
-
-  const usualStart = t.ahead.find((a) => a.kind === "orders_start")
-  if (pick === 0 && usualStart && new Date(usualStart.at).getTime() > now) {
-    return {
-      tone: "quiet",
-      label: "Before the day starts",
-      stopped: false,
-      lead: [{ text: "A quiet start." }],
-      rest: [{ text: `Orders usually pick up from ${clock(usualStart.at, tz)}. ` }, ...tail],
-    }
-  }
-
-  if (pick > 0) {
+  // After the cut-off the batch is fixed: what is still to pack is the day's work.
+  if (batch.state === "fixed" && toPack > 0) {
     return {
       tone: "warn",
-      label: "Orders to pick",
+      label: "Packing today’s batch",
       stopped: false,
-      lead: [{ text: plural(pick, "order"), to: "/orders?tab=new" }, { text: " waiting to be picked." }],
+      lead: [{ text: plural(toPack, "package"), to: "/batch" }, { text: " still to pack for today." }],
+      rest: tail,
+    }
+  }
+
+  if (batch.state === "preview" && cutoffMs > now) {
+    return {
+      tone: "quiet",
+      label: "Before the cut-off",
+      stopped: false,
+      lead: [
+        { text: `Orders close at ${clock(batch.cutoffAt, tz)}, in ${untilWords(minutesUntil(batch.cutoffAt, now))}. ` },
+        { text: plural(batch.counts.total, "package"), to: "/batch" },
+        { text: " in today’s batch so far." },
+      ],
+      rest: tail,
+    }
+  }
+
+  if (batch.counts.total === 0) {
+    return {
+      tone: "quiet",
+      label: "Nothing for today",
+      stopped: false,
+      lead: [{ text: "Nothing in today’s batch." }],
       rest: tail,
     }
   }
@@ -157,7 +161,7 @@ export function briefOf(t: ShopTodayDTO, now: number): Brief {
     tone: "good",
     label: "On track",
     stopped: false,
-    lead: [{ text: "Everything is packed." }],
+    lead: [{ text: "Today’s batch is packed." }],
     rest: tail.length ? tail : [{ text: "Nothing else needs you right now." }],
   }
 }
@@ -172,9 +176,18 @@ export interface ComingItem {
   to: string
 }
 
-/** The next things on the clock: when orders usually start, and the usual busiest hour. */
+/** The next things on the clock: today's cut-off, when orders usually start, and the usual busiest hour. */
 export function comingUp(t: ShopTodayDTO, now: number): ComingItem[] {
   const items: ComingItem[] = []
+  if (t.batch.state === "preview" && new Date(t.batch.cutoffAt).getTime() > now) {
+    items.push({
+      key: "cutoff",
+      title: "Orders close for today",
+      detail: `${plural(t.batch.counts.total, "package")} in the batch so far`,
+      at: t.batch.cutoffAt,
+      to: "/batch",
+    })
+  }
   const start = t.ahead.find((a) => a.kind === "orders_start")
   if (start && new Date(start.at).getTime() > now) {
     items.push({
@@ -203,7 +216,7 @@ export function comingUp(t: ShopTodayDTO, now: number): ComingItem[] {
 export type Tier = "stop" | "soon" | "later"
 export const TIER_WORDS: Record<Tier, string> = {
   stop: "Do these first",
-  soon: "Costing you sales",
+  soon: "Soon",
   later: "When you have time",
 }
 
@@ -216,7 +229,7 @@ export interface NeedItem {
 }
 
 export interface NeedRow {
-  id: "late" | "pick" | "oos" | "refund" | "low" | "details" | "sentBack" | "review"
+  id: "pick" | "courier" | "returns" | "oos" | "low" | "details" | "sentBack" | "review"
   tier: Tier
   n: number
   title: string
@@ -234,37 +247,18 @@ export function pickDetail(o: ShopOrderRowDTO, now: number): string {
   return `${plural(o.itemCount, "item")} · ${DELIVERED_BY_WORDS[o.deliveredBy]} · waited ${formatAge(o.placedAt, now)}`
 }
 
-const STAGE_WORDS = { waiting: "not started", picking: "being picked", ready: "ready now" } as const
-
-/** Everything that needs someone, in three tiers. `waiting` is the queue's oldest-first list of orders to pick. */
+/** Everything that needs someone, in three tiers. `waiting` is the queue's list of orders to pick, by delivery day. */
 export function needsRows(t: ShopTodayDTO, waiting: readonly ShopOrderRowDTO[] | undefined, now: number): NeedRow[] {
-  const tz = t.timezone
   const pick = t.backlog.awaitingPick
   const out = t.outOfStock.length + t.outOfStockMore
   const low = Math.max(0, t.backlog.lowStock.skus - t.backlog.lowStock.outOfStock)
   return [
     {
-      id: "late",
-      tier: "stop",
-      n: t.late.length,
-      title: t.late.length === 1 ? "Order missed its driver" : "Orders missed their driver",
-      desc: "Pack these first",
-      age: t.late[0] ? `Missed the ${clock(t.late[0].missedRunAt, tz)} driver` : null,
-      old: true,
-      to: "/orders?attention=at_risk",
-      items: t.late.map((l) => ({
-        key: l.fulfillmentId,
-        primary: l.orderNumber,
-        secondary: `${plural(l.units, "item")} · ${STAGE_WORDS[l.stage]}${l.picker && l.stage === "picking" ? ` by ${l.picker}` : ""}`,
-        action: { label: "Open", to: `/orders/${l.fulfillmentId}` },
-      })),
-    },
-    {
       id: "pick",
       tier: "stop",
       n: pick.orders,
       title: "Orders to pick",
-      desc: `${plural(pick.units, "unit")} · oldest first`,
+      desc: `${plural(pick.units, "unit")} · soonest delivery day first`,
       age: pick.oldestPaidAt ? `Oldest waited ${formatAge(pick.oldestPaidAt, now)}` : null,
       old: false,
       to: "/orders?tab=new",
@@ -279,42 +273,48 @@ export function needsRows(t: ShopTodayDTO, waiting: readonly ShopOrderRowDTO[] |
       })),
     },
     {
+      id: "courier",
+      tier: "stop",
+      n: t.courierToSend,
+      title: t.courierToSend === 1 ? "Courier parcel to send" : "Courier parcels to send",
+      desc: "Packed and waiting for you to send them by hand",
+      age: null,
+      old: false,
+      to: "/courier",
+      items: [],
+    },
+    {
+      id: "returns",
+      tier: "soon",
+      n: t.bagsComing,
+      title: t.bagsComing === 1 ? "Bag coming back" : "Bags coming back",
+      desc: "From a failed delivery: scan each one back in",
+      age: null,
+      old: false,
+      to: "/returns",
+      items: [],
+    },
+    {
       id: "oos",
       tier: "soon",
       n: out,
-      title: "Out of stock",
-      desc: "Customers can’t buy these until you restock",
+      title: WAREHOUSE_WORDS.noneOnShelf,
+      desc: "Still on sale: each sale is bought from the supplier until you restock",
       age: t.outOfStock[0] ? `Since ${relativeTime(t.outOfStock[0].since, now).toLowerCase()}` : null,
       old: false,
       to: "/catalog/availability?filter=out_of_stock",
       items: t.outOfStock.slice(0, 5).map((s) => ({
         key: s.variantId,
         primary: s.name,
-        secondary: s.soldLast7Days > 0 ? `Sold ${s.soldLast7Days} in the last 7 days` : "None on hand",
+        secondary: s.soldLast7Days > 0 ? `Sold ${s.soldLast7Days} in the last 7 days` : "None on the shelf",
         action: { label: "Restock", to: `/catalog/${s.productId}?size=${s.variantId}` },
-      })),
-    },
-    {
-      id: "refund",
-      tier: "soon",
-      n: t.refunds.length,
-      title: t.refunds.length === 1 ? "Refund waiting for you" : "Refunds waiting for you",
-      desc: "Effy proposed them for items you couldn’t supply",
-      age: t.refunds[0] ? `Oldest ${formatAge(t.refunds[0].since, now)}` : null,
-      old: false,
-      to: t.refunds[0] ? `/orders/${t.refunds[0].fulfillmentId}` : "/orders",
-      items: t.refunds.slice(0, 5).map((r) => ({
-        key: r.fulfillmentId,
-        primary: r.orderNumber,
-        secondary: formatMoney(r.amount),
-        action: { label: "Review", to: `/orders/${r.fulfillmentId}` },
       })),
     },
     {
       id: "low",
       tier: "later",
       n: low,
-      title: "Running low",
+      title: WAREHOUSE_WORDS.lowOnShelf,
       desc: "Below the alert level you set",
       age: null,
       old: false,
@@ -380,10 +380,10 @@ export function eventWords(e: ShopTodayEventDTO): { code: string | null; words: 
       return { code: e.orderNumber, words: "picking started", note: null }
     case "ready":
       return { code: e.orderNumber, words: "is ready", note: null }
-    case "collected":
-      return e.orderNumber
-        ? { code: e.orderNumber, words: "was collected", note: null }
-        : { code: null, words: `${e.orders} orders collected`, note: null }
+    case "left":
+      return { code: e.orderNumber, words: "left the warehouse", note: null }
+    case "returned":
+      return { code: e.orderNumber, words: "came back after a failed delivery", note: null }
     case "delivered":
       return { code: e.orderNumber, words: "was delivered", note: null }
     case "cant_supply":
@@ -391,8 +391,8 @@ export function eventWords(e: ShopTodayEventDTO): { code: string | null; words: 
     case "cancelled":
       return { code: e.orderNumber, words: "was cancelled", note: null }
     case "sold_out":
-      return { code: null, words: `${e.name} sold out`, note: null }
+      return { code: null, words: `${e.name} has none on the shelf`, note: null }
     case "restocked":
-      return { code: null, words: `${e.name} is back in stock`, note: null }
+      return { code: null, words: `${e.name} is back on the shelf`, note: null }
   }
 }

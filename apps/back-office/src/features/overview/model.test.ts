@@ -8,6 +8,7 @@ import {
   clockWords,
   comingUp,
   cutoffToday,
+  problemsIn,
   stillToGo,
   tiersOf,
   type AttentionRow,
@@ -19,11 +20,10 @@ const day = (over: Partial<Record<PackageStatus, number>> = {}): DayPackages => 
   preparing: 0,
   ready: 0,
   with_driver: 0,
-  at_hub: 0,
-  out_for_delivery: 0,
-  with_carrier: 0,
   delivered: 0,
-  problem: 0,
+  returning: 0,
+  could_not_deliver: 0,
+  sent_by_courier: 0,
   cancelled: 0,
   ...over,
 })
@@ -50,8 +50,11 @@ describe("the delivery day (133)", () => {
     expect(cutoffToday(settings, "2026-12-20")).toBeNull() // a Sunday
     expect(cutoffToday(settings, "2026-12-25")).toBeNull()
   })
-  it("counts what is still to deliver: neither delivered nor cancelled", () => {
-    expect(stillToGo(day({ preparing: 2, out_for_delivery: 1, delivered: 5, cancelled: 1, problem: 1 }))).toBe(4)
+  it("counts what is still to deliver: neither delivered, sent by courier nor cancelled", () => {
+    expect(stillToGo(day({ preparing: 2, with_driver: 1, delivered: 5, sent_by_courier: 2, cancelled: 1, returning: 1 }))).toBe(4)
+  })
+  it("counts a delivery that went wrong as a problem", () => {
+    expect(problemsIn(day({ returning: 1, could_not_deliver: 2, with_driver: 3 }))).toBe(3)
   })
 })
 
@@ -65,7 +68,7 @@ describe("briefOf", () => {
   })
 
   it("puts problems first", () => {
-    const b = briefOf({ ...base, today: day({ problem: 1, delivered: 4 }) })
+    const b = briefOf({ ...base, today: day({ could_not_deliver: 1, delivered: 4 }) })
     expect(b.tone).toBe("bad")
     expect(b.lead.map((p) => p.text).join("")).toBe("1 package for today has a problem.")
   })
@@ -77,7 +80,7 @@ describe("briefOf", () => {
   })
 
   it("is on track otherwise, and says so on a day Effy does not deliver", () => {
-    expect(briefOf({ ...base, today: day({ delivered: 3, out_for_delivery: 1 }) }).rest.map((p) => p.text).join("")).toBe(
+    expect(briefOf({ ...base, today: day({ delivered: 3, with_driver: 1 }) }).rest.map((p) => p.text).join("")).toBe(
       "3 of 4 packages for today delivered.",
     )
     expect(briefOf({ ...base, cutoffH: null }).rest[0]!.text).toBe("Effy does not deliver today.")

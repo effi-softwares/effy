@@ -1,6 +1,8 @@
 import type { ShopTodayAheadDTO, ShopTodayEventDTO } from "@effy/shared-types";
 
-import type { LateRow, PackageCounts, PickingRow } from "./board";
+import type { ShopBatchCountsDTO } from "@effy/shared-types";
+
+import type { PickingRow } from "./board";
 // Today answers "what needs me, now", counted from live rows on each read; it owns no state. No request
 // type carries a shop id.
 
@@ -34,27 +36,19 @@ export type TodayEvent = ShopTodayEventDTO extends infer E ? (E extends unknown 
 
 export type TodayAhead = ShopTodayAheadDTO extends infer E ? (E extends unknown ? Omit<E, "at"> & { at: Date } : never) : never;
 
-/** Derived for this shop's own short lines. */
-export interface ProposedRefund {
-  fulfillmentId: string;
-  orderNumber: string;
-  amount: string;
-  since: Date;
-}
-
 export interface TodaySnapshot {
   now: Date;
   timezone: string;
   backlog: Backlog;
   stock: StockAttention[];
-  proposals: ProposedRefund[];
   events: TodayEvent[];
   ahead: TodayAhead[];
   yesterday: { orders: number; revenue: string } | null;
-  /** The board (redesign 2): read by the Today route only. */
-  packages: PackageCounts | null;
+  /** The board (redesign 2; 134): read by the Today route only. */
+  batch: { date: string; state: "preview" | "fixed"; cutoffAt: string; fixedAt: string | null; counts: ShopBatchCountsDTO } | null;
+  courierToSend: number;
+  bagsComing: number;
   picking: PickingRow[];
-  late: LateRow[];
   selling: { productId: string; name: string; units: number; stockLeft: number | null }[];
   catalog: { missingDetails: number; inReview: number; sentBack: number };
 }
@@ -71,8 +65,7 @@ export type AttentionItem =
       onHand: number;
       daysOfCover: number | null;
       since: Date;
-    }
-  | { kind: "refund_proposed"; fulfillmentId: string; orderNumber: string; amount: string; since: Date };
+    };
 
 export interface AttentionView {
   items: AttentionItem[];

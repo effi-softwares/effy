@@ -31,6 +31,40 @@ function optionalText(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
+/** Australia's bounds: a swapped pair falls outside them (134). */
+const LAT_RANGE = [-44, -10] as const;
+const LNG_RANGE = [112, 154] as const;
+export const LOCATION_REQUIRED = "Add the warehouse's location before activating it";
+export const LOCATION_REQUIRED_WHILE_ACTIVE = "An active warehouse needs its location - suspend it first to clear it";
+
+function degrees(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
+  if (typeof v === "string" && v.trim() !== "") return /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v.trim()) : NaN;
+  return null;
+}
+
+/**
+ * The warehouse's point from a body (134): both or neither, decimal degrees, inside Australia, kept to six places.
+ * Returns undefined when the body names neither key (leave alone), null to clear.
+ */
+export function locationPatch(patch: Record<string, unknown>): { latitude: string; longitude: string } | null | undefined {
+  if (!("latitude" in patch) && !("longitude" in patch)) return undefined;
+  const lat = degrees(patch.latitude);
+  const lng = degrees(patch.longitude);
+  if (lat === null && lng === null) return null;
+  if (lat === null || lng === null || Number.isNaN(lat) || Number.isNaN(lng)) {
+    throw new ShopError("validation", "give both latitude and longitude, in decimal degrees", [
+      { field: "location", message: "give both latitude and longitude, in decimal degrees" },
+    ]);
+  }
+  if (lat < LAT_RANGE[0] || lat > LAT_RANGE[1] || lng < LNG_RANGE[0] || lng > LNG_RANGE[1]) {
+    throw new ShopError("validation", "That location is outside Australia - check latitude and longitude are not swapped", [
+      { field: "location", message: "That location is outside Australia - check latitude and longitude are not swapped" },
+    ]);
+  }
+  return { latitude: lat.toFixed(6), longitude: lng.toFixed(6) };
+}
+
 export async function listShops(req: ShopListRequest): Promise<ListPage<ShopListItem>> {
   const r = await repo.listShops(req);
   return offsetListPage(r.items, req, r);
@@ -50,6 +84,8 @@ export async function createShop(
     name?: unknown;
     contactPhone?: unknown;
     notes?: unknown;
+    latitude?: unknown;
+    longitude?: unknown;
     primaryContact?: { name?: unknown; email?: unknown };
   },
   actorSub: string,
@@ -78,12 +114,14 @@ export async function createShop(
   // Cognito first: the returned sub is the DB key. Idempotent on retry.
   const sub = await cognito.ensureShopUser(email, contactName, "shop_manager");
 
+  const location = locationPatch(input as Record<string, unknown>) ?? null;
   const shop = await repo.createShopWithManager(
     {
       code,
       name,
       contactPhone: optionalText(input.contactPhone),
       notes: optionalText(input.notes),
+      location,
       primary: { sub, email, name: contactName },
     },
     actorSub,
@@ -138,11 +176,13 @@ export async function editShop(
     suburb?: unknown;
     postcode?: unknown;
     state?: unknown;
+    latitude?: unknown;
+    longitude?: unknown;
   },
   actorSub: string,
 ): Promise<ShopDetail> {
   const current = await repo.getShopDetail(shopId);
-  if (!current) throw new ShopError("not_found", "shop not found");
+  if (!current) throw new ShopError("not_found", "warehouse not found");
 
   let name = current.name;
   if ("name" in patch && patch.name !== undefined) {
@@ -156,9 +196,14 @@ export async function editShop(
   const contactPhone = "contactPhone" in patch ? optionalText(patch.contactPhone) : current.contactPhone;
   const notes = "notes" in patch ? optionalText(patch.notes) : current.notes;
 
+  const location = locationPatch(patch as Record<string, unknown>);
+  if (location === null && current.status === "active") throw new ShopError("conflict", LOCATION_REQUIRED_WHILE_ACTIVE);
   return repo.updateShop(
     shopId,
-    { name, contactPhone, notes, ...addressPatch(patch as Record<string, unknown>) },
+    {
+      name, contactPhone, notes, ...addressPatch(patch as Record<string, unknown>),
+      ...(location === undefined ? {} : { latitude: location?.latitude ?? null, longitude: location?.longitude ?? null }),
+    },
     actorSub,
   );
 }
@@ -174,8 +219,9 @@ export async function changeShopStatus(
     ]);
   }
   const from = await repo.shopStatus(shopId);
-  if (!from) throw new ShopError("not_found", "shop not found");
-  if (from === to) throw new ShopError("conflict", `shop is already ${to}`);
+  if (!from) throw new ShopError("not_found", "warehouse not found");
+  if (from === to) throw new ShopError("conflict", `the warehouse is already ${to}`);
+  if (to === "active" && !(await repo.shopHasLocation(shopId))) throw new ShopError("conflict", LOCATION_REQUIRED);
   return repo.changeShopStatus(shopId, from, to as ShopLifecycleStatus, actorSub);
 }
 

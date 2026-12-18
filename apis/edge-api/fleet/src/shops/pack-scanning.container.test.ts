@@ -49,7 +49,7 @@ d("096 - Require pack scanning (fleet owns the rule)", () => {
   });
 
   it("sets the rule, audits a change once, and refuses a shop that does not exist", async () => {
-    const shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('PSK', 'Pack Shop') RETURNING id`)).rows[0]!.id;
+    const shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('PSK', 'Pack Shop', -37.8136, 144.9631) RETURNING id`)).rows[0]!.id;
     const flag = async () => (await pool.query(`SELECT pack_scan_required FROM public.shop WHERE id = $1`, [shopId])).rows[0].pack_scan_required;
     const audits = async () =>
       (await pool.query(`SELECT action, detail FROM admin.audit_log WHERE target_type = 'shop' AND target_id = $1`, [shopId])).rows;

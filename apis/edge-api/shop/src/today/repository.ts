@@ -138,9 +138,9 @@ export async function readStockAttention(shopId: string, limit: number): Promise
 }
 
 /**
- * What happened at this shop today, on Effy's clock, newest first. Five sources, because no one table holds it:
- * ⚠ a driver's collection writes no `fulfillment_event`, so hand-overs are read from `package_handover`, one row per
- * bag, grouped by the hand-over (`change_id`); arrivals are `package_arrival`. A reopened pick is not a new start.
+ * What happened at this warehouse today, on Effy's clock, newest first: orders that came in, every package step (134:
+ * each is a `fulfillment_event`, the stored state's own record) and the shelf reaching none or coming back. A reopened
+ * pick is not a new start.
  */
 const SELECT_EVENTS = `
 WITH day AS (
@@ -159,38 +159,19 @@ SELECT * FROM (
   UNION ALL
   SELECT fe.id::text, fe.occurred_at,
          CASE fe.to_status WHEN 'picking' THEN 'picking' WHEN 'ready_for_pickup' THEN 'ready'
-                           WHEN 'unfulfillable' THEN 'cant_supply' ELSE 'cancelled' END,
+                           WHEN 'cant_supply' THEN 'cant_supply' WHEN 'withdrawn' THEN 'cancelled'
+                           WHEN 'delivered' THEN 'delivered' WHEN 'returned' THEN 'returned' ELSE 'left' END,
          sf.id::text, o.order_number, NULL, NULL, NULL, NULL, NULL, NULL
     FROM public.fulfillment_event fe
     JOIN public.shop_fulfillment sf ON sf.id = fe.shop_fulfillment_id
     JOIN public."order" o ON o.id = sf.order_id
    WHERE sf.shop_id = $1
      AND fe.event_type = 'state_changed'
-     AND fe.to_status IN ('picking', 'ready_for_pickup', 'unfulfillable', 'withdrawn')
+     AND fe.to_status IN ('picking', 'ready_for_pickup', 'cant_supply', 'withdrawn', 'with_driver', 'sent_by_courier',
+                          'delivered', 'returned')
      AND NOT (fe.to_status = 'picking' AND fe.from_status = 'ready_for_pickup')
      AND fe.occurred_at >= (SELECT start FROM day)
 
-  UNION ALL
-  SELECT 'collected:' || ph.change_id, MIN(ph.recorded_at), 'collected',
-         CASE WHEN COUNT(DISTINCT sf.id) = 1 THEN MIN(sf.id::text) END,
-         CASE WHEN COUNT(DISTINCT sf.id) = 1 THEN MIN(o.order_number) END,
-         NULL, NULL, COUNT(DISTINCT sf.id)::int, NULL, NULL, NULL
-    FROM public.package_handover ph
-    JOIN public.shop_fulfillment sf ON sf.id = ph.shop_fulfillment_id
-    JOIN public."order" o ON o.id = sf.order_id
-   WHERE sf.shop_id = $1
-     AND ph.step IN ('collect', 'courier_handover', 'shop_pickup')
-     AND ph.recorded_at >= (SELECT start FROM day)
-   GROUP BY ph.change_id
-
-  UNION ALL
-  SELECT 'delivered:' || sf.id, pa.arrived_at, 'delivered',
-         sf.id::text, o.order_number, NULL, NULL, NULL, NULL, NULL, NULL
-    FROM public.package_arrival pa
-    JOIN public.shop_fulfillment sf ON sf.id = pa.shop_fulfillment_id
-    JOIN public."order" o ON o.id = sf.order_id
-   WHERE sf.shop_id = $1
-     AND pa.arrived_at >= (SELECT start FROM day)
 
   UNION ALL
   SELECT sm.id::text, sm.created_at, CASE WHEN sm.quantity_after = 0 THEN 'sold_out' ELSE 'restocked' END,
@@ -226,8 +207,6 @@ function toEvent(r: EventRow): TodayEvent {
   switch (r.kind) {
     case "came_in":
       return { ...base, kind: r.kind, fulfillmentId: r.fulfillment_id!, orderNumber: r.order_number!, itemCount: r.item_count!, deliveredBy: r.delivered_by! };
-    case "collected":
-      return { ...base, kind: r.kind, orders: r.orders!, fulfillmentId: r.fulfillment_id, orderNumber: r.order_number };
     case "sold_out":
     case "restocked":
       return { ...base, kind: r.kind, productId: r.product_id!, variantId: r.variant_id!, name: r.name! };

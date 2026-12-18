@@ -64,7 +64,7 @@ d("the inbox live update (110)", () => {
   });
 
   it("two operators at one shop: the shop's channel once; a stood-down operator is not a reason to publish", async () => {
-    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('LIV', 'Live') RETURNING id::text AS id`)).rows[0]!.id;
+    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('LIV', 'Live', -37.8136, 144.9631) RETURNING id::text AS id`)).rows[0]!.id;
     await pool.query(
       `INSERT INTO public.shop_staff (cognito_sub, shop_id, status) VALUES ('op-1', $1, 'active'), ('op-2', $1, 'active'), ('op-gone', $1, 'disabled')`,
       [shop],

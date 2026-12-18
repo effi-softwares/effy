@@ -18,14 +18,12 @@ import { ReceiptDocument, ReceiptDocumentSkeleton } from "@/components/receipt/R
 import { ResendReceipt } from "@/components/receipt/ResendReceipt"
 import { LiveRefresh } from "@/components/live/LiveRefresh"
 
-import { Alert } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Breadcrumb } from "@/components/ui/misc"
 import { Bone, Loading } from "@/components/ui/skeletons"
 import { edgeApi, uncached } from "@/lib/api/edge"
 import { getSession, requireCustomer } from "@/lib/dal"
 import { DeliveryPhotos } from "@/components/receipt/DeliveryPhotos"
-import { shortfallsFrom } from "@/lib/fulfillment-progress"
 import { formatMoney } from "@/lib/money"
 import { orderRowWords } from "@/lib/order-summary"
 
@@ -79,7 +77,6 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
       note = null
     }
   }
-  const shortfalls = paid ? shortfallsFrom(dto.fulfillments) : []
   const itemCount = dto.items.reduce((n, i) => n + i.quantity, 0)
   // The order list's words for this order (lib/order-summary.ts).
   const words = orderRowWords({
@@ -122,11 +119,9 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
           {/* The stage is the server's, as-is. Only a paid order has one. */}
           {paid && <DeliveryDayPanel stage={dto.stage} delivery={dto.delivery} />}
 
-          {shortfalls.length > 0 ? <Unavailable shortfalls={shortfalls} /> : null}
-
           {dto.deliveryPhotos ? <DeliveryPhotos photos={dto.deliveryPhotos} /> : null}
 
-          <ReceiptDocument order={dto} unavailable={shortfalls.map((s) => s.productName)} buyAgain={paid}>
+          <ReceiptDocument order={dto} buyAgain={paid}>
             <div className="grid gap-6 sm:grid-cols-3 [&>section]:mt-0">
               <OrderAddresses
                 shipping={dto.deliveryAddress}
@@ -186,23 +181,6 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
   )
 }
 
-/** What a shop could not supply, told once settled. The refund is in the future tense: the money follows. */
-function Unavailable({ shortfalls }: { shortfalls: { productName: string; quantity: number }[] }) {
-  const one = shortfalls.length === 1
-  return (
-    <Alert
-      variant="muted"
-      title={`${one ? "This item was" : "These items were"} out of stock and won't be included:`}
-    >
-      {shortfalls.map((s) => `${s.productName} × ${s.quantity}`).join(" · ")}. You won&apos;t be charged for{" "}
-      {one ? "it" : "them"} - we&apos;ll refund {one ? "it" : "them"} to your original payment method.{" "}
-      <Link href="/help" className="underline underline-offset-2">
-        Get help
-      </Link>{" "}
-      if something doesn&apos;t look right.
-    </Alert>
-  )
-}
 
 /** The order while it reads: its breadcrumb, head, arrival panel, receipt and help, each in place. */
 function OrderSkeleton() {

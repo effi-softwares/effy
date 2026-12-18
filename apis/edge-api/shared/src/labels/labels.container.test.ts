@@ -32,7 +32,7 @@ async function pkg(): Promise<{ id: string; code: string; orderId: string; order
     [cust, orderNumber],
   )).rows[0]!.id;
   const shop = (await pool.query<{ id: string }>(
-    `INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`S${n}${crypto.randomUUID().slice(0, 4)}`],
+    `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id`, [`S${n}${crypto.randomUUID().slice(0, 4)}`],
   )).rows[0]!.id;
   const sf = (await pool.query<{ id: string; package_code: string }>(
     `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status)

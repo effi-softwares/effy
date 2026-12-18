@@ -101,32 +101,7 @@ async function readById(client: PoolClient, staffId: string): Promise<StaffRow> 
   return row;
 }
 
-/**
- * The refund gate: a manager (shop_staff is not enough: a refund is irreversible money) at a shop with a
- * portion of this order (an exists). The shop id comes from the same row that granted it.
- */
-const AUTHORIZE_SHOP_REFUND = `
-SELECT ss.shop_id::text AS shop_id
-  FROM public.shop_staff ss
-  JOIN public.shop_staff_role ssr ON ssr.staff_id = ss.id
-  JOIN public.shop            st  ON st.id = ss.shop_id
- WHERE ss.cognito_sub = $1
-   AND ss.status      = 'active'
-   AND st.status      = 'active'
-   AND ssr.role_key   = 'shop_manager'
-   AND EXISTS (
-         SELECT 1 FROM public.shop_fulfillment f
-          WHERE f.order_id = $2 AND f.shop_id = ss.shop_id
-       )
- LIMIT 1
-`;
-
-/** null when they may not. */
-export async function authorizeShopRefund(sub: string, orderId: string): Promise<string | null> {
-  const res = await query<{ shop_id: string }>(AUTHORIZE_SHOP_REFUND, [sub, orderId]);
-  return res.rows[0]?.shop_id ?? null;
-}
-
+/** Whether this operator is an active manager at an active warehouse (Insights' manager-only figures). */
 export async function authorizeShopManager(sub: string): Promise<boolean> {
   const res = await query<{ ok: boolean }>(AUTHORIZE_SHOP_MANAGER, [sub]);
   return res.rows[0]?.ok ?? false;

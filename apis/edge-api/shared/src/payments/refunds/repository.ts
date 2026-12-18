@@ -13,6 +13,8 @@ import {
   NoLinesError, NotCancellableError, PaymentDisputedError, RefundOrderNotFoundError, RequestAlreadyOpenError,
   RequestNotFoundError,
 } from "./errors";
+import { CANT_SUPPLY_REASON_WORDS, type CantSupplyReason } from "@effy/shared-types";
+
 import { REASON_ORDER_CANCELLED, settledStatus } from "./state";
 
 export interface LineInput {
@@ -71,7 +73,16 @@ export interface CancelInput {
   actorKind: string;
   /** Null only for the system (129: the review upkeep cancelling a store review order). */
   actorSub: string | null;
+  /**
+   * 134: a warehouse could not supply this package, so the WHOLE order is cancelled and refunded in full. The package
+   * must be the warehouse's own; it becomes `cant_supply` (the rest `withdrawn`); a disputed payment is cancelled anyway
+   * and its refund held (130's rule for a refund staff did not start).
+   */
+  cantSupply?: { fulfillmentId: string; shopId: string; staffId: string | null; reason: CantSupplyReason; note: string | null };
 }
+
+/** 134: a package that has left its warehouse - blocks every cancellation (spec C's states included). */
+export const DEPARTED_PACKAGE_STATUSES = ["with_driver", "delivered", "sent_by_courier", "returning", "returned", "could_not_deliver"] as const;
 
 export interface StuckRefund {
   id: string;
@@ -418,7 +429,7 @@ WITH refunded AS (
       JOIN public.shop_fulfillment sf
              ON sf.order_id = oi.order_id AND sf.shop_id = oi.shop_id
      WHERE rl.refund_id = $1
-       AND sf.status NOT IN ('collected', 'delivered')
+       AND sf.status <> ALL($3::text[])
 ), moved AS (
     UPDATE public.product_variant v
        SET stock_on_hand = v.stock_on_hand + r.quantity
@@ -433,7 +444,7 @@ INSERT INTO public.stock_movement
      actor_kind, actor_sub, order_id)
 SELECT m.product_id, m.variant_id, m.shop_id, m.quantity, m.before, m.after, 'refund', 'system', NULL, $2
   FROM moved m`,
-        [refundId, orderId],
+        [refundId, orderId, DEPARTED_PACKAGE_STATUSES],
       );
     },
 
@@ -463,7 +474,7 @@ SELECT COUNT(DISTINCT oi.id) AS n
      * Locks the order, decides cancellability from rows read under the lock, withdraws every portion and
      * releases the delivery place, in one transaction.
      */
-    cancelOrder: (input: CancelInput): Promise<PaidContext> =>
+    cancelOrder: (input: CancelInput): Promise<PaidContext & { held: boolean }> =>
       transact(async (tx) => {
         if (beforeLock) await beforeLock();
 
@@ -499,11 +510,20 @@ SELECT o.status,
           )
         ).rows[0];
         if (!o) throw new RefundOrderNotFoundError();
+        // 134: the package must be the warehouse's own, on this order - else it is not found, as every scoped read.
+        if (input.cantSupply) {
+          const mine = await tx.query(
+            `SELECT 1 FROM public.shop_fulfillment WHERE id = $1 AND shop_id = $2 AND order_id = $3`,
+            [input.cantSupply.fulfillmentId, input.cantSupply.shopId, input.orderId],
+          );
+          if ((mine.rowCount ?? 0) === 0) throw new RefundOrderNotFoundError();
+        }
         if (o.status === "canceled") throw new AlreadyCancelledError();
         if (o.status !== "paid") throw new NotCancellableError();
-        // 130: the bank decides what is returned. A customer is told only that it can't be cancelled (FR-021).
+        // 130: the bank decides what is returned. A customer is told only that it can't be cancelled (FR-021). A
+        // warehouse that cannot supply still cancels: its refund waits, held, while the dispute is open (134).
         const dispute = await disputeState(tx, input.orderId);
-        if (dispute.blockingId) {
+        if (dispute.blockingId && !input.cantSupply) {
           if (input.customerId !== null) throw new NotCancellableError();
           throw new PaymentDisputedError(dispute.blockingId);
         }
@@ -512,17 +532,41 @@ SELECT o.status,
           await tx.query<{ started: boolean; departed: boolean }>(
             `
 SELECT COALESCE(bool_or(sf.status <> 'pending'), false) AS started,
-       COALESCE(bool_or(sf.status IN ('collected', 'delivered')), false) AS departed
+       COALESCE(bool_or(sf.status = ANY($2::text[])), false) AS departed
   FROM public.shop_fulfillment sf WHERE sf.order_id = $1`,
-            [input.orderId],
+            [input.orderId, DEPARTED_PACKAGE_STATUSES],
           )
         ).rows[0];
-        // A customer's window closes when any shop begins; staff have no such limit.
+        // A customer's window closes when any warehouse begins; staff have no such limit.
         if (input.customerId !== null && portions?.started) throw new NotCancellableError();
-        // Not after collection, even for staff.
+        // Not once any package has left a warehouse, even for staff.
         if (portions?.departed) throw new NotCancellableError();
 
         await tx.query(`UPDATE public."order" SET status = 'canceled' WHERE id = $1`, [input.orderId]);
+
+        // 134: the package the warehouse could not supply says so (reason and who, written with the state so the
+        // CHECK sees both), with its own event; the rest are withdrawn below.
+        if (input.cantSupply) {
+          const c = input.cantSupply;
+          const prev = (
+            await tx.query<{ status: string }>(
+              `UPDATE public.shop_fulfillment sf
+                  SET status = 'cant_supply', cant_supply_reason = $2, cant_supply_note = $3, cant_supply_by_staff_id = $4,
+                      state_changed_at = now(), updated_at = now()
+                 FROM (SELECT id, status FROM public.shop_fulfillment WHERE id = $1 FOR UPDATE) old
+                WHERE sf.id = old.id
+            RETURNING old.status`,
+              [c.fulfillmentId, c.reason, c.note, c.staffId],
+            )
+          ).rows[0];
+          await tx.query(
+            `INSERT INTO public.fulfillment_event (shop_fulfillment_id, actor_staff_id, event_type, from_status, to_status, detail)
+             VALUES ($1, $2, 'state_changed', $3, 'cant_supply', NULL),
+                    ($1, $2, 'cant_supply', NULL, NULL, $4)`,
+            [c.fulfillmentId, c.staffId, prev?.status ?? null,
+             [CANT_SUPPLY_REASON_WORDS[c.reason], c.note].filter(Boolean).join(" - ")],
+          );
+        }
 
         // Withdrawn, not `unfulfillable`: the shop failed nothing. The event carries the previous status;
         // `actor_staff_id` stays null (who did it is on the refund row).
@@ -531,7 +575,7 @@ SELECT COALESCE(bool_or(sf.status <> 'pending'), false) AS started,
 WITH withdrawn AS (
     UPDATE public.shop_fulfillment
        SET status = 'withdrawn', state_changed_at = now()
-     WHERE order_id = $1 AND status NOT IN ('collected', 'delivered', 'withdrawn')
+     WHERE order_id = $1 AND status NOT IN ('withdrawn', 'cant_supply')
  RETURNING id, status AS to_status,
            (SELECT prev.status FROM public.shop_fulfillment prev WHERE prev.id = shop_fulfillment.id) AS from_status
 )
@@ -550,7 +594,7 @@ SELECT w.id, 'state_changed', w.from_status, 'withdrawn' FROM withdrawn w`,
         return {
           paidCents: cardPaidCents + pointsValueCents, refundedCents: cents(o.refunded), paymentIntentId: o.intent, currency: o.currency,
           cardPaidCents, cardRefundedCents: cents(o.card_refunded), pointsValueCents, pointsReturned: cents(o.points_back),
-          centsPerPoint: o.cpp ?? 1,
+          centsPerPoint: o.cpp ?? 1, held: dispute.blockingId !== null,
         };
       }),
 
@@ -558,9 +602,11 @@ SELECT w.id, 'state_changed', w.from_status, 'withdrawn' FROM withdrawn w`,
      * The refund row for a cancellation; null on the idempotent hit. No ceiling lock: `cancelOrder`
      * computed the amount under its own lock. A card-free cancellation is `succeeded`, points back.
      */
-    recordCancellationRefund: (input: CancelInput, amountCents: number, key: string, split: Split): Promise<string | null> =>
+    recordCancellationRefund: (input: CancelInput, amountCents: number, key: string, split: Split, held = false): Promise<string | null> =>
       transact(async (tx) => {
         const cardFree = split.cardCents === 0;
+        // 134: a can't-supply cancellation of a disputed payment waits, held, for the bank (130).
+        const status = cardFree ? "succeeded" : held ? "held" : "submitting";
         const id =
           (
             await tx.query<{ id: string }>(
@@ -570,12 +616,12 @@ INSERT INTO public.refund
      card_amount, points_returned, points_value_amount, status, settled_at)
 VALUES ($1, 'cancellation', $2::bigint / 100.0, 'AUD', $3, $4, $5, $6, $7,
         $8::bigint / 100.0, $9, $10::bigint / 100.0,
-        CASE WHEN $11 THEN 'succeeded' ELSE 'submitting' END, CASE WHEN $11 THEN now() END)
+        $12, CASE WHEN $11 THEN now() END)
 ON CONFLICT (idempotency_key) DO NOTHING
 RETURNING id::text AS id`,
               [
                 input.orderId, amountCents, REASON_ORDER_CANCELLED, "The order was cancelled before anyone began preparing it.",
-                key, input.actorKind, input.actorSub, split.cardCents, split.points, split.pointsValueCents, cardFree,
+                key, input.actorKind, input.actorSub, split.cardCents, split.points, split.pointsValueCents, cardFree, status,
               ],
             )
           ).rows[0]?.id ?? null;

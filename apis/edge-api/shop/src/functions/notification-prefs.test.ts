@@ -80,10 +80,9 @@ describe("⚠ N10 — the type list is SERVED, from one catalogue", () => {
     expect(dto.availableTypes).toHaveLength(11);
   });
 
-  it("⚠ marks the manager-only type as such — a HINT, never the gate", () => {
-    const refund = SHOP_NOTIFICATION_TYPES.find((t) => t.type === "shop_refund_proposed");
-    expect(refund?.requiresRole).toBe("shop_manager");
-    // The real filter is in the evaluator: a staff member who forges this still receives nothing.
+  it("134: no type is manager-only any more (the refund proposal went with packed short)", () => {
+    expect(SHOP_NOTIFICATION_TYPES.filter((t) => t.requiresRole)).toEqual([]);
+    expect(SHOP_NOTIFICATION_TYPES.map((t) => t.type)).toContain("shop_order_cancelled");
   });
 });
 

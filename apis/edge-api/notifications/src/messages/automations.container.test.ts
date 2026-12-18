@@ -121,7 +121,7 @@ d("115 - automatic messages", () => {
     pool = new Pool({ connectionString: container.getConnectionUri(), max: 8 });
     await pool.query(migrationSql());
     transact = transactorFor(pool);
-    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('AUT', 'Shop') RETURNING id::text AS id`)).rows[0]!.id;
+    const shop = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('AUT', 'Shop', -37.8136, 144.9631) RETURNING id::text AS id`)).rows[0]!.id;
     variant = await insertTestProduct(pool, { shopId: shop, primaryCategoryId: await testLeafId(pool), name: "Milk", price: "4.50" });
   }, 300_000);
 

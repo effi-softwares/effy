@@ -100,6 +100,8 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
     // The seed's two rows (db/seeds/129_review_demo.sql).
     await q(LISTED_POSTCODE_FIXTURE_SQL, [DEMO_POSTCODE]);
     await q(`UPDATE public.delivery_zone_postcode SET review_only = true WHERE postcode = $1`, [DEMO_POSTCODE]);
+    // The locality list's point for the postcode: a warehouse's location comes from it (134).
+    await q(`INSERT INTO public.locality (name, state, postcode, latitude, longitude, address_count) VALUES ('Demo', 'VIC', $1, -37.8136, 144.9631, 1)`, [DEMO_POSTCODE]);
     await tx(async (c) => {
       await ensureReviewShop(c, "apple");
       await ensureReviewShop(c, "google");

@@ -1,4 +1,4 @@
-import type { ShopAddressDTO } from "@effy/shared-types";
+import type { ShopAddressDTO, ShopLocationDTO } from "@effy/shared-types";
 
 export type ShopLifecycleStatus = "active" | "suspended" | "disabled";
 export type ShopStaffStatus = "active" | "disabled";
@@ -28,8 +28,10 @@ export interface Shop {
   status: ShopLifecycleStatus;
   contactPhone: string | null;
   notes: string | null;
-  /** Where a driver collects from. Address only, no coordinates. */
+  /** Where a driver collects from. */
   address: ShopAddressDTO;
+  /** The warehouse's point (134): required while it is active; spec C's routes start from it. */
+  location: ShopLocationDTO | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +46,7 @@ export interface ShopDetail extends Shop {
 
 export interface ShopListItem {
   hasAddress: boolean;
+  hasLocation: boolean;
   id: string;
   code: string;
   name: string;

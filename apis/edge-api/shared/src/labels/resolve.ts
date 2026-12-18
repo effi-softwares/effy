@@ -16,6 +16,8 @@ export interface ResolvedParcel {
   orderNumber: string;
   /** Cancelled or refunded in full. */
   cancelled: boolean;
+  /** The package's stored state (134: the return scan judges by it). */
+  packageStatus: string;
 }
 
 export interface ResolvedOrder {
@@ -44,7 +46,8 @@ export async function resolveCode(db: { query: (t: string, v?: unknown[]) => Pro
       return {
         kind: "parcel", parcelId: r.id, code: r.parcel_code, seq: Number(r.seq), zone: r.zone, voided: r.voided,
         packageId: r.package_id, shopId: r.shop_id, orderId: r.order_id, orderNumber: r.order_number,
-        cancelled: r.package_status === "withdrawn",
+        cancelled: r.package_status === "withdrawn" || r.package_status === "cant_supply",
+        packageStatus: r.package_status,
       };
     }
   }

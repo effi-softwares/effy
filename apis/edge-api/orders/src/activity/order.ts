@@ -6,12 +6,16 @@ import { activityFact, activityFactNumber, actionFallback, staffNameSql, type Ac
 
 const STATE_WORDS: Record<string, string> = {
   pending: "New",
-  received: "Received by the shop",
+  received: "Received by the warehouse",
   picking: "Picking started",
-  ready_for_pickup: "Ready for pickup",
-  collected: "Collected",
+  ready_for_pickup: "Ready",
+  returned: "Back at the warehouse after a failed delivery",
+  with_driver: "With driver",
   delivered: "Delivered",
-  unfulfillable: "Shop can't supply",
+  returning: "Returning to the warehouse",
+  could_not_deliver: "Could not deliver",
+  sent_by_courier: "Sent by courier",
+  cant_supply: "Warehouse couldn't supply",
   withdrawn: "Cancelled",
 };
 
@@ -41,10 +45,12 @@ const REFUND_STATUS_WORDS: Record<string, string> = {
 const WORDS: Record<string, string> = {
   "fe.state_changed": Object.values(STATE_WORDS).join(" "),
   "fe.item_gathered": "Item picked",
-  "fe.item_unavailable": "Item marked unavailable",
-  "fe.item_restored": "Item restored",
-  "fe.note_added": "Shop added an internal note",
-  "fe.tags_changed": "Shop changed its tags",
+  "fe.cant_supply": "Couldn't supply",
+  "fe.courier_sent": "Sent by courier",
+  "fe.tracking_changed": "Tracking link changed",
+  "fe.bag_returned": "Bag returned to the warehouse",
+  "fe.note_added": "Warehouse added an internal note",
+  "fe.tags_changed": "Warehouse changed its tags",
   "arrival.driver_proof": "Delivered by an Effy driver",
   "arrival.staff_recorded": "Arrival recorded by back-office",
   "arrival.carrier_signal": "Arrival reported by carrier",
@@ -84,20 +90,24 @@ function entry(r: ActivityRow) {
           return {
             title: STATE_WORDS[to] ?? `Package ${to}`,
             subject: shop,
-            tone: to === "unfulfillable" || to === "withdrawn" ? ("problem" as const) : to === "ready_for_pickup" ? ("primary" as const) : ("default" as const),
+            tone: to === "cant_supply" || to === "withdrawn" || to === "could_not_deliver" ? ("problem" as const) : to === "ready_for_pickup" ? ("primary" as const) : ("default" as const),
           };
         }
         case "item_gathered":
           return { title: "Item picked", detail: [item, qty !== null ? `× ${qty}` : null, note].filter(Boolean).join(" ") || null, subject: shop };
-        case "item_unavailable":
-          return { title: "Item marked unavailable", detail: [item, note].filter(Boolean).join(" - ") || null, subject: shop, tone: "problem" as const };
-        case "item_restored":
-          return { title: "Item restored", detail: item, subject: shop };
+        case "cant_supply":
+          return { title: "Couldn't supply - the order was cancelled and refunded", detail: note, subject: shop, tone: "problem" as const };
+        case "courier_sent":
+          return { title: "Sent by courier", detail: note, subject: shop };
+        case "tracking_changed":
+          return { title: "Tracking link changed", detail: note, subject: shop };
+        case "bag_returned":
+          return { title: "Bag returned to the warehouse", detail: note, subject: shop };
         case "note_added":
-          // Never the note's body: shop notes are the shop's.
-          return { title: "Shop added an internal note", subject: shop };
+          // Never the note's body: a warehouse's notes are its own.
+          return { title: "Warehouse added an internal note", subject: shop };
         case "tags_changed":
-          return { title: "Shop changed its tags", detail: note, subject: shop };
+          return { title: "Warehouse changed its tags", detail: note, subject: shop };
         default:
           return { title: actionFallback(sub ?? r.action), subject: shop };
       }

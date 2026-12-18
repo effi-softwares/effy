@@ -1,0 +1,13 @@
+{
+  "subject": "We couldn't supply your {product} order {order}",
+  "preheader": "Your order was cancelled and we're refunding you in full.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "Sorry",
+  "fact": "Order cancelled",
+  "line": "We couldn't supply your order, so we cancelled it and we're refunding you in full.",
+  "refunded": "We're refunding",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

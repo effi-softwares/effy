@@ -76,8 +76,8 @@ describe.skipIf(!RUN)("attention state — real PostgreSQL, real migrations", ()
       `TRUNCATE public.shop, public.shop_attention_state, public.notification_delivery, public.notification RESTART IDENTITY CASCADE`,
     );
     await pool.query(
-      `INSERT INTO public.shop (id, code, name, status)
-       VALUES ($1,'S1','Shop One','active'), ($2,'S2','Shop Two','suspended')`,
+      `INSERT INTO public.shop (id, code, name, status, latitude, longitude)
+       VALUES ($1,'S1','Shop One','active', -37.8136, 144.9631), ($2,'S2','Shop Two','suspended', -37.8136, 144.9631)`,
       [SHOP, OTHER],
     );
   });
@@ -112,12 +112,12 @@ describe.skipIf(!RUN)("attention state — real PostgreSQL, real migrations", ()
     expect(r.rows[0]!.muted_types).toEqual([]);
   });
 
-  it("accepts the four attention notification types", async () => {
-    for (const t of ["shop_awaiting_pick", "shop_out_of_stock", "shop_low_stock", "shop_refund_proposed"] as const) {
+  it("accepts the three attention notification types", async () => {
+    for (const t of ["shop_awaiting_pick", "shop_out_of_stock", "shop_low_stock"] as const) {
       await tx((c) => enqueueIntent(c, { recipientSub: "sub-types", type: t, entityId: t === "shop_awaiting_pick" ? "" : "x-1", dedupeScope: `types-${t}` }));
     }
     const r = await pool.query<{ n: string }>(`SELECT count(*) AS n FROM public.notification WHERE recipient_sub = 'sub-types'`);
-    expect(r.rows[0]!.n).toBe("4");
+    expect(r.rows[0]!.n).toBe("3");
   });
 
   it("⚠ A8 — the per-shop backlog key inserts ONCE, not on every run", async () => {

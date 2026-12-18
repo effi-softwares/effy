@@ -27,7 +27,7 @@ async function order(): Promise<string> {
 
 async function pkg(orderId: string): Promise<{ id: string; package_code: string }> {
   const shop = (await pool.query<{ id: string }>(
-    `INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`S${crypto.randomUUID().slice(0, 6)}`],
+    `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id`, [`S${crypto.randomUUID().slice(0, 6)}`],
   )).rows[0]!.id;
   return (await pool.query<{ id: string; package_code: string }>(
     `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount)

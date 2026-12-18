@@ -69,7 +69,6 @@ function snapshot(over: {
   awaitingPick?: { orders: number; units: number };
   out?: Array<{ productId: string; name: string; variantId?: string }>;
   low?: Array<{ productId: string; name: string; variantId?: string }>;
-  proposals?: Array<{ fulfillmentId: string; orderNumber: string }>;
 } = {}) {
   return {
     now: NOW,
@@ -102,7 +101,6 @@ function snapshot(over: {
         since: NOW,
       })),
     ],
-    proposals: (over.proposals ?? []).map((p) => ({ ...p, amount: "10.00", since: NOW })),
     events: [],
     ahead: [],
     yesterday: null,
@@ -208,30 +206,7 @@ describe("⚠ A4 — coalescing (FR-020, SC-005)", () => {
   });
 });
 
-describe("⚠ A5 — a manager-only kind reaches only managers (FR-022)", () => {
-  it("does not enqueue a refund proposal for shop_staff", async () => {
-    db.recipients = [{ sub: "picker", isManager: false }];
-    readToday.mockResolvedValue(
-      snapshot({ proposals: [{ fulfillmentId: "f1", orderNumber: "EFY-1" }] }),
-    );
-    await evaluateShop(SHOP);
-    expect(db.intents).toHaveLength(0);
-    // The occurrence is still recorded, so it is not announced as new when a manager signs in.
-    expect(db.occurrences).toHaveLength(1);
-  });
-
-  it("does enqueue it for a manager", async () => {
-    db.recipients = [
-      { sub: "picker", isManager: false },
-      { sub: "boss", isManager: true },
-    ];
-    readToday.mockResolvedValue(
-      snapshot({ proposals: [{ fulfillmentId: "f1", orderNumber: "EFY-1" }] }),
-    );
-    await evaluateShop(SHOP);
-    expect(db.intents.map((i) => i.recipientSub)).toEqual(["boss"]);
-  });
-
+describe("134: every attention kind reaches every recipient", () => {
   it("sends non-manager kinds to everyone", async () => {
     db.recipients = [
       { sub: "picker", isManager: false },
@@ -300,14 +275,5 @@ describe("⚠ the evaluator sees EVERY occurrence, not the screen's top eight", 
     readToday.mockResolvedValue(snapshot({ low }));
     const r = await evaluateShop(SHOP);
     expect(r.appeared).toBe(20);
-  });
-});
-
-describe("⚠ the occurrence is recorded regardless of who can act on it", () => {
-  it("reads proposals with canRefund true, and filters at the recipient instead", async () => {
-    readToday.mockResolvedValue(snapshot());
-    await evaluateShop(SHOP);
-    const deps = readToday.mock.calls[0]![1] as { canRefund: (s: string) => Promise<boolean> };
-    await expect(deps.canRefund("anyone")).resolves.toBe(true);
   });
 });

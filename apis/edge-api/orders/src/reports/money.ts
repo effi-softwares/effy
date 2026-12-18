@@ -66,25 +66,18 @@ const QUERIES: Record<MoneyReport, { header: string[]; money: number[]; sql: str
        WHERE ${realCustomerSql("e.customer_id")} AND ${IN_PERIOD("e.created_at")}
        ORDER BY e.created_at, e.id`,
   },
-  // What each shop is owed at its own prices for orders placed in the period: what it supplied, less what it was short
-  // of. A part it could not supply, or one withdrawn with a cancellation, is owed nothing.
+  // What each warehouse supplied at its own prices for orders placed in the period (134: there is no "packed short"; an
+  // order a warehouse could not supply, or one cancelled, supplied nothing).
   shops: {
-    header: ["Shop", "Orders", "Sold at shop prices", "Short at shop prices", "Owed"],
-    money: [2, 3, 4],
+    header: ["Warehouse", "Orders", "Supplied at warehouse prices"],
+    money: [2],
     sql: `
-      WITH lines AS (
-        SELECT sf.shop_id, sf.order_id,
-               oi.shop_line_subtotal_amount AS sold,
-               COALESCE(fi.unavailable_quantity, 0) * oi.shop_unit_price_amount AS short
-          FROM public.shop_fulfillment sf
-          JOIN public."order" o ON o.id = sf.order_id
-          JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
-          LEFT JOIN public.fulfillment_item fi ON fi.shop_fulfillment_id = sf.id AND fi.order_item_id = oi.id
-         WHERE o.status = 'paid' AND ${realOrderSql("o")} AND sf.status NOT IN ('unfulfillable', 'withdrawn') AND ${IN_PERIOD("o.placed_at")}
-      )
-      SELECT s.name, count(DISTINCT l.order_id)::text AS orders, sum(l.sold)::text AS sold, sum(l.short)::text AS short,
-             (sum(l.sold) - sum(l.short))::text AS owed
-        FROM lines l JOIN public.shop s ON s.id = l.shop_id
+      SELECT s.name, count(DISTINCT sf.order_id)::text AS orders, sum(oi.shop_line_subtotal_amount)::text AS supplied
+        FROM public.shop_fulfillment sf
+        JOIN public."order" o ON o.id = sf.order_id
+        JOIN public.order_item oi ON oi.order_id = sf.order_id AND oi.shop_id = sf.shop_id
+        JOIN public.shop s ON s.id = sf.shop_id
+       WHERE o.status = 'paid' AND ${realOrderSql("o")} AND sf.status NOT IN ('cant_supply', 'withdrawn') AND ${IN_PERIOD("o.placed_at")}
        GROUP BY s.id, s.name ORDER BY s.name`,
   },
   // 130: every movement of money a card dispute caused, on the day the provider moved it - the lines on its payouts. A

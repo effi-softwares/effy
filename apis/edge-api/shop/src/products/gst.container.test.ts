@@ -54,7 +54,7 @@ d("096 US9 — a product's GST status, set by the shop", () => {
   });
 
   it("is set at create, changed directly on a draft, and PROPOSED on a live product — each with its history", async () => {
-    const shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('GSH', 'Shop') RETURNING id`)).rows[0]!.id;
+    const shopId = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('GSH', 'Shop', -37.8136, 144.9631) RETURNING id`)).rows[0]!.id;
     const staff = (await pool.query<{ id: string }>(
       `INSERT INTO public.shop_staff (shop_id, cognito_sub, email) VALUES ($1, 'sub-sam', 'sam@effyshopping.com') RETURNING id`, [shopId])).rows[0]!.id;
     const leaf = (await pool.query<{ c: string }>(`SELECT id::text AS c FROM public.category WHERE key = 'full-cream-milk'`)).rows[0]!.c;

@@ -163,12 +163,6 @@ export function moneyCents(amount: string, currency = "AUD"): string {
 
 export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
 
-/** "14:30" → "2:30 pm"; "15:00" → "3 pm". */
-export function timeWords(hhmm: string): string {
-  const [h, m] = hhmm.split(":").map(Number) as [number, number]
-  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`
-}
-
 /** "1-2" → "1 to 2"; "21+" → "21 or more". */
 export function rangeWords(label: string): string {
   return label.endsWith("+") ? `${label.slice(0, -1)} or more` : label.replace("-", " to ")
@@ -178,11 +172,6 @@ export function rangeWords(label: string): string {
 export function commonestSize(sizes: readonly number[]): string | null {
   const max = Math.max(0, ...sizes)
   return max === 0 ? null : ORDER_SIZE_LABELS[sizes.indexOf(max)]!
-}
-
-/** The run with most orders not ready when its driver came; null when every order was ready. */
-export function worstRun(runs: ShopInsightsDTO["runs"]) {
-  return runs.filter((r) => r.due > r.ready).sort((a, b) => b.due - b.ready - (a.due - a.ready))[0] ?? null
 }
 
 /** The busiest weekday-and-hour over the rhythm's weeks, with its average orders an hour. */
@@ -208,7 +197,7 @@ export interface WorthItem {
 }
 
 export interface WorthRow {
-  id: "oos" | "runningOut" | "missedRun" | "cantSupply" | "busiest" | "notSelling" | "writtenOff"
+  id: "oos" | "runningOut" | "cantSupply" | "busiest" | "notSelling" | "writtenOff"
   tier: WorthTier
   /** Null for a row that is advice, not a count. */
   n: number | null
@@ -223,10 +212,8 @@ export interface WorthRow {
 /** What the period's figures say to do, biggest cost first. The wording is here; the facts are the server's. */
 export function worthDoing(dto: ShopInsightsDTO): WorthRow[] {
   const stock = dto.stock
-  const run = worstRun(dto.runs)
   const peak = busiest(dto.rhythm)
-  const cant = dto.cantSupplyProducts
-  const cantUnits = dto.secondary.cantSupply.units
+  const cantOrders = Number(dto.secondary.cantSupply.value)
   const written = stock ? stock.writtenOff.expired.units + stock.writtenOff.damaged.units : 0
   const writtenValue = stock ? Number(stock.writtenOff.expired.value) + Number(stock.writtenOff.damaged.value) : 0
   return [
@@ -235,8 +222,8 @@ export function worthDoing(dto: ShopInsightsDTO): WorthRow[] {
       tier: "sales",
       n: stock ? stock.outOfStock.length : null,
       failed: !stock,
-      title: "Selling but out of stock",
-      desc: "Customers can’t buy these until you restock",
+      title: "Selling with none on shelf",
+      desc: "Every sale is bought from the supplier until you restock",
       to: PAGE_PATH.stock,
       items: (stock?.outOfStock ?? []).map((o) => ({
         key: o.variantId,
@@ -263,20 +250,11 @@ export function worthDoing(dto: ShopInsightsDTO): WorthRow[] {
       })),
     },
     {
-      id: "missedRun",
-      tier: "week",
-      n: run ? run.due - run.ready : 0,
-      title: run ? `Not ready for the ${timeWords(run.time)} driver` : "Ready for every driver",
-      desc: run ? "The run you miss most. Start its orders earlier." : "Every order was ready when its driver came",
-      to: PAGE_PATH.service,
-      items: [],
-    },
-    {
       id: "cantSupply",
       tier: "week",
-      n: cantUnits,
-      title: "Items you couldn’t supply",
-      desc: cant[0] ? `${cant[0].name} caused ${cant[0].units}. Check its stock count.` : "You supplied everything",
+      n: cantOrders,
+      title: "Orders you couldn’t supply",
+      desc: cantOrders ? "Each was cancelled and refunded in full. Check what ran out." : "You supplied every order",
       to: PAGE_PATH.service,
       items: [],
     },

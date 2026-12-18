@@ -81,6 +81,8 @@ export interface ShopListItemDTO {
   userCount: number;
   /** Whether an address is recorded, so the gap shows on the register; the address itself stays off lists. */
   hasAddress: boolean;
+  /** Whether the warehouse's location is set (134): it cannot be active without one. */
+  hasLocation: boolean;
   /** How this shop's labels scanned over the last [sinceDays] days. Optional for an older deploy. */
   labelScanning?: { scanned: number; notScanned: number; sinceDays: number };
   /** The hidden demo shop for store reviewers' demo work (129). */
@@ -113,6 +115,12 @@ export interface ShopAddressDTO {
 
 // `AustralianState` comes from./delivery.
 
+/** A warehouse's point (134), decimal degrees as strings (six places). Required while the warehouse is active. */
+export interface ShopLocationDTO {
+  latitude: string;
+  longitude: string;
+}
+
 /** Full shop detail and roster (GET /admin/v1/shops/{id}). */
 export interface ShopDetailDTO {
   id: string;
@@ -122,6 +130,8 @@ export interface ShopDetailDTO {
   contactPhone: string | null;
   notes: string | null;
   address: ShopAddressDTO;
+  /** Null until set; an active warehouse always has one (134). */
+  location: ShopLocationDTO | null;
   createdAt: string;
   updatedAt: string;
   users: ShopUserDTO[];

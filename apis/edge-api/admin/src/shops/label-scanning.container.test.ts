@@ -40,8 +40,8 @@ d("091 - label scanning per shop", () => {
     const order = await one<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
        VALUES ($1, 'EFY-S1', 10, 12, '{}'::jsonb, 'paid', 'effy', current_date + 1, 'next') RETURNING id`, [cust.id]);
-    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('LS1', 'Labels') RETURNING id`);
-    const other = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('LS2', 'Other') RETURNING id`);
+    const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('LS1', 'Labels', -37.8136, 144.9631) RETURNING id`);
+    const other = await one<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('LS2', 'Other', -37.8136, 144.9631) RETURNING id`);
     const pkg = await one<{ id: string }>(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount) VALUES ($1, $2, 1, 10) RETURNING id`, [order.id, shop.id]);
     const otherPkg = await one<{ id: string }>(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount) VALUES ($1, $2, 1, 10) RETURNING id`, [order.id, other.id]);
     const drv = await one<{ id: string }>(`INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ('d1', 'Ada', 'ada@effyshopping.com') RETURNING id`);

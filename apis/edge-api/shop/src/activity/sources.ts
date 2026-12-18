@@ -15,10 +15,14 @@ import { toEntry } from "../orders/service";
 const STATE_WORDS: Record<string, string> = {
   received: "Opened",
   picking: "Started picking",
-  ready_for_pickup: "Finished picking",
-  collected: "Handed over",
+  ready_for_pickup: "Marked ready",
+  returned: "Took back after a failed delivery",
+  with_driver: "Handed to an Effy driver",
   delivered: "Delivered",
-  unfulfillable: "Marked can't supply",
+  returning: "Coming back",
+  could_not_deliver: "Could not deliver",
+  sent_by_courier: "Sent by courier",
+  cant_supply: "Marked can't supply",
   withdrawn: "Withdrew",
 };
 
@@ -28,7 +32,6 @@ const STOCK_REASON_WORDS: Record<string, string> = {
   damage: "Damaged",
   expiry: "Expired",
   order_paid: "Sold",
-  pick_shortfall: "Short at picking",
   refund: "Returned on a refund",
   tracking_enabled: "Tracking turned on",
   tracking_disabled: "Tracking turned off",
@@ -37,8 +40,10 @@ const STOCK_REASON_WORDS: Record<string, string> = {
 const TEAM_WORDS: Record<string, string> = {
   state_changed: Object.values(STATE_WORDS).join(" "),
   item_gathered: "Picked",
-  item_unavailable: "Marked unavailable",
-  item_restored: "Restored",
+  cant_supply: "Couldn't supply",
+  courier_sent: "Sent by courier",
+  tracking_changed: "Changed a tracking link",
+  bag_returned: "Scanned a bag back in",
   note_added: "Added a note",
   tags_changed: "Changed the tags",
   stock_changed: Object.values(STOCK_REASON_WORDS).join(" "),
@@ -59,14 +64,18 @@ function teamEntry(r: ActivityRow) {
   switch (r.action) {
     case "state_changed": {
       const to = activityFact(r, "reason") ?? "";
-      return { title: STATE_WORDS[to] ?? "Updated", subject: order, actor, tone: to === "unfulfillable" || to === "withdrawn" ? ("problem" as const) : ("done" as const) };
+      return { title: STATE_WORDS[to] ?? "Updated", subject: order, actor, tone: to === "cant_supply" || to === "withdrawn" ? ("problem" as const) : ("done" as const) };
     }
     case "item_gathered":
       return { title: `Picked ${qty} × ${product ?? "an item"}`, subject: order, actor, tone: "done" as const };
-    case "item_unavailable":
-      return { title: `Marked ${qty} × ${product ?? "an item"} unavailable`, subject: order, actor, tone: "problem" as const };
-    case "item_restored":
-      return { title: `Restored ${product ?? "an item"}`, subject: order, actor };
+    case "cant_supply":
+      return { title: "Couldn't supply - the order was cancelled and refunded", subject: order, actor, tone: "problem" as const };
+    case "courier_sent":
+      return { title: "Sent by courier", subject: order, actor, tone: "done" as const };
+    case "tracking_changed":
+      return { title: "Changed a tracking link", subject: order, actor };
+    case "bag_returned":
+      return { title: "Scanned a bag back in", subject: order, actor };
     case "note_added":
       return { title: "Added a note", subject: order, actor };
     case "tags_changed":
@@ -141,20 +150,20 @@ export function teamActivitySource(shopId: string): ActivitySource {
 // ---- one order's activity -------------------------------------------------------------------------------
 
 const ORDER_WORDS: Record<string, string> = {
-  "event.state_changed": "Order opened acknowledged picking reopened marked received ready for pickup collected delivered can't supply cancelled",
+  "event.state_changed": "Order opened acknowledged picking reopened marked received ready with driver delivered returning back from a failed delivery could not deliver cancelled",
   "event.item_gathered": "picked in full picking cleared",
-  "event.item_unavailable": "marked unavailable",
-  "event.item_restored": "found, no longer unavailable",
+  "event.cant_supply": "Couldn't supply",
+  "event.courier_sent": "Sent by courier",
+  "event.tracking_changed": "Tracking link changed",
+  "event.bag_returned": "Bag returned",
   "event.note_added": "Internal note added",
   "event.tags_changed": "Tags set to Tags cleared",
   refund: "Refund Cancellation refund",
-  arrival: "Delivered to the customer",
 };
 
 const ORDER_KIND = `CASE
   WHEN log.source = 'refund' THEN 'refund'
-  WHEN log.source = 'arrival' THEN 'delivery'
-  WHEN log.event_type = 'state_changed' THEN 'status'
+  WHEN log.event_type IN ('state_changed', 'cant_supply', 'courier_sent', 'tracking_changed', 'bag_returned') THEN 'status'
   WHEN log.event_type IN ('note_added', 'tags_changed') THEN 'notes'
   ELSE 'picking' END`;
 

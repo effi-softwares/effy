@@ -30,7 +30,7 @@ describe.skipIf(!RUN)("findBlockingOrders - against real PostgreSQL", () => {
     holder.pool = pool
 
     await pool.query(migrationSql())
-    await pool.query(`INSERT INTO public.shop (code, name) VALUES ('S1', 'Shop One'), ('S2', 'Shop Two')`)
+    await pool.query(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ('S1', 'Shop One', -37.8136, 144.9631), ('S2', 'Shop Two', -37.8136, 144.9631)`)
   }, 120_000)
 
   afterAll(async () => {
@@ -60,8 +60,8 @@ describe.skipIf(!RUN)("findBlockingOrders - against real PostgreSQL", () => {
     const id = o.rows[0]!.id
     if (fulfillmentStatus) {
       await pool.query(
-        `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, unfulfillable_reason)
-         VALUES ($1, (SELECT id FROM public.shop WHERE code = 'S1'), 1, 10, $2::text, CASE WHEN $2::text = 'unfulfillable' THEN 'Out of stock' END)`,
+        `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, cant_supply_reason)
+         VALUES ($1, (SELECT id FROM public.shop WHERE code = 'S1'), 1, 10, $2::text, CASE WHEN $2::text = 'cant_supply' THEN 'supplier_out' END)`,
         [id, fulfillmentStatus],
       )
     }
@@ -71,8 +71,8 @@ describe.skipIf(!RUN)("findBlockingOrders - against real PostgreSQL", () => {
   /** A second portion on an order, so a rollup can be told from a max. */
   async function addPortion(orderId: string, status: string): Promise<void> {
     await pool.query(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, unfulfillable_reason)
-         VALUES ($1, (SELECT id FROM public.shop WHERE code = 'S2'), 1, 10, $2::text, CASE WHEN $2::text = 'unfulfillable' THEN 'Out of stock' END)`,
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, cant_supply_reason)
+         VALUES ($1, (SELECT id FROM public.shop WHERE code = 'S2'), 1, 10, $2::text, CASE WHEN $2::text = 'cant_supply' THEN 'supplier_out' END)`,
       [orderId, status],
     )
   }
@@ -137,13 +137,13 @@ describe.skipIf(!RUN)("findBlockingOrders - against real PostgreSQL", () => {
     ).toHaveLength(0)
   })
 
-  it("DOES block on a package that is collected but not yet delivered", async () => {
+  it("DOES block on a package that is with a driver but not yet delivered", async () => {
     const c = await seedCustomer()
-    await seedOrder(c, "paid", 1, "collected")
+    await seedOrder(c, "paid", 1, "with_driver")
 
     expect(
       await blockersFor(c),
-      "a collected package is with a driver or a carrier - genuinely in transit - so it must block",
+      "a package with a driver - genuinely in transit - so it must block",
     ).toHaveLength(1)
   })
 
@@ -175,9 +175,9 @@ describe.skipIf(!RUN)("findBlockingOrders - against real PostgreSQL", () => {
 
   // Finished states must release: the predicate names what blocks, not what does not.
 
-  it("does NOT block on a portion the shop said it cannot supply", async () => {
+  it("does NOT block on a portion the warehouse could not supply", async () => {
     const c = await seedCustomer()
-    await seedOrder(c, "paid", 1, "unfulfillable")
+    await seedOrder(c, "paid", 1, "cant_supply")
 
     expect(
       await blockersFor(c),
@@ -198,8 +198,8 @@ describe.skipIf(!RUN)("findBlockingOrders - against real PostgreSQL", () => {
   // A rollup, not a max: one finished portion does not release an order whose other portion is in transit.
   it("STILL blocks when one portion is finished and another is in transit", async () => {
     const c = await seedCustomer()
-    const order = await seedOrder(c, "paid", 1, "unfulfillable")
-    await addPortion(order, "collected")
+    const order = await seedOrder(c, "paid", 1, "cant_supply")
+    await addPortion(order, "with_driver")
 
     expect(await blockersFor(c)).toHaveLength(1)
   })
