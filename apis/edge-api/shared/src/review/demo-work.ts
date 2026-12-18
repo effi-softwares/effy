@@ -76,12 +76,14 @@ export async function demoPlace(q: Queryable, set: ReviewSet): Promise<DemoPlace
  * null while there is no demo postcode (`make review-seed` first).
  */
 /**
- * 134 (B-02): an active warehouse needs its location; a demo one takes its postcode's point from the platform's place
- * data (the rule the migration used), so `review-ready` fails loudly when the postcode has none.
+ * 134 (B-02): an active warehouse needs its location. A demo one takes its postcode's point from the platform's place
+ * data, else Effy's pricing point - the review postcode is one no customer lives at, so it usually has no place data,
+ * and nobody visits a demo warehouse. The same rule as the migration.
  */
 const POINT_OF = (postcode: string, column: "latitude" | "longitude") =>
-  `(SELECT l.${column} FROM public.locality l WHERE l.postcode = ${postcode} AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
-     ORDER BY l.address_count DESC, l.name LIMIT 1)`;
+  `COALESCE((SELECT l.${column} FROM public.locality l WHERE l.postcode = ${postcode} AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
+              ORDER BY l.address_count DESC, l.name LIMIT 1),
+            (SELECT d.pricing_${column} FROM public.delivery_settings d LIMIT 1))`;
 
 export async function ensureReviewShop(tx: Queryable, set: ReviewSet): Promise<{ shopId: string; made: boolean } | null> {
   const postcode = await demoPostcode(tx);

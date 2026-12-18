@@ -31,6 +31,13 @@ UPDATE public.shop s
    AND EXISTS (SELECT 1 FROM public.locality l
                 WHERE l.postcode = s.postcode AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL);
 
+-- An active warehouse whose postcode has no place data - the store reviewers' hidden demo warehouses, on a postcode no
+-- customer lives at - takes Effy's pricing point: nobody visits it, and an active warehouse needs a point.
+UPDATE public.shop s
+   SET latitude = d.pricing_latitude, longitude = d.pricing_longitude
+  FROM (SELECT pricing_latitude, pricing_longitude FROM public.delivery_settings LIMIT 1) d
+ WHERE s.latitude IS NULL AND s.status = 'active';
+
 ALTER TABLE public.shop ADD CONSTRAINT shop_location_pair_ck CHECK ((latitude IS NULL) = (longitude IS NULL));
 ALTER TABLE public.shop ADD CONSTRAINT shop_location_au_ck
     CHECK (latitude IS NULL OR (latitude BETWEEN -44 AND -10 AND longitude BETWEEN 112 AND 154));

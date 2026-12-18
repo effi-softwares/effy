@@ -100,8 +100,8 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
     // The seed's two rows (db/seeds/129_review_demo.sql).
     await q(LISTED_POSTCODE_FIXTURE_SQL, [DEMO_POSTCODE]);
     await q(`UPDATE public.delivery_zone_postcode SET review_only = true WHERE postcode = $1`, [DEMO_POSTCODE]);
-    // The locality list's point for the postcode: a warehouse's location comes from it (134).
-    await q(`INSERT INTO public.locality (name, state, postcode, latitude, longitude, address_count) VALUES ('Demo', 'VIC', $1, -37.8136, 144.9631, 1)`, [DEMO_POSTCODE]);
+    // 134: no place data for the review postcode (as in dev) - a demo warehouse then takes Effy's pricing point.
+    await q(`INSERT INTO public.delivery_settings (id, pricing_latitude, pricing_longitude, updated_by) VALUES (1, -37.826, 144.925, 'test') ON CONFLICT (id) DO NOTHING`);
     await tx(async (c) => {
       await ensureReviewShop(c, "apple");
       await ensureReviewShop(c, "google");
@@ -130,6 +130,15 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
       { review_set: "google", code: REVIEW_SETS.google.shop.code, name: REVIEW_SETS.google.shop.name, suburb: "Kingsmere", is_demo: true },
     ]);
     expect((await tx((c) => ensureReviewShop(c, "apple")))?.made).toBe(false);
+  });
+
+  it("134: a demo warehouse on a postcode with no place data is active at Effy's pricing point", async () => {
+    const rows = (await q(
+      `SELECT s.status, s.latitude::text AS lat, s.longitude::text AS lng, d.pricing_latitude::text AS plat, d.pricing_longitude::text AS plng
+         FROM public.shop s CROSS JOIN public.delivery_settings d WHERE s.review_set IS NOT NULL ORDER BY s.review_set`,
+    )).rows;
+    expect(rows).toHaveLength(2);
+    for (const r of rows) expect(r).toMatchObject({ status: "active", lat: r.plat, lng: r.plng });
   });
 
   it("coverage: the demo postcode is Effy's for a review customer only", async () => {

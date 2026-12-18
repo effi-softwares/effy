@@ -56,7 +56,10 @@ shims; a warehouse runs its orders without approval; can't supply cancels and re
   never `paid`) - left, noted; the package-status guard caught a lane map and an action-label map keyed by stored states;
   the rewording pass, replacing a literal exactly "Shop", renamed five identifiers and an email `{shop}` parameter (caught
   by the type-check and `email-kit compile`; the guard now ignores `{param}`); the buy list printed in walking order
-  (ambient first) instead of frozen first; the warehouses rail label did not fit ("Warehouse").
+  (ambient first) instead of frozen first; the warehouses rail label did not fit ("Warehouse"). Found before applying (dev
+  pre-check, 2026-12-18): the two review demo warehouses (postcode 3999, no place data) would have failed
+  `shop_active_location_ck` - the migration (not yet applied anywhere, so edited) and `ensureReviewShop` now fall back to
+  Effy's pricing point; the review container test had hidden it with a made-up place row.
 - **Verified (2026-12-18)**: `pnpm -r typecheck`; shared-types 695, edge-shared, shop 367, orders, admin 250, commerce 251,
   notifications, shop-web **553**, back-office **376**, customer-web 684, web-kit 268, emails, legal-content, design-system;
   every word/refresh/mobile/driver guard; both console builds; container suites on a local Postgres (shop incl. batch,
