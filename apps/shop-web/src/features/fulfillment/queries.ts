@@ -37,9 +37,14 @@ export const orderDetailQuery = (id: string) =>
     queryFn: () => getOrder(id),
   })
 
+/** An order moved: its lists, the day's batch, courier parcels and Today all re-read. */
 export function invalidateOrders(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: FULFILLMENT_ROOT })
+  for (const key of ORDER_SIDE_KEYS) void queryClient.invalidateQueries({ queryKey: key })
 }
+
+/** What else shows an order's state: the batch pages, Courier to send, Returned bags and Today. */
+const ORDER_SIDE_KEYS = [["shop", "batch"], ["shop", "courier"], ["shop", "returns"], ["shop", "today"]] as const
 
 const TRANSITION_TOAST: Record<TransitionRequest["to"], string> = {
   picking: "Picking started",

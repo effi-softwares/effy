@@ -40,3 +40,30 @@ Tree search (2026-12-18) for `unfulfillable|unavailable_quantity|refund_proposed
 orders `refunds.ts`, `reports/money.ts`, `delivery-day/service.ts`, shared `documents/delivery-note.ts`, `review/demo-work.ts`,
 fleet `drivers/sql.ts`, the driver app's `collection` feature (spec C deletes it) and the generated contracts. Hits of
 "collected" in privacy documents and consent code are ordinary English.
+
+## T065 - "warehouse" words (2026-12-18)
+
+`scripts/check-warehouse-words.sh` (rules in `check-warehouse-words.py`, research R9): **336 hits before → 0 after**
+(314 once SQL and log lines were excluded as code). Two named exceptions in `scripts/warehouse-words.allow`: the admin
+messages service's refusals that name the wire value `shop` ("customer, driver or shop"). Out of the guard's scope on
+purpose: `composeResources/files/` (the apps' built-in documents, worded in `packages/legal-content` - refunds-returns v3,
+driver-privacy v2, driver-terms v2 written; the driver handbook still describes the hub and is spec C's).
+
+Found while rewording: a rewording pass that replaced a literal exactly "Shop" everywhere in its file renamed five
+identifiers (`ShopperPreview`, `ShopTaxonomy`, `setShopId`, `pendingShopPrice`, `data.byShop`) and one email message
+parameter (`{shop}`). The type-check and `email-kit compile` caught them; the guard now ignores `{param}` placeholders.
+
+## T101 - dead-word sweep (2026-12-18)
+
+Swept `unfulfillable|unavailable_quantity|refund_proposal|MAX_PICK_LISTS|readyBy|atRisk|shop_run_figures|
+announceCollectionShops|order_items_unavailable|pick_shortfall` over apis, the three web apps, packages and both apps.
+Left on purpose: `readyByHour` (Insights' time-to-ready by hour - a different fact); the migrations (history); the
+driver app's and `driver.ts`/`dispatch.ts`'s `collected` (the driver engine, rewritten by spec C); the customer's
+"Out for delivery" (`order-stage.ts`, the customer's words for `on_the_way`). Everything else deleted or reworded.
+
+## Pre-existing failures seen again at the end (not 134)
+
+- customer app host tests: `UnitPriceWordsTest` expects 17 fixture cases, finds 22 (file untouched by 134).
+- container: shop `availability/repository.container` (fixture breaks `product_option_value_position_check`), admin
+  `promotions.container` (reaches for `DB_HOST`), shared `shopper-handler` (cluster-wide role on a re-run), catalog
+  list/import/taxonomy (`S3_MEDIA_BUCKET`, page-past-end) - as listed above.

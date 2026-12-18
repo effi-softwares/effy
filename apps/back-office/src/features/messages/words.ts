@@ -33,7 +33,7 @@ export const STATUS_TONE: Record<MessageStatus, StatusTone> = {
 export const AUDIENCE_WORD: Record<NotificationAudience, string> = {
   customer: "Customers",
   driver: "Drivers",
-  shop: "Shops",
+  shop: "Warehouses",
 }
 
 export const audienceList = (as: readonly NotificationAudience[]) => as.map((a) => AUDIENCE_WORD[a]).join(", ")
@@ -95,10 +95,10 @@ export function filterWords(audience: NotificationAudience, filter: AudienceFilt
     if (f.deliveryToday) parts.push("on a delivery round today")
   } else {
     const f = filter as ShopAudienceFilter
-    if (f.shops) parts.push(plural(f.shops.length, "chosen shop", "chosen shops"))
+    if (f.shops) parts.push(plural(f.shops.length, "chosen warehouse", "chosen warehouses"))
     if (f.managersOnly) parts.push("managers only")
   }
-  const who = audience === "shop" ? "Shop staff" : AUDIENCE_WORD[audience]
+  const who = audience === "shop" ? "Warehouse staff" : AUDIENCE_WORD[audience]
   return parts.length === 0 ? `All ${MESSAGE_AUDIENCE_WORDS[audience].many}` : `${who}: ${parts.join(" · ")}`
 }
 

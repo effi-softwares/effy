@@ -60,7 +60,7 @@ export function locationPatch(patch: Record<string, unknown>): { latitude: strin
   if (lat < LAT_RANGE[0] || lat > LAT_RANGE[1] || lng < LNG_RANGE[0] || lng > LNG_RANGE[1]) {
     throw new ShopError("validation", "That location is outside Australia - check latitude and longitude are not swapped", [
       { field: "location", message: "That location is outside Australia - check latitude and longitude are not swapped" },
-    ]);
+    ], "location_out_of_range");
   }
   return { latitude: lat.toFixed(6), longitude: lng.toFixed(6) };
 }
@@ -74,7 +74,7 @@ export const shopViewCounts = (req: ShopListRequest) => repo.shopViewCounts(req.
 
 export async function getShop(shopId: string): Promise<ShopDetail> {
   const detail = await repo.getShopDetail(shopId);
-  if (!detail) throw new ShopError("not_found", "shop not found");
+  if (!detail) throw new ShopError("not_found", "warehouse not found");
   return detail;
 }
 
@@ -97,7 +97,7 @@ export async function createShop(
   if (!looksLikeEmail(input.primaryContact?.email)) {
     fields.push({ field: "primaryContact.email", message: "must be a valid email" });
   }
-  if (fields.length > 0) throw new ShopError("validation", "invalid shop", fields);
+  if (fields.length > 0) throw new ShopError("validation", "invalid warehouse", fields);
 
   const code = (input.code as string).trim();
   const name = (input.name as string).trim();
@@ -105,10 +105,10 @@ export async function createShop(
   const email = (input.primaryContact!.email as string).trim();
 
   if (await repo.shopExistsByCode(code)) {
-    throw new ShopError("conflict", "a shop with this code already exists");
+    throw new ShopError("conflict", "a warehouse with this code already exists");
   }
   if (await repo.shopIdForEmail(email)) {
-    throw new ShopError("conflict", "this email already belongs to a shop user");
+    throw new ShopError("conflict", "this email already belongs to a warehouse user");
   }
 
   // Cognito first: the returned sub is the DB key. Idempotent on retry.
@@ -161,7 +161,7 @@ function addressPatch(patch: Record<string, unknown>): Record<string, string | n
     out.state = v;
   }
 
-  if (fields.length > 0) throw new ShopError("validation", "invalid shop address", fields);
+  if (fields.length > 0) throw new ShopError("validation", "invalid warehouse address", fields);
   return out;
 }
 
@@ -187,7 +187,7 @@ export async function editShop(
   let name = current.name;
   if ("name" in patch && patch.name !== undefined) {
     if (typeof patch.name !== "string" || patch.name.trim().length === 0) {
-      throw new ShopError("validation", "invalid shop", [
+      throw new ShopError("validation", "invalid warehouse", [
         { field: "name", message: "must be a non-empty string" },
       ]);
     }
@@ -197,7 +197,7 @@ export async function editShop(
   const notes = "notes" in patch ? optionalText(patch.notes) : current.notes;
 
   const location = locationPatch(patch as Record<string, unknown>);
-  if (location === null && current.status === "active") throw new ShopError("conflict", LOCATION_REQUIRED_WHILE_ACTIVE);
+  if (location === null && current.status === "active") throw new ShopError("conflict", LOCATION_REQUIRED_WHILE_ACTIVE, undefined, "location_required_while_active");
   return repo.updateShop(
     shopId,
     {
@@ -221,7 +221,7 @@ export async function changeShopStatus(
   const from = await repo.shopStatus(shopId);
   if (!from) throw new ShopError("not_found", "warehouse not found");
   if (from === to) throw new ShopError("conflict", `the warehouse is already ${to}`);
-  if (to === "active" && !(await repo.shopHasLocation(shopId))) throw new ShopError("conflict", LOCATION_REQUIRED);
+  if (to === "active" && !(await repo.shopHasLocation(shopId))) throw new ShopError("conflict", LOCATION_REQUIRED, undefined, "location_required");
   return repo.changeShopStatus(shopId, from, to as ShopLifecycleStatus, actorSub);
 }
 
@@ -241,13 +241,13 @@ export async function addShopUser(
   if (typeof role !== "string" || !(SHOP_ROLES as readonly string[]).includes(role)) {
     fields.push({ field: "role", message: `must be one of ${SHOP_ROLES.join(", ")}` });
   }
-  if (fields.length > 0) throw new ShopError("validation", "invalid shop user", fields);
+  if (fields.length > 0) throw new ShopError("validation", "invalid warehouse user", fields);
 
   const name = (input.name as string).trim();
   const email = (input.email as string).trim();
 
   const boundShop = await repo.shopIdForEmail(email);
-  if (boundShop) throw new ShopError("conflict", "this email already belongs to a shop user");
+  if (boundShop) throw new ShopError("conflict", "this email already belongs to a warehouse user");
   // 103 FR-024: a shop's team is shown whole, so it is capped; refused before any sign-in is made.
   if (await repo.teamIsFull(shopId)) throw new ShopError("conflict", SET_FULL_SENTENCE);
 

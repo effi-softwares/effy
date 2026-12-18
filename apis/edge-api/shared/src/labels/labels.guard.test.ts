@@ -52,6 +52,23 @@ describe("096 — the bag record's one writers", () => {
   it.each(["label_read", "label_print", "tax_document", "package_handover"])("%s is never updated or deleted", (table) =>
     expect(changers(table)).toEqual([]));
 
+  /**
+   * 134: the callers of the one read and hand-over writers are named - the warehouse's pack scan (parcels), Sent by
+   * courier (one hand-over per bag) and the returned-bags scan - plus back-office's lookup. A new caller is a decision.
+   */
+  it("the read and hand-over writers are called from the named places only", () => {
+    const callers = sources
+      .filter((s) => /\b(recordHandovers|recordReads)\(/.test(s.src) && !/^shared\/src\/labels\//.test(s.file))
+      .map((s) => s.file)
+      .sort();
+    expect(callers).toEqual([
+      "orders/src/lookup/service.ts",
+      "shop/src/courier/repository.ts",
+      "shop/src/parcels/repository.ts",
+      "shop/src/returns/repository.ts",
+    ]);
+  });
+
   /** A shop sees its own bags' records but never a driver's name. */
   it("no shop route reads a driver's name alongside a read or hand-over", () => {
     const leaking = sources

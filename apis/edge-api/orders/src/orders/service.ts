@@ -243,6 +243,9 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
       })),
   }));
   const statuses = packageRows.map((p) => p.status);
+  // 134: why it was cancelled, said once for the whole order - a warehouse's Can't supply names that warehouse.
+  const notSupplied = packageRows.find((p) => p.status === "cant_supply") ?? null;
+  const cancelCause = notSupplied ? ("cant_supply" as const) : order.status === "canceled" ? await cancelledBy(order.id) : null;
   const awaitingArrival = packageRows.filter((p) => !p.arrival_at).length;
 
   return {
@@ -258,6 +261,8 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
     deliveryDate: order.delivery_type === "effy" ? order.delivery_date : null,
     deliveryChoice: order.delivery_type === "effy" ? order.delivery_choice : null,
     canChangeDay: canChangeDay(order),
+    cancelCause,
+    cantSupplyWarehouse: notSupplied?.shop_name ?? null,
 
     // 113: an erased customer is "Deleted customer", with no address and no page to link to.
     customerId: order.customer_erased ? null : order.customer_id,
@@ -431,4 +436,13 @@ function toRefundRequest(
  */
 export function canChangeDay(o: Pick<repo.OrderDetailRow, "status" | "delivery_type" | "delivery_date" | "with_driver" | "delivered">): boolean {
   return o.status === "paid" && o.delivery_type === "effy" && o.delivery_date !== null && !o.with_driver && !o.delivered;
+}
+
+/** Who cancelled an order no warehouse failed (134): the customer, or Effy (back-office or the system). */
+async function cancelledBy(orderId: string): Promise<"customer" | "effy"> {
+  const r = await query<{ actor_kind: string }>(
+    `SELECT actor_kind FROM public.refund WHERE order_id = $1::uuid AND kind = 'cancellation' ORDER BY created_at LIMIT 1`,
+    [orderId],
+  );
+  return r.rows[0]?.actor_kind === "customer" ? "customer" : "effy";
 }

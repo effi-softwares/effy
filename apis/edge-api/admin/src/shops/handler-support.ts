@@ -13,6 +13,7 @@ import { isShopError } from "./types";
 import type { ShopDetail, ShopListItem, ShopUser } from "./types";
 
 const CONFLICT = "https://effyshopping.com/problems/conflict";
+const named = (code: string) => `https://effyshopping.com/problems/${code}`;
 const NOT_FOUND = "https://effyshopping.com/problems/not-found";
 
 /** 401, 403 from the staff record, 503 on infra error. `read`: any staff; `mutate`: admin/manager. */
@@ -46,11 +47,13 @@ export function mapShopError(err: unknown, scope: RequestScope): APIGatewayProxy
   if (isShopError(err)) {
     switch (err.kind) {
       case "validation":
+        if (err.code) return problem(422, named(err.code), "Cannot be done", err.message, scope, err.fields);
         return problem(400, ProblemType.ValidationFailed, "Validation failed", err.message, scope, err.fields);
       case "not_found":
         return problem(404, NOT_FOUND, "Not found", err.message, scope);
       case "conflict":
-        return problem(409, CONFLICT, "Conflict", err.message, scope);
+        if (err.code === "location_required_while_active") return problem(422, named(err.code), "Cannot be done", err.message, scope);
+        return problem(409, err.code ? named(err.code) : CONFLICT, "Conflict", err.message, scope);
     }
   }
   scope.log.error({ err: err instanceof Error ? err.message : String(err) }, "shop op failed");

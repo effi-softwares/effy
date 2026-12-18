@@ -35,3 +35,12 @@ export function orderStageStep(stage: OrderStage): number {
     ? ORDER_STAGE_TRACK.indexOf("on_the_way")
     : ORDER_STAGE_TRACK.indexOf(stage);
 }
+
+/**
+ * A courier order once it is sent (134): one "Track parcel" link per tracking link the order carries (never counted
+ * in words), or one line when there is none yet.
+ */
+export const COURIER_TRACKING_WORDS = {
+  track: "Track parcel",
+  byEmail: "Tracking will follow by email",
+} as const;

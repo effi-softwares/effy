@@ -287,9 +287,9 @@ export async function getShopUserForUpdate(
     [userId],
   );
   const row = res.rows[0];
-  if (!row) throw new ShopError("not_found", "shop user not found");
+  if (!row) throw new ShopError("not_found", "warehouse user not found");
   if (row.shop_id !== shopId) {
-    throw new ShopError("conflict", "user is not assigned to this shop");
+    throw new ShopError("conflict", "user is not assigned to this warehouse");
   }
   const roles = (row.role_keys ?? []).filter((r): r is ShopRole =>
     (SHOP_ROLES as readonly string[]).includes(r),
@@ -353,7 +353,7 @@ export async function createShopWithManager(
       );
       id = ins.rows[0]!.id;
     } catch (err) {
-      throw asConflict(err, "a shop with this code already exists");
+      throw asConflict(err, "a warehouse with this code already exists");
     }
 
     const up = await client.query<{ id: string }>(UPSERT_STAFF, [
@@ -370,7 +370,7 @@ export async function createShopWithManager(
   });
 
   const detail = await getShopDetail(shopId);
-  if (!detail) throw new ShopError("not_found", "shop vanished after creation");
+  if (!detail) throw new ShopError("not_found", "warehouse vanished after creation");
   return detail;
 }
 
@@ -417,7 +417,7 @@ export async function updateShop(
         WHERE id = $1 RETURNING id`,
       args,
     );
-    if (!res.rows[0]) throw new ShopError("not_found", "shop not found");
+    if (!res.rows[0]) throw new ShopError("not_found", "warehouse not found");
     await insertAudit(client, actorSub, "shop.update", "shop", shopId, { name: values.name });
   });
   return (await getShopDetail(shopId))!;
@@ -434,7 +434,7 @@ export async function changeShopStatus(
       `UPDATE public.shop SET status = $2, updated_at = now() WHERE id = $1 RETURNING id`,
       [shopId, to],
     );
-    if (!res.rows[0]) throw new ShopError("not_found", "shop not found");
+    if (!res.rows[0]) throw new ShopError("not_found", "warehouse not found");
     await insertAudit(client, actorSub, "shop.status_change", "shop", shopId, { from, to });
   });
   return (await getShopDetail(shopId))!;
@@ -463,13 +463,13 @@ export async function deleteShop(shopId: string, actorSub: string): Promise<void
       [shopId],
     );
     if (Number(dep.rows[0]?.n ?? 0) > 0) {
-      throw new ShopError("conflict", "shop has users; disable it instead of deleting");
+      throw new ShopError("conflict", "warehouse has users; disable it instead of deleting");
     }
     const res = await client.query<{ id: string }>(
       `DELETE FROM public.shop WHERE id = $1 RETURNING id`,
       [shopId],
     );
-    if (!res.rows[0]) throw new ShopError("not_found", "shop not found");
+    if (!res.rows[0]) throw new ShopError("not_found", "warehouse not found");
     await insertAudit(client, actorSub, "shop.delete", "shop", shopId, {});
   });
 }
@@ -484,7 +484,7 @@ export async function addShopUser(
     const shop = await client.query<{ id: string }>(`SELECT id FROM public.shop WHERE id = $1`, [
       shopId,
     ]);
-    if (!shop.rows[0]) throw new ShopError("not_found", "shop not found");
+    if (!shop.rows[0]) throw new ShopError("not_found", "warehouse not found");
 
     const up = await client.query<{ id: string }>(UPSERT_STAFF, [
       user.sub,
@@ -524,7 +524,7 @@ export async function setShopUserStatus(
       `UPDATE public.shop_staff SET status = $2, updated_at = now() WHERE id = $1 RETURNING id`,
       [userId, status],
     );
-    if (!res.rows[0]) throw new ShopError("not_found", "shop user not found");
+    if (!res.rows[0]) throw new ShopError("not_found", "warehouse user not found");
     await insertAudit(client, actorSub, "shop_user.status_change", "shop_staff", userId, { status });
   });
   return (await readUserById(userId))!;

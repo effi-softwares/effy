@@ -14,14 +14,14 @@ export const BACK_OFFICE_TOURS = defineTours([
   // BW - Welcome to Effy Back-Office
   {
     key: "welcome",
-    version: 3,
+    version: 4,
     title: "Welcome to Effy Back-Office",
     anyPage: true,
     steps: [
       {
         target: null,
         title: "Welcome to Effy Back-Office",
-        text: "This is where Effy is run: orders and refunds, drivers, shops, the catalogue, promotions and delivery. The tour takes about a minute.",
+        text: "This is where Effy is run: orders and refunds, drivers, warehouses, the catalogue, promotions and delivery. The tour takes about a minute.",
       },
       {
         target: "nav",
@@ -99,7 +99,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // OL - Orders · All orders
   {
     key: "orders",
-    version: 2,
+    version: 3,
     title: "Orders · All orders",
     path: "/orders",
     steps: [
@@ -121,7 +121,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "orders.filters",
         title: "Filters",
-        text: "Narrow by delivery day, by who delivers it and by the shop that packs it.",
+        text: "Narrow by delivery day, by who delivers it and by the warehouse that packs it.",
       },
       {
         target: "list.col.status",
@@ -134,7 +134,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // OD - An order
   {
     key: "order",
-    version: 2,
+    version: 3,
     title: "An order",
     needsRecord: "order",
     steps: [
@@ -146,18 +146,18 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "order.notice",
         title: "Things to notice",
-        text: "Anything that needs a decision: a refund the customer asked for, or items a shop couldn't supply.",
+        text: "Anything that needs a decision: a refund the customer asked for, or items a warehouse couldn't supply.",
         shownWhen: "Shown",
       },
       {
         target: "order.packages",
         title: "Packages",
-        text: "Each shop packs its share, and it moves on its own until it reaches the customer. Every bag has to be accounted for before it moves on.",
+        text: "Each warehouse packs its share, and it moves on its own until it reaches the customer. Every bag has to be accounted for before it moves on.",
       },
       {
         target: "order.items",
         title: "Items",
-        text: "What was ordered, from which shop, and what is left to refund.",
+        text: "What was ordered, from which warehouse, and what is left to refund.",
       },
       {
         target: "order.delivery",
@@ -192,14 +192,14 @@ export const BACK_OFFICE_TOURS = defineTours([
   // HR - Hand-over report
   {
     key: "reports-exports",
-    version: 2,
+    version: 3,
     title: "Exports",
     path: "/reports/exports",
     steps: [
       {
         target: "page-title",
         title: "Exports",
-        text: "Driver hours for payroll, and the money exports for paying shops and reconciling payments.",
+        text: "Driver hours for payroll, and the money exports for paying warehouses and reconciling payments.",
       },
       { target: "exports.from", title: "The period", text: "Choose the dates the exports cover, up to three months." },
       {
@@ -210,7 +210,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "exports.money",
         title: "Money",
-        text: "Sales by day, refunds, the points ledger, what each shop is owed and card disputes, each as a CSV.",
+        text: "Sales by day, refunds, the points ledger, what each warehouse is owed and card disputes, each as a CSV.",
       },
     ],
   },
@@ -240,7 +240,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // CE - A dispute (130)
   {
     key: "dispute",
-    version: 1,
+    version: 2,
     title: "A dispute",
     needsRecord: "dispute",
     roles: ["admin", "manager"],
@@ -257,21 +257,21 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "dispute.held",
         title: "Held refunds",
-        text: "Refunds a shop made while the payment was disputed. Once the bank decides, send them or call them off.",
+        text: "Refunds a warehouse made while the payment was disputed. Once the bank decides, send them or call them off.",
         shownWhen: "Shown",
       },
     ],
   },
   {
     key: "handover-report",
-    version: 1,
+    version: 2,
     title: "Hand-over report",
     path: "/reports/handovers",
     steps: [
       {
         target: "page-title",
         title: "How bags changed hands",
-        text: "Every bag hand-over between shops, drivers and the hub, and whether it was scanned.",
+        text: "Every bag hand-over between warehouses, drivers and the hub, and whether it was scanned.",
       },
       { target: "handovers.from", title: "The period", text: "Choose the dates the report covers." },
       {
@@ -281,8 +281,8 @@ export const BACK_OFFICE_TOURS = defineTours([
       },
       {
         target: "handovers.by-shop",
-        title: "By shop",
-        text: "Least scanned first. A shop low here is usually printing labels badly.",
+        title: "By warehouse",
+        text: "Least scanned first. A warehouse low here is usually printing labels badly.",
       },
       { target: "handovers.by-driver", title: "By driver", text: "Least scanned first, for each driver." },
       {
@@ -424,7 +424,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // RA - Review access (129; amendment B rewrote it: two review sets)
   {
     key: "review-access",
-    version: 2,
+    version: 3,
     title: "Review access",
     path: "/settings/review-access",
     steps: [
@@ -436,7 +436,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "reviewAccess.sets",
         title: "Two sets that never meet",
-        text: "Each store's reviewers get their own customer, two drivers, shop, vans and phones. Neither sees the other's.",
+        text: "Each store's reviewers get their own customer, two drivers, warehouse, vans and phones. Neither sees the other's.",
       },
       {
         target: "reviewAccess.status",
@@ -465,14 +465,14 @@ export const BACK_OFFICE_TOURS = defineTours([
   // ML - Messages (112)
   {
     key: "messages",
-    version: 1,
+    version: 2,
     title: "Messages",
     path: "/messages",
     steps: [
       {
         target: "page-title",
         title: "Messages",
-        text: "Everything Effy sends to customers, drivers and shops from here, and what happened to each.",
+        text: "Everything Effy sends to customers, drivers and warehouses from here, and what happened to each.",
       },
       {
         target: "messages.new",
@@ -496,7 +496,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // ME - New message (112)
   {
     key: "message-editor",
-    version: 2,
+    version: 3,
     title: "New message",
     path: "/messages/new",
     roles: ["admin", "manager"],
@@ -509,7 +509,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "messages.audience",
         title: "Who gets it",
-        text: "Choose customers, drivers or shops and narrow it down. The count shows how many people match now.",
+        text: "Choose customers, drivers or warehouses and narrow it down. The count shows how many people match now.",
       },
       {
         target: "messages.words",
@@ -942,74 +942,79 @@ export const BACK_OFFICE_TOURS = defineTours([
       { target: "page-activity", title: "Vehicle activity", text: "Every change and hand-over of this vehicle." },
     ],
   },
-  // SL - Shops
+  // SL - Warehouses (134: was `shops`)
   {
-    key: "shops",
+    key: "warehouses",
     version: 1,
-    title: "Shops",
-    path: "/shops",
+    title: "Warehouses",
+    path: "/warehouses",
     steps: [
       {
         target: "page-title",
-        title: "Fulfilment shops",
-        text: "The shops that pack Effy orders, and the operators who run them. Customers never see a shop.",
+        title: "Warehouses",
+        text: "The warehouses that pack Effy orders, and the operators who run them. Customers never see a warehouse.",
       },
-      { target: "shops.views", title: "Views", text: "Narrow the list by the shop's status." },
-      { target: "shops.search", title: "Search", text: "Find a shop by its code or name." },
+      { target: "warehouses.views", title: "Views", text: "Narrow the list by the warehouse's status." },
+      { target: "warehouses.search", title: "Search", text: "Find a warehouse by its code or name." },
       {
         target: "list.col.scanning",
         title: "Label scanning",
-        text: "How many of a shop's packages left with a scan. A low share usually means labels print badly.",
+        text: "How many of a warehouse's packages left with a scan. A low share usually means labels print badly.",
         shownWhen: "There are rows",
       },
       {
-        target: "shops.create",
-        title: "Create a shop",
-        text: "Registers a shop and gives its first manager a sign-in.",
+        target: "warehouses.create",
+        title: "Create a warehouse",
+        text: "Registers a warehouse and gives its first manager a sign-in.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
     ],
   },
-  // SD - A shop
+  // SD - A warehouse (134: was `shop`)
   {
-    key: "shop",
+    key: "warehouse",
     version: 1,
-    title: "A shop",
-    needsRecord: "shop",
+    title: "A warehouse",
+    needsRecord: "warehouse",
     steps: [
-      { target: "page-title", title: "This shop", text: "Its code, status and how it is doing at a glance." },
-      { target: "shop.sections", title: "Sections", text: "Overview, Team and Products." },
+      { target: "page-title", title: "This warehouse", text: "Its code, status and how it is doing at a glance." },
+      { target: "warehouse.sections", title: "Sections", text: "Overview, Team and Products." },
       {
-        target: "shop.details",
+        target: "warehouse.details",
         title: "Details",
         text: "Its address is for drivers only and is never shown to customers.",
       },
       {
-        target: "shop.packing",
+        target: "warehouse.location",
+        title: "Location",
+        text: "Where the warehouse is, in latitude and longitude. A warehouse can't be active without one; drivers' routes start from it.",
+      },
+      {
+        target: "warehouse.packing",
         title: "Packing",
         text: "Whether every bag's label must be scanned as it is packed, before an order can be ready.",
       },
-      { target: "shop.team", title: "Team", text: "The operators who sign in to its console, and their roles." },
+      { target: "warehouse.team", title: "Team", text: "The operators who sign in to its console, and their roles." },
       {
-        target: "shop.stock",
+        target: "warehouse.stock",
         title: "Stock",
         text: "Its products at or below their low-stock threshold, out of stock first.",
       },
       {
-        target: "shop.danger",
+        target: "warehouse.danger",
         title: "Suspend, disable or remove",
-        text: "Suspend stops new work; disable stops every sign-in; remove only a shop that never had operators.",
+        text: "Suspend stops new work; disable stops every sign-in; remove only a warehouse that never had operators.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
-      { target: "page-more", title: "Shop activity", text: "Every change to this shop, with who made it." },
+      { target: "page-more", title: "Warehouse activity", text: "Every change to this warehouse, with who made it." },
     ],
   },
   // PL - Products
   {
     key: "products",
-    version: 1,
+    version: 2,
     title: "Products",
     path: "/products",
     steps: [
@@ -1031,8 +1036,8 @@ export const BACK_OFFICE_TOURS = defineTours([
       },
       {
         target: "list.col.margin",
-        title: "Shop price and margin",
-        text: "What the shop is paid, Effy's margin, and what customers pay.",
+        title: "Warehouse price and margin",
+        text: "What the warehouse is paid, Effy's margin, and what customers pay.",
         shownWhen: "There are rows",
       },
       {
@@ -1045,7 +1050,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "products.add",
         title: "Adding products",
-        text: "Create a product for a shop yourself, or import a shop's whole list from a spreadsheet.",
+        text: "Create a product for a warehouse yourself, or import a warehouse's whole list from a spreadsheet.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
@@ -1054,7 +1059,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // PD - A product
   {
     key: "product",
-    version: 1,
+    version: 2,
     title: "A product",
     needsRecord: "product",
     steps: [
@@ -1066,17 +1071,17 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "product.sizes",
         title: "Sizes and stock",
-        text: "What the shop is paid and what customers pay, per size. Turning a size off sale is immediate and the shop is told.",
+        text: "What the warehouse is paid and what customers pay, per size. Turning a size off sale is immediate and the warehouse is told.",
       },
       {
         target: "product.pictures",
         title: "Pictures",
-        text: "As the shop added them. The first is the main picture shoppers see in the aisle.",
+        text: "As the warehouse added them. The first is the main picture shoppers see in the aisle.",
       },
       {
         target: "product.description",
         title: "Description and details",
-        text: "The shop's own words, and the details its category asks for.",
+        text: "The warehouse's own words, and the details its category asks for.",
       },
       {
         target: "product.aisles",
@@ -1086,13 +1091,13 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "product.preview",
         title: "How shoppers see it",
-        text: "At the customers' price, after Effy's margin. Shoppers never see which shop supplies it.",
+        text: "At the customers' price, after Effy's margin. Shoppers never see which warehouse supplies it.",
       },
-      { target: "product.facts", title: "Shop and facts", text: "The shop, Effy's margin, storage, GST and 18+." },
+      { target: "product.facts", title: "Warehouse and facts", text: "The warehouse, Effy's margin, storage, GST and 18+." },
       {
         target: "product.hold",
         title: "Holding a product",
-        text: "A hold takes it off sale at once, and its shop can't put it back. The shop is told your reason.",
+        text: "A hold takes it off sale at once, and its warehouse can't put it back. The warehouse is told your reason.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
@@ -1106,28 +1111,28 @@ export const BACK_OFFICE_TOURS = defineTours([
   // PN - New product
   {
     key: "product-new",
-    version: 1,
+    version: 2,
     title: "New product",
     path: "/products/new",
     steps: [
       {
         target: "product-form.steps",
         title: "Six steps",
-        text: "Shop and margin, then name and category, photo, variants and prices, details, and a last check.",
+        text: "Warehouse and margin, then name and category, photo, variants and prices, details, and a last check.",
       },
       {
         target: "product-form.shop",
-        title: "Which shop, what margin",
-        text: "The product is the shop's: it sees it, fulfils its orders and owns it once it is on sale.",
+        title: "Which warehouse, what margin",
+        text: "The product is the warehouse's: it sees it, fulfils its orders and owns it once it is on sale.",
       },
       {
         target: "product-form.margin",
         title: "Effy's margin",
-        text: "Added to every size's shop price to make what shoppers pay.",
+        text: "Added to every size's warehouse price to make what shoppers pay.",
       },
       {
         target: "product-form.price",
-        title: "Shop's price",
+        title: "Warehouse's price",
         text: "What Effy pays the shop. Shoppers pay this plus Effy's margin.",
       },
       {
@@ -1140,20 +1145,20 @@ export const BACK_OFFICE_TOURS = defineTours([
   // IM - Imports
   {
     key: "imports",
-    version: 1,
+    version: 2,
     title: "Imports",
     path: "/products/imports",
     roles: ["admin", "manager"],
     steps: [
       {
         target: "page-title",
-        title: "A shop's whole list",
-        text: "Effy creates a shop's products from its spreadsheet. Every row is checked first; nothing is created until you say so.",
+        title: "A warehouse's whole list",
+        text: "Effy creates a warehouse's products from its spreadsheet. Every row is checked first; nothing is created until you say so.",
       },
       {
         target: "imports.new",
         title: "New import",
-        text: "Choose the shop and Effy's margin, then upload the list as .xlsx or .csv.",
+        text: "Choose the warehouse and Effy's margin, then upload the list as .xlsx or .csv.",
       },
       {
         target: "imports.aisles",
@@ -1168,7 +1173,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "imports.list",
         title: "Past imports",
-        text: "Every import, its shop, state and how many products it created.",
+        text: "Every import, its warehouse, state and how many products it created.",
         shownWhen: "There are rows",
       },
     ],
@@ -1176,7 +1181,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // ID - An import
   {
     key: "import",
-    version: 1,
+    version: 2,
     title: "An import",
     needsRecord: "import",
     roles: ["admin", "manager"],
@@ -1184,7 +1189,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "page-title",
         title: "This import",
-        text: "Its file, its shop and where it is up to. The page updates by itself while it runs.",
+        text: "Its file, its warehouse and where it is up to. The page updates by itself while it runs.",
       },
       { target: "import.rows", title: "The rows", text: "Each row and what is wrong with it, if anything." },
       {
@@ -1224,14 +1229,14 @@ export const BACK_OFFICE_TOURS = defineTours([
   // RQ - Product review · Queue
   {
     key: "review-queue",
-    version: 1,
+    version: 2,
     title: "Product review · Queue",
     path: "/product-review",
     steps: [
       {
         target: "page-title",
-        title: "What shops send",
-        text: "New products and changes shops send to Effy. Customers see nothing new until it is approved.",
+        title: "What warehouses send",
+        text: "New products and changes warehouses send to Effy. Customers see nothing new until it is approved.",
       },
       {
         target: "review.views",
@@ -1249,7 +1254,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "list.col.set",
         title: "Margin not set",
-        text: "These sell at the shop's own price. Setting a margin changes what customers pay at once.",
+        text: "These sell at the warehouse's own price. Setting a margin changes what customers pay at once.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
@@ -1258,7 +1263,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // RI - Reviewing a product
   {
     key: "review-item",
-    version: 1,
+    version: 2,
     title: "Reviewing a product",
     needsRecord: "review",
     steps: [
@@ -1282,12 +1287,12 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "review.sizes",
         title: "Sizes and prices",
-        text: "What the shop is paid, and what customers will pay at the margin you set. It updates as you type.",
+        text: "What the warehouse is paid, and what customers will pay at the margin you set. It updates as you type.",
       },
       {
         target: "review.margin",
         title: "Effy margin",
-        text: "Shops are never told the margin. It is Effy's.",
+        text: "Warehouses are never told the margin. It is Effy's.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
@@ -1304,7 +1309,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "review.decision",
         title: "Approve or send back",
-        text: "Approve puts it on sale. Send back tells the shop why, with common reasons ready to pick.",
+        text: "Approve puts it on sale. Send back tells the warehouse why, with common reasons ready to pick.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
@@ -1318,7 +1323,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // RM - Missing details
   {
     key: "missing-details",
-    version: 1,
+    version: 2,
     title: "Missing details",
     path: "/product-review/missing-details",
     steps: [
@@ -1331,7 +1336,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "list.col.missing",
         title: "What is missing",
-        text: "The details each product lacks. Shops see the same list in their catalogue.",
+        text: "The details each product lacks. Warehouses see the same list in their catalogue.",
         shownWhen: "There are rows",
       },
     ],
@@ -1339,14 +1344,14 @@ export const BACK_OFFICE_TOURS = defineTours([
   // TX - Categories & attributes
   {
     key: "taxonomy",
-    version: 1,
+    version: 2,
     title: "Categories & attributes",
     path: "/taxonomy",
     steps: [
       {
         target: "page-title",
         title: "The category tree",
-        text: "The tree shops file products in and customers browse, and the details each category asks for.",
+        text: "The tree warehouses file products in and customers browse, and the details each category asks for.",
       },
       { target: "taxonomy.views", title: "Two views", text: "Categories, and the library of attributes they use." },
       {
@@ -1363,13 +1368,13 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "taxonomy.defaults",
         title: "Defaults",
-        text: "Storage, GST and 18+ that a new product starts from. A shop may change them; review sees the change.",
+        text: "Storage, GST and 18+ that a new product starts from. A warehouse may change them; review sees the change.",
         shownWhen: "Shown",
       },
       {
         target: "taxonomy.retire",
         title: "Retiring",
-        text: "Shops can no longer file products there and the storefront stops showing it. You can restore it later.",
+        text: "Warehouses can no longer file products there and the storefront stops showing it. You can restore it later.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
@@ -1887,7 +1892,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // ED - Email deliverability
   {
     key: "deliverability",
-    version: 1,
+    version: 2,
     title: "Email deliverability",
     path: "/deliverability",
     steps: [
@@ -1901,7 +1906,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "list.col.account",
         title: "Whose address",
-        text: "The customer, driver, shop or staff account it belongs to.",
+        text: "The customer, driver, warehouse or staff account it belongs to.",
         shownWhen: "There are rows",
       },
     ],

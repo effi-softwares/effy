@@ -12,6 +12,12 @@ stock, C driver engine) land, the delivery and driver sections below describe th
 estimate + one fee, no stock holds, the old fleet/dispatch/hub/courier-parcel code deleted. Where a section below says
 windows, slots, ASAP, a "Delivery today" surcharge, groups, courier services/consignments, moves or stock holds, the tree
 no longer has it: read FEATURE-HISTORY 133 and [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/) (driver app untouched until C).
+⚠ **SPEC B IS BUILT IN THE TREE (134, 2026-12-18; part committed mid-build in `147a613e`, the rest not; not migrated, deployed or walked)** - the shop console is the
+**warehouse console** (people read "Warehouse"; the code name `shop` stays): the day's batch fixed at the cut-off, the buy
+list, pack sheets, Can't supply (the whole order cancelled and refunded, manager or staff, no back-office step), Courier to
+send, Returned bags; a warehouse has a Location (back-office › Warehouses, `/warehouses`); ONE package status of EIGHT words
+read from `shop_fulfillment.status` alone; no packed short, no refund proposals, no warehouse line refund.
+`scripts/check-warehouse-words.sh` fails "shop" on any screen, email, refusal or driver string. Read FEATURE-HISTORY 134.
 - Customers buy from **one brand: "Effy."** There is no marketplace of named storefronts.
 - **Shops are hidden internal fulfillment nodes** (dark-store-like). Customers never see or pick a
   shop - the platform decides fulfillment behind the scenes.
@@ -155,7 +161,9 @@ couriers**. They are Effy employees working typed tasks, not roles:
   `label_read`); every hand-over by ONE writer (`recordHandovers`, per bag, by driver, shop staff or hub staff).
   `label_read`, `label_print`, `package_handover` and `tax_document` are append-only (`labels.guard.test.ts`).
   The hub station closes a run through the driver's own `closeRunCheckin`.
-- **One package status, nine words, everywhere (073).** Preparing · Ready · With driver · At hub · Out for
+- ⚠ (134: EIGHT words - Preparing · Ready · With driver · Delivered · Returning · Could not deliver · Sent by courier ·
+  Cancelled - from `shop_fulfillment.status` alone; no Assign/Unassign. FEATURE-HISTORY 134.)
+  **One package status, nine words, everywhere (073).** Preparing · Ready · With driver · At hub · Out for
   delivery · With carrier · Delivered · Problem · Cancelled - derived by `packageStatus` from the dispatch
   rows, never from `shop_fulfillment.status` alone, and shown only through `STATUS_WORD` /
   `PackageStatusPill`. Back-office can **Assign to…** or **Unassign**; area clearance and "may run late"
@@ -774,6 +782,7 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
+- **134-warehouse-console** - Warehouse Console (warehouse spec B: people read "Warehouse", code keeps `shop`; the day's batch fixed at the cut-off, buy list, paged pack sheets; Can't supply cancels and refunds the whole order, manager or staff; Courier to send with tracking links, the customer told once; Returned bags scanned in; eight package words from the stored state; back-office › Warehouses with a required Location; no packed short, refund proposals or warehouse line refund; `check-warehouse-words.sh`; shop-web 24 tours; documents refunds-returns v3, driver-privacy v2, driver-terms v2; one migration `20261219090000_warehouse_console.sql`; shared 192, staff 201) - built 2026-12-18 (part committed mid-build in 147a613e); not migrated, deployed or walked
 - **133-delivery-days-checkout** - Delivery Days and Checkout (warehouse spec A, constitution v4.8.0: one daily cut-off and delivery days replace windows/slots/ASAP; a later day at the same fee; daily limit, closed weekdays/dates, warehouse closed/paused; courier = one estimate + one per-parcel fee + an accept box; no stock holds - shortfall becomes "to buy"; staff Change day; settings in Delivery days / Delivery fees; the planner, rounds, dispatch, hub, consignments, courier services, moves and groups deleted; back-office 60 tours; one migration `20261218090000_delivery_days.sql`) - built 2026-12-18; Terraform applied, purged, migrated, seeded and edge stacks and web apps deployed to dev 2026-12-18; customer app not built; not walked; documents carry `[GAP]`s
 - **132-google-apple-sign-in** - Sign In with Google and Apple (constitution v4.7.0: Apple as a customer federated route, a native Apple sign-in completed by 124's single-use ticket; Cognito module + dev switches, website buttons drawn only when on, `POST /customer/v1/sign-in/apple`, erasure revokes Apple; words in `sign-in-words.ts`) - backend, infra, website and the app's Google built 2026-12-16; Google applied and deployed to dev and working 2026-12-17 (sign-in pages at `auth.dev.effyshopping.com`; Google brand verified; full walk not recorded); the app's native Apple sheet not started
 - **131-driver-leaving-data** - A Driver's Data When They Leave (personal extras erased 90 days after leaving by a nightly fleet job - columns, PIN, phone sign-ins, notifications, push tokens, audit values, driver-pool user, PostHog; work record named for 7 years, then "Former driver N"; admin Erase now / Keep for now; one statement `driver-retention.ts`; privacy notice gap filled; driver app "Your account and data"; staff gateway 249/300) - built 2026-12-16; not migrated, deployed or walked

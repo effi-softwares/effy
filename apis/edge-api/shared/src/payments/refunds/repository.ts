@@ -568,7 +568,7 @@ SELECT COALESCE(bool_or(sf.status <> 'pending'), false) AS started,
           );
         }
 
-        // Withdrawn, not `unfulfillable`: the shop failed nothing. The event carries the previous status;
+        // Withdrawn, not `cant_supply`: the warehouse failed nothing. The event carries the previous status;
         // `actor_staff_id` stays null (who did it is on the refund row).
         await tx.query(
           `

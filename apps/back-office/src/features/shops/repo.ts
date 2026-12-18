@@ -47,7 +47,7 @@ export async function getShop(id: string): Promise<ShopDetail> {
   return api.get<ShopDetailDTO>(`/admin/v1/shops/${id}`)
 }
 
-/** One page of a shop's history, newest first (103, keyset). */
+/** One page of a warehouse's history, newest first (103, keyset). */
 export async function createShop(body: CreateShopRequest): Promise<ShopDetail> {
   return api.post<ShopDetailDTO>("/admin/v1/shops", body)
 }

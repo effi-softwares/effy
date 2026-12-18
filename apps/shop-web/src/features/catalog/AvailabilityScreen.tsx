@@ -26,8 +26,8 @@ import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
 const VIEWS: readonly { key: AvailabilityFilter; label: string; count: keyof ShopAvailabilityDTO["counts"] }[] = [
   { key: "needs_look", label: "Needs a look", count: "needsLook" },
-  { key: "out_of_stock", label: "Out of stock", count: "outOfStock" },
-  { key: "low_stock", label: "Low stock", count: "lowStock" },
+  { key: "out_of_stock", label: "None on shelf", count: "outOfStock" },
+  { key: "low_stock", label: "Low on shelf", count: "lowStock" },
   { key: "off_sale", label: "Off sale", count: "offSale" },
   { key: "all", label: "Everything", count: "all" },
 ]
@@ -140,7 +140,7 @@ export function AvailabilityScreen() {
           title: filter === "needs_look" ? "Nothing needs a look" : "No sizes here",
           description:
             filter === "needs_look"
-              ? "No size is out of stock or running low. Sizes appear here the moment they do."
+              ? "No size is low or none on the shelf. Sizes appear here the moment they are."
               : "Sizes of your live and unavailable products are listed here.",
         }}
         toolbar={
@@ -187,14 +187,14 @@ function StockWord({ row }: { row: ShopAvailabilityRowDTO }) {
     return (
       <Badge variant="destructive">
         <CircleAlert aria-hidden="true" />
-        Out of stock
+        None on shelf
       </Badge>
     )
   if (row.stock.low)
     return (
       <Badge variant="warning">
         <ArrowDown aria-hidden="true" />
-        Low stock
+        Low on shelf
       </Badge>
     )
   return null

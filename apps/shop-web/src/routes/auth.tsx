@@ -8,7 +8,7 @@ import { rootRoute } from "./__root"
 const LINES: readonly { icon: LucideIcon; title: string; body: string }[] = [
   { icon: ClipboardList, title: "A live order queue", body: "Pick, check and hand over in one pass." },
   { icon: Boxes, title: "Stock on every size", body: "Counts, low-stock alerts and a one-tap off switch." },
-  { icon: BarChart3, title: "How the shop is doing", body: "Sales, orders and your best sellers." },
+  { icon: BarChart3, title: "How the warehouse is doing", body: "Sales, orders and your best sellers." },
 ]
 
 export const authLayoutRoute = createRoute({
@@ -20,7 +20,7 @@ export const authLayoutRoute = createRoute({
         <div className="flex items-center gap-3">
           <img src="/icon.svg" alt="" className="size-10 rounded-lg" />
           <span className="text-base font-semibold">
-            Effy <span className="font-normal text-muted-foreground">Shop</span>
+            Effy <span className="font-normal text-muted-foreground">Warehouse</span>
           </span>
         </div>
         <div className="grid flex-1 place-items-center">
@@ -53,7 +53,7 @@ export const authLayoutRoute = createRoute({
             </li>
           ))}
         </ul>
-        <p className="text-sm text-muted-foreground">Effy Shop · works best installed on a tablet</p>
+        <p className="text-sm text-muted-foreground">Effy Warehouse · works best installed on a tablet</p>
       </section>
     </div>
   ),

@@ -43,7 +43,7 @@ describe("ExportsScreen", () => {
     repo.getMoneyReport.mockResolvedValue({ csv: "Shop,Owed\r\n", rows: 1 })
     show()
     await screen.findByText("Sam Rivera")
-    const owed = screen.getByText("What each shop is owed").closest("li")!
+    const owed = screen.getByText("What each warehouse is owed").closest("li")!
     await userEvent.click(owed.querySelector("button")!)
     await waitFor(() => expect(repo.getMoneyReport).toHaveBeenCalledWith("shops", expect.any(String), expect.any(String)))
     expect(downloadCsv).toHaveBeenCalledWith("Shop,Owed\r\n", expect.stringMatching(/^shops-/))

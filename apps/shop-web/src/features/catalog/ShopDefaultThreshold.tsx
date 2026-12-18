@@ -51,7 +51,7 @@ function ThresholdForm({ saved }: { saved: string }) {
       <h2 className="text-sm font-semibold">Default low-stock threshold</h2>
       <p className="text-sm text-muted-foreground">
         Applies to every tracked product without its own threshold. Leave blank to clear it - nothing is then reported
-        as running low, though a product that reaches zero is still reported as out of stock.
+        as low on the shelf, though a product that reaches zero is still reported as none on the shelf.
       </p>
       <div className="flex items-end gap-3">
         <div className="space-y-2">

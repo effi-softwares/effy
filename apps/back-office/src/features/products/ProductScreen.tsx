@@ -126,9 +126,9 @@ export function ProductScreen({
     return (
       <ProductPageSkeleton
         back={BACK}
-        facts={["Customers pay", "Shop price", "Margin", "In stock", "Listing"]}
+        facts={["Customers pay", "Warehouse price", "Margin", "In stock", "Listing"]}
         sections={SECTIONS}
-        rail={["How shoppers see it", "Listing quality", "Shop and facts"]}
+        rail={["How shoppers see it", "Listing quality", "Warehouse and facts"]}
       />
     )
   }
@@ -284,7 +284,7 @@ function Product({
                   ? "Held, so customers can't see it now. This is how it looks when it is released."
                   : !visible
                     ? "Customers can't see it now. This is how it looks when it is on sale."
-                    : "At the customers' price, after Effy's margin. Shoppers never see which shop supplies it."
+                    : "At the customers' price, after Effy's margin. Shoppers never see which warehouse supplies it."
               }
             />
           </InspectorSection>
@@ -300,15 +300,15 @@ function Product({
             <ListingQuality items={quality} />
           </InspectorSection>
 
-          <InspectorSection tour="product.facts" title="Shop and facts">
+          <InspectorSection tour="product.facts" title="Warehouse and facts">
             <InspectorRows
               rows={[
                 {
                   key: "shop",
                   icon: Store,
-                  label: "Shop",
+                  label: "Warehouse",
                   value: (
-                    <Link to="/shops/$shopId" params={{ shopId: p.shop.id }} className="link">
+                    <Link to="/warehouses/$shopId" params={{ shopId: p.shop.id }} className="link">
                       {p.shop.name}
                     </Link>
                   ),
@@ -374,7 +374,7 @@ function Product({
           <>
             <span>
               <Store aria-hidden="true" />
-              <Link to="/shops/$shopId" params={{ shopId: p.shop.id }} className="link">
+              <Link to="/warehouses/$shopId" params={{ shopId: p.shop.id }} className="link">
                 {p.shop.name}
               </Link>
               {p.shop.status !== "active" ? ` (${p.shop.status})` : null}
@@ -402,9 +402,9 @@ function Product({
           },
           {
             key: "shop",
-            label: "Shop price",
+            label: "Warehouse price",
             value: range(sizes, (s) => s.shopPrice),
-            note: "What Effy pays the shop",
+            note: "What Effy pays the warehouse",
           },
           {
             key: "margin",
@@ -418,7 +418,7 @@ function Product({
             value: counted.length > 0 ? `${units} ${units === 1 ? "unit" : "units"}` : "Not counted",
             note:
               [low ? `${low} low` : "", out ? `${out} out` : ""].filter(Boolean).join(" · ") ||
-              (counted.length > 0 ? "Nothing running low" : "The shop does not count it"),
+              (counted.length > 0 ? "Nothing running low" : "The warehouse does not count it"),
           },
           {
             key: "listing",
@@ -507,7 +507,7 @@ function Product({
         id="sizes"
         icon={Layers}
         title="Sizes and stock"
-        description="What the shop is paid and what customers pay, per size. Turning a size off sale is immediate and the shop is told."
+        description="What the warehouse is paid and what customers pay, per size. Turning a size off sale is immediate and the warehouse is told."
         actions={
           <SizesViewToggle
             value={view}
@@ -524,8 +524,8 @@ function Product({
             selectedId={selected}
             onSelect={setSelected}
             money={aud}
-            priceLabel="Shop price"
-            codeLabel="Shop code"
+            priceLabel="Warehouse price"
+            codeLabel="Warehouse code"
             marginLabel={p.margin ? `Effy's margin · ${marginLabel(p.margin)}` : undefined}
             unsetCustomerPrice="Set in review"
             onSaleControl={sizeControl}
@@ -539,8 +539,8 @@ function Product({
           <SizesSheet
             sizes={sizes}
             money={aud}
-            priceLabel="Shop price"
-            codeLabel="Shop code"
+            priceLabel="Warehouse price"
+            codeLabel="Warehouse code"
             onSaleControl={sizeControl}
           />
         )}
@@ -551,7 +551,7 @@ function Product({
         id="pictures"
         icon={ImageIcon}
         title="Pictures"
-        description="As the shop added them. The first is the main picture shoppers see in the aisle."
+        description="As the warehouse added them. The first is the main picture shoppers see in the aisle."
       >
         <PictureGallery pictures={pictures.map((img) => ({ id: img.url, url: img.url, altText: img.altText }))} />
       </RecordSection>
@@ -561,7 +561,7 @@ function Product({
         id="about"
         icon={FileText}
         title="Description"
-        description="The shop's own words, as shoppers read them."
+        description="The warehouse's own words, as shoppers read them."
       >
         <div className="grid gap-7">
           <p className="max-w-[68ch] text-base leading-relaxed">{row("Short description") ?? "-"}</p>
@@ -577,7 +577,7 @@ function Product({
         id="details"
         icon={List}
         title="Details"
-        description={`What ${pathText(p.categoryPath)} asks for, as the shop filled it in.`}
+        description={`What ${pathText(p.categoryPath)} asks for, as the warehouse filled it in.`}
       >
         {others.length > 0 ? (
           <DetailGroups

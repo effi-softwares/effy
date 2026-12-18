@@ -170,7 +170,7 @@ function ProductDetailBody({ productId, initialSize }: { productId: string; init
                     ? "Effy is holding it, so shoppers can't see it now. This is how it looks when it is back."
                     : !visible
                       ? "Shoppers can't see it now. This is how it looks when it is on sale."
-                      : "Sold as Effy - shoppers never see which shop supplies it."
+                      : "Sold as Effy - shoppers never see which warehouse supplies it."
               }
             />
           </InspectorSection>
@@ -332,7 +332,7 @@ function ProductDetailBody({ productId, initialSize }: { productId: string; init
             value: counted.length > 0 ? `${units} ${units === 1 ? "unit" : "units"}` : "Not counted",
             note:
               [low ? `${low} low` : "", out ? `${out} out` : ""].filter(Boolean).join(" · ") ||
-              (counted.length > 0 ? "Nothing running low" : "It never runs out"),
+              (counted.length > 0 ? "Nothing low on the shelf" : "It never runs out"),
           },
           {
             key: "listing",

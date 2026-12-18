@@ -181,7 +181,7 @@ private fun RunBody(run: CollectionRun, hubName: String?, open: Boolean, next: C
         DriverProgress(if (run.stops.isEmpty()) 0f else collected.size.toFloat() / run.stops.size, modifier = Modifier.padding(top = 4.dp))
         Text(
             buildAnnotatedString {
-                bold("${collected.size}"); append(" of "); bold("${run.stops.size}"); append(" shops collected · ")
+                bold("${collected.size}"); append(" of "); bold("${run.stops.size}"); append(" warehouses collected · ")
                 bold("$inVan"); append(" packages in the van")
                 if (toLoad > 0) { append(" · "); bold("$toLoad"); append(" still to load") }
             },
@@ -250,11 +250,11 @@ private fun StopRow(s: CollectionStop, isNext: Boolean, onClick: () -> Unit) {
     )
 }
 
-// Shop stop
+// Warehouse stop
 
 /** The three things that can be wrong with a package at a shop (redesign `03 Report a problem`). */
 private enum class Problem(val label: String, val hint: String) {
-    Missing("Missing", "The shop can't find it"),
+    Missing("Missing", "The warehouse can't find it"),
     Damaged("Damaged", "Torn, leaking or crushed - don't take it"),
     NotReady("Not ready", "Still being packed"),
 }
@@ -264,7 +264,7 @@ private fun coverage(p: CollectionPackage): String =
     if (p.goesToCourier) "Courier" else listOfNotNull("Effy", p.windowLabel).joinToString(" · ")
 
 /**
- * One shop (redesign `05 Collection run / 02 Shop stop`): scan the packages, or tick each as it goes in
+ * One shop (redesign `05 Collection run / 02 Warehouse stop`): scan the packages, or tick each as it goes in
  * the van, report any that are not, and swipe to collect. Nothing is sent until the swipe (or the last
  * scan) - ticks and reports are kept on the phone.
  */
@@ -286,7 +286,7 @@ fun ShopStopScreen(
     startScanning: Boolean = false,
 ) {
     val stop = state.stop
-    val title = if (position != null && stopCount > 0) "Stop $position of $stopCount" else "Shop stop"
+    val title = if (position != null && stopCount > 0) "Stop $position of $stopCount" else "Warehouse stop"
     if (stop == null) {
         Column(Modifier.fillMaxSize()) {
             DriverInlineBar(title, backLabel = "Run", onBack = onBack)
@@ -319,8 +319,8 @@ fun ShopStopScreen(
                 description = "Say what happened to each bag you didn't scan. A bag that isn't here is held, and dispatch is told.",
                 unscanned = bags.filter { (_, b) -> b.code !in done }.map { (p, b) -> Unscanned(b.code, "${p.ref} · ${b.title()}", b.code) },
                 hereLabel = "It's here",
-                missingLabel = "Not at the shop",
-                reasons = listOf("not_at_shop" to "Not at the shop", "damaged" to "Damaged", "wrong_temperature" to "Wrong temperature", "other" to "Other"),
+                missingLabel = "Not at the warehouse",
+                reasons = listOf("not_at_shop" to "Not at the warehouse", "damaged" to "Damaged", "wrong_temperature" to "Wrong temperature", "other" to "Other"),
                 otherKey = "other",
                 confirmLabel = "Collect",
                 working = state.isWorking,
@@ -543,7 +543,7 @@ private fun PackageRow(
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
                             DriverIcon(Res.drawable.lucide_circle_alert, size = 13.dp, tint = EffyRoles.problem)
-                            Text("$problem - leaving at shop", color = EffyRoles.problem, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$problem - leaving at warehouse", color = EffyRoles.problem, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (enabled) {
                             Text(
@@ -591,8 +591,8 @@ private fun ReportSheet(p: CollectionPackage, onDismiss: () -> Unit, onLeave: (k
                 },
             )
         }
-        DriverTextField(note, { note = it }, label = "Note for dispatch (optional)", placeholder = "What did the shop say?", lines = 2)
-        DriverButton("Leave it at the shop", onClick = { onLeave(problem.label, note.trim().ifBlank { null }) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        DriverTextField(note, { note = it }, label = "Note for dispatch (optional)", placeholder = "What did the warehouse say?", lines = 2)
+        DriverButton("Leave it at the warehouse", onClick = { onLeave(problem.label, note.trim().ifBlank { null }) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         Text("Sent with the stop when you swipe to confirm.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
@@ -773,7 +773,7 @@ private fun NotYet(hubName: String?, shops: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Not yet", style = MaterialTheme.typography.headlineLarge)
         Text(
-            (if (shops.size == 1) "Collect from ${shops.single()} first." else "Collect from ${shops.size} shops first: ${shops.joinToString(", ")}.") +
+            (if (shops.size == 1) "Collect from ${shops.single()} first." else "Collect from ${shops.size} warehouses first: ${shops.joinToString(", ")}.") +
                 " Then check everything in at ${hubName?.takeIf { it.isNotBlank() } ?: "the hub"}.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

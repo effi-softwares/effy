@@ -236,7 +236,7 @@ export function OverviewPage({ dto }: { dto: Dto }) {
             id="in-health-t"
             order={3}
             title="How you’re doing"
-            description={`How well orders leave your shop, ${RANGE_IN[dto.range]}. Each opens its chart.`}
+            description={`How well orders leave your warehouse, ${RANGE_IN[dto.range]}. Each opens its chart.`}
             actions={
               <Button variant="ghost" size="sm" asChild>
                 <PageLink page="service" range={dto.range}>

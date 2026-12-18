@@ -1,0 +1,4 @@
+# Named exceptions to check-warehouse-words (134). One per line: `path-suffix:needle  # reason`.
+# The API's own code value for the audience, in a refusal read by a developer calling the route - not a person's word.
+apis/edge-api/admin/src/messages/service.ts:customer, driver or shop  # names the wire value `shop`
+apis/edge-api/admin/src/messages/activity.ts:customer, driver or shop  # names the wire value `shop`

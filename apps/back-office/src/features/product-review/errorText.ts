@@ -7,7 +7,7 @@ export function reviewActionError(err: unknown): string {
     if (err.kind === "unavailable") return "The service is waking up or unreachable. Try again in a moment."
     // The shop edited it, or a colleague decided it, after this page loaded.
     if (err.status === 409) {
-      return "This changed after you opened it - the shop edited it, or someone else decided it. It has been reloaded; look again before deciding."
+      return "This changed after you opened it - the warehouse edited it, or someone else decided it. It has been reloaded; look again before deciding."
     }
     if (err.status === 400) {
       const field = err.fields?.[0]?.field

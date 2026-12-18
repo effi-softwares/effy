@@ -357,11 +357,11 @@ function OrderPage({
                 {
                   key: "shops",
                   icon: Store,
-                  label: order.packages.length === 1 ? "Shop" : "Shops",
+                  label: order.packages.length === 1 ? "Warehouse" : "Warehouses",
                   value: (
                     <span className="flex flex-wrap gap-x-2">
                       {order.packages.map((p) => (
-                        <Link key={p.shopId} to="/shops/$shopId" params={{ shopId: p.shopId }} className="link">
+                        <Link key={p.shopId} to="/warehouses/$shopId" params={{ shopId: p.shopId }} className="link">
                           {p.shopName}
                         </Link>
                       ))}
@@ -417,7 +417,7 @@ function OrderPage({
             </span>
             <span>
               {units} {units === 1 ? "item" : "items"} ·{" "}
-              {order.packages.length === 1 ? "one shop" : `${order.packages.length} shops`}
+              {order.packages.length === 1 ? "one warehouse" : `${order.packages.length} warehouses`}
             </span>
           </>
         }
@@ -462,8 +462,17 @@ function OrderPage({
           {
             key: "stage",
             label: "Customer sees",
-            value: stage?.label ?? order.stage,
-            note: order.finished ? "Every package has arrived" : stage?.note,
+            value: order.cancelCause ? "Cancelled" : (stage?.label ?? order.stage),
+            note:
+              order.cancelCause === "cant_supply"
+                ? `${order.cantSupplyWarehouse ?? "A warehouse"} couldn’t supply it - refunded in full`
+                : order.cancelCause === "customer"
+                  ? "Cancelled by the customer"
+                  : order.cancelCause === "effy"
+                    ? "Cancelled by Effy"
+                    : order.finished
+                      ? "Every package has arrived"
+                      : stage?.note,
           },
           {
             key: "refunds",
@@ -510,7 +519,7 @@ function OrderPage({
         id="packages"
         icon={Package}
         title="Packages"
-        description="Each shop packs its share, and it moves on its own until it reaches the customer. The customer only ever sees one order."
+        description="Each warehouse packs its share, and it moves on its own until it reaches the customer. The customer only ever sees one order."
       >
         <PackageRows highlight={highlight} packages={order.packages} />
       </RecordSection>
@@ -520,7 +529,7 @@ function OrderPage({
         id="items"
         icon={List}
         title="Items"
-        description={`What the customer bought, at the price they paid, by the shop that packs it.${canRecord ? " Tick lines to refund them." : ""}`}
+        description={`What the customer bought, at the price they paid, by the warehouse that packs it.${canRecord ? " Tick lines to refund them." : ""}`}
       >
         <OrderItemsSection
           order={order}

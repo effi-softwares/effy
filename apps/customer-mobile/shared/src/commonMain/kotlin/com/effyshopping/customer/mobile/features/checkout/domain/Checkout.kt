@@ -157,6 +157,8 @@ data class Receipt(
     val placedAt: String = "",
     /** Server-derived progress. */
     val stage: OrderStage = OrderStage.Confirmed,
+    /** 134: a sent courier order's tracking links (links only); empty until every courier part is sent, or none given. */
+    val courierTracking: List<String> = emptyList(),
     /** Pilot fix 24: where the driver left it - a short-lived signed photo per drop, oldest first. Empty until then. */
     val deliveryPhotos: List<DeliveryPhoto> = emptyList(),
     /** Null when never captured: a pre-052 order, or a failed post-commit capture. */

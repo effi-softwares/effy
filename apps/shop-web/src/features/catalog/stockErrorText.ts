@@ -12,7 +12,7 @@ export function stockErrorText(err: unknown): string {
         return "Enter a whole number to add or remove. It cannot be zero."
       case "threshold":
       case "defaultThreshold":
-        return "Enter a whole number, or leave it blank to use the shop default."
+        return "Enter a whole number, or leave it blank to use the warehouse default."
       case "reason":
         return "Choose a reason for this change."
       case "tracked":

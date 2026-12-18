@@ -138,7 +138,7 @@ describe("transition()", () => {
 
 // 134: can't supply is the whole-order cancellation (its own route, payments' one cancellation) - never a status request.
 describe("the status route", () => {
-  it.each(["unfulfillable", "cant_supply", "withdrawn", "sent_by_courier"])("cannot ask for %s", async (to) => {
+  it.each(["cant_supply", "withdrawn", "sent_by_courier", "delivered"])("cannot ask for %s", async (to) => {
     readStatus.mockResolvedValue("picking");
     await expect(transition(ACTOR, "f-1", to as never)).rejects.toMatchObject({ kind: "conflict" });
     expect(transitionRepo).not.toHaveBeenCalled();

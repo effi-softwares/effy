@@ -110,7 +110,7 @@ export function SendBackDialog({
             Cancel
           </Button>
           <Button disabled={busy || reason.trim() === ""} onClick={() => onSend(reason.trim())}>
-            {busy ? "Sending…" : "Send back to shop"}
+            {busy ? "Sending…" : "Send back to warehouse"}
           </Button>
         </DialogFooter>
       </DialogContent>

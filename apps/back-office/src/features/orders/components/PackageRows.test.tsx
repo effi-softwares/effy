@@ -9,7 +9,7 @@ const pkg: OrderPackage = {
   fulfillmentId: "f1",
   packageCode: "7K3Q9M",
   shopId: "s1",
-  shopName: "Shop One",
+  shopName: "Fitzroy warehouse",
   status: "with_driver",
   itemCount: 2,
   subtotalAmount: "20.00",
@@ -31,6 +31,41 @@ describe("PackageRows - 089", () => {
     expect(screen.getByText(/Effy driver/)).toBeInTheDocument()
     // 133: no hand-over, arrival or assignment controls.
     expect(screen.queryByRole("button")).toBeNull()
+  })
+})
+
+describe("PackageRows - 134", () => {
+  it("names who couldn't supply it, why and when", () => {
+    render(
+      <PackageRows
+        packages={[
+          {
+            ...pkg,
+            status: "cant_supply",
+            cantSupply: { reason: "damaged", note: "freezer failed", staffName: "Kim", at: "2026-12-18T01:00:00.000Z" },
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByText("Couldn’t supply")).toBeInTheDocument()
+    expect(screen.getByText(/Damaged or unfit · “freezer failed” · Kim, /)).toBeInTheDocument()
+  })
+
+  it("shows when a courier parcel was sent, and its tracking link", () => {
+    render(
+      <PackageRows
+        packages={[
+          {
+            ...pkg,
+            deliveredBy: "courier",
+            status: "sent_by_courier",
+            courier: { sentAt: "2026-12-18T03:00:00.000Z", trackingUrl: "https://track.example.com/1" },
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByRole("term")).toHaveTextContent("Sent by courier")
+    expect(screen.getByRole("link", { name: "Tracking link" })).toHaveAttribute("href", "https://track.example.com/1")
   })
 })
 

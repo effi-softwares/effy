@@ -74,7 +74,7 @@ export function SignInScreen({ next, accessEnded = false }: { next?: string; acc
 
 const ASIDE: readonly { icon: LucideIcon; title: string; body: string }[] = [
   { icon: Package, title: "Orders and dispatch", body: "Where every order is, who has it, and what needs a person." },
-  { icon: Truck, title: "Drivers, vehicles and shops", body: "The people and places that move Effy's deliveries." },
+  { icon: Truck, title: "Drivers, vehicles and warehouses", body: "The people and places that move Effy's deliveries." },
   {
     icon: MapPinned,
     title: "Delivery, pricing and the catalogue",

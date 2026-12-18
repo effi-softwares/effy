@@ -32,7 +32,7 @@ export function setSection(set: ReviewSet): { title: string; description: string
   const other = storeWords(set === "apple" ? "google" : "apple")
   return {
     title: `${storeWords(set)} set`,
-    description: `For ${storeWords(set)} review: ${people[0]} (customer app), ${people[1]} and ${people[2]} (driver app), with their own shop, vans and phones. Nothing here is seen by the ${other} set. It turns itself off after its end date.`,
+    description: `For ${storeWords(set)} review: ${people[0]} (customer app), ${people[1]} and ${people[2]} (driver app), with their own warehouse, vans and phones. Nothing here is seen by the ${other} set. It turns itself off after its end date.`,
   }
 }
 
@@ -72,7 +72,7 @@ export const SIGN_INS_SECTION = {
 export const ORDERS_SECTION = {
   title: "Review orders",
   description:
-    "Orders placed by the review customers. They are paid with points, never reach a shop or a driver, and are cancelled with the points returned after a day.",
+    "Orders placed by the review customers. They are paid with points, never reach a warehouse or a driver, and are cancelled with the points returned after a day.",
   empty: "No review orders yet.",
 }
 

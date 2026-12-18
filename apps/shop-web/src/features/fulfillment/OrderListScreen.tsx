@@ -120,7 +120,7 @@ export function OrderListScreen({
       <PageHeader
         title="Orders"
         description={
-          view === "queue" ? QUEUE_HELP : "Every order containing your shop's items, with where each one is up to."
+          view === "queue" ? QUEUE_HELP : "Every order containing your warehouse's items, with where each one is up to."
         }
         actions={
           <>
@@ -184,7 +184,7 @@ export function OrderListScreen({
             countLabel={countLabel}
             onChange={(patch) => update(patch)}
             onClearAll={() =>
-              update({ range: undefined, payment: undefined, deliveredBy: undefined, attention: undefined })
+              update({ range: undefined, payment: undefined, deliveredBy: undefined })
             }
           />
 

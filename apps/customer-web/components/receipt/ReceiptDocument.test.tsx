@@ -13,6 +13,7 @@ function order(over: Partial<OrderDTO> = {}): OrderDTO {
   return {
     id: "o1",
     orderNumber: "EFY-NAAZAY",
+    courierTracking: [],
     status: "paid",
     placedAt: "2026-08-26T04:14:00Z",
     items: [

@@ -70,9 +70,9 @@ describe("Today offers no action the platform cannot perform (FR-011)", () => {
     const sheet = readFileSync(join(TODAY_DIR, "QuickActionsSheet.tsx"), "utf8")
     for (const row of [
       "New product",
-      "Print pick lists",
+      "Print pack sheets",
       "Receive stock",
-      "Open the attention queue",
+      "Open the buy list",
       "Export orders",
       "Open insights",
     ]) {

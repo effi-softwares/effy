@@ -57,7 +57,7 @@ describe("Availability (099)", () => {
   it("opens on the sizes that need a look, with each view's count", async () => {
     get.mockResolvedValue(page([row()]))
     wrap()
-    expect(await screen.findByText("Out of stock", { selector: "[data-slot=badge]" })).toBeInTheDocument()
+    expect(await screen.findByText("None on shelf", { selector: "[data-slot=badge]" })).toBeInTheDocument()
     // "Needs a look" is the list's default view: it is not spelled out, and the server opens on it too.
     expect(lastAsked().get("filter")).toBeNull()
     await userEvent.click(screen.getByRole("combobox", { name: "Show" }))

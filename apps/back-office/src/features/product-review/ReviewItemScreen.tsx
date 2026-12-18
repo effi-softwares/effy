@@ -118,7 +118,7 @@ export function ReviewItemScreen({ productId }: { productId: string }) {
       <ProductPageSkeleton
         back={BACK}
         fixedRail
-        facts={["Shop price", "Customers pay", "Margin", "What changes", "Checks"]}
+        facts={["Warehouse price", "Customers pay", "Margin", "What changes", "Checks"]}
         sections={SECTIONS}
         rail={["Margin", "Checks", "How shoppers will see it"]}
       />
@@ -231,8 +231,8 @@ function ReviewItem({ item, onChanged }: { item: ReviewItemDetailDTO; onChanged:
     ...rises.map((r) => ({
       key: `rise:${r.label}`,
       icon: TriangleAlert,
-      title: `${r.label} - shop price rises ${signedPercent(r.move)}`,
-      children: <p>Ask the shop for the supplier's cost if the change doesn't explain it.</p>,
+      title: `${r.label} - warehouse price rises ${signedPercent(r.move)}`,
+      children: <p>Ask the warehouse for the supplier's cost if the change doesn't explain it.</p>,
     })),
     ...attention.notes.map((n) => ({ key: n, icon: TriangleAlert, title: "Worth a look", children: <p>{n}</p> })),
   ]
@@ -264,7 +264,7 @@ function ReviewItem({ item, onChanged }: { item: ReviewItemDetailDTO; onChanged:
                 </div>
                 <p className="text-[13px] text-muted-foreground">
                   {incomplete
-                    ? "It can't be approved until the shop fills in the required details - send it back from the bar below."
+                    ? "It can't be approved until the warehouse fills in the required details - send it back from the bar below."
                     : `Approve or send back from the bar below (A / B). Approving publishes ${isChange ? "the change" : "the product"} to customers at once, then opens the next one.`}
                 </p>
               </div>
@@ -304,19 +304,19 @@ function ReviewItem({ item, onChanged }: { item: ReviewItemDetailDTO; onChanged:
                 unitPrice: null,
                 soldOut: false,
               }))}
-              note="After approval, at the margin above. Shoppers never see which shop supplies it."
+              note="After approval, at the margin above. Shoppers never see which warehouse supplies it."
             />
           </InspectorSection>
 
-          <InspectorSection title="The shop">
+          <InspectorSection title="The warehouse">
             <InspectorRows
               rows={[
                 {
                   key: "shop",
                   icon: Store,
-                  label: "Shop",
+                  label: "Warehouse",
                   value: (
-                    <Link to="/shops/$shopId" params={{ shopId: item.shop.id }} className="link">
+                    <Link to="/warehouses/$shopId" params={{ shopId: item.shop.id }} className="link">
                       {item.shop.name}
                     </Link>
                   ),
@@ -362,10 +362,10 @@ function ReviewItem({ item, onChanged }: { item: ReviewItemDetailDTO; onChanged:
           <>
             <span>
               <Store aria-hidden="true" />
-              <Link to="/shops/$shopId" params={{ shopId: item.shop.id }} className="link">
+              <Link to="/warehouses/$shopId" params={{ shopId: item.shop.id }} className="link">
                 {item.shop.name}
               </Link>
-              {item.shop.status !== "active" ? ` · this shop is ${item.shop.status}` : ""}
+              {item.shop.status !== "active" ? ` · this warehouse is ${item.shop.status}` : ""}
             </span>
             {row("Brand") ? <span>{row("Brand")}</span> : null}
             <span>{live.length === 1 ? "One size" : `${live.length} sizes`}</span>
@@ -391,9 +391,9 @@ function ReviewItem({ item, onChanged }: { item: ReviewItemDetailDTO; onChanged:
         facts={[
           {
             key: "shop",
-            label: "Shop price",
+            label: "Warehouse price",
             value: range(live.map((v) => v.shopPriceAmount)),
-            note: isChange && rises.length > 0 ? "Includes the change" : "What Effy pays the shop",
+            note: isChange && rises.length > 0 ? "Includes the change" : "What Effy pays the warehouse",
           },
           {
             key: "pays",
@@ -481,8 +481,8 @@ function ReviewItem({ item, onChanged }: { item: ReviewItemDetailDTO; onChanged:
         title="Pictures"
         description={
           item.images.proposed
-            ? "The pictures now, and the set the shop proposes. The first is the main picture in the aisle."
-            : "As the shop added them. The first is the main picture in the aisle - it must be the product itself."
+            ? "The pictures now, and the set the warehouse proposes. The first is the main picture in the aisle."
+            : "As the warehouse added them. The first is the main picture in the aisle - it must be the product itself."
         }
       >
         {item.images.proposed ? (
@@ -499,7 +499,7 @@ function ReviewItem({ item, onChanged }: { item: ReviewItemDetailDTO; onChanged:
         id="sizes"
         icon={Layers}
         title="Sizes and prices"
-        description="What the shop is paid, and what customers will pay at the margin you set - it updates as you type it."
+        description="What the warehouse is paid, and what customers will pay at the margin you set - it updates as you type it."
       >
         <ReviewVariants variants={item.variants} entry={entry} changes={item.changes} />
       </RecordSection>
@@ -511,7 +511,7 @@ function ReviewItem({ item, onChanged }: { item: ReviewItemDetailDTO; onChanged:
         description={
           isChange
             ? "As it will read after approval. A changed detail is marked; its old words are in What changed."
-            : "What the shop wrote, as customers will read it."
+            : "What the warehouse wrote, as customers will read it."
         }
       >
         <DetailGroups

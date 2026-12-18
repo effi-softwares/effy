@@ -10,14 +10,14 @@ import { appRoute } from "./app"
 
 export const shopsIndexRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: "shops",
+  path: "warehouses",
   validateSearch: (raw: Record<string, unknown>) => shopsList.validateSearch(raw),
   component: ShopsListScreen,
 })
 
 export const shopDetailRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: "shops/$shopId",
+  path: "warehouses/$shopId",
   validateSearch: (raw: Record<string, unknown>) => ({
     ...withActivityLog(raw),
     ...shopStockList.validateSearch(raw),

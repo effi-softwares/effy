@@ -6,7 +6,7 @@ import { getShopLowStockCounts, setShopStockSettings } from "./stockRepo"
 
 export const STOCK_ROOT = ["admin", "shop-stock"] as const
 
-/** Out and low totals for the shop's page (its tab count and summary line). */
+/** Out and low totals for the warehouse's page (its tab count and summary line). */
 export const shopLowStockCountsQuery = (shopId: string) =>
   queryOptions({
     queryKey: [...STOCK_ROOT, "counts", shopId] as const,

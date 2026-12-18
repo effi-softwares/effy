@@ -71,7 +71,7 @@ done. A person can open it again whenever they need it.
 ### User Story 1 - A new team member learns a page from its tour (Priority: P1)
 
 A new member of shop staff opens Orders for the first time. The Orders tour starts by itself. Each
-step outlines one part of the page (the Queue/Table switch, each lane, Left the shop) and explains what it is for.
+step outlines one part of the page (the Queue/Table switch, each lane, Left the warehouse) and explains what it is for.
 They finish the tour and start picking.
 
 **Why this priority**: This is the reason the feature exists. One page's tour, once it works, already helps a new
@@ -339,19 +339,21 @@ All tours marks it "Updated".
 
 > **Amended 2026-11-05 (Today and Insights redesign 2):** Today and the four Insights tours were rewritten for the new pages (their versions rose to 2), and two tours were added: IK (Insights · Stock, a new page) and IC (one chart on its own page). Sixteen tours became eighteen.
 
-Eighteen tours. In each table, **Points at** is the part of the page the step outlines. **Shown when** is blank when
+> **Amended 2026-12-18 (134, warehouse console):** "shop" became "warehouse" in every tour; Today, the order queue, the order, Catalog, a product, Availability, Insights · Service, Team and Settings · Notifications were rewritten (each version raised by one); the order's Refunds step and Service's "What you could not supply" step were removed; five tours were added - BT, BL, PK, CS and RB. Nineteen tours became twenty-four.
+
+Twenty-four tours. In each table, **Points at** is the part of the page the step outlines. **Shown when** is blank when
 the step is always shown. Text in quotes elsewhere in this spec is the console's own wording.
 
-### W - Welcome to Effy Shop (the whole console; starts by itself at first sign-in)
+### W - Welcome to Effy Warehouse (the whole console; starts by itself at first sign-in)
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Nothing (centred) | Welcome to Effy Shop | This is where your shop does its part for Effy: picking and packing orders, keeping products and stock right, and seeing how you're doing. The tour takes about a minute. | |
-| 2 | The sidebar | Find your way | Today is where you start. Orders is the packing bench, Catalog holds your products and stock, and Insights shows how the shop is doing. | |
+| 1 | Nothing (centred) | Welcome to Effy Warehouse | This is where your warehouse packs Effy's orders, keeps its products right, and sees how it's doing. The tour takes about a minute. | |
+| 2 | The sidebar | Find your way | Today is where you start. Orders holds the day's batch, the buy list and pack sheets; Catalog holds your products and stock; Insights shows how the warehouse is doing. | |
 | 3 | Sidebar › Orders | Numbers mean work | The number beside Orders is how many are waiting to be picked. It updates by itself, so there's no need to reload. | |
 | 4 | Sidebar › Team | Your team | Invite colleagues and choose what each one can do. Only managers see this. | Manager |
 | 5 | Sidebar › Settings | Settings for this device | Turn on notifications for new orders and set up this computer's label printer. | |
-| 6 | Header search | Search and commands | Find any order or product, or type what you want to do, such as "New product" or "Print pick lists". Press ⌘K (Ctrl K on Windows) on any page. | |
+| 6 | Header search | Search and commands | Find any order or product, or type what you want to do, such as "New product" or "Print pack sheets". Press ⌘K (Ctrl K on Windows) on any page. | |
 | 7 | Header › Scan | Scan from anywhere | Scan a bag label, or type an order number, to go straight to that order. A handheld scanner works on any page. | |
 | 8 | Header › Sound | Hear new orders | Turn sound on so a new order chimes as well as appears. Your browser needs this one press before it can play sound. | |
 | 9 | Header › account menu | Your account | Switch between light and dark, or sign out. On a shared computer, sign out when you leave. | |
@@ -362,14 +364,14 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
 | 1 | Page heading and its line | Your day at a glance | Today's date and what you've sold so far today. |  |
-| 2 | The sentence and what comes next | How the day is going | One sentence on what matters most right now, then the next three things on the clock. A rose ground means orders missed a driver. |  |
-| 3 | Needs you | Needs you | Your work, most urgent first: what to pack first, then what costs sales, then what can wait. Each count opens its list. |  |
+| 2 | The sentence and what comes next | How the day is going | Today's batch: preview until the cut-off, then fixed. The counts show where it's up to. |  |
+| 3 | Needs you | Needs you | Your work, most urgent first: what to pack, courier parcels to send, bags coming back. Each count opens its list. |  |
 | 4 | Being picked now | Being picked now | Who is picking which order, and who takes it. |  |
-| 5 | Where today's orders are | Where today's orders are | Every order that came in today, after it leaves your hands too, in the same words as the order page. |  |
+| 5 | Today's batch | Today's batch | Every package in today's batch, after it leaves your hands too, in the same words as the order page. |  |
 | 6 | Orders today | Orders today | Orders, sales, average order and time to ready since midnight, against the same day last week. |  |
 | 7 | Just happened | Just happened | The latest from your team and your orders. Team activity has everything. |  |
-| 8 | Quick actions | Quick actions | Shortcuts to what you start most: a new product, receiving stock, exporting orders, or the orders that need attention. |  |
-| 9 | Print pick lists | Print pick lists | One pick list for every order waiting to be picked, in walking order. It's greyed out when nothing is waiting. |  |
+| 8 | Quick actions | Quick actions | Shortcuts to what you start most: a new product, receiving stock, the buy list, or exporting orders. |  |
+| 9 | Print pack sheets | Print pack sheets | One pack sheet for every package in today's batch. |  |
 | 10 | More (⋯) | Team activity | Everything your team has done, including picks, notes, stock and refunds, in one log you can search and export. |  |
 
 ### OQ - Orders · Queue
@@ -377,10 +379,10 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
 | 1 | Queue / Table switch | Two ways to see orders | Queue is the packing bench, with orders in lanes. Table lists every order, with search and filters. | |
-| 2 | Awaiting pick lane | Awaiting pick | Paid orders nobody has started yet, oldest first. Open one to start picking. | |
+| 2 | Awaiting pick lane | Awaiting pick | Paid orders nobody has started yet, soonest delivery day first. Open one to start picking. | |
 | 3 | Picking lane | Picking | Orders someone has started. Finish these before starting new ones. | |
-| 4 | Ready lane | Ready | Packed, labelled and waiting for the Effy driver or the courier to collect. | |
-| 5 | Left the shop | Left the shop | Today's orders that have already gone. Open it to check what was collected. | |
+| 4 | Ready lane | Ready | Packed, labelled and waiting for the Effy driver, or on Courier to send. | |
+| 5 | Left the warehouse | Left the warehouse | Today's orders that have already gone with a driver or by courier. | |
 | 6 | More (⋯) | Export | Download your orders as a spreadsheet. | |
 
 ### OT - Orders · Table
@@ -398,30 +400,73 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Order heading and status | This order | The order number and where it's up to. You see only your shop's items. Use ← and → to go to the previous or next order. | |
-| 2 | The main action | The next step | One button for what comes next: Start picking, then Mark ready once every bag is packed and labelled. | Shown |
+| 1 | Order heading and status | This order | The order number and where it's up to. You see only your warehouse's items. Use ← and → to go to the previous or next order. | |
+| 2 | The main action | The next step | One button for what comes next: Start picking, then Mark ready once every line is in and every bag is packed and labelled. | Shown |
 | 3 | Pick list | Pick list | In walking order: shelves first, cold things last. Tick each line as it goes in the bag, or scan its barcode. | |
-| 4 | Can't supply… | When you can't find something | If an item is missing or you have fewer, record it here. Never just leave it out. Effy lets the customer know. | Shown |
+| 4 | Can't supply… | Can't supply | If you can't supply something, even from a supplier, choose Can't supply. The whole order is cancelled and the customer refunded in full. | Shown |
 | 5 | Bags & labels | Bags & labels | One bag per temperature (frozen, chilled, room temperature), each with its own label. Print the label, stick it on, and scan each bag as you pack it. | |
 | 6 | Where it is | Who takes it | Whether an Effy driver or a courier takes this order. | |
 | 7 | Your money | Your money | What you're paid for this order, after anything you couldn't supply. | |
 | 8 | Team notes | Team notes | Notes only your team sees. They can't be edited once added. | |
-| 9 | Tags | Tags | Tags help you group and find orders later. Only your shop sees them. | |
-| 10 | Refund | Refunds | Choose the lines to refund. Effy returns the money to the customer's card. | Manager, and something is refundable |
-| 11 | Activity | Order activity | Everything that has happened to this order, step by step. | |
+| 9 | Tags | Tags | Tags help you group and find orders later. Only your warehouse sees them. | |
+| 10 | Activity | Order activity | Everything that has happened to this order, step by step. | |
+
+### BT - Today's batch
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading and day | One day's work | Every package for this day. Pick another day with the arrows. | |
+| 2 | Not final / Fixed | Fixed at the cut-off | Before the cut-off this is a preview and still grows. At the cut-off it's fixed, and the buy list and pack sheets are final. | |
+| 3 | The counts | Where the day is up to | How many packages are preparing, ready, sent or cancelled, and how many go with an Effy driver or by courier. | |
+| 4 | The first row | A package | Open it to pack it. "Waiting for the rest of the order" means yours is ready and another part isn't yet. | There are rows |
+| 5 | Buy list / Pack sheets | Print the day | Print the buy list for the supplier run and one pack sheet per package. | |
+
+### BL - Buy list
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | What to buy | Everything in the day's packages, added up by product and size. | |
+| 2 | To buy column | To buy | What wasn't on the shelf when the order was paid. "Check the shelf" means the shelf count wasn't known. | |
+| 3 | To buy only | Just the shopping | Show only what you need to buy, for the trip to the supplier. | |
+| 4 | Print | Print it | Prints this list with the day and whether it was final. | |
+
+### PK - Pack sheets
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | One sheet per package | Every package of the day, ready to print in one go. | |
+| 2 | Not on shelf mark | Not on shelf | Lines marked "Not on shelf - buy from supplier" come from the buy list, not the shelf. | |
+| 3 | Print all | Print all | Prints every sheet, however many there are. | |
+
+### CS - Courier to send
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | Courier - send by hand | Packed courier orders waiting to go to the post office, oldest first. | |
+| 2 | Address | The address | Write or print it on the parcel. | There are rows |
+| 3 | Mark sent | Mark sent | Once it's handed over, mark it sent and paste the tracking link if you have one. The customer is told. | There are rows |
+| 4 | Sent | Sent recently | What went in the last two weeks. You can fix a wrong tracking link here. | |
+
+### RB - Returned bags
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Scan box | Scan returns in | Scan each bag a driver brings back, or type its code. | |
+| 2 | Coming back | Coming back | Bags on their way back to this warehouse after a failed delivery. | |
+| 3 | Returned | Returned | Bags already in. "Will be retried" goes out again on its next day; "dispose of the goods" won't. | |
 
 ### C - Catalog · Products
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Your catalog | Your products, prices and stock. Shoppers buy them as Effy's and never see which shop supplies them. | |
+| 1 | Page heading | Your catalog | Your products, prices and stock. Shoppers buy them as Effy's and never see which warehouse supplies them. | |
 | 2 | New product | Add a product | Effy checks every new product and sets what shoppers pay before it goes on sale. | |
 | 3 | Search | Find a product | Search by name, brand, SKU or barcode. | |
 | 4 | Status | Status | Live products are on sale. Drafts aren't finished yet. Unavailable ones are switched off. Archived ones are no longer sold. | |
 | 5 | Review | Review | Find products waiting for Effy, or ones sent back with a note to fix. | |
 | 6 | Category and Section filters | Category and section | Narrow by Effy's category, or by your own sections. | |
 | 7 | On the storefront column | Can shoppers buy it? | Buyable means it's on sale now. Anything else is waiting, switched off, or held by Effy. | There are rows |
-| 8 | More (⋯) | Sections and stock settings | Sections are your own groups for organising products. Only your shop sees them. Stock settings sets when a product counts as running low. | |
+| 8 | More (⋯) | Sections and stock settings | Sections are your own groups for organising products. Only your warehouse sees them. Stock settings sets when a product counts as running low. | |
 
 ### N - New product
 
@@ -441,7 +486,7 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 | 1 | Status at the top | Where it stands | On sale, waiting for Effy's review, sent back with a note, or held by Effy. What to do next is written here. | |
 | 2 | How shoppers see it | How shoppers see it | The product as it looks on Effy, including a change you've made that's still waiting for review. | |
 | 3 | Sizes and prices | Sizes and prices | Your price for each size, and what customers pay once Effy sets it. A price change goes to Effy before shoppers see it. | |
-| 4 | Stock / Receive stock | Stock | How many you have of each size. Use Receive stock when a delivery arrives, so shoppers never buy what you don't have. | |
+| 4 | Stock / Receive stock | Stock | How many you have of each size. Customers can still buy when it runs out; the shortfall goes on the buy list. | |
 | 5 | Pictures | Pictures | The first picture is the main one shoppers see in the aisle. A new, removed or moved picture is checked by Effy first. | |
 | 6 | Description | Description | What shoppers read on the product page. | |
 | 7 | Details | Details | The facts this category asks for. Shoppers filter and compare on these. | |
@@ -454,8 +499,8 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Switch off what you've run out of | Take a size off sale the moment you run out. It's instant, and no review is needed. | |
-| 2 | Show | Needs a look first | Sizes that are out of stock or running low come first. Choose Everything to see them all. | |
+| 1 | Page heading | Switch off what you can't get | Take a size off sale when you can't get it any more. It's instant, and no review is needed. | |
+| 2 | Show | Needs a look first | Sizes with none or little on the shelf come first. They still sell; the shortfall goes on the buy list. | |
 | 3 | Search sizes | Find a size | Search by product, size or barcode. | |
 | 4 | A size's switch | On or off sale | Switch a size off and shoppers can't buy it straight away. Switch it back on when it's restocked. | There are rows |
 | 5 | The page heading | The last size | If it's the last size on sale, make the whole product unavailable on its page instead. | |
@@ -502,10 +547,9 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Your four measures | Your four measures | Found rate, couldn't supply, time to ready and ready before the driver. Open one for its chart. |  |
-| 2 | Look closer | Look closer | Which driver you miss most, when you're slowest and how long orders take. |  |
-| 3 | What you could not supply | What you could not supply | The products you missed most, so you can fix stock or switch them off sooner. |  |
-| 4 | Who picked | Who picked | Orders each person finished and how long they took. For planning shifts, not for ranking people. | Manager |
+| 1 | Your three measures | Your three measures | Found rate, couldn't supply and time to ready. Open one for its chart. |  |
+| 2 | Look closer | Look closer | When you're slowest and how long orders take. |  |
+| 3 | Who picked | Who picked | Orders each person finished and how long they took. For planning shifts, not for ranking people. | Manager |
 
 ### IC - Insights · A chart (one chart on its own page)
 
@@ -520,9 +564,9 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Your team | The people who can sign in to this shop console. | |
+| 1 | Page heading | Your team | The people who can sign in to this warehouse console. | |
 | 2 | Invite a colleague | Invite a colleague | Enter their work email. They get a one-time code to sign in, and there's no password to set. | |
-| 3 | Role column | Manager or Staff | Managers can also run the team and issue refunds, and get the alerts meant for managers. Staff do the everyday work. | There are rows |
+| 3 | Role column | Manager or Staff | Managers can also run the team and get the alerts meant for managers. Staff do the everyday work. | There are rows |
 | 4 | Actions on a row | Change or stand down | Change someone's name or role, or stand them down so they can no longer sign in. You can reinstate them later. | There are rows |
 
 ### NS - Settings · Notifications (version 2, 111: specs/111-notification-preferences/spec.md › Guided tours)
@@ -531,10 +575,10 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 |---|---|---|---|---|
 | 1 | This device | This device | Alerts for new orders and anything that needs attention, even when the console is closed. Each computer, tablet or phone is turned on separately. | |
 | 2 | Send a test | Check it works | Shows one notification on this device now. | Notifications are on |
-| 3 | Always in your inbox | Always in your inbox | Orders, stock, products, Effy's announcements and important notices always reach your inbox. They can't be turned off, so nobody at your shop misses one. | |
+| 3 | Always in your inbox | Always in your inbox | Orders, stock, products, Effy's announcements and important notices always reach your inbox. They can't be turned off, so nobody at your warehouse misses one. | |
 | 4 | What you're told about | What you're told about | Choose which alerts reach this device. Everything is on until you turn it off. | |
 | 5 | Sound | Sound | A chime in this tab for new orders while the console is open. The Sound button at the top of every page does the same. | |
-| 6 | The home-screen note | On iPad and iPhone | Notifications only work once Effy Shop is added to the home screen. | iPad / iPhone |
+| 6 | The home-screen note | On iPad and iPhone | Notifications only work once Effy Warehouse is added to the home screen. | iPad / iPhone |
 
 ### NF - Notifications (110: specs/110-notification-inboxes/spec.md › Guided tour)
 

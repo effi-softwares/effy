@@ -79,6 +79,8 @@ export class ShopError extends Error {
     readonly kind: ShopErrorKind,
     message: string,
     readonly fields?: FieldIssue[],
+    /** A named refusal the console words (134: `location_required`, `location_required_while_active`, `location_out_of_range`). */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ShopError";

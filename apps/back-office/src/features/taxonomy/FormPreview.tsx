@@ -16,7 +16,7 @@ export function FormPreview({ categoryId }: { categoryId: string }) {
       <Loading label="Loading the form preview">
         <section className="space-y-3">
           <div className="space-y-2">
-            <h3 className="text-base font-semibold">Shop form preview</h3>
+            <h3 className="text-base font-semibold">Warehouse form preview</h3>
             <Bone className="w-3/4" />
           </div>
           <div className="rounded-md border border-border p-4">
@@ -28,9 +28,9 @@ export function FormPreview({ categoryId }: { categoryId: string }) {
   }
   const d = form.data.defaults
   return (
-    <section className="space-y-3" aria-label="Shop form preview">
+    <section className="space-y-3" aria-label="Warehouse form preview">
       <div>
-        <h3 className="text-base font-semibold">Shop form preview</h3>
+        <h3 className="text-base font-semibold">Warehouse form preview</h3>
         <p className="text-sm text-muted-foreground">
           A new product here starts {d.storage ? STORAGE_WORDS[d.storage].toLowerCase() : "with no storage set"},{" "}
           {d.gstStatus ? GST_STATUS_WORDS[d.gstStatus] : "with no GST status set"}

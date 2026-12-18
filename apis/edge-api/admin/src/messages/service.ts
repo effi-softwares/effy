@@ -150,7 +150,7 @@ export function parseDraft(body: unknown, extraKeys: readonly string[] = []): Me
       (only1.audience === "shop"
         ? (only1.filter as { shops?: string[] }).shops?.length === 1 && Object.keys(only1.filter).every((x) => x === "shops" || x === "managersOnly")
         : (only1.filter as { people?: string[] }).people?.length === 1 && Object.keys(only1.filter).length === 1);
-    if (!one) throw invalid("a direct message is for one person, or one shop's staff");
+    if (!one) throw invalid("a direct message is for one person, or one warehouse's staff");
   }
   // 115: the one check of a message's words (shared with automatic messages and the worker).
   // A draft may not name Effy yet: sending and testing check it (mustNameEffy), as in 112.
@@ -198,7 +198,7 @@ async function checkDirect(db: Queryable, w: MessageWrite): Promise<void> {
   if (a.audience === "shop") {
     const shopId = (a.filter as { shops: string[] }).shops[0]!;
     const ok = (await db.query(`SELECT 1 FROM public.shop WHERE id = $1 AND status = 'active'`, [shopId])).rowCount;
-    if (!ok) throw new MessageError(409, "recipient_unavailable", "This shop is closed.");
+    if (!ok) throw new MessageError(409, "recipient_unavailable", "This warehouse is closed.");
     return;
   }
   const personId = (a.filter as { people: string[] }).people[0]!;

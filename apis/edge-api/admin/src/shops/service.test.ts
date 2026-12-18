@@ -14,6 +14,7 @@ const repo = vi.hoisted(() => ({
   getShopDetail: vi.fn(),
   shopNameOf: vi.fn(),
   teamIsFull: vi.fn(),
+  shopHasLocation: vi.fn(),
 }));
 const cognito = vi.hoisted(() => ({
   ensureShopUser: vi.fn(),
@@ -26,8 +27,17 @@ vi.mock("./cognito", () => cognito);
 const welcome = vi.hoisted(() => ({ sendShopWelcome: vi.fn() }));
 vi.mock("./welcome", () => welcome);
 
-import { addShopUser, changeShopStatus, createShop, updateShopUser } from "./service";
+import { addShopUser, changeShopStatus, createShop, locationPatch, updateShopUser } from "./service";
 import { isShopError } from "./types";
+
+async function codeOf(p: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await p;
+    return "no-throw";
+  } catch (e) {
+    return isShopError(e) ? e.code : "other";
+  }
+}
 
 async function kindOf(p: Promise<unknown>): Promise<string> {
   try {
@@ -162,5 +172,40 @@ describe("changeShopStatus (transition validity)", () => {
     repo.changeShopStatus.mockResolvedValue({ id: "shop-1" });
     await changeShopStatus("shop-1", "suspended", "actor");
     expect(repo.changeShopStatus).toHaveBeenCalledWith("shop-1", "active", "suspended", "actor");
+  });
+});
+
+describe("a warehouse's location (134 B-02)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("is both or neither, kept to six places", () => {
+    expect(locationPatch({})).toBeUndefined();
+    expect(locationPatch({ latitude: null, longitude: null })).toBeNull();
+    expect(locationPatch({ latitude: "-37.81361234", longitude: 144.9631 })).toEqual({ latitude: "-37.813612", longitude: "144.963100" });
+    expect(() => locationPatch({ latitude: "-37.8136" })).toThrow(/both latitude and longitude/);
+  });
+
+  it("refuses a point outside Australia - most often the two swapped", () => {
+    try {
+      locationPatch({ latitude: "144.9631", longitude: "-37.8136" });
+      expect.unreachable();
+    } catch (e) {
+      expect(isShopError(e) && e.code).toBe("location_out_of_range");
+    }
+  });
+
+  it("refuses to activate a warehouse with no location", async () => {
+    repo.shopStatus.mockResolvedValue("suspended");
+    repo.shopHasLocation.mockResolvedValue(false);
+    expect(await codeOf(changeShopStatus("shop-1", "active", "actor"))).toBe("location_required");
+    expect(repo.changeShopStatus).not.toHaveBeenCalled();
+  });
+
+  it("activates one that has a location", async () => {
+    repo.shopStatus.mockResolvedValue("suspended");
+    repo.shopHasLocation.mockResolvedValue(true);
+    repo.changeShopStatus.mockResolvedValue({ id: "shop-1" });
+    await changeShopStatus("shop-1", "active", "actor");
+    expect(repo.changeShopStatus).toHaveBeenCalledWith("shop-1", "suspended", "active", "actor");
   });
 });

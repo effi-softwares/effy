@@ -45,7 +45,7 @@ export function TaxonomyScreen({ tab, categoryId }: { tab: "categories" | "attri
     <>
       <PageHeader
         title="Categories & attributes"
-        description="The category tree shops file products in and customers browse, and the details each category asks for."
+        description="The category tree warehouses file products in and customers browse, and the details each category asks for."
         actions={
           canManage && tab === "categories" && tree.data ? (
             <Button variant="outline" onClick={() => setUploading(true)}>

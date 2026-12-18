@@ -122,16 +122,16 @@ function InventoryRulesForm({
               inputMode="numeric"
               autoComplete="off"
               className="w-32"
-              placeholder="Shop default"
+              placeholder="Warehouse default"
               value={threshold}
               onChange={(e) => setThresholdValue(e.target.value)}
             />
             <p className="text-muted-foreground text-xs">
               {threshold.trim() === ""
                 ? stock.effectiveThreshold === null
-                  ? "Leave blank to use the shop default. Nothing is set for this shop yet, so only products that reach zero are reported."
-                  : `Leave blank to use the shop default of ${stock.effectiveThreshold}.`
-                : "At or below this count, the product is reported as running low. It stays on sale."}
+                  ? "Leave blank to use the warehouse default. Nothing is set for this warehouse yet, so only products that reach zero are reported."
+                  : `Leave blank to use the warehouse default of ${stock.effectiveThreshold}.`
+                : "At or below this count, the product is reported as low on the shelf. It stays on sale."}
             </p>
           </div>
         ) : null}

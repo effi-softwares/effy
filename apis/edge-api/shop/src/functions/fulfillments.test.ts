@@ -56,7 +56,7 @@ const DETAIL = {
   placedAt: new Date("2026-07-20T02:00:00Z"),
   status: "picking" as const,
   stateChangedAt: new Date("2026-07-20T02:05:00Z"),
-  promise: { serviceLevel: "standard", readyBy: new Date("2026-07-20T03:00:00Z") },
+  promise: { deliveredBy: "effy_driver", day: "2026-07-20" },
   delivery: {
     recipientName: "A",
     phone: null,
@@ -75,7 +75,6 @@ const DETAIL = {
       imageUrl: null,
       orderedQuantity: 2,
       gatheredQuantity: 1,
-      unavailableQuantity: 0,
     },
   ],
 };
@@ -231,7 +230,7 @@ describe("POST /shop/v1/fulfillments/{id}/status — transitions (US3)", () => {
   });
 
   // Neither `received` nor `collected` is requestable here; `withdrawn` must stay refused too.
-  it.each(["received", "collected", "unfulfillable", "cant_supply", "withdrawn", "sent_by_courier", "pending", "nonsense", 42, null])(
+  it.each(["received", "cant_supply", "withdrawn", "sent_by_courier", "pending", "nonsense", 42, null])(
     "rejects %s as a target state",
     async (to) => {
       grants();

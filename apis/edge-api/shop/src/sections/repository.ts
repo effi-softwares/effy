@@ -43,7 +43,7 @@ export async function createSection(
     );
     return map(res.rows[0]!);
   } catch (err) {
-    throw asConflict(err, "a section with this name already exists in this shop");
+    throw asConflict(err, "a section with this name already exists in this warehouse");
   }
 }
 
@@ -63,7 +63,7 @@ export async function updateSection(
     if (!row) throw new ProductError("not_found", "section not found");
     return map(row);
   } catch (err) {
-    throw asConflict(err, "a section with this name already exists in this shop");
+    throw asConflict(err, "a section with this name already exists in this warehouse");
   }
 }
 

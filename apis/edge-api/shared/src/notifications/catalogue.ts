@@ -164,7 +164,7 @@ const driverPin = { audience: "driver", category: "important", importance: "norm
 // ---- a run in words (123 R9) ----
 const runKind = (r: RunFacts) => (r.kind === "collection" ? "Collection run" : "Delivery run");
 const runStops = (r: RunFacts) =>
-  r.kind === "collection" ? (r.stops === 1 ? "1 shop" : `${r.stops} shops`) : r.stops === 1 ? "1 drop" : `${r.stops} drops`;
+  r.kind === "collection" ? (r.stops === 1 ? "1 warehouse" : `${r.stops} warehouses`) : r.stops === 1 ? "1 drop" : `${r.stops} drops`;
 const join = (...parts: string[]) => parts.filter((p) => p !== "").join(" · ");
 /** "Delivery run · 4 pm – 6 pm · 7 drops"; the count is left out when nothing is left. */
 const runLine = (r: RunFacts, withStops = true) => join(runKind(r), r.when, withStops && r.stops > 0 ? runStops(r) : "");

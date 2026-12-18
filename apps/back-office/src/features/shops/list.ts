@@ -1,7 +1,7 @@
 import type { ShopLifecycleStatus } from "@effy/shared-types"
 import { defineListSearch, searchFilter } from "@effy/web-kit/data-table"
 
-/** The shop register's view: what is in the address (103). Mirrors the admin service's `SHOP_LIST_SPEC`. */
+/** The warehouse register's view: what is in the address (103). Mirrors the admin service's `SHOP_LIST_SPEC`. */
 export const SHOP_STATUSES = ["active", "suspended", "disabled"] as const satisfies readonly ShopLifecycleStatus[]
 export type ShopView = "all" | ShopLifecycleStatus
 
@@ -17,7 +17,7 @@ export const shopsList = defineListSearch({
 /** Key root for the register's list and counts (shops change rarely; no live kind). */
 export const SHOPS_LIST_KEY = ["back-office", "shops"] as const
 
-/** A shop's restock list on its page (103): least stock first; prefixed beside the shop's history. Mirrors `LOW_STOCK_LIST_SPEC`. */
+/** A warehouse's restock list on its page (103): least stock first; prefixed beside the warehouse's history. Mirrors `LOW_STOCK_LIST_SPEC`. */
 export const shopStockList = defineListSearch({
   id: "shop-stock",
   mode: "offset",

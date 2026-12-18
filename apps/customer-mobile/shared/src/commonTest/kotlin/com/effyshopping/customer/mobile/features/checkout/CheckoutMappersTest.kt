@@ -44,6 +44,7 @@ class CheckoutMappersTest {
         refundedTotal: String? = null,
         amountPaidAfterRefunds: String? = null,
         fullyRefunded: Boolean? = null,
+        courierTracking: List<String> = emptyList(),
     ) = OrderDTO(
         billingAddress = billing,
         currency = "AUD",
@@ -71,15 +72,16 @@ class CheckoutMappersTest {
         refundedTotal = refundedTotal,
         amountPaidAfterRefunds = amountPaidAfterRefunds,
         fullyRefunded = fullyRefunded,
+        courierTracking = courierTracking,
     )
 
     /**
-     * A cancelled or refunded order's portions are `withdrawn` (one a shop could not supply, `unfulfillable`). The contract once
-     * left both out, so such an order's receipt failed to read and Order details said "We're confirming your payment" for good.
+     * A cancelled or refunded order's portions are `withdrawn` (one a warehouse could not supply, `cant_supply` - 134). The contract
+     * once left both out, so such an order's receipt failed to read and Order details said "We're confirming your payment" for good.
      */
     @Test
-    fun aReceiptWithAWithdrawnOrUnfulfillablePortionStillReads() {
-        listOf("withdrawn" to DtoFulfillmentStatus.Withdrawn, "unfulfillable" to DtoFulfillmentStatus.Unfulfillable).forEach { (wire, status) ->
+    fun aReceiptWithAWithdrawnOrCantSupplyPortionStillReads() {
+        listOf("withdrawn" to DtoFulfillmentStatus.Withdrawn, "cant_supply" to DtoFulfillmentStatus.CantSupply).forEach { (wire, status) ->
             val portion = effyJson.decodeFromString<OrderFulfillmentDTO>("""{"itemCount":2,"status":"$wire","subtotalAmount":"20.00"}""")
             assertEquals(status, portion.status)
         }
@@ -118,6 +120,15 @@ class CheckoutMappersTest {
         val items = receipt.itemSubtotalAmount.toDouble()
         val delivery = receipt.deliveryFeeAmount!!.toDouble()
         assertEquals(items + delivery, 28.0)
+    }
+
+    /** 134: a sent courier order's links are carried through as they came - links only, never counted here. */
+    @Test
+    fun courierTrackingLinksAreMappedAsSent() {
+        val receipt = order(null, stage = DtoOrderStage.SentByCourier, courierTracking = listOf("https://t.example/1")).toReceipt()
+        assertEquals(OrderStage.SentByCourier, receipt.stage)
+        assertEquals(listOf("https://t.example/1"), receipt.courierTracking)
+        assertEquals(emptyList(), order(null).toReceipt().courierTracking)
     }
 
     @Test

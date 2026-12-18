@@ -76,7 +76,7 @@ export async function evaluateAll(): Promise<EvaluatorStats> {
       stats.intents += s.intents;
     } catch (err) {
       stats.failedShops += 1;
-      logger.error({ err, shopId: shop.id }, "attention: shop evaluation failed, continuing");
+      logger.error({ err, shopId: shop.id }, "attention: warehouse evaluation failed, continuing");
     }
   }
   return stats;

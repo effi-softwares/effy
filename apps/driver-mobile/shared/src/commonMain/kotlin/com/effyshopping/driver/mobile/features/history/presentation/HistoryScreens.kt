@@ -163,7 +163,7 @@ private fun Day(day: HistoryDay, onOpenDrop: (String) -> Unit, onOpenRun: (Strin
                             title = title,
                             meta = listOfNotNull(
                                 if (collection) null else e.window,
-                                if (collection) (if (e.stopCount == 1) "1 shop" else "${e.stopCount} shops") else (if (e.stopCount == 1) "1 drop" else "${e.stopCount} drops"),
+                                if (collection) (if (e.stopCount == 1) "1 warehouse" else "${e.stopCount} warehouses") else (if (e.stopCount == 1) "1 drop" else "${e.stopCount} drops"),
                                 if (collection) e.packageCount.takeIf { it > 0 }?.let { if (it == 1) "1 package" else "$it packages" } else null,
                                 e.completedAt?.let { "done ${timeText(it)}" },
                             ).joinToString(" · "),

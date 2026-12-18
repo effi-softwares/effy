@@ -124,7 +124,7 @@ export function PricingPanel({ canManage }: { canManage: boolean }) {
         <p className="text-sm text-muted-foreground">
           {kind === "effy"
             ? "One delivery fee per order, from the distance band, the weight band and the basket's value - the same whatever day is chosen. Exactly one plan is in force; a plan goes live only when it can price every distance and every weight. Orders already placed keep the fee they were sold."
-            : "Priced per parcel: each shop's items travel as their own parcels, split at the heaviest parcel, each an amount plus its weight band. A customer sees one Courier delivery line. Courier delivery needs one plan in force."}
+            : "Priced per parcel: each warehouse's items travel as their own parcels, split at the heaviest parcel, each an amount plus its weight band. A customer sees one Courier delivery line. Courier delivery needs one plan in force."}
         </p>
         {plans.isError ? (
           <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />

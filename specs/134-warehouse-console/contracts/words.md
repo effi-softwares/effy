@@ -90,7 +90,7 @@ Words below are copied word for word into `specs/106-guided-tours/spec.md` (shop
 | 3 | To buy only | Just the shopping | Show only what you need to buy, for the trip to the supplier. | |
 | 4 | Print | Print it | Prints this list with the day and whether it was final. | |
 
-**PS2 - Pack sheets**
+**PK - Pack sheets**
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
@@ -127,7 +127,10 @@ warehouse console", "Effy Shop" → "Effy Warehouse", "Left the shop" → "Left 
 | W 6 | Search and commands | …such as "New product" or "Print pack sheets"… (otherwise unchanged) |
 | T 2 | How the day is going | Today's batch: preview until the cut-off, then fixed. The counts show where it's up to. |
 | T 3 | Needs you | Your work, most urgent first: what to pack, courier parcels to send, bags coming back. Each count opens its list. |
+| T 5 | Today's batch (title and target) | Every package in today's batch, after it leaves your hands too, in the same words as the order page. |
+| T 8 | Quick actions | Shortcuts to what you start most: a new product, receiving stock, the buy list, or exporting orders. |
 | T 9 | Print pack sheets | One pack sheet for every package in today's batch. |
+| OQ 2 | Awaiting pick | Paid orders nobody has started yet, soonest delivery day first. Open one to start picking. |
 | OQ 4 | Ready | Packed, labelled and waiting for the Effy driver, or on Courier to send. |
 | OQ 5 | Left the warehouse | Today's orders that have already gone with a driver or by courier. |
 | OD 2 | The next step | One button for what comes next: Start picking, then Mark ready once every line is in and every bag is packed and labelled. |
@@ -138,6 +141,7 @@ warehouse console", "Effy Shop" → "Effy Warehouse", "Left the shop" → "Left 
 | A 2 | Needs a look first | Sizes with none or little on the shelf come first. They still sell; the shortfall goes on the buy list. |
 | IV 1 | Your three measures | Found rate, couldn't supply and time to ready. Open one for its chart. |
 | IV 2 | Look closer | When you're slowest and how long orders take. |
+| IV 3 | (removed - units short are no longer counted) | |
 | TM 3 | Manager or Staff | Managers can also run the team and get the alerts meant for managers. Staff do the everyday work. |
 
 ### back-office (`specs/107-backoffice-guided-tours/spec.md`)

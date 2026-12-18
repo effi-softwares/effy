@@ -85,7 +85,7 @@ function InstallBanner({ method }: { method: "prompt" | "ios-manual" }) {
     <Strip tone="brand" icon={<Download className="size-4" />}>
       {method === "prompt" ? (
         <>
-          <span className="font-medium">Install Effy Shop on this device</span>
+          <span className="font-medium">Install Effy Warehouse on this device</span>
           <span className="opacity-90">
             Open it from the home screen, and receive notifications when new orders arrive.
           </span>
@@ -108,7 +108,7 @@ function InstallBanner({ method }: { method: "prompt" | "ios-manual" }) {
         </>
       ) : (
         <>
-          <span className="font-medium">Add Effy Shop to your home screen</span>
+          <span className="font-medium">Add Effy Warehouse to your home screen</span>
           <span className="inline-flex items-center gap-1 opacity-90">
             Tap <Share className="inline size-4" aria-label="Share" /> Share, then
             <span className="font-medium">Add to Home Screen</span>. Notifications need this.

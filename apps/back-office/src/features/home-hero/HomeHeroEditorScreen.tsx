@@ -406,7 +406,7 @@ function HeroLinkField({
       ) : null}
 
       {link.kind !== "none" ? (
-        <Counted id="hh-button" label="Button" hint="Like “Shop fruit” or “See deals”." limit={LIMITS.button} value={button} invalid={bad.has("button")} onChange={onButton} />
+        <Counted id="hh-button" label="Button" hint="Like “Warehouse fruit” or “See deals”." limit={LIMITS.button} value={button} invalid={bad.has("button")} onChange={onButton} />
       ) : null}
     </div>
   )

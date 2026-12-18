@@ -1,7 +1,7 @@
 import { defineTours } from "@effy/web-kit/tour"
 
 /**
- * THE shop console's guided tours (106) - the one list of their words (FR-016). Every title and text is copied from
+ * THE warehouse console's guided tours (106, 134) - the one list of their words (FR-016). Every title and text is copied from
  * specs/106-guided-tours/spec.md › Tour Inventory, and `tours.test.ts` fails when the two differ: change the words
  * in both places. When a page is redesigned, re-read its tour here, and RAISE its `version` when the tour is
  * rewritten - people who saw the old one are then offered the new one (FR-021).
@@ -10,22 +10,22 @@ import { defineTours } from "@effy/web-kit/tour"
  * is not on screen is skipped, so steps for things that come and go need no flag; `roles` limits a step to those roles, and `shownWhen` repeats the spec's condition.
  */
 export const SHOP_TOURS = defineTours([
-  // W - Welcome to Effy Shop
+  // W - Welcome to Effy Warehouse
   {
     key: "welcome",
-    version: 1,
-    title: "Welcome to Effy Shop",
+    version: 2,
+    title: "Welcome to Effy Warehouse",
     anyPage: true,
     steps: [
       {
         target: null,
-        title: "Welcome to Effy Shop",
-        text: "This is where your shop does its part for Effy: picking and packing orders, keeping products and stock right, and seeing how you're doing. The tour takes about a minute.",
+        title: "Welcome to Effy Warehouse",
+        text: "This is where your warehouse packs Effy's orders, keeps its products right, and sees how it's doing. The tour takes about a minute.",
       },
       {
         target: "nav",
         title: "Find your way",
-        text: "Today is where you start. Orders is the packing bench, Catalog holds your products and stock, and Insights shows how the shop is doing.",
+        text: "Today is where you start. Orders holds the day's batch, the buy list and pack sheets; Catalog holds your products and stock; Insights shows how the warehouse is doing.",
         side: "right",
       },
       {
@@ -51,7 +51,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "header.search",
         title: "Search and commands",
-        text: 'Find any order or product, or type what you want to do, such as "New product" or "Print pick lists". Press ⌘K (Ctrl K on Windows) on any page.',
+        text: 'Find any order or product, or type what you want to do, such as "New product" or "Print pack sheets". Press ⌘K (Ctrl K on Windows) on any page.',
       },
       {
         target: "header.scan",
@@ -78,7 +78,7 @@ export const SHOP_TOURS = defineTours([
   // T - Today
   {
     key: "today",
-    version: 3,
+    version: 4,
     title: "Today",
     path: "/",
     steps: [
@@ -90,12 +90,12 @@ export const SHOP_TOURS = defineTours([
       {
         target: "today.brief",
         title: "How the day is going",
-        text: "One sentence on what matters most right now, then the next three things on the clock. A rose ground means orders missed a driver.",
+        text: "Today's batch: preview until the cut-off, then fixed. The counts show where it's up to.",
       },
       {
         target: "today.next",
         title: "Needs you",
-        text: "Your work, most urgent first: what to pack first, then what costs sales, then what can wait. Each count opens its list.",
+        text: "Your work, most urgent first: what to pack, courier parcels to send, bags coming back. Each count opens its list.",
       },
       {
         target: "today.picking",
@@ -104,8 +104,8 @@ export const SHOP_TOURS = defineTours([
       },
       {
         target: "today.flow",
-        title: "Where today's orders are",
-        text: "Every order that came in today, after it leaves your hands too, in the same words as the order page.",
+        title: "Today's batch",
+        text: "Every package in today's batch, after it leaves your hands too, in the same words as the order page.",
       },
       {
         target: "today.sales",
@@ -120,12 +120,12 @@ export const SHOP_TOURS = defineTours([
       {
         target: "today.quick-actions",
         title: "Quick actions",
-        text: "Shortcuts to what you start most: a new product, receiving stock, exporting orders, or the orders that need attention.",
+        text: "Shortcuts to what you start most: a new product, receiving stock, the buy list, or exporting orders.",
       },
       {
         target: "today.print",
-        title: "Print pick lists",
-        text: "One pick list for every order waiting to be picked, in walking order. It's greyed out when nothing is waiting.",
+        title: "Print pack sheets",
+        text: "One pack sheet for every package in today's batch.",
       },
       {
         target: "page-more",
@@ -137,7 +137,7 @@ export const SHOP_TOURS = defineTours([
   // OQ - Orders · Queue
   {
     key: "orders-queue",
-    version: 2,
+    version: 3,
     title: "Orders · Queue",
     path: "/orders",
     steps: [
@@ -149,7 +149,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "orders.lane-new",
         title: "Awaiting pick",
-        text: "Paid orders nobody has started yet, oldest first. Open one to start picking.",
+        text: "Paid orders nobody has started yet, soonest delivery day first. Open one to start picking.",
       },
       {
         target: "orders.lane-picking",
@@ -159,12 +159,12 @@ export const SHOP_TOURS = defineTours([
       {
         target: "orders.lane-ready",
         title: "Ready",
-        text: "Packed, labelled and waiting for the Effy driver or the courier to collect.",
+        text: "Packed, labelled and waiting for the Effy driver, or on Courier to send.",
       },
       {
         target: "orders.left-shop",
-        title: "Left the shop",
-        text: "Today's orders that have already gone. Open it to check what was collected.",
+        title: "Left the warehouse",
+        text: "Today's orders that have already gone with a driver or by courier.",
       },
       { target: "page-more", title: "Export", text: "Download your orders as a spreadsheet." },
     ],
@@ -214,19 +214,19 @@ export const SHOP_TOURS = defineTours([
   // OD - An order
   {
     key: "order",
-    version: 2,
+    version: 3,
     title: "An order",
     needsRecord: "order",
     steps: [
       {
         target: "page-title",
         title: "This order",
-        text: "The order number and where it's up to. You see only your shop's items. Use ← and → to go to the previous or next order.",
+        text: "The order number and where it's up to. You see only your warehouse's items. Use ← and → to go to the previous or next order.",
       },
       {
         target: "order.next-step",
         title: "The next step",
-        text: "One button for what comes next: Start picking, then Mark ready once every bag is packed and labelled.",
+        text: "One button for what comes next: Start picking, then Mark ready once every line is in and every bag is packed and labelled.",
         side: "top",
         shownWhen: "Shown",
       },
@@ -237,8 +237,8 @@ export const SHOP_TOURS = defineTours([
       },
       {
         target: "order.cant-supply",
-        title: "When you can't find something",
-        text: "If an item is missing or you have fewer, record it here. Never just leave it out. Effy lets the customer know.",
+        title: "Can't supply",
+        text: "If you can't supply something, even from a supplier, choose Can't supply. The whole order is cancelled and the customer refunded in full.",
         side: "top",
         shownWhen: "Shown",
       },
@@ -265,14 +265,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "order.tags",
         title: "Tags",
-        text: "Tags help you group and find orders later. Only your shop sees them.",
-      },
-      {
-        target: "order.refund",
-        title: "Refunds",
-        text: "Choose the lines to refund. Effy returns the money to the customer's card.",
-        roles: ["shop_manager"],
-        shownWhen: "Manager, and something is refundable",
+        text: "Tags help you group and find orders later. Only your warehouse sees them.",
       },
       {
         target: "page-activity",
@@ -281,17 +274,140 @@ export const SHOP_TOURS = defineTours([
       },
     ],
   },
+  // BT - Today's batch (134)
+  {
+    key: "batch",
+    version: 1,
+    title: "Today's batch",
+    path: "/batch",
+    steps: [
+      {
+        target: ["batch.day", "page-title"],
+        title: "One day's work",
+        text: "Every package for this day. Pick another day with the arrows.",
+      },
+      {
+        target: "batch.state",
+        title: "Fixed at the cut-off",
+        text: "Before the cut-off this is a preview and still grows. At the cut-off it's fixed, and the buy list and pack sheets are final.",
+      },
+      {
+        target: "batch.counts",
+        title: "Where the day is up to",
+        text: "How many packages are preparing, ready, sent or cancelled, and how many go with an Effy driver or by courier.",
+      },
+      {
+        target: "batch.row",
+        title: "A package",
+        text: 'Open it to pack it. "Waiting for the rest of the order" means yours is ready and another part isn\'t yet.',
+        shownWhen: "There are rows",
+      },
+      {
+        target: "batch.print",
+        title: "Print the day",
+        text: "Print the buy list for the supplier run and one pack sheet per package.",
+      },
+    ],
+  },
+  // BL - Buy list (134)
+  {
+    key: "buy-list",
+    version: 1,
+    title: "Buy list",
+    path: "/batch/buy-list",
+    steps: [
+      { target: "page-title", title: "What to buy", text: "Everything in the day's packages, added up by product and size." },
+      {
+        target: "buy-list.to-buy",
+        title: "To buy",
+        text: 'What wasn\'t on the shelf when the order was paid. "Check the shelf" means the shelf count wasn\'t known.',
+      },
+      {
+        target: "buy-list.only",
+        title: "Just the shopping",
+        text: "Show only what you need to buy, for the trip to the supplier.",
+      },
+      { target: "buy-list.print", title: "Print it", text: "Prints this list with the day and whether it was final." },
+    ],
+  },
+  // PK - Pack sheets (134)
+  {
+    key: "pack-sheets",
+    version: 1,
+    title: "Pack sheets",
+    path: "/batch/pack-sheets",
+    steps: [
+      { target: "page-title", title: "One sheet per package", text: "Every package of the day, ready to print in one go." },
+      {
+        target: "pack-sheets.mark",
+        title: "Not on shelf",
+        text: 'Lines marked "Not on shelf - buy from supplier" come from the buy list, not the shelf.',
+      },
+      { target: "pack-sheets.print", title: "Print all", text: "Prints every sheet, however many there are." },
+    ],
+  },
+  // CS - Courier to send (134)
+  {
+    key: "courier",
+    version: 1,
+    title: "Courier to send",
+    path: "/courier",
+    steps: [
+      {
+        target: "page-title",
+        title: "Courier - send by hand",
+        text: "Packed courier orders waiting to go to the post office, oldest first.",
+      },
+      {
+        target: "courier.address",
+        title: "The address",
+        text: "Write or print it on the parcel.",
+        shownWhen: "There are rows",
+      },
+      {
+        target: "courier.mark",
+        title: "Mark sent",
+        text: "Once it's handed over, mark it sent and paste the tracking link if you have one. The customer is told.",
+        shownWhen: "There are rows",
+      },
+      {
+        target: "courier.sent",
+        title: "Sent recently",
+        text: "What went in the last two weeks. You can fix a wrong tracking link here.",
+      },
+    ],
+  },
+  // RB - Returned bags (134)
+  {
+    key: "returns",
+    version: 1,
+    title: "Returned bags",
+    path: "/returns",
+    steps: [
+      { target: "returns.scan", title: "Scan returns in", text: "Scan each bag a driver brings back, or type its code." },
+      {
+        target: "returns.coming",
+        title: "Coming back",
+        text: "Bags on their way back to this warehouse after a failed delivery.",
+      },
+      {
+        target: "returns.recent",
+        title: "Returned",
+        text: 'Bags already in. "Will be retried" goes out again on its next day; "dispose of the goods" won\'t.',
+      },
+    ],
+  },
   // C - Catalog · Products
   {
     key: "catalog",
-    version: 1,
+    version: 2,
     title: "Catalog · Products",
     path: "/catalog",
     steps: [
       {
         target: "page-title",
         title: "Your catalog",
-        text: "Your products, prices and stock. Shoppers buy them as Effy's and never see which shop supplies them.",
+        text: "Your products, prices and stock. Shoppers buy them as Effy's and never see which warehouse supplies them.",
       },
       {
         target: "catalog.new",
@@ -323,7 +439,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "page-more",
         title: "Sections and stock settings",
-        text: "Sections are your own groups for organising products. Only your shop sees them. Stock settings sets when a product counts as running low.",
+        text: "Sections are your own groups for organising products. Only your warehouse sees them. Stock settings sets when a product counts as running low.",
       },
     ],
   },
@@ -374,7 +490,7 @@ export const SHOP_TOURS = defineTours([
   // P - A product
   {
     key: "product",
-    version: 1,
+    version: 2,
     title: "A product",
     needsRecord: "product",
     steps: [
@@ -396,7 +512,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "product.stock",
         title: "Stock",
-        text: "How many you have of each size. Use Receive stock when a delivery arrives, so shoppers never buy what you don't have.",
+        text: "How many you have of each size. Customers can still buy when it runs out; the shortfall goes on the buy list.",
       },
       {
         target: "product.pictures",
@@ -435,19 +551,19 @@ export const SHOP_TOURS = defineTours([
   // A - Availability
   {
     key: "availability",
-    version: 1,
+    version: 2,
     title: "Availability",
     path: "/catalog/availability",
     steps: [
       {
         target: "page-title",
-        title: "Switch off what you've run out of",
-        text: "Take a size off sale the moment you run out. It's instant, and no review is needed.",
+        title: "Switch off what you can't get",
+        text: "Take a size off sale when you can't get it any more. It's instant, and no review is needed.",
       },
       {
         target: "availability.show",
         title: "Needs a look first",
-        text: "Sizes that are out of stock or running low come first. Choose Everything to see them all.",
+        text: "Sizes with none or little on the shelf come first. They still sell; the shortfall goes on the buy list.",
       },
       { target: "availability.search", title: "Find a size", text: "Search by product, size or barcode." },
       {
@@ -592,24 +708,19 @@ export const SHOP_TOURS = defineTours([
   // IV - Insights · Service
   {
     key: "insights-service",
-    version: 2,
+    version: 3,
     title: "Insights · Service",
     path: "/insights/service",
     steps: [
       {
         target: "insights.found",
-        title: "Your four measures",
-        text: "Found rate, couldn't supply, time to ready and ready before the driver. Open one for its chart.",
+        title: "Your three measures",
+        text: "Found rate, couldn't supply and time to ready. Open one for its chart.",
       },
       {
         target: "insights.ready",
         title: "Look closer",
-        text: "Which driver you miss most, when you're slowest and how long orders take.",
-      },
-      {
-        target: "insights.missed",
-        title: "What you could not supply",
-        text: "The products you missed most, so you can fix stock or switch them off sooner.",
+        text: "When you're slowest and how long orders take.",
       },
       {
         target: "insights.pickers",
@@ -652,11 +763,11 @@ export const SHOP_TOURS = defineTours([
   // TM - Team
   {
     key: "team",
-    version: 1,
+    version: 2,
     title: "Team",
     path: "/manager",
     steps: [
-      { target: "page-title", title: "Your team", text: "The people who can sign in to this shop console." },
+      { target: "page-title", title: "Your team", text: "The people who can sign in to this warehouse console." },
       {
         target: "team.invite",
         title: "Invite a colleague",
@@ -665,7 +776,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "list.col.role",
         title: "Manager or Staff",
-        text: "Managers can also run the team and issue refunds, and get the alerts meant for managers. Staff do the everyday work.",
+        text: "Managers can also run the team and get the alerts meant for managers. Staff do the everyday work.",
         shownWhen: "There are rows",
       },
       {
@@ -679,8 +790,8 @@ export const SHOP_TOURS = defineTours([
   // NS - Settings · Notifications
   {
     key: "settings-notifications",
-    // 2 (111): "Always in your inbox" added as step 3.
-    version: 2,
+    // 2 (111): "Always in your inbox" added as step 3. 3 (134): "shop" became "warehouse".
+    version: 3,
     title: "Settings · Notifications",
     path: "/settings/notifications",
     steps: [
@@ -698,7 +809,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "notifications.categories",
         title: "Always in your inbox",
-        text: "Orders, stock, products, Effy's announcements and important notices always reach your inbox. They can't be turned off, so nobody at your shop misses one.",
+        text: "Orders, stock, products, Effy's announcements and important notices always reach your inbox. They can't be turned off, so nobody at your warehouse misses one.",
       },
       {
         target: "notifications.types",
@@ -713,7 +824,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "notifications.home-screen",
         title: "On iPad and iPhone",
-        text: "Notifications only work once Effy Shop is added to the home screen.",
+        text: "Notifications only work once Effy Warehouse is added to the home screen.",
         shownWhen: "iPad / iPhone",
       },
     ],

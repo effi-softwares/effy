@@ -221,7 +221,7 @@ function actorText(r: RefundDTO): string {
     case "customer":
       return r.actorLabel ?? "The customer"
     case "shop":
-      return r.actorLabel ? `${r.actorLabel} (shop)` : "Shop"
+      return r.actorLabel ? `${r.actorLabel} (warehouse)` : "Warehouse"
     case "back_office":
       return r.actorLabel ?? "Effy staff"
   }

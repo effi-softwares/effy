@@ -12,9 +12,7 @@ function row(over: Partial<FulfillmentSummary> = {}): FulfillmentSummary {
     stateChangedAt: "2026-09-02T00:01:00Z",
     itemCount: 2,
     gatheredCount: 0,
-    unavailableCount: 0,
-    promise: { readyBy: "2026-09-02T02:00:00Z", deliveredBy: "effy_driver" },
-    atRisk: false,
+    promise: { deliveredBy: "effy_driver", day: "2026-09-02" },
     ...over,
   }
 }
@@ -34,25 +32,26 @@ describe("bulkCandidates", () => {
     expect(bulkCandidates(rows, new Set(["a"])).map((c) => c.id)).toEqual(["a"])
   })
 
-  it("never offers 'unfulfillable' in a bulk run, whatever nextTransition returns", () => {
+  it("offers only picking and ready in a bulk run - can't supply is one order at a time (134)", () => {
     const every: FulfillmentSummary["status"][] = [
       "pending",
       "received",
       "picking",
       "ready_for_pickup",
-      "collected",
+      "with_driver",
+      "sent_by_courier",
       "delivered",
-      "unfulfillable",
+      "cant_supply",
       "withdrawn",
     ]
     const rows = every.map((status, i) => row({ id: `r${i}`, status }))
     const got = bulkCandidates(rows, new Set(rows.map((r) => r.id)))
-    expect(got.every((c) => c.to !== "unfulfillable")).toBe(true)
+    expect(got.every((c) => c.to === "picking" || c.to === "ready_for_pickup")).toBe(true)
   })
 
   it("skips terminal portions rather than inventing a step for them", () => {
     const rows = [
-      row({ id: "done", status: "collected" }),
+      row({ id: "done", status: "with_driver" }),
       row({ id: "gone", status: "withdrawn" }),
       row({ id: "live", status: "received" }),
     ]

@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 
 /** Every trigger function the platform is allowed to have, and why it exists. */
 const ALLOWED: Record<string, string> = {
-  shop_ops_portion_changed: "058: mark the bucket when a portion is declared unfulfillable/withdrawn",
+  shop_ops_portion_changed: "058/134: mark the bucket when a package is not supplied (`cant_supply`) or withdrawn",
   shop_ops_order_status_changed: "058: mark the paid hour for every shop on the order",
   shop_ops_refund_changed: "058: mark the hour the refund was issued",
   shop_ops_order_item_added:

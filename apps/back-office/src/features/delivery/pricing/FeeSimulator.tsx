@@ -85,7 +85,7 @@ export function FeeSimulator({ plans, kind }: { plans: FeePlanDTO[]; kind: FeePl
             </div>
           ) : null}
           <div className={kind === "effy" ? "space-y-2" : "col-span-2 space-y-2"}>
-            <Label htmlFor="sim-kg">{kind === "effy" ? "Weight (kg)" : "Each shop's weight (kg, comma separated)"}</Label>
+            <Label htmlFor="sim-kg">{kind === "effy" ? "Weight (kg)" : "Each warehouse's weight (kg, comma separated)"}</Label>
             <Input id="sim-kg" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} />
           </div>
           <div className="space-y-2">
@@ -160,7 +160,7 @@ export function FeeSimulator({ plans, kind }: { plans: FeePlanDTO[]; kind: FeePl
           <p className="text-muted-foreground">
             {kind === "effy"
               ? "Enter a listed postcode or a distance to see the fee and every step that built it."
-              : "Enter each shop's weight to see the parcels, the fee and every step."}
+              : "Enter each warehouse's weight to see the parcels, the fee and every step."}
           </p>
         )}
       </div>

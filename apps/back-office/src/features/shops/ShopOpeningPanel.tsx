@@ -10,14 +10,14 @@ import { Panel } from "@effy/web-kit/patterns"
 import { api } from "@/lib/api"
 
 /**
- * Pilot fix 29: when this shop is selling, as Effy sees it - its own pause and closed days, and Effy's. Effy can set or lift
- * either; what Effy sets the shop cannot lift.
+ * Pilot fix 29: when this warehouse is selling, as Effy sees it - its own pause and closed days, and Effy's. Effy can set or lift
+ * either; what Effy sets the warehouse cannot lift.
  */
 const effyDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: OPERATING_TZ }).format(d)
 const DAY_WORDS = new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
 const dayWords = (day: string) => DAY_WORDS.format(new Date(`${day}T12:00:00Z`))
 const TIME_WORDS = new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: OPERATING_TZ })
-const WHO = { shop: "the shop", effy: "Effy" } as const
+const WHO = { shop: "the warehouse", effy: "Effy" } as const
 
 export function ShopOpeningPanel({ shopId, canManage }: { shopId: string; canManage: boolean }) {
   const qc = useQueryClient()
@@ -41,10 +41,10 @@ export function ShopOpeningPanel({ shopId, canManage }: { shopId: string; canMan
     })
 
   return (
-    <Panel tour="shop.opening" title="Opening" description="When this shop is selling. While it isn't, its products are hidden; while paused or closed, no driver is sent.">
+    <Panel tour="warehouse.opening" title="Opening" description="When this warehouse is selling. While it isn't, its products are hidden; while paused or closed, no driver is sent.">
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
         <dt className="text-muted-foreground">Now</dt>
-        <dd>{o.sellingNow ? "Selling" : o.status !== "active" ? "Not selling - the shop isn't active" : o.pause ? "Paused" : "Closed today"}</dd>
+        <dd>{o.sellingNow ? "Selling" : o.status !== "active" ? "Not selling - the warehouse isn't active" : o.pause ? "Paused" : "Closed today"}</dd>
         {o.pause ? (
           <>
             <dt className="text-muted-foreground">Paused</dt>

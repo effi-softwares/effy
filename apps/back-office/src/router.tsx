@@ -70,7 +70,7 @@ import {
   teamRoute,
   teamMemberRoute,
 } from "./routes/settings"
-import { shopDetailRoute, shopsIndexRoute } from "./routes/shops"
+import { shopDetailRoute, shopsIndexRoute } from "./routes/warehouses"
 import { phoneRecordRoute, phonesIndexRoute } from "./routes/phones"
 import { vehicleDetailRoute, vehiclesIndexRoute } from "./routes/vehicles"
 

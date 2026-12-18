@@ -22,8 +22,8 @@ export type StepKey = "shop" | "basics" | "image" | "sizes" | "details" | "revie
 
 export const STEP_WORDS: Record<StepKey, { title: string; hint: string }> = {
   shop: {
-    title: "Shop & margin",
-    hint: "Whose product this is, and what Effy adds to the shop's price.",
+    title: "Warehouse & margin",
+    hint: "Whose product this is, and what Effy adds to the warehouse's price.",
   },
   basics: {
     title: "Name & category",

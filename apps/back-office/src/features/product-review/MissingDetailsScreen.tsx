@@ -33,9 +33,9 @@ const columns: EffyColumnDef<MissingDetailsItemDTO>[] = [
   },
   {
     id: "shop",
-    header: "Shop",
+    header: "Warehouse",
     cell: ({ row }) => <span className="text-muted-foreground">{row.original.shopName}</span>,
-    meta: { label: "Shop", sortKey: "shop" },
+    meta: { label: "Warehouse", sortKey: "shop" },
   },
   {
     id: "category",
@@ -76,7 +76,7 @@ export function MissingDetailsScreen() {
       header={
         <PageHeader
           title="Products missing details"
-          description="On sale before their category required these details. They stay on sale; shops see the same list in their catalogue."
+          description="On sale before their category required these details. They stay on sale; warehouses see the same list in their catalogue."
         />
       }
     >
@@ -98,8 +98,8 @@ export function MissingDetailsScreen() {
         toolbar={
           <>
             <Facet
-              label="Shop"
-              anyLabel="All shops"
+              label="Warehouse"
+              anyLabel="All warehouses"
               value={state.view.filters.shopId ?? null}
               onChange={(v) => state.setFilter("shopId", v ?? undefined)}
               options={(shops.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))}

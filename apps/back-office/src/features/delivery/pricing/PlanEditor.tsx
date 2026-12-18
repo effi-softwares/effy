@@ -114,7 +114,7 @@ export function PlanEditor({
               {amount(
                 "baseAmount",
                 kind === "courier" ? "Per parcel" : "Base",
-                kind === "effy" ? "Every delivery starts here." : "Each parcel starts here; each shop's items travel as their own parcels.",
+                kind === "effy" ? "Every delivery starts here." : "Each parcel starts here; each warehouse's items travel as their own parcels.",
               )}
               {amount("roundingStepAmount", "Round up to", "Every fee is rounded UP to a multiple of this.")}
               {amount("floorAmount", "Minimum fee")}

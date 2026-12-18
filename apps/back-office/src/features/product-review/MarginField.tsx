@@ -47,7 +47,7 @@ export function MarginField({
         />
       </div>
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        {shopPrices.length > 1 ? `${shopPrices.length} sizes · shop price ${shop}` : `Shop price ${shop}`}
+        {shopPrices.length > 1 ? `${shopPrices.length} sizes · warehouse price ${shop}` : `Warehouse price ${shop}`}
         {preview ? (
           <>
             {" "}

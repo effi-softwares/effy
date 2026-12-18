@@ -657,7 +657,7 @@ declare module "@email-kit/core" {
       readonly "why": { readonly product: MessageParam }
     }
     readonly "shop-welcome": {
-      /** Open Effy Shop */
+      /** Open Effy Warehouse */
       readonly "cta": {}
       /** Welcome, {name} */
       readonly "eyebrow": { readonly name: MessageParam }

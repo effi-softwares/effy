@@ -46,7 +46,7 @@ export function OrderTagsDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Order tags"
-      description="Tags help you filter and group orders. Only your shop sees them."
+      description="Tags help you filter and group orders. Only your warehouse sees them."
       saveLabel="Save tags"
       saving={save.isPending}
       error={save.isError ? orderEditError(save.error) : null}

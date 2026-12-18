@@ -15,7 +15,7 @@ export const handler = async (
   const scope = preamble(event, context);
   const sub = subject(event);
   if (!sub) {
-    return problem(401, ProblemType.Unauthenticated, "Authentication required", "a valid shop token is required", scope);
+    return problem(401, ProblemType.Unauthenticated, "Authentication required", "a valid warehouse token is required", scope);
   }
 
   try {

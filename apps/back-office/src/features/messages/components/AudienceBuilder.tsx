@@ -278,7 +278,7 @@ function ShopFilters({
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <Label htmlFor="aud-shop-shops">{one ? "The shop" : "Chosen shops"}</Label>
+        <Label htmlFor="aud-shop-shops">{one ? "The warehouse" : "Chosen warehouses"}</Label>
         <PeoplePicker
           id="aud-shop-shops"
           audience="shop"
@@ -290,7 +290,7 @@ function ShopFilters({
       </div>
       <Flag
         id="aud-shop-managers"
-        label="Shop managers only"
+        label="Warehouse managers only"
         checked={Boolean(filter.managersOnly)}
         onChange={(on) => onChange(patch(filter, "managersOnly", on || undefined))}
       />

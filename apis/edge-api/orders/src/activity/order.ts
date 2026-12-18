@@ -20,10 +20,10 @@ const STATE_WORDS: Record<string, string> = {
 };
 
 const HANDOVER_WORDS: Record<string, string> = {
-  pack: "Packed at the shop",
+  pack: "Packed at the warehouse",
   collect: "Collected",
   courier_handover: "Handed to the courier",
-  shop_pickup: "Collected from the shop",
+  shop_pickup: "Collected from the warehouse",
   checkin: "Checked in at hub",
   load: "Loaded",
   deliver: "Delivered",
@@ -70,7 +70,7 @@ const ATTEMPT_REASON: Record<string, string> = {
   access_blocked: "couldn't get in", other: "something else",
 };
 const ATTEMPT_OUTCOME: Record<string, string> = {
-  redelivered: "redeliver", courier: "send by courier", refunded: "refunded, returned to the shop", collected: "customer collected", other: "other",
+  redelivered: "redeliver", courier: "send by courier", refunded: "refunded, returned to the warehouse", collected: "customer collected", other: "other",
 };
 
 const reasonWords = (reason: string | null) =>

@@ -7,5 +7,6 @@ export function useNavBadges(): Record<string, number | undefined> {
 
   return {
     "/orders": data?.backlog.awaitingPick.orders,
+    "/courier": data?.courierToSend,
   }
 }

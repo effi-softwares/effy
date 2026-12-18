@@ -26,6 +26,7 @@ import { api } from "@/lib/api"
 import { track } from "@/lib/telemetry"
 
 import { canManageShops } from "./access"
+import { locationText } from "./location"
 import { ShopOpeningPanel } from "./ShopOpeningPanel"
 import { AddShopUserDialog } from "./components/AddShopUserDialog"
 import { EditShopDialog } from "./components/EditShopDialog"
@@ -46,7 +47,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
 
   const navigate = useNavigate()
   const { data, error, isPending, isError, refetch } = useQuery(shopDetailQuery(shopId))
-  useTourPage("shop", { status: tourStatus({ isSuccess: !isPending && !isError, isError }) })
+  useTourPage("warehouse", { status: tourStatus({ isSuccess: !isPending && !isError, isError }) })
   const lowStock = useQuery(shopLowStockCountsQuery(shopId))
   useHeaderDetail(data?.name ?? null)
 
@@ -56,7 +57,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
   const [statusTarget, setStatusTarget] = useState<ShopLifecycleStatus | null>(null)
   const packScanning = useSetPackScanning(shopId)
   const activity = useActivityAction()
-  // One activity drawer (104): the shop's own log, or (112) the messages Effy sent its staff.
+  // One activity drawer (104): the warehouse's own log, or (112) the messages Effy sent its staff.
   const [log, setLog] = useState<"shop" | "messages">("shop")
   const [messaging, setMessaging] = useState(false)
   const { show: openLog } = useActivityLog()
@@ -87,7 +88,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
   return (
     <>
       <PageHeader
-        back={{ label: "Shops", link: { to: "/shops" } }}
+        back={{ label: "Warehouses", link: { to: "/warehouses" } }}
         title={
           <span className="flex flex-wrap items-center gap-3">
             {shop.name}
@@ -123,12 +124,12 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
                 </Button>
               </>
             ) : null}
-            {/* Every product of this shop, in Catalogue › Products (102). Read by anyone who sees the shop. */}
+            {/* Every product of this warehouse, in Catalogue › Products (102). Read by anyone who sees the warehouse. */}
             <MoreActions tour="page-more"
               actions={[
                 { ...activity, onSelect: () => { setLog("shop"); openLog() } },
                 { label: "Products", icon: Boxes, link: { to: "/products", search: { shopId: shop.id } } as never },
-                { label: "Send message", icon: Send, onSelect: () => setMessaging(true), disabled: shop.status !== "active", hint: "Shop not active" },
+                { label: "Send message", icon: Send, onSelect: () => setMessaging(true), disabled: shop.status !== "active", hint: "Warehouse not active" },
                 { label: "Messages received", icon: Inbox, onSelect: () => { setLog("messages"); openLog() } },
               ]}
             />
@@ -141,7 +142,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
           <Tabs defaultValue="overview">
             <div className="ef-tabsbar">
               <div className="ef-tabsbar__list">
-                <TabsList data-tour="shop.sections" aria-label="Shop sections">
+                <TabsList data-tour="warehouse.sections" aria-label="Warehouse sections">
                   <TabsTrigger value="overview">Overview</TabsTrigger>
                   <TabsTrigger value="team">
                     Team
@@ -156,7 +157,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
             </div>
 
             <TabsContent value="overview" className="ef-tabpanel">
-              <Panel tour="shop.details"
+              <Panel tour="warehouse.details"
                 title="Details"
                 description="The address is for drivers only and is never shown to customers."
                 actions={
@@ -176,6 +177,16 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
                         <span className="font-medium">No address recorded - a driver cannot be sent here</span>
                       ),
                     },
+                    {
+                      label: "Location",
+                      value: (
+                        <span data-tour="warehouse.location" className={shop.location ? "tabular-nums" : "font-medium"}>
+                          {shop.location
+                            ? locationText(shop.location)
+                            : "No location - add one before the warehouse can be active"}
+                        </span>
+                      ),
+                    },
                     { label: "Contact phone", value: shop.contactPhone ?? "-" },
                     { label: "Notes", value: shop.notes ?? "-" },
                     { label: "Created", value: formatTime(shop.createdAt) },
@@ -187,7 +198,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
               {scanning ? (
                 <Panel
                   title="Label scanning"
-                  description="How packages left this shop - scanned at collection, or recorded without a scan."
+                  description="How packages left this warehouse - scanned at collection, or recorded without a scan."
                   actions={
                     <span className="mt-0.5 block text-sm text-muted-foreground">Last {scanning.sinceDays} days</span>
                   }
@@ -219,7 +230,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
               {/* Pilot fix 29. */}
               <ShopOpeningPanel shopId={shopId} canManage={canManage} />
 
-              <Panel tour="shop.packing" title="Packing" description="What this shop must do before an order can be marked ready.">
+              <Panel tour="warehouse.packing" title="Packing" description="What this warehouse must do before an order can be marked ready.">
                 <label className="flex items-start justify-between gap-4">
                   <span className="space-y-1">
                     <span className="block text-sm font-medium">Require pack scanning</span>
@@ -244,11 +255,11 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
               </Panel>
 
               {canManage ? (
-                <Panel tour="shop.danger" title="Danger zone" flush>
+                <Panel tour="warehouse.danger" title="Danger zone" flush>
                   <ul className="divide-y divide-border">
                     {shop.status !== "suspended" ? (
                       <DangerRow
-                        title="Suspend this shop"
+                        title="Suspend this warehouse"
                         body="Operators keep their sign-in but can't take new work. Packages already packed still go out. You can activate it again."
                         action="Suspend…"
                         onClick={() => setStatusTarget("suspended")}
@@ -256,23 +267,23 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
                     ) : null}
                     {shop.status !== "active" ? (
                       <DangerRow
-                        title="Activate this shop"
-                        body="New work reaches the shop again and its operators can sign in."
+                        title="Activate this warehouse"
+                        body="New work reaches the warehouse again and its operators can sign in."
                         action="Activate…"
                         onClick={() => setStatusTarget("active")}
                       />
                     ) : null}
                     {shop.status !== "disabled" ? (
                       <DangerRow
-                        title="Disable this shop"
-                        body="Every operator's sign-in stops and no work reaches the shop. History is kept."
+                        title="Disable this warehouse"
+                        body="Every operator's sign-in stops and no work reaches the warehouse. History is kept."
                         action="Disable…"
                         onClick={() => setStatusTarget("disabled")}
                       />
                     ) : null}
                     <DangerRow
-                      title="Remove this shop"
-                      body="Only a shop that never had operators can be removed. Otherwise, disable it."
+                      title="Remove this warehouse"
+                      body="Only a warehouse that never had operators can be removed. Otherwise, disable it."
                       action="Remove…"
                       onClick={() => setRemoveOpen(true)}
                     />
@@ -286,7 +297,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
             </TabsContent>
 
             <TabsContent value="stock" className="ef-tabpanel">
-              <Panel tour="shop.stock" title="Stock" description="Products at or below their low-stock threshold, out of stock first.">
+              <Panel tour="warehouse.stock" title="Stock" description="Products at or below their low-stock threshold, out of stock first.">
                 <ShopStockPanel shopId={shop.id} canManage={canManage} />
               </Panel>
             </TabsContent>
@@ -326,7 +337,7 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
             shopName={shop.name}
             open={removeOpen}
             onOpenChange={setRemoveOpen}
-            onRemoved={() => navigate({ to: "/shops" })}
+            onRemoved={() => navigate({ to: "/warehouses" })}
           />
         </>
       ) : null}
@@ -348,8 +359,8 @@ export function ShopDetailScreen({ shopId }: { shopId: string }) {
         key="shop"
         app="back-office"
         log="bo-shop"
-        title="Shop activity"
-        description={`${shop.name} - every change to the shop and its team.`}
+        title="Warehouse activity"
+        description={`${shop.name} - every change to the warehouse and its team.`}
         api={api}
         path={`/admin/v1/shops/${shop.id}/audit`}
         queryKey={[...SHOPS_ROOT, "detail", shop.id]}
@@ -386,17 +397,17 @@ function DangerRow({
 function ShopSkeleton() {
   return (
     <DetailPageSkeleton
-      back={{ label: "Shops", link: { to: "/shops" } }}
+      back={{ label: "Warehouses", link: { to: "/warehouses" } }}
       actions={3}
       tabs={["Overview", "Team", "Stock"]}
       main={
         <>
           <PanelSkeleton title="Details" description="The address is for drivers only and is never shown to customers.">
-            <DetailRowsSkeleton labels={["Code", "Address", "Contact phone", "Notes", "Created", "Updated"]} />
+            <DetailRowsSkeleton labels={["Code", "Address", "Location", "Contact phone", "Notes", "Created", "Updated"]} />
           </PanelSkeleton>
           <PanelSkeleton
             title="Packing"
-            description="What this shop must do before an order can be marked ready."
+            description="What this warehouse must do before an order can be marked ready."
             rows={1}
           />
         </>

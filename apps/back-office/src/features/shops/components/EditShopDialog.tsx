@@ -23,6 +23,7 @@ import {
 
 import { track } from "@/lib/telemetry"
 
+import { LOCATION_HELP, locationText, parseLocation } from "../location"
 import type { ShopDetail } from "../model"
 import { shopMutationError } from "../errorText"
 import { useUpdateShop } from "../queries"
@@ -42,7 +43,8 @@ export function EditShopDialog({ shop, open, onOpenChange }: EditShopDialogProps
       name: shop.name,
       contactPhone: shop.contactPhone ?? "",
       notes: shop.notes ?? "",
-      // Where a driver is told to collect from. Address only - no coordinates.
+      // Where drivers' routes start (134): latitude, longitude. Required while the warehouse is active.
+      location: locationText(shop.location),
       addressLine1: shop.address?.addressLine1 ?? "",
       addressLine2: shop.address?.addressLine2 ?? "",
       suburb: shop.address?.suburb ?? "",
@@ -51,8 +53,15 @@ export function EditShopDialog({ shop, open, onOpenChange }: EditShopDialogProps
     },
     onSubmit: async ({ value }) => {
       setFormError(null)
+      const location = parseLocation(value.location)
+      if (!location.ok) {
+        setFormError(location.error)
+        return
+      }
       try {
         await updateShop.mutateAsync({
+          latitude: location.value?.latitude ?? null,
+          longitude: location.value?.longitude ?? null,
           name: value.name.trim(),
           contactPhone: value.contactPhone.trim() || null,
           notes: value.notes.trim() || null,
@@ -74,8 +83,8 @@ export function EditShopDialog({ shop, open, onOpenChange }: EditShopDialogProps
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit shop</DialogTitle>
-          <DialogDescription>Update the shop's details. The code cannot change.</DialogDescription>
+          <DialogTitle>Edit warehouse</DialogTitle>
+          <DialogDescription>Update the warehouse's details. The code cannot change.</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
@@ -127,6 +136,24 @@ export function EditShopDialog({ shop, open, onOpenChange }: EditShopDialogProps
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                 />
+              </div>
+            )}
+          </form.Field>
+          <form.Field name="location">
+            {(field) => (
+              <div className="space-y-2">
+                <Label htmlFor="edit-location">Location</Label>
+                <Input
+                  id="edit-location"
+                  inputMode="decimal"
+                  aria-describedby="edit-location-help"
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  onBlur={field.handleBlur}
+                />
+                <p id="edit-location-help" className="text-sm text-muted-foreground">
+                  {LOCATION_HELP}
+                </p>
               </div>
             )}
           </form.Field>

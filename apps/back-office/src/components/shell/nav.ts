@@ -14,7 +14,7 @@ import {
   Package,
   Settings,
   Send,
-  Store,
+  Warehouse,
   Truck,
   PanelTop,
   UserCheck,
@@ -88,7 +88,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           { key: "phones", label: "Phones", to: "/phones" },
         ],
       },
-      { key: "shops", label: "Shops", to: "/shops", icon: Store },
+      { key: "warehouses", label: "Warehouses", railLabel: "Warehouse", to: "/warehouses", icon: Warehouse },
       // 112: what Effy sends from back-office to customers, drivers and shops.
       { key: "messages", label: "Messages", to: "/messages", icon: Send },
     ],

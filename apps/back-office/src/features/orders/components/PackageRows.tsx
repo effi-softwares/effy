@@ -1,4 +1,11 @@
-import { DELIVERED_BY_WORDS, PARCEL_CUSTODY_WORDS, PARCEL_ZONE_WORDS, type AdminParcelDTO } from "@effy/shared-types"
+import {
+  CANT_SUPPLY_REASON_WORDS,
+  DELIVERED_BY_WORDS,
+  PARCEL_CUSTODY_WORDS,
+  PARCEL_ZONE_WORDS,
+  WAREHOUSE_WORDS,
+  type AdminParcelDTO,
+} from "@effy/shared-types"
 import { PackageJourney } from "./PackageJourney"
 import { PackageStatusPill } from "@effy/web-kit/console"
 import { Box, Snowflake, Store, Thermometer } from "lucide-react"
@@ -69,6 +76,37 @@ function PackageRow({ pkg, highlight }: { pkg: OrderPackage; highlight?: { parce
       <PackageJourney steps={journeyOf(pkg)} />
 
       {bags.length > 0 ? <BagList bags={bags} highlightParcelId={highlight?.parcelId} /> : null}
+
+      {pkg.cantSupply || pkg.courier ? (
+        <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
+          {pkg.cantSupply ? (
+            <>
+              <dt className="text-muted-foreground">Couldn’t supply</dt>
+              <dd>
+                {CANT_SUPPLY_REASON_WORDS[pkg.cantSupply.reason]}
+                {pkg.cantSupply.note ? ` · “${pkg.cantSupply.note}”` : ""}
+                {` · ${pkg.cantSupply.staffName ? `${pkg.cantSupply.staffName}, ` : ""}${formatDate(pkg.cantSupply.at)}`}
+              </dd>
+            </>
+          ) : null}
+          {pkg.courier ? (
+            <>
+              <dt className="text-muted-foreground">{WAREHOUSE_WORDS.sent}</dt>
+              <dd className="tabular-nums">
+                {formatDate(pkg.courier.sentAt)}
+                {" · "}
+                {pkg.courier.trackingUrl ? (
+                  <a href={pkg.courier.trackingUrl} target="_blank" rel="noreferrer">
+                    Tracking link
+                  </a>
+                ) : (
+                  <span className="text-muted-foreground">No tracking link</span>
+                )}
+              </dd>
+            </>
+          ) : null}
+        </dl>
+      ) : null}
 
       {/* Its hand-overs, bag by bag, are in the order's activity (104). */}
       {pkg.arrival ? (

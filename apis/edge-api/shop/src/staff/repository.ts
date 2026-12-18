@@ -83,7 +83,7 @@ export async function upsertOnContact(
   return withTransaction(async (client) => {
     const up = await client.query<{ id: string }>(UPSERT_ON_CONTACT, [sub, email]);
     const staffId = up.rows[0]?.id;
-    if (!staffId) throw new Error("shop staff: upsert returned no id");
+    if (!staffId) throw new Error("warehouse staff: upsert returned no id");
 
     await client.query(DELETE_STALE_ROLES, [staffId, desired]);
     for (const role of desired) {
@@ -97,7 +97,7 @@ export async function upsertOnContact(
 async function readById(client: PoolClient, staffId: string): Promise<StaffRow> {
   const res = await client.query<StaffRow>(READ_BY_ID, [staffId]);
   const row = res.rows[0];
-  if (!row) throw new Error("shop staff: record vanished mid-transaction");
+  if (!row) throw new Error("warehouse staff: record vanished mid-transaction");
   return row;
 }
 

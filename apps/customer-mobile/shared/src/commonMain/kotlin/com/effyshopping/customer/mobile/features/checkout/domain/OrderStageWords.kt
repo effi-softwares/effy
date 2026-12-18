@@ -18,6 +18,10 @@ object OrderStageWords {
         "sent_by_courier" to Words("Sent by courier", "On its way with the courier"),
     )
 
+    /** A sent courier order (134): one link per tracking link, never counted, or this line when there is none. */
+    const val TRACK_PARCEL = "Track parcel"
+    const val TRACKING_BY_EMAIL = "Tracking will follow by email"
+
     /** The track, in order. */
     val TRACK: List<OrderStage> = listOf(OrderStage.Confirmed, OrderStage.Packing, OrderStage.Scheduled, OrderStage.OnTheWay, OrderStage.Delivered)
 

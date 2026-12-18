@@ -168,7 +168,7 @@ function Stages({ list, rows }: { list: ReturnType<typeof useLeftShop>; rows: re
   if (list.isError) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />
   if (list.isPending) {
     return (
-      <Loading label="Loading orders that have left the shop">
+      <Loading label="Loading orders that have left the warehouse">
         {Array.from({ length: 3 }, (_, i) => (
           <div key={i} className="ticket is-quiet mb-1.5">
             <span className="ticket__top">
@@ -182,7 +182,7 @@ function Stages({ list, rows }: { list: ReturnType<typeof useLeftShop>; rows: re
     )
   }
   if (rows.length === 0) {
-    return <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing has left the shop yet today</p>
+    return <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing has left the warehouse yet today</p>
   }
   return STAGES.map((status) => {
     const inStage = rows.filter((r) => r.statusView.status === status)

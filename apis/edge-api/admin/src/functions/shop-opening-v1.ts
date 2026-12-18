@@ -15,7 +15,7 @@ export const handler = async (event: AuthedEvent, context: Context): Promise<API
   const g = await guard(event, scope, get ? "read" : "mutate");
   if ("deny" in g) return g.deny;
   const shopId = event.pathParameters?.shopId ?? "";
-  if (!UUID.test(shopId)) return refused(scope, 404, "not_found", "no such shop", { code: "not_found" });
+  if (!UUID.test(shopId)) return refused(scope, 404, "not_found", "no such warehouse", { code: "not_found" });
   try {
     if (get) return json(200, await readOpening(pooled, shopId), scope);
     const parsed = parseJsonBody<Record<string, unknown>>(event.body);

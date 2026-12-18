@@ -32,8 +32,8 @@ interface AddShopUserDialogProps {
 }
 
 const ROLE_LABELS: Record<ShopRole, string> = {
-  shop_manager: "Shop manager",
-  shop_staff: "Shop staff",
+  shop_manager: "Warehouse manager",
+  shop_staff: "Warehouse staff",
 }
 
 export function AddShopUserDialog({ shopId, open, onOpenChange }: AddShopUserDialogProps) {
@@ -58,7 +58,7 @@ export function AddShopUserDialog({ shopId, open, onOpenChange }: AddShopUserDia
         form.reset()
         onOpenChange(false)
       } catch (err) {
-        setFormError(shopMutationError(err, "A user with that email is already on this shop."))
+        setFormError(shopMutationError(err, "A user with that email is already on this warehouse."))
       }
     },
   })
@@ -67,8 +67,8 @@ export function AddShopUserDialog({ shopId, open, onOpenChange }: AddShopUserDia
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add shop user</DialogTitle>
-          <DialogDescription>Provision an operator for this shop.</DialogDescription>
+          <DialogTitle>Add warehouse user</DialogTitle>
+          <DialogDescription>Provision an operator for this warehouse.</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {

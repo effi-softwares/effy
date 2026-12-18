@@ -47,7 +47,7 @@ export const SAMPLES: (PromoSkinPromotion & { label: string })[] = [
   {
     id: "sample-code",
     label: "With a code",
-    headline: "10% off the whole winter shop",
+    headline: "10% off the whole winter warehouse",
     supportingLine: "3 times per customer",
     code: "WINTER10",
     terms: "On orders over $30.00",

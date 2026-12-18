@@ -83,7 +83,7 @@ function Dispute({ d }: { d: DisputeDetail }) {
       ) : null}
       {d.status === "lost" ? (
         <Callout tone="muted" title="The bank returned the money to the customer">
-          {"Nothing more can be refunded from this payment. Any refund a shop made while it was open is under Held refunds."}
+          {"Nothing more can be refunded from this payment. Any refund a warehouse made while it was open is under Held refunds."}
         </Callout>
       ) : null}
 
@@ -247,8 +247,8 @@ function HeldRefunds({ d }: { d: DisputeDetail }) {
       icon={<Undo2 aria-hidden="true" />}
       description={
         ended
-          ? "A shop refunded these while the payment was disputed. The bank has decided: send each one, or call it off if the bank already returned that money."
-          : "A shop refunded these while the payment was disputed. They wait, unsent, until the bank decides."
+          ? "A warehouse refunded these while the payment was disputed. The bank has decided: send each one, or call it off if the bank already returned that money."
+          : "A warehouse refunded these while the payment was disputed. They wait, unsent, until the bank decides."
       }
       flush
     >

@@ -4,7 +4,7 @@ import { api } from "@/lib/api"
 
 const base = (shopId: string) => `/inventory/v1/admin/shops/${shopId}`
 
-/** One page of the shop's restock list, in the view the address names (103). */
+/** One page of the warehouse's restock list, in the view the address names (103). */
 export function fetchShopLowStockPage(shopId: string, qs: URLSearchParams, signal: AbortSignal): Promise<ListPage<LowStockRowDTO>> {
   return api.get<ListPage<LowStockRowDTO>>(`${base(shopId)}/low-stock?${qs}`, { signal })
 }

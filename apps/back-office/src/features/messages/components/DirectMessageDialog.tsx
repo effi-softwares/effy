@@ -96,7 +96,7 @@ export function DirectMessageDialog({
         <DialogHeader>
           <DialogTitle>Message {name}</DialogTitle>
           <DialogDescription>
-            {audience === "shop" ? "Everyone at this shop gets it" : "They get it"} in their inbox and on their phone,
+            {audience === "shop" ? "Everyone at this warehouse gets it" : "They get it"} in their inbox and on their phone,
             whatever they chose. It's listed in Messages.
           </DialogDescription>
         </DialogHeader>

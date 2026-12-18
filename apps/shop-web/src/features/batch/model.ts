@@ -1,4 +1,4 @@
-import { OPERATING_TZ } from "@effy/shared-types"
+import { OPERATING_TZ, fixedAtLine, notFinalLine, type ShopBatchDTO } from "@effy/shared-types"
 
 /** Today's date on Effy's clock (YYYY-MM-DD), never the tablet's own zone. */
 export function todayIso(now: Date = new Date()): string {
@@ -24,4 +24,18 @@ export function dayWords(day: string, now: Date = new Date()): string {
 /** "11:00 am" on Effy's clock: a cut-off or a fixed-at time. */
 export function clockIn(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit", timeZone: OPERATING_TZ })
+}
+
+export type BatchSearch = { date?: string }
+
+/** `?date=YYYY-MM-DD`; anything else is today. */
+export function validateBatchSearch(raw: Record<string, unknown>): BatchSearch {
+  const d = raw.date
+  return typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? { date: d } : {}
+}
+
+/** The batch's line under its title: preview until the cut-off, then fixed. */
+export function batchStateLine(b: Pick<ShopBatchDTO, "state" | "cutoffAt">): string {
+  const at = clockIn(b.cutoffAt)
+  return b.state === "fixed" ? fixedAtLine(at) : notFinalLine(at)
 }

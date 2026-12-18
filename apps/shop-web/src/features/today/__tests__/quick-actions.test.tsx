@@ -16,8 +16,11 @@ vi.mock("@effy/design-system/ui", async (importOriginal) => ({
   toast,
 }))
 
-const printAwaitingPickLists = vi.hoisted(() => vi.fn())
-vi.mock("../printPickLists", () => ({ printAwaitingPickLists }))
+const printPackSheets = vi.hoisted(() => vi.fn())
+vi.mock("@/features/batch/printPackSheets", () => ({
+  printPackSheets,
+  PRINT_BLOCKED: "Your browser blocked the print window. Allow pop-ups for this site and try again.",
+}))
 
 const exportOrdersCsv = vi.hoisted(() => vi.fn())
 vi.mock("@/features/fulfillment/exportOrders", () => ({ exportOrdersCsv }))
@@ -30,7 +33,7 @@ function wrap(children: ReactNode) {
 }
 
 beforeEach(() => {
-  printAwaitingPickLists.mockResolvedValue({ printed: 4, more: 0 })
+  printPackSheets.mockResolvedValue({ found: 4, printed: 4 })
   exportOrdersCsv.mockResolvedValue(12)
 })
 afterEach(() => vi.clearAllMocks())
@@ -46,9 +49,9 @@ describe("Quick actions (US4)", () => {
     }
     for (const row of [
       "New product",
-      "Print pick lists",
+      "Print pack sheets",
       "Receive stock",
-      "Open the attention queue",
+      "Open the buy list",
       "Export orders",
       "Open insights",
     ]) {
@@ -62,12 +65,12 @@ describe("Quick actions (US4)", () => {
 
   it("counts the waiting orders in the print row's description", async () => {
     wrap(<QuickActionsSheet open onOpenChange={() => {}} awaitingPick={4} />)
-    expect(await screen.findByText("4 orders are waiting to be picked.")).toBeInTheDocument()
+    expect(await screen.findByText(/4 orders are waiting to be picked\.$/)).toBeInTheDocument()
   })
 
   it("says 'order is' for one — the count and the grammar come from the same place", async () => {
     wrap(<QuickActionsSheet open onOpenChange={() => {}} awaitingPick={1} />)
-    expect(await screen.findByText("1 order is waiting to be picked.")).toBeInTheDocument()
+    expect(await screen.findByText(/1 order is waiting to be picked\.$/)).toBeInTheDocument()
   })
 
   it("sends each row where FR-010 says, closing the sheet first", async () => {
@@ -82,14 +85,10 @@ describe("Quick actions (US4)", () => {
     expect(navigate).toHaveBeenCalledWith({ to: "/insights" })
   })
 
-  it("opens the attention queue by URL state, not by a saved view (057 FR-026)", async () => {
+  it("opens the day's buy list (134)", async () => {
     wrap(<QuickActionsSheet open onOpenChange={() => {}} awaitingPick={2} />)
-    await userEvent.click(await screen.findByText("Open the attention queue"))
-
-    expect(navigate).toHaveBeenCalledWith({
-      to: "/orders",
-      search: { view: "table", attention: "at_risk", sort: "placed", dir: "asc" },
-    })
+    await userEvent.click(await screen.findByText("Open the buy list"))
+    expect(navigate).toHaveBeenCalledWith({ to: "/batch/buy-list" })
   })
 
   it("tells the operator what to do next when receiving stock", async () => {
@@ -112,30 +111,31 @@ describe("Quick actions (US4)", () => {
 describe("printing says what actually happened", () => {
   it("reports the number sent", async () => {
     await printLists()
-    expect(toast).toHaveBeenCalledWith("4 pick lists sent to printer")
+    expect(printPackSheets).toHaveBeenCalledWith({})
+    expect(toast).toHaveBeenCalledWith("4 pack sheets sent to printer")
   })
 
   it("uses the singular for one", async () => {
-    printAwaitingPickLists.mockResolvedValue({ printed: 1, more: 0 })
+    printPackSheets.mockResolvedValue({ found: 1, printed: 1 })
     await printLists()
-    expect(toast).toHaveBeenCalledWith("1 pick list sent to printer")
+    expect(toast).toHaveBeenCalledWith("1 pack sheet sent to printer")
+  })
+
+  it("says so when the batch has nothing to pack", async () => {
+    printPackSheets.mockResolvedValue({ found: 0, printed: 0 })
+    await printLists()
+    expect(toast).toHaveBeenCalledWith("Nothing in today’s batch to pack")
   })
 
   it("⚠ never claims a print when the browser blocked the window", async () => {
-    printAwaitingPickLists.mockResolvedValue({ printed: 0, more: 0 })
+    printPackSheets.mockResolvedValue({ found: 3, printed: 0 })
     await printLists()
-    expect(toast).toHaveBeenCalledWith("Nothing is waiting to be picked")
-  })
-
-  it("⚠ says what it could NOT include when the batch is capped", async () => {
-    printAwaitingPickLists.mockResolvedValue({ printed: 100, more: 37 })
-    await printLists()
-    expect(toast).toHaveBeenCalledWith("100 pick lists sent to printer · 37 more not included")
+    expect(toast).toHaveBeenCalledWith("Your browser blocked the print window. Allow pop-ups for this site and try again.")
   })
 
   it("says so when the print could not be built at all", async () => {
-    printAwaitingPickLists.mockRejectedValue(new Error("network"))
+    printPackSheets.mockRejectedValue(new Error("network"))
     await printLists()
-    expect(toast).toHaveBeenCalledWith("Pick lists couldn't be printed. Try again in a moment.")
+    expect(toast).toHaveBeenCalledWith("Pack sheets couldn't be printed. Try again in a moment.")
   })
 })

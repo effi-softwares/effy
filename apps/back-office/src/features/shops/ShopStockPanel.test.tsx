@@ -34,7 +34,7 @@ function row(over: Partial<LowStockRowDTO> = {}): LowStockRowDTO {
   }
 }
 
-function renderPanel(canManage = true, url = "/shops/shop-1") {
+function renderPanel(canManage = true, url = "/warehouses/shop-1") {
   return renderList(() => <ShopStockPanel shopId="shop-1" canManage={canManage} />, url)
 }
 
@@ -54,8 +54,8 @@ describe("the restock list", () => {
     )
     renderPanel()
 
-    expect(await screen.findByText("Out of stock")).toBeInTheDocument()
-    expect(screen.getByText("Low")).toBeInTheDocument()
+    expect(await screen.findByText("None on shelf")).toBeInTheDocument()
+    expect(screen.getByText("Low on shelf")).toBeInTheDocument()
     // Stock is per size, and the size is named on its row.
     expect(screen.getByText(/2 L/)).toBeInTheDocument()
   })
@@ -77,7 +77,7 @@ describe("the restock list", () => {
 
 describe("the restock list's view (103)", () => {
   it("sends its prefixed status and search to the server", async () => {
-    renderPanel(true, "/shops/shop-1?stk.severity=out&stk.q=milk")
+    renderPanel(true, "/warehouses/shop-1?stk.severity=out&stk.q=milk")
     await screen.findByText("Milk")
     const qs = getShopLowStock.mock.calls[0]![0] as URLSearchParams
     expect(qs.get("severity")).toBe("out")
@@ -98,7 +98,7 @@ describe("the write tier (FR-025, FR-028)", () => {
   })
 })
 
-describe("the shop default threshold", () => {
+describe("the warehouse default threshold", () => {
   it("clears to null, not zero, when left blank", async () => {
     renderPanel()
     await userEvent.click(await screen.findByRole("button", { name: /save/i }))

@@ -119,10 +119,10 @@ function Chooser({
   return (
     <div className="space-y-2">
       <Input
-        aria-label={audience === "shop" ? "Find a shop" : `Find a ${audience}`}
+        aria-label={audience === "shop" ? "Find a warehouse" : `Find a ${audience}`}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder={audience === "shop" ? "Find the shop, then the account" : "Find an account by name or email"}
+        placeholder={audience === "shop" ? "Find the warehouse, then the account" : "Find an account by name or email"}
         autoComplete="off"
       />
       <ul className="divide-y rounded-md border empty:hidden">

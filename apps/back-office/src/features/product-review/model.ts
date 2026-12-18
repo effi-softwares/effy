@@ -220,7 +220,7 @@ export function reviewChecks(
       label: "Facts match the category",
       ok: item.factOverrides.length === 0,
       attention: true,
-      note: `${item.factOverrides.map((k) => fact[k]).join(", ")} changed by the shop`,
+      note: `${item.factOverrides.map((k) => fact[k]).join(", ")} changed by the warehouse`,
       section: "details",
     },
     {

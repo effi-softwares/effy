@@ -270,7 +270,7 @@ describe("the words", () => {
 describe("the CSV export", () => {
   it("carries the window, the basis and the freshness with the figures", () => {
     const csv = insightsCsv(insightsDto(), new Date(NOW).getTime())
-    expect(csv).toContain("Effy shop insights,Last 7 days")
+    expect(csv).toContain("Effy warehouse insights,Last 7 days")
     expect(csv).toContain("Compared with,")
   })
 })

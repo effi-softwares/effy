@@ -1,11 +1,11 @@
-import { BarChart3, ClipboardList, LayoutDashboard, Package, Settings, Users } from "lucide-react"
+import { BarChart3, ClipboardList, LayoutDashboard, Package, Send, Settings, Undo2, Users } from "lucide-react"
 
 import type { ShopRole } from "@effy/shared-types"
 import { visibleStaffGroups, type NavItem, type StaffNavGroup } from "@effy/web-kit/console"
 
 const NAV_GROUPS: readonly StaffNavGroup<ShopRole>[] = [
   {
-    label: "Shop",
+    label: "Warehouse",
     items: [
       { key: "today", label: "Today", to: "/", icon: LayoutDashboard },
       {
@@ -24,8 +24,13 @@ const NAV_GROUPS: readonly StaffNavGroup<ShopRole>[] = [
             query: { view: "table", tab: "new" },
             count: "/orders",
           },
+          { key: "batch", label: "Today’s batch", to: "/batch" },
+          { key: "buy-list", label: "Buy list", to: "/batch/buy-list" },
+          { key: "pack-sheets", label: "Pack sheets", to: "/batch/pack-sheets" },
         ],
       },
+      { key: "courier", label: "Courier to send", to: "/courier", icon: Send, count: "/courier" },
+      { key: "returns", label: "Returned bags", to: "/returns", icon: Undo2 },
       {
         key: "catalog-group",
         label: "Catalog",

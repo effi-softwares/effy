@@ -273,7 +273,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): no Exceptions page or hub s
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Nothing (centred) | Welcome to Effy Back-Office | This is where Effy is run: orders and refunds, drivers, shops, the catalogue, promotions and delivery. The tour takes about a minute. |  |
+| 1 | Nothing (centred) | Welcome to Effy Back-Office | This is where Effy is run: orders and refunds, drivers, warehouses, the catalogue, promotions and delivery. The tour takes about a minute. |  |
 | 2 | The sidebar | Find your way | Operations is the day's work. People holds customers, drivers, vehicles and shops. Catalogue is products, review and promotions. Settings is delivery, checkout and the business. |  |
 | 3 | Sidebar › Product review | Numbers mean work | A number beside a page is work waiting there, such as products to review or feedback to read. It updates by itself. |  |
 | 4 | Header search | Search and commands | Find an order, a customer or a package, or type a page's name to go there. Press ⌘K (Ctrl K on Windows) on any page. |  |
@@ -303,7 +303,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | 1 | Page heading | Every paid order | Every paid order with its status, its delivery day and who delivers it. |  |
 | 2 | Order views | Views | Narrow the list to one kind of order, such as those waiting for a refund decision. |  |
 | 3 | Search orders | Search | Find an order by its number, the customer's email or a bag code. |  |
-| 4 | Delivery day and Shop filters | Filters | Narrow by delivery day, by who delivers it and by the shop that packs it. |  |
+| 4 | Delivery day and Warehouse filters | Filters | Narrow by delivery day, by who delivers it and by the warehouse that packs it. |  |
 | 5 | Status column | Status | Where each order is up to, in the same nine words every console uses. | There are rows |
 
 ### OD - An order (needs a record)
@@ -313,9 +313,9 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
 | 1 | Order heading | This order | The order number and where it is up to. Use ← and → to move to the previous or next order. |  |
-| 2 | Things to notice | Things to notice | Anything that needs a decision: a refund the customer asked for, or items a shop couldn't supply. | Shown |
-| 3 | Packages | Packages | Each shop packs its share, and it moves on its own until it reaches the customer. Every bag has to be accounted for before it moves on. |  |
-| 4 | Items | Items | What was ordered, from which shop, and what is left to refund. |  |
+| 2 | Things to notice | Things to notice | Anything that needs a decision: a refund the customer asked for, or items a warehouse couldn't supply. | Shown |
+| 3 | Packages | Packages | Each warehouse packs its share, and it moves on its own until it reaches the customer. Every bag has to be accounted for before it moves on. |  |
+| 4 | Items | Items | What was ordered, from which warehouse, and what is left to refund. |  |
 | 5 | Delivery | Delivery | The delivery day, who delivers it, and how the delivery fee was worked out, once for the whole order. |  |
 | 6 | Change day | Change day | Move an Effy order to another open day, with a reason. A full day can still be chosen. The customer is told the new day. | The day can change |
 | 7 | Order actions | Changing an order | Issue a refund or correct the address. | Admin or manager |
@@ -326,10 +326,10 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | How bags changed hands | Every bag hand-over between shops, drivers and the hub, and whether it was scanned. | |
+| 1 | Page heading | How bags changed hands | Every bag hand-over between warehouses, drivers and the hub, and whether it was scanned. | |
 | 2 | From | The period | Choose the dates the report covers. | |
 | 3 | Summary | Summary | How many hand-overs, how many were scanned, and the exceptions per 1,000. | |
-| 4 | By shop | By shop | Least scanned first. A shop low here is usually printing labels badly. | |
+| 4 | By warehouse | By warehouse | Least scanned first. A warehouse low here is usually printing labels badly. | |
 | 5 | By driver | By driver | Least scanned first, for each driver. | |
 | 6 | Refused reads and missing bags | What went wrong | Scans that were refused, and bags a driver declared missing. | |
 
@@ -337,10 +337,10 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Exports | Driver hours for payroll, and the money exports for paying shops and reconciling payments. | |
+| 1 | Page heading | Exports | Driver hours for payroll, and the money exports for paying warehouses and reconciling payments. | |
 | 2 | From | The period | Choose the dates the exports cover, up to three months. | |
 | 3 | Driver hours | Driver hours | Time on duty per driver, from their duty sessions. Download it as CSV for payroll. | |
-| 4 | Money | Money | Sales by day, refunds, the points ledger, what each shop is owed and card disputes, each as a CSV. | |
+| 4 | Money | Money | Sales by day, refunds, the points ledger, what each warehouse is owed and card disputes, each as a CSV. | |
 
 ### CB - Disputes (130; Admin or manager)
 
@@ -359,7 +359,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | 2 | Answer by | The deadline | When Effy's evidence must reach the bank. | Shown |
 | 3 | Open in Stripe | Answer in Stripe | Evidence is sent in Stripe. This opens the dispute there. | |
 | 4 | Evidence | The order's facts | What was ordered, where and when it was delivered, and the photo - what usually wins a dispute. | Shown |
-| 5 | Held refunds | Held refunds | Refunds a shop made while the payment was disputed. Once the bank decides, send them or call them off. | Shown |
+| 5 | Held refunds | Held refunds | Refunds a warehouse made while the payment was disputed. Once the bank decides, send them or call them off. | Shown |
 
 ### CU - Customers
 
@@ -404,7 +404,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
 | 1 | Page heading | Review access | How App Store and Google Play reviewers sign in to Effy's apps, and the demo work and orders they see. | |
-| 2 | The first set | Two sets that never meet | Each store's reviewers get their own customer, two drivers, shop, vans and phones. Neither sees the other's. | |
+| 2 | The first set | Two sets that never meet | Each store's reviewers get their own customer, two drivers, warehouse, vans and phones. Neither sees the other's. | |
 | 3 | The switch | Turn it on to submit | Turn a set on before you submit a build to its store, with an end date after the review. | |
 | 4 | The driver code | A code, once | A set's driver code is shown once. Paste it into that store's sign-in fields. | Admin |
 | 5 | Code sign-ins | Who signed in | Every sign-in with a code is listed here. | |
@@ -414,7 +414,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Messages | Everything Effy sends to customers, drivers and shops from here, and what happened to each. | |
+| 1 | Page heading | Messages | Everything Effy sends to customers, drivers and warehouses from here, and what happened to each. | |
 | 2 | New message | Write a message | Start an announcement, an important notice, an offer or news. | Admin or manager |
 | 3 | The list | Every message | Search, filter by kind, audience or status, and open one to see its report. | |
 | 4 | Status | Where it's up to | Draft, scheduled, sending, sent, stopped, cancelled, withdrawn or not sent. | |
@@ -424,7 +424,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
 | 1 | Kind | What kind of message | Announcements go to drivers and shops. Important is for service notices only. Offers and news go only to customers who said yes. | |
-| 2 | Audience | Who gets it | Choose customers, drivers or shops and narrow it down. The count shows how many people match now. | |
+| 2 | Audience | Who gets it | Choose customers, drivers or warehouses and narrow it down. The count shows how many people match now. | |
 | 3 | Words | Say it short | The title and the start of the text are what a locked phone shows. The counters show where it's cut off. | |
 | 4 | Previews | See it as they will | How it looks on a locked iPhone and Android phone, in the inbox, and opened. | |
 | 5 | Destination | Where a tap leads | The screen that opens when someone taps it. | |
@@ -561,28 +561,29 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | 5 | Status | Off the road or retired | Off the road is temporary, for repairs. Retired is for good; its history is kept. | Admin or manager |
 | 6 | Vehicle activity | Vehicle activity | Every change and hand-over of this vehicle. | |
 
-### SL - Shops
+### SL - Warehouses
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Fulfilment shops | The shops that pack Effy orders, and the operators who run them. Customers never see a shop. | |
-| 2 | Shop views | Views | Narrow the list by the shop's status. | |
-| 3 | Search shops | Search | Find a shop by its code or name. | |
-| 4 | Label scanning column | Label scanning | How many of a shop's packages left with a scan. A low share usually means labels print badly. | There are rows |
-| 5 | Create shop | Create a shop | Registers a shop and gives its first manager a sign-in. | Admin or manager |
+| 1 | Page heading | Warehouses | The warehouses that pack Effy orders, and the operators who run them. Customers never see a warehouse. | |
+| 2 | Warehouse views | Views | Narrow the list by the warehouse's status. | |
+| 3 | Search warehouses | Search | Find a warehouse by its code or name. | |
+| 4 | Label scanning column | Label scanning | How many of a warehouse's packages left with a scan. A low share usually means labels print badly. | There are rows |
+| 5 | Create warehouse | Create a warehouse | Registers a warehouse and gives its first manager a sign-in. | Admin or manager |
 
-### SD - A shop (needs a record)
+### SD - A warehouse (needs a record)
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Shop heading | This shop | Its code, status and how it is doing at a glance. | |
-| 2 | Shop sections | Sections | Overview, Team and Products. | |
+| 1 | Warehouse heading | This warehouse | Its code, status and how it is doing at a glance. | |
+| 2 | Warehouse sections | Sections | Overview, Team and Products. | |
 | 3 | Details | Details | Its address is for drivers only and is never shown to customers. | |
-| 4 | Packing | Packing | Whether every bag's label must be scanned as it is packed, before an order can be ready. | |
-| 5 | Team | Team | The operators who sign in to its console, and their roles. | |
-| 6 | Stock | Stock | Its products at or below their low-stock threshold, out of stock first. | |
-| 7 | Danger zone | Suspend, disable or remove | Suspend stops new work; disable stops every sign-in; remove only a shop that never had operators. | Admin or manager |
-| 8 | Shop activity | Shop activity | Every change to this shop, with who made it. | |
+| 4 | Location | Location | Where the warehouse is, in latitude and longitude. A warehouse can't be active without one; drivers' routes start from it. | |
+| 5 | Packing | Packing | Whether every bag's label must be scanned as it is packed, before an order can be ready. | |
+| 6 | Team | Team | The operators who sign in to its console, and their roles. | |
+| 7 | Stock | Stock | Its products at or below their low-stock threshold, out of stock first. | |
+| 8 | Danger zone | Suspend, disable or remove | Suspend stops new work; disable stops every sign-in; remove only a warehouse that never had operators. | Admin or manager |
+| 9 | Warehouse activity | Warehouse activity | Every change to this warehouse, with who made it. | |
 
 ### PL - Products
 
@@ -592,49 +593,49 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | 2 | Product states | States | On sale, waiting for review, held by Effy, Effy setting up, and more. | |
 | 3 | Search products | Search | Find a product by name, SKU or barcode. | |
 | 4 | Storage and Margin filters | Filters | Narrow by how it is stored, or whether Effy's margin is set. | |
-| 5 | Margin column | Shop price and margin | What the shop is paid, Effy's margin, and what customers pay. | There are rows |
+| 5 | Margin column | Warehouse price and margin | What the warehouse is paid, Effy's margin, and what customers pay. | There are rows |
 | 6 | A row's tick box | Several at once | Tick products to set a margin, hold them or release them together. | Admin or manager |
-| 7 | New product and Import a list | Adding products | Create a product for a shop yourself, or import a shop's whole list from a spreadsheet. | Admin or manager |
+| 7 | New product and Import a list | Adding products | Create a product for a warehouse yourself, or import a warehouse's whole list from a spreadsheet. | Admin or manager |
 
 ### PD - A product (needs a record)
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
 | 1 | Product heading | This product | Its state: on sale, waiting for review, held by Effy or Effy setting up. | |
-| 2 | Sizes and stock | Sizes and stock | What the shop is paid and what customers pay, per size. Turning a size off sale is immediate and the shop is told. | |
-| 3 | Pictures | Pictures | As the shop added them. The first is the main picture shoppers see in the aisle. | |
-| 4 | Description and Details | Description and details | The shop's own words, and the details its category asks for. | |
+| 2 | Sizes and stock | Sizes and stock | What the warehouse is paid and what customers pay, per size. Turning a size off sale is immediate and the warehouse is told. | |
+| 3 | Pictures | Pictures | As the warehouse added them. The first is the main picture shoppers see in the aisle. | |
+| 4 | Description and Details | Description and details | The warehouse's own words, and the details its category asks for. | |
 | 5 | Aisles | Aisles | Its home aisle decides its details. Effy can also show it in up to five more. | |
-| 6 | How shoppers see it | How shoppers see it | At the customers' price, after Effy's margin. Shoppers never see which shop supplies it. | |
-| 7 | Shop and facts | Shop and facts | The shop, Effy's margin, storage, GST and 18+. | |
-| 8 | Hold | Holding a product | A hold takes it off sale at once, and its shop can't put it back. The shop is told your reason. | Admin or manager |
+| 6 | How shoppers see it | How shoppers see it | At the customers' price, after Effy's margin. Shoppers never see which warehouse supplies it. | |
+| 7 | Warehouse and facts | Warehouse and facts | The warehouse, Effy's margin, storage, GST and 18+. | |
+| 8 | Hold | Holding a product | A hold takes it off sale at once, and its warehouse can't put it back. The warehouse is told your reason. | Admin or manager |
 | 9 | Activity | Activity | Effy's decisions on it: review, margin, holds and its sizes on and off sale. | |
 
 ### PN - New product (Effy creates it for a shop)
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | The steps | Six steps | Shop and margin, then name and category, photo, variants and prices, details, and a last check. | |
-| 2 | Shop & margin | Which shop, what margin | The product is the shop's: it sees it, fulfils its orders and owns it once it is on sale. | |
-| 3 | Effy's margin | Effy's margin | Added to every size's shop price to make what shoppers pay. | |
-| 4 | Shop's price | Shop's price | What Effy pays the shop. Shoppers pay this plus Effy's margin. | |
+| 1 | The steps | Six steps | Warehouse and margin, then name and category, photo, variants and prices, details, and a last check. | |
+| 2 | Warehouse & margin | Which warehouse, what margin | The product is the warehouse's: it sees it, fulfils its orders and owns it once it is on sale. | |
+| 3 | Effy's margin | Effy's margin | Added to every size's warehouse price to make what shoppers pay. | |
+| 4 | Warehouse's price | Warehouse's price | What Effy pays the shop. Shoppers pay this plus Effy's margin. | |
 | 5 | Save | Saving | Complete, it goes straight on sale. Not complete, it saves as Effy's draft until it is finished. | |
 
 ### IM - Imports (Admin or manager)
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | A shop's whole list | Effy creates a shop's products from its spreadsheet. Every row is checked first; nothing is created until you say so. | |
-| 2 | New import | New import | Choose the shop and Effy's margin, then upload the list as .xlsx or .csv. | |
+| 1 | Page heading | A warehouse's whole list | Effy creates a warehouse's products from its spreadsheet. Every row is checked first; nothing is created until you say so. | |
+| 2 | New import | New import | Choose the warehouse and Effy's margin, then upload the list as .xlsx or .csv. | |
 | 3 | Aisles in the list | Detail columns | Each aisle you choose adds a column for every detail it asks for. | |
 | 4 | Download the template | The template | One row per size; rows with the same product key are one product. | |
-| 5 | Imports list | Past imports | Every import, its shop, state and how many products it created. | There are rows |
+| 5 | Imports list | Past imports | Every import, its warehouse, state and how many products it created. | There are rows |
 
 ### ID - An import (needs a record; Admin or manager)
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Import heading | This import | Its file, its shop and where it is up to. The page updates by itself while it runs. | |
+| 1 | Import heading | This import | Its file, its warehouse and where it is up to. The page updates by itself while it runs. | |
 | 2 | Rows | The rows | Each row and what is wrong with it, if anything. | |
 | 3 | What is wrong | Fixing rows | Fix them in the file and upload it again; rows already created are recognised by their SKU. | Shown |
 | 4 | Create | Creating | Creates the ready products. Those without a main picture wait for Effy to finish them; the rest go on sale. | Admin or manager |
@@ -650,12 +651,12 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | What shops send | New products and changes shops send to Effy. Customers see nothing new until it is approved. | |
+| 1 | Page heading | What warehouses send | New products and changes warehouses send to Effy. Customers see nothing new until it is approved. | |
 | 2 | Review views | Two lists | Waiting for review, and products on sale with no margin set. | |
 | 3 | Search review | Search | Find a product or a shop. | |
 | 4 | Waiting for | Oldest first | How long each has been waiting. Start with the oldest. | There are rows |
 | 5 | Start reviewing | Start reviewing | Opens the oldest, then each next one in turn. | |
-| 6 | Set margin | Margin not set | These sell at the shop's own price. Setting a margin changes what customers pay at once. | Admin or manager |
+| 6 | Set margin | Margin not set | These sell at the warehouse's own price. Setting a margin changes what customers pay at once. | Admin or manager |
 
 ### RI - Reviewing a product (needs a record)
 
@@ -664,11 +665,11 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | 1 | Review heading | What is being reviewed | A new product, or a change to one on sale. Customers keep seeing what is live until you approve. | |
 | 2 | Things to notice | Things to notice | What the review spotted: a price rise worth a look, required details missing. | Shown |
 | 3 | What changes | What changes | Only what differs from the live product, side by side or in one column. | Shown |
-| 4 | Sizes and prices | Sizes and prices | What the shop is paid, and what customers will pay at the margin you set. It updates as you type. | |
-| 5 | Effy margin | Effy margin | Shops are never told the margin. It is Effy's. | Admin or manager |
+| 4 | Sizes and prices | Sizes and prices | What the warehouse is paid, and what customers will pay at the margin you set. It updates as you type. | |
+| 5 | Effy margin | Effy margin | Warehouses are never told the margin. It is Effy's. | Admin or manager |
 | 6 | Pictures | Pictures | The first is the main picture in the aisle, and it must be the product itself. | |
 | 7 | Also shown in | Extra aisles | Other aisles shoppers find it under. Its own category still decides its details. | |
-| 8 | Decision | Approve or send back | Approve puts it on sale. Send back tells the shop why, with common reasons ready to pick. | Admin or manager |
+| 8 | Decision | Approve or send back | Approve puts it on sale. Send back tells the warehouse why, with common reasons ready to pick. | Admin or manager |
 | 9 | Previous and Next | Through the queue | Use ← and → to go to the previous or next one. | |
 
 ### RM - Missing details
@@ -677,18 +678,18 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 |---|---|---|---|---|
 | 1 | Page heading | Missing details | Products on sale before their category asked for these details. They stay on sale. | |
 | 2 | Department filter | By department | Narrow to one department. | |
-| 3 | Missing column | What is missing | The details each product lacks. Shops see the same list in their catalogue. | There are rows |
+| 3 | Missing column | What is missing | The details each product lacks. Warehouses see the same list in their catalogue. | There are rows |
 
 ### TX - Categories & attributes
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | The category tree | The tree shops file products in and customers browse, and the details each category asks for. | |
+| 1 | Page heading | The category tree | The tree warehouses file products in and customers browse, and the details each category asks for. | |
 | 2 | Taxonomy views | Two views | Categories, and the library of attributes they use. | |
 | 3 | Category tree | Categories | Up to five levels. Drag a category to move it; its sub-categories move with it. | |
 | 4 | Category panel | A category | Its name, icon, picture and synonyms, the defaults a new product starts from, its form and its products. | Shown |
-| 5 | Defaults | Defaults | Storage, GST and 18+ that a new product starts from. A shop may change them; review sees the change. | Shown |
-| 6 | Retire | Retiring | Shops can no longer file products there and the storefront stops showing it. You can restore it later. | Admin or manager |
+| 5 | Defaults | Defaults | Storage, GST and 18+ that a new product starts from. A warehouse may change them; review sees the change. | Shown |
+| 6 | Retire | Retiring | Warehouses can no longer file products there and the storefront stops showing it. You can restore it later. | Admin or manager |
 | 7 | Attribute library | Attributes | Details categories can ask for: whether shoppers filter on one, and whether it can be a variant option. | Shown |
 
 ### PR - Promotions · Codes
@@ -861,7 +862,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | 1 | Page heading | Email that isn't arriving | Addresses that bounce or refuse mail. They receive no sign-in codes until someone repairs them. | |
 | 2 | Deliverability views | Views | Addresses that need attention, or every address. | |
 | 3 | Search address | Search | Find an address. | |
-| 4 | Account column | Whose address | The customer, driver, shop or staff account it belongs to. | There are rows |
+| 4 | Account column | Whose address | The customer, driver, warehouse or staff account it belongs to. | There are rows |
 
 ### EA - An email address (needs a record)
 

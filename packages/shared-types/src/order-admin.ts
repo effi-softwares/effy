@@ -144,6 +144,10 @@ export interface AdminOrderDetailDTO {
   deliveryChoice: DeliveryChoice | null;
   /** Staff may change the day now: a paid Effy order not with a driver, delivered or cancelled (133). */
   canChangeDay: boolean;
+  /** Why the order was cancelled (134): a warehouse couldn't supply it, the customer cancelled, or Effy did; null when not cancelled. */
+  cancelCause: "cant_supply" | "customer" | "effy" | null;
+  /** The warehouse that couldn't supply it (134); null otherwise. */
+  cantSupplyWarehouse: string | null;
 
   /** Null once the customer was erased (113): there is no customer page to open. */
   customerId: string | null;

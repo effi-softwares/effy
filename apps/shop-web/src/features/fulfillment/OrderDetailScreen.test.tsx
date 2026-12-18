@@ -31,7 +31,7 @@ vi.mock("./repo", () => ({
   transitionFulfillment,
   setOrderTags: vi.fn(),
   addOrderNote: vi.fn(),
-  issueShopRefund: vi.fn(),
+  cantSupply: vi.fn(),
   listFulfillments: vi.fn(),
   getFulfillment: vi.fn(),
 }))
@@ -79,11 +79,12 @@ afterEach(() => {
 
 describe("the summary bar", () => {
   it("shows the total, the pills and 'placed · channel'", async () => {
-    open(orderDetail({ atRisk: true, payment: { ...orderDetail().payment, state: "partially_refunded" } }))
+    open(orderDetail({ waitingForRest: true, payment: { ...orderDetail().payment, state: "partially_refunded" } }))
     // The pill is the shared status ("Preparing" covers new, received and picking).
     expect((await screen.findAllByText("Preparing")).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText("Partially refunded").length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText("At risk")).toBeInTheDocument()
+    expect(screen.queryByText("At risk")).not.toBeInTheDocument()
+    expect(screen.getByText("Waiting for the rest of the order")).toBeInTheDocument()
     expect(screen.getByText(/ · Online store ·/)).toBeInTheDocument()
     // The code on the package's label.
     expect(screen.getByLabelText("Package code")).toHaveTextContent("7K3Q9M")
@@ -156,13 +157,15 @@ describe("layout", () => {
     expect(screen.queryByText("Activity log")).not.toBeInTheDocument()
   })
 
-  it('keeps the payment on the rail - and calls the shop\'s one way out "Can\'t supply it", never "Cancel order"', async () => {
+  it('keeps the payment on the rail - and calls the warehouse\'s one way out "Can\'t supply", never "Cancel order"', async () => {
     open(orderDetail({ tags: ["fragile"] }))
     expect(await screen.findByText("Visa •••• 4242 · AUD 57.80 captured at checkout")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "More actions" }))
-    expect(await screen.findByRole("menuitem", { name: /print pick list/i })).toBeInTheDocument()
-    expect(screen.getByRole("menuitem", { name: /can't supply it/i })).toBeInTheDocument()
+    expect(await screen.findByRole("menuitem", { name: /print pack sheet/i })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: /can't supply/i })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Cancel order" })).not.toBeInTheDocument()
+    // No warehouse refunds (134): only Effy moves the customer's money, or Can't supply refunds the whole order.
+    expect(screen.queryByRole("menuitem", { name: /refund/i })).not.toBeInTheDocument()
   })
 
   it("says who the customer is and who collects it, with the bill-to address withheld; tags apart", async () => {
@@ -223,26 +226,29 @@ describe("item-level picking", () => {
             name: "Oat milk 1L",
             orderedQuantity: 3,
             gatheredQuantity: 1,
-            unavailableQuantity: 2,
+            toBuyQuantity: 2,
           }),
           line({
             orderItemId: "oi3",
             name: "Bread",
             gatheredQuantity: 0,
-            unavailableQuantity: 2,
-            pickNote: "supplier short",
+            pickNote: "from the supplier at 9",
           }),
           line({ orderItemId: "oi4", name: "Tea", gatheredQuantity: 0 }),
         ],
       }),
     )
-    expect(await screen.findByText("3 of 4 lines · 2 short")).toBeInTheDocument()
+    expect(
+      await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === "2 of 4 lines · 1 still to get"),
+    ).toBeInTheDocument()
     expect(screen.getByText("Picked 2")).toBeInTheDocument()
-    expect(screen.getByText("1 of 3 · 2 short")).toBeInTheDocument()
-    expect(screen.getByText("Can't supply")).toBeInTheDocument()
-    expect(screen.getByText("“supplier short”")).toBeInTheDocument()
-    // The one line still to pick is the next one, with its own Picked.
-    expect(screen.getByRole("button", { name: "Mark Tea picked" })).toBeInTheDocument()
+    expect(screen.getByText("1 of 3 · 2 still to get")).toBeInTheDocument()
+    // Not on the shelf at payment: bought from the supplier, never packed short.
+    expect(screen.getByText("Not on shelf - buy from supplier: 2")).toBeInTheDocument()
+    expect(screen.queryByText(/short/)).not.toBeInTheDocument()
+    expect(screen.getByText("“from the supplier at 9”")).toBeInTheDocument()
+    // The first line not yet touched is the next one, with its own Picked.
+    expect(screen.getByRole("button", { name: "Mark Bread picked" })).toBeInTheDocument()
     expect(screen.getByText("Next")).toBeInTheDocument()
   })
 
@@ -288,7 +294,7 @@ describe("item-level picking", () => {
   it("shows the handover as a Shipments row once ready", async () => {
     open(orderDetail({ status: "ready_for_pickup", lines: [line({ gatheredQuantity: 2 })] }))
     expect(await screen.findByText("Shipments")).toBeInTheDocument()
-    expect(screen.getByText(/^Ready for pickup · /)).toBeInTheDocument()
+    expect(screen.getByText(/^Ready · /)).toBeInTheDocument()
     expect(screen.getByText("Barossa Free-Range Eggs 700g ×2")).toBeInTheDocument()
   })
 })
@@ -314,12 +320,12 @@ describe("Adjust this line", () => {
 
   it("validates Units picked: required, at least 1, not more than ordered", async () => {
     const dialog = await openAdjust()
-    await userEvent.click(within(dialog).getByRole("radio", { name: /found some/i }))
+    await userEvent.click(within(dialog).getByRole("radio", { name: /some so far/i }))
     expect(within(dialog).getByText("Out of 3 ordered.")).toBeInTheDocument()
     const units = within(dialog).getByLabelText("Units picked")
 
     await userEvent.type(units, "0")
-    expect(within(dialog).getByText("Use Unavailable instead of 0.")).toBeInTheDocument()
+    expect(within(dialog).getByText("Clear the line instead of 0.")).toBeInTheDocument()
     expect(units).toHaveAttribute("aria-invalid", "true")
 
     await userEvent.clear(units)
@@ -332,7 +338,7 @@ describe("Adjust this line", () => {
 
   it("saves a part pick with its note", async () => {
     const dialog = await openAdjust()
-    await userEvent.click(within(dialog).getByRole("radio", { name: /found some/i }))
+    await userEvent.click(within(dialog).getByRole("radio", { name: /some so far/i }))
     await userEvent.type(within(dialog).getByLabelText("Units picked"), "2")
     await userEvent.type(within(dialog).getByLabelText("Note for the team"), "one cracked")
     await userEvent.click(within(dialog).getByRole("button", { name: "Save line" }))
@@ -343,18 +349,14 @@ describe("Adjust this line", () => {
     )
   })
 
-  it("saves Unavailable without units", async () => {
+  it("offers no Unavailable: a line is never packed short (134)", async () => {
     const dialog = await openAdjust()
-    await userEvent.click(within(dialog).getByRole("radio", { name: /can't find any/i }))
-    await userEvent.click(within(dialog).getByRole("button", { name: "Save line" }))
-    await waitFor(() =>
-      expect(setOrderPicks).toHaveBeenCalledWith("f1", { lines: [{ orderItemId: "oi2", mode: "unavailable" }] }),
-    )
+    expect(within(dialog).queryByRole("radio", { name: /can't find|unavailable/i })).not.toBeInTheDocument()
   })
 })
 
 describe("Mark ready", () => {
-  it("opens the hand-over check from the action bar - marking untouched lines unavailable first", async () => {
+  it("opens the packed check from the action bar - ticking every line in full first, never short", async () => {
     setOrderPicks.mockResolvedValue(orderDetail())
     transitionFulfillment.mockResolvedValue({
       id: "f1",
@@ -366,12 +368,12 @@ describe("Mark ready", () => {
     const bar = await screen.findByRole("region", { name: "Order" })
     await userEvent.click(within(bar).getByRole("button", { name: /mark ready/i }))
     const dialog = await screen.findByRole("dialog")
-    expect(within(dialog).getByText("In this parcel")).toBeInTheDocument()
+    expect(within(dialog).getByText("In this package")).toBeInTheDocument()
     expect(within(dialog).queryByLabelText(/carrier|tracking/i)).not.toBeInTheDocument()
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "Mark ready for pickup" }))
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mark ready" }))
     await waitFor(() => expect(transitionFulfillment).toHaveBeenCalledWith("f1", { to: "ready_for_pickup" }))
-    expect(setOrderPicks).toHaveBeenCalledWith("f1", { lines: [{ orderItemId: "oi2", mode: "unavailable" }] })
+    expect(setOrderPicks).toHaveBeenCalledWith("f1", { lines: [{ orderItemId: "oi2", mode: "full" }] })
     expect(setOrderPicks.mock.invocationCallOrder[0]!).toBeLessThan(transitionFulfillment.mock.invocationCallOrder[0]!)
   })
 

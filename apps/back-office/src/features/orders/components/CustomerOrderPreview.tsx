@@ -76,7 +76,7 @@ export function CustomerOrderPreview({ order }: { order: OrderDetail }) {
       <p className="flex gap-1.5 text-xs text-muted-foreground">
         <Info aria-hidden="true" className="mt-px size-3.5 flex-none" />
         One order, one arrival — the customer never sees that{" "}
-        {order.packages.length === 1 ? "a shop packs it" : `${order.packages.length} shops pack it`}.
+        {order.packages.length === 1 ? "a warehouse packs it" : `${order.packages.length} warehouses pack it`}.
       </p>
     </div>
   )

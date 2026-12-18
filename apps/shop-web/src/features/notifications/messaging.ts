@@ -130,7 +130,7 @@ export function thisDevice(): string {
             ? "Safari"
             : null
   const standalone = window.matchMedia?.("(display-mode: standalone)").matches
-  if (standalone) return os ? `Effy Shop app on ${os}` : "Effy Shop app"
+  if (standalone) return os ? `Effy Warehouse app on ${os}` : "Effy Warehouse app"
   if (browser && os) return `${browser} on ${os}`
   return browser ?? os ?? "This device"
 }

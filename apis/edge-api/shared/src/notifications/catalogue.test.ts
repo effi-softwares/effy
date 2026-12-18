@@ -105,7 +105,7 @@ describe("notification catalogue (109)", () => {
     expect(say("run_overdue")).toEqual({ title: "Load your van", body: "Delivery run · 4 pm – 6 pm · running late" });
     expect(wordsFor("run_overdue", { entityId: "r", run: { ...run, kind: "collection" } }).title).toBe("Check in at the hub");
     // No time, nothing left, one shop: never a blank or a dangling dot.
-    expect(wordsFor("run_assigned", { entityId: "r", run: { kind: "collection", when: "", stops: 1, opens: null } }).body).toBe("Collection run · 1 shop");
+    expect(wordsFor("run_assigned", { entityId: "r", run: { kind: "collection", when: "", stops: 1, opens: null } }).body).toBe("Collection run · 1 warehouse");
     expect(wordsFor("run_changed", { entityId: "r", run: { kind: "delivery", when: "", stops: 0, opens: null } }).body).toBe("Delivery run");
     expect(wordsFor("returns_due", { entityId: "r", count: 2 }).title).toBe("You still have 2 packages to return");
     expect(wordsFor("vehicle_changed", { entityId: "h", outcome: "issued", vehicle: "Toyota HiAce · ABC-123" })).toEqual({ title: "You have a vehicle", body: "Toyota HiAce · ABC-123" });

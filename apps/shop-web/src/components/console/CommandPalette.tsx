@@ -152,7 +152,7 @@ export function CommandPalette({
         hint: "Availability",
         run: () => (close(), void navigate({ to: "/catalog/availability" })),
       },
-      { id: "print", icon: Printer, label: "Print pick lists", run: () => (close(), void printLists()) },
+      { id: "print", icon: Printer, label: "Print pack sheets", run: () => (close(), void printLists()) },
       { id: "export", icon: Download, label: "Export orders", hint: "CSV", run: () => (close(), void exportOrders()) },
       {
         id: "appearance",

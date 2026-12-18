@@ -86,7 +86,7 @@ describe("Bags & labels (096)", () => {
     await userEvent.click(screen.getByRole("button", { name: "One more ambient bag" }))
     await userEvent.click(screen.getByRole("button", { name: /^Save 4 bags$/ }))
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("These bags have already left the shop, so they can't be changed."),
+      expect(toast.error).toHaveBeenCalledWith("These bags have already left the warehouse, so they can't be changed."),
     )
     expect(toast.error).not.toHaveBeenCalledWith(expect.stringContaining("server prose"))
   })

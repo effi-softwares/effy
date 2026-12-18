@@ -27,7 +27,7 @@ import { fetchShopPage, fetchShopViews } from "./repo"
 import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
 const VIEW_LABEL: Record<ShopView, string> = {
-  all: "All shops",
+  all: "All warehouses",
   active: "Active",
   suspended: "Suspended",
   disabled: "Disabled",
@@ -95,7 +95,7 @@ export function ShopsListScreen() {
   const state = useListState(shopsList, useSearch({ strict: false }))
   const input = { key: SHOPS_LIST_KEY, list: shopsList, view: state.view, fetch: fetchShopPage }
   const query = useQuery(listQueryOptions(input))
-  useTourPage("shops", { status: tourStatus(query) })
+  useTourPage("warehouses", { status: tourStatus(query) })
   const views = useQuery(
     viewsQueryOptions({ key: SHOPS_LIST_KEY, list: shopsList, view: state.view, except: ["status"], fetch: fetchShopViews }),
   )
@@ -105,13 +105,13 @@ export function ShopsListScreen() {
     <ListPage
       header={
         <PageHeader
-          title="Shops"
-          description="The fulfilment shops that pack Effy orders, and the operators who run them."
+          title="Warehouses"
+          description="The warehouses that pack Effy orders, and the operators who run them."
           actions={
             canManage ? (
-              <Button data-tour="shops.create" onClick={() => setCreateOpen(true)}>
+              <Button data-tour="warehouses.create" onClick={() => setCreateOpen(true)}>
                 <Plus aria-hidden="true" />
-                Create shop
+                Create warehouse
               </Button>
             ) : undefined
           }
@@ -120,19 +120,19 @@ export function ShopsListScreen() {
     >
       <DataTable
         app="back-office"
-        label="Shops"
+        label="Warehouses"
         list={shopsList}
         state={state}
         columns={columns}
         query={query}
         queryInput={input}
         viewFilters={["status"]}
-        rowHref={(s) => ({ to: "/shops/$shopId", params: { shopId: s.id } })}
-        empty={{ icon: Store, title: "No shops yet", description: "Create the first shop to give its operators a sign-in." }}
+        rowHref={(s) => ({ to: "/warehouses/$shopId", params: { shopId: s.id } })}
+        empty={{ icon: Store, title: "No warehouses yet", description: "Create the first warehouse to give its operators a sign-in." }}
         toolbar={
           <>
-            <ViewSelect tour="shops.views"
-              label="Shop views"
+            <ViewSelect tour="warehouses.views"
+              label="Warehouse views"
               value={view}
               onChange={(v) => state.setFilter("status", v === "all" ? undefined : v)}
               options={(["all", ...SHOP_STATUSES] as const).map((v) => ({
@@ -141,7 +141,7 @@ export function ShopsListScreen() {
                 count: views.data?.views[v],
               }))}
             />
-            <SearchBox tour="shops.search" label="Search shops" placeholder="Search by code or name…" value={state.draftQ} onChange={state.setQ} />
+            <SearchBox tour="warehouses.search" label="Search warehouses" placeholder="Search by code or name…" value={state.draftQ} onChange={state.setQ} />
           </>
         }
       />

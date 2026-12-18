@@ -21,10 +21,10 @@ const CONSEQUENCES: Record<ShopLifecycleStatus, string[]> = {
   active: ["New orders can be sent here again.", "Operators can sign in and take work."],
   suspended: [
     "Packages already packed or being picked still go out on today's runs.",
-    "New orders stop being sent here. Its products stay listed if another shop stocks them.",
+    "New orders stop being sent here. Its products stay listed if another warehouse stocks them.",
     "Operators keep their sign-in and can finish what they have.",
   ],
-  disabled: ["Every operator's sign-in stops straight away.", "No work reaches the shop. Its history is kept."],
+  disabled: ["Every operator's sign-in stops straight away.", "No work reaches the warehouse. Its history is kept."],
 }
 
 export function ShopStatusDialog({
@@ -51,7 +51,7 @@ export function ShopStatusDialog({
           track({ name: "shop_status_changed", shopId })
           onOpenChange(false)
         },
-        onError: () => setError("Couldn't change the shop's status. Try again."),
+        onError: () => setError("Couldn't change the warehouse's status. Try again."),
       },
     )
   }
@@ -65,10 +65,10 @@ export function ShopStatusDialog({
           </DialogTitle>
           <DialogDescription>
             {target === "suspended"
-              ? "A suspended shop takes no new work. You can activate it again at any time."
+              ? "A suspended warehouse takes no new work. You can activate it again at any time."
               : target === "disabled"
-                ? "A disabled shop is closed to its operators. You can activate it again later."
-                : "The shop goes back to taking work."}
+                ? "A disabled warehouse is closed to its operators. You can activate it again later."
+                : "The warehouse goes back to taking work."}
           </DialogDescription>
         </DialogHeader>
         {target ? (
@@ -91,7 +91,7 @@ export function ShopStatusDialog({
             Cancel
           </Button>
           <Button disabled={changeStatus.isPending} onClick={confirm}>
-            {changeStatus.isPending ? "Working…" : `${target ? VERB[target] : ""} shop`}
+            {changeStatus.isPending ? "Working…" : `${target ? VERB[target] : ""} warehouse`}
           </Button>
         </DialogFooter>
       </DialogContent>

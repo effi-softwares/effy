@@ -117,7 +117,7 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
           {/* The stage is the server's, as-is. Only a paid order has one. */}
-          {paid && <DeliveryDayPanel stage={dto.stage} delivery={dto.delivery} />}
+          {paid && <DeliveryDayPanel stage={dto.stage} delivery={dto.delivery} tracking={dto.courierTracking} />}
 
           {dto.deliveryPhotos ? <DeliveryPhotos photos={dto.deliveryPhotos} /> : null}
 

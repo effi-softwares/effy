@@ -50,6 +50,8 @@ export function TodayScreen() {
   const skew = data && today.dataUpdatedAt ? new Date(data.now).getTime() - today.dataUpdatedAt : 0
   const now = clientNow + skew
   const awaitingPick = data?.backlog.awaitingPick.orders ?? 0
+  // Pack sheets print for packages still in the warehouse: preparing, or ready and not yet gone.
+  const toSheet = data ? data.batch.counts.byStatus.preparing + data.batch.counts.byStatus.ready : 0
   const figures = sales.data?.primary
 
   const context = useMemo(() => {
@@ -88,12 +90,12 @@ export function TodayScreen() {
               <Button
                 variant="outline"
                 data-tour="today.print"
-                disabled={awaitingPick === 0}
-                title={awaitingPick === 0 ? "Nothing is waiting to be picked" : undefined}
+                disabled={toSheet === 0}
+                title={toSheet === 0 ? "Nothing in today’s batch to pack" : undefined}
                 onClick={() => void printLists()}
               >
                 <Printer aria-hidden="true" />
-                Print pick lists
+                Print pack sheets
               </Button>
               <MoreActions tour="page-more" actions={[{ ...activity, label: "Team activity" }]} />
             </>
@@ -101,7 +103,7 @@ export function TodayScreen() {
         />
 
         {today.isError ? (
-          // The head and its actions stay: printing pick lists and the team's log still work without this read.
+          // The head and its actions stay: printing pack sheets and the team's log still work without this read.
           <ErrorState error={today.error} onRetry={() => void today.refetch()} />
         ) : (
           <>
@@ -114,7 +116,7 @@ export function TodayScreen() {
                   <SellingToday today={data} />
                   <JustHappened today={data} onActivity={() => activity.onSelect?.()} />
                 </div>
-                <Shortcuts onPrint={() => void printLists()} canPrint={awaitingPick > 0} />
+                <Shortcuts onPrint={() => void printLists()} canPrint={toSheet > 0} />
               </div>
               <div className="ef-board-rail">
                 <NeedsYou rows={rows} />

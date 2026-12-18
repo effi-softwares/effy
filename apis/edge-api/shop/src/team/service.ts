@@ -11,7 +11,7 @@ export async function requireManager(shopId: string, sub: string): Promise<void>
   const me = team.find((m) => m.isSelf);
   if (!me || me.status !== "active" || !me.roles.includes("shop_manager")) {
     // Uniform: never says which term failed.
-    throw new ProductError("forbidden", "shop manager access is required");
+    throw new ProductError("forbidden", "warehouse manager access is required");
   }
 }
 

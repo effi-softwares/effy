@@ -40,9 +40,9 @@ function variantColumns(
     },
     {
       id: "sku",
-      header: "Shop code",
+      header: "Warehouse code",
       cell: ({ row }) => <span className="text-xs">{row.original.sku ?? "-"}</span>,
-      meta: { label: "Shop code", align: "mono", priority: 2 },
+      meta: { label: "Warehouse code", align: "mono", priority: 2 },
     },
     {
       id: "gtin",
@@ -52,7 +52,7 @@ function variantColumns(
     },
     {
       id: "shopPrice",
-      header: "Shop price",
+      header: "Warehouse price",
       cell: ({ row }) => {
         const v = row.original
         const before = was.get(v.id)
@@ -77,7 +77,7 @@ function variantColumns(
           </>
         )
       },
-      meta: { label: "Shop price", align: "numeric" },
+      meta: { label: "Warehouse price", align: "numeric" },
     },
     {
       id: "customerPrice",

@@ -31,7 +31,7 @@ const TIME_WORDS = new Intl.DateTimeFormat("en-AU", { weekday: "short", hour: "n
 
 function refusalWords(err: unknown): string {
   if (isDomainError(err) && err.code === "set_by_effy") return SHOP_OPENING_WORDS.setByEffy
-  if (isDomainError(err) && err.kind === "forbidden") return "Only a shop manager can change when the shop is open."
+  if (isDomainError(err) && err.kind === "forbidden") return "Only a warehouse manager can change when the warehouse is open."
   return "Couldn't save that. Try again."
 }
 

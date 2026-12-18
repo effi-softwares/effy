@@ -3,7 +3,6 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
-  AlarmClock,
   Check,
   ChevronDown,
   CircleCheck,
@@ -13,7 +12,8 @@ import {
   PackageX,
   PencilLine,
   Play,
-  ReceiptText,
+  RotateCcw,
+  Send,
   TrendingDown,
   Undo2,
   type LucideIcon,
@@ -30,10 +30,10 @@ import { track } from "@/lib/telemetry"
 import { TIER_WORDS, tiersOf, type NeedItem, type NeedRow } from "./model"
 
 const ICON: Record<NeedRow["id"], LucideIcon> = {
-  late: AlarmClock,
   pick: ClipboardList,
+  courier: Send,
+  returns: RotateCcw,
   oos: PackageX,
-  refund: ReceiptText,
   low: TrendingDown,
   details: PencilLine,
   sentBack: Undo2,
@@ -42,7 +42,7 @@ const ICON: Record<NeedRow["id"], LucideIcon> = {
 
 /** Most urgent first, in three tiers. Rows at zero fold into one quiet "all clear" line. */
 export function NeedsYou({ rows }: { rows: readonly NeedRow[] | null }) {
-  const [open, setOpen] = useState<Record<string, boolean>>({ late: true, pick: true })
+  const [open, setOpen] = useState<Record<string, boolean>>({ pick: true, courier: true })
   return (
     <BoardSection
       id="td-needs-t"
@@ -106,7 +106,6 @@ function Row({ row: r, open, onToggle }: { row: NeedRow; open: boolean; onToggle
         <span
           className={cn(
             "grid size-8 place-items-center rounded-lg bg-muted [&_svg]:size-4",
-            r.tier === "stop" && r.id === "late" && "bg-destructive-soft text-destructive",
             r.tier === "soon" && "bg-primary-muted text-primary",
           )}
         >

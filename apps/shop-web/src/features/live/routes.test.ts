@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import { LIVE_ROUTES } from "./routes"
 
 const features = resolve(__dirname, "..")
-const SOURCES = ["today/queries.ts", "fulfillment/queries.ts", "catalog/stockQueries.ts", "catalog/queries.ts", "notifications/inbox-api.ts"].map(
+const SOURCES = ["today/queries.ts", "fulfillment/queries.ts", "catalog/stockQueries.ts", "catalog/queries.ts", "notifications/inbox-api.ts", "batch/queries.ts", "courier/queries.ts", "returns/queries.ts"].map(
   (f) => readFileSync(resolve(features, f), "utf8"),
 )
 

@@ -284,7 +284,7 @@ export function PackBags({ detail }: { detail: ShopOrderDetailDTO }) {
             </div>
           ) : null}
           {left ? (
-            <p className="text-sm text-muted-foreground">These bags have left the shop, so they can't be changed.</p>
+            <p className="text-sm text-muted-foreground">These bags have left the warehouse, so they can't be changed.</p>
           ) : null}
         </div>
       </div>

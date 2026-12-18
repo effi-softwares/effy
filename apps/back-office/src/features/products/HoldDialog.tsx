@@ -88,7 +88,7 @@ export function HoldDialog({
 
 const RELEASED_TO: Record<"draft" | "active" | "unavailable", string> = {
   active: "It is back on sale.",
-  unavailable: "It is off sale, as the shop had it.",
+  unavailable: "It is off sale, as the warehouse had it.",
   draft: "It is a draft again, as it was.",
 }
 
@@ -116,9 +116,9 @@ export function ReleaseDialog({
           onOpenChange(false)
           onReleased(
             r.notOnSaleBecause === "no_main_picture"
-              ? "Released. It was on sale before, but it has no main picture now, so it is off sale until the shop adds one."
+              ? "Released. It was on sale before, but it has no main picture now, so it is off sale until the warehouse adds one."
               : r.notOnSaleBecause === "shop_not_active"
-                ? "Released. It was on sale before, but the shop is not active, so it stays off sale."
+                ? "Released. It was on sale before, but the warehouse is not active, so it stays off sale."
                 : `Released. ${RELEASED_TO[r.releasedTo]}`,
           )
         },

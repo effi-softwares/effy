@@ -20,7 +20,7 @@ export default defineEmail({
     "default": {
       "firstName": "Priya",
       "shopName": "Fitzroy Fresh",
-      "role": "Shop manager",
+      "role": "Warehouse manager",
       "shopUrl": "https://shop.dev.effyshopping.com"
     }
   },

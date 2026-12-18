@@ -5,10 +5,7 @@ import { Button } from "@effy/design-system/ui"
 import { nextTransition, type FulfillmentStatus, type RequestableTransition } from "../model"
 import { useTransitionFulfillment } from "../queries"
 
-const ACTION_LABEL: Record<RequestableTransition, string> = {
-  picking: "Start picking",
-  ready_for_pickup: "Mark ready",
-}
+const actionLabel = (to: RequestableTransition): string => (to === "picking" ? "Start picking" : "Mark ready")
 
 export function StateActions({ detail }: { detail: { id: string; status: FulfillmentStatus } }) {
   const transition = useTransitionFulfillment(detail.id)
@@ -35,7 +32,7 @@ export function StateActions({ detail }: { detail: { id: string; status: Fulfill
           ) : (
             <PackageCheck aria-hidden="true" />
           )}
-          {ACTION_LABEL[advance]}
+          {actionLabel(advance)}
         </Button>
       ) : null}
     </>

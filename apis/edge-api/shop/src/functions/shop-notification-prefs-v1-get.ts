@@ -25,7 +25,7 @@ export const handler = async (
       401,
       ProblemType.Unauthenticated,
       "Authentication required",
-      "a valid shop token is required",
+      "a valid warehouse token is required",
       scope,
     );
   }

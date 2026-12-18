@@ -53,7 +53,7 @@ export function TeamRoster() {
     <div className="flex flex-col gap-6 max-md:gap-4">
       <PageHeader
         title="Team"
-        description="The people who can sign in to this shop console, and what each can do."
+        description="The people who can sign in to this warehouse console, and what each can do."
         actions={
           canManage ? (
             <Button data-tour="team.invite" onClick={() => setInviteOpen(true)}>
@@ -68,7 +68,7 @@ export function TeamRoster() {
         <ErrorState
           error={error}
           onRetry={() => void refetch()}
-          forbiddenMessage="Your account can't see this shop's team."
+          forbiddenMessage="Your account can't see this warehouse's team."
         />
       ) : isPending ? (
         <StaticTable

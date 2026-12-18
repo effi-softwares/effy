@@ -19,7 +19,7 @@ describe("back-office sidebar - who sees what", () => {
         "/orders",
         "/customers",
         "/drivers",
-        "/shops",
+        "/warehouses",
         "/taxonomy",
         "/settings",
         "/settings/delivery/days",

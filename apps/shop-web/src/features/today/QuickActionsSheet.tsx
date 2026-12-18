@@ -9,7 +9,7 @@ import { track } from "@/lib/telemetry"
 
 import { exportOrdersCsv } from "@/features/fulfillment/exportOrders"
 
-import { printPackSheets } from "@/features/batch/printPackSheets"
+import { PRINT_BLOCKED, printPackSheets } from "@/features/batch/printPackSheets"
 
 export function QuickActionsSheet({
   open,
@@ -74,7 +74,7 @@ export function QuickActionsSheet({
           run: () => {
             close()
             track({ name: "quick_action_used", action: "buy_list" })
-            void navigate({ to: "/batch/buy-list" as never })
+            void navigate({ to: "/batch/buy-list" })
           },
         },
       ],
@@ -150,9 +150,13 @@ export async function exportOrders(): Promise<void> {
 /** Prints a pack sheet for every package in today's batch (134: every page, never capped). */
 export async function printLists(): Promise<void> {
   try {
-    const { printed } = await printPackSheets({})
-    if (printed === 0) {
+    const { found, printed } = await printPackSheets({})
+    if (found === 0) {
       toast("Nothing in today’s batch to pack")
+      return
+    }
+    if (printed === 0) {
+      toast(PRINT_BLOCKED)
       return
     }
     toast(`${printed} ${printed === 1 ? "pack sheet" : "pack sheets"} sent to printer`)

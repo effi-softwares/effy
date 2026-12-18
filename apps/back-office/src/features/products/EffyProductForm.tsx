@@ -199,7 +199,7 @@ export function EffyProductForm({
   const ready: ReadinessItem[] = [
     ...(mode.kind === "create"
       ? [
-        { key: "shop", label: "Shop", ok: shopId !== "", step: "shop" as const },
+        { key: "shop", label: "Warehouse", ok: shopId !== "", step: "shop" as const },
         { key: "margin", label: "Effy's margin", ok: marginDto !== null, step: "shop" as const },
       ]
       : []),
@@ -211,7 +211,7 @@ export function EffyProductForm({
     complete: whoDone,
     summary: shopName
       ? [shopName, marginDto ? `${marginLabel(marginDto)} margin` : null].filter(Boolean).join(" · ")
-      : "Which shop, what margin",
+      : "Which warehouse, what margin",
   }
 
   function goTo(i: number) {
@@ -307,18 +307,18 @@ export function EffyProductForm({
         return (
           <div className="ef-editor__body">
             <EditorSection tour="product-form.shop"
-              title="The shop"
-              description="The product is the shop's: it sees it, fulfils its orders and owns it once it is on sale."
+              title="The warehouse"
+              description="The product is the warehouse's: it sees it, fulfils its orders and owns it once it is on sale."
             >
               <FormField
                 id="effy-shop"
-                label="For which shop"
+                label="For which warehouse"
                 required
-                error={tried && !shopId ? "Choose the shop" : null}
+                error={tried && !shopId ? "Choose the warehouse" : null}
               >
                 <Select value={shopId} onValueChange={setShopId} disabled={busy}>
                   <SelectTrigger id="effy-shop" className="w-full" aria-invalid={tried && !shopId}>
-                    <SelectValue placeholder="Choose a shop…" />
+                    <SelectValue placeholder="Choose a warehouse…" />
                   </SelectTrigger>
                   <SelectContent>
                     {(shops.data?.items ?? [])
@@ -334,7 +334,7 @@ export function EffyProductForm({
             </EditorSection>
             <EditorSection tour="product-form.margin"
               title="Effy's margin"
-              description="Added to every variant's shop price to make what shoppers pay."
+              description="Added to every variant's warehouse price to make what shoppers pay."
             >
               <div className="grid gap-2" data-invalid={tried && !marginDto ? "true" : undefined}>
                 <MarginField
@@ -396,7 +396,7 @@ export function EffyProductForm({
             errors={variantSetErrors(draft.variantSet)}
             showErrors={tried}
             disabled={busy}
-            priceLabel="Shop's price"
+            priceLabel="Warehouse's price"
             priceHelp="What Effy pays the shop. Shoppers pay this plus Effy's margin"
           />
         )
@@ -435,7 +435,7 @@ export function EffyProductForm({
               mode.kind === "create"
                 ? {
                   shop: [
-                    ["Shop", shopName],
+                    ["Warehouse", shopName],
                     ["Margin", marginDto ? marginLabel(marginDto) : null],
                   ],
                 }
@@ -458,7 +458,7 @@ export function EffyProductForm({
                 <ReadinessBanner
                   tone="note"
                   title="It saves as Effy's draft"
-                  description="The shop can see it but not change it. It goes on sale by itself once these are done:"
+                  description="The warehouse can see it but not change it. It goes on sale by itself once these are done:"
                   items={later}
                   onFix={fix}
                 />
@@ -494,7 +494,7 @@ export function EffyProductForm({
             shown={shown}
             description="At the shoppers' price, after Effy's margin."
             note={
-              marginDto ? "Shoppers' price includes Effy's margin." : "Shown at the shop's price until a margin is set."
+              marginDto ? "Shoppers' price includes Effy's margin." : "Shown at the warehouse's price until a margin is set."
             }
           />
         }

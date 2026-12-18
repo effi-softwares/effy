@@ -8,9 +8,13 @@ const TAXONOMY: QueryKey = ["shop", "catalog", "taxonomy"]
 const PRODUCTS: QueryKey = ["shop", "catalog", "products"]
 const PRODUCT: QueryKey = ["shop", "catalog", "product"]
 const INBOX: QueryKey = ["shop", "inbox"]
+// 134: the day's batch (and its buy list), Courier to send and Returned bags.
+const BATCH: QueryKey = ["shop", "batch"]
+const COURIER: QueryKey = ["shop", "courier"]
+const RETURNS: QueryKey = ["shop", "returns"]
 
 export const LIVE_ROUTES: Partial<Record<LiveKind, readonly QueryKey[]>> = {
-  orders: [TODAY, FULFILLMENT],
+  orders: [TODAY, FULFILLMENT, BATCH, COURIER, RETURNS],
   // 114: holds move a product page's "in checkouts" numbers too.
   stock: [TODAY, STOCK, PRODUCT],
   attention: [TODAY],

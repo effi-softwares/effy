@@ -6,7 +6,7 @@ import { Button } from "@effy/design-system/ui"
 import { cut, filledFor, type MessageDraft } from "../draft"
 import { AUDIENCE_WORD, destinationWords } from "../words"
 
-const APP: Record<NotificationAudience, string> = { customer: "Effy", driver: "Effy Driver", shop: "Effy Shop" }
+const APP: Record<NotificationAudience, string> = { customer: "Effy", driver: "Effy Driver", shop: "Effy Warehouse" }
 /** The name the previews greet, so staff see where a first name lands. */
 const SAMPLE_NAME = "Sam"
 

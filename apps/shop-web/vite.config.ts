@@ -31,9 +31,9 @@ export default defineConfig({
       },
 
       manifest: {
-        name: "Effy Shop Console",
-        short_name: "Effy Shop",
-        description: "Effy shop operator console - orders, picking, catalog and stock.",
+        name: "Effy Warehouse",
+        short_name: "Effy Warehouse",
+        description: "Effy warehouse console - the day's batch, packing, catalog and stock.",
         display: "standalone",
         orientation: "any",
         start_url: "/",

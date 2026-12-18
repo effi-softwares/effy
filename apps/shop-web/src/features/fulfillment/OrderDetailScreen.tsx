@@ -26,7 +26,7 @@ import {
   User,
 } from "lucide-react"
 
-import { Badge, Button, Kbd } from "@effy/design-system/ui"
+import { Badge, Button, Kbd, toast } from "@effy/design-system/ui"
 import { ActionBarButton, useActionBar, useActionBarDensity } from "@effy/web-kit/action-bar"
 import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 import { ActivityButton, ActivityLogDrawer } from "@effy/web-kit/activity-log"
@@ -50,7 +50,7 @@ import {
 } from "@effy/web-kit/patterns"
 
 import { dayWords } from "@/features/batch/model"
-import { printPackSheets } from "@/features/batch/printPackSheets"
+import { PRINT_BLOCKED, printPackSheets } from "@/features/batch/printPackSheets"
 import { api } from "@/lib/api"
 import { track } from "@/lib/telemetry"
 
@@ -140,9 +140,11 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
   const goesWith = detail.deliveredBy === "courier" ? "A courier" : "An Effy driver"
   const day = dayWords(detail.deliveryDay)
   const printSheet = () =>
-    void printPackSheets({ fulfillmentId: detail.id }).then(({ printed: n }) =>
-      track({ name: "pack_sheets_printed", scope: "one", count: n }),
-    )
+    void printPackSheets({ fulfillmentId: detail.id })
+      .then(({ printed: n }) =>
+        n > 0 ? track({ name: "pack_sheets_printed", scope: "one", count: n }) : toast(PRINT_BLOCKED),
+      )
+      .catch(() => toast("The pack sheet couldn’t be read. Try again."))
 
   const nb = useOrderNeighbours(detail.id, search)
   const open = (to: { id: string; search: OrdersSearch } | null) =>

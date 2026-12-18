@@ -41,7 +41,7 @@ const columns: EffyColumnDef<LowStockRowDTO>[] = [
     id: "status",
     header: "Status",
     cell: ({ row }) =>
-      row.original.severity === "out" ? <span className="font-semibold">Out of stock</span> : <span>Low</span>,
+      row.original.severity === "out" ? <span className="font-semibold">None on shelf</span> : <span>Low on shelf</span>,
     meta: { label: "Status", phone: "badge" },
   },
 ]
@@ -55,7 +55,7 @@ export function ShopStockPanel({ shopId, canManage }: { shopId: string; canManag
   )
 }
 
-/** The shop's restock list (103): searched, narrowed and paged by the server, least stock first. */
+/** The warehouse's restock list (103): searched, narrowed and paged by the server, least stock first. */
 function LowStockTable({ shopId }: { shopId: string }) {
   const state = useListState(shopStockList, useSearch({ strict: false }))
   const input = {
@@ -78,7 +78,7 @@ function LowStockTable({ shopId }: { shopId: string }) {
       empty={{
         icon: PackageCheck,
         title: "Nothing needs restocking",
-        description: "Products this shop does not track never appear here.",
+        description: "Products this warehouse does not track never appear here.",
       }}
       toolbar={
         <>
@@ -88,8 +88,8 @@ function LowStockTable({ shopId }: { shopId: string }) {
             value={state.view.filters.severity ?? null}
             onChange={(v) => state.setFilter("severity", v ?? undefined)}
             options={[
-              { value: "out" as const, label: "Out of stock" },
-              { value: "low" as const, label: "Low" },
+              { value: "out" as const, label: "None on shelf" },
+              { value: "low" as const, label: "Low on shelf" },
             ]}
           />
           <SearchBox label="Search stock" placeholder="Product or SKU…" value={state.draftQ} onChange={state.setQ} />
@@ -105,10 +105,10 @@ function ShopDefaultThreshold({ shopId }: { shopId: string }) {
 
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-semibold">Shop default low-stock threshold</h3>
+      <h3 className="text-sm font-semibold">Warehouse default low-stock threshold</h3>
       <p className="text-sm text-muted-foreground">
         Applies to every tracked product that does not carry its own threshold. Leave blank to clear it - nothing is
-        then reported as running low, though a product that reaches zero is still reported as out of stock.
+        then reported as low on the shelf, though a product that reaches zero is still reported as none on the shelf.
       </p>
       <div className="flex items-end gap-3">
         <div className="space-y-2">
@@ -145,7 +145,7 @@ function stockRefusalText(err: unknown): string {
     return "Enter a whole number, or leave it blank to clear the threshold."
   }
   if (e?.kind === "forbidden") {
-    return "You don't have permission to change this shop's stock settings."
+    return "You don't have permission to change this warehouse's stock settings."
   }
   return "Something went wrong. Please try again."
 }

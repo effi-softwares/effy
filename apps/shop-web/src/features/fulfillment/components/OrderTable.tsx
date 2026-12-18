@@ -1,7 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query"
-import { BellRing, CircleAlert, Inbox } from "lucide-react"
+import { BellRing, Inbox } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { WAREHOUSE_WORDS } from "@effy/shared-types"
 import { Badge } from "@effy/design-system/ui"
 import { PackageStatusPill } from "@effy/web-kit/console"
 import { DataTable, type EffyColumnDef } from "@effy/web-kit/data-table"
@@ -20,6 +21,8 @@ import {
   type OrdersSearch,
   type ShopOrdersListState,
 } from "../orderConsole"
+import { dayWords } from "@/features/batch/model"
+
 import { paymentTextClass } from "./OrderPill"
 import { OrderWait } from "./OrderWait"
 
@@ -37,6 +40,12 @@ function columnsFor(now: number): EffyColumnDef<OrderRow>[] {
         </>
       ),
       meta: { label: "Order", identifying: true, phone: "primary", sortKey: "number" },
+    },
+    {
+      id: "day",
+      header: "Day",
+      cell: ({ row }) => dayWords(row.original.deliveryDay),
+      meta: { label: "Day", sortKey: "day" },
     },
     {
       id: "customer",
@@ -145,7 +154,7 @@ export function OrderTable({
         icon: Inbox,
         title: "No orders yet",
         description:
-          "Orders appear here the moment a customer pays for something your shop supplies. This list updates by itself.",
+          "Orders appear here the moment a customer pays for something your warehouse supplies. This list updates by itself.",
       }}
       toolbar={toolbar}
     />
@@ -162,13 +171,7 @@ function RowFlag({ row, tone }: { row: OrderRow; tone: OrderRowTone | null }) {
         </Badge>
       ) : null}
       {tone === "unopened" ? <Badge variant="outline">Not opened</Badge> : null}
-      {row.atRisk ? (
-        <Badge variant="destructive">
-          <CircleAlert aria-hidden="true" />
-          At risk
-        </Badge>
-      ) : null}
-      {row.unavailableCount > 0 ? <Badge variant="outline">{row.unavailableCount} short</Badge> : null}
+      {row.waitingForRest ? <Badge variant="outline">{WAREHOUSE_WORDS.waitingForRest}</Badge> : null}
     </>
   )
 }

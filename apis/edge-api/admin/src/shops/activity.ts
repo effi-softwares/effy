@@ -2,10 +2,10 @@
 import { activityFact, actionFallback, staffNameSql, type ActivityRow, type ActivitySource } from "@effy/edge-shared";
 
 const WORDS: Record<string, string> = {
-  "shop.create": "Shop created",
-  "shop.update": "Shop details edited",
+  "shop.create": "Warehouse created",
+  "shop.update": "Warehouse details edited",
   "shop.status_change": "Status changed",
-  "shop.delete": "Shop removed",
+  "shop.delete": "Warehouse removed",
   "shop.pack_scanning_changed": "Pack scanning changed",
   "shop_user.provision": "Team member added",
   "shop_user.role_change": "Team member's role changed",

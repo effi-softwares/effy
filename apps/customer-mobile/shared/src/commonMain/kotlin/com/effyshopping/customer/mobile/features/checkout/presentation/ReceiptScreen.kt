@@ -335,7 +335,7 @@ private fun ReceiptBody(
     // When it arrives, and how far along
     Section("Delivery") {
         ArrivalSection(receipt)
-        OrderTracker(receipt.stage, Modifier.padding(top = EffySpacing.s))
+        OrderTracker(receipt.stage, receipt.courierTracking, Modifier.padding(top = EffySpacing.s))
     }
 
     // What was bought: the lines, a hairline between each two.
@@ -447,7 +447,7 @@ private fun OrderDetailBody(container: AppContainer, receipt: Receipt, onProduct
             Text(arrivalLabel(delivery), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             Text(DeliveryTypeWords.EFFY, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OrderTracker(receipt.stage, Modifier.padding(top = EffySpacing.md))
+        OrderTracker(receipt.stage, receipt.courierTracking, Modifier.padding(top = EffySpacing.md))
         Text(
             ReceiptText.orderTitle(receipt.orderNumber) + " · " + ReceiptText.placedLine(receipt.placedAt, itemCount),
             style = MaterialTheme.typography.bodySmall,
@@ -720,7 +720,7 @@ private fun stagePill(stage: OrderStage): Pair<String, EffyStatusKind>? = when (
  * place in its own words.
  */
 @Composable
-private fun OrderTracker(stage: OrderStage, modifier: Modifier = Modifier) {
+private fun OrderTracker(stage: OrderStage, tracking: List<String>, modifier: Modifier = Modifier) {
     val steps = OrderStageWords.TRACK
     val current = OrderStageWords.step(stage)
     val words = when {
@@ -745,6 +745,33 @@ private fun OrderTracker(stage: OrderStage, modifier: Modifier = Modifier) {
                 Text(w.label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
                 Text(w.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        if (stage == OrderStage.SentByCourier) CourierTracking(tracking)
+    }
+}
+
+/** 134: one "Track parcel" per tracking link, never counted in words; or the line that says it will come by email. */
+@Composable
+private fun CourierTracking(tracking: List<String>) {
+    if (tracking.isEmpty()) {
+        Text(
+            OrderStageWords.TRACKING_BY_EMAIL,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    val uriHandler = LocalUriHandler.current
+    Column {
+        tracking.forEach { url ->
+            Text(
+                OrderStageWords.TRACK_PARCEL,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClickLabel = OrderStageWords.TRACK_PARCEL) { uriHandler.openUri(url) }
+                    .padding(vertical = EffySpacing.s),
+            )
         }
     }
 }

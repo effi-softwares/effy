@@ -2,9 +2,9 @@ import { useState } from "react"
 
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { ArrowRight, BellRing, Clock, Loader2, PackageCheck } from "lucide-react"
+import { ArrowRight, BellRing, Loader2, PackageCheck } from "lucide-react"
 
-import type { ShopOrderTab } from "@effy/shared-types"
+import { WAREHOUSE_WORDS, type ShopOrderTab } from "@effy/shared-types"
 import { Badge, Button, Progress, TabsCount, toast } from "@effy/design-system/ui"
 import { ErrorState } from "@effy/web-kit/console"
 import { Bone, boneWidth, Loading } from "@effy/web-kit/patterns"
@@ -19,10 +19,11 @@ import { transitionFulfillment } from "../repo"
 import { LeftShopColumn, LeftShopSheet } from "./LeftShop"
 import { OrderWait } from "./OrderWait"
 
-const LANES: readonly { tab: ShopOrderTab; title: string; hint?: string; search: OrdersSearch }[] = [
-  { tab: "new", title: "Awaiting pick", hint: "oldest first", search: { tab: "new", dir: "asc" } },
-  { tab: "picking", title: "Picking", search: { tab: "picking", dir: "asc" } },
-  { tab: "ready_for_pickup", title: "Ready", hint: "for collection", search: { tab: "ready_for_pickup", dir: "asc" } },
+/** The three lanes; `tour` is the guided-tour key (106) each lane carries, `empty` what it says with nothing in it. */
+const LANES: readonly { tab: ShopOrderTab; title: string; hint?: string; tour: string; empty: string; search: OrdersSearch }[] = [
+  { tab: "new", title: "Awaiting pick", hint: "soonest day first", tour: "orders.lane-new", empty: "Nothing waiting to be picked", search: { tab: "new", dir: "asc" } },
+  { tab: "picking", title: "Picking", tour: "orders.lane-picking", empty: "Nobody is picking right now", search: { tab: "picking", dir: "asc" } },
+  { tab: "ready_for_pickup", title: "Ready", hint: "for collection", tour: "orders.lane-ready", empty: "Nothing is waiting for collection", search: { tab: "ready_for_pickup", dir: "asc" } },
 ]
 
 export function OrderQueue({
@@ -53,15 +54,8 @@ export function OrderQueue({
   )
 }
 
-/** Guided-tour keys (106) for the three lanes. */
-const LANE_TOUR: Partial<Record<ShopOrderTab, string>> = {
-  new: "orders.lane-new",
-  picking: "orders.lane-picking",
-  ready_for_pickup: "orders.lane-ready",
-}
-
 /** The queue's line under its title: what the page is for. */
-export const QUEUE_HELP = "Orders to pick and pack, oldest first; scan a bag label to open its order."
+export const QUEUE_HELP = "Orders to pick and pack, soonest delivery day first; scan a bag label to open its order."
 
 function Lane({
   lane,
@@ -78,7 +72,6 @@ function Lane({
   const list = useQuery(orderListQuery({ ...lane.search, q }))
   const rows = list.data?.items ?? []
   const total = list.data?.total ?? 0
-  const late = rows.filter((r) => r.atRisk).length
 
   return (
     <section
@@ -88,19 +81,14 @@ function Lane({
       )}
       role="listitem"
       aria-label={lane.title}
-      data-tour={LANE_TOUR[lane.tab]}
+      data-tour={lane.tour}
     >
       <h2 className="flex h-12 shrink-0 items-center gap-2 border-b px-3 text-base font-semibold whitespace-nowrap">
         {lane.title}
         {list.data ? (
           <TabsCount tone={lane.tab === "new" && total > 0 ? "primary" : undefined}>{total}</TabsCount>
         ) : null}
-        {late > 0 ? (
-          <span className="ml-auto inline-flex items-center gap-1 text-sm font-medium tabular-nums text-destructive">
-            <Clock aria-hidden="true" className="size-4" />
-            {late} late
-          </span>
-        ) : lane.hint ? (
+        {lane.hint ? (
           <span className="ml-auto text-sm font-normal text-muted-foreground">{lane.hint}</span>
         ) : null}
       </h2>
@@ -122,7 +110,7 @@ function Lane({
             ))}
           </Loading>
         ) : rows.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground">{EMPTY[lane.tab] ?? "Nothing here"}</p>
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">{lane.empty}</p>
         ) : (
           <>
             {rows.map((row, i) => (
@@ -143,12 +131,6 @@ function Lane({
       </div>
     </section>
   )
-}
-
-const EMPTY: Partial<Record<ShopOrderTab, string>> = {
-  new: "Nothing waiting to be picked",
-  picking: "Nobody is picking right now",
-  ready_for_pickup: "Nothing is waiting for collection",
 }
 
 function itemsLine(row: OrderRow): string {
@@ -204,7 +186,7 @@ function Ticket({ row, now, next }: { row: OrderRow; now: number; next: boolean 
       <p className="ticket__meta">
         {itemsLine(row)}
         {tone === "unopened" ? " · not opened yet" : null}
-        {row.unavailableCount > 0 ? ` · ${row.unavailableCount} short` : null}
+        {row.waitingForRest ? ` · ${WAREHOUSE_WORDS.waitingForRest.toLowerCase()}` : null}
       </p>
 
       {row.status === "picking" ? (

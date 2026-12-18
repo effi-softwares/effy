@@ -275,6 +275,7 @@ internal fun OrderDTO.toReceipt(): Receipt {
         // Mapped (see `cancellable` below for why that needs saying).
         delivery = delivery.toDomain(),
         stage = stage.toDomainStage(),
+        courierTracking = courierTracking,
         deliveryPhotos = deliveryPhotos.orEmpty().map { DeliveryPhoto(url = it.imageURL, takenAt = it.takenAt) },
         paymentMethod = paymentMethod?.let {
             PaymentMethodSummary(type = it.type.value, brand = it.brand, last4 = it.last4)

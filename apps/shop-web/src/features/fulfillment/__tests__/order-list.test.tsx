@@ -60,14 +60,14 @@ describe("the queue", () => {
   const onTheWay = orderRow({
     id: "a",
     orderNumber: "EFY-WAY",
-    status: "collected",
-    statusView: { status: "at_hub", word: "At hub", detail: null, driverName: null },
+    status: "with_driver",
+    statusView: { status: "with_driver", word: "With driver", detail: null, driverName: null },
   })
   const failed = orderRow({
     id: "b",
     orderNumber: "EFY-BAD",
-    status: "collected",
-    statusView: { status: "problem", word: "Problem", detail: "Delivery attempt failed", driverName: null },
+    status: "returning",
+    statusView: { status: "returning", word: "Returning", detail: "Coming back to the warehouse", driverName: null },
   })
   const arrived = orderRow({
     id: "c",
@@ -82,7 +82,7 @@ describe("the queue", () => {
     )
   }
 
-  it("has three working columns; collected orders are not one of them", async () => {
+  it("has three working columns; orders that left are not one of them", async () => {
     byList([])
     wrap({ view: undefined })
     const lanes = await screen.findByRole("list", { name: "Order queue" })
@@ -94,19 +94,20 @@ describe("the queue", () => {
     expect(screen.queryByText("Collected today")).not.toBeInTheDocument()
   })
 
-  it("gives only the next order a filled button, and counts what is late in the heading", async () => {
-    byList([], [orderRow({ id: "1", orderNumber: "EFY-1", atRisk: true }), orderRow({ id: "2", orderNumber: "EFY-2" })])
+  it("gives only the next order a filled button, and says which is waiting for the rest of its order", async () => {
+    byList([], [orderRow({ id: "1", orderNumber: "EFY-1" }), orderRow({ id: "2", orderNumber: "EFY-2", waitingForRest: true })])
     wrap({ view: undefined })
     const [first, second] = await screen.findAllByRole("button", { name: "Start picking" })
     expect(first!).toHaveAttribute("data-variant", "default")
     expect(second!).toHaveAttribute("data-variant", "outline")
-    expect(screen.getByText("1 late")).toBeInTheDocument()
+    expect(screen.getByText(/waiting for the rest of the order/)).toBeInTheDocument()
+    expect(screen.queryByText(/late/)).not.toBeInTheDocument()
   })
 
   it("asks once for what has left, newest move first, and shows the count and the problem while folded", async () => {
     byList([onTheWay, failed])
     const { onSearchChange } = wrap({ view: undefined })
-    const strip = await screen.findByRole("button", { name: "Left the shop, 2 orders, 1 with a problem" })
+    const strip = await screen.findByRole("button", { name: "Left the warehouse, 2 orders, 1 with a problem" })
     expect(listOrders).toHaveBeenCalledWith(expect.objectContaining({ leftShop: true, sort: "moved", pageSize: 100 }))
     expect(screen.queryByText("EFY-WAY")).not.toBeInTheDocument()
     await userEvent.click(strip)
@@ -116,13 +117,13 @@ describe("the queue", () => {
   it("groups by where the order is, problem first, delivered folded", async () => {
     byList([onTheWay, failed, arrived])
     const { onSearchChange } = wrap({ view: undefined, left: "open" })
-    const column = await screen.findByRole("complementary", { name: "Left the shop" })
+    const column = await screen.findByRole("complementary", { name: "Left the warehouse" })
     await within(column).findByText("EFY-WAY")
     const heads = within(column)
       .getAllByRole("button", { expanded: true })
       .map((b) => b.textContent)
-    expect(heads).toEqual(["Problem1", "At hub1"])
-    expect(within(column).getByText("Delivery attempt failed")).toBeInTheDocument()
+    expect(heads).toEqual(["Returning1", "With driver1"])
+    expect(within(column).getByText("Coming back to the warehouse")).toBeInTheDocument()
     expect(within(column).queryByText("EFY-DONE")).not.toBeInTheDocument()
     await userEvent.click(within(column).getByRole("button", { name: /Delivered/ }))
     expect(within(column).getByText("EFY-DONE")).toBeInTheDocument()
@@ -139,7 +140,7 @@ describe("the queue", () => {
   it("says so when nothing has left", async () => {
     byList([])
     wrap({ view: undefined, left: "open" })
-    expect(await screen.findByText("Nothing has left the shop yet today")).toBeInTheDocument()
+    expect(await screen.findByText("Nothing has left the warehouse yet today")).toBeInTheDocument()
   })
 })
 
@@ -208,10 +209,9 @@ describe("the Orders list (057 A3)", () => {
           new: 3,
           picking: 5,
           ready_for_pickup: 2,
-          collected: 9,
+          left: 9,
           delivered: 20,
-          unfulfillable: 1,
-          withdrawn: 1,
+          cancelled: 1,
         },
       }),
     )
@@ -220,15 +220,15 @@ describe("the Orders list (057 A3)", () => {
     await userEvent.click(screen.getByRole("combobox", { name: "Order status" }))
     expect(screen.getByRole("option", { name: /Delivered/ })).toHaveTextContent("20")
     expect(screen.getByRole("option", { name: /All/ })).toHaveTextContent("41")
-    expect(screen.getByRole("option", { name: /Can't supply/ })).toHaveTextContent("1")
+    expect(screen.getByRole("option", { name: /Cancelled/ })).toHaveTextContent("1")
   })
 
-  it("marks an at-risk order and a short one in the row", async () => {
-    listOrders.mockResolvedValue(orderList([orderRow({ atRisk: true, unavailableCount: 2, tags: ["fragile"] })]))
+  it("marks a package waiting for the rest of its order in the row", async () => {
+    listOrders.mockResolvedValue(orderList([orderRow({ waitingForRest: true, tags: ["fragile"] })]))
     wrap()
     const row = (await findInTable("EFY-10023")).closest("tr")!
-    expect(within(row).getByText("At risk")).toBeInTheDocument()
-    expect(within(row).getByText("2 short")).toBeInTheDocument()
+    expect(within(row).getByText("Waiting for the rest of the order")).toBeInTheDocument()
+    expect(within(row).queryByText("At risk")).not.toBeInTheDocument()
   })
 
   it("opens the order when its row is clicked", async () => {
@@ -347,14 +347,14 @@ describe("the Orders list (057 A3)", () => {
     expect(onSearchChange).toHaveBeenLastCalledWith({ view: "table", sort: "total", dir: "asc" })
   })
 
-  it("shows the Placed column sorted descending by default", async () => {
+  it("shows the Day column sorted soonest first by default", async () => {
     listOrders.mockResolvedValue(orderList([orderRow()]))
     wrap()
     await screen.findByRole("table", { busy: false })
     const placed = table()
       .getAllByRole("columnheader")
-      .find((th) => th.textContent?.startsWith("Placed"))
-    expect(placed).toHaveAttribute("aria-sort", "descending")
+      .find((th) => th.textContent?.startsWith("Day"))
+    expect(placed).toHaveAttribute("aria-sort", "ascending")
   })
 
   describe("the row's tone (2026-09-19)", () => {
@@ -461,7 +461,7 @@ describe("selection and the bulk bar", () => {
     await userEvent.click(screen.getByLabelText("Select EFY-B"))
     expect(screen.getByText("2 selected")).toBeInTheDocument()
     const bar = screen.getByRole("region", { name: "Selected orders" })
-    for (const name of [/Start picking/, /Mark ready/, /Add tag/, /^Export$/, /Can't supply/, /Clear selection/]) {
+    for (const name of [/Start picking/, /Mark ready/, /Add tag/, /^Export$/, /Clear selection/]) {
       expect(within(bar).getByRole("button", { name })).toBeInTheDocument()
     }
 

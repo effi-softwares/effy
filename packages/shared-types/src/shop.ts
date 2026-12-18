@@ -154,6 +154,9 @@ export interface CreateShopRequest {
   suburb?: string | null;
   postcode?: string | null;
   state?: AustralianState | null;
+  /** Both or neither (134). */
+  latitude?: string | null;
+  longitude?: string | null;
 }
 
 /** PATCH /admin/v1/shops/{id}: edit mutable details (the code is immutable). */
@@ -166,6 +169,9 @@ export interface UpdateShopRequest {
   suburb?: string | null;
   postcode?: string | null;
   state?: AustralianState | null;
+  /** Both or neither; null clears (refused while the warehouse is active) (134). */
+  latitude?: string | null;
+  longitude?: string | null;
 }
 
 /** POST /admin/v1/shops/{id}/status: a lifecycle transition. */

@@ -39,9 +39,9 @@ const TITLE: Record<BulkAction, (n: number) => string> = {
 }
 
 const DESCRIPTION: Record<BulkAction, string> = {
-  hold: "They come off sale straight away and their shops cannot put them back. Each shop is told, with your reason.",
-  release: "Each goes back to the state it was in when it was held, and its shop is told.",
-  margin: "Customers pay the shop's price plus this margin, on every size. Shops are not told - the margin is Effy's.",
+  hold: "They come off sale straight away and their warehouses cannot put them back. Each warehouse is told, with your reason.",
+  release: "Each goes back to the state it was in when it was held, and its warehouse is told.",
+  margin: "Customers pay the warehouse's price plus this margin, on every size. Warehouses are not told - the margin is Effy's.",
 }
 
 /**

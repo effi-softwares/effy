@@ -5,7 +5,7 @@
   "eyebrow": "Welcome, {name}",
   "fact": "You have access",
   "line": "You've been added to {shop} on {product} as {role}.",
-  "cta": "Open Effy Shop",
+  "cta": "Open Effy Warehouse",
   "how": "Sign in with this email address. We'll email you a six-digit code each time.",
   "safe": "This email has no code and no password in it. If you didn't expect it, you can ignore it.",
   "help": "Questions? Reply to this email or write to {email}.",

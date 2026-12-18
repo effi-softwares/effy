@@ -64,3 +64,22 @@ export function cantSupplyError(err: unknown): string {
   }
   return "Something went wrong. Please try again."
 }
+
+/** Mark sent / tracking link refusals (134 B-09). */
+export function courierSentError(err: unknown): string {
+  if (isDomainError(err)) {
+    const code = err.type?.split("/").pop() ?? ""
+    if (code === "tracking_url_invalid") return WAREHOUSE_WORDS.trackingInvalid
+    if (code === "not_ready") return "Pack it and mark it ready first."
+    if (code === "not_courier") return "This order goes with an Effy driver, not by courier."
+    if (code === "already_cancelled") return WAREHOUSE_WORDS.alreadyCancelled
+    if (err.kind === "unavailable") return "The service is waking up or unreachable. Try again in a moment."
+  }
+  return "Something went wrong. Please try again."
+}
+
+/** A returned-bags scan that failed as a whole (each read's own outcome is shown on its line). */
+export function returnScanError(err: unknown): string {
+  if (isDomainError(err) && err.kind === "unavailable") return "The service is waking up or unreachable. Try again in a moment."
+  return "The scan couldn't be recorded. Scan the bag again."
+}

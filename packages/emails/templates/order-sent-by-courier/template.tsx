@@ -38,7 +38,7 @@ export default defineEmail({
   },
   component: ({ data, t, sender }) => (
     <>
-      <Panel tone="brand" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={t("fact")} dot line={data.estimate} href={data.orderUrl} cta={t("view")} />
+      <Panel tone="info" right={t("order", { order: data.orderNumber })} eyebrow={t("eyebrow")} fact={t("fact")} dot line={data.estimate} href={data.orderUrl} cta={t("view")} />
       <Gap h={20} />
       <Each of={data.tracking}>
         {(x) => (

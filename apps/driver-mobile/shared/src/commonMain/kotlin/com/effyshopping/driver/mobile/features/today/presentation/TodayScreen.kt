@@ -427,7 +427,7 @@ private fun UnderTheBlock(
             DriverStopRow(
                 number = if (hubRow) null else n++,
                 title = if (hubRow) "Hub check-in" else (item.street ?: item.title),
-                meta = if (hubRow) "After the last shop" else upNextMeta(item, collection),
+                meta = if (hubRow) "After the last warehouse" else upNextMeta(item, collection),
                 last = i == stops.lastIndex, icon = if (hubRow) Res.drawable.lucide_warehouse else null,
                 // The hub is only ever here while a shop is still to come; checking in then is refused. It opens from the block, in its turn.
                 onClick = if (hubRow) null else ({ onOpenItem(item, false) }),
@@ -457,7 +457,7 @@ private fun UnderTheBlock(
             DriverStopRow(
                 null, if (collection) "Collection run" else "Delivery run",
                 listOfNotNull(
-                    if (collection) (if (r.stopCount == 1) "1 shop" else "${r.stopCount} shops") else (if (r.stopCount == 1) "1 drop" else "${r.stopCount} drops"),
+                    if (collection) (if (r.stopCount == 1) "1 warehouse" else "${r.stopCount} warehouses") else (if (r.stopCount == 1) "1 drop" else "${r.stopCount} drops"),
                     r.packageCount.takeIf { it > 0 }?.let { if (it == 1) "1 package" else "$it packages" }, r.completedAt?.let { "done ${timeText(it)}" },
                 ).joinToString(" · "),
                 last = true, done = true,

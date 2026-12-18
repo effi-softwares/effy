@@ -21,8 +21,8 @@ import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
 const melbourneDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: OPERATING_TZ }).format(d)
 
-const SURFACE_WORDS = { driver_app: "Driver app", shop_web: "Shop console", back_office: "Back-office" } as const
-const ACTOR_WORDS = { driver: "Drivers", shop_staff: "Shop staff", admin_staff: "Hub staff" } as const
+const SURFACE_WORDS = { driver_app: "Driver app", shop_web: "Warehouse console", back_office: "Back-office" } as const
+const ACTOR_WORDS = { driver: "Drivers", shop_staff: "Warehouse staff", admin_staff: "Hub staff" } as const
 
 const total = (m: HandoverMixDTO) => m.scan + m.typed + m.manual
 const pct = (n: number, of: number) => (of === 0 ? "-" : `${Math.round((n / of) * 100)}%`)
@@ -38,7 +38,7 @@ export function HandoverReportScreen() {
     <>
       <PageHeader
         title="Hand-over report"
-        description="Every bag hand-over between shops, drivers and the hub, and how it was recorded."
+        description="Every bag hand-over between warehouses, drivers and the hub, and how it was recorded."
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <label data-tour="handovers.from" className="space-y-1 text-sm">
@@ -114,14 +114,14 @@ export function HandoverReportScreen() {
           </Panel>
 
           <Panel tour="handovers.by-shop"
-            title="By shop"
-            description="Least scanned first - a shop low here is usually printing labels badly."
+            title="By warehouse"
+            description="Least scanned first - a warehouse low here is usually printing labels badly."
             flush
           >
             <MixTable
               rows={data.byShop.map((r) => ({ key: r.shopId, name: r.shopName, ...r }))}
-              label="By shop"
-              first="Shop"
+              label="By warehouse"
+              first="Warehouse"
             />
           </Panel>
 

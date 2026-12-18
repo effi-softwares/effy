@@ -132,7 +132,7 @@ export function MessagesListScreen() {
             icon: Send,
             title: "No messages yet.",
             description: canManage
-              ? "Write one to tell drivers, shops or customers something."
+              ? "Write one to tell drivers, warehouses or customers something."
               : "Messages written by managers show here. Message one person from their page.",
           }}
           toolbar={

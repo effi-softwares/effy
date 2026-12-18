@@ -504,7 +504,7 @@ function StatusControl({ category, categories }: { category: Category; categorie
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm === "retire"
-                ? "Shops can no longer file products here and the storefront stops showing it. Extra placements into it are removed. You can restore it later."
+                ? "Warehouses can no longer file products here and the storefront stops showing it. Extra placements into it are removed. You can restore it later."
                 : `Products are now filed in ${parent?.name ?? "its parent"}. Restoring this category moves them into it, because products can only sit in a category with no sub-categories.`}
             </AlertDialogDescription>
           </AlertDialogHeader>

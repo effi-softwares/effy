@@ -252,7 +252,7 @@ function SetSection({
             {phoneCodeWords(value.phoneCode.set, value.phoneCode.setAt)} {reviewPhonesWords(value.phoneCode.phones, REVIEW_PHONES_MAX)}
           </span>
         </SettingsRow>
-        <SettingsRow label="Demo shop">
+        <SettingsRow label="Demo warehouse">
           <span className="text-sm">{value.shop ? value.shop.name : "Not made yet. Run make review-ready."}</span>
         </SettingsRow>
         <SettingsRow label="Vans">
@@ -356,7 +356,7 @@ function ReviewAccessSkeleton() {
           return (
             <SettingsSection key={set} title={words.title} description={words.description}>
               <SettingsList>
-                {["Now", "Driver code", "Phone setup code", "Demo shop", "Vans"].map((label) => (
+                {["Now", "Driver code", "Phone setup code", "Demo warehouse", "Vans"].map((label) => (
                   <SettingsRow key={label} label={label}>
                     <Bone className="w-48" />
                   </SettingsRow>

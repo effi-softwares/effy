@@ -4,6 +4,71 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**134-warehouse-console** (2026-12-18, spec → plan → tasks → build; the warehouse model's spec B). **Built 2026-12-18 (the
+first half committed mid-build in `147a613e`, the rest not); not migrated, deployed or walked.** Spec, plan, tasks, contracts: [specs/134-warehouse-console/](specs/134-warehouse-console/).
+The shop console becomes the **warehouse console**: a warehouse runs its own day - the batch fixed at the cut-off, what to
+buy, one pack sheet per package, courier parcels sent by hand, bags coming back - with no back-office step. Code name
+`shop` stays in code, routes, tables, roles and the Cognito pool; people read "Warehouse". Operator rules: no legacy, no
+shims; a warehouse runs its orders without approval; can't supply cancels and refunds the whole order automatically
+(manager or staff); stock never blocks a sale (only the manual switch does) - stock clamps at 0 and the shortfall is "to buy".
+- **One package status, eight words** (`package-status.ts`): Preparing · Ready · With driver · Delivered · Returning ·
+  Could not deliver · Sent by courier · Cancelled, read from `shop_fulfillment.status` alone (12 stored states:
+  `pending, received, picking, ready_for_pickup, returned, with_driver, delivered, returning, could_not_deliver,
+  sent_by_courier, cant_supply, withdrawn`); the cancel detail says who ("Couldn't supply", "Cancelled by the customer",
+  "Cancelled by Effy", "Another part couldn't be supplied"). `collected`/`unfulfillable` mapped by the migration.
+  Customers gain stage `sent_by_courier` ("Sent by courier", drawn where "On the way" is) and `courierTracking` links.
+- **The day (B-05..B-07)**: `GET /shop/v1/batch` (preview until the cut-off, then fixed; Effy packages by delivery day,
+  courier packages by the first cut-off after payment; added-after-cut-off / moved / cancelled shown as changes; closed or
+  paused days said), `GET /shop/v1/batch/buy-list` (by product and size, frozen → chilled → ambient, "to buy" from
+  `order_item.to_buy_quantity`, "Check the shelf" when the shelf count was unknown), `GET /shop/v1/pick-lists` → **pack
+  sheets**, paged by `after`, never capped. shop-web pages Today's batch, Buy list (print), Pack sheets (print all).
+- **Packing (B-11)**: Mark ready = everything goes in the package (no packed short: `unavailable_quantity`, short picks and
+  `order_items_unavailable` deleted); "Waiting for the rest of the order" when another warehouse's part is not ready.
+- **Can't supply (B-08)**: `POST /shop/v1/fulfillments/{id}/cant-supply` (fixed reasons `supplier_out | damaged |
+  discontinued | other`, note required for Other) → `refundService.cancel({ cantSupply })` cancels the WHOLE order, this
+  package `cant_supply`, the others `withdrawn`, card + points refunded once; 409 `already_cancelled` / `already_left`; a
+  disputed payment cancels with the refund `held`. Notifications `order_not_supplied` (customer, important, email) and
+  `shop_order_cancelled` (the other warehouses). Deleted: refund proposals (+ the orders dismiss route), the warehouse line
+  refund (`POST /shop/v1/orders/{orderId}/refunds`, `RefundSheet`), the placement promise (`readyBy`, `atRisk`).
+- **Courier (B-09)**: `GET /shop/v1/courier`, `POST /shop/v1/fulfillments/{id}/courier-sent` (optional https tracking link,
+  hand-over per bag, link editable later without a second notice); the customer is told once (`order_sent_by_courier`,
+  email with the links) when the last courier part is sent; website and app show "Track parcel" / "Tracking will follow by
+  email" (`COURIER_TRACKING_WORDS`, Kotlin twin in `OrderStageWords.kt`).
+- **Returned bags (B-12)**: `POST /shop/v1/returns/scan`, `GET /shop/v1/returns` through the one read and hand-over
+  writers; a package is `returned` when every live bag is back; spec C writes `returning`.
+- **Warehouses in back-office (B-02, B-15)**: route `/warehouses` (was `/shops`), nav "Warehouses"; a **Location**
+  (latitude, longitude; Australia only; required to activate; 409 `location_required`, 422
+  `location_required_while_active` / `location_out_of_range`); the order page shows who couldn't supply and when, and a
+  courier part's sent time and link. Tours `warehouses` / `warehouse` (v1, with the Location step).
+- **Words (B-01, B-14, B-16)**: `scripts/check-warehouse-words.sh` (336 hits → 0; allow-list `scripts/warehouse-words.allow`)
+  over shop-web, back-office, web-kit, emails, notification words, shop/admin/orders refusals and the driver app; "Effy
+  Warehouse" title and manifest; stock words "None on shelf" / "Low on shelf"; `check-shop-delivery-words.sh` also fails
+  "At hub", "Out for delivery", "With carrier", "collection run", "Next collection". Documents: refunds-returns v3,
+  driver-privacy v2, driver-terms v2 (`legal:gen` run). shop-web **24 tours** (five new: batch, buy-list, pack-sheets,
+  courier, returns; ten rewritten, versions raised); back-office: 20 tours reworded and raised. Specs 106/107 match.
+- **Today and Insights (B-04, B-18)**: Today rebuilt on the batch (cut-off, courier to send, bags coming back; no
+  collection runs or courier pickups); Insights lose the run figures (`shop_run_figures` dropped) and units-short figures.
+- **One migration** `db/migrations/20261219090000_warehouse_console.sql`: `shop.latitude/longitude` (filled from the
+  postcode's locality, CHECK while active), state mapping, `cant_supply_*` and `courier_*` columns, new event types and
+  notification types, `pick_shortfall` stock activity folded into `correction`, drops; Down reverses.
+- **Defects found while building**: the orders service's "awaiting arrival" read the dropped arrival rows (now
+  status-based: `STILL_ON_ITS_WAY`); delivery-note "part/unavailable" lines are unreachable now (a cancelled order is
+  never `paid`) - left, noted; the package-status guard caught a lane map and an action-label map keyed by stored states;
+  the rewording pass, replacing a literal exactly "Shop", renamed five identifiers and an email `{shop}` parameter (caught
+  by the type-check and `email-kit compile`; the guard now ignores `{param}`); the buy list printed in walking order
+  (ambient first) instead of frozen first; the warehouses rail label did not fit ("Warehouse").
+- **Verified (2026-12-18)**: `pnpm -r typecheck`; shared-types 695, edge-shared, shop 367, orders, admin 250, commerce 251,
+  notifications, shop-web **553**, back-office **376**, customer-web 684, web-kit 268, emails, legal-content, design-system;
+  every word/refresh/mobile/driver guard; both console builds; container suites on a local Postgres (shop incl. batch,
+  packed, courier + returns; shared incl. refunds/can't supply; orders, commerce, customer incl. erasure, notifications,
+  fleet, driver, inventory, storefront, ops); driver app host tests; customer app host tests 1 failing
+  (`UnitPriceWordsTest`, before 133). Pre-existing failures: `specs/134-warehouse-console/baseline.md`.
+- **Operator steps (none run)**: commit the rest (`db-up-one` checks for it) → `make db-up-one ENV=dev` → every edge stack
+  (`make edge-deploy-all ENV=dev`; at least shop, commerce, orders, admin, notifications straight after the migration -
+  they read the new states) → push customer-web, shop-web, back-office → `make legal-docs ENV=dev` →
+  `make gateway-usage ENV=dev` (expect shared 192, staff 201) → customer and driver app builds → the walk in
+  `specs/134-warehouse-console/quickstart.md` §3.
+
 **133-delivery-days-checkout** (2026-12-17 → 2026-12-18, spec → plan → tasks → build; constitution **v4.8.0**, the warehouse
 model's spec A). **Built; Terraform applied, dev orders purged, migrated, seeded and every edge stack deployed to dev 2026-12-18 (shared 186, staff 202, catalogue 45 of 300); web apps pushed and built (Amplify) the same day; customer app not built; not walked.** Spec, plan, tasks, contracts:
 [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/); PRD `docs/prd/2026-12-warehouse-prd.md`.

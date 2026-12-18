@@ -90,7 +90,7 @@ See the numbers: `make gateway-usage ENV=<env>` (deployed) · `pnpm --filter @ef
 | `storefront` | shared | public | catalogue reads, search, facets, promotions, serviceability, localities |
 | `commerce` | shared | customer (+ public cart preview/policy and the payment webhook) | saved items, lists, cart, promo, checkout, payment, customer order reads, customer cancel and refund request |
 | `customer` | shared | customer (+ a few public account routes) | profile, addresses, password, sessions, closure, feedback, newsletter, devices, receipt resend |
-| `shop` | shared | shop | shop console: fulfilment, pick lists, products, insights, shop-manager refund |
+| `shop` | shared | shop | the warehouse console (134; code name `shop`): the day's batch, buy list, pack sheets, packing, can't supply, courier to send, returned bags, products, insights |
 | `inventory` | shared | shop | stock - a shop managing its own |
 | `inventory-staff` (same source as `inventory`) | **staff** | back-office | stock - staff managing it on a shop's behalf (`/inventory/v1/admin/…`) |
 
@@ -170,6 +170,12 @@ See the numbers: `make gateway-usage ENV=<env>` (deployed) · `pnpm --filter @ef
 > 61 → 60. New: `POST`/`DELETE /admin/v1/delivery/closed-dates[/{day}]` (admin) and
 > `POST /orders/v1/orders/{orderId}/delivery-day` + `GET …/delivery-day/options` (orders). Staff **202/300 (68%)**,
 > shared **186/300 (62%)**, catalogue 45/300. The checkout routes kept their paths and changed their bodies.
+>
+> **134 - warehouse console.** `shop` (shared) gained `GET /shop/v1/batch`, `GET /shop/v1/batch/buy-list`,
+> `POST /shop/v1/fulfillments/{id}/cant-supply`, `GET /shop/v1/courier`, `POST /shop/v1/fulfillments/{id}/courier-sent`,
+> `GET /shop/v1/returns` and `POST /shop/v1/returns/scan`, and lost `POST /shop/v1/orders/{orderId}/refunds` (no warehouse
+> line refund); `GET /shop/v1/pick-lists` now answers pack sheets, paged. `orders` (staff) lost the refund-proposal dismiss
+> route. Shared **192/300 (64%)**, staff **201/300 (67%)**, catalogue 45/300. People read "warehouse"; the paths keep `shop`.
 | `driver` | shared | driver | driver app |
 | `admin` | **staff** | back-office | staff, shops, delivery configuration |
 | `admin-promotions` (same source as `admin`, 095) | **staff** | back-office | promotions, display groups, skins and pictures (`/admin/v1/promotions…`, `/admin/v1/promotion-groups…`, `/admin/v1/promotion-skins…`) - split out at CloudFormation's 500-resource limit |

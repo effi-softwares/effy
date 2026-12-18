@@ -1,6 +1,6 @@
-import { deliverySummary, type OrderDeliveryDTO, type OrderStage } from "@effy/shared-types"
+import { COURIER_TRACKING_WORDS, deliverySummary, type OrderDeliveryDTO, type OrderStage } from "@effy/shared-types"
 
-import { Package, Truck } from "lucide-react"
+import { ExternalLink, Package, Truck } from "lucide-react"
 
 import { ProgressTrack } from "@/components/receipt/ProgressTrack"
 import { Bone } from "@/components/ui/skeletons"
@@ -13,10 +13,13 @@ import { Bone } from "@/components/ui/skeletons"
 export function DeliveryDayPanel({
   stage,
   delivery,
+  tracking = [],
   now = new Date(),
 }: {
   stage: OrderStage
   delivery: OrderDeliveryDTO
+  /** 134: the courier's tracking links, once every courier part is sent. */
+  tracking?: readonly string[]
   /** For tests. */
   now?: Date
 }) {
@@ -31,7 +34,24 @@ export function DeliveryDayPanel({
           {summary.heading}
         </p>
         {summary.lines[0] ? <p className="text-2xl font-semibold tracking-tight">{summary.lines[0]}</p> : null}
-        <p className="text-sm text-muted-foreground">Updates here as your order moves - no need to refresh.</p>
+        {stage === "sent_by_courier" ? (
+          tracking.length > 0 ? (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+              {tracking.map((url) => (
+                <li key={url}>
+                  <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary">
+                    {COURIER_TRACKING_WORDS.track}
+                    <ExternalLink aria-hidden="true" className="size-3.5" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">{COURIER_TRACKING_WORDS.byEmail}</p>
+          )
+        ) : (
+          <p className="text-sm text-muted-foreground">Updates here as your order moves - no need to refresh.</p>
+        )}
       </div>
       <div className="p-6">
         <ProgressTrack stage={stage} />

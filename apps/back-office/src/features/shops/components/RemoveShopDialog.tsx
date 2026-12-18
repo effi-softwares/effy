@@ -39,7 +39,7 @@ export function RemoveShopDialog({ shopId, shopName, open, onOpenChange, onRemov
       setFormError(
         shopMutationError(
           err,
-          "This shop has had operators, so it can't be removed. Disable it instead - its history is kept.",
+          "This warehouse has had operators, so it can't be removed. Disable it instead - its history is kept.",
         ),
       )
     }
@@ -51,7 +51,7 @@ export function RemoveShopDialog({ shopId, shopName, open, onOpenChange, onRemov
         <AlertDialogHeader>
           <AlertDialogTitle>Remove {shopName}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Only a shop that never had operators can be removed. This action cannot be undone.
+            Only a warehouse that never had operators can be removed. This action cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
@@ -64,7 +64,7 @@ export function RemoveShopDialog({ shopId, shopName, open, onOpenChange, onRemov
             }}
             disabled={deleteShop.isPending}
           >
-            {deleteShop.isPending ? "Removing…" : "Remove shop"}
+            {deleteShop.isPending ? "Removing…" : "Remove warehouse"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

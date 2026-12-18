@@ -46,7 +46,7 @@ async function assertAtShop(c: pg.PoolClient, fulfillmentId: string): Promise<vo
     [fulfillmentId],
   );
   if ((left.rowCount ?? 0) > 0) {
-    throw refuse("conflict", "parcels_with_driver", "These bags have already left the shop, so they can't be changed.");
+    throw refuse("conflict", "parcels_with_driver", "These bags have already left the warehouse, so they can't be changed.");
   }
 }
 

@@ -21,7 +21,7 @@ export function ProvingScreen() {
   return (
     <Card className="max-w-md">
       <CardHeader>
-        <CardTitle>Your shop record</CardTitle>
+        <CardTitle>Your warehouse record</CardTitle>
         <CardDescription>
           The platform's own record of you - proves this console reaches the backend as you.
         </CardDescription>
@@ -30,7 +30,7 @@ export function ProvingScreen() {
         {isPending ? (
           <Loading>
             <dl className="space-y-2 text-sm">
-              {["Subject", "Email", "Roles", "Status", "Shop"].map((label, i) => (
+              {["Subject", "Email", "Roles", "Status", "Warehouse"].map((label, i) => (
                 <Row key={label} label={label} value={<Bone className={`max-w-48 ${boneWidth(i)}`} />} />
               ))}
             </dl>
@@ -44,7 +44,7 @@ export function ProvingScreen() {
               <Row label="Email" value={data.email ?? "-"} />
               <Row label="Roles" value={data.roles.length > 0 ? data.roles.join(", ") : "-"} />
               <Row label="Status" value={data.status} />
-              <Row label="Shop" value={data.shop ? `${data.shop.name} (${data.shop.code})` : "-"} />
+              <Row label="Warehouse" value={data.shop ? `${data.shop.name} (${data.shop.code})` : "-"} />
             </dl>
 
             {data.roles.length === 0 ? (

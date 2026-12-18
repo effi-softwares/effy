@@ -34,7 +34,7 @@ export function FinishProductScreen({ productId }: { productId: string }) {
   if (product.isError) return <ErrorState error={product.error} onRetry={() => void product.refetch()} />
   if (product.isPending) return <EffyProductFormSkeleton />
   if (!product.data.effySettingUp) {
-    return <ErrorState error={new Error("This product is the shop's now; Effy can no longer edit its content.")} />
+    return <ErrorState error={new Error("This product is the warehouse's now; Effy can no longer edit its content.")} />
   }
   return (
     <EffyProductForm

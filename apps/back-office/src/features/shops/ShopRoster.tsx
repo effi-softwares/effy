@@ -22,17 +22,17 @@ import { useUpdateShopUser } from "./queries"
 import { formatTime } from "./shopText"
 
 const ROLE_LABELS: Record<ShopRole, string> = {
-  shop_manager: "Shop manager",
-  shop_staff: "Shop staff",
+  shop_manager: "Warehouse manager",
+  shop_staff: "Warehouse staff",
 }
 
 export function ShopRoster({ shop, canManage, onAdd }: { shop: ShopDetail; canManage: boolean; onAdd: () => void }) {
   const activeManagerCount = shop.users.filter((u) => u.status === "active" && u.roles.includes("shop_manager")).length
 
   return (
-    <Panel tour="shop.team"
+    <Panel tour="warehouse.team"
       title="Team"
-      description="Operators provisioned for this shop. They sign in to the shop console with a six-digit code."
+      description="Operators provisioned for this warehouse. They sign in to the warehouse console with a six-digit code."
       actions={
         canManage ? (
           <Button variant="outline" size="sm" onClick={onAdd}>
@@ -62,7 +62,7 @@ export function ShopRoster({ shop, canManage, onAdd }: { shop: ShopDetail; canMa
   )
 }
 
-/** A shop's team, shown whole (103 FR-024: a capped set) and sorted in the browser. */
+/** A warehouse's team, shown whole (103 FR-024: a capped set) and sorted in the browser. */
 function rosterColumns(shopId: string, canManage: boolean, activeManagerCount: number): EffyColumnDef<ShopUser>[] {
   return [
     {
@@ -186,7 +186,7 @@ function RosterControls({
       {isLastActiveManager ? (
         <p className="flex items-center gap-1 text-xs font-medium text-foreground">
           <AlertTriangle className="size-3" />
-          Only active manager - changing this leaves the shop without one.
+          Only active manager - changing this leaves the warehouse without one.
         </p>
       ) : null}
     </div>

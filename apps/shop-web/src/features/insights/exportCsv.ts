@@ -4,7 +4,7 @@ import { freshness, RANGE_TITLE } from "./model"
 
 export function insightsCsv(dto: ShopInsightsDTO, now = Date.now()): string {
   const rows: string[][] = [
-    ["Effy shop insights", RANGE_TITLE[dto.range]],
+    ["Effy warehouse insights", RANGE_TITLE[dto.range]],
     ["Window", `${dto.window.from} to ${dto.window.to}`],
     ["Compared with", `${dto.comparison.from} to ${dto.comparison.to}`],
     ["Figures", freshness(dto.computedAt, now)],

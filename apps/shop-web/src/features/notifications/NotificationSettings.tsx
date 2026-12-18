@@ -63,7 +63,7 @@ export function NotificationSettingsScreen() {
         <SettingsSection
           tour="notifications.categories"
           title="Always in your inbox"
-          description="Everything Effy tells your shop reaches the inbox of everyone who works here. These can't be turned off, so nobody misses one."
+          description="Everything Effy tells your warehouse reaches the inbox of everyone who works here. These can't be turned off, so nobody misses one."
         >
           <CategoryList />
         </SettingsSection>
@@ -116,7 +116,7 @@ const STATUS: Record<
     badge: <Badge variant="destructive">Blocked</Badge>,
   },
   "needs-install": {
-    title: "Add Effy Shop to your home screen first",
+    title: "Add Effy Warehouse to your home screen first",
     tone: "muted",
     icon: <MonitorSmartphone />,
     badge: <Badge variant="muted">Not set up</Badge>,
@@ -232,7 +232,7 @@ function StateHelp({ state }: { state: State }) {
                 Tap <Share className="inline size-4 align-text-bottom" aria-label="Share" /> Share, then{" "}
                 <span className="font-medium">Add to Home Screen</span>.
               </li>
-              <li>Open Effy Shop from the home screen.</li>
+              <li>Open Effy Warehouse from the home screen.</li>
               <li>Come back to Settings › Notifications and turn them on.</li>
             </ol>
           </AlertDescription>
@@ -336,7 +336,7 @@ function TypeList({ state }: { state: State }) {
                       {managersOnly ? <Badge variant="quiet">Managers only</Badge> : null}
                     </span>
                   }
-                  hint={managersOnly && !isManager ? "Only sent to shop managers." : undefined}
+                  hint={managersOnly && !isManager ? "Only sent to warehouse managers." : undefined}
                 >
                   <Switch
                     id={`notif-${t.type}`}

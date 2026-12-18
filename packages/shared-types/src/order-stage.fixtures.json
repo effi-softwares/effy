@@ -44,5 +44,9 @@
     "delivered": 4,
     "attempt_failed": 3,
     "sent_by_courier": 3
+  },
+  "courierTracking": {
+    "track": "Track parcel",
+    "byEmail": "Tracking will follow by email"
   }
 }

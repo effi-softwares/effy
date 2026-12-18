@@ -21,8 +21,8 @@ const CONFLICT_WORDS: Record<string, string> = {
   archived: "An archived product cannot be held.",
   product_held: "The product is held, so this size cannot go on sale. Release the product first.",
   last_variant: "This is the last size on sale. Take the product off sale instead.",
-  not_effy_owned: "This product now belongs to the shop; Effy can no longer edit its content.",
-  shop_not_active: "This shop is not active.",
+  not_effy_owned: "This product now belongs to the warehouse; Effy can no longer edit its content.",
+  shop_not_active: "This warehouse is not active.",
   nothing_ready: "No row is ready to create.",
   import_state: "This import has moved on. It has been reloaded.",
 }

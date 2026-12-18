@@ -91,7 +91,7 @@ class HttpCollectionRepository(
             reads = com.effyshopping.driver.mobile.core.scan.ReadLog.drain(),
         )
         return request {
-            offline.withReplay(path, json.encodeToString(CollectRequest.serializer(), body), changeId, "Collect a shop stop", queued = { Collected(WriteOutcome.QUEUED) }) {
+            offline.withReplay(path, json.encodeToString(CollectRequest.serializer(), body), changeId, "Collect a warehouse stop", queued = { Collected(WriteOutcome.QUEUED) }) {
                 val r = api.post(path) { setBody(body) }.ensureSuccess().body<CollectResponse>()
                 Collected(WriteOutcome.SENT, remaining = r.remaining?.toInt() ?: 0)
             }

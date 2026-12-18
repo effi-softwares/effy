@@ -20,6 +20,11 @@ const CODE_TO_KEY: Record<string, string> = {
   OQ: "orders-queue",
   OT: "orders-table",
   OD: "order",
+  BT: "batch",
+  BL: "buy-list",
+  PK: "pack-sheets",
+  CS: "courier",
+  RB: "returns",
   C: "catalog",
   N: "product-new",
   P: "product",
@@ -41,7 +46,7 @@ const ROLE_MARKS = { Manager: ["shop_manager"] } as const
 
 describe("the shop console's tours (106)", () => {
   it("found the spec's inventory (the test must not pass vacuously)", () => {
-    expect(readTourInventory(SPEC).size).toBe(19)
+    expect(readTourInventory(SPEC).size).toBe(24)
   })
 
   it("are within the limits: titles ≤ 40, texts ≤ 220, ≤ 12 steps, unique keys", () => {

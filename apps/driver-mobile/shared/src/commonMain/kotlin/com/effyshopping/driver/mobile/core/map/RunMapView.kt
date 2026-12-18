@@ -78,7 +78,7 @@ import kotlin.math.sin
  * - The ground is a made-up street grid seeded by [seed] (the run id), so a run always looks the same.
  * - The route is straight lines between stops (across then up), solid where driven, dashed ahead; the van
  *  sits 45% along the current leg.
- * - Shops are blue rounded squares, customers green circles, the hub a dark square.
+ * - Warehouses are blue rounded squares, customers green circles, the hub a dark square.
  * - Motion (the route draws, dashes drift, pins pop in, the next stop pulses) only when [animate] and
  *  reduced motion is off.
  *
@@ -426,7 +426,7 @@ private fun Legend(map: RunMap, shop: Color, customer: Color, hub: Color, modifi
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (RunMapStop.Kind.SHOP in kinds) Key("Shops", shop, square = true)
+        if (RunMapStop.Kind.SHOP in kinds) Key("Warehouses", shop, square = true)
         if (RunMapStop.Kind.CUSTOMER in kinds) Key("Customers", customer, square = false)
         if (RunMapStop.Kind.HUB in kinds) Key("Hub", hub, square = true)
     }
@@ -446,7 +446,7 @@ fun runMapDescription(kind: String, hub: String?, map: RunMap, nextName: String?
     val customers = map.stops.count { it.kind == RunMapStop.Kind.CUSTOMER }
     val done = map.stops.count { it.kind != RunMapStop.Kind.HUB && it.status == RunMapStop.Status.DONE }
     val places = listOfNotNull(
-        shops.takeIf { it > 0 }?.let { if (it == 1) "1 shop" else "$it shops" },
+        shops.takeIf { it > 0 }?.let { if (it == 1) "1 warehouse" else "$it warehouses" },
         customers.takeIf { it > 0 }?.let { if (it == 1) "1 customer" else "$it customers" },
     ).joinToString(" and ")
     val from = hub?.takeIf { it.isNotBlank() }?.let { if (kind == "delivery") " from $it" else " ending at $it" } ?: ""

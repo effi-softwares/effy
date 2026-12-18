@@ -67,9 +67,9 @@ const queueColumns: EffyColumnDef<ReviewQueueItemDTO>[] = [
   },
   {
     id: "shop",
-    header: "Shop",
+    header: "Warehouse",
     cell: ({ row }) => <span className="text-muted-foreground">{row.original.shopName}</span>,
-    meta: { label: "Shop", sortKey: "shop" },
+    meta: { label: "Warehouse", sortKey: "shop" },
   },
   {
     id: "kind",
@@ -146,7 +146,7 @@ export function ReviewQueueScreen() {
       header={
         <PageHeader
           title="Product review"
-          description="New products and changes shops send to Effy. Customers see nothing new until it is approved."
+          description="New products and changes warehouses send to Effy. Customers see nothing new until it is approved."
           actions={
             first ? (
               <Button asChild>
@@ -196,7 +196,7 @@ function Queue({ viewSelect, search }: { viewSelect: React.ReactNode; search: Re
       empty={{
         icon: CircleCheck,
         title: "Nothing is waiting",
-        description: "Every product and change a shop has submitted has been decided.",
+        description: "Every product and change a warehouse has submitted has been decided.",
       }}
       toolbar={
         <>
@@ -212,8 +212,8 @@ function Queue({ viewSelect, search }: { viewSelect: React.ReactNode; search: Re
             }))}
           />
           <Facet
-            label="Shop"
-            anyLabel="All shops"
+            label="Warehouse"
+            anyLabel="All warehouses"
             value={state.view.filters.shopId ?? null}
             onChange={(v) => state.setFilter("shopId", v ?? undefined)}
             options={(shops.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))}
@@ -221,7 +221,7 @@ function Queue({ viewSelect, search }: { viewSelect: React.ReactNode; search: Re
           <SearchBox
             tour="review.search"
             label="Search review"
-            placeholder="Product or shop name"
+            placeholder="Product or warehouse name"
             value={state.draftQ}
             onChange={state.setQ}
           />
@@ -247,15 +247,15 @@ function MarginNotSet({ viewSelect, search }: { viewSelect: React.ReactNode; sea
     },
     {
       id: "shop",
-      header: "Shop",
+      header: "Warehouse",
       cell: ({ row }) => <span className="text-muted-foreground">{row.original.shopName}</span>,
-      meta: { label: "Shop", sortKey: "shop" },
+      meta: { label: "Warehouse", sortKey: "shop" },
     },
     {
       id: "price",
-      header: "Lowest shop price",
+      header: "Lowest warehouse price",
       cell: ({ row }) => money(row.original.shopPriceAmount),
-      meta: { label: "Lowest shop price", align: "numeric", priority: 2, phone: "trail" },
+      meta: { label: "Lowest warehouse price", align: "numeric", priority: 2, phone: "trail" },
     },
     {
       id: "since",
@@ -288,7 +288,7 @@ function MarginNotSet({ viewSelect, search }: { viewSelect: React.ReactNode; sea
       empty={{
         icon: CircleCheck,
         title: "Every product has a margin",
-        description: "Nothing on sale is selling at the shop's own price.",
+        description: "Nothing on sale is selling at the warehouse's own price.",
       }}
       above={
         <p className="text-sm text-muted-foreground">
@@ -299,8 +299,8 @@ function MarginNotSet({ viewSelect, search }: { viewSelect: React.ReactNode; sea
         <>
           {viewSelect}
           <Facet
-            label="Shop"
-            anyLabel="All shops"
+            label="Warehouse"
+            anyLabel="All warehouses"
             value={state.view.filters.shopId ?? null}
             onChange={(v) => state.setFilter("shopId", v ?? undefined)}
             options={(shops.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))}

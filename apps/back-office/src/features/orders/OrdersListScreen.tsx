@@ -191,7 +191,7 @@ export function OrdersListScreen() {
               options={deliveryDayOptions()}
             />
             <Facet
-              label="Shop"
+              label="Warehouse"
               value={f.shopId ?? null}
               onChange={(v) => state.setFilter("shopId", v ?? undefined)}
               options={(shops.data?.items ?? []).map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))}

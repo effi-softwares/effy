@@ -7,13 +7,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { FulfillmentStatus } from "./model"
 
 const transitionFulfillment = vi.hoisted(() => vi.fn())
+const cantSupply = vi.hoisted(() => vi.fn())
 vi.mock("./repo", () => ({
   transitionFulfillment,
+  cantSupply,
   listFulfillments: vi.fn(),
   getFulfillment: vi.fn(),
 }))
 
-import { CantSupplyDialog, StateActions, stateNote } from "./components/StateControl"
+import { CantSupplyDialog } from "./components/CantSupplyDialog"
+import { StateActions, stateNote } from "./components/StateControl"
 
 const target = (status: FulfillmentStatus) => ({ id: "f1", orderNumber: "EFY-10023", status })
 
@@ -34,16 +37,16 @@ describe("StateActions - the header's lifecycle control", () => {
     expect(transitionFulfillment).toHaveBeenCalledWith("f1", { to: "picking" })
   })
 
-  it("offers 'Mark ready for pickup' from picking", async () => {
+  it("offers 'Mark ready' from picking", async () => {
     wrap(<StateActions detail={target("picking")} />)
-    await userEvent.click(screen.getByRole("button", { name: /mark ready for pickup/i }))
+    await userEvent.click(screen.getByRole("button", { name: /^mark ready$/i }))
     expect(transitionFulfillment).toHaveBeenCalledWith("f1", { to: "ready_for_pickup" })
   })
 
   // `from` is state the operator acted on - it must never reach the wire.
   it("sends only the transition, never the source state", async () => {
     wrap(<StateActions detail={target("picking")} />)
-    await userEvent.click(screen.getByRole("button", { name: /mark ready for pickup/i }))
+    await userEvent.click(screen.getByRole("button", { name: /^mark ready$/i }))
     expect(transitionFulfillment.mock.calls[0]![1]).not.toHaveProperty("from")
   })
 
@@ -54,93 +57,65 @@ describe("StateActions - the header's lifecycle control", () => {
     expect(transitionFulfillment).toHaveBeenCalledWith("f1", { to: "picking" })
   })
 
-  it.each(["collected", "delivered", "unfulfillable", "withdrawn"] as const)("offers nothing once %s", (s) => {
+  it.each(["with_driver", "sent_by_courier", "delivered", "cant_supply", "withdrawn"] as const)("offers nothing once %s", (s) => {
     wrap(<StateActions detail={target(s)} />)
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 })
 
 describe("stateNote", () => {
-  it("says a cancelled order was cancelled, not that the shop failed", () => {
-    expect(stateNote("withdrawn")).toMatch(/the customer cancelled this order/i)
+  it("says a cancelled order was cancelled, not that the warehouse failed", () => {
+    expect(stateNote("withdrawn")).toMatch(/this order was cancelled/i)
     expect(stateNote("withdrawn")).not.toMatch(/couldn't supply|failed to/i)
   })
 
-  it("says what happens next after can't-supply", () => {
-    expect(stateNote("unfulfillable")).toMatch(/effy .* will refund the customer/i)
+  it("says the customer was refunded in full after can't supply", () => {
+    expect(stateNote("cant_supply")).toMatch(/refunded in full/i)
   })
 })
 
-// The console's "Cancel order", which is a can't-supply declaration
-
-describe("CantSupplyDialog (055 US6, 057 A3)", () => {
+// Can't supply (134): the whole order is cancelled and refunded at once, by a manager or staff.
+describe("CantSupplyDialog (134 B-08)", () => {
   beforeEach(() => {
-    transitionFulfillment.mockReset()
-    transitionFulfillment.mockResolvedValue({})
+    cantSupply.mockReset()
+    cantSupply.mockResolvedValue({ orderCancelled: true, refund: { status: "pending", amount: "57.80" } })
   })
 
   it("names the consequence before it acts", () => {
-    wrap(<CantSupplyDialog targets={[target("picking")]} open onOpenChange={() => { }} />)
-    expect(screen.getByText(/effy refunds the customer/i)).toBeInTheDocument()
+    wrap(<CantSupplyDialog target={target("picking")} open onOpenChange={() => {}} />)
+    expect(screen.getByText(/cancels the whole order and refunds the customer in full/i)).toBeInTheDocument()
     expect(screen.getByText(/can't be undone/i)).toBeInTheDocument()
-    expect(transitionFulfillment).not.toHaveBeenCalled()
+    expect(cantSupply).not.toHaveBeenCalled()
   })
 
-  it("sends the chosen reason", async () => {
+  it("sends the chosen reason from the fixed list", async () => {
     const onOpenChange = vi.fn()
-    wrap(<CantSupplyDialog targets={[target("picking")]} open onOpenChange={onOpenChange} />)
+    wrap(<CantSupplyDialog target={target("picking")} open onOpenChange={onOpenChange} />)
     await userEvent.click(
-      within(screen.getByRole("radiogroup", { name: /why can't you supply/i })).getByRole("radio", {
-        name: "Items damaged or unusable",
-      }),
+      within(screen.getByRole("radiogroup", { name: /why can't you supply/i })).getByRole("radio", { name: "Damaged or unfit" }),
     )
-    await userEvent.click(screen.getByRole("button", { name: /^can't supply it$/i }))
-    await waitFor(() =>
-      expect(transitionFulfillment).toHaveBeenCalledWith("f1", {
-        to: "unfulfillable",
-        reason: "Items damaged or unusable",
-      }),
-    )
+    await userEvent.click(screen.getByRole("button", { name: /^cancel and refund$/i }))
+    await waitFor(() => expect(cantSupply).toHaveBeenCalledWith("f1", { reason: "damaged", note: null }))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 
-  // A reason is required, here and in the database - "Other" asks for the words.
   it("cannot be declared as Other without saying what happened", async () => {
-    wrap(<CantSupplyDialog targets={[target("picking")]} open onOpenChange={() => { }} />)
+    wrap(<CantSupplyDialog target={target("picking")} open onOpenChange={() => {}} />)
     await userEvent.click(
-      within(screen.getByRole("radiogroup", { name: /why can't you supply/i })).getByRole("radio", {
-        name: /something else/i,
-      }),
+      within(screen.getByRole("radiogroup", { name: /why can't you supply/i })).getByRole("radio", { name: "Other" }),
     )
-    const confirm = screen.getByRole("button", { name: /^can't supply it$/i })
+    const confirm = screen.getByRole("button", { name: /^cancel and refund$/i })
     expect(confirm).toBeDisabled()
     await userEvent.type(screen.getByLabelText(/what happened\?/i), "the chiller failed")
     expect(confirm).toBeEnabled()
     await userEvent.click(confirm)
-    await waitFor(() =>
-      expect(transitionFulfillment).toHaveBeenCalledWith("f1", { to: "unfulfillable", reason: "the chiller failed" }),
-    )
+    await waitFor(() => expect(cantSupply).toHaveBeenCalledWith("f1", { reason: "other", note: "the chiller failed" }))
   })
 
-  it("in bulk, names each order and leaves out the ones already gone", async () => {
-    wrap(
-      <CantSupplyDialog
-        targets={[
-          { id: "a", orderNumber: "EFY-A", status: "received" },
-          { id: "b", orderNumber: "EFY-B", status: "picking" },
-          { id: "c", orderNumber: "EFY-C", status: "collected" },
-        ]}
-        open
-        onOpenChange={() => { }}
-      />,
-    )
-    expect(screen.getByText("EFY-A")).toBeInTheDocument()
-    expect(screen.getByText("EFY-B")).toBeInTheDocument()
-    expect(screen.queryByText("EFY-C")).not.toBeInTheDocument()
-    expect(screen.getByText(/1 selected order has already left your hands/i)).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole("button", { name: /^can't supply 2$/i }))
-    await waitFor(() => expect(transitionFulfillment).toHaveBeenCalledTimes(2))
-    expect(transitionFulfillment).not.toHaveBeenCalledWith("c", expect.anything())
+  it("says so when the order was already cancelled, and refunds nothing twice", async () => {
+    cantSupply.mockRejectedValue({ kind: "conflict", status: 409, type: "https://effy/problems/already_cancelled" })
+    wrap(<CantSupplyDialog target={target("picking")} open onOpenChange={() => {}} />)
+    await userEvent.click(screen.getByRole("button", { name: /^cancel and refund$/i }))
+    expect(await screen.findByText("This order was already cancelled.")).toBeInTheDocument()
   })
 })

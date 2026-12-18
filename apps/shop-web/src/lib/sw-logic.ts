@@ -29,7 +29,7 @@ const FALLBACK: PushData = {
   type: "unknown",
   notificationId: "",
   webPath: "/",
-  title: "Effy Shop",
+  title: "Effy Warehouse",
   body: "Something needs your attention.",
   tag: "effy",
   group: "orders",

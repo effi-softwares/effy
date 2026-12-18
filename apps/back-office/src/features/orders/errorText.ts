@@ -7,7 +7,7 @@ export const DAY_CHANGE_COPY: Record<ChangeDeliveryDayRefusal, string> = {
     "This order's day can no longer be changed: it is with a driver, delivered, cancelled or not delivered by Effy.",
   delivery_day_stale: "Someone changed this order's day a moment ago. The latest day is shown; check it and try again.",
   already_that_day: "That is already the order's delivery day.",
-  day_closed: "Effy does not deliver that day, or a shop in this order is closed or paused. Choose another day.",
+  day_closed: "Effy does not deliver that day, or a warehouse in this order is closed or paused. Choose another day.",
   day_out_of_range: "That day is too soon or more than 30 days ahead. Choose another day.",
 }
 

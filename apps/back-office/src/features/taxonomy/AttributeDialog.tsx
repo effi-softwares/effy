@@ -189,7 +189,7 @@ export function AttributeDialog({ attribute, onClose }: { attribute?: AttributeD
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="attr-help">Help text for shops</Label>
+            <Label htmlFor="attr-help">Help text for warehouses</Label>
             <Textarea
               id="attr-help"
               maxLength={200}
@@ -253,7 +253,7 @@ export function AttributeDialog({ attribute, onClose }: { attribute?: AttributeD
 
           {isNumber && unitFamily ? (
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">Units a shop may pick</legend>
+              <legend className="text-sm font-medium">Units a warehouse may pick</legend>
               <div className="flex flex-wrap gap-4">
                 {Object.keys(UNIT_FAMILIES[unitFamily].units).map((u) => (
                   <label key={u} className="flex items-center gap-2 text-sm">
@@ -404,7 +404,7 @@ export function AttributeDialog({ attribute, onClose }: { attribute?: AttributeD
             <SwitchRow
               id="attr-visible"
               label="Shown to customers"
-              hint="Off keeps it for Effy and the shop only."
+              hint="Off keeps it for Effy and the warehouse only."
               checked={customerVisible}
               onChange={setCustomerVisible}
             />
@@ -421,7 +421,7 @@ export function AttributeDialog({ attribute, onClose }: { attribute?: AttributeD
               label="Can be a variant option"
               hint={
                 canBeOption
-                  ? "Shops build sizes from its values (Flavour, Colour…)."
+                  ? "Warehouses build sizes from its values (Flavour, Colour…)."
                   : "Only a single choice can be a variant option."
               }
               checked={variantOption}

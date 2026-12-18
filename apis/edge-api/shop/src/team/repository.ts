@@ -131,7 +131,7 @@ export async function updateMember(
     const willBeActive = (patch.status ?? target.status) === "active";
     const otherManagers = team.rows.filter((m) => m.id !== staffId && m.status === "active" && m.is_manager).length;
     if (otherManagers === 0 && !(willBeManager && willBeActive)) {
-      throw new ProductError("conflict", "this shop would be left with no manager");
+      throw new ProductError("conflict", "this warehouse would be left with no manager");
     }
 
     if (patch.name !== undefined || statusChanged) {

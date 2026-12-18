@@ -79,8 +79,11 @@ export function printSheets(docs: readonly ShopPickListDTO[], title: string): nu
   return docs.length
 }
 
-/** Fetches and prints every sheet for the day or the package. */
-export async function printPackSheets(which: PackSheetsFor): Promise<{ printed: number }> {
+/** Fetches and prints every sheet for the day or the package. `found` > 0 with `printed` 0: the print window was blocked. */
+export async function printPackSheets(which: PackSheetsFor): Promise<{ found: number; printed: number }> {
   const docs = await fetchPackSheets(which)
-  return { printed: printSheets(docs, "Pack sheets") }
+  return { found: docs.length, printed: printSheets(docs, "Pack sheets") }
 }
+
+/** Blocked print window: the one sentence every print path says. */
+export const PRINT_BLOCKED = "Your browser blocked the print window. Allow pop-ups for this site and try again."

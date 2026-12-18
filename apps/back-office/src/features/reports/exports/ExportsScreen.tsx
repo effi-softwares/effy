@@ -29,7 +29,7 @@ const MONEY: { report: MoneyReport; label: string; description: string }[] = [
   { report: "sales", label: "Sales by day", description: "Orders, items, discounts, delivery fees and totals, card and points." },
   { report: "refunds", label: "Refunds", description: "Every refund, its kind and reason, to card and as points, and its status." },
   { report: "points", label: "Points ledger", description: "Every points entry: credited, spent, returned, expired." },
-  { report: "shops", label: "What each shop is owed", description: "At shop prices, for orders placed in the period, less what each was short of." },
+  { report: "shops", label: "What each warehouse is owed", description: "At warehouse prices, for orders placed in the period, less what each was short of." },
   // 130: the lines on the card provider's payouts that disputes caused.
   { report: "disputes", label: "Card disputes", description: "Money a dispute took or returned, on the day it moved, with the fee." },
 ]
@@ -67,7 +67,7 @@ export function ExportsScreen() {
     <>
       <PageHeader
         title="Exports"
-        description="Driver hours for payroll, and the money exports for paying shops and reconciling payments."
+        description="Driver hours for payroll, and the money exports for paying warehouses and reconciling payments."
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <label data-tour="exports.from" className="space-y-1 text-sm">

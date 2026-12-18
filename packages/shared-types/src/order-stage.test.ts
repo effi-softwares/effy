@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { ORDER_STAGE_TRACK, ORDER_STAGE_WORDS, orderStageStep, type OrderStage } from "./order-stage";
+import { COURIER_TRACKING_WORDS, ORDER_STAGE_TRACK, ORDER_STAGE_WORDS, orderStageStep, type OrderStage } from "./order-stage";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = JSON.parse(readFileSync(resolve(here, "order-stage.fixtures.json"), "utf8")) as {
   track: string[];
   words: Record<string, { label: string; note: string }>;
   steps: Record<string, number>;
+  courierTracking: { track: string; byEmail: string };
 };
 
 describe("the order's stage words (pilot fix 16)", () => {
@@ -18,6 +19,7 @@ describe("the order's stage words (pilot fix 16)", () => {
     expect([...ORDER_STAGE_TRACK]).toEqual(fixture.track);
     expect(ORDER_STAGE_WORDS).toEqual(fixture.words);
     for (const [stage, step] of Object.entries(fixture.steps)) expect(orderStageStep(stage as OrderStage)).toBe(step);
+    expect(COURIER_TRACKING_WORDS).toEqual(fixture.courierTracking);
   });
 
   it("never name a shop, a supplier or a package count", () => {
@@ -38,5 +40,10 @@ describe("the customer app's twin", () => {
       expect(block, `${stage} is missing from OrderStageWords.kt`).not.toBeNull();
       expect([block![1], block![2]].map((x) => x!.replace(/\\'/g, "'"))).toEqual([w.label, w.note]);
     }
+  });
+
+  it("says the same courier tracking words (134)", () => {
+    expect(kt).toContain(`const val TRACK_PARCEL = "${fixture.courierTracking.track}"`);
+    expect(kt).toContain(`const val TRACKING_BY_EMAIL = "${fixture.courierTracking.byEmail}"`);
   });
 });

@@ -16,7 +16,7 @@ describe("the shop welcome email", () => {
     await sendShopWelcome("al@effy.test", { name: "Al Jones", shopName: "Fitzroy Fresh", role: "shop_staff" });
     expect(sendEmail).toHaveBeenCalledWith(
       "shop-welcome",
-      { firstName: "Al", shopName: "Fitzroy Fresh", role: "Shop staff", shopUrl: "https://shop.dev.effyshopping.com" },
+      { firstName: "Al", shopName: "Fitzroy Fresh", role: "Warehouse staff", shopUrl: "https://shop.dev.effyshopping.com" },
       { to: "al@effy.test", audience: "shop" },
       expect.anything(),
     );

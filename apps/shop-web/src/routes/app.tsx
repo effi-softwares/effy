@@ -98,8 +98,8 @@ function AppShell() {
         devWarnings={import.meta.env.DEV}
       >
         <StaffShell
-          brand={{ name: "Effy Shop", surface: me?.shop?.name ?? "Shop console" }}
-          title="Effy Shop"
+          brand={{ name: "Effy Warehouse", surface: me?.shop?.name ?? "Warehouse console" }}
+          title="Effy Warehouse"
           groups={groups}
           counts={navBadges}
           onOpenSearch={() => setCommandPaletteOpen(true)}

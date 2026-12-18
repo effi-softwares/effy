@@ -403,7 +403,7 @@ function CreateFlow({ shopId, subject, onCancel, onCreated }: Props & { shopId: 
             form={form.data}
             imageUrl={imageUrl}
             price={previewPrice(draft)}
-            description="Sold under Effy's name. Shoppers never see which shop supplies it."
+            description="Sold under Effy's name. Shoppers never see which warehouse supplies it."
             note="Shown at your price. Effy sets what shoppers pay when it approves the product."
           />
         }

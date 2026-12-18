@@ -151,7 +151,7 @@ export function CatalogListScreen() {
       header={
         <PageHeader
           title="Catalog"
-          description="Your shop's products, prices and stock; new products and price changes need Effy's approval."
+          description="Your warehouse's products, prices and stock; new products and price changes need Effy's approval."
           actions={
             <>
               <Button asChild variant="outline">

@@ -6,7 +6,7 @@ import { sendEmail } from "@effy/emails/send";
 import type { ShopRole } from "./types";
 
 /** As back-office's roster says them. */
-const ROLE_WORDS: Record<ShopRole, string> = { shop_manager: "Shop manager", shop_staff: "Shop staff" };
+const ROLE_WORDS: Record<ShopRole, string> = { shop_manager: "Warehouse manager", shop_staff: "Warehouse staff" };
 
 export async function sendShopWelcome(to: string, person: { name: string; shopName: string; role: ShopRole }): Promise<void> {
   await sendEmail(

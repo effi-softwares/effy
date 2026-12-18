@@ -64,16 +64,16 @@ function productColumns(onMargin: ((p: Row) => void) | null): EffyColumnDef<Row>
     },
     {
       id: "shop",
-      header: "Shop",
+      header: "Warehouse",
       cell: ({ row }) => (
         <>
           {row.original.shop.name}
           {row.original.shop.status !== "active" ? (
-            <span className="mt-0.5 block text-sm text-muted-foreground">Shop {row.original.shop.status}</span>
+            <span className="mt-0.5 block text-sm text-muted-foreground">Warehouse {row.original.shop.status}</span>
           ) : null}
         </>
       ),
-      meta: { label: "Shop", priority: 2, sortKey: "shop" },
+      meta: { label: "Warehouse", priority: 2, sortKey: "shop" },
     },
     {
       id: "aisle",
@@ -88,9 +88,9 @@ function productColumns(onMargin: ((p: Row) => void) | null): EffyColumnDef<Row>
     { id: "sizes", header: "Sizes", cell: ({ row }) => row.original.variantCount, meta: { label: "Sizes", align: "numeric", priority: 3, phone: "hide" } },
     {
       id: "shopPrice",
-      header: "Shop price",
+      header: "Warehouse price",
       cell: ({ row }) => from(row.original, row.original.shopPriceFrom),
-      meta: { label: "Shop price", align: "numeric", priority: 2, phone: "hide" },
+      meta: { label: "Warehouse price", align: "numeric", priority: 2, phone: "hide" },
     },
     {
       id: "customerPrice",
@@ -279,7 +279,7 @@ export function ProductsListScreen({ search }: { search: Record<string, unknown>
             }
             : undefined
         }
-        empty={{ icon: PackageSearch, title: "No products here", description: "Products appear here as shops add them." }}
+        empty={{ icon: PackageSearch, title: "No products here", description: "Products appear here as warehouses add them." }}
         above={result ? <BulkResult result={result} names={names} onDismiss={() => setResult(null)} /> : null}
         toolbar={
           <>
@@ -295,8 +295,8 @@ export function ProductsListScreen({ search }: { search: Record<string, unknown>
               }))}
             />
             <Facet
-              label="Shop"
-              anyLabel="All shops"
+              label="Warehouse"
+              anyLabel="All warehouses"
               value={f.shopId ?? null}
               onChange={(v) => state.setFilter("shopId", v ?? undefined)}
               options={(shops.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))}

@@ -76,7 +76,7 @@ export const PERMISSIONS: readonly { what: string; rule: Rule }[] = [
   { what: "Reply to feedback", rule: canReplyFeedback },
   { what: "Manage drivers and clearances", rule: canManageDrivers },
   { what: "Manage vehicles", rule: canManageVehicles },
-  { what: "Manage shops and their operators", rule: canManageShops },
+  { what: "Manage warehouses and their operators", rule: canManageShops },
   { what: "Approve products and set margins", rule: canDecideReview },
   { what: "Edit categories and attributes", rule: canManageTaxonomy },
   { what: "Manage promotion codes and order rules", rule: canManagePromotions },

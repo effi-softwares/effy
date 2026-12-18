@@ -71,10 +71,22 @@ function today(over: Partial<ShopTodayDTO> = {}): ShopTodayDTO {
       readyForPickup: 5,
       lowStock: { skus: 4, outOfStock: 1 },
     },
-    packages: {
-      effy_driver: { ...zero(), preparing: 5, ready: 5, at_hub: 7, delivered: 3 },
-      courier: { ...zero(), with_carrier: 2 },
+    // 11 am in Melbourne: the batch is fixed by 2 pm.
+    batch: {
+      date: "2026-09-14",
+      state: "fixed",
+      cutoffAt: "2026-09-14T01:00:00.000Z",
+      fixedAt: "2026-09-14T01:00:00.000Z",
+      counts: {
+        total: 22,
+        byStatus: { ...zero(), preparing: 5, ready: 5, with_driver: 7, delivered: 3, sent_by_courier: 2 },
+        effy: 20,
+        courier: 2,
+        waitingForRest: 0,
+      },
     },
+    courierToSend: 0,
+    bagsComing: 0,
     picking: [
       {
         fulfillmentId: "f-p1",
@@ -85,12 +97,10 @@ function today(over: Partial<ShopTodayDTO> = {}): ShopTodayDTO {
         deliveredBy: "effy_driver",
       },
     ],
-    late: [],
     outOfStock: [
       { productId: "p5", variantId: "v5", name: "Beeswax wrap set", soldLast7Days: 17, since: inMinutes(-60) },
     ],
     outOfStockMore: 0,
-    refunds: [],
     selling: [{ productId: "p1", name: "Sourdough loaf", units: 9, stockLeft: 0 }],
     catalog: { missingDetails: 3, inReview: 2, sentBack: 0 },
     events: [
@@ -132,49 +142,30 @@ function wrap(children: ReactNode) {
 }
 
 describe("the sentence", () => {
-  it("says how many orders wait to be picked, and what costs sales", () => {
+  it("after the cut-off, says how many packages are still to pack, and what else needs someone", () => {
     const b = briefOf(today(), nowMs)
     expect(b.tone).toBe("warn")
-    expect(b.label).toBe("Orders to pick")
-    expect(b.lead.map((p) => p.text).join("")).toBe("3 orders waiting to be picked.")
-    expect(b.rest.map((p) => p.text).join("")).toBe("Beeswax wrap set is out of stock.")
+    expect(b.label).toBe("Packing today’s batch")
+    expect(b.lead.map((p) => p.text).join("")).toBe("5 packages still to pack for today.")
+    expect(b.rest.map((p) => p.text).join("")).toBe("Beeswax wrap set has none on the shelf.")
   })
 
-  it("puts orders that missed a driver first, on a rose ground", () => {
-    const b = briefOf(
-      today({
-        late: [
-          {
-            fulfillmentId: "f9",
-            orderNumber: "EFY-1",
-            units: 3,
-            missedRunAt: inMinutes(-90),
-            stage: "picking",
-            picker: "Jo",
-          },
-        ],
-      }),
-      nowMs,
+  it("before the cut-off, says when orders close and how big the batch is so far", () => {
+    const t = today({ courierToSend: 2, bagsComing: 1 })
+    const b = briefOf({ ...t, batch: { ...t.batch, state: "preview", cutoffAt: inMinutes(48), fixedAt: null } }, nowMs)
+    expect(b.tone).toBe("quiet")
+    expect(b.stopped).toBe(false)
+    expect(b.lead.map((p) => p.text).join("")).toBe("Orders close at 2:48 pm, in 48 min. 22 packages in today’s batch so far.")
+    expect(b.rest.map((p) => p.text).join("")).toBe(
+      "2 courier parcels are packed and waiting to be sent, and 1 bag is coming back after a failed delivery, and Beeswax wrap set has none on the shelf.",
     )
-    expect(b.stopped).toBe(true)
-    expect(b.lead.map((p) => p.text).join("")).toBe("1 order missed the 12:30 pm Effy driver.")
-    expect(b.rest[0]!.text).toBe("Finish it first. ")
   })
 
-  it("says everything is packed when it is", () => {
-    const b = briefOf(
-      today({
-        backlog: {
-          awaitingPick: { orders: 0, units: 0, oldestPaidAt: null },
-          readyForPickup: 4,
-          lowStock: { skus: 0, outOfStock: 0 },
-        },
-        outOfStock: [],
-      }),
-      nowMs,
-    )
+  it("says the batch is packed when it is", () => {
+    const t = today({ outOfStock: [] })
+    const b = briefOf({ ...t, batch: { ...t.batch, counts: { ...t.batch.counts, byStatus: { ...t.batch.counts.byStatus, preparing: 0 } } } }, nowMs)
     expect(b.tone).toBe("good")
-    expect(b.lead[0]!.text).toBe("Everything is packed.")
+    expect(b.lead[0]!.text).toBe("Today’s batch is packed.")
     expect(b.rest.map((p) => p.text).join("")).toBe("Nothing else needs you right now.")
   })
 
@@ -194,7 +185,8 @@ describe("needs you", () => {
   it("ranks in three tiers and folds the rows at zero into one line", () => {
     const tiers = tiersOf(needsRows(today(), [], nowMs))
     expect(tiers.map((t) => t.live.map((r) => r.id))).toEqual([["pick"], ["oos"], ["low", "details", "review"]])
-    expect(tiers[0]!.clear.map((r) => r.id)).toEqual(["late"])
+    expect(tiers[0]!.clear.map((r) => r.id)).toEqual(["courier"])
+    expect(tiers[1]!.clear.map((r) => r.id)).toEqual(["returns"])
     // In review with Effy is information, never "all clear".
     expect(tiers[2]!.clear.map((r) => r.id)).toEqual(["sentBack"])
   })
@@ -238,7 +230,7 @@ describe("the page", () => {
     for (const title of [
       "Needs you",
       "Being picked now",
-      "Where today’s orders are",
+      "Today’s batch",
       "Orders today",
       "Selling today",
       "Just happened",
@@ -246,7 +238,7 @@ describe("the page", () => {
       expect(screen.getByRole("heading", { name: title })).toBeInTheDocument()
     }
     expect(screen.getByText(/Kim Tran/)).toBeInTheDocument()
-    expect(screen.getAllByText("Out of stock").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("None on shelf").length).toBeGreaterThan(0)
   })
 
   it("says sales couldn't load, and keeps everything else", async () => {
@@ -293,8 +285,8 @@ describe("the words", () => {
       words: "came in",
       note: "1 item · Courier",
     })
-    expect(
-      eventWords({ id: "x", at: NOW, kind: "collected", orders: 7, fulfillmentId: null, orderNumber: null }).words,
-    ).toBe("7 orders collected")
+    expect(eventWords({ id: "x", at: NOW, kind: "left", fulfillmentId: "f", orderNumber: "EFY-2" }).words).toBe(
+      "left the warehouse",
+    )
   })
 })

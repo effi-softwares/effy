@@ -129,6 +129,17 @@ describe.skipIf(!RUN)("134 - package status on the order reads (real migrations)
       [p.sfId],
     );
     expect(await statusOf(p.orderId)).toMatchObject({ status: "cancelled", detail: "Couldn't supply" });
+    // 134: the order says why, once, naming the warehouse.
+    const o = (await getOrder(p.orderId))!;
+    expect(o.cancelCause).toBe("cant_supply");
+    expect(o.cantSupplyWarehouse).toEqual(expect.any(String));
+  });
+
+  it("an order nobody cancelled has no cancel cause", async () => {
+    const p = await aPackage("picking");
+    const o = (await getOrder(p.orderId))!;
+    expect(o.cancelCause).toBeNull();
+    expect(o.cantSupplyWarehouse).toBeNull();
   });
 
   it("pilot fix 23 - a delivered package shows the driver's proof: how, who, when and a signed picture", async () => {

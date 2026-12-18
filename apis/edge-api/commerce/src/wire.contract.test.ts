@@ -155,3 +155,30 @@ describe("an order line", () => {
     );
   });
 });
+
+describe("a sent courier order (134)", () => {
+  it("carries the tracking links and nothing that names a warehouse, counts the parts or says where each is", async () => {
+    const orders = createOrdersService({
+      repo: {
+        stages: async (ids) => new Map(ids.map((id) => [id, "sent_by_courier" as const])),
+        deliveryPhotos: async () => [],
+        get: async () => ({
+          id: "11111111-1111-4111-8111-111111111111", order_number: "EFY-2", status: "paid", placed_at: null, delivery_address: {}, billing_address: null,
+          delivery_handover: null, delivery_note: null, item_subtotal_amount: "13.00", discount_amount: "0.00", promo_code: null, delivery_discount_amount: "0.00", promotions: null,
+          delivery_fee_amount: "9.00", delivery_fee_lines: [], delivery_type: "courier", delivery_date: null, courier_estimate: "usually 3-5 business days",
+          grand_total_amount: "22.00", currency: "AUD", payment_status: "succeeded",
+        }),
+        items: async () => [],
+        fulfillments: async () => [],
+        courierTracking: async () => ["https://track.example.com/1", "https://track.example.com/2"],
+        paymentMethod: async () => null, refunds: async () => [], list: async () => [],
+      },
+      imageAddress: async () => null,
+    });
+    const order = await orders.get({ log: { warn: () => undefined } } as never, "c", "11111111-1111-4111-8111-111111111111");
+    expect(order.stage).toBe("sent_by_courier");
+    expect(order.courierTracking).toEqual(["https://track.example.com/1", "https://track.example.com/2"]);
+    const wire = JSON.stringify(order).toLowerCase();
+    for (const banned of ["warehouse", "shop", "shopname", "shopid", "parts", "packagecount"]) expect(wire).not.toContain(`"${banned}`);
+  });
+});

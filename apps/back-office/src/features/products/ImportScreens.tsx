@@ -100,7 +100,7 @@ const importColumns: EffyColumnDef<ProductImportSummaryDTO>[] = [
     ),
     meta: { label: "File", identifying: true, phone: "primary", sortKey: "file" },
   },
-  { id: "shop", header: "Shop", cell: ({ row }) => row.original.shop.name, meta: { label: "Shop" } },
+  { id: "shop", header: "Warehouse", cell: ({ row }) => row.original.shop.name, meta: { label: "Warehouse" } },
   {
     id: "state",
     header: "State",
@@ -181,8 +181,8 @@ export function ImportsScreen() {
     <>
       <PageHeader
         back={BACK}
-        title="Import a shop's list"
-        description="Effy creates a shop's products from its spreadsheet. Every row is checked first; nothing is created until you say so."
+        title="Import a warehouse's list"
+        description="Effy creates a warehouse's products from its spreadsheet. Every row is checked first; nothing is created until you say so."
       />
 
       {canManage ? (
@@ -190,7 +190,7 @@ export function ImportsScreen() {
           <div className="grid gap-5">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="import-shop">For which shop</Label>
+                <Label htmlFor="import-shop">For which warehouse</Label>
                 <Select
                   value={shopId}
                   onValueChange={(next) => {
@@ -198,7 +198,7 @@ export function ImportsScreen() {
                   }}
                 >
                   <SelectTrigger id="import-shop" className="w-full">
-                    <SelectValue placeholder="Choose a shop…" />
+                    <SelectValue placeholder="Choose a warehouse…" />
                   </SelectTrigger>
                   <SelectContent>
                     {(shops.data?.items ?? [])
@@ -255,7 +255,7 @@ export function ImportsScreen() {
                 type="file"
                 accept=".xlsx,.csv"
                 className="sr-only"
-                aria-label="The shop's list"
+                aria-label="The warehouse's list"
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   e.target.value = ""
@@ -325,8 +325,8 @@ export function ImportsScreen() {
           toolbar={
             <>
               <Facet
-                label="Shop"
-                anyLabel="All shops"
+                label="Warehouse"
+                anyLabel="All warehouses"
                 value={historyState.view.filters.shopId ?? null}
                 onChange={(v) => historyState.setFilter("shopId", v ?? undefined)}
                 options={(shops.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))}
@@ -417,7 +417,7 @@ function Import({ i }: { i: ProductImportDTO }) {
       />
 
       {i.repeatOf ? (
-        <Callout tone="info" title="This file was imported for this shop before">
+        <Callout tone="info" title="This file was imported for this warehouse before">
           On {moment(i.repeatOf.createdAt)}.{" "}
           <Link to="/products/imports/$importId" params={{ importId: i.repeatOf.importId }} className="link">
             Open that import
