@@ -1,75 +1,48 @@
-import { useState } from "react"
+import { CalendarDays, MessageSquare, MousePointerClick, Truck } from "lucide-react"
 
-import { CalendarClock, Info, MessageSquare, Truck } from "lucide-react"
-
-import { asapSentence, courierEstimateSentence } from "@effy/shared-types"
+import { courierSentence, DELIVERED_BY_WORDS } from "@effy/shared-types"
 import { InspectorRows } from "@effy/web-kit/patterns"
 
-import { ChangeDeliveryWindowDialog } from "./ChangeDeliveryWindowDialog"
-import { CourierCollection } from "./CourierCollection"
-import { DeliverByEffyDialog } from "./DeliverByEffyDialog"
-import { SendByCourierDialog } from "./SendByCourierDialog"
-import { DELIVERY_REASON_LABEL, deliveryTypeText, PROMISE_LABEL, type OrderDetail } from "../model"
+import { ChangeDayDialog } from "./ChangeDayDialog"
+import { DELIVERY_CHOICE_LABEL, formatDeliveryDay, type OrderDetail } from "../model"
 
-export type DeliveryMove = "courier" | "effy" | "retime"
-
+/**
+ * The order's delivery, as staff read it (133, FR-030): the day, who delivers ("Effy driver" / "Courier") and - beside it -
+ * the fee lines. No window, no move between Effy and courier, no courier service: those are gone. "Change day" is the one
+ * action, offered by the page (its section head, More, the action bar) when the server says the day may change.
+ */
 export function DeliveryTypeSection({
   order,
-  canChangeCollection = false,
-  canMove = false,
-  moving: movingProp,
-  onMovingChange,
+  changingDay = false,
+  onChangingDayChange,
   children,
 }: {
   order: OrderDetail
-  canChangeCollection?: boolean
-  canMove?: boolean
-  moving?: DeliveryMove | null
-  onMovingChange?: (m: DeliveryMove | null) => void
+  changingDay?: boolean
+  onChangingDayChange?: (open: boolean) => void
   children?: React.ReactNode
 }) {
-  const [ownMoving, setOwnMoving] = useState<DeliveryMove | null>(null)
-  const moving = movingProp !== undefined ? movingProp : ownMoving
-  const setMoving = onMovingChange ?? setOwnMoving
-
-  // The page says where to move it (its section head, More, the action bar); this holds the dialogs and the facts.
+  const courier = order.deliveryType === "courier"
   return (
     <div className="grid gap-6">
       <div className="grid gap-2">
-        <h3 className="text-[13px] font-semibold">Sold as</h3>
+        <h3 className="text-[13px] font-semibold">Delivery</h3>
         <InspectorRows
           rows={[
             {
               key: "by",
               icon: Truck,
               label: "Delivered by",
-              value: deliveryTypeText(order.deliveryType),
+              value: courier ? DELIVERED_BY_WORDS.courier : DELIVERED_BY_WORDS.effy_driver,
             },
-            ...(order.promise
-              ? [{ key: "promise", icon: CalendarClock, label: "Sold as", value: PROMISE_LABEL[order.promise] }]
+            ...(!courier && order.deliveryDate
+              ? [{ key: "day", icon: CalendarDays, label: "Delivery day", value: formatDeliveryDay(order.deliveryDate) }]
               : []),
-            ...(order.courierEstimate
-              ? [
-                  {
-                    key: "told",
-                    icon: MessageSquare,
-                    label: "Customer was told",
-                    value: courierEstimateSentence(order.courierEstimate),
-                  },
-                ]
+            ...(!courier && order.deliveryChoice
+              ? [{ key: "choice", icon: MousePointerClick, label: "Chosen as", value: DELIVERY_CHOICE_LABEL[order.deliveryChoice] }]
               : []),
-            ...(order.promise === "asap" && order.asapEstimate
-              ? [
-                  {
-                    key: "asap",
-                    icon: MessageSquare,
-                    label: "Customer was told",
-                    value: asapSentence(order.asapEstimate),
-                  },
-                ]
-              : []),
-            ...(order.deliveryTypeReason
-              ? [{ key: "why", icon: Info, label: "Why", value: DELIVERY_REASON_LABEL[order.deliveryTypeReason] }]
+            ...(courier && order.courierEstimate
+              ? [{ key: "told", icon: MessageSquare, label: "Customer was told", value: courierSentence(order.courierEstimate) }]
               : []),
           ]}
         />
@@ -77,26 +50,14 @@ export function DeliveryTypeSection({
 
       {children}
 
-      {canMove ? (
-        <>
-          <SendByCourierDialog
-            orderId={order.id}
-            open={moving === "courier"}
-            onOpenChange={(o) => setMoving(o ? "courier" : null)}
-          />
-          <DeliverByEffyDialog
-            orderId={order.id}
-            open={moving === "effy"}
-            onOpenChange={(o) => setMoving(o ? "effy" : null)}
-          />
-          <ChangeDeliveryWindowDialog
-            orderId={order.id}
-            open={moving === "retime"}
-            onOpenChange={(o) => setMoving(o ? "retime" : null)}
-          />
-        </>
+      {order.canChangeDay && order.deliveryDate && onChangingDayChange ? (
+        <ChangeDayDialog
+          orderId={order.id}
+          currentDay={order.deliveryDate}
+          open={changingDay}
+          onOpenChange={onChangingDayChange}
+        />
       ) : null}
-      <CourierCollection order={order} canChange={canChangeCollection} />
     </div>
   )
 }

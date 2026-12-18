@@ -1,6 +1,6 @@
 // Every money value, quantity and date is formatted here: SES templates cannot format.
 import {
-  ARRIVAL_UNCONFIRMED, asapSentence, courierEstimateSentence, customerWebUrlFor, DELIVERY_WINDOW_WORDS, courierLines, DELIVERY_FEE_LINE_LABEL, formatArrival,
+  arrivesLine, courierSentence, customerWebUrlFor, DELIVERY_FEE_LINE_LABEL,
   type DeliveryFeeLineKind,
   OPERATING_TZ,
 } from "@effy/shared-types";
@@ -9,7 +9,7 @@ import { identityFromEnv, MailConfigError, type DataFor } from "@effy/emails";
 import { sendEmail } from "@effy/emails/send";
 
 import type { PendingReceipt, ReceiptSendResult } from "./drain";
-import { loadReceipt, type ReceiptArrivalRow, type ReceiptItemRow } from "./repository";
+import { loadReceipt, type ReceiptItemRow } from "./repository";
 
 /** "Today" is the shopper's day, not the server's. */
 const TZ = OPERATING_TZ;
@@ -65,81 +65,23 @@ function formatPlacedAt(iso: string | null): string {
   }).format(d);
 }
 
-/** The customer's words for a window today / on a later day. */
-const METHOD_LABEL: Record<string, string> = { same_day: "Same-day", standard: "Standard" };
-
-/**
- * An Effy order has one window, so every package carries the same promise; the rows come promised
- * first. Worded by `formatArrival`, as the confirmation and order pages are; with no promise it says
- * so rather than inventing a date.
- */
 /** "4 pm" never breaks across lines in the headline. */
 export const keepTimes = (s: string) => s.replace(/(\d) (am|pm)\b/g, "$1\u00a0$2")
 
-export function arrivalText(
-  arrivals: ReceiptArrivalRow[],
-  now: Date = new Date(),
-): { estimate: string; method: string } {
-  const first = arrivals[0];
-  if (!first) return { estimate: UNCONFIRMED, method: "" };
-
-  const method = METHOD_LABEL[first.method] ?? "";
-  const text = formatArrival({
-    promisedFrom: first.promised_from,
-    promisedTo: first.promised_to,
-    windowStart: first.window_start ? first.window_start.toISOString() : null,
-    windowEnd: first.window_end ? first.window_end.toISOString() : null,
-  }, now);
-  if (text === ARRIVAL_UNCONFIRMED) return { estimate: UNCONFIRMED, method };
-
-  // Mid-sentence ("Arriving …"), so "Today" reads as "today".
-  return { estimate: midSentence(text), method };
-}
-
 /**
- * When it arrives (the email's big fact), a note when the fact needs one, and the preheader. A courier order never reads
- * its packages ("standard" is routing): it says who delivers and the estimate sold, in the checkout's own sentences (`courierLines`).
+ * When it arrives (the email's big fact) and the preheader, in the one list's words (133): an Effy order by its day
+ * (`arrivesLine`), a courier order by the estimate it was sold, always said as an estimate (`courierSentence`).
  */
 export function deliveryVars(
-  order: { delivery_type?: string | null; courier_estimate?: string | null; delivery_promise?: string | null; asap_estimate?: string | null },
-  arrivals: ReceiptArrivalRow[],
+  order: { delivery_type?: string | null; courier_estimate?: string | null; delivery_date?: string | null },
   now: Date = new Date(),
-): { arrival: string; arrivalNote?: string; preheader: string } {
-  if (order.delivery_type === "courier" && order.courier_estimate) {
-    return {
-      arrival: keepTimes(capitalise(order.courier_estimate)),
-      arrivalNote: courierLines(order.courier_estimate).join(" "),
-      preheader: courierEstimateSentence(order.courier_estimate),
-    };
+): { arrival: string; preheader: string } {
+  if (order.delivery_type === "courier") {
+    const sentence = courierSentence(order.courier_estimate ?? "");
+    return { arrival: sentence, preheader: `${sentence}.` };
   }
-  // Asap was told an estimate, never the planned day.
-  if (order.delivery_promise === "asap" && order.asap_estimate) {
-    const sentence = asapSentence(order.asap_estimate);
-    return { arrival: DELIVERY_WINDOW_WORDS.asapEstimatePrefix.replace(/\s*-\s*$/, ""), arrivalNote: `${capitalise(order.asap_estimate)}.`, preheader: `${sentence}.` };
-  }
-  // A day with no time: never the hours of the window it rides.
-  if (order.delivery_promise === "day") {
-    const arrival = arrivalText(arrivals.map((a) => ({ ...a, window_start: null, window_end: null })), now);
-    return {
-      arrival: keepTimes(capitalise(arrival.estimate)),
-      arrivalNote: DELIVERY_WINDOW_WORDS.anyTimeDay,
-      preheader: `Arriving ${arrival.estimate}, ${DELIVERY_WINDOW_WORDS.anyTimeDay.toLowerCase()}.`,
-    };
-  }
-  const arrival = arrivalText(arrivals, now);
-  return { arrival: keepTimes(capitalise(arrival.estimate)), preheader: `Arriving ${arrival.estimate}.` };
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-const UNCONFIRMED = "a date we'll confirm";
-
-function midSentence(text: string): string {
-  return text.startsWith("Today") || text.startsWith("Tomorrow")
-    ? text.charAt(0).toLowerCase() + text.slice(1)
-    : text;
+  const line = order.delivery_date ? arrivesLine(order.delivery_date, now) : "We'll confirm your delivery day";
+  return { arrival: line, preheader: `${line}.` };
 }
 
 /** Never any card field beyond last4. */
@@ -181,7 +123,7 @@ export function createReceiptSender(opts: ReceiptSenderOptions) {
       // null: the order can no longer be read; skipped.
       if (!loaded) return null;
 
-      const { order, items, arrivals } = loaded;
+      const { order, items } = loaded;
       const currency = order.currency || "AUD";
 
       const paidWith = paymentText(order.method_type, order.method_brand, order.method_last4);
@@ -194,7 +136,7 @@ export function createReceiptSender(opts: ReceiptSenderOptions) {
       const vars: DataFor<"order-confirmation"> = {
         orderNumber: order.order_number,
         placedAt: formatPlacedAt(order.placed_at) || "-",
-        ...deliveryVars(order, arrivals),
+        ...deliveryVars(order),
         items: items.slice(0, MAX_LINES).map((i: ReceiptItemRow) => ({
           name: i.product_name,
           quantity: String(i.quantity),

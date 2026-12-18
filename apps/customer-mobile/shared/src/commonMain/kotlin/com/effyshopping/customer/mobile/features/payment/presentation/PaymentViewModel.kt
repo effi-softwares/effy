@@ -1,6 +1,5 @@
 package com.effyshopping.customer.mobile.features.payment.presentation
 
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.effyshopping.customer.mobile.core.error.AppError
@@ -83,17 +82,6 @@ class PaymentViewModel(
     /** Pay. `paying` is cleared on every path, success included, so the button never sticks on "Paying…". */
     fun pay(handle: PaymentElementHandle) {
         if (_state.value.paying) return
-        // The last moment anything of effy's can say no. The element confirms with the
-        // provider directly, so once it is asked nothing stands between the shopper and the charge. A
-        // same-day place is held for a few minutes from the intent; past that it may have gone to
-        // someone else, and they must find out here rather than after paying. Going back and
-        // continuing again re-runs the intent, which holds the place afresh or says it has gone.
-        if (holdLapsed(intent.slotHeldUntil, nowEpochMillis())) {
-            _state.value = _state.value.copy(
-                error = "Your delivery time is no longer held. Nothing has been charged - go back and continue again to check it’s still available.",
-            )
-            return
-        }
         _state.value = _state.value.copy(paying = true, error = null)
         viewModelScope.launch {
             try {
@@ -160,18 +148,6 @@ class PaymentViewModel(
 }
 
 /** Convert a 2-dp decimal money string to minor units, never through a float. */
-/**
- * Whether the order's held window place has lapsed. False with no hold, and for an unreadable value:
- * refusing payment over a malformed timestamp would cost the order.
- */
-internal fun holdLapsed(slotHeldUntil: String?, nowEpochMillis: Long): Boolean {
-    val until = slotHeldUntil?.let(DeliveryWindowText::epochMillisOrNull) ?: return false
-    return nowEpochMillis >= until
-}
-
-@OptIn(kotlin.time.ExperimentalTime::class)
-private fun nowEpochMillis(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
-
 internal fun minorUnits(amount: String): Long {
     val negative = amount.startsWith("-")
     val body = if (negative) amount.substring(1) else amount

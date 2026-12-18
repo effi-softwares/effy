@@ -2,12 +2,16 @@
 
 import { CUSTODY_BY_DRIVER, query } from "@effy/edge-shared";
 import { tokenIsEnded } from "@effy/edge-shared/phones";
-import { isOfferedAvatar, type DriverMeDTO, type DutyResponse, type RunMapPoint } from "@effy/shared-types";
+import { isOfferedAvatar, type DriverMeDTO, type DutyResponse } from "@effy/shared-types";
 
 import * as repo from "./repository";
 import { DriverAccessError, type DriverRecord } from "./types";
 
-const HUB_LABEL = "Effy Hub";
+/**
+ * 133: there is no hub and no area clearance any more (warehouse model); the driver app keeps its contract until spec C
+ * replaces it, so these say so plainly.
+ */
+const ALL_AREAS = "All areas";
 
 /**
  * Absent → not_provisioned; anything but `active` → not_active. Names the permitted state, so a new
@@ -23,21 +27,15 @@ export async function requireDriver(sub: string, authTime: number | null): Promi
   return record;
 }
 
-/** The hub as a driver needs it (`hubPlace`): its point to navigate to and its street address to read. */
-export interface HubForDriver {
-  point: RunMapPoint | null;
-  address: string | null;
-}
-
-export function toMeDTO(record: DriverRecord, hub: HubForDriver): DriverMeDTO {
+export function toMeDTO(record: DriverRecord): DriverMeDTO {
   return {
     id: record.id,
     name: record.name,
     workEmail: record.workEmail,
-    zone: record.coverageLabel,
-    hub: HUB_LABEL,
-    hubAddress: hub.address,
-    hubPoint: hub.point,
+    zone: ALL_AREAS,
+    hub: null,
+    hubAddress: null,
+    hubPoint: null,
     vehicle: { type: record.vehicleType, plate: record.vehiclePlate },
     dutyStatus: record.dutyStatus,
     vehicleCheck: { state: record.vehicleCheck ?? "none", vehicleLabel: record.vehicleLabel ?? null },

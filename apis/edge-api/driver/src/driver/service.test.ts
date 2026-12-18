@@ -9,7 +9,6 @@ const ACTIVE: DriverRecord = {
   subject: "sub-1",
   name: "Jomo Ondiek",
   workEmail: "jomo@effyshopping.com",
-  coverageLabel: "Inner North",
   vehicleType: "Van",
   vehiclePlate: "1QZ 4KP",
   status: "active",
@@ -66,18 +65,17 @@ describe("requireDriver - a sign-in back-office ended (124)", () => {
   });
 });
 
-describe("toMeDTO — the identity read shows no currency and a hub label", () => {
+describe("toMeDTO — the identity read shows no currency, no hub and no area (133)", () => {
   it("maps the record and never exposes an internal id path or money", () => {
-    const dto = toMeDTO(ACTIVE, { point: { lat: -37.8, lng: 144.9 }, address: "4 Depot Rd, Example VIC 3000" });
+    const dto = toMeDTO(ACTIVE);
     expect(dto).toEqual({
       id: "d1",
       name: "Jomo Ondiek",
       workEmail: "jomo@effyshopping.com",
-      zone: "Inner North",
-      hub: "Effy Hub",
-      // Pilot fix 12: where the hub is, so the app can show it and send the driver there.
-      hubAddress: "4 Depot Rd, Example VIC 3000",
-      hubPoint: { lat: -37.8, lng: 144.9 },
+      zone: "All areas",
+      hub: null,
+      hubAddress: null,
+      hubPoint: null,
       vehicle: { type: "Van", plate: "1QZ 4KP" },
       dutyStatus: "off_duty",
       // No check state on this record: nothing to check.
@@ -85,10 +83,6 @@ describe("toMeDTO — the identity read shows no currency and a hub label", () =
       avatar: null,
     });
     expect(JSON.stringify(dto)).not.toMatch(/\$|amount|price|fee/i);
-  });
-
-  it("pilot fix 12 - a hub not yet set is said as null, never a guess", () => {
-    expect(toMeDTO(ACTIVE, { point: null, address: null })).toMatchObject({ hubAddress: null, hubPoint: null });
   });
 });
 
@@ -99,7 +93,7 @@ describe("chooseAvatar (125)", () => {
     const write = vi.spyOn(repo, "setAvatar").mockResolvedValue();
     const chosen = await chooseAvatar(ACTIVE, "w07");
     expect(write).toHaveBeenCalledWith("d1", "w07");
-    expect(toMeDTO(chosen!, { point: null, address: null }).avatar).toBe("w07");
+    expect(toMeDTO(chosen!).avatar).toBe("w07");
   });
 
   it.each([["one not on the list", "m99"], ["a link", "https://example.com/x.png"], ["nothing", undefined], ["not text", 7]])("writes nothing for %s", async (_what, avatar) => {

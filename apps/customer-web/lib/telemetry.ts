@@ -1,7 +1,7 @@
 "use client"
 
 import type { PostHog } from "posthog-js"
-import type { CredentialRoute, DeliveryPromise, ProductSort } from "@effy/shared-types"
+import type { CredentialRoute, ProductSort } from "@effy/shared-types"
 
 /**
  * How the shopper chose to pay.
@@ -238,42 +238,31 @@ export type StorefrontEvent =
     name: "checkout_delivery_instructions_set"
     props: { handover: "leave_at_door" | "meet_at_door" | "none"; hasNote: boolean; fromSavedDefault: boolean }
   }
-  // Delivery slots and dates.
+  // 133: the delivery day.
   //
-  // Counts and offsets, never a time or an address. "The third of four slots, six hours ahead" says
-  // which slots people want; the slot's clock time joined to a session would say when a household is
-  // home. `position` is 1-based among the options shown.
-  | { name: "checkout_delivery_slot_selected"; props: { slotsOffered: number; position: number; hoursAhead: number } }
-  | { name: "checkout_delivery_date_selected"; props: { daysAhead: number; wasDefault: boolean } }
+  // Whether the shopper kept the next delivery day or chose a later one, and how many days after the next one - never
+  // the date itself or a postcode (FR-036). Sent at Pay.
+  | { name: "checkout_delivery_day_chosen"; props: { choice: "next" | "chosen"; daysAhead: number } }
+  // Why checkout refused, by its code (R11) - nothing else.
   | {
-    name: "checkout_delivery_choice_refused"
-    props: { reason: "slot_unavailable" | "date_unavailable" | "slot_required" | "no_windows_available" }
+    name: "checkout_refused"
+    props: {
+      reason:
+        | "delivery_day_changed"
+        | "day_full"
+        | "delivery_type_changed"
+        | "courier_not_accepted"
+        | "no_delivery_day"
+        | "item_unavailable"
+        | "delivery_fee_changed"
+        | "promotions_changed"
+        | "address_not_covered"
+    }
   }
-  // Delivery windows (the new delivery model).
-  //
-  // Which section and how many days ahead - never the window's id or its clock time (the same
-  // reason as the slot event above). `reason` is why nothing could be chosen.
-  // An "as soon as possible" order's day_offset is -1: the customer chose no day.
-  | { name: "checkout_window_selected"; props: { section: "same_day" | "standard"; day_offset: number; promise: DeliveryPromise } }
-  | { name: "checkout_windows_unavailable"; props: { reason: "no_windows" | "none_defined" } }
-  // Who delivers.
-  //
-  // The type and why, and nothing else - never a postcode, an address or the estimate. `reason` is
-  // which of three situations the shopper is in; it says how often an address falls outside Effy's
-  // area and how often the windows run out, not where anyone lives.
-  | { name: "checkout_delivery_type_shown"; props: { type: "effy" | "courier"; reason: "in_coverage" | "out_of_coverage" | "no_window" } }
-  | { name: "checkout_delivery_type_changed"; props: Record<string, never> }
-  // Delivery fee.
-  //
-  // Three booleans and nothing else - never an amount. Whether free delivery, the small-order fee
-  // or a window surcharge appeared says how the business's pricing lands; a fee joined to a session
-  // says how far from the hub someone lives.
-  | { name: "delivery_fee_viewed"; props: { free: boolean; small_order: boolean; surcharge: boolean } }
-  | { name: "checkout_delivery_fee_changed"; props: Record<string, never> }
-  // An offer changed between the cart and the pay button.
-  | { name: "checkout_promotions_changed"; props: Record<string, never> }
-  // 114: the cart changed while paying (stock another shopper took); nothing was charged.
-  | { name: "checkout_stock_changed"; props: Record<string, never> }
+  // Who delivers: the type and nothing else - never a postcode, an address or the estimate.
+  | { name: "checkout_delivery_type_shown"; props: { type: "effy" | "courier" } }
+  // Delivery fee: two booleans and nothing else - never an amount (a fee joined to a session says how far away someone lives).
+  | { name: "delivery_fee_viewed"; props: { free: boolean; small_order: boolean } }
   // 115: marketing email turned on or off in settings, and the unsubscribe page. Category and booleans only.
   | { name: "email_unsubscribed"; props: Record<string, never> }
   | { name: "email_unsubscribe_undone"; props: Record<string, never> }

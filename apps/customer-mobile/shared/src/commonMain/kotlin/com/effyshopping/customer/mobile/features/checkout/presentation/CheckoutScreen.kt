@@ -54,7 +54,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.effyshopping.customer.mobile.features.checkout.domain.ChosenWindow
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryRefusal
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import com.effyshopping.customer.mobile.features.deliveryinstructions.presentation.DeliveryInstructionsField
@@ -184,7 +184,7 @@ fun CheckoutScreen(
 /**
  * Checkout, in the Account pages' style (2026-12-01): one short page of rows. Each says what is chosen - where, when, the
  * instructions, how it is paid - and opens a sheet to change it; then the order summary, and the card amount with "Pay now"
- * pinned at the bottom. Only what is chosen inside a sheet (a window, a day, an address) keeps an edge: it is a control.
+ * pinned at the bottom. Only what is chosen inside a sheet (a day, an address) keeps an edge: it is a control.
  */
 @Composable
 private fun AddressAndPay(
@@ -208,6 +208,9 @@ private fun AddressAndPay(
                 onOpen = { open = it },
                 onAddAddress = { vm.openAddAddress(AddressTarget.SHIPPING) },
                 onAddPhone = vm::openAddPhone,
+                onChooseDay = { vm.setChoosingDay(true) },
+                onAcceptCourier = vm::setCourierAccepted,
+                onCutoffPassed = vm::cutoffPassed,
             )
             PaymentGroup(s, vm, onOpen = { open = it })
             OrderSummary(cart, s, pay, onEditCart)
@@ -222,7 +225,7 @@ private fun AddressAndPay(
         }
 
         val billingReady = s.billingSameAsShipping || s.billingSelectedId != null
-        // Pay is blocked until delivery is confirmed for the address and, for an Effy order, a delivery time is chosen.
+        // Pay is blocked until delivery is settled: an Effy order has its day, a courier order is accepted.
         val payEnabled = !s.paying && s.selectedId != null && billingReady && s.serviced && !s.phoneNeeded && s.deliveryChosen
         EffyPinnedBar {
             // What the shopper is about to commit to on their card: the cart's total, plus the delivery fee once chosen, less the
@@ -251,9 +254,20 @@ private fun AddressAndPay(
     }
 
     val close = { open = null }
+    // 133: the day sheet is state the ViewModel owns, so a refused day can open it on the fresh days.
+    val effy = s.effy
+    if (s.choosingDay && effy != null) {
+        DeliveryDaySheet(
+            effy = effy,
+            chosen = s.day,
+            nowEpochMillis = nowEpochMillis(),
+            enabled = !s.paying,
+            onChoose = vm::chooseDay,
+            onDismiss = { vm.setChoosingDay(false) },
+        )
+    }
     when (open) {
         CheckoutSheet.Address -> AddressSheet(s, onSelect = { vm.select(it); close() }, onAdd = { close(); vm.openAddAddress(AddressTarget.SHIPPING) }, onDismiss = close)
-        CheckoutSheet.When -> WhenSheet(s, vm, onDismiss = close)
         CheckoutSheet.Instructions -> InstructionsSheet(s, vm, onDismiss = close)
         CheckoutSheet.Billing -> BillingSheet(s, onSelect = { vm.selectBilling(it); close() }, onAdd = { close(); vm.openAddAddress(AddressTarget.BILLING) }, onDismiss = close)
         null -> Unit
@@ -281,12 +295,12 @@ private fun AddressAndPay(
 }
 
 /** Which of checkout's sheets is open: each row opens one. */
-private enum class CheckoutSheet { Address, When, Instructions, Billing }
+private enum class CheckoutSheet { Address, Instructions, Billing }
 
 /**
- * Where and when: the address, a phone for the driver when one is missing, when it arrives (or who brings it), and the
- * instructions - one captioned group of rows. Under it, what stops an order here: the one refusal sentence, or why a courier
- * brings it instead of a window. No distance, ring, or shop is ever shown.
+ * Where and when: the address, a phone for the driver when one is missing, when it arrives (or the courier to accept), and
+ * the instructions - one captioned group of rows. Under it, what stops an order here: the one refusal sentence. No
+ * distance, ring, or shop is ever shown.
  */
 @Composable
 private fun DeliveryGroup(
@@ -295,6 +309,9 @@ private fun DeliveryGroup(
     onOpen: (CheckoutSheet) -> Unit,
     onAddAddress: () -> Unit,
     onAddPhone: () -> Unit,
+    onChooseDay: () -> Unit,
+    onAcceptCourier: (Boolean) -> Unit,
+    onCutoffPassed: () -> Unit,
 ) {
     val quote = s.quote?.takeUnless { s.quoting }
     Column(verticalArrangement = Arrangement.spacedBy(EffySpacing.md)) {
@@ -325,7 +342,7 @@ private fun DeliveryGroup(
                         labelColor = MaterialTheme.colorScheme.primary,
                     )
                 }
-                WhenRow(s, quote, onOpen)
+                WhenRow(s, quote, onChooseDay, onAcceptCourier, onCutoffPassed)
                 EffyNavRow(
                     "Delivery instructions",
                     onClick = { onOpen(CheckoutSheet.Instructions) },
@@ -335,44 +352,72 @@ private fun DeliveryGroup(
             }
         }
         when {
-            // The one refusal sentence (CoverageWords), the same the address book shows.
-            selected != null && quote != null && !quote.serviced -> EffyInlineError(CoverageWords.REFUSAL)
-            quote?.courier?.noWindowLeft == true ->
-                EffyNote("${DeliveryTypeWords.NO_WINDOWS_LEFT} ${DeliveryTypeWords.COURIER_INSTEAD_OF_WINDOWS}", icon = Res.drawable.lucide_info)
+            // The one refusal sentence (CoverageWords), the same the address book shows - or that no day is open.
+            selected != null && quote != null && !quote.serviced -> EffyInlineError(
+                if (quote.refusal == DeliveryRefusal.NoDeliveryDay) DeliveryDayWords.NO_DELIVERY_DAY else CoverageWords.REFUSAL,
+            )
         }
     }
 }
 
 /**
- * When it arrives, as a row. Effy delivers: the one choice for the order in `effyWindowsView`'s own words, opening the picker;
- * "Choose a delivery time" in blue until there is one - nothing is chosen for the shopper. A courier delivers: who, and the
- * estimate, said as an estimate - nothing to choose, so nothing to tap.
+ * When it arrives, as a row (133). Effy delivers: "Arrives today" / "Arrives tomorrow" / "Arrives Fri 19 Dec", with "Order
+ * within 1 h 20 m for today" under it while today's cut-off is ahead, opening "Choose another day" when the quote offers
+ * later days. A courier delivers: the estimate, said as an estimate, and "Accept courier delivery" - Pay waits for it.
+ *
+ * The countdown re-words itself each minute and, at zero, asks for a fresh quote; it reads nothing itself (a clock, not a
+ * refresh - `check-no-refresh-timers.sh`).
  */
 @Composable
-private fun WhenRow(s: CheckoutUiState.Ready, quote: DeliveryQuote?, onOpen: (CheckoutSheet) -> Unit) {
+private fun WhenRow(
+    s: CheckoutUiState.Ready,
+    quote: DeliveryQuote?,
+    onChooseDay: () -> Unit,
+    onAcceptCourier: (Boolean) -> Unit,
+    onCutoffPassed: () -> Unit,
+) {
     when {
         quote == null -> InfoRow(Res.drawable.lucide_clock, "Checking delivery…")
         !quote.serviced -> Unit
         quote.courier != null -> {
-            val (partner, estimate) = DeliveryTypeWords.courierLines(quote.courier.estimate)
-            InfoRow(Res.drawable.lucide_truck, partner, estimate)
-        }
-        quote.effyWindows != null -> {
-            val view = effyWindowsView(quote.effyWindows, nowEpochMillis())
-            val unavailable = view.unavailable
-            if (unavailable != null) {
-                InfoRow(Res.drawable.lucide_clock, DeliveryTypeWords.EFFY, unavailable)
-                return
-            }
-            val chosen = chosenDeliveryWords(view, s.window, s.asap)
-            EffyNavRow(
-                chosen?.label ?: "Choose a delivery time",
-                onClick = { onOpen(CheckoutSheet.When) },
-                leading = { EffyRowIcon(Res.drawable.lucide_clock) },
-                supporting = listOfNotNull(chosen?.detail, DeliveryTypeWords.EFFY).joinToString(" · "),
-                labelColor = if (chosen == null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            InfoRow(Res.drawable.lucide_truck, DeliveryTypeWords.COURIER, DeliveryDayWords.courierSentence(quote.courier.estimate))
+            EffyCheckboxRow(
+                label = DeliveryDayWords.ACCEPT_COURIER,
+                checked = s.courierAccepted,
+                onCheckedChange = onAcceptCourier,
                 enabled = !s.paying,
             )
+        }
+        quote.effy != null -> {
+            val effy = quote.effy
+            val day = s.day ?: effy.next
+            var now by remember { mutableStateOf(nowEpochMillis()) }
+            val cutoffAt = effy.cutoffAt.takeIf { day.date == effy.nextDay }
+            if (cutoffAt != null) {
+                LaunchedEffect(cutoffAt) {
+                    while (true) {
+                        kotlinx.coroutines.delay(60_000L - now % 60_000L)
+                        now = nowEpochMillis()
+                    }
+                }
+            }
+            val countdown = cutoffAt?.let { DeliveryDayWords.countdownLine(it, now) }
+            val passed = effy.cutoffAt != null && countdown == null &&
+                (com.effyshopping.customer.mobile.core.time.EffyClock.epochMillisOrNull(effy.cutoffAt) ?: Long.MAX_VALUE) <= now
+            LaunchedEffect(passed) { if (passed) onCutoffPassed() }
+            val label = DeliveryDayWords.arrivesLine(day.date, now)
+            val supporting = countdown ?: DeliveryTypeWords.EFFY
+            if (effy.choosableDays.size > 1) {
+                EffyNavRow(
+                    label,
+                    onClick = onChooseDay,
+                    leading = { EffyRowIcon(Res.drawable.lucide_clock) },
+                    supporting = supporting,
+                    enabled = !s.paying,
+                )
+            } else {
+                InfoRow(Res.drawable.lucide_clock, label, supporting)
+            }
         }
     }
 }
@@ -455,28 +500,7 @@ private fun BillingSheet(s: CheckoutUiState.Ready, onSelect: (String) -> Unit, o
     }
 }
 
-/**
- * The one delivery choice for the whole order, in a sheet: Same-day and Standard as the picker draws them. A choice is made
- * by tapping it (a day that needs a time stays open for one); "Done" closes the sheet.
- */
-@Composable
-private fun WhenSheet(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onDismiss: () -> Unit) {
-    val windows = s.quote?.effyWindows ?: return
-    EffySheet(title = DeliveryTypeWords.EFFY, onDismiss = onDismiss, primaryLabel = "Done", onPrimary = onDismiss, cancelLabel = null, fullHeight = true) {
-        Text("Choose one delivery option for the whole order.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        EffyWindowsSection(
-            view = effyWindowsView(windows, nowEpochMillis()),
-            chosen = s.window,
-            asapChosen = s.asap,
-            enabled = !s.paying,
-            onChoose = vm::setWindow,
-            onClear = vm::clearWindow,
-            onAsap = vm::setAsap,
-        )
-    }
-}
-
-/** What the shopper tells the driver, in a sheet; saved to the address only when they ask. */
+/** The delivery instructions, in a sheet; "Done" closes it. */
 @Composable
 private fun InstructionsSheet(s: CheckoutUiState.Ready, vm: CheckoutViewModel, onDismiss: () -> Unit) {
     EffySheet(title = "Delivery instructions", onDismiss = onDismiss, primaryLabel = "Done", onPrimary = onDismiss, cancelLabel = null) {
@@ -500,24 +524,6 @@ internal fun instructionsSummary(draft: InstructionsDraft): String? =
 
 /** The chosen delivery, as the row says it: what was chosen, and a line under it. */
 internal data class DeliveryChoiceWords(val label: String, val detail: String?)
-
-/**
- * The one choice for the order, in `effyWindowsView`'s own words only (never a new way of saying a promise): "as soon as
- * possible" with its estimate; a window today or on a later day with its hours; a later day with no time. Null when nothing
- * is chosen, or when the choice is no longer on offer - the shopper is then asked again, never told a choice that has gone.
- */
-internal fun chosenDeliveryWords(view: EffyWindowsView, window: ChosenWindow?, asap: Boolean): DeliveryChoiceWords? {
-    if (asap) return view.asap?.let { DeliveryChoiceWords(it.title, it.estimate) }
-    val chosen = window ?: return null
-    view.today?.let { today ->
-        today.windows.firstOrNull { it.slotId == chosen.slotId && it.date == chosen.date }
-            ?.let { return DeliveryChoiceWords("${today.label} · ${it.label}", view.sameDayTitle) }
-    }
-    val day = view.later.firstOrNull { it.date == chosen.date } ?: return null
-    if (day.anyTime?.slotId == chosen.slotId) return DeliveryChoiceWords(day.label, DeliveryWindowWords.ANY_TIME_DAY)
-    val line = day.windows.firstOrNull { it.slotId == chosen.slotId } ?: return null
-    return DeliveryChoiceWords("${day.label} · ${line.label}", view.standardTitle)
-}
 
 /**
  * The money lines checkout shows, added from figures the platform gave (no float; cents only).
@@ -683,251 +689,6 @@ internal fun addAmounts(a: String, b: String): String {
     val sign = if (total < 0) "-" else ""
     val abs = kotlin.math.abs(total)
     return "$sign${abs / 100}.${(abs % 100).toString().padStart(2, '0')}"
-}
-
-/**
- * When the order arrives, when Effy delivers it: One choice for the whole order.
- *
- *  Same-day delivery (a "Today" mark): today's open windows as a list, each with the time to order by and what it adds;
- *  Standard delivery: as soon as possible (its title and the business's estimate, nothing else), then the next delivery days -
- *  a day is a complete choice - each a row with a radio (2026-12-02: rows, not tiles). Under the chosen day, indented, its
- *  optional "Need a specific time?" with that day's windows.
- *
- * Every word is `effyWindowsView`'S and [DeliveryWindowWords]' - twins of what the website renders,
- * pinned to the same fixture. This composable only lays the words out.
- * Nothing is selected for the shopper.
- * What is selected is derived from the choice. The only local state is the day tapped when it
- * cannot be bought without a time (nothing is then chosen, and its windows open by themselves), and
- * whether the optional time list is open.
- * Every target is at least 48dp.
- */
-@Composable
-private fun EffyWindowsSection(
-    view: EffyWindowsView,
-    chosen: ChosenWindow?,
-    asapChosen: Boolean,
-    enabled: Boolean,
-    onChoose: (slotId: String, date: String) -> Unit,
-    onClear: () -> Unit,
-    onAsap: () -> Unit,
-) {
-    view.unavailable?.let { sentence ->
-        EffyInlineError(sentence)
-        return
-    }
-
-    // A day tapped that cannot be bought without a time - nothing is chosen yet.
-    var pendingDay by remember { mutableStateOf<String?>(null) }
-    // "Need a specific time?" opened under a day that can be bought without one.
-    var timeOpen by remember { mutableStateOf(false) }
-
-    val chosenLater = chosen?.let { c -> view.later.firstOrNull { it.date == c.date } }
-    val nothingChosen = chosen == null && !asapChosen
-    val activeDay = chosenLater ?: if (nothingChosen) view.later.firstOrNull { it.date == pendingDay } else null
-    val timedOnActive = activeDay != null && chosen != null && activeDay.anyTime?.slotId != chosen.slotId
-    val timesShown = activeDay != null && (timedOnActive || timeOpen || activeDay.anyTime == null)
-
-    // Two lists, each under its heading: today's windows, then the standard options (as soon as possible, then the days). A
-    // day that also sells times opens them under itself, indented - the choice stays one row's.
-    Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(EffySpacing.xl)) {
-        view.today?.let { today ->
-            Column {
-                WindowsHeading(view.sameDayTitle, today = true)
-                EffyDayWindows(today, chosen, enabled) { slotId, date ->
-                    pendingDay = null
-                    timeOpen = false
-                    onChoose(slotId, date)
-                }
-            }
-        }
-
-        if (view.later.isNotEmpty() || view.asap != null) {
-            Column {
-                WindowsHeading(view.standardTitle, today = false)
-                EffyRows {
-                    view.asap?.let { asap ->
-                        // Always the business's estimate, as an estimate - never a day.
-                        ChoiceRow(
-                            title = asap.title,
-                            supporting = asap.estimate,
-                            selected = asapChosen,
-                            enabled = enabled,
-                            onClick = {
-                                pendingDay = null
-                                timeOpen = false
-                                onAsap()
-                            },
-                        )
-                    }
-                    view.later.forEach { day ->
-                        val unavailable = day.anyTime == null && day.windows.isEmpty()
-                        val active = activeDay?.date == day.date
-                        ChoiceRow(
-                            title = day.label,
-                            supporting = when {
-                                // A day with neither untimed room nor a window says why.
-                                unavailable -> day.sentence.orEmpty()
-                                day.anyTime != null -> DeliveryWindowWords.ANY_TIME_DAY
-                                else -> DeliveryWindowWords.TIME_REQUIRED
-                            },
-                            // The day itself is the choice only when its "any time" is: a time on it, or a day opened only to pick
-                            // a time, leaves its radio empty.
-                            selected = chosen != null && day.anyTime?.let { it.slotId == chosen.slotId && it.date == chosen.date } == true,
-                            enabled = enabled && !unavailable,
-                            onClick = {
-                                timeOpen = false
-                                val anyTime = day.anyTime
-                                if (anyTime != null) {
-                                    pendingDay = null
-                                    onChoose(anyTime.slotId, anyTime.date)
-                                } else {
-                                    // No way to buy this day without a time: nothing is chosen until one is.
-                                    pendingDay = day.date
-                                    onClear()
-                                }
-                            },
-                        )
-                        // The chosen day's times open under it (animated - Motion board), rather than appearing.
-                        AnimatedVisibility(active && day.windows.isNotEmpty()) {
-                            DayTimes(day, chosen, enabled, timesShown, timedOnActive, onOpenTimes = { timeOpen = it }, onChoose = onChoose)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Under a chosen day that sells times: "Need a specific time?" when the day can be bought without one, and the day's windows,
- * indented under it. Closing the times lets go of one: the day alone is the choice again.
- */
-@Composable
-private fun DayTimes(
-    day: EffyDayView,
-    chosen: ChosenWindow?,
-    enabled: Boolean,
-    timesShown: Boolean,
-    timedOnActive: Boolean,
-    onOpenTimes: (Boolean) -> Unit,
-    onChoose: (String, String) -> Unit,
-) {
-    Column(modifier = Modifier.padding(start = DayTimesIndent, bottom = EffySpacing.s)) {
-        val anyTime = day.anyTime
-        if (anyTime != null) {
-            EffyTextLink(
-                DeliveryWindowWords.TIME_OPTION_OPEN,
-                enabled = enabled,
-                onClick = {
-                    if (timesShown) {
-                        onOpenTimes(false)
-                        if (timedOnActive) onChoose(anyTime.slotId, anyTime.date)
-                    } else {
-                        onOpenTimes(true)
-                    }
-                },
-            )
-        }
-        if (timesShown) {
-            if (anyTime != null) {
-                Text(DeliveryWindowWords.TIME_OPTION_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            EffyDayWindows(day.copy(sentence = null), chosen, enabled, onChoose)
-        }
-    }
-}
-
-/** How far a day's times sit in from the day: enough to read as the day's own. */
-private val DayTimesIndent = 16.dp
-
-/** A list's heading in the delivery-time sheet; today's carries its "Today" mark. */
-@Composable
-private fun WindowsHeading(title: String, today: Boolean) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EffySpacing.s),
-        modifier = Modifier.padding(bottom = EffySpacing.xs).semantics { heading() },
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        if (today) TodayBadge()
-    }
-}
-
-/**
- * One choice in the delivery-time sheet: what it is, a line under it, what it adds on the right, and a radio. The whole row is
- * the target, announced as one radio button; a choice that cannot be had is shown faded.
- */
-@Composable
-private fun ChoiceRow(
-    title: String,
-    supporting: String?,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    trailing: String? = null,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = if (supporting != null) EffySize.rowWithSubtitle else EffySize.row)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = EffySpacing.s)
-            .alpha(if (enabled) 1f else 0.5f),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
-            if (!supporting.isNullOrBlank()) {
-                Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        trailing?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            enabled = enabled,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = MaterialTheme.colorScheme.primary,
-                unselectedColor = MaterialTheme.colorScheme.outline,
-            ),
-        )
-    }
-}
-
-/** "Today" - the mark beside Same-day delivery: the action blue on its own tint. */
-@Composable
-private fun TodayBadge() {
-    Box(
-        Modifier
-            .clip(EffyStorefrontShape.small)
-            .background(EffyRoles.primaryMuted)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        Text("Today", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
-    }
-}
-
-/** A day's windows as a list: the hours, the order-by note, and what the window adds before it is chosen. */
-@Composable
-private fun EffyDayWindows(day: EffyDayView, chosen: ChosenWindow?, enabled: Boolean, onChoose: (String, String) -> Unit) {
-    day.sentence?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        return
-    }
-    EffyRows {
-        day.windows.forEach { w ->
-            ChoiceRow(
-                title = w.label,
-                supporting = w.note,
-                selected = chosen?.slotId == w.slotId && chosen.date == w.date,
-                enabled = enabled && !w.closed,
-                onClick = { onChoose(w.slotId, w.date) },
-                // Nothing when it adds nothing.
-                trailing = w.surchargeAmount?.let { "+$$it" },
-            )
-        }
-    }
 }
 
 @OptIn(kotlin.time.ExperimentalTime::class)

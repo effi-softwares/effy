@@ -81,7 +81,6 @@ export function filterWords(audience: NotificationAudience, filter: AudienceFilt
     const f = filter as CustomerAudienceFilter
     if (f.people) parts.push(plural(f.people.length, "chosen customer", "chosen customers"))
     if (f.postcodes) parts.push(`in ${f.postcodes.join(", ")}`)
-    if (f.groups) parts.push(plural(f.groups.length, "coverage group", "coverage groups"))
     if (f.orderedWithinDays) parts.push(`ordered in the last ${f.orderedWithinDays} days`)
     if (f.neverOrdered) parts.push("never ordered")
     if (f.hasPoints) parts.push("have points")
@@ -94,8 +93,6 @@ export function filterWords(audience: NotificationAudience, filter: AudienceFilt
     if (f.workToday) parts.push("with work today")
     if (f.collectionToday) parts.push("on a collection run today")
     if (f.deliveryToday) parts.push("on a delivery round today")
-    if (f.clearance)
-      parts.push(`cleared for ${f.clearance.function}${f.clearance.zoneId ? " in an area" : " everywhere"}`)
   } else {
     const f = filter as ShopAudienceFilter
     if (f.shops) parts.push(plural(f.shops.length, "chosen shop", "chosen shops"))

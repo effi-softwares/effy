@@ -8,6 +8,7 @@ export function deliveryMutationError(err: unknown, conflictMessage?: string): s
     if (err.kind === "forbidden") return "You don't have permission to change delivery configuration."
     if (err.kind === "not-found") return "That item no longer exists."
     if (err.kind === "unavailable") return "The service is waking up or unreachable. Try again in a moment."
+    if (err.code && SETTINGS_COPY[err.code]) return SETTINGS_COPY[err.code]!
     if (err.status === 409) return conflictMessage ?? "That change conflicts with existing data."
     if (err.status === 422) return conflictMessage ?? "That can't be applied yet - check the details."
     if (err.status === 400) return "Please check the fields and try again."
@@ -15,32 +16,36 @@ export function deliveryMutationError(err: unknown, conflictMessage?: string): s
   return "Something went wrong. Please try again."
 }
 
-const SLOT_FIELD_COPY: Record<string, string> = {
-  startTime: "Enter the start as a time of day, like 17:00.",
-  endTime: "The slot must end after it starts.",
-  cutoffTime: "The cutoff can't be after the slot starts.",
-  capacity: "Enter a limit as a whole number of at least 1, or untick the limit.",
-  status: "Choose active or off.",
-  effyLookaheadDays: "Customers can be offered between 1 and 14 delivery days after today.",
-  noDeliveryWeekdays: "At least one day of the week must have delivery.",
-  slotHoldMin: "A place can be held for between 1 and 60 minutes.",
-  hubTurnaroundMin: "The hub turnaround must be between 0 and 480 minutes.",
-  asapEstimate: "Say what customers are told, in 1 to 80 characters.",
-  loadOverdueMin: "Between 5 and 240 minutes.",
-  checkinOverdueMin: "Between 5 and 240 minutes.",
-  planningLeadMin: "Between 5 and 240 minutes.",
-  perStopAllowanceMin: "Between 1 and 60 minutes.",
-  day: "Enter a real date.",
+const SETTINGS_COPY: Record<string, string> = {
+  closed_date_exists: "That date is already closed.",
+  closed_date_past: "A day that has passed can't be closed.",
+  settings_missing: "The delivery settings are missing. Ask an engineer to seed them.",
 }
 
-export const SLOT_DUPLICATE = "There is already a slot with these start and end times."
-export const HUB_NOT_SET = "Set the hub's location in Settings › Hub and runs first - these settings are saved with it."
+/** The words for each refused setting (the server's field names; its messages are never shown). */
+const FIELD_COPY: Record<string, string> = {
+  cutoffTime: "Enter the cut-off as a time of day, like 11:00.",
+  dailyOrderLimit: "A whole number of orders, from 1 to 100,000.",
+  daysAhead: "A whole number of days, from 0 to 30.",
+  attemptsLimit: "A whole number of attempts, from 1 to 10.",
+  closedWeekdays: "Effy must deliver on at least one day of the week.",
+  courierOffered: "Say whether courier delivery is on.",
+  courierEstimate: 'Say what customers are told, in 1 to 80 characters, like "usually 3-5 business days".',
+  vehicleCheckRequired: "Say whether the vehicle check is required.",
+  "pricingPoint.latitude": "A latitude between -90 and 90.",
+  "pricingPoint.longitude": "A longitude between -180 and 180.",
+  "costModel.driverPerHour": "An amount like 36.00.",
+  "costModel.vanPerHour": "An amount like 12.00.",
+  "costModel.dropsPerHour": "A number of drops above 0, like 6.",
+  day: "Choose a date.",
+  note: "Keep the note to 200 characters.",
+}
 
 export function fieldErrors(err: unknown): Record<string, string> {
   const out: Record<string, string> = {}
-  if (isDomainError(err) && err.status === 400) {
+  if (isDomainError(err) && (err.status === 400 || err.status === 422)) {
     for (const f of err.fields ?? []) {
-      const copy = SLOT_FIELD_COPY[f.field]
+      const copy = FIELD_COPY[f.field]
       if (copy && !out[f.field]) out[f.field] = copy
     }
   }
@@ -50,76 +55,25 @@ export function fieldErrors(err: unknown): Record<string, string> {
 const COVERAGE_COPY: Record<string, string> = {
   invalid_postcode: "A postcode is four digits.",
   invalid_query: "Enter a four-digit postcode or a place name.",
-  invalid_name: "A group name is 2 to 60 characters.",
+  invalid_request: "Choose at least one postcode.",
   unknown_postcode: "That isn't a known postcode.",
-  distance_required: "No place in this postcode has a known location. Enter its distance from the hub.",
   distance_out_of_range: "Enter a distance between 0 and 5,000 km.",
   distance_not_computable:
     "No place in this postcode has a known location, so its distance can't be worked out. Keep the one entered by hand.",
-  group_not_found: "That group no longer exists.",
-  group_name_taken: "There is already a group with that name.",
   not_listed: "That postcode is no longer on the list.",
-  already_excluded: "That postcode is already excluded.",
-  not_excluded: "That postcode is no longer excluded.",
-  reason_required: "Say why, in a few words.",
-  courier_plan_missing: "Make a courier fee table active in Delivery › Pricing before switching courier delivery on.",
-  // What a customer is told about when a courier order arrives.
-  courier_estimate_missing: "Say how long a courier usually takes before switching courier delivery on.",
-  courier_estimate_in_use: "Switch courier delivery off before removing its estimate.",
-  invalid_estimate: 'The estimate is 3 to 60 characters on one line, like "2–4 business days".',
-  courier_service_missing: "Add a courier service and make it the default before switching courier delivery on.",
-  name_taken: "There is already a courier service with that courier and service name.",
-  default_service_required:
-    "Make another service the default first - checkout tells courier customers the default's timeframe.",
-  invalid_service: "Check the highlighted fields.",
 }
-
-const COURIER_SERVICE_FIELD_COPY: Record<string, string> = {
-  courierName: "The courier's name is 2 to 60 characters.",
-  serviceName: "The service's name is 2 to 60 characters.",
-  estimateText: '3 to 60 characters on one line, like "2–4 business days".',
-  maxBusinessDays: "A whole number of business days, 1 to 30.",
-  pickupWeekdays: "Choose at least one pickup day.",
-  pickupCutoff: "A time, like 14:00.",
-  status: "The default service can't be retired - make another the default first.",
-}
-
-export const courierServiceError = (err: unknown): string => setFullText(err) ?? coverageError(err)
-
-export function courierServiceFieldErrors(err: unknown): Record<string, string> {
-  const out: Record<string, string> = {}
-  if (isDomainError(err)) {
-    for (const f of err.fields ?? []) {
-      const copy = COURIER_SERVICE_FIELD_COPY[f.field]
-      if (copy && !out[f.field]) out[f.field] = copy
-    }
-  }
-  return out
-}
-
-function coverageCode(err: unknown): string | undefined {
-  return isDomainError(err) ? err.code : undefined
-}
-
-export const isNoDriverCovers = (err: unknown): boolean => coverageCode(err) === "no_driver_covers"
 
 export function coverageError(err: unknown): string {
-  const code = coverageCode(err)
+  const code = isDomainError(err) ? err.code : undefined
   return (code && COVERAGE_COPY[code]) || deliveryMutationError(err)
 }
 
+/** Why a postcode has its answer, for staff. Customers are told the answer only. */
 export const COVERAGE_REASON_COPY: Record<string, string> = {
   listed: "On Effy's list.",
   courier_offered: "Not on Effy's list. Courier delivery is offered there.",
   courier_off: "Not on Effy's list. Courier delivery is switched off, so nobody delivers there.",
-  courier_excluded: "Not on Effy's list, and excluded from courier delivery.",
-  // On, and no customer is offered it yet.
   courier_not_ready:
-    "Not on Effy's list. Courier delivery is switched on but has no fee table or no default courier service, so nobody delivers there.",
+    "Not on Effy's list. Courier delivery is switched on but no courier fee plan is active, so nobody delivers there.",
   unknown_postcode: "Not a known postcode.",
 }
-
-export const NO_DRIVER_GROUP =
-  "No driver is cleared to deliver to that group. Orders placed there could not be given to anyone until a driver is cleared for it."
-export const NO_DRIVER_UNGROUPED =
-  "These postcodes would be in no group, and no driver is cleared to deliver everywhere. Orders placed there could not be given to anyone."

@@ -44,16 +44,6 @@ export type DispatchAuditAction =
   | "dispatch.sequence_waived"
   | "dispatch.hold_resolved";
 
-/** Delivery capacity and calendar: each change alters what checkout offers the moment it is saved. */
-export type DeliveryConfigAuditAction =
-  | "delivery_slot.created"
-  | "delivery_slot.updated"
-  | "delivery_slot.disabled"
-  | "delivery_slot.enabled"
-  | "delivery_days.updated"
-  | "delivery_days.date_added"
-  | "delivery_days.date_removed";
-
 /** Whether every bag must be scanned as packed. */
 export type ShopOpsAuditAction = "shop.pack_scanning_changed";
 
@@ -72,8 +62,7 @@ export type FleetAuditAction =
   | ReviewAuditAction
   | DriverAuditAction
   | VehicleAuditAction
-  | DispatchAuditAction
-  | DeliveryConfigAuditAction;
+  | DispatchAuditAction;
 
 /** What the audited row is. One writer for every target, so the PII redaction always applies. */
 export type AuditTargetType =
@@ -81,8 +70,6 @@ export type AuditTargetType =
   | "vehicle"
   | "driver_round"
   | "delivery_exception"
-  | "delivery_slot"
-  | "delivery_settings"
   | "package_hold"
   | "vehicle_check"
   | "shop"

@@ -17,16 +17,14 @@ describe("back-office sidebar - who sees what", () => {
       for (const to of [
         "/",
         "/orders",
-        "/orders/assignments",
-        "/exceptions",
         "/customers",
         "/drivers",
         "/shops",
         "/taxonomy",
         "/settings",
+        "/settings/delivery/days",
+        "/settings/delivery/pricing",
         "/settings/delivery/coverage",
-        "/settings/hub",
-        "/settings/drivers",
         "/settings/order-rules",
         "/settings/points",
         "/deliverability",
@@ -61,13 +59,9 @@ describe("back-office sidebar - who sees what", () => {
         .find((g) => g.label === "Settings")
         ?.items.flatMap((i) => (i.subs ?? [i]).map((s) => s.key))
     expect(settings(["admin"])).toEqual([
-      "coverage",
-      "courier-delivery",
-      "pricing",
-      "windows",
       "days",
-      "hub",
-      "driver-work",
+      "pricing",
+      "coverage",
       "order-rules",
       "points",
       "notifications",
@@ -97,11 +91,9 @@ describe("back-office sidebar - which page is lit", () => {
     expect(key("/orders")).not.toBe("overview")
   })
 
-  it("prefers the most specific page (Dispatch over All orders)", () => {
+  it("prefers the most specific page (Disputes over All orders)", () => {
     expect(key("/orders")).toBe("orders")
-    expect(key("/orders/assignments")).toBe("dispatch")
-    expect(key("/orders/assignments/rounds/abc")).toBe("dispatch")
-    expect(key("/orders/handover")).toBe("courier")
+    expect(key("/orders/disputes")).toBe("disputes")
     expect(key("/orders/0b6f1c2e-0000-0000-0000-000000000000")).toBe("orders")
     expect(key("/settings/order-rules")).toBe("order-rules")
     expect(key("/promotions/abc")).toBe("promotions")
@@ -111,8 +103,7 @@ describe("back-office sidebar - which page is lit", () => {
     expect(key("/settings")).toBe("settings")
     expect(key("/settings/delivery/coverage")).toBe("coverage")
     expect(key("/settings/delivery/pricing")).toBe("pricing")
-    expect(key("/settings/hub")).toBe("hub")
-    expect(key("/settings/drivers")).toBe("driver-work")
+    expect(key("/settings/delivery/days")).toBe("days")
     expect(key("/settings/points")).toBe("points")
     expect(key("/settings/team")).toBe("team")
   })
@@ -124,10 +115,10 @@ describe("back-office sidebar - which page is lit", () => {
   })
 
   it("finds a leaf's group and entry for the breadcrumb", () => {
-    const where = locate(NAV_GROUPS, "dispatch")
+    const where = locate(NAV_GROUPS, "disputes")
     expect(where?.group.label).toBe("Operations")
     expect(where?.item.label).toBe("Orders")
-    expect(where?.leaf.label).toBe("Dispatch")
+    expect(where?.leaf.label).toBe("Disputes")
   })
 })
 

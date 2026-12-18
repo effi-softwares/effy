@@ -54,8 +54,6 @@ import { sessionQuery } from "@/features/auth/queries"
 import { api } from "@/lib/api"
 import { track } from "@/lib/telemetry"
 
-import { collectionLine } from "./collection"
-import { CourierPickup } from "./components/CourierPickup"
 import { FulfilDialog } from "./components/FulfilDialog"
 import { ItemsAndFulfilment } from "./components/ItemsAndFulfilment"
 import { OrderNoteDialog, OrderTagsDialog } from "./components/OrderNotesAndTags"
@@ -236,10 +234,10 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
                       {due?.tone === "soon" ? (
                         <span className="text-accent2"> — {due.words.replace(/^in /, "")} left</span>
                       ) : null}
-                      . {goesWith} collects it{detail.collection ? `, ${collectionLine(detail.collection)}` : ""}.
+                      . {goesWith} collects it.
                     </>
                   ) : detail.status === "ready_for_pickup" ? (
-                    `Ready. ${goesWith} collects it${detail.collection ? `, ${collectionLine(detail.collection)}` : ""} — keep chilled and frozen bags cold until then.`
+                    `Ready. ${goesWith} collects it — keep chilled and frozen bags cold until then.`
                   ) : (
                     `${goesWith} has it. Nothing more to do.`
                   )}
@@ -283,11 +281,6 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
               <Info aria-hidden="true" className="mt-px size-3.5 flex-none" />
               The address is on each bag’s label. The bill-to address is held by Effy with the payment.
             </p>
-            {detail.courierPickup ? (
-              <div className="mt-4 border-t pt-4" data-tour="order.courier-pickup">
-                <CourierPickup fulfillmentId={detail.id} status={detail.status} pickup={detail.courierPickup} />
-              </div>
-            ) : null}
           </InspectorSection>
           <InspectorSection
             title="Your money"
@@ -424,11 +417,7 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
             key: "with",
             label: "Collected by",
             value: detail.deliveredBy === "courier" ? "Courier" : "Effy driver",
-            note: detail.collection
-              ? collectionLine(detail.collection)
-              : detail.courierPickup
-                ? "A courier pickup"
-                : "—",
+            note: "—",
           },
           {
             key: "lines",
@@ -557,7 +546,7 @@ function OrderPage({ detail, search, back }: { detail: OrderDetail; search: Orde
             : detail.status === "ready_for_pickup"
               ? {
                   title: "Ready",
-                  sub: detail.collection ? collectionLine(detail.collection) : `${goesWith} collects it`,
+                  sub: `${goesWith} collects it`,
                 }
               : { title: detail.statusView.word, sub: null }
         }

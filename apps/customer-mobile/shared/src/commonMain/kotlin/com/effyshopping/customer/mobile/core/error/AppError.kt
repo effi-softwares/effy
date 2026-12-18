@@ -21,8 +21,8 @@ sealed interface AppError {
     data object WrongPasswordMode : AppError
 
     /**
-     * The captured delivery quote is stale: the validity window expired, a package became
-     * unavailable, or its same-day lapsed past cutoff. The customer must re-quote and see the new amounts
+     * The captured delivery quote is stale: the fee or what the order can be sold has changed since it was
+     * shown. The customer must re-quote and see the new amounts
      * before being charged. Distinct from a generic 409 so the checkout can re-quote silently.
      */
     data object RequoteRequired : AppError

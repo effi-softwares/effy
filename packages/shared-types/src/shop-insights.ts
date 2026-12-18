@@ -8,8 +8,7 @@
 import type { WireInt } from "./cart"
 import type { DeliveredBy } from "./delivery-type"
 import type { PackageStatus } from "./package-status"
-import type { CourierPickupDTO } from "./shop-order"
-import type { CollectionDriver, ShopNextCollectionDTO, StorageClass } from "./shop-order-console"
+import type { StorageClass } from "./shop-order-console"
 
 // Today: the live snapshot
 
@@ -53,14 +52,7 @@ export type ShopTodayEventDTO = { id: string; at: string } & (
  * What is still to come today, soonest first: this shop's collection runs, and when its orders usually arrive on this
  * weekday. A usual time is sent only with enough weeks behind it to mean something.
  */
-export type ShopTodayAheadDTO = { at: string } & (
-  | {
-    kind: "run"
-    /** This shop's orders on the run so far. */
-    orders: WireInt
-  }
-  | { kind: "orders_start" | "busiest" }
-)
+export type ShopTodayAheadDTO = { at: string; kind: "orders_start" | "busiest" }
 
 export interface ShopBacklogDTO {
   /** The one value every backlog figure renders from (needs attention, badges, glance cells, Insights). */
@@ -76,36 +68,6 @@ export interface ShopBacklogDTO {
   }
 }
 
-/**
- * One Effy collection run today, earliest first, with this shop's orders on it by how far each is. A run already
- * collected counts what the driver took (`collected`) and what was not ready when it came (`missed`, which then travel
- * on a later run and count there too).
- */
-export interface ShopTodayRunDTO {
-  runAt: string
-  driver: CollectionDriver
-  /** When the driver collected from this shop; null until then. */
-  collectedAt: string | null
-  /** The first order on this run's paid instant: where its bar starts. Null with no orders. */
-  firstPaidAt: string | null
-  collected: WireInt
-  ready: WireInt
-  picking: WireInt
-  /** Paid, and nobody has started picking. */
-  waiting: WireInt
-  missed: WireInt
-}
-
-/** A courier's pickup from this shop today: its time, and the parcels on it. */
-export interface ShopTodayPickupDTO {
-  /** The pickup window's start, as an instant on the shop's clock; null when the courier gave no time. */
-  from: string | null
-  to: string | null
-  courierName: string | null
-  parcels: WireInt
-  handedOver: WireInt
-}
-
 /** An order someone is picking now. `picker` is a colleague's name; null when nobody recorded starting it. */
 export interface ShopTodayPickingDTO {
   fulfillmentId: string
@@ -113,8 +75,6 @@ export interface ShopTodayPickingDTO {
   units: WireInt
   startedAt: string
   picker: string | null
-  /** The Effy run it is due on; null for a courier order. */
-  runAt: string | null
   deliveredBy: DeliveredBy
 }
 
@@ -124,8 +84,6 @@ export interface ShopTodayLateDTO {
   orderNumber: string
   units: WireInt
   missedRunAt: string
-  /** The run it goes on now; null when no run is left today. */
-  nextRunAt: string | null
   stage: "waiting" | "picking" | "ready"
   picker: string | null
 }
@@ -161,10 +119,6 @@ export interface ShopTodayDTO {
   /** IANA zone name: the shop's day, hours and weeks. */
   timezone: string
   backlog: ShopBacklogDTO
-  /** Every Effy collection run today, earliest first. Empty when no collection runs are set up. */
-  runs: ShopTodayRunDTO[]
-  /** Courier pickups from this shop today, earliest first. */
-  courierPickups: ShopTodayPickupDTO[]
   /** Today's orders by where their package is, in the nine status words, by who takes them. */
   packages: Record<DeliveredBy, Record<PackageStatus, WireInt>>
   /** Being picked now, longest first. */
@@ -185,8 +139,6 @@ export interface ShopTodayDTO {
   ahead: ShopTodayAheadDTO[]
   /** Yesterday's close; null when the shop sold nothing. `revenue` is its goods less refunds, as Insights counts it. */
   yesterday: { orders: WireInt; revenue: string } | null
-  /** The next Effy collection run to reach this shop; null when no collection runs are set up (099). */
-  nextCollection: ShopNextCollectionDTO | null
 }
 
 // Insights: prepared figures
@@ -401,8 +353,6 @@ export interface ShopPickListDTO {
   paidAt: string
   /** Who takes this package away: the only delivery fact a shop is told. */
   deliveredBy: DeliveredBy
-  /** Present only when a courier collects this package from the shop. */
-  courierPickup?: CourierPickupDTO
   /** `variantLabel` is the size or flavour sold; null with no options. Ambient → Chilled → Frozen (099). */
   lines: Array<{ name: string; variantLabel?: string | null; variantCode?: string | null; sku: string | null; quantity: WireInt; storageClass: StorageClass }>
 }

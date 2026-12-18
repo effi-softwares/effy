@@ -7,12 +7,8 @@ import {
   Coins,
   MapPinned,
   ReceiptText,
-  Route,
   ShieldCheck,
   ShoppingCart,
-  Timer,
-  Truck,
-  Warehouse,
   Wallet,
   Recycle,
   UserCheck,
@@ -45,64 +41,29 @@ export interface SettingsGroup {
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   {
     title: "Delivery",
-    description: "Where Effy delivers, what it costs, and the windows and days customers choose from.",
+    description: "When an order is delivered, what it costs, and where Effy delivers.",
     tour: "settings.delivery",
     entries: [
-      {
-        key: "coverage",
-        to: "/settings/delivery/coverage",
-        label: "Coverage",
-        hint: "The postcodes Effy's drivers deliver to, and where delivery today is offered.",
-        icon: MapPinned,
-      },
-      {
-        key: "courier-delivery",
-        to: "/settings/delivery/courier",
-        label: "Courier delivery",
-        hint: "Delivery by courier outside Effy's area, the services used, and excluded postcodes.",
-        icon: Truck,
-      },
-      {
-        key: "pricing",
-        to: "/settings/delivery/pricing",
-        label: "Pricing",
-        hint: "Fee plans for Effy delivery and courier tables, and a calculator to try them.",
-        icon: Wallet,
-      },
-      {
-        key: "windows",
-        to: "/settings/delivery/windows",
-        label: "Delivery windows",
-        hint: "The daily windows, their order-by times and how many deliveries each takes.",
-        icon: Timer,
-      },
       {
         key: "days",
         to: "/settings/delivery/days",
         label: "Delivery days",
-        hint: "Days customers can choose, the “as soon as possible” estimate, and closed dates.",
+        hint: "The daily cut-off, orders a day, how far ahead customers choose, closed days, and delivery attempts.",
         icon: CalendarDays,
       },
-    ],
-  },
-  {
-    title: "Hub and drivers",
-    description: "How parcels move from shops through the hub, and the rules for drivers' work.",
-    tour: "settings.operations",
-    entries: [
       {
-        key: "hub",
-        to: "/settings/hub",
-        label: "Hub and runs",
-        hint: "The hub's location, prep and turnaround times, and collection runs from shops.",
-        icon: Warehouse,
+        key: "pricing",
+        to: "/settings/delivery/pricing",
+        label: "Delivery fees",
+        hint: "Fee plans for Effy and courier delivery, the courier switch and estimate, the pricing point and the cost model.",
+        icon: Wallet,
       },
       {
-        key: "driver-work",
-        to: "/settings/drivers",
-        label: "Driver work",
-        hint: "When rounds open, time at each stop, late-work alerts and the vehicle check.",
-        icon: Route,
+        key: "coverage",
+        to: "/settings/delivery/coverage",
+        label: "Coverage",
+        hint: "The postcodes Effy's drivers deliver to, with their distances.",
+        icon: MapPinned,
       },
     ],
   },
@@ -190,7 +151,7 @@ export function SettingsIndexScreen() {
     <>
       <PageHeader
         title="Settings"
-        description="Everything that decides how Effy runs: delivery, the hub and drivers, checkout, and the business."
+        description="Everything that decides how Effy runs: delivery, checkout, and the business."
       />
       <SettingsPage>
         {groups.map((g) => (

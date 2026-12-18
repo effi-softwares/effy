@@ -9,9 +9,9 @@ import com.effyshopping.customer.mobile.commerce.contract.CustomerRefundDTO
 import com.effyshopping.customer.mobile.commerce.contract.OrderDTO
 import com.effyshopping.customer.mobile.commerce.contract.State as DtoRefundState
 import com.effyshopping.customer.mobile.commerce.contract.OrderStage as DtoOrderStage
-import com.effyshopping.customer.mobile.commerce.contract.DeliveryMethod as DeliveryMethodDTO
-import com.effyshopping.customer.mobile.commerce.contract.CourierQuoteReason
 import com.effyshopping.customer.mobile.commerce.contract.DeliveryChoiceRefusalCode
+import com.effyshopping.customer.mobile.commerce.contract.DeliveryChoice as ContractDeliveryChoice
+import com.effyshopping.customer.mobile.commerce.contract.DeliveryRefusal as ContractDeliveryRefusal
 import com.effyshopping.customer.mobile.commerce.contract.DeliveryType as ContractDeliveryType
 import com.effyshopping.customer.mobile.commerce.contract.DeliveryChoiceRefusalDTO
 import com.effyshopping.customer.mobile.commerce.contract.DeliveryQuoteDTO
@@ -20,11 +20,9 @@ import com.effyshopping.customer.mobile.features.checkout.domain.CourierDelivery
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoiceRefusal
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryType
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderDelivery
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyDay
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyDayClosed
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyWindow
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyWindows
-import com.effyshopping.customer.mobile.features.checkout.domain.WindowsUnavailable
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoice
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryRefusal
+import com.effyshopping.customer.mobile.features.checkout.domain.EffyDays
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoiceRefused
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFee
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLine
@@ -36,7 +34,6 @@ import com.effyshopping.customer.mobile.features.checkout.domain.CustomerRefund
 import com.effyshopping.customer.mobile.features.checkout.domain.CustomerRefundState
 import com.effyshopping.customer.mobile.features.checkout.domain.Receipt
 import com.effyshopping.customer.mobile.features.checkout.domain.ReceiptItem
-import com.effyshopping.customer.mobile.features.checkout.domain.ArrivalEstimate
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStage
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryPhoto
 import com.effyshopping.customer.mobile.features.checkout.domain.PaymentMethodSummary
@@ -59,16 +56,21 @@ internal fun PlaceOrder.toRequest(): CreateCheckoutIntentRequest = CreateCheckou
     billingAddressID = billingAddressId,
     // Null is omitted from the wire (explicitNulls = false), and absent means "none".
     deliveryInstructions = deliveryInstructions?.toWire(),
-    // The one window for the order; null (omitted) for a courier order.
-    deliveryWindow = deliveryWindow?.takeIf { !asap }?.let { com.effyshopping.customer.mobile.commerce.contract.DeliveryWindow(date = it.date, slotID = it.slotId) },
-    // "as soon as possible", sent alone.
-    deliveryPromise = if (asap) com.effyshopping.customer.mobile.commerce.contract.DeliveryPromise.Asap else null,
     // Who delivers, as shown.
     deliveryType = when (deliveryType) {
         DeliveryType.EFFY -> ContractDeliveryType.Effy
         DeliveryType.COURIER -> ContractDeliveryType.Courier
-        null -> null
     },
+    // 133, Effy: the day shown and whether it was kept or chosen; null (omitted) for a courier order.
+    deliveryDate = deliveryDay?.date,
+    deliveryChoice = deliveryDay?.let {
+        when (it.choice) {
+            DeliveryChoice.NEXT -> ContractDeliveryChoice.Next
+            DeliveryChoice.CHOSEN -> ContractDeliveryChoice.Chosen
+        }
+    },
+    // 133, courier: the shopper accepted it; omitted for an Effy order.
+    courierAccepted = courierAccepted.takeIf { deliveryType == DeliveryType.COURIER },
     // Mobile asks for a customer session; web does not. The in-app element renders the
     // provider's own saved-card list and needs a session to do it. The web card route renders Effy's
     // list and confirms by payment-method id, so minting one there would be an unused provider round
@@ -78,7 +80,7 @@ internal fun PlaceOrder.toRequest(): CreateCheckoutIntentRequest = CreateCheckou
     pointsToUse = pointsToUse.takeIf { it > 0 },
     // What this screen shows for delivery; the server refuses a total it would not charge.
     shownDeliveryAmount = shownDeliveryAmount,
-    // 114: the lines this screen shows; the server refuses a basket it cannot sell and hold now.
+    // The lines this screen shows; the server refuses a basket it cannot sell now (`item_unavailable`).
     shownLines = shownLines.map { com.effyshopping.customer.mobile.commerce.contract.ShownLine(quantity = it.quantity.toLong(), variantID = it.variantId) },
 )
 
@@ -86,56 +88,34 @@ internal fun PlaceOrder.toRequest(): CreateCheckoutIntentRequest = CreateCheckou
 // Money crosses as 2-dp decimal strings and is never recomputed here: the fee is the server's.
 
 internal fun DeliveryQuoteDTO.toDomain(): DeliveryQuote {
-    if (!serviced) return DeliveryQuote.Unserviced
+    if (!serviced) {
+        return DeliveryQuote(
+            serviced = false,
+            refusal = when (refusal) {
+                ContractDeliveryRefusal.NoDeliveryDay -> DeliveryRefusal.NoDeliveryDay
+                ContractDeliveryRefusal.AddressNotCovered, null -> DeliveryRefusal.AddressNotCovered
+            },
+        )
+    }
     val myPoints = points?.let { CheckoutPoints(usable = it.usable, centsPerPoint = it.centsPerPoint) }
-    // A courier delivers: one fee and an estimate, nothing to choose.
+    // A courier delivers: one fee and an estimate, to accept.
     courier?.let { c ->
         return DeliveryQuote(
             serviced = true,
             freeDeliveryRemainingAmount = freeDeliveryRemainingAmount,
             points = myPoints,
-            courier = CourierDelivery(estimate = c.estimate, fee = c.fee.toDomain(), noWindowLeft = c.reason == CourierQuoteReason.NoWindow),
+            courier = CourierDelivery(estimate = c.estimate, fee = c.fee.toDomain()),
         )
     }
-    // Effy delivers: the windows on offer. A serviced quote with neither block is a server fault;
-    // it maps to a quote with nothing to choose, which cannot be paid for - never to a $0.00 order.
+    // Effy delivers: the next day, the days to choose from, one fee. A serviced quote with neither block is a server
+    // fault; it maps to a quote with nothing to choose, which cannot be paid for - never to a $0.00 order.
     return DeliveryQuote(
         serviced = true,
         freeDeliveryRemainingAmount = freeDeliveryRemainingAmount,
         points = myPoints,
-        effyWindows = effyWindows?.toDomain(),
+        effy = effy?.let { EffyDays(nextDay = it.nextDay, cutoffAt = it.cutoffAt, choosableDays = it.choosableDays, fee = it.fee.toDomain()) },
     )
 }
-
-/** The windows Effy offers. Exhaustive `when`s: a reason a newer server adds fails to compile here. */
-internal fun com.effyshopping.customer.mobile.commerce.contract.EffyWindowsDTO.toDomain(): EffyWindows = EffyWindows(
-    days = days.map { day ->
-        EffyDay(
-            date = day.date,
-            today = day.section == DeliveryMethodDTO.SameDay,
-            windows = day.windows.map { it.toDomain() },
-            // Never today's, whatever a server sends.
-            anyTime = day.anyTime?.takeIf { day.section != DeliveryMethodDTO.SameDay }?.toDomain(),
-            closedReason = when (day.closedReason) {
-                com.effyshopping.customer.mobile.commerce.contract.EffyDayClosedReason.NotDeliveryDay -> EffyDayClosed.NotDeliveryDay
-                com.effyshopping.customer.mobile.commerce.contract.EffyDayClosedReason.Closed -> EffyDayClosed.Closed
-                com.effyshopping.customer.mobile.commerce.contract.EffyDayClosedReason.Full -> EffyDayClosed.Full
-                null -> null
-            },
-        )
-    },
-    unavailable = when (unavailable) {
-        com.effyshopping.customer.mobile.commerce.contract.Unavailable.NoWindows -> WindowsUnavailable.NoWindows
-        com.effyshopping.customer.mobile.commerce.contract.Unavailable.NoneDefined -> WindowsUnavailable.NoneDefined
-        null -> null
-    },
-    asap = asap?.let { com.effyshopping.customer.mobile.features.checkout.domain.EffyAsap(estimate = it.estimate, fee = it.fee.toDomain()) },
-)
-
-private fun com.effyshopping.customer.mobile.commerce.contract.EffyWindowDTO.toDomain(): EffyWindow = EffyWindow(
-    slotId = slotID, date = date, startAt = startAt, endAt = endAt, cutoffAt = cutoffAt,
-    surchargeAmount = surchargeAmount, fee = fee.toDomain(),
-)
 
 internal fun com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeDTO.toDomain(): DeliveryFee = DeliveryFee(
     // An exhaustive `when` over the generated enum: a kind a newer server adds fails to compile
@@ -144,7 +124,7 @@ internal fun com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeDTO.t
         DeliveryFeeLine(
             kind = when (it.kind) {
                 com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineKind.Delivery -> DeliveryFeeLineKind.Delivery
-                com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineKind.WindowSurcharge -> DeliveryFeeLineKind.WindowSurcharge
+                com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineKind.Courier -> DeliveryFeeLineKind.Courier
                 com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineKind.SmallOrder -> DeliveryFeeLineKind.SmallOrder
                 com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineKind.FreeDelivery -> DeliveryFeeLineKind.FreeDelivery
             },
@@ -155,54 +135,24 @@ internal fun com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeDTO.t
     promotionAmount = promotionAmount,
 )
 
-/** The server's refusal, as the domain exception the ViewModel acts on. */
-/** Who delivers a placed order. */
+/** Who delivers a placed order, and its day or estimate. */
 internal fun com.effyshopping.customer.mobile.commerce.contract.OrderDeliveryDTO.toDomain(): OrderDelivery = OrderDelivery(
     type = when (type) {
         ContractDeliveryType.Effy -> DeliveryType.EFFY
         ContractDeliveryType.Courier -> DeliveryType.COURIER
     },
+    date = date,
     courierEstimate = courierEstimate,
-    promise = when (promise) {
-        com.effyshopping.customer.mobile.commerce.contract.PromiseEnum.Window -> com.effyshopping.customer.mobile.features.checkout.domain.DeliveryPromise.WINDOW
-        com.effyshopping.customer.mobile.commerce.contract.PromiseEnum.Day -> com.effyshopping.customer.mobile.features.checkout.domain.DeliveryPromise.DAY
-        com.effyshopping.customer.mobile.commerce.contract.PromiseEnum.Asap -> com.effyshopping.customer.mobile.features.checkout.domain.DeliveryPromise.ASAP
-        null -> null
-    },
-    asapEstimate = asapEstimate,
-    tracking = tracking?.let { t ->
-        when (t.kind) {
-            com.effyshopping.customer.mobile.commerce.contract.TrackingKind.Link ->
-                t.url?.let { url -> com.effyshopping.customer.mobile.features.checkout.domain.OrderTracking.Link(url, t.courierName.orEmpty()) }
-            com.effyshopping.customer.mobile.commerce.contract.TrackingKind.Email -> com.effyshopping.customer.mobile.features.checkout.domain.OrderTracking.ByEmail
-        }
-    },
-    // The latest move by back-office, and what the customer received.
-    moved = moved?.let { m ->
-        com.effyshopping.customer.mobile.features.checkout.domain.OrderDeliveryMove(
-            to = when (m.to) {
-                ContractDeliveryType.Effy -> DeliveryType.EFFY
-                ContractDeliveryType.Courier -> DeliveryType.COURIER
-            },
-            compensation = m.compensation?.let { c ->
-                when (c.kind) {
-                    com.effyshopping.customer.mobile.commerce.contract.CompensationKind.Points ->
-                        com.effyshopping.customer.mobile.features.checkout.domain.CustomerCompensation.Points(c.amount, (c.points ?: 0.0).toInt())
-                    com.effyshopping.customer.mobile.commerce.contract.CompensationKind.Refund ->
-                        com.effyshopping.customer.mobile.features.checkout.domain.CustomerCompensation.Refund(c.amount)
-                }
-            },
-        )
-    },
 )
 
+/** The server's refusal, as the domain exception the ViewModel acts on. */
 internal fun DeliveryChoiceRefusalDTO.toDomain(): DeliveryChoiceRefused = DeliveryChoiceRefused(
     reason = when (code) {
-        DeliveryChoiceRefusalCode.SlotRequired -> DeliveryChoiceRefusal.SlotRequired
-        DeliveryChoiceRefusalCode.SlotUnavailable -> DeliveryChoiceRefusal.SlotUnavailable
-        DeliveryChoiceRefusalCode.DateUnavailable -> DeliveryChoiceRefusal.DateUnavailable
-        DeliveryChoiceRefusalCode.NoWindowsAvailable -> DeliveryChoiceRefusal.NoWindowsAvailable
+        DeliveryChoiceRefusalCode.DeliveryDayChanged -> DeliveryChoiceRefusal.DeliveryDayChanged
+        DeliveryChoiceRefusalCode.DayFull -> DeliveryChoiceRefusal.DayFull
         DeliveryChoiceRefusalCode.DeliveryTypeChanged -> DeliveryChoiceRefusal.DeliveryTypeChanged
+        DeliveryChoiceRefusalCode.CourierNotAccepted -> DeliveryChoiceRefusal.CourierNotAccepted
+        DeliveryChoiceRefusalCode.NoDeliveryDay -> DeliveryChoiceRefusal.NoDeliveryDay
     },
     quote = quote?.toDomain(),
 )
@@ -222,8 +172,6 @@ internal fun CreateCheckoutIntentResponse.toDomain(): CheckoutIntent = CheckoutI
     customerSessionSecret = customerSessionSecret,
     customerId = customerID,
     billingDetails = billingDetails?.toDomain(),
-    // Mapped, for the same reason: the payment screen refuses to confirm once this has passed.
-    slotHeldUntil = slotHeldUntil,
     // 074
     pointsUsed = pointsUsed ?: 0,
     pointsAmount = pointsAmount,
@@ -254,15 +202,6 @@ internal fun com.effyshopping.customer.mobile.commerce.contract.OrderSummaryDTO.
         delivery = delivery.toDomain(),
         placedAt = placedAt,
         stage = stage?.toDomainStage(),
-        arrivals = arrivalEstimates.orEmpty().map {
-            com.effyshopping.customer.mobile.features.checkout.domain.ArrivalEstimate(
-                method = it.method.value,
-                promisedFrom = it.promisedFrom,
-                promisedTo = it.promisedTo,
-                windowStart = it.windowStart,
-                windowEnd = it.windowEnd,
-            )
-        },
         deliveredAt = deliveredAt,
         thumbnails = thumbnails.orEmpty(),
         fullyRefunded = fullyRefunded == true,
@@ -338,16 +277,6 @@ internal fun OrderDTO.toReceipt(): Receipt {
         deliveryPhotos = deliveryPhotos.orEmpty().map { DeliveryPhoto(url = it.imageURL, takenAt = it.takenAt) },
         paymentMethod = paymentMethod?.let {
             PaymentMethodSummary(type = it.type.value, brand = it.brand, last4 = it.last4)
-        },
-        arrivalEstimates = arrivalEstimates.map {
-            ArrivalEstimate(
-                method = it.method.value,
-                promisedFrom = it.promisedFrom,
-                promisedTo = it.promisedTo,
-                // The window the customer was sold; null for standard and for earlier orders.
-                windowStart = it.windowStart,
-                windowEnd = it.windowEnd,
-            )
         },
         // Mapped, not derived. The mapper dropping a field the backend sends is how `brand`,
         // `badges` and `productId` went missing on this surface: the wire carried them and the

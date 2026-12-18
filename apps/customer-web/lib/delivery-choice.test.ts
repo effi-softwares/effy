@@ -1,162 +1,76 @@
 import { describe, expect, it } from "vitest"
 
-import type { DeliveryQuoteDTO } from "@effy/shared-types"
+import type { DeliveryQuoteDTO, EffyDaysDTO } from "@effy/shared-types"
 
-import {
-  carryWindow, chosenFee, courierOf, dayOffset, deliveryTypeOf, effyWindowsOf, findWindow, holdLapsed, isAsap, isFreeDelivery, promiseOf, windowOf,
-} from "./delivery-choice"
+import { carryDay, chooseDay, chosenFee, courierOf, daysAfterNext, deliveryTypeOf, effyOf, isFreeDelivery } from "./delivery-choice"
 
-const fee = (total: string, surcharge?: string) => ({
-  lines: [{ kind: "delivery" as const, amount: "6.00" }, ...(surcharge ? [{ kind: "window_surcharge" as const, amount: surcharge }] : [])],
-  totalAmount: total,
-})
-const win = (slotId: string, date: string, total: string, surcharge?: string) => ({
-  slotId, date, startAt: `${date}T17:00:00+11:00`, endAt: `${date}T19:00:00+11:00`, cutoffAt: `${date}T15:00:00+11:00`,
-  surchargeAmount: surcharge ?? "0.00", fee: fee(total, surcharge),
-})
-const TODAY = "2026-10-08"
-const LATER = "2026-10-09"
-
-/** Effy delivers: one window today ($5 dearer) and the same window tomorrow at the plain fee. */
-const EFFY: DeliveryQuoteDTO = {
-  postcode: "3000", serviced: true, coverage: "effy", expiresAt: "2026-10-08T12:00:00+11:00",
-  effyWindows: {
-    unavailable: null,
-    days: [
-      { date: TODAY, section: "same_day", closedReason: null, windows: [win("evening", TODAY, "11.00", "5.00")] },
-      { date: LATER, section: "standard", closedReason: null, windows: [win("evening", LATER, "6.00")] },
-    ],
-  },
+const fee = (total: string) => ({ lines: [{ kind: "delivery" as const, amount: total }], totalAmount: total })
+const effy: EffyDaysDTO = {
+  nextDay: "2026-12-18",
+  cutoffAt: null,
+  choosableDays: ["2026-12-18", "2026-12-19", "2026-12-21"],
+  fee: fee("6.50"),
 }
-const COURIER: DeliveryQuoteDTO = {
-  postcode: "7000", serviced: true, coverage: "courier", expiresAt: "2026-10-08T12:00:00+11:00",
-  courier: { estimate: "2–4 business days", reason: "out_of_coverage", fee: { lines: [{ kind: "delivery", amount: "9.00" }], totalAmount: "9.00" } },
-}
-const NONE: DeliveryQuoteDTO = { postcode: "9999", serviced: false, coverage: "none", expiresAt: "" }
+const quote = (over: Partial<DeliveryQuoteDTO> = {}): DeliveryQuoteDTO => ({
+  postcode: "3121",
+  serviced: true,
+  coverage: "effy",
+  expiresAt: "2026-12-17T12:00:00+11:00",
+  effy,
+  ...over,
+})
+const courierQuote = quote({
+  coverage: "courier",
+  effy: null,
+  courier: { estimate: "usually 3-5 business days", fee: { lines: [{ kind: "courier", amount: "14.00" }], totalAmount: "14.00" } },
+})
 
-describe("what a quote offers", () => {
-  it("Effy's windows, a courier, or nothing - and who delivers follows from it", () => {
-    expect(effyWindowsOf(EFFY)?.days).toHaveLength(2)
-    expect(courierOf(EFFY)).toBeNull()
-    expect(deliveryTypeOf(EFFY)).toBe("effy")
-
-    expect(effyWindowsOf(COURIER)).toBeNull()
-    expect(courierOf(COURIER)?.estimate).toBe("2–4 business days")
-    expect(deliveryTypeOf(COURIER)).toBe("courier")
-
-    for (const q of [NONE, null]) {
-      expect(effyWindowsOf(q)).toBeNull()
-      expect(courierOf(q)).toBeNull()
-      expect(deliveryTypeOf(q)).toBeNull()
-    }
+describe("reading a quote (133)", () => {
+  it("answers exactly one of Effy, courier or nobody", () => {
+    expect(deliveryTypeOf(quote())).toBe("effy")
+    expect(effyOf(quote())).toBe(effy)
+    expect(courierOf(quote())).toBeNull()
+    expect(deliveryTypeOf(courierQuote)).toBe("courier")
+    expect(effyOf(courierQuote)).toBeNull()
+    expect(deliveryTypeOf(quote({ serviced: false, coverage: "none", effy: null, refusal: "no_delivery_day" }))).toBeNull()
+    expect(deliveryTypeOf(null)).toBeNull()
   })
 
-  it("a window is a slot ON A DAY: the same slot on another day is another window", () => {
-    expect(findWindow(EFFY, { slotId: "evening", date: TODAY })?.fee.totalAmount).toBe("11.00")
-    expect(findWindow(EFFY, { slotId: "evening", date: LATER })?.fee.totalAmount).toBe("6.00")
-    expect(findWindow(EFFY, { slotId: "evening", date: "2026-10-12" })).toBeNull()
-    expect(findWindow(EFFY, { slotId: "morning", date: TODAY })).toBeNull()
-    expect(findWindow(EFFY, null)).toBeNull()
-    expect(dayOffset(EFFY.effyWindows!, TODAY)).toBe(0)
-    expect(dayOffset(EFFY.effyWindows!, LATER)).toBe(1)
-    expect(dayOffset(EFFY.effyWindows!, "2026-10-12")).toBe(-1)
+  it("has one fee whichever day: Effy's, or the courier's", () => {
+    expect(chosenFee(quote())?.totalAmount).toBe("6.50")
+    expect(chosenFee(courierQuote)?.totalAmount).toBe("14.00")
+    expect(chosenFee(null)).toBeNull()
+  })
+
+  it("knows a free fee by its line", () => {
+    expect(isFreeDelivery({ lines: [{ kind: "delivery", amount: "6.50" }, { kind: "free_delivery", amount: "-6.50" }], totalAmount: "0.00" })).toBe(true)
+    expect(isFreeDelivery(fee("6.50"))).toBe(false)
   })
 })
 
-describe("chosenFee - one fee for the order, picked and never added to", () => {
-  it("nothing to show until a window is chosen; then exactly that window's fee", () => {
-    expect(chosenFee(EFFY, null)).toBeNull()
-    expect(chosenFee(EFFY, { slotId: "evening", date: TODAY })).toEqual(fee("11.00", "5.00"))
-    expect(chosenFee(EFFY, { slotId: "evening", date: LATER })).toEqual(fee("6.00"))
-    // A window that is no longer offered has no fee - never the nearest one's.
-    expect(chosenFee(EFFY, { slotId: "evening", date: "2026-10-12" })).toBeNull()
+describe("the order's day (133 US1/US2)", () => {
+  it("starts on the next delivery day, kept", () => {
+    expect(carryDay(quote(), null)).toEqual({ date: "2026-12-18", choice: "next" })
   })
 
-  it("a courier order has one fee and nothing to choose", () => {
-    expect(chosenFee(COURIER, null)?.totalAmount).toBe("9.00")
-    expect(chosenFee(COURIER, { slotId: "evening", date: TODAY })?.totalAmount).toBe("9.00")
+  it("keeps a later day the shopper chose while it is still choosable", () => {
+    expect(carryDay(quote(), { date: "2026-12-21", choice: "chosen" })).toEqual({ date: "2026-12-21", choice: "chosen" })
   })
 
-  it("no fee for an address nobody delivers to", () => {
-    expect(chosenFee(NONE, null)).toBeNull()
-    expect(chosenFee(null, null)).toBeNull()
+  it("falls back to the next day when the chosen one is gone, and follows the next day when it moves", () => {
+    expect(carryDay(quote(), { date: "2026-12-20", choice: "chosen" })).toEqual({ date: "2026-12-18", choice: "next" })
+    const moved = quote({ effy: { ...effy, nextDay: "2026-12-19", choosableDays: ["2026-12-19", "2026-12-21"] } })
+    expect(carryDay(moved, { date: "2026-12-18", choice: "next" })).toEqual({ date: "2026-12-19", choice: "next" })
   })
 
-  it("free delivery is read from the lines", () => {
-    expect(isFreeDelivery(fee("6.00"))).toBe(false)
-    expect(isFreeDelivery({ lines: [{ kind: "delivery", amount: "6.00" }, { kind: "free_delivery", amount: "-6.00" }], totalAmount: "0.00" })).toBe(true)
-    expect(isFreeDelivery(null)).toBe(false)
-  })
-})
-
-describe("carrying the window across a new quote", () => {
-  const chosen = { slotId: "evening", date: TODAY }
-
-  it("keeps a window that is still on offer", () => {
-    expect(carryWindow(EFFY, chosen)).toEqual(chosen)
+  it("has no day for a courier order", () => {
+    expect(carryDay(courierQuote, { date: "2026-12-18", choice: "next" })).toBeNull()
   })
 
-  it("⚠ drops a window that has gone and selects NOTHING in its place", () => {
-    const gone: DeliveryQuoteDTO = { ...EFFY, effyWindows: { unavailable: null, days: [{ ...EFFY.effyWindows!.days[0]!, windows: [], closedReason: "closed" }, EFFY.effyWindows!.days[1]!] } }
-    expect(carryWindow(gone, chosen)).toBeNull()
-    expect(carryWindow(COURIER, chosen)).toBeNull()
-    expect(carryWindow(null, chosen)).toBeNull()
-  })
-})
-
-describe("holdLapsed - must the place be renewed before paying?", () => {
-  const until = "2026-10-08T15:10:00+11:00"
-  const at = (iso: string) => Date.parse(iso)
-
-  it("is live until the moment it lapses, and lapsed from then on", () => {
-    expect(holdLapsed(until, at("2026-10-08T15:09:59+11:00"))).toBe(false)
-    expect(holdLapsed(until, at("2026-10-08T15:10:00+11:00"))).toBe(true)
-    expect(holdLapsed(until, at("2026-10-08T16:00:00+11:00"))).toBe(true)
-  })
-
-  it("a courier order holds nothing, so there is nothing to renew", () => {
-    expect(holdLapsed(undefined, Date.now())).toBe(false)
-    expect(holdLapsed(null, Date.now())).toBe(false)
-    expect(holdLapsed("", Date.now())).toBe(false)
-  })
-
-  it("a malformed value is treated as no hold, never as a reason to block payment", () => {
-    expect(holdLapsed("not-a-time", Date.now())).toBe(false)
-  })
-})
-
-describe("085 - a day with no time, and as soon as possible", () => {
-  const ANY = { ...win("anytime", LATER, "6.00"), startAt: `${LATER}T12:00:00+11:00`, endAt: `${LATER}T21:00:00+11:00` }
-  const ASAP_FEE = fee("6.00")
-  const Q: DeliveryQuoteDTO = {
-    ...EFFY,
-    effyWindows: {
-      ...EFFY.effyWindows!,
-      days: [EFFY.effyWindows!.days[0]!, { ...EFFY.effyWindows!.days[1]!, anyTime: ANY }],
-      asap: { estimate: "usually within 2–3 days", fee: ASAP_FEE },
-    },
-  }
-  const day = { slotId: "anytime", date: LATER }
-
-  it("a day's Any-time window is found, priced and named 'day'", () => {
-    expect(findWindow(Q, day)).toBe(ANY)
-    expect(chosenFee(Q, day)).toEqual(ANY.fee)
-    expect(promiseOf(Q, day)).toBe("day")
-    expect(promiseOf(Q, { slotId: "evening", date: LATER })).toBe("window")
-  })
-
-  it("as soon as possible has the quote's one ASAP fee and no window", () => {
-    expect(isAsap({ asap: true })).toBe(true)
-    expect(windowOf({ asap: true })).toBeNull()
-    expect(findWindow(Q, { asap: true })).toBeNull()
-    expect(chosenFee(Q, { asap: true })).toBe(ASAP_FEE)
-    expect(promiseOf(Q, { asap: true })).toBe("asap")
-  })
-
-  it("each is kept across a new quote only while it is still offered - never replaced", () => {
-    expect(carryWindow(Q, day)).toBe(day)
-    expect(carryWindow(EFFY, day)).toBeNull()
-    expect(carryWindow(Q, { asap: true })).toEqual({ asap: true })
-    expect(carryWindow(EFFY, { asap: true })).toBeNull()
+  it("reads the next day as kept and any other as chosen, and counts days after the next one", () => {
+    expect(chooseDay(effy, "2026-12-18")).toEqual({ date: "2026-12-18", choice: "next" })
+    expect(chooseDay(effy, "2026-12-21")).toEqual({ date: "2026-12-21", choice: "chosen" })
+    expect(daysAfterNext(effy, "2026-12-21")).toBe(2)
+    expect(daysAfterNext(effy, "2026-12-25")).toBe(-1)
   })
 })

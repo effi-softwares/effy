@@ -1,64 +1,101 @@
-// Every mutation writes its audit row in the same transaction.
-import { query, withTransaction } from "@effy/edge-shared";
+// 133: the delivery settings singleton and the closed dates. Every mutation writes its audit row in the same
+// transaction; moving the pricing point recalculates the list's computed distances in that transaction too.
+import type { ClosedDateDTO, DeliverySettingsDTO, DeliverySettingsInput, DistanceRecomputeDTO } from "@effy/shared-types";
+import { query, withTransaction, type Queryable } from "@effy/edge-shared";
 
-import type { Settings } from "./types";
+interface SettingsRow {
+  cutoff: string;
+  daily_order_limit: number;
+  days_ahead: number;
+  attempts_limit: number;
+  closed_weekdays: number[];
+  courier_offered: boolean;
+  courier_estimate: string;
+  pricing_latitude: string;
+  pricing_longitude: string;
+  cost_driver_per_hour: string;
+  cost_van_per_hour: string;
+  cost_drops_per_hour: string;
+  vehicle_check_required: boolean;
+}
 
-export async function readSettings(): Promise<Settings | null> {
-  const res = await query<{ hub_latitude: string; hub_longitude: string; hub_address: string | null; sameday_prep_buffer_min: number }>(
-    `SELECT hub_latitude::text, hub_longitude::text, hub_address, sameday_prep_buffer_min FROM public.delivery_settings WHERE id = 1`,
-  );
-  const r = res.rows[0];
+const SELECT_SETTINGS = `
+SELECT to_char(cutoff_time, 'HH24:MI') AS cutoff, daily_order_limit, days_ahead, attempts_limit, closed_weekdays,
+       courier_offered, courier_estimate, pricing_latitude::text, pricing_longitude::text,
+       cost_driver_per_hour::text, cost_van_per_hour::text, cost_drops_per_hour::text, vehicle_check_required
+  FROM public.delivery_settings WHERE id = 1`;
+
+/** Closed dates from today (Effy's clock), with the paid Effy orders already on each. */
+const SELECT_CLOSED = (tz: string) => `
+SELECT c.day::text AS day, c.note,
+       (SELECT count(*)::int FROM public."order" o
+         WHERE o.delivery_date = c.day AND o.delivery_type = 'effy' AND o.status = 'paid' AND o.review IS NULL) AS paid_orders
+  FROM public.delivery_closed_date c
+ WHERE c.day >= (now() AT TIME ZONE '${tz}')::date
+ ORDER BY c.day`;
+
+/** F5: what a drop costs, for the simulator only. */
+export function costPerDrop(driver: string, van: string, drops: string): string {
+  const d = Number(drops);
+  return d > 0 ? ((Number(driver) + Number(van)) / d).toFixed(2) : "0.00";
+}
+
+export async function readSettings(tz: string, q: Queryable = { query: (t, v) => query(t, v) }): Promise<DeliverySettingsDTO | null> {
+  const r = (await q.query<SettingsRow>(SELECT_SETTINGS)).rows[0];
   if (!r) return null;
+  const closed = (await q.query<{ day: string; note: string | null; paid_orders: number }>(SELECT_CLOSED(tz))).rows;
   return {
-    hubLatitude: r.hub_latitude,
-    hubLongitude: r.hub_longitude,
-    hubAddress: r.hub_address,
-    samedayPrepBufferMin: r.sameday_prep_buffer_min,
+    cutoffTime: r.cutoff,
+    dailyOrderLimit: r.daily_order_limit,
+    daysAhead: r.days_ahead,
+    attemptsLimit: r.attempts_limit,
+    closedWeekdays: r.closed_weekdays.map(Number).sort((a, b) => a - b),
+    closedDates: closed.map((c): ClosedDateDTO => ({ day: c.day, note: c.note, paidOrders: c.paid_orders })),
+    courierOffered: r.courier_offered,
+    courierEstimate: r.courier_estimate,
+    pricingPoint: { latitude: r.pricing_latitude, longitude: r.pricing_longitude },
+    costModel: { driverPerHour: r.cost_driver_per_hour, vanPerHour: r.cost_van_per_hour, dropsPerHour: r.cost_drops_per_hour },
+    costPerDrop: costPerDrop(r.cost_driver_per_hour, r.cost_van_per_hour, r.cost_drops_per_hour),
+    vehicleCheckRequired: r.vehicle_check_required,
   };
 }
 
-/**
- * When the hub moves, recalculates the list's computed distances in the same transaction. Hand-entered
- * distances are kept and flagged for review; a distance whose place lost its location is kept too.
- */
-export async function upsertSettings(input: Settings, actorSub: string): Promise<Settings> {
-  const distances = await withTransaction(async (client) => {
+/** Saves every editable field; returns what the pricing point's move did to the distances, or undefined. */
+export async function saveSettings(input: DeliverySettingsInput, actorSub: string): Promise<DistanceRecomputeDTO | undefined> {
+  return withTransaction(async (client) => {
     const before = (
-      await client.query<{ hub_latitude: string; hub_longitude: string }>(
-        `SELECT hub_latitude::text, hub_longitude::text FROM public.delivery_settings WHERE id = 1 FOR UPDATE`,
+      await client.query<{ pricing_latitude: string; pricing_longitude: string }>(
+        `SELECT pricing_latitude::text, pricing_longitude::text FROM public.delivery_settings WHERE id = 1 FOR UPDATE`,
       )
     ).rows[0];
     await client.query(
-      `INSERT INTO public.delivery_settings (id, hub_latitude, hub_longitude, hub_address, sameday_prep_buffer_min, updated_by)
-       VALUES (1, $1::numeric, $2::numeric, $3, $4, $5)
-       ON CONFLICT (id) DO UPDATE
-         SET hub_latitude = EXCLUDED.hub_latitude, hub_longitude = EXCLUDED.hub_longitude,
-             hub_address = EXCLUDED.hub_address,
-             sameday_prep_buffer_min = EXCLUDED.sameday_prep_buffer_min,
-             updated_by = EXCLUDED.updated_by, updated_at = now()`,
-      [input.hubLatitude, input.hubLongitude, input.hubAddress, input.samedayPrepBufferMin, actorSub],
+      `UPDATE public.delivery_settings
+          SET cutoff_time = $1::time, daily_order_limit = $2, days_ahead = $3, attempts_limit = $4,
+              closed_weekdays = $5::smallint[], courier_offered = $6, courier_estimate = $7,
+              pricing_latitude = $8::numeric, pricing_longitude = $9::numeric,
+              cost_driver_per_hour = $10::numeric, cost_van_per_hour = $11::numeric, cost_drops_per_hour = $12::numeric,
+              vehicle_check_required = $13, updated_by = $14, updated_at = now()
+        WHERE id = 1`,
+      [
+        input.cutoffTime, input.dailyOrderLimit, input.daysAhead, input.attemptsLimit, input.closedWeekdays,
+        input.courierOffered, input.courierEstimate, input.pricingPoint.latitude, input.pricingPoint.longitude,
+        input.costModel.driverPerHour, input.costModel.vanPerHour, input.costModel.dropsPerHour,
+        input.vehicleCheckRequired, actorSub,
+      ],
     );
     await client.query(
       `INSERT INTO admin.audit_log (actor_sub, action, target_type, target_id, detail)
        VALUES ($1, 'delivery_settings.update', 'delivery_settings', NULL, $2::jsonb)`,
-      [
-        actorSub,
-        JSON.stringify({
-          hubLatitude: input.hubLatitude,
-          hubLongitude: input.hubLongitude,
-          hubAddress: input.hubAddress,
-          samedayPrepBufferMin: input.samedayPrepBufferMin,
-        }),
-      ],
+      [actorSub, JSON.stringify(input)],
     );
 
     const after = (
-      await client.query<{ hub_latitude: string; hub_longitude: string }>(
-        `SELECT hub_latitude::text, hub_longitude::text FROM public.delivery_settings WHERE id = 1`,
+      await client.query<{ pricing_latitude: string; pricing_longitude: string }>(
+        `SELECT pricing_latitude::text, pricing_longitude::text FROM public.delivery_settings WHERE id = 1`,
       )
     ).rows[0]!;
-    // Compared as stored, so "-37.8136" and "-37.813600" are the same hub.
-    const moved = !before || before.hub_latitude !== after.hub_latitude || before.hub_longitude !== after.hub_longitude;
+    // Compared as stored, so "-37.8136" and "-37.813600" are the same point.
+    const moved = !before || before.pricing_latitude !== after.pricing_latitude || before.pricing_longitude !== after.pricing_longitude;
     if (!moved) return undefined;
 
     const computed = (await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM public.delivery_zone_postcode WHERE distance_source = 'computed'`)).rows[0]!;
@@ -79,46 +116,39 @@ export async function upsertSettings(input: Settings, actorSub: string): Promise
     };
     await client.query(
       `INSERT INTO admin.audit_log (actor_sub, action, target_type, target_id, detail)
-       VALUES ($1, 'coverage.hub_recompute', 'coverage', NULL, $2::jsonb)`,
+       VALUES ($1, 'coverage.pricing_point_recompute', 'coverage', NULL, $2::jsonb)`,
       [actorSub, JSON.stringify({ before: before ?? null, after, ...result })],
     );
     return result;
   });
-  const saved = (await readSettings())!;
-  return distances ? { ...saved, distances } : saved;
 }
 
-interface RunRow { id: string; run_time: string; label: string | null; status: string }
-
-export async function listCollectionRuns(): Promise<{ id: string; runTime: string; label: string | null; status: string }[]> {
-  const res = await query<RunRow>(
-    `SELECT id::text, to_char(run_time, 'HH24:MI') AS run_time, label, status
-       FROM public.delivery_collection_run ORDER BY run_time`,
-  );
-  return res.rows.map((r) => ({ id: r.id, runTime: r.run_time, label: r.label, status: r.status }));
-}
-
-export async function createCollectionRun(runTime: string, label: string | null, actorSub: string): Promise<void> {
-  await withTransaction(async (client) => {
-    const ins = await client.query<{ id: string }>(
-      `INSERT INTO public.delivery_collection_run (run_time, label, updated_by) VALUES ($1::time, $2, $3) RETURNING id::text`,
-      [runTime, label, actorSub],
+/** False when the day is already closed. */
+export async function addClosedDate(day: string, note: string | null, actorSub: string): Promise<boolean> {
+  return withTransaction(async (client) => {
+    const ins = await client.query(
+      `INSERT INTO public.delivery_closed_date (day, note, created_by) VALUES ($1::date, $2, $3) ON CONFLICT (day) DO NOTHING`,
+      [day, note, actorSub],
     );
+    if ((ins.rowCount ?? 0) === 0) return false;
     await client.query(
       `INSERT INTO admin.audit_log (actor_sub, action, target_type, target_id, detail)
-       VALUES ($1, 'delivery_collection_run.create', 'delivery_collection_run', $2, $3::jsonb)`,
-      [actorSub, ins.rows[0]!.id, JSON.stringify({ runTime, label })],
+       VALUES ($1, 'delivery_closed_date.added', 'delivery_settings', NULL, $2::jsonb)`,
+      [actorSub, JSON.stringify({ day, note })],
     );
+    return true;
   });
 }
 
-export async function deleteCollectionRun(id: string, actorSub: string): Promise<void> {
+/** Removing a day that was not closed changes nothing. */
+export async function removeClosedDate(day: string, actorSub: string): Promise<void> {
   await withTransaction(async (client) => {
-    await client.query(`DELETE FROM public.delivery_collection_run WHERE id = $1`, [id]);
+    const del = await client.query(`DELETE FROM public.delivery_closed_date WHERE day = $1::date`, [day]);
+    if ((del.rowCount ?? 0) === 0) return;
     await client.query(
       `INSERT INTO admin.audit_log (actor_sub, action, target_type, target_id, detail)
-       VALUES ($1, 'delivery_collection_run.delete', 'delivery_collection_run', $2, '{}'::jsonb)`,
-      [actorSub, id],
+       VALUES ($1, 'delivery_closed_date.removed', 'delivery_settings', NULL, $2::jsonb)`,
+      [actorSub, JSON.stringify({ day })],
     );
   });
 }

@@ -16,78 +16,20 @@ import type {
 } from "./refund";
 import type { WireInt } from "./cart";
 import type { ParcelCustody, ParcelZone } from "./parcels";
+import type { DeliveryChoice } from "./delivery";
 import type { DeliveryFeeLineDTO } from "./delivery-fee";
 import type { DeliveryInstructionsDTO } from "./delivery-instructions";
-import type { DeliveryPromise, DeliveryType, DeliveryTypeReason } from "./delivery-type";
-import type { DeliveryWindow } from "./delivery-window";
+import type { DeliveryType } from "./delivery-type";
 import type { PackageStatus, PackageStatusView } from "./package-status";
 
 /** How an arrival came to be known (`public.package_arrival.source`). */
 export type ArrivalSource = "driver_proof" | "staff_recorded" | "carrier_signal";
-/** What an order waits on, for the console's work queue. Derived (from the absence of handover and arrival rows), never stored. */
+/** What an order waits on, for the console's work queue. Derived (from the absence of arrival rows), never stored. */
 export type OrderAwaiting =
-  | "handover"
   | "arrival"
-  /** A shop cannot supply its portion and nobody has decided what to do. Ranks first: the customer is out of pocket. */
-  | "refund_decision"
-  /** A courier parcel is failed, lost, damaged or returned and unresolved: the customer paid for something not coming. */
-  | "courier_problem";
-export const ORDER_AWAITING: readonly OrderAwaiting[] = ["refund_decision", "courier_problem", "handover", "arrival"];
-
-/** Where a consignment is. */
-export type ConsignmentState =
-  | "booked" | "handed_over" | "in_transit" | "delivered"
-  | "failed" | "lost" | "damaged" | "returned" | "cancelled";
-
-/** One step a person records. `resolved` closes an open problem; `cancelled` drops an unsent booking. */
-export type ConsignmentEventKind =
-  | "booked" | "handed_over" | "in_transit" | "delivered"
-  | "failed" | "lost" | "damaged" | "returned" | "resolved" | "cancelled";
-
-/** The problem steps: each puts the order on the needs-attention list until resolved. */
-export const CONSIGNMENT_PROBLEMS = ["failed", "lost", "damaged", "returned"] as const;
-
-/** One parcel's journey with a courier, for staff. */
-export interface ConsignmentDTO {
-  id: string;
-  service: { id: string; label: string };
-  collection: "hub" | "supplier";
-  reference: string | null;
-  trackingUrl: string | null;
-  /** A short-lived presigned read; null when no label was attached. */
-  labelUrl: string | null;
-  pickup: { date: string; from: string | null; to: string | null } | null;
-  state: ConsignmentState;
-}
-
-/** `PUT /orders/v1/fulfillments/{id}/consignment`: book, or edit a booking. */
-export interface ConsignmentInput {
-  serviceId: string;
-  reference?: string | null;
-  trackingUrl?: string | null;
-  labelKey?: string | null;
-  pickup?: { date: string; from?: string | null; to?: string | null } | null;
-}
-
-/** `POST /orders/v1/fulfillments/{id}/consignment/events`. */
-export interface ConsignmentEventInput {
-  kind: Exclude<ConsignmentEventKind, "booked">;
-  note?: string | null;
-}
-
-/** `POST /orders/v1/fulfillments/{id}/consignment/label`: where to upload a label file. */
-export interface ConsignmentLabelUploadDTO {
-  labelKey: string;
-  uploadUrl: string;
-  /** The content type the upload must be sent with. */
-  contentType: string;
-}
-
-/** `PUT /orders/v1/orders/{id}/courier-collection`. */
-export interface CourierCollectionInput {
-  mode: "hub" | "supplier";
-  note?: string | null;
-}
+  /** A warehouse cannot supply its portion and nobody has decided what to do. Ranks first: the customer is out of pocket. */
+  | "refund_decision";
+export const ORDER_AWAITING: readonly OrderAwaiting[] = ["refund_decision", "arrival"];
 
 /** A row in the back-office order list. */
 export interface AdminOrderSummaryDTO {
@@ -106,18 +48,11 @@ export interface AdminOrderSummaryDTO {
   awaiting: OrderAwaiting | null;
   /** Where the order is, in staff words: its least advanced package (a Problem anywhere wins). Null with no packages yet. */
   statusView: PackageStatusView | null;
-  /** The drivers collecting and delivering this order's packages, by name, without repeats. */
-  drivers: { collect: string[]; deliver: string[] };
-  /** Some package is waiting for a driver and nobody has it. */
-  needsDriver: boolean;
   /** Who delivers the order. */
   deliveryType: DeliveryType;
-  /** What an Effy order was sold; null for a courier order. */
-  promise: DeliveryPromise | null;
+  /** An Effy order's delivery day (yyyy-mm-dd); null for a courier order. */
+  deliveryDate: string | null;
 }
-
-/** The order list's promise filter (Effy orders only). */
-export const ADMIN_ORDER_PROMISE_FILTERS = ["window", "day", "asap"] as const satisfies readonly DeliveryPromise[];
 
 /** The order list's delivery filter. */
 export const ADMIN_ORDER_DELIVERY_FILTERS = ["effy", "courier"] as const;
@@ -138,19 +73,15 @@ export interface AdminParcelDTO {
 }
 
 /** A step a package has reached, and when - in the nine words' order. Derived on read from the payment, the shop's
- * "ready", the hand-over scans, the hub check-in, loading the van, the courier hand-over and the arrival. */
+ * "ready", the hand-over scans, the hub check-in, loading the van and the arrival. */
 export interface PackageMilestoneDTO {
   status: "preparing" | "ready" | "with_driver" | "at_hub" | "out_for_delivery" | "with_carrier" | "delivered";
   at: string;
 }
 
 export interface AdminOrderPackageDTO {
-  /** Where this package really is, derived from the dispatch and carrier records, not from `status` (which stops at `collected`). */
+  /** Where this package really is, derived from the dispatch records, not from `status` (which stops at `collected`). */
   statusView: PackageStatusView | null;
-  /** Who is collecting it; null when it is not a collection matter (yet, or any more). */
-  collect: OrderAssignment | null;
-  /** Who is delivering it; null before it reaches a delivery round. */
-  deliver: OrderAssignment | null;
   fulfillmentId: string;
   /** The package's permanent code, as printed on its label. */
   packageCode: string;
@@ -162,78 +93,11 @@ export interface AdminOrderPackageDTO {
   status: string;
   itemCount: number;
   subtotalAmount: string;
-  /** Who takes this package to the customer. This, not `deliveryMethod` or `window`, decides whether a carrier handover applies. */
+  /** Who takes this package to the customer. */
   deliveredBy: DeliveryType;
-  /** The parcel's live consignment, when a courier takes it and one is booked or handed over. */
-  consignment: ConsignmentDTO | null;
-  /** When a courier parcel is due out (the service's next pickup); null for an Effy parcel or one already handed over. */
-  dueOut: string | null;
-  /** Past `dueOut` (or a booked supplier pickup's window) and not handed over. */
-  late: boolean;
-  /** "same_day" | "standard" | null: the customer's word (see `deliveredBy`). */
-  deliveryMethod: string | null;
-  handoff: CarrierHandoffDTO | null;
   arrival: PackageArrivalDTO | null;
-  /** The delivery day promised (yyyy-mm-dd), or null. */
-  promisedDate: string | null;
-  /** The window the customer was sold, or null. */
-  window: DeliveryWindow | null;
-  /** A late payer took this order's slot over its capacity. Staff only. */
-  overCapacity: boolean;
-  /** The day a standard package must reach the carrier to arrive on `promisedDate`; null otherwise. */
-  handoverDueOn: string | null;
-  /** Past `handoverDueOn` with no handover, or handed over after it. Derived on read. */
-  atRisk: boolean;
-  /** Whether it arrived inside its window (or on its day); null until it arrives, or with no promise. */
-  onTime: boolean | null;
   /** The steps it has reached, oldest first, each once (the latest "ready" when picking was reopened). */
   milestones: PackageMilestoneDTO[];
-}
-
-/** One package on the carrier handover list. */
-export interface HandoverRowDTO {
-  fulfillmentId: string;
-  orderId: string;
-  orderNumber: string;
-  /** Null for a courier order: the customer was told an estimate, not a day. */
-  promisedDate: string | null;
-  handoverDueOn: string;
-  atRisk: boolean;
-  /** Checked in at the hub; until then it cannot be handed over. */
-  atHub: boolean;
-  /** The courier service it goes with ("Courier · Service"), when known. */
-  service: string | null;
-  /** That service's next pickup (ISO instant), for a hub parcel. */
-  dueOut: string | null;
-  collection: "hub" | "supplier";
-  consignmentState: ConsignmentState | null;
-  /** A booked supplier pickup. */
-  pickup: { date: string; from: string | null; to: string | null } | null;
-  /** The latest problem step, for the `problems` view. */
-  problem: string | null;
-}
-
-/**
- * The Courier tab's views: `hub_due` / `hub_late` (at or due at the hub, not handed over), `supplier`
- * (supplier pickups not handed over), `with_courier` (handed over, not delivered; overdue first),
- * `problems` (an open problem).
- */
-export type CourierView = "hub_due" | "hub_late" | "supplier" | "with_courier" | "problems";
-export const COURIER_VIEWS: readonly CourierView[] = ["hub_due", "hub_late", "supplier", "with_courier", "problems"];
-
-/** Courier parcels as a console list page (103), with every stage's count under the search and service. */
-export interface CourierParcelListDTO extends ListPage<HandoverRowDTO> {
-  views: Record<CourierView, number>;
-}
-
-/** A package's handover to an outside carrier. */
-export interface CarrierHandoffDTO {
-  /** Null is an ordinary state (most handovers have no reference): never render it as missing or withhold the handover. */
-  reference: string | null;
-  carrierName: string | null;
-  handedOverAt: string;
-  recordedBySub: string;
-  note: string | null;
 }
 
 /** A package's arrival. */
@@ -271,15 +135,14 @@ export interface AdminOrderDetailDTO {
   createdAt: string;
   /** Who delivers the order. */
   deliveryType: DeliveryType;
-  deliveryTypeReason: DeliveryTypeReason;
-  /** The courier timeframe as sold; null unless a courier delivers. */
+  /** The courier estimate as sold; null unless a courier delivers. */
   courierEstimate: string | null;
-  /** What an Effy order was sold; null for a courier order. */
-  promise: DeliveryPromise | null;
-  /** The estimate an "as soon as possible" customer was told. */
-  asapEstimate?: string | null;
-  /** How this courier order's parcels reach the courier; null unless a courier delivers. */
-  courierCollection: "hub" | "supplier" | null;
+  /** An Effy order's delivery day (yyyy-mm-dd); null for a courier order. */
+  deliveryDate: string | null;
+  /** Whether the customer kept the next day or chose a later one; null for a courier order. */
+  deliveryChoice: DeliveryChoice | null;
+  /** Staff may change the day now: a paid Effy order not with a driver, delivered or cancelled (133). */
+  canChangeDay: boolean;
 
   /** Null once the customer was erased (113): there is no customer page to open. */
   customerId: string | null;
@@ -348,15 +211,14 @@ export interface AdminOrderDetailDTO {
  * pricing; a customer contract carries `lines` alone. `*Cents` are integer minor units.
  */
 export interface DeliveryFeeBreakdownDTO {
-  v: 1;
+  /** 2 since 133: no window or surcharge; courier fees list their parcels. */
+  v: 2;
   kind: "effy" | "courier";
   plan: { id: string; name: string };
   inputs: {
     km: number | null;
     grams: WireInt;
     basketCents: WireInt;
-    slotId: string | null;
-    windowIsToday: boolean;
   };
   parts: {
     baseCents: WireInt;
@@ -365,7 +227,8 @@ export interface DeliveryFeeBreakdownDTO {
     distanceBandUpperKm: number | null;
     weightCents: WireInt;
     weightBandUpperGrams: WireInt | null;
-    premiumCents: WireInt;
+    /** Courier only: each parcel's weight and price (staff only; customers are never told a parcel count). */
+    parcels: { share: WireInt; grams: WireInt; baseCents: WireInt; weightCents: WireInt; weightBandUpperGrams: WireInt | null }[] | null;
     rawCents: WireInt;
     roundedCents: WireInt;
     /** Which limit moved the rounded fee, if either did. */
@@ -416,23 +279,6 @@ export interface AdminPaymentMethodDTO {
   last4: string | null;
 }
 
-/** `POST /orders/v1/fulfillments/{id}/handoff`. */
-export interface RecordHandoffRequest {
-  reference?: string;
-  carrierName?: string;
-  note?: string;
-  /** A per-action idempotency key from the client. */
-  changeId: string;
-}
-
-/** `POST /orders/v1/fulfillments/{id}/arrival`. */
-export interface RecordArrivalRequest {
-  /** ISO 8601; omitted means now. */
-  arrivedAt?: string;
-  note?: string;
-  changeId: string;
-}
-
 /** The list response. */
 /**
  * GET /orders/v1/summary/today: orders placed since midnight on Effy's clock, by who delivers them, today's refunds,
@@ -452,11 +298,9 @@ export interface AdminOrdersTodayDTO {
   lastWeek: { date: string; orders: WireInt; sales: string };
   /** Orders placed and sales, per local hour (0–23): today, and the same weekday a week ago (the whole day). */
   hours: AdminOrdersHourDTO[];
-  /** Effy packages delivered today against the window sold; `last7` is the seven days before today. */
-  onTime: { delivered: WireInt; onTime: WireInt; last7: { delivered: WireInt; onTime: WireInt } };
   /**
-   * Where every package on today's board is, in the nine words (`packageStatus`): Effy packages sold a window
-   * today, and courier packages not yet delivered (or delivered today).
+   * Where every package on today's board is, in the nine words (`packageStatus`): Effy packages for today's
+   * delivery day, and courier packages not yet delivered (or delivered today).
    */
   packages: { effy: Record<PackageStatus, WireInt>; courier: Record<PackageStatus, WireInt> };
 }
@@ -469,142 +313,35 @@ export interface AdminOrdersHourDTO {
   lastWeekSales: string;
 }
 
-/** GET /orders/v1/summary/views: how many orders each saved view holds, under the list's `q`, `deliveryType`, `open` and `promise` filters. */
+/** GET /orders/v1/summary/views: how many orders each saved view holds, under the list's `q`, `deliveryType`, `day` and `open` filters. */
 export interface AdminOrderViewCountsDTO {
   all: WireInt;
-  needsDriver: WireInt;
-  handover: WireInt;
   arrival: WireInt;
   refundDecision: WireInt;
-  courierProblem: WireInt;
 }
 
 /** Back-office Orders (103): a keyset console list. */
 export type AdminOrderListResponse = ListPage<AdminOrderSummaryDTO>;
 
-/**
- * Who has one package for one stage (collection or delivery), and how. `assignmentId` is the
- * concurrency token the manual actions send back (null when nobody has it); `movable` is false once the
- * goods have been taken, and stays false after they leave the van - it does not say where they are.
- */
-export interface OrderAssignment {
-  assignmentId: string | null;
-  driver: { id: string; name: string } | null;
-  /** When the round opens, if it has not yet; null otherwise. */
-  opensAt: string | null;
-  dueAt: string | null;
-  roundId: string | null;
-  /** One line: "Auto-assigned: fewest packages today (2)" or "Assigned by Ann". */
-  how: string | null;
-  /** One line, only when nobody has it: "No driver is on duty". */
-  unassignedReason: string | null;
-  movable: boolean;
-}
+// 133: staff change an Effy order's delivery day.
 
-// Moving an order between Effy and courier delivery, and compensating the customer
-
-/**
- * How a customer is made whole for a move to courier. Staff choose one; nothing is chosen for them.
- *  points_difference points worth what they paid for Effy delivery less the courier fee (the default)
- *  free_delivery_points points worth the whole delivery charge they paid
- *  free_delivery_refund the whole delivery charge back to the card
- *  refund_difference the difference back to the card - the last resort
- *  none nothing, with a note saying why (always, on a move back to Effy)
- */
-export const DELIVERY_COMPENSATION_KINDS = [
-  "points_difference", "free_delivery_points", "free_delivery_refund", "refund_difference", "none",
-] as const;
-export type DeliveryCompensationKind = (typeof DELIVERY_COMPENSATION_KINDS)[number];
-
-/** Why a move is refused, each said to staff in one line (back-office `errorText.ts`). */
-export type DeliveryMoveRefusal =
-  | "not_found" | "not_paid" | "already_courier" | "already_effy"
-  | "handed_over" | "delivered" | "out_for_delivery" | "with_driver_after_failure" | "courier_not_ready"
-  | "not_in_area" | "window_unavailable" | "changed" | "compensation_changed";
-
-/** One move by back-office, as the order page lists it. */
-export interface AdminDeliveryMoveDTO {
-  id: string;
-  at: string;
-  to: DeliveryType;
-  /** What staff wrote. Staff only, never on a customer or shop contract. */
+/** `POST /orders/v1/orders/{orderId}/delivery-day`. */
+export interface ChangeDeliveryDayRequest {
+  /** yyyy-mm-dd on Effy's clock. */
+  day: string;
+  /** Why (1-500 characters); kept on the order's record, staff only. */
   reason: string;
-  actor: { sub: string; name: string };
-  /** The window released (to courier) or taken (back to Effy); null when none. */
-  window: { date: string; start: string; end: string } | null;
-  courier: { courierName: string; serviceName: string; collection: "hub" | "supplier" } | null;
-  paidDeliveryAmount: string;
-  courierFeeAmount: string | null;
-  differenceAmount: string | null;
-  compensation: DeliveryCompensationKind;
-  /** What was given ("0.00" for none). */
-  amount: string;
-  points: number | null;
-  /** The refund's state when the compensation went to the card (submitting, submitted, succeeded, failed, refused). */
-  refundStatus: string | null;
-  compensationNote: string | null;
+  /** The day the page showed; a different day now is 409 `delivery_day_stale`. */
+  expectedDay: string;
 }
 
-/** One way to make it right, as the preview prices it. */
-export interface DeliveryMoveChoiceDTO {
-  kind: DeliveryCompensationKind;
-  amount: string;
-  points?: number;
-  /** Card refunds: the part to the card, and the points returned (an order paid partly in points). */
-  cardAmount?: string;
-  pointsReturned?: number;
-  default?: true;
-  lastResort?: true;
-  noteRequired?: true;
-}
+/** Why staff cannot move an order to a day, each said in one line (back-office `errorText.ts`). */
+export type ChangeDeliveryDayRefusal =
+  | "day_change_not_allowed" | "delivery_day_stale" | "already_that_day" | "day_closed" | "day_out_of_range";
 
-/** A window the order could be sold now, for a move back to Effy. */
-export interface DeliveryMoveWindowDTO {
-  slotId: string;
-  date: string;
-  start: string;
-  end: string;
-  label: string;
-  /** The day's Any time window: the order is then promised the day, not these hours. */
-  anyTime?: true;
-}
-
-/** `GET /orders/v1/orders/{orderId}/delivery-move?to=`. */
-export interface DeliveryMovePreviewDTO {
-  to: DeliveryType;
-  allowed: boolean;
-  refusal: { code: DeliveryMoveRefusal; message: string } | null;
-  /** Echo it back as `expectedUpdatedAt`. */
-  updatedAt: string;
-  paidDeliveryAmount: string;
-  courierFeeAmount: string | null;
-  differenceAmount: string | null;
-  refundableAmount: string;
-  centsPerPoint: number;
-  /** To courier: every choice, the default first. Empty back to Effy. */
-  choices: DeliveryMoveChoiceDTO[];
-  courier: { courierName: string; serviceName: string; estimate: string; collection: "hub" | "supplier" } | null;
-  /** Back to Effy: the windows open now with room. Null to courier. */
-  windows: DeliveryMoveWindowDTO[] | null;
-}
-
-/** `POST /orders/v1/orders/{orderId}/delivery-move`. */
-export type DeliveryMoveRequest =
-  | {
-    to: "courier";
-    reason: string;
-    compensation: DeliveryCompensationKind;
-    compensationNote?: string | null;
-    expectedUpdatedAt: string;
-    /** The chosen compensation's amount as previewed; a different recomputation is refused. */
-    expectedAmount: string;
-  }
-  | { to: "effy"; reason: string; window: { slotId: string; date: string }; expectedUpdatedAt: string };
-
-export interface DeliveryMoveResponse {
-  move: AdminDeliveryMoveDTO;
-  /** When the compensation went to the card: where the refund stands. `stalled` = the provider did not answer. */
-  refund?: { status: string; stalled?: true };
+/** `GET /orders/v1/orders/{orderId}/delivery-day/options?from=&to=`: the staff day picker. */
+export interface DeliveryDayOptionsDTO {
+  days: { day: string; open: boolean; full: boolean }[];
 }
 
 /**

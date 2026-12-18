@@ -5,7 +5,6 @@
 # apis/edge-api/notifications/src/worker/copy.ts.
 #
 #   ./send.sh order_paid          # (edit order_paid.apns first: put one of your order ids in it)
-#   ./send.sh order_with_courier
 #   ./send.sh points_credited
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

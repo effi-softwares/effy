@@ -1,9 +1,8 @@
 import { emitMetric, formatCents, metricNamespace, operatingStamp, parseCents, pooled, type Queryable } from "@effy/edge-shared";
 import {
-  basketValueCents, feeDTO, normalizePostcode, quote as deliveryQuote,
-  windowKey, type EffyWindowsQuote, type PackageInput, type PricedFee, type QuoteResult,
+  basketValueCents, feeDTO, normalizePostcode, quote as deliveryQuote, type PackageInput, type QuoteResult,
 } from "@effy/edge-shared/delivery";
-import type { DeliveryQuoteDTO, EffyWindowsDTO } from "@effy/shared-types";
+import type { DeliveryQuoteDTO } from "@effy/shared-types";
 
 import { isUuid } from "../lib/ids";
 import type { Pricing } from "../promotions/pricing";
@@ -44,48 +43,25 @@ export function packagesFromLines(lines: readonly CheckoutLine[]): PackageInput[
   return [...grams].map(([shopId, g]) => ({ shopId, grams: g }));
 }
 
-/**
- * Today under `same_day`, later days under `standard`, each window with its charge and what it adds
- * over a plain later day. Full windows are absent, never flagged.
- */
-export function toEffyWindowsDTO(w: EffyWindowsQuote, baseFee: PricedFee): EffyWindowsDTO {
-  const windowDTO = (s: EffyWindowsQuote["days"][number]["windows"][number], date: string) => {
-    const fee = w.fees.get(windowKey(s.id, date)) ?? baseFee;
-    return {
-      slotId: s.id, date, startAt: operatingStamp(s.start), endAt: operatingStamp(s.end), cutoffAt: operatingStamp(s.cutoff),
-      surchargeAmount: formatCents(Math.max(0, fee.totalCents - baseFee.totalCents)),
-      fee: feeDTO(fee),
-    };
-  };
-  return {
-    days: w.days.map((d) => ({
-      date: d.date,
-      section: d.isToday ? "same_day" : "standard",
-      windows: d.windows.map((s) => windowDTO(s, d.date)),
-      closedReason: d.closedReason,
-      // Never today's: that one is the server's own, for asap orders.
-      anyTime: !d.isToday && d.anyTime ? windowDTO(d.anyTime, d.date) : null,
-    })),
-    unavailable: w.unavailable,
-    // No day: where an asap order lands is never told to the customer.
-    asap: w.asap ? { estimate: w.asap.estimate, fee: feeDTO(w.asap.fee) } : null,
-  };
-}
-
-/** No package list or shop, no window capacity, and no fee inputs: only lines and a total. */
+/** No package, warehouse or parcel count, no day load and no fee inputs: the day(s), the estimate, one fee. */
 export function toQuoteDTO(postcode: string, q: QuoteResult, now: Date): DeliveryQuoteDTO {
-  if (!q.serviced) return { postcode, serviced: false, coverage: "none", expiresAt: "" };
+  if (!q.serviced) return { postcode, serviced: false, coverage: "none", expiresAt: "", refusal: q.refusal };
   const expiresAt = operatingStamp(new Date(now.getTime() + QUOTE_VALIDITY_MS));
   const freeDeliveryRemainingAmount = q.freeDeliveryRemainingCents === null ? null : formatCents(q.freeDeliveryRemainingCents);
   if (q.coverage === "courier") {
     return {
       postcode, serviced: true, coverage: "courier", expiresAt, freeDeliveryRemainingAmount,
-      courier: { estimate: q.estimate, fee: feeDTO(q.fee), reason: q.reason },
+      courier: { estimate: q.estimate, fee: feeDTO(q.fee) },
     };
   }
   return {
     postcode, serviced: true, coverage: "effy", expiresAt, freeDeliveryRemainingAmount,
-    effyWindows: toEffyWindowsDTO(q.effyWindows, q.baseFee),
+    effy: {
+      nextDay: q.nextDay,
+      cutoffAt: q.cutoffAt ? operatingStamp(q.cutoffAt) : null,
+      choosableDays: q.choosableDays,
+      fee: feeDTO(q.fee),
+    },
   };
 }
 
@@ -109,8 +85,8 @@ export async function quoteForCheckout(
     deps.quoter(customerId, postcode, packagesFromLines(lines), now, basketValueCents(itemSubtotalCents, priced.outcome.goodsDiscountCents)),
     deps.store.pointsFor(customerId, now),
   ]);
-  // Emitted on the read: a shopper shown no windows never reaches the intent.
-  if (delivery.serviced && delivery.coverage === "effy" && delivery.effyWindows.unavailable === "none_defined") emitMetric(metricNamespace(), "EffyWindowsNoneDefined");
+  // Emitted on the read: settings that leave no open day stop every Effy order (alarmed).
+  if (!delivery.serviced && delivery.refusal === "no_delivery_day") emitMetric(metricNamespace(), "NoDeliveryDay");
   return {
     ...withDeliveryPromotions(toQuoteDTO(postcode, delivery, now), priced),
     // Absent when the shopper has none. The client works out the most usable; the intent re-decides.

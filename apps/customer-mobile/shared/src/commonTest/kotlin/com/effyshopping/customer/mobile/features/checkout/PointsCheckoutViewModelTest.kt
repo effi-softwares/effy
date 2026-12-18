@@ -70,11 +70,12 @@ class PointsCheckoutViewModelTest {
         override suspend fun confirm(orderId: String) = true
         override suspend fun quote(addressId: String) = DeliveryQuote(
             serviced = true,
-            // A courier quote: one fee ($6.00) and nothing to choose - these tests are about points.
-            courier = com.effyshopping.customer.mobile.features.checkout.domain.CourierDelivery(
-                estimate = "2–4 business days",
+            // An Effy quote with the next day kept: one fee ($6.00) and nothing to accept - these tests are about points.
+            effy = com.effyshopping.customer.mobile.features.checkout.domain.EffyDays(
+                nextDay = "2099-01-02",
+                cutoffAt = null,
+                choosableDays = listOf("2099-01-02"),
                 fee = com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFee(listOf(com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLine(com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLineKind.Delivery, "6.00")), "6.00"),
-                noWindowLeft = false,
             ),
             points = usable?.let { CheckoutPoints(usable = it, centsPerPoint = 1) },
         )

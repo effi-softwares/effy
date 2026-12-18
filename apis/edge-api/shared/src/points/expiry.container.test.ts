@@ -124,8 +124,8 @@ d("074 - expiry warnings and the ledger check", () => {
     await give(c, 50, now);
     const orderId = (
       await pool.query<{ id: string }>(
-        `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_type_reason)
-         VALUES ($1, $2, 'pending_payment', 'AUD', 10, 10, 0, '{}'::jsonb, 'effy', 'in_coverage') RETURNING id::text AS id`,
+        `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+         VALUES ($1, $2, 'pending_payment', 'AUD', 10, 10, 0, '{}'::jsonb, 'effy', current_date + 1, 'next') RETURNING id::text AS id`,
         [c, `EFY-EX${++seq}`],
       )
     ).rows[0]!.id;

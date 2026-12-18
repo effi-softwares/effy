@@ -12,9 +12,6 @@ import { Bone, boneWidth, Loading } from "@effy/web-kit/patterns"
 import { cn } from "@/lib/utils"
 
 import { fulfillmentMutationError } from "../errorText"
-import { DRIVER_WORDS, driverWord, runTime } from "../collection"
-import { todayQuery } from "@/features/today/queries"
-import { courierPickupLine } from "../courierPickup"
 import { deliveredByText, orderRowTone, validateOrdersSearch, type OrderRow, type OrdersSearch } from "../orderConsole"
 import { invalidateOrders, orderListQuery } from "../queries"
 import { transitionFulfillment } from "../repo"
@@ -63,21 +60,8 @@ const LANE_TOUR: Partial<Record<ShopOrderTab, string>> = {
   ready_for_pickup: "orders.lane-ready",
 }
 
-const QUEUE_HELP = "Orders to pick and pack, oldest first; scan a bag label to open its order."
-
-/** The queue's line under its title: the next collection, or what the page is for when none is planned. */
-export function QueueDescription({ now }: { now: number }) {
-  const { data, isPending } = useQuery(todayQuery)
-  if (isPending) return <Bone className="mt-1 w-96 max-w-full" />
-  const next = data?.nextCollection
-  if (!next) return QUEUE_HELP
-  return (
-    <span role="status" data-tour="orders.collection">
-      <span className="font-medium text-foreground">Next collection {runTime(next, data?.timezone)}</span> ·{" "}
-      {next.due.ready} ready, {next.due.picking} still picking · {DRIVER_WORDS[driverWord(next, now)]}
-    </span>
-  )
-}
+/** The queue's line under its title: what the page is for. */
+export const QUEUE_HELP = "Orders to pick and pack, oldest first; scan a bag label to open its order."
 
 function Lane({
   lane,
@@ -169,12 +153,7 @@ const EMPTY: Partial<Record<ShopOrderTab, string>> = {
 
 function itemsLine(row: OrderRow): string {
   const items = `${row.itemCount} ${row.itemCount === 1 ? "item" : "items"}`
-  const who = row.courierPickup
-    ? courierPickupLine(row.courierPickup)
-    : row.collection
-      ? `${deliveredByText(row.deliveredBy)} · ${runTime(row.collection)} run`
-      : deliveredByText(row.deliveredBy)
-  return `${items} · ${who}`
+  return `${items} · ${deliveredByText(row.deliveredBy)}`
 }
 
 /** `next` is the top of its column: the one filled button, so there is one obvious thing to do. */

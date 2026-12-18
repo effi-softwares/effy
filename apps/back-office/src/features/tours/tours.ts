@@ -14,25 +14,25 @@ export const BACK_OFFICE_TOURS = defineTours([
   // BW - Welcome to Effy Back-Office
   {
     key: "welcome",
-    version: 2,
+    version: 3,
     title: "Welcome to Effy Back-Office",
     anyPage: true,
     steps: [
       {
         target: null,
         title: "Welcome to Effy Back-Office",
-        text: "This is where Effy is run: orders and refunds, drivers and the hub, shops, the catalogue, promotions and delivery. The tour takes about a minute.",
+        text: "This is where Effy is run: orders and refunds, drivers, shops, the catalogue, promotions and delivery. The tour takes about a minute.",
       },
       {
         target: "nav",
         title: "Find your way",
-        text: "Operations is the day's work. People holds customers, drivers, vehicles and shops. Catalogue is products, review and promotions. Settings is delivery, the hub and drivers, checkout and the business.",
+        text: "Operations is the day's work. People holds customers, drivers, vehicles and shops. Catalogue is products, review and promotions. Settings is delivery, checkout and the business.",
         side: "right",
       },
       {
-        target: "nav.exceptions",
+        target: "nav.review-group",
         title: "Numbers mean work",
-        text: "A number beside a page is work waiting there, such as exceptions to deal with or products to review. It updates by itself.",
+        text: "A number beside a page is work waiting there, such as products to review or feedback to read. It updates by itself.",
         side: "right",
       },
       {
@@ -43,7 +43,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: null,
         title: "Scan from anywhere",
-        text: "Scan a bag label with a handheld scanner on any page, and its order opens. The hub station has its own scan box.",
+        text: "Scan a bag label with a handheld scanner on any page, and its order opens.",
       },
       {
         target: "header.account",
@@ -60,14 +60,14 @@ export const BACK_OFFICE_TOURS = defineTours([
   // OV - Overview (rewritten for the redesign, 2026-11-05)
   {
     key: "overview",
-    version: 2,
+    version: 3,
     title: "Overview",
     path: "/",
     steps: [
       {
         target: "page-title",
         title: "The day at a glance",
-        text: "One sentence says whether today is on track, then the next three things on the clock. Everything here updates live.",
+        text: "One sentence says whether today is on track, then when orders close for today. Everything here updates live.",
       },
       {
         target: "overview.find",
@@ -80,39 +80,38 @@ export const BACK_OFFICE_TOURS = defineTours([
         text: "Most urgent first: what stops work now, what customers are waiting on, and what can wait. Each count opens the list it comes from.",
       },
       {
-        target: "overview.windows",
-        title: "Today's delivery windows",
-        text: "Every window on one clock, with its order-by time, the collection runs and a Now line. Point at a bar to see where its packages are.",
-      },
-      {
         target: "overview.duty",
         title: "On duty now",
-        text: "The drivers working now, problems first, and what each is doing. Drivers go on duty in the driver app; back-office can't do it for them.",
+        text: "The drivers working now and when each expects to finish. Drivers go on duty in the driver app; back-office can't do it for them.",
       },
       {
         target: "overview.today",
         title: "Orders today",
-        text: "Orders, sales and deliveries on time, against the same day last week. Choose a figure to chart it.",
+        text: "Orders, sales and refunds, against the same day last week. Choose a figure to chart it.",
       },
-      { target: "overview.shortcuts", title: "Shortcuts", text: "The pages you go to most, one press away." },
+      {
+        target: "overview.shortcuts",
+        title: "Shortcuts",
+        text: "The pages you go to most, one press away.",
+      },
     ],
   },
   // OL - Orders · All orders
   {
     key: "orders",
-    version: 1,
+    version: 2,
     title: "Orders · All orders",
     path: "/orders",
     steps: [
       {
         target: "page-title",
         title: "Every paid order",
-        text: "Every paid order with its status, delivery details and who is handling it.",
+        text: "Every paid order with its status, its delivery day and who delivers it.",
       },
       {
         target: "orders.views",
         title: "Views",
-        text: "Narrow the list to one kind of order, such as those that need a driver.",
+        text: "Narrow the list to one kind of order, such as those waiting for a refund decision.",
       },
       {
         target: "orders.search",
@@ -122,7 +121,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "orders.filters",
         title: "Filters",
-        text: "Narrow by how it was sold (a window, a day, courier) and by the shop that packs it.",
+        text: "Narrow by delivery day, by who delivers it and by the shop that packs it.",
       },
       {
         target: "list.col.status",
@@ -130,17 +129,12 @@ export const BACK_OFFICE_TOURS = defineTours([
         text: "Where each order is up to, in the same nine words every console uses.",
         shownWhen: "There are rows",
       },
-      {
-        target: "orders.desks",
-        title: "The next desks",
-        text: "Dispatch is the drivers' work; Courier parcels is everything going by courier.",
-      },
     ],
   },
   // OD - An order
   {
     key: "order",
-    version: 1,
+    version: 2,
     title: "An order",
     needsRecord: "order",
     steps: [
@@ -152,7 +146,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "order.notice",
         title: "Things to notice",
-        text: "Anything that needs a decision: a refund the customer asked for, items a shop couldn't supply, a missed pickup.",
+        text: "Anything that needs a decision: a refund the customer asked for, or items a shop couldn't supply.",
         shownWhen: "Shown",
       },
       {
@@ -161,27 +155,25 @@ export const BACK_OFFICE_TOURS = defineTours([
         text: "Each shop packs its share, and it moves on its own until it reaches the customer. Every bag has to be accounted for before it moves on.",
       },
       {
-        target: "order.record",
-        title: "Recording a step",
-        text: "Record a hand-over or an arrival by hand only when it really happened and no scan recorded it.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
+        target: "order.items",
+        title: "Items",
+        text: "What was ordered, from which shop, and what is left to refund.",
       },
-      { target: "order.items", title: "Items", text: "What was ordered, from which shop, and what is left to refund." },
       {
         target: "order.delivery",
         title: "Delivery",
-        text: "Who delivers, what the customer was sold, and how the delivery fee was worked out, once for the whole order.",
+        text: "The delivery day, who delivers it, and how the delivery fee was worked out, once for the whole order.",
       },
       {
-        target: "order.payment",
-        title: "Payment and refunds",
-        text: "How it was paid and what has gone back. A refund returns to the card first, then to points.",
+        target: "order.change-day",
+        title: "Change day",
+        text: "Move an Effy order to another open day, with a reason. A full day can still be chosen. The customer is told the new day.",
+        shownWhen: "The day can change",
       },
       {
         target: "order.actions",
         title: "Changing an order",
-        text: "Issue a refund, change the day or time, or move it between Delivered by Effy and Courier delivery.",
+        text: "Issue a refund or correct the address.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
       },
@@ -194,91 +186,6 @@ export const BACK_OFFICE_TOURS = defineTours([
         target: "page-activity",
         title: "Order activity",
         text: "Everything that has happened to this order, from every console, newest first.",
-      },
-    ],
-  },
-  // DS - Dispatch
-  {
-    key: "dispatch",
-    version: 1,
-    title: "Dispatch",
-    path: "/orders/assignments",
-    steps: [
-      {
-        target: "page-title",
-        title: "Today's driver work",
-        text: "Collection and delivery rounds, who has them, and work still needing a driver. It updates live.",
-      },
-      {
-        target: "dispatch.sections",
-        title: "Three sections",
-        text: "Needs a driver, Delivery windows and Rounds. Jump to any of them here.",
-      },
-      {
-        target: "dispatch.needs-driver",
-        title: "Needs a driver",
-        text: "Packages ready at a shop or at the hub that nobody has yet. Each says why auto-assign couldn't place it.",
-        shownWhen: "There are rows",
-      },
-      {
-        target: "dispatch.assign",
-        title: "Assigning by hand",
-        text: "Give a package to a driver yourself when auto-assign can't. The driver must be cleared for that work and area.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-      {
-        target: "dispatch.windows",
-        title: "Delivery windows",
-        text: "Parcels booked into each window, by day, and the round that will carry them.",
-      },
-      {
-        target: "dispatch.rounds",
-        title: "Rounds",
-        text: "Collection runs bring parcels from shops to the hub; delivery rounds take them to customers. Open one to see its stops.",
-      },
-    ],
-  },
-  // RD - A round
-  {
-    key: "round",
-    version: 1,
-    title: "A round",
-    needsRecord: "round",
-    steps: [
-      {
-        target: "page-title",
-        title: "This round",
-        text: "A collection run or a delivery round, its driver, and whether it is late.",
-      },
-      { target: "round.stops", title: "Stops", text: "Every stop in the order the driver sees them." },
-      {
-        target: "round.arrows",
-        title: "Changing the order",
-        text: "Use a stop's arrows to change the order the driver sees. Nothing changes until you save.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-      {
-        target: "round.reassign",
-        title: "Reassign",
-        text: "Move the whole round to another driver. Their app tells them the round moved.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-      {
-        target: "round.more",
-        title: "Take this round back",
-        text: "The driver loses the whole round at once. Anything already in the van stays with them until returned or delivered.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-      {
-        target: "round.more",
-        title: "Let it go ahead",
-        text: "Only when the driver can't do the step before in the app, for example a dead phone at the hub.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
       },
     ],
   },
@@ -385,114 +292,6 @@ export const BACK_OFFICE_TOURS = defineTours([
       },
     ],
   },
-  // CP - Courier parcels
-  {
-    key: "courier-parcels",
-    version: 1,
-    title: "Courier parcels",
-    path: "/orders/handover",
-    steps: [
-      {
-        target: "page-title",
-        title: "Parcels going by courier",
-        text: "Every parcel going to a customer by courier, ready to book, track and record each step.",
-      },
-      {
-        target: "courier.stages",
-        title: "Stages",
-        text: "At the hub, late at the hub, supplier pickups, with the courier, and problems.",
-      },
-      { target: "courier.service", title: "By service", text: "Narrow to one courier service." },
-      { target: "courier.search", title: "Search", text: "Find a parcel by order number or service." },
-      {
-        target: "list.first-row",
-        title: "Booking and tracking",
-        text: "Open the order to book the consignment, add tracking and the label, and record each step.",
-        shownWhen: "There are rows",
-      },
-      {
-        target: "page-title",
-        title: "Labels stay private",
-        text: "A label opens through a short-lived link and is never shared publicly.",
-      },
-    ],
-  },
-  // EX - Exceptions
-  {
-    key: "exceptions",
-    version: 1,
-    title: "Exceptions",
-    path: "/exceptions",
-    steps: [
-      {
-        target: "page-title",
-        title: "When delivery goes wrong",
-        text: "Deliveries a driver couldn't complete, and anything else waiting on a person to decide.",
-      },
-      {
-        target: "exceptions.kinds",
-        title: "Four kinds",
-        text: "Failed deliveries, runs waiting on their next step, vehicle checks, and packages a driver declared missing.",
-      },
-      {
-        target: "exceptions.show",
-        title: "Open or dealt with",
-        text: "Open is what still needs someone. Dealt with is the record of what was decided.",
-      },
-      { target: "exceptions.search", title: "Search", text: "Find one by order, driver or suburb." },
-      {
-        target: "list.col.action",
-        title: "Dealing with one",
-        text: "Mark a failed delivery dealt with: redelivered, refunded, collected by the customer, or something else.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-      {
-        target: "exceptions.vehicles",
-        title: "Vehicle checks",
-        text: "A vehicle found unsafe stops its driver getting work. Clear it only once it is fixed or they have another vehicle.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-      {
-        target: "page-title",
-        title: "Read-only for support",
-        text: "Customer support sees these lists but can't act on them; an admin or a manager does.",
-        roles: ["csa"],
-        shownWhen: "Customer support",
-      },
-    ],
-  },
-  // HS - Hub station
-  {
-    key: "hub-station",
-    version: 1,
-    title: "Hub station",
-    path: "/hub",
-    roles: ["admin", "manager"],
-    steps: [
-      {
-        target: "page-title",
-        title: "Checking bags in",
-        text: "Scan bags arriving from collection runs to check them in and see where each goes next.",
-      },
-      {
-        target: "hub.scan",
-        title: "Scan",
-        text: "Scan a bag, or type its code. Each scan answers with where the bag goes.",
-      },
-      {
-        target: "hub.incoming",
-        title: "On the way in",
-        text: "Runs a driver is bringing to the hub, and their bags still to check in.",
-      },
-      {
-        target: "hub.earlier",
-        title: "Earlier scans",
-        text: "What has been checked in, with its zone, order and where it goes.",
-      },
-    ],
-  },
   // CU - Customers
   {
     key: "customers",
@@ -595,8 +394,8 @@ export const BACK_OFFICE_TOURS = defineTours([
   // HK - Clean-ups (113)
   {
     key: "housekeeping",
-    // 2: the stock hold time (114).
-    version: 2,
+    // 3: the stock hold time went with the holds (133).
+    version: 3,
     title: "Clean-ups",
     path: "/settings/housekeeping",
     steps: [
@@ -614,11 +413,6 @@ export const BACK_OFFICE_TOURS = defineTours([
         target: "housekeeping.abandon",
         title: "Unpaid orders",
         text: "How long an unpaid checkout waits before it is closed and its points and codes are freed.",
-      },
-      {
-        target: "housekeeping.stockHold",
-        title: "Stock at checkout",
-        text: "How long a shopper's items stay held for them after they press Pay. Unused holds go back on sale by themselves.",
       },
       {
         target: "page-activity",
@@ -961,7 +755,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // DR - Drivers
   {
     key: "drivers",
-    version: 1,
+    version: 2,
     title: "Drivers",
     path: "/drivers",
     steps: [
@@ -973,25 +767,17 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "drivers.duty",
         title: "On duty now",
-        text: "Who is working and what each is doing. Drivers go on duty in the driver app.",
-      },
-      {
-        target: "drivers.readiness",
-        title: "Who can't work",
-        text: "Drivers with something to fix on their record, and licences or registrations about to expire.",
-        shownWhen: "Shown",
+        text: "Who is working, since when, and when they expect to finish. Drivers go on duty in the driver app.",
       },
       {
         target: "drivers.views",
         title: "Views",
         text: "Everyone employed, or everyone including those who have left.",
       },
-      { target: "drivers.search", title: "Search", text: "Find a driver by name or work email." },
       {
-        target: "list.col.cleared",
-        title: "Cleared for",
-        text: "The work each driver may be given: collecting, delivering, or both.",
-        shownWhen: "There are rows",
+        target: "drivers.search",
+        title: "Search",
+        text: "Find a driver by name or work email.",
       },
       {
         target: "drivers.add",
@@ -1005,7 +791,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // DD - A driver
   {
     key: "driver",
-    version: 2,
+    version: 3,
     title: "A driver",
     needsRecord: "driver",
     steps: [
@@ -1014,23 +800,10 @@ export const BACK_OFFICE_TOURS = defineTours([
         title: "This driver",
         text: "Their name, whether they are on duty, and anything that stops them being given work.",
       },
-      { target: "driver.sections", title: "Two sections", text: "Their profile, and their clearances." },
       {
         target: "driver.licence",
         title: "Licence",
         text: "Class and expiry. Once the date passes, the driver can't be given work.",
-      },
-      {
-        target: "driver.clearances",
-        title: "Clearances",
-        text: "Each clearance is one kind of work in one area, or everywhere. Without one, nothing can be assigned to them.",
-      },
-      {
-        target: "driver.grant",
-        title: "Granting work",
-        text: 'Choose the work and where. "Everywhere" includes areas added later.',
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
       },
       {
         target: "driver.employment",
@@ -1042,7 +815,11 @@ export const BACK_OFFICE_TOURS = defineTours([
         title: "PIN",
         text: "Whether they have a PIN for Effy phones. After 5 wrong tries it locks; unlock or clear it here.",
       },
-      { target: "page-activity", title: "Driver activity", text: "Every change to this driver, with who made it." },
+      {
+        target: "page-activity",
+        title: "Driver activity",
+        text: "Every change to this driver, with who made it.",
+      },
     ],
   },
   // EP - Phones
@@ -1958,97 +1735,51 @@ export const BACK_OFFICE_TOURS = defineTours([
   // DC - Delivery · Coverage
   {
     key: "delivery-coverage",
-    version: 1,
+    version: 2,
     title: "Delivery · Coverage",
     path: "/settings/delivery/coverage",
     steps: [
       {
         target: "page-title",
         title: "Where Effy delivers",
-        text: "The postcodes Effy's own drivers deliver to, in optional groups. Anywhere else is courier delivery or nothing.",
+        text: "The postcodes Effy's own drivers deliver to. Anywhere else is courier delivery or nothing.",
       },
       {
         target: "delivery.checker",
         title: "Check a postcode",
-        text: "Type a postcode or place to see who delivers there and whether delivery today is offered.",
+        text: "Type a postcode or place to see who delivers there - the same answer checkout gives.",
       },
       {
         target: "list.col.postcode",
         title: "The list",
-        text: "Every postcode, its group, its distance from the hub and whether delivery today is offered.",
+        text: "Every postcode and its distance from the pricing point.",
       },
       {
         target: "list.col.distance",
         title: "Distance",
-        text: 'Worked out from the hub, or entered by hand. "To review" means the hub moved since.',
+        text: 'Worked out from the pricing point, or entered by hand. "To review" means the pricing point moved since.',
         shownWhen: "There are rows",
-      },
-      {
-        target: "list.col.today",
-        title: "Delivery today",
-        text: "Switch delivery today off for far postcodes. Customers there see later days only.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-      {
-        target: "delivery.groups",
-        title: "Groups",
-        text: "Groups organise the list and decide which drivers are cleared there. Removing one never removes its postcodes.",
       },
       {
         target: "delivery.add",
         title: "Add places",
-        text: "Add postcodes or places to the list.",
+        text: "Add postcodes or places one by one, or paste a list.",
         roles: ["admin", "manager"],
         shownWhen: "Admin or manager",
-      },
-    ],
-  },
-  // DK - Delivery · Courier delivery
-  {
-    key: "delivery-courier",
-    version: 1,
-    title: "Delivery · Courier delivery",
-    path: "/settings/delivery/courier",
-    steps: [
-      {
-        target: "page-title",
-        title: "Courier delivery",
-        text: "Delivery by courier for addresses outside Effy's area.",
-      },
-      {
-        target: "courier-setup.switch",
-        title: "Switching it on",
-        text: "It needs an active courier fee table and a default courier service first.",
-      },
-      {
-        target: "courier-setup.route",
-        title: "Hub or supplier",
-        text: "Via the hub, or picked up from the supplier. Staff can change one order until its first parcel leaves.",
-      },
-      {
-        target: "courier-setup.excluded",
-        title: "Excluded postcodes",
-        text: "Places courier delivery is never offered, with the reason.",
-      },
-      {
-        target: "courier-setup.services",
-        title: "Courier services",
-        text: "The services Effy uses, what customers are told, and pickup days. The default one is what checkout offers.",
       },
     ],
   },
   // DP - Delivery · Pricing
   {
     key: "delivery-pricing",
-    version: 1,
+    version: 2,
     title: "Delivery · Pricing",
     path: "/settings/delivery/pricing",
     steps: [
       {
         target: "page-title",
         title: "One fee per order",
-        text: "Distance band, weight band, the basket's value and the chosen window. Placed orders keep their fee.",
+        text: "Effy's fee is a distance band, a weight band and the basket's value; a courier fee is priced per parcel. Placed orders keep their fee.",
       },
       {
         target: "pricing.plans",
@@ -2064,8 +1795,23 @@ export const BACK_OFFICE_TOURS = defineTours([
       },
       {
         target: "pricing.courier",
-        title: "Courier tables",
+        title: "Courier plans",
         text: "The fees for courier delivery, kept apart from Effy's plans.",
+      },
+      {
+        target: "pricing.courier-settings",
+        title: "Courier delivery",
+        text: "Whether addresses off Effy's list get courier delivery, and the estimate customers are told. It needs a courier plan in force.",
+      },
+      {
+        target: "pricing.point",
+        title: "Pricing point",
+        text: "Where distances for the fee are measured from. Moving it recalculates the list's distances and flags hand-entered ones.",
+      },
+      {
+        target: "pricing.cost",
+        title: "Cost per drop",
+        text: "What a drop costs Effy, shown beside the simulator's fee. Customers never see it.",
       },
       {
         target: "pricing.simulator",
@@ -2074,145 +1820,37 @@ export const BACK_OFFICE_TOURS = defineTours([
       },
     ],
   },
-  // DW - Delivery · Delivery windows
-  {
-    key: "delivery-windows",
-    version: 1,
-    title: "Delivery · Delivery windows",
-    path: "/settings/delivery/windows",
-    steps: [
-      {
-        target: "page-title",
-        title: "Delivery windows",
-        text: "The windows customers choose from, with their hours, order-by time and how many deliveries each takes.",
-      },
-      {
-        target: "list.col.window",
-        title: "Windows",
-        text: "Each window's hours, order-by time, limit, and how many are booked today.",
-        shownWhen: "There are rows",
-      },
-      {
-        target: "windows.any-time",
-        title: "Any time",
-        text: "The window for orders with a day but no time. It is always on; its hours and limit can change.",
-        shownWhen: "Shown",
-      },
-      {
-        target: "windows.new",
-        title: "New window",
-        text: "It is offered at checkout as soon as you save. Orders already placed keep their window.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-      {
-        target: "windows.switch",
-        title: "Switching off",
-        text: "A window switched off is no longer offered. With none active, Effy delivery is offered to no one.",
-        roles: ["admin", "manager"],
-        shownWhen: "Admin or manager",
-      },
-    ],
-  },
   // DY - Delivery · Delivery days
   {
     key: "delivery-days",
-    version: 2,
+    version: 3,
     title: "Delivery · Delivery days",
     path: "/settings/delivery/days",
     steps: [
       {
         target: "page-title",
         title: "Delivery days",
-        text: 'Which days customers can choose, what an "as soon as possible" order is told, and the dates Effy is closed.',
+        text: "The daily cut-off, how many orders a day Effy takes, how far ahead customers can choose, and the days Effy is closed.",
       },
       {
-        target: "days.days",
-        title: "Days customers can choose",
-        text: "How many delivery days after today are offered, and the weekdays with no delivery.",
+        target: "days.day",
+        title: "The day's rules",
+        text: "Paid before the cut-off arrives today; after it, the next delivery day. When a day is full, checkout offers the next one.",
       },
       {
-        target: "days.asap",
-        title: "As soon as possible",
-        text: "What a customer who chooses no day is told. Always an estimate, never a promised day.",
-      },
-      {
-        target: "days.hold",
-        title: "Holding a place",
-        text: "How long a place in a window is kept while a customer pays.",
+        target: "days.weekdays",
+        title: "Closed weekdays",
+        text: "The weekdays Effy never delivers. At least one day a week must have delivery.",
       },
       {
         target: "days.closed",
         title: "Closed dates",
-        text: "Dates Effy doesn't deliver, such as public holidays. Closing one saves at once.",
-      },
-    ],
-  },
-  // DH - Hub and runs
-  {
-    key: "delivery-hub",
-    version: 2,
-    title: "Hub and runs",
-    path: "/settings/hub",
-    steps: [
-      {
-        target: "page-title",
-        title: "Hub and runs",
-        text: "Where the hub is, the time shops and the hub need, and when drivers collect from shops.",
+        text: "Dates Effy doesn't deliver, such as public holidays. Paid orders already on a date keep it until staff change them.",
       },
       {
-        target: "hub-setup.location",
-        title: "The hub",
-        text: "Every postcode's distance is measured from here. Moving it flags hand-entered distances for another look.",
-      },
-      {
-        target: "hub-setup.buffer",
-        title: "Prep buffer",
-        text: "How long a shop needs to pack before a collection run.",
-      },
-      {
-        target: "hub-setup.turnaround",
-        title: "Hub turnaround",
-        text: "From a collection run reaching the hub to its parcels being ready to leave. An estimate until rounds are timed.",
-      },
-      {
-        target: "days.runs",
-        title: "Collection runs",
-        text: "The times drivers collect from shops. No window today can be offered without a run that makes it.",
-      },
-    ],
-  },
-  // DV - Driver work
-  {
-    key: "driver-work",
-    version: 1,
-    title: "Driver work",
-    path: "/settings/drivers",
-    steps: [
-      {
-        target: "page-title",
-        title: "Driver work",
-        text: "The rules for drivers' work: when rounds open, how they are planned, and when dispatch is told.",
-      },
-      {
-        target: "drivers.open",
-        title: "When work opens",
-        text: "A round opens this long before it starts. Until then the driver sees it but can't start it.",
-      },
-      {
-        target: "drivers.plan",
-        title: "Time at each stop",
-        text: "What the planner allows at each stop when it fills a round.",
-      },
-      {
-        target: "drivers.alerts",
-        title: "Telling dispatch",
-        text: "When a van isn't loaded or parcels aren't checked in in time, it is listed on Exceptions.",
-      },
-      {
-        target: "drivers.vehicle",
-        title: "Vehicle check",
-        text: "Whether drivers check their vehicle once a day before they get work.",
+        target: "days.drivers",
+        title: "Drivers",
+        text: "How many times a driver tries an address, and whether drivers check their vehicle each day.",
       },
     ],
   },
@@ -2372,7 +2010,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // ST - Settings
   {
     key: "settings",
-    version: 1,
+    version: 2,
     title: "Settings",
     path: "/settings",
     steps: [
@@ -2384,12 +2022,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "settings.delivery",
         title: "Delivery",
-        text: "Where Effy delivers, what it costs, and the windows and days customers choose from.",
-      },
-      {
-        target: "settings.operations",
-        title: "Hub and drivers",
-        text: "The hub, collection runs from shops, and the rules for drivers' work.",
+        text: "When an order is delivered, what it costs, and where Effy delivers.",
       },
       {
         target: "settings.checkout",

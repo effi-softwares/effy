@@ -540,14 +540,7 @@ SELECT w.id, 'state_changed', w.from_status, 'withdrawn' FROM withdrawn w`,
           [input.orderId],
         );
 
-        // The window place is given back.
-        await tx.query(
-          `
-UPDATE public.delivery_slot_booking
-   SET state = 'released', held_until = NULL, updated_at = now()
- WHERE order_id = $1 AND state <> 'released'`,
-          [input.orderId],
-        );
+        // Its delivery day's place goes with the status: a cancelled order no longer counts toward its day (133).
 
         // Its promotion uses, single-use code and budget go back.
         await releaseUses(tx, input.orderId, "cancelled");

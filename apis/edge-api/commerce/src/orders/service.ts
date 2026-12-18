@@ -1,10 +1,9 @@
-// The receipt itemises by product with an anonymous per-package summary: no shop ever appears.
+// The receipt itemises by product with an anonymous per-package summary: no warehouse ever appears.
 import {
   countsAsRefundedToCustomer, customerCancellable, customerRefundState, formatCents, imageWidthsField,
-  imageUrlOrNull, operatingStamp, parseCents, publicImageAddress, widthsOf, type RequestScope,
+  imageUrlOrNull, parseCents, publicImageAddress, widthsOf, type RequestScope,
 } from "@effy/edge-shared";
-import { customerCompensationOf } from "@effy/edge-shared/delivery";
-import { distinctArrivals, type CustomerRefundDTO, type DeliveryPromise, type OrderDeliveryDTO, type OrderDTO, type OrderSummaryDTO } from "@effy/shared-types";
+import type { CustomerRefundDTO, OrderDeliveryDTO, OrderDTO, OrderSummaryDTO } from "@effy/shared-types";
 
 import { isUuid } from "../lib/ids";
 import type { OrderRow, OrdersRepository, RefundRow } from "./repository";
@@ -64,74 +63,20 @@ export function paymentSplit(row: Pick<OrderRow, "points_used" | "points_value_a
   };
 }
 
-/** The courier timeframe is the order's own copy as sold, never today's setting. */
-function deliveryOf(row: {
+/** What was sold: the day (Effy) or the courier's estimate as sold - the order's own copies, never today's setting. */
+export function deliveryOf(row: {
   delivery_type: "effy" | "courier";
+  delivery_date?: string | null;
   courier_estimate?: string | null;
-  delivery_promise?: DeliveryPromise | null;
-  asap_estimate?: string | null;
-  parcel_count?: number;
-  consignments_out?: number;
-  only_tracking_url?: string | null;
-  only_courier_name?: string | null;
-  moved_to?: "effy" | "courier" | null;
-  moved_at?: string | null;
-  moved_compensation?: string | null;
-  moved_amount_cents?: number | null;
-  moved_points?: number | null;
 }): { delivery: OrderDeliveryDTO } {
   const courier = row.delivery_type === "courier";
-  const tracking = courier ? trackingOf(row) : undefined;
-  const moved = movedOf(row);
   return {
     delivery: {
-      type: row.delivery_type, courierEstimate: courier ? row.courier_estimate ?? null : null,
-      ...(courier ? {} : { promise: row.delivery_promise! }),
-      ...(!courier && row.delivery_promise === "asap" && row.asap_estimate ? { asapEstimate: row.asap_estimate } : {}),
-      ...(tracking ? { tracking } : {}), ...(moved ? { moved } : {}),
+      type: row.delivery_type,
+      date: courier ? null : row.delivery_date ?? null,
+      courierEstimate: courier ? row.courier_estimate ?? null : null,
     },
   };
-}
-
-/**
- * The arrival a customer may be told, from what was sold rather than the packages: a day-only order's
- * packages carry the Any-time window's hours, and an asap order was told only an estimate.
- */
-function soldArrivals<T extends { windowStart: string | null; windowEnd: string | null }>(
-  row: { delivery_type?: "effy" | "courier" | null; delivery_promise?: DeliveryPromise | null },
-  arrivals: T[],
-): T[] {
-  if (row.delivery_type === "courier" || row.delivery_promise === "asap") return [];
-  if (row.delivery_promise === "day") return arrivals.map((a) => ({ ...a, windowStart: null, windowEnd: null }));
-  return arrivals;
-}
-
-/** Absent when back-office never moved the order. */
-function movedOf(row: {
-  moved_to?: "effy" | "courier" | null; moved_at?: string | null; moved_compensation?: string | null;
-  moved_amount_cents?: number | null; moved_points?: number | null;
-}): OrderDeliveryDTO["moved"] {
-  if (!row.moved_to || !row.moved_at) return undefined;
-  const compensation = row.moved_to === "courier"
-    ? customerCompensationOf({ compensation: row.moved_compensation ?? "none", amount_cents: row.moved_amount_cents ?? 0, points: row.moved_points ?? null })
-    : null;
-  return { to: row.moved_to, at: new Date(row.moved_at).toISOString(), compensation };
-}
-
-/**
- * How a customer follows a courier order: nothing yet or one parcel with no link → absent; several
- * parcels → "sent by email"; one with a link → that link. Never a count.
- */
-export function trackingOf(row: {
-  parcel_count?: number;
-  consignments_out?: number;
-  only_tracking_url?: string | null;
-  only_courier_name?: string | null;
-}): OrderDeliveryDTO["tracking"] {
-  const out = row.consignments_out ?? 0;
-  if (out === 0) return undefined;
-  if (out > 1 || (row.parcel_count ?? 1) > 1) return { kind: "email" };
-  return row.only_tracking_url ? { kind: "link", url: row.only_tracking_url, courierName: row.only_courier_name ?? "" } : undefined;
 }
 
 export function createOrdersService(deps: { repo: OrdersRepository; imageAddress?: ImageAddress }) {
@@ -150,7 +95,7 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
 
   return {
     /**
-     * Each row's stage, promise, arrival, refund and pictures come from the same functions the receipt
+     * Each row's stage, delivery, refund and pictures come from the same functions the receipt
      * uses, so the list and the order page agree. Each is absent when it does not apply.
      */
     async list(customerId: string): Promise<OrderSummaryDTO[]> {
@@ -160,12 +105,6 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
       return Promise.all(listed.map(async (r) => {
         const paid = r.status === "paid";
         const stage = paid ? stages.get(r.id) : undefined;
-        const arrivals = distinctArrivals(soldArrivals(r, (r.arrivals ?? []).map((a) => ({
-          method: a.method, promisedFrom: a.promised_from, promisedTo: a.promised_to,
-          // json_agg returns timestamps as text; the receipt's read returns a Date.
-          windowStart: a.window_start ? operatingStamp(new Date(a.window_start)) : null,
-          windowEnd: a.window_end ? operatingStamp(new Date(a.window_end)) : null,
-        }))));
         const refunded = refundBlock(r.grand_total_amount, (r.refunds ?? []) as RefundRow[]);
         // A failed picture address is a missing picture, never a failed list.
         const refs = r.image_refs ?? undefined;
@@ -177,7 +116,6 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
           itemCount: r.item_count, grandTotalAmount: r.grand_total_amount, currency: r.currency,
           ...deliveryOf(r),
           ...(stage ? { stage } : {}),
-          ...(arrivals.length > 0 ? { arrivalEstimates: arrivals as OrderSummaryDTO["arrivalEstimates"] } : {}),
           ...(stage === "delivered" && r.delivered_at ? { deliveredAt: new Date(r.delivered_at).toISOString() } : {}),
           ...(refunded.refundedTotal && refunded.refundedTotal !== "0.00" ? { refundedTotal: refunded.refundedTotal } : {}),
           ...(refunded.fullyRefunded ? { fullyRefunded: true as const } : {}),
@@ -193,8 +131,7 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
       if (!row) throw new OrderNotFoundError();
 
       const [items, portions, short] = await Promise.all([repo.items(orderId), repo.fulfillments(orderId), repo.shortfalls(orderId)]);
-      const [arrivals, method, refunds] = await Promise.all([
-        optional(scope, "arrival estimates", () => repo.arrivals(orderId), []),
+      const [method, refunds] = await Promise.all([
         optional(scope, "payment method", () => repo.paymentMethod(orderId), null),
         optional(scope, "refunds", () => repo.refunds(orderId), []),
       ]);
@@ -259,13 +196,6 @@ export function createOrdersService(deps: { repo: OrdersRepository; imageAddress
         ...refundBlock(row.grand_total_amount, refunds),
         ...paymentSplit(row, refunds),
         paymentMethod: method?.method_type ? { type: method.method_type, brand: method.method_brand, last4: method.method_last4 } : null,
-        // One entry per distinct promise, from what was sold. Empty for a courier order: its packages'
-        // "standard" is routing, not what the customer bought.
-        arrivalEstimates: distinctArrivals(soldArrivals(row, arrivals.map((a) => ({
-          method: a.method, promisedFrom: a.promised_from, promisedTo: a.promised_to,
-          windowStart: a.window_start ? operatingStamp(a.window_start) : null,
-          windowEnd: a.window_end ? operatingStamp(a.window_end) : null,
-        })))),
         ...deliveryOf(row),
         ...(deliveryPhotos.length > 0 ? { deliveryPhotos } : {}),
       };

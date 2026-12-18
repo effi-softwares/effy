@@ -57,8 +57,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
 const chordTarget: Record<string, string> = {
   overview: "Overview",
   orders: "Orders",
-  dispatch: "Dispatch",
-  exceptions: "Exceptions",
+  days: "Delivery days",
   customers: "Customers",
   review: "Product review",
 }

@@ -1,10 +1,5 @@
 // State-machine rules and validation; the repository owns shop scoping.
 
-import { withTransaction } from "@effy/edge-shared";
-import { ConsignmentRefusal, handOver } from "@effy/edge-shared/delivery";
-import { liveParcels, recordHandovers } from "@effy/edge-shared/labels";
-import type { ParcelHandover } from "@effy/shared-types";
-import { announceOrder } from "@effy/edge-shared/live";
 import { announceMoves } from "@effy/edge-shared/live";
 import * as repo from "./repository";
 import {
@@ -83,49 +78,3 @@ function notFound(): FulfillmentError {
 export { isLegalTransition };
 export type { FulfillmentStatus };
 
-/**
- * The shop hands a parcel to the courier who came for it. Own shop only: another shop's package, a
- * hub-routed one or a missing one is the same 403; one nobody has booked is 409 `not_booked`. The
- * write is `@effy/edge-shared/delivery` `handOver` (actor `shop`), in one transaction.
- */
-export async function courierHandover(
-  actor: Actor,
-  fulfillmentId: string,
-  reference: string | null,
-  parcels?: ReadonlyArray<Partial<ParcelHandover>>,
-): Promise<FulfillmentDetail> {
-  const before = await repo.readStatus(fulfillmentId, actor.shopId);
-  if (before === null) throw notFound();
-  let out;
-  try {
-    out = await withTransaction(async (tx) => {
-      const done = await handOver(tx, { packageId: fulfillmentId, actor: { kind: "shop", sub: actor.sub, staffId: actor.staffId }, reference });
-      // One hand-over row per bag, the first time only. A bag not reported as scanned went by hand.
-      if (done.created && actor.staffId) {
-        const bags = await liveParcels(tx, [fulfillmentId]);
-        const said = new Map((parcels ?? []).filter((p) => p?.parcelCode || p?.parcelId).map((p) => [String(p.parcelId ?? p.parcelCode).toUpperCase(), p.method]));
-        await recordHandovers(tx, {
-          step: "courier_handover",
-          actor: { kind: "shop_staff", staffId: actor.staffId },
-          changeId: crypto.randomUUID(),
-          parcels: bags.map((b) => ({ parcelId: b.parcelId, method: said.get(b.parcelId.toUpperCase()) ?? said.get(b.code) ?? "manual" })),
-          allowed: new Map(bags.map((b) => [b.parcelId, fulfillmentId])),
-        });
-      }
-      return done;
-    });
-  } catch (err) {
-    if (err instanceof ConsignmentRefusal) {
-      if (err.code === "not_found" || err.code === "not_courier" || err.code === "not_standard") throw notFound();
-      throw new FulfillmentError("conflict", err.code === "not_booked"
-        ? "no courier pickup has been booked for this parcel yet"
-        : err.code === "not_ready" ? "mark the parcel ready first" : err.message);
-    }
-    throw err;
-  }
-  if (out.created) {
-    if (before !== "collected") await announceMoves([{ fulfillmentId, from: before }]);
-    await announceOrder(out.orderId);
-  }
-  return getDetail(actor, fulfillmentId);
-}

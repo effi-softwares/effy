@@ -55,12 +55,8 @@ describe("pilot fixes 19-22 - the emails' words", () => {
     expect(Object.keys(out!.vars).sort()).toEqual(["orderNumber", "reasonLine"]);
   });
 
-  it("a late delivery names the window it misses", async () => {
-    const out = await loadRunningLate(
-      "o1",
-      db([{ order_number: "EFY-1", window_start: new Date("2026-11-30T05:00:00Z"), window_end: new Date("2026-11-30T07:00:00Z") }]) as never,
-      new Date("2026-11-30T03:00:00Z"),
-    );
-    expect(out?.windowLine).toMatch(/^Today, 4/);
+  it("a late delivery names only the order (133: no window to miss)", async () => {
+    const out = await loadRunningLate("o1", db([{ order_number: "EFY-1" }]) as never);
+    expect(out).toEqual({ orderNumber: "EFY-1" });
   });
 });

@@ -20,7 +20,7 @@ import {
   type SortDir,
 } from "@effy/shared-types";
 
-import { OPERATING_TZ } from "./collection-deadline";
+import { OPERATING_TZ } from "./operating-time";
 import { problem, ProblemType, type RequestScope } from "./http";
 import { emitMetric, metricNamespace } from "./metrics";
 

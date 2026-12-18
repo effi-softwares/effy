@@ -120,24 +120,33 @@ SELECT id::text AS id FROM p`,
     expect(rows[products[1]!]).toMatchObject({ price_amount: "12.00", saved_price_amount: "10.00", price_dropped: false });
   });
 
-  it("classifies WHY an item cannot be bought", async () => {
+  it("classifies WHY an item cannot be bought - never by the shelf (133)", async () => {
     for (const p of products.slice(0, 4)) await repo.addEntry(me, DEFAULT_LIST_REF, p, null, 200);
     await pool.query(`UPDATE public.product SET status = 'archived' WHERE id = $1`, [products[1]]);
     await pool.query(`UPDATE public.product SET status = 'unavailable' WHERE id = $1`, [products[2]]);
+    // An empty shelf is still on sale: the warehouse buys what it lacks.
     await setVariant(products[3]!, "stock_tracked = true, stock_on_hand = 0");
     const verdicts = Object.fromEntries((await repo.list(me, DEFAULT_LIST_REF)).map((r) => [r.product_id, r.verdict]));
     expect(verdicts).toEqual({
       [products[0]!]: "purchasable", [products[1]!]: "no_longer_sold",
-      [products[2]!]: "temporarily_unavailable", [products[3]!]: "temporarily_unavailable",
+      [products[2]!]: "temporarily_unavailable", [products[3]!]: "purchasable",
     });
+    // Its warehouse paused: temporarily unavailable, until it is unpaused.
+    const shop = (await pool.query<{ s: string }>(`SELECT shop_id::text AS s FROM public.product WHERE id = $1`, [products[0]])).rows[0]!.s;
+    await pool.query(`UPDATE public.shop SET paused_at = now() - interval '1 minute' WHERE id = $1`, [shop]);
+    try {
+      expect((await repo.list(me, DEFAULT_LIST_REF)).find((r) => r.product_id === products[0])?.verdict).toBe("temporarily_unavailable");
+    } finally {
+      await pool.query(`UPDATE public.shop SET paused_at = NULL WHERE id = $1`, [shop]);
+    }
   });
 
   it("098 - remembers the variant saved with, and its price and verdict are that variant's", async () => {
     const v = (await pool.query<{ id: string }>(`SELECT id::text FROM public.product_variant WHERE product_id = $1`, [products[4]])).rows[0]!.id;
     await repo.addEntry(me, DEFAULT_LIST_REF, products[4]!, null, 200, v);
-    await setVariant(products[4]!, "price_amount = 7.50, stock_tracked = true, stock_on_hand = 0");
+    await setVariant(products[4]!, "price_amount = 7.50, state = 'inactive'");
     const [row] = await repo.list(me, DEFAULT_LIST_REF);
-    expect(row).toMatchObject({ product_id: products[4], variant_id: v, price_amount: "7.50", verdict: "temporarily_unavailable", variant_count: 1 });
+    expect(row).toMatchObject({ product_id: products[4], variant_id: v, price_amount: "7.50", verdict: "temporarily_unavailable", variant_count: 0 });
     // A variant id that is not the product's is simply not remembered - the save itself still works.
     await repo.addEntry(me, DEFAULT_LIST_REF, products[5]!, null, 200, v);
     expect((await repo.list(me, DEFAULT_LIST_REF)).find((r) => r.product_id === products[5])?.variant_id).toBeNull();

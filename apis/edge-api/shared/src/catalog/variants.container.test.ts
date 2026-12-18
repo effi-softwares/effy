@@ -257,7 +257,7 @@ d("098 — product variants against real PostgreSQL", () => {
     expect(await tx((c) => setVariantState(c, { productId: id, shopId: other, variantId: cheap.id, state: "active" }))).toBe("not_found");
   });
 
-  it("a NEW size is counted at zero and cannot be bought until stocked; a product sells while ANY size can", async () => {
+  it("133: a NEW size is counted at zero and is on sale; a product sells while ANY size is on sale", async () => {
     const id = await newProduct();
     const { options, ids } = flavours("Plain", "Natural");
     const a = row(0, [ids[0]!, null], "3.00");
@@ -272,29 +272,25 @@ d("098 — product variants against real PostgreSQL", () => {
     )).rows.map((r) => r.id);
     const available = async () => (await pool.query(`SELECT 1 FROM public.product p WHERE p.id = $1 AND ${productAvailableSql("p")}`, [id])).rowCount;
 
-    // Created tracked, zero on the shelf: nothing to sell yet.
+    // Created tracked, zero on the shelf - and on sale (133: the warehouse buys what the shelf lacks).
     const created = (await pool.query(`SELECT stock_tracked AS t, stock_on_hand AS n FROM public.product_variant WHERE product_id = $1`, [id])).rows;
     expect(created).toEqual([{ t: true, n: 0 }, { t: true, n: 0 }]);
-    expect(await buyable()).toEqual([]);
-    expect(await available()).toBe(0);
+    expect(await buyable()).toEqual([a.id, b.id]);
+    expect(await available()).toBe(1);
 
-    // Stock one size: the product sells, through that size only.
-    await pool.query(`UPDATE public.product_variant SET stock_on_hand = 5 WHERE id = $1`, [b.id]);
+    // One size off sale: the product sells through the other.
+    await tx((c) => setVariantState(c, { productId: id, shopId, variantId: a.id, state: "inactive" }));
     expect(await buyable()).toEqual([b.id]);
     expect(await available()).toBe(1);
 
-    // A shop may switch counting off (made to order).
-    await pool.query(`UPDATE public.product_variant SET stock_tracked = false, stock_on_hand = NULL WHERE id = $1`, [a.id]);
-    expect(await buyable()).toEqual([a.id, b.id]);
-
-    // Off sale, and the other sold out: nothing to buy.
-    await tx((c) => setVariantState(c, { productId: id, shopId, variantId: a.id, state: "inactive" }));
-    await pool.query(`UPDATE public.product_variant SET stock_on_hand = 0 WHERE id = $1`, [b.id]);
+    // The last size cannot be switched off; the product made unavailable is nothing to buy.
+    expect(await tx((c) => setVariantState(c, { productId: id, shopId, variantId: b.id, state: "inactive" }))).toBe("last_variant");
+    await pool.query(`UPDATE public.product SET status = 'unavailable' WHERE id = $1`, [id]);
     expect(await buyable()).toEqual([]);
     expect(await available()).toBe(0);
   });
 
-  it("⚠ two payments for the last unit of ONE size: one is short, the other size is untouched, every movement names its variant", async () => {
+  it("⚠ two payments for the last unit of ONE size: the second is to buy, the other size is untouched, the movement names its variant", async () => {
     const id = await newProduct();
     const { options, ids } = flavours("Plain", "Natural");
     const small = row(0, [ids[0]!, null], "3.00");
@@ -309,8 +305,8 @@ d("098 — product variants against real PostgreSQL", () => {
         `INSERT INTO public.customer (cognito_sub, email) VALUES ($1, ($1 || '@effyshopping.com')::citext) RETURNING id`, [`c-${uuid()}`],
       )).rows[0]!.id;
       const o = (await pool.query<{ id: string }>(
-        `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_type_reason)
-         VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 6), 3, 3, '{}'::jsonb, 'pending_payment', 'effy', 'in_coverage') RETURNING id`, [cust],
+        `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
+         VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 6), 3, 3, '{}'::jsonb, 'pending_payment', 'effy', current_date + 1, 'next') RETURNING id`, [cust],
       )).rows[0]!.id;
       await pool.query(
         `INSERT INTO public.order_item (order_id, product_id, variant_id, shop_id, product_name, variant_label, unit_price_amount, quantity, line_subtotal_amount, shop_unit_price_amount, shop_line_subtotal_amount)
@@ -321,11 +317,11 @@ d("098 — product variants against real PostgreSQL", () => {
     const [o1, o2] = [await order(), await order()];
     const [r1, r2] = await Promise.all([tx((c) => finalizeSucceeded(c, o1)), tx((c) => finalizeSucceeded(c, o2))]);
 
-    expect([r1.stockShortfall, r2.stockShortfall].sort()).toEqual([false, true]);
+    expect([r1.toBuy, r2.toBuy].sort()).toEqual([false, true]);
     const stock = (await pool.query(`SELECT id::text, stock_on_hand FROM public.product_variant WHERE product_id = $1 ORDER BY position`, [id])).rows;
     expect(stock).toEqual([{ id: small.id, stock_on_hand: 0 }, { id: large.id, stock_on_hand: 1 }]);
     const moves = (await pool.query(`SELECT variant_id::text AS v, quantity_before AS b, quantity_after AS a FROM public.stock_movement WHERE product_id = $1 ORDER BY quantity_before DESC`, [id])).rows;
-    expect(moves).toEqual([{ v: small.id, b: 1, a: 0 }, { v: small.id, b: 0, a: 0 }]);
+    expect(moves).toEqual([{ v: small.id, b: 1, a: 0 }]);
   });
 
   it("101 — an option must be a variant option on the leaf's form; a value may not repeat", async () => {

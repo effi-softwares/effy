@@ -79,3 +79,8 @@ export function requireWriter(event: AuthedEvent, context: Context): Promise<Gua
 export function requireAdmin(event: AuthedEvent, context: Context): Promise<GuardOk | GuardErr> {
   return gate(event, context, (sub) => hasStaffRole(sub, ["admin"]));
 }
+
+/** 133: change an order's delivery day - a customer-service act, so csa may too. */
+export function requireDayChanger(event: AuthedEvent, context: Context): Promise<GuardOk | GuardErr> {
+  return gate(event, context, (sub) => hasStaffRole(sub, ["admin", "manager", "csa"]));
+}

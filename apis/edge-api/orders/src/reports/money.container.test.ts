@@ -23,8 +23,8 @@ d("pilot fix 28 - money exports", () => {
     const b = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('MXB', 'Beta Bakery') RETURNING id`)).rows[0]!.id;
     const o = (await pool.query<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, discount_amount, delivery_fee_amount, grand_total_amount,
-                                   points_used, points_value_amount, delivery_address, placed_at, delivery_type, delivery_type_reason)
-       VALUES ($1, 'EFY-MX1', 'paid', 30, 2, 6, 34, 400, 4, '{}'::jsonb, '2026-11-10T02:00:00Z', 'effy', 'in_coverage') RETURNING id`, [c],
+                                   points_used, points_value_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, 'EFY-MX1', 'paid', 30, 2, 6, 34, 400, 4, '{}'::jsonb, '2026-11-10T02:00:00Z', 'effy', current_date + 1, 'next') RETURNING id`, [c],
     )).rows[0]!.id;
     const cat = (await pool.query<{ id: string }>(`INSERT INTO public.category (key, name) VALUES ('mx', 'Mx') RETURNING id`)).rows[0]!.id;
     const product = async (shop: string) => (await pool.query<{ id: string }>(

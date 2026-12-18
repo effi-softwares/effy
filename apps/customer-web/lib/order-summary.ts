@@ -1,11 +1,11 @@
-import { asapSentence, DELIVERY_TYPE_WORDS, DELIVERY_WINDOW_WORDS, formatArrival, ORDER_STAGE_WORDS, type OrderSummaryDTO, OPERATING_TZ } from "@effy/shared-types"
+import { deliverySummary, ORDER_STAGE_WORDS, type OrderSummaryDTO, OPERATING_TZ } from "@effy/shared-types"
 
 /**
  * What one row of the order history says (reference: Orders · Order history): the badge, the line
  * under it, and which filter it belongs to.
  *
  * One place, so the badge, the line and the filter cannot disagree about the same order. Everything
- * is read from what the server derived (`stage`, `fullyRefunded`, `arrivalEstimates`) - nothing here
+ * is read from what the server derived (`stage`, `fullyRefunded`, `delivery`) - nothing here
  * works a stage out for itself.
  */
 export type OrderFilter = "all" | "progress" | "delivered" | "refunded" | "cancelled"
@@ -57,33 +57,21 @@ export function orderRowWords(o: OrderSummaryDTO, now: Date = new Date()): Order
       return { badge: "On the way", tone: "default", line: promise ? `On the way - ${lowerFirst(promise)}` : "On the way", inProgress: true }
     // Pilot fix 16: waiting for its delivery time, and a failed attempt - in the shared words.
     case "scheduled":
-      return { badge: ORDER_STAGE_WORDS.scheduled.label, tone: "outline", line: promise ? `Arriving ${lowerFirst(promise)}` : ORDER_STAGE_WORDS.scheduled.note, inProgress: true }
+      return { badge: ORDER_STAGE_WORDS.scheduled.label, tone: "outline", line: promise ?? ORDER_STAGE_WORDS.scheduled.note, inProgress: true }
     case "attempt_failed":
       return { badge: ORDER_STAGE_WORDS.attempt_failed.label, tone: "outline", line: ORDER_STAGE_WORDS.attempt_failed.note, inProgress: true }
     case "packing":
-      return { badge: "Being packed", tone: "outline", line: promise ? `Arriving ${lowerFirst(promise)}` : "Your order is being packed", inProgress: true }
+      return { badge: "Being packed", tone: "outline", line: promise ?? "Your order is being packed", inProgress: true }
     case "confirmed":
-      return { badge: "Confirmed", tone: "outline", line: promise ? `Arriving ${lowerFirst(promise)}` : "We've received your order", inProgress: true }
+      return { badge: "Confirmed", tone: "outline", line: promise ?? "We've received your order", inProgress: true }
     default:
       return { badge: "Paid", tone: "outline", line: null, inProgress: false }
   }
 }
 
-/** The promise the order was sold: a window or a day; for a courier, its estimate - said as one. */
+/** When it arrives, in the one set of words (133): "Arrives tomorrow" / "Arrives Fri 19 Dec", or the courier estimate. */
 function promiseOf(o: OrderSummaryDTO, now: Date): string | null {
-  if (o.delivery.type === "courier") {
-    return o.delivery.courierEstimate
-      ? `${DELIVERY_TYPE_WORDS.courierEstimatePrefix} ${o.delivery.courierEstimate} ${DELIVERY_TYPE_WORDS.courierEstimateSuffix}`
-      : null
-  }
-  // "as soon as possible" was sold an estimate, never a day.
-  if (o.delivery.promise === "asap") return o.delivery.asapEstimate ? asapSentence(o.delivery.asapEstimate) : null
-  const first = o.arrivalEstimates?.[0]
-  if (!first) return null
-  // No promise on record says so in its own words; that is not something to prefix with "Arriving".
-  if (!first.windowStart && !first.promisedFrom && !first.promisedTo) return null
-  const day = formatArrival(first, now)
-  return o.delivery.promise === "day" ? `${day}, ${DELIVERY_WINDOW_WORDS.anyTimeDay.toLowerCase()}` : day
+  return deliverySummary(o, now).lines[0] || null
 }
 
 export function matchesFilter(o: OrderSummaryDTO, filter: OrderFilter): boolean {

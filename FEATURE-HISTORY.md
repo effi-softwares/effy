@@ -4,8 +4,58 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
+**133-delivery-days-checkout** (2026-12-17 → 2026-12-18, spec → plan → tasks → build; constitution **v4.8.0**, the warehouse
+model's spec A). **Built; not purged, migrated, seeded, deployed or walked.** Spec, plan, tasks, contracts:
+[specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/); PRD `docs/prd/2026-12-warehouse-prd.md`.
+One daily cut-off and delivery DAYS replace windows and slots; courier delivery is one estimate and one fee; stock no
+longer stops a sale. Operator rules: no legacy, fee plans stay, every section-2 value configurable.
+- **The day (F1)**: `@effy/edge-shared/delivery` `days.ts` - one pure `judgeDay` + one reader. The next delivery day is
+  today before the cut-off (default 11:00), else the first open day after; a day is closed by weekday, by date, by a
+  warehouse of the order being closed or paused, or full at the daily limit. The quote carries
+  `effy {nextDay, cutoffAt, choosableDays, fee}`; the customer may choose a later day within `daysAhead` at the same fee.
+  The intent sends `deliveryType` (required), `deliveryDate` + `deliveryChoice` (`next` | `chosen`) or `courierAccepted`;
+  refusals `delivery_day_changed`, `day_full`, `delivery_type_changed`, `courier_not_accepted`, `no_delivery_day`,
+  `item_unavailable`, `delivery_fee_changed` - each answers with the fresh quote. Carry rule (customer-web `carryDay`,
+  app `EffyDays.carry`): a chosen later day is kept while still choosable, otherwise the order is for the next day.
+- **Decisions R1-R17** (research.md): R1 everything that read what A drops is deleted in A (planner, rounds, dispatch,
+  readiness, clearances, hub check-in/station, hand-over, consignments, courier services, override/compensation, holds) -
+  the driver app is left for spec C; R2 a day's load is counted from `order.delivery_date` under a per-day advisory lock
+  (no booking table); R3 a payment confirmed after the cut-off keeps its day, an order paid after its day passed moves to
+  the next one; R4 one day rule; R5 the fee engine keeps its one sum - no surcharge, courier priced per parcel (F3),
+  distance from the **pricing point** (no hub), a courier plan's top band must cover `max_parcel_grams`; R6 courier
+  availability = the existing switch + an active plan; R7 on sale = active, the shortfall becomes `order_item.to_buy_quantity`
+  (114's holds deleted); R8 who delivers is `order.delivery_type` only (type history table gone); R9 staff change a day
+  through `POST /orders/v1/orders/{id}/delivery-day` (+ `…/options`), one writer, one notification ("Your delivery day
+  changed"); R10 one settings resource (cut-off, limit, days ahead, attempts, closed weekdays, courier switch + estimate,
+  pricing point, cost model) + closed dates; R11 quote and intent keep their paths; R12 words in
+  `shared-types/delivery-day.ts` (`DELIVERY_DAY_WORDS`, `arrivesLine`, `countdownLine`, `courierSentence`,
+  `formatDeliveryDay`), Kotlin twin `DeliveryDayWords.kt` pinned to the fixture; R13 analytics events replaced; R14
+  notifications, emails and documents rewritten (delivery policy, terms and help v2 with `[GAP]`s); R15 dev orders purged,
+  one migration `20261218090000_delivery_days.sql`, seed rewritten; R16 guards rewritten; R17 deploy order below.
+- **Surfaces**: customer-web and the customer app - the delivery step ("Arrives today", live countdown, "Choose another
+  day", courier panel with its accept box), receipts and order pages say the day; back-office - Settings › Delivery days
+  and Delivery fees (simulator, cost per drop), Coverage without groups, the order page's **Change day**, the orders list's
+  Delivery day facet, the Overview rebuilt on the cut-off; the dispatch, round, courier-parcel, exceptions, hub-station
+  and window screens deleted with their tours (back-office now **60 tours**, spec 107's tables regenerated). Shops and staff
+  are told "Effy driver" / "Courier" only. Shop / customer wording stays "shop" (the warehouse rename is B-01).
+- **Defects found while building**: `fee.guard` caught the order page adding fee parts itself (now rows only); the
+  committed commerce Kotlin contract still described windows until regenerated (contract:check would have failed); the
+  first wording pass said "warehouse" on shop screens (B-01's job, reverted); tests dated on a Saturday read as closed;
+  the day-change refusal was named `same_day` (renamed `already_that_day` by the dead-word sweep).
+- **Verified (2026-12-18)**: `pnpm -r typecheck`; every package's unit tests; the delivery-word, mobile, refresh-timer,
+  tours, skeletons and list guards; container suites on a local Postgres (customer, commerce incl. the 50-intents-for-10-places
+  case and the fee grid, orders, fleet, storefront, notifications, driver, inventory, ops); customer app host tests
+  627/628 (`UnitPriceWordsTest` failing before 133); iOS, Android and driver app compile. Failures that predate 133 and the
+  sweep's deliberate leftovers are listed in `specs/133-delivery-days-checkout/baseline.md`.
+- **Operator steps (none run)**: commit; `make purge-orders ENV=dev` (DRY_RUN=1 first) → `make db-up-one ENV=dev` →
+  `make seed-delivery ENV=dev` → every edge stack at once (`make edge-deploy-all ENV=dev`; the stacks that read dropped
+  tables fail until deployed) → customer-web with commerce, then back-office and shop-web → a customer app build →
+  `make plan ENV=dev` / `make apply ENV=dev` (alarms: `NoDeliveryDay` added; stock-holds, courier, dispatch alarms and the
+  wave-planner / courier-late-sweep functions removed) → `make gateway-usage ENV=dev`; then the walk in quickstart.md §3.
+  The documents' `[GAP]`s need wording before a production publish.
+
 **132-google-apple-sign-in** (2026-12-16, spec → plan → tasks → build, constitution **v4.7.0** approved the same day).
-**Partly built: backend, infrastructure, website and the customer app's Google done; the app's native Apple sheet not started. Not applied, deployed or walked.**
+**Partly built: backend, infrastructure, website and the customer app's Google done; the app's native Apple sheet not started. Google applied and deployed to dev and working (operator, 2026-12-17); the full walk not recorded.**
 Google and Apple sign-in for customers, always into the one account per verified email. Spec, plan, tasks:
 [specs/132-google-apple-sign-in/](specs/132-google-apple-sign-in/).
 - **Built**: Cognito module takes `apple` beside `google` (one hosted domain; `federation_providers` output); dev root
@@ -26,6 +76,13 @@ Google and Apple sign-in for customers, always into the one account per verified
   iPhone until Apple is on**; "coming soon" is gone. A cancelled page says nothing; the trigger's refusal says
   `googleUnverified`; the first-link failure is retried once, like the website. No join steps after Google (as the
   website). ⚠ On Android, signing out of a Google session opens a Custom Tab briefly (Amplify clears the hosted cookie).
+- **Effy's own sign-in address (2026-12-17)**: Google's consent screen named `effy-dev-customer.auth…amazoncognito.com` -
+  until the brand is verified it shows the redirect host, and Google verifies only domains Effy owns. The module's optional
+  `custom_domain` serves the hosted pages at `auth.dev.effyshopping.com` BESIDE the prefix domain (one of each per pool;
+  the prefix stays for older builds - output `customer_auth_prefix_domain`); `auth_domain_fqdn` now answers the custom one.
+  Dev: `customer_auth_custom_domain = true`, certificate in us-east-1, an A alias. ⚠ Cognito refuses the domain unless its
+  parent (`dev.effyshopping.com`) resolves. Applied 2026-12-17; Google brand verification for `effy-dev` approved 2026-12-17 (consent screen names Effy).
+  Steps in quickstart.md; production repeats them in the `effy` project with `auth.effyshopping.com`.
 - **Still to do**: the iPhone's native Apple sheet (T012, the Swift bridge + entitlement once the Apple account exists),
   the account-deletion statement and privacy policy naming the Google/Apple links,
   the store privacy forms, per-source rate limiting on the Apple route.

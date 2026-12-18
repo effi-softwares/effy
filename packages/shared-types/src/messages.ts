@@ -165,7 +165,6 @@ export const MESSAGE_LIMITS = {
   /** People chosen by hand or from a file. */
   people: 5000,
   postcodes: 500,
-  groups: 100,
   shops: 1000,
   orderedWithinDays: 365,
   /** Picture upload. */
@@ -233,8 +232,6 @@ export interface CustomerAudienceFilter {
   people?: string[];
   /** Has a saved address in one of these postcodes. */
   postcodes?: string[];
-  /** Has a saved address in a postcode on one of these coverage groups' lists. */
-  groups?: string[];
   /** Has a paid order placed in the last N days (1–365). */
   orderedWithinDays?: number;
   /** Has no paid order. */
@@ -258,8 +255,6 @@ export interface DriverAudienceFilter {
   workToday?: true;
   collectionToday?: true;
   deliveryToday?: true;
-  /** Cleared for a function in an area (zoneId null = everywhere). */
-  clearance?: { function: DriverFunction; zoneId: string | null };
 }
 
 export interface ShopAudienceFilter {

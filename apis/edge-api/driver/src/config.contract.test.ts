@@ -83,20 +83,14 @@ describe("driver deployment contract — serverless.yml declares what the servic
       "DB_NAME",
       "DB_USER",
       "DB_SECRET_ARN",
-      // The shared media helper reads this to presign proof uploads.
-      "S3_MEDIA_BUCKET",
     ]) {
       expect(yaml.includes(`${key}:`), `serverless.yml does not declare ${key}`).toBe(true);
     }
   });
 
-  /** Without this grant every proof capture fails at the presign. */
-  it("grants S3 object access for proof media, scoped to objects and not the bucket", () => {
-    expect(yaml).toMatch(/s3:PutObject/);
-    expect(yaml).toMatch(/s3:GetObject/);
-    // Objects only: a bucket grant would let a driver credential list the shared bucket.
-    expect(yaml).toMatch(/arn:aws:s3:::effy-\$\{sls:stage\}-product-media\/\*/);
-    expect(yaml).not.toMatch(/s3:ListBucket/);
+  /** 133: no proof upload here until spec C's routes; nothing in the bucket is reachable from a driver credential. */
+  it("grants no S3 access", () => {
+    expect(yaml).not.toMatch(/s3:/);
   });
 
   /**

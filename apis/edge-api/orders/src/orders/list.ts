@@ -1,5 +1,5 @@
 import { listFilter, type ListOrder, type ListRequest, type ListSpec } from "@effy/edge-shared";
-import { ADMIN_ORDER_DELIVERY_FILTERS, ADMIN_ORDER_PROMISE_FILTERS, COURIER_VIEWS, type CourierView } from "@effy/shared-types";
+import { ADMIN_ORDER_DELIVERY_FILTERS } from "@effy/shared-types";
 import type { AdminOrderDeliveryFilter } from "@effy/shared-types";
 
 /**
@@ -18,7 +18,7 @@ export const ORDER_LIST = {
 } as const satisfies ListOrder<"placed" | "total">;
 
 /** The list's views (the select above it). `all` is the absence of a view. */
-export const ORDER_VIEWS = ["driver", "handover", "arrival", "refund", "courier"] as const;
+export const ORDER_VIEWS = ["arrival", "refund"] as const;
 export type OrderListView = (typeof ORDER_VIEWS)[number];
 
 /** Order states staff filter by; a pending payment is never on the list. */
@@ -27,7 +27,8 @@ export const ORDER_LIST_STATUSES = ["paid", "canceled", "failed"] as const;
 export interface OrderListFilters {
   view: OrderListView;
   deliveryType: AdminOrderDeliveryFilter;
-  promise: (typeof ADMIN_ORDER_PROMISE_FILTERS)[number];
+  /** 133: Effy orders for one delivery day. */
+  deliveryDay: string;
   status: (typeof ORDER_LIST_STATUSES)[number];
   shopId: string;
   placedFrom: string;
@@ -39,7 +40,7 @@ export const ORDER_LIST_SPEC: ListSpec<keyof typeof ORDER_LIST.sorts, OrderListF
   filters: {
     view: listFilter.oneOf(ORDER_VIEWS),
     deliveryType: listFilter.oneOf(ADMIN_ORDER_DELIVERY_FILTERS),
-    promise: listFilter.oneOf(ADMIN_ORDER_PROMISE_FILTERS),
+    deliveryDay: listFilter.day,
     status: listFilter.oneOf(ORDER_LIST_STATUSES),
     shopId: listFilter.uuid,
     placedFrom: listFilter.day,
@@ -48,30 +49,3 @@ export const ORDER_LIST_SPEC: ListSpec<keyof typeof ORDER_LIST.sorts, OrderListF
 };
 
 export type OrderListRequest = ListRequest<keyof typeof ORDER_LIST.sorts, OrderListFilters>;
-
-/**
- * Courier parcels as a console list (103). A parcel's stage and due time are worked out in code, so the
- * service sorts in code too; these name what each sort compares.
- */
-export const COURIER_LIST = {
-  mode: "offset",
-  sorts: {
-    due: { sql: "at risk, then when it must leave", dir: "asc" },
-    order: { sql: "order number", dir: "asc" },
-  },
-  defaultSort: "due",
-  idSql: "fulfilment id",
-} as const satisfies ListOrder<"due" | "order">;
-
-export interface CourierListFilters {
-  view: CourierView;
-  /** A service's label ("Courier · Service"), as the parcels carry it. */
-  service: string;
-}
-
-export const COURIER_LIST_SPEC: ListSpec<keyof typeof COURIER_LIST.sorts, CourierListFilters> = {
-  ...COURIER_LIST,
-  filters: { view: listFilter.oneOf(COURIER_VIEWS), service: listFilter.text },
-};
-
-export type CourierListRequest = ListRequest<keyof typeof COURIER_LIST.sorts, CourierListFilters>;

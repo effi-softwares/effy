@@ -45,9 +45,6 @@ const driversRepo = {
   listDrivers: (qs: Record<string, string> = {}) => driversRepoRaw.listDrivers(parseListQuery({ pageSize: "100", ...qs }, DRIVER_LIST_SPEC)),
 };
 import * as dutyRepo from "./duty/repository";
-import * as readinessRepo from "./readiness/repository";
-import * as capRepo from "./capabilities/repository";
-import * as coverageRepo from "./coverage/repository";
 import * as holdingsRepo from "./holdings/repository";
 import * as vehiclesRepo from "./vehicles/repository";
 
@@ -72,42 +69,18 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
   beforeEach(async () => {
     await pool.query(`
       TRUNCATE public.driver_zone_capability, public.vehicle_holding, public.vehicle, public.driver_duty_session,
-               public.driver, public.order_item, public.order_package_delivery,
+               public.driver, public.order_item,
                public.shop_fulfillment, public."order", public.customer_address, public.customer,
-               public.shop, public.delivery_zone, public.delivery_settings, admin.audit_log
+               public.shop, public.delivery_settings, admin.audit_log
       RESTART IDENTITY CASCADE`);
     await pool.query(
-      `INSERT INTO public.delivery_settings (id, hub_latitude, hub_longitude, updated_by) VALUES (1, -37.8, 144.9, 'test')`,
+      `INSERT INTO public.delivery_settings (id, pricing_latitude, pricing_longitude, updated_by) VALUES (1, -37.8, 144.9, 'test')`,
     );
   });
 
-  async function seedZone(
-    name = "Inner North",
-    opts: { status?: string; sameDay?: boolean } = {},
-  ): Promise<string> {
-    const r = await pool.query<{ id: string }>(
-      `INSERT INTO public.delivery_zone (code, name, status, updated_by) VALUES ($1, $1, $2, 'test') RETURNING id`,
-      [name, opts.status ?? "active"],
-    );
-    return r.rows[0]!.id;
-  }
-
-  /** `zoneId: null` means every zone. */
-  async function grantCap(
-    driverId: string,
-    fn: "collection" | "delivery",
-    zoneId: string | null,
-  ): Promise<void> {
-    await pool.query(
-      `INSERT INTO public.driver_zone_capability (driver_id, function, zone_id)
-       VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-      [driverId, fn, zoneId],
-    );
-  }
-
   async function seedDriver(
     name: string,
-    opts: { zoneId?: string | null; status?: string; onDuty?: boolean; licenceExpires?: string } = {},
+    opts: { status?: string; onDuty?: boolean; licenceExpires?: string } = {},
   ): Promise<string> {
     const r = await pool.query<{ id: string }>(
       `INSERT INTO public.driver (cognito_sub, name, work_email, status, licence_expires_on)
@@ -121,10 +94,6 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
       ],
     );
     const id = r.rows[0]!.id;
-    // A driver with no clearance is blocked, so passing a zoneId grants the full set there.
-    if (opts.zoneId !== undefined && opts.zoneId !== null) {
-      for (const fn of ["collection", "delivery"] as const) await grantCap(id, fn, opts.zoneId);
-    }
     if (opts.onDuty) {
       await pool.query(`INSERT INTO public.driver_duty_session (driver_id) VALUES ($1)`, [id]);
     }
@@ -146,8 +115,8 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
     );
     const o = await pool.query<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, status, delivery_address, item_subtotal_amount, grand_total_amount,
-                                   delivery_type, delivery_type_reason, delivery_promise)
-       VALUES ($1, $2, 'paid', '{}', 10, 10, 'effy', 'in_coverage', 'day') RETURNING id`,
+                                   delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, $2, 'paid', '{}', 10, 10, 'effy', current_date + 1, 'next') RETURNING id`,
       [c.rows[0]!.id, ref],
     );
     const s = await pool.query<{ id: string }>(
@@ -157,10 +126,6 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
     const f = await pool.query<{ id: string }>(
       `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount) VALUES ($1, $2, $3, 1, 10) RETURNING id`,
       [o.rows[0]!.id, s.rows[0]!.id, fulfillmentStatus],
-    );
-    await pool.query(
-      `INSERT INTO public.order_package_delivery (order_id, shop_id, method) VALUES ($1, $2, 'standard')`,
-      [o.rows[0]!.id, s.rows[0]!.id],
     );
     return {
       orderId: o.rows[0]!.id,
@@ -200,8 +165,7 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
 
   describe("SC-010 - every optional field can be cleared and stays cleared", () => {
     it("⚠ a null in the patch CLEARS the column; an absent key leaves it alone", async () => {
-      const zoneId = await seedZone();
-      const id = await seedDriver("Clearable", { zoneId });
+      const id = await seedDriver("Clearable");
       await pool.query(
         `UPDATE public.driver
             SET contact_phone = '0400 111 222', licence_class = 'C',
@@ -292,14 +256,13 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
       expect(await dutyRepo.listOnDuty()).toHaveLength(0);
     });
 
-    it("shows an on-duty driver with their zone, and no work attached to them", async () => {
-      const zoneId = await seedZone();
-      await seedDriver("Working", { zoneId, onDuty: true });
+    it("shows an on-duty driver, and no work attached to them", async () => {
+      await seedDriver("Working", { onDuty: true });
       await seedOrderWithPackage("EFY-STOP02", "ready_for_pickup");
 
       const [row] = await dutyRepo.listOnDuty();
       expect(row!.driverName).toBe("Working");
-      expect(row!.zone).toBe("Inner North");
+      expect(row!.zone).toBe("All areas");
       expect(row!.overdue).toBe(false);
       expect(await dutyRepo.unassignedWork()).toMatchObject({
         readyToCollect: 1,
@@ -477,80 +440,6 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
     });
   });
 
-  describe("061 C8/C9/C10 - every blocking reason, stated and complete", () => {
-    /** Every applicable reason, not the first found: each has a different remedy. */
-    it("⚠ C8 - emits EVERY applicable reason at once, not just the first", async () => {
-      // Suspended and no zone and licence expired and no vehicle: four causes, one driver.
-      const id = await seedDriver("Hotel Eight", {
-        status: "suspended",
-        licenceExpires: "2020-01-01",
-      });
-      const d = await driversRepo.getDriver(id);
-      expect(new Set(d!.blockedReasons)).toEqual(
-        new Set(["suspended", "no_capabilities", "licence_expired", "no_vehicle"]),
-      );
-    });
-
-    /** Proven by causing it. */
-    it("⚠ C9 - an expired licence is reported, and the reason names the licence", async () => {
-      const zoneId = await seedZone();
-      const id = await seedDriver("India Nine", { zoneId, licenceExpires: "2020-01-01" });
-      const d = await driversRepo.getDriver(id);
-      expect(d!.blockedReasons).toContain("licence_expired");
-    });
-
-    /** The reason names the vehicle's problem (its registration lapsed), not the driver's. */
-    it("⚠ C10 - a holder of a non-compliant vehicle is blocked, and NOT for a licence reason", async () => {
-      const zoneId = await seedZone();
-      const id = await seedDriver("Juliet Ten", { zoneId, licenceExpires: "2030-01-01" });
-      const v = await seedVehicle("EFY-C10", { regExpires: "2020-01-01" });
-      await pool.query(`INSERT INTO public.vehicle_holding (vehicle_id, driver_id) VALUES ($1, $2)`, [v, id]);
-
-      const d = await driversRepo.getDriver(id);
-      expect(d!.blockedReasons).toContain("vehicle_non_compliant");
-      expect(d!.blockedReasons).not.toContain("no_vehicle");
-      expect(d!.blockedReasons).not.toContain("licence_expired");
-    });
-
-    /** A driver who can work appears nowhere in the readiness view. */
-    it("⚠ FR-028 - an unblocked driver is ABSENT from the readiness view entirely", async () => {
-      const zoneId = await seedZone();
-      const ok = await seedDriver("Ready Romeo", { zoneId, licenceExpires: "2030-01-01" });
-      const v = await seedVehicle("EFY-RDY", { regExpires: "2030-01-01" });
-      await pool.query(`INSERT INTO public.vehicle_holding (vehicle_id, driver_id) VALUES ($1, $2)`, [v, ok]);
-      // A second driver who IS blocked, so a pass cannot come from the list simply being empty.
-      await seedDriver("Blocked Sierra", { zoneId: null });
-
-      const blocked = await readinessRepo.blockedDrivers();
-      const names = blocked.map((b) => b.driverName);
-      expect(names).toContain("Blocked Sierra");
-      expect(names).not.toContain("Ready Romeo");
-      // Nobody has an empty reason array.
-      for (const b of blocked) expect(b.reasons.length).toBeGreaterThan(0);
-    });
-
-    it("⚠ reports NO reasons for a driver who can actually work", async () => {
-      const zoneId = await seedZone();
-      const id = await seedDriver("Kilo Clean", { zoneId, licenceExpires: "2030-01-01" });
-      const v = await seedVehicle("EFY-OK", { regExpires: "2030-01-01" });
-      await pool.query(`INSERT INTO public.vehicle_holding (vehicle_id, driver_id) VALUES ($1, $2)`, [v, id]);
-
-      const d = await driversRepo.getDriver(id);
-      expect(d!.blockedReasons).toEqual([]);
-    });
-
-    /** An off-road vehicle blocks its holder too. */
-    it("treats an off-road vehicle as non-compliant for its holder", async () => {
-      const zoneId = await seedZone();
-      const id = await seedDriver("Lima Offroad", { zoneId, licenceExpires: "2030-01-01" });
-      const v = await seedVehicle("EFY-OFF", { status: "off_road", regExpires: "2030-01-01" });
-      await pool.query(`INSERT INTO public.vehicle_holding (vehicle_id, driver_id) VALUES ($1, $2)`, [v, id]);
-
-      const d = await driversRepo.getDriver(id);
-      expect(d!.blockedReasons).toContain("vehicle_non_compliant");
-    });
-  });
-
   describe("061 FR-019 - the SQL behind the stand-down guard", () => {
     /** The stand-down guard's input: the query finds a held vehicle. */
     it("⚠ finds the vehicle a driver is holding, with enough to NAME it in a refusal", async () => {
@@ -582,317 +471,6 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
   });
 
   // Clearances and coverage.
-
-  describe("062 C1–C8 - clearances", () => {
-    /** A repeated grant succeeds; two at once both win. */
-    it("C1 - granting the same clearance twice is refused by the index, and surfaces as a no-op", async () => {
-      const z = await seedZone("C1 Zone");
-      const d = await seedDriver("Alpha Cap");
-      await capRepo.grant(d, "delivery", z, "actor-1");
-      await capRepo.grant(d, "delivery", z, "actor-1");
-
-      const rows = await pool.query(
-        `SELECT 1 FROM public.driver_zone_capability WHERE driver_id = $1`, [d],
-      );
-      expect(rows.rowCount).toBe(1);
-
-      // And the raw insert is refused by the database, not merely absorbed by the service.
-      await expect(
-        pool.query(
-          `INSERT INTO public.driver_zone_capability (driver_id, function, zone_id)
-           VALUES ($1, 'delivery', $2)`, [d, z],
-        ),
-      ).rejects.toMatchObject({ constraint: "driver_zone_capability_uq" });
-    });
-
-    /** `NULLS NOT DISTINCT`: without it the every-zone grant could be inserted twice. */
-    it("⚠ C2 - two identical EVERY-ZONE grants cannot both exist", async () => {
-      const d = await seedDriver("Bravo Every");
-      await capRepo.grant(d, "collection", null, "actor-1");
-
-      await expect(
-        pool.query(
-          `INSERT INTO public.driver_zone_capability (driver_id, function, zone_id)
-           VALUES ($1, 'collection', NULL)`, [d],
-        ),
-      ).rejects.toMatchObject({ constraint: "driver_zone_capability_uq" });
-
-      // The service path is idempotent rather than throwing.
-      await capRepo.grant(d, "collection", null, "actor-1");
-      const rows = await pool.query(
-        `SELECT 1 FROM public.driver_zone_capability WHERE driver_id = $1`, [d],
-      );
-      expect(rows.rowCount).toBe(1);
-    });
-
-    /** A driver cleared for every zone covers a zone created later; caused here by creating one mid-test. */
-    it("⚠⚠ C3 - an EVERY-ZONE driver covers a zone CREATED AFTERWARDS", async () => {
-      // The driver must be able to work, or coverage would correctly report `all_cleared_unavailable` instead.
-      const d = await seedDriver("Charlie Everywhere", { licenceExpires: "2030-01-01" });
-      const v = await seedVehicle("EFY-C3", { regExpires: "2030-01-01" });
-      await pool.query(`INSERT INTO public.vehicle_holding (vehicle_id, driver_id) VALUES ($1, $2)`, [v, d]);
-      await capRepo.grant(d, "delivery", null, "actor-1");
-
-      // The zone does not exist at the moment the clearance is granted.
-      const laterZone = await seedZone("Created Afterwards");
-
-      const cleared = await pool.query<{ ok: boolean }>(
-        `SELECT EXISTS (
-           SELECT 1 FROM public.driver_zone_capability c
-            WHERE c.driver_id = $1 AND c.function = $2
-              AND (c.zone_id = $3 OR c.zone_id IS NULL)
-         ) AS ok`,
-        [d, "delivery", laterZone],
-      );
-      expect(cleared.rows[0]!.ok).toBe(true);
-
-      // The coverage view agrees: no gap for the new zone.
-      const gaps = await coverageRepo.coverageGaps();
-      const newZoneDeliveryGap = gaps.find(
-        (g) => g.zoneId === laterZone && g.function === "delivery",
-      );
-      expect(newZoneDeliveryGap).toBeUndefined();
-    });
-
-    /** A zone-specific grant must not leak to another zone. */
-    it("C4 - a zone-specific grant does not match a different zone", async () => {
-      const a = await seedZone("C4 Alpha");
-      const b = await seedZone("C4 Bravo");
-      const d = await seedDriver("Delta Narrow");
-      await capRepo.grant(d, "delivery", a, "actor-1");
-
-      const inB = await pool.query<{ ok: boolean }>(
-        `SELECT EXISTS (
-           SELECT 1 FROM public.driver_zone_capability c
-            WHERE c.driver_id = $1 AND (c.zone_id = $2 OR c.zone_id IS NULL)
-         ) AS ok`,
-        [d, b],
-      );
-      expect(inB.rows[0]!.ok).toBe(false);
-    });
-
-    it("C5 - revoking one clearance leaves the driver's others intact", async () => {
-      const z = await seedZone("C5 Zone");
-      const d = await seedDriver("Echo Multi");
-      await capRepo.grant(d, "collection", z, "actor-1");
-      await capRepo.grant(d, "delivery", z, "actor-1");
-
-      const before = await capRepo.listForDriver(d);
-      expect(before).toHaveLength(2);
-
-      await capRepo.revoke(d, before[0]!.id);
-      const after = await capRepo.listForDriver(d);
-      expect(after).toHaveLength(1);
-      expect(after[0]!.id).toBe(before[1]!.id);
-    });
-
-    /** Revoking what is not held is a success. */
-    it("C6 - revoking a clearance the driver does not hold is a no-op, not a failure", async () => {
-      const d = await seedDriver("Foxtrot None");
-      const removed = await capRepo.revoke(d, "00000000-0000-0000-0000-000000000000");
-      expect(removed).toBe(false);
-      await expect(capRepo.listForDriver(d)).resolves.toEqual([]);
-    });
-
-    it("C7 - DELETING a zone removes clearances naming it, and leaves every-zone grants untouched", async () => {
-      const z = await seedZone("C7 Doomed");
-      const d = await seedDriver("Golf Mixed");
-      await capRepo.grant(d, "delivery", z, "actor-1");
-      await capRepo.grant(d, "collection", null, "actor-1");
-
-      await pool.query(`DELETE FROM public.delivery_zone WHERE id = $1`, [z]);
-
-      const left = await capRepo.listForDriver(d);
-      expect(left).toHaveLength(1);
-      expect(left[0]!.zoneId).toBeNull();
-    });
-
-    /** Disabling is not deleting: re-enabling must restore cover without re-granting. */
-    it("⚠ C8 - DISABLING a zone hides its clearances but does NOT delete them; re-enabling restores cover", async () => {
-      const z = await seedZone("C8 Toggle");
-      const d = await seedDriver("Hotel Toggle");
-      await capRepo.grant(d, "delivery", z, "actor-1");
-      expect(await capRepo.listForDriver(d)).toHaveLength(1);
-
-      await pool.query(`UPDATE public.delivery_zone SET status = 'disabled' WHERE id = $1`, [z]);
-      expect(await capRepo.listForDriver(d)).toHaveLength(0); // hidden
-
-      const stillThere = await pool.query(
-        `SELECT 1 FROM public.driver_zone_capability WHERE driver_id = $1`, [d],
-      );
-      expect(stillThere.rowCount).toBe(1);
-
-      await pool.query(`UPDATE public.delivery_zone SET status = 'active' WHERE id = $1`, [z]);
-      expect(await capRepo.listForDriver(d)).toHaveLength(1); // restored, with nobody re-granting
-    });
-  });
-
-  describe("062 C9–C14 - coverage", () => {
-    it("C9 - a zone nobody is cleared for reports no_driver_cleared", async () => {
-      const z = await seedZone("C9 Empty", { sameDay: false });
-      const gaps = await coverageRepo.coverageGaps();
-      const mine = gaps.filter((g) => g.zoneId === z);
-      expect(mine.length).toBeGreaterThan(0);
-      for (const g of mine) {
-        expect(g.reason).toBe("no_driver_cleared");
-        expect(g.clearedDriverCount).toBe(0);
-      }
-    });
-
-    /** Two reasons with different remedies: nobody cleared, or the cleared cannot work. */
-    it("⚠ C10 - a zone whose cleared drivers are all BLOCKED reports all_cleared_unavailable", async () => {
-      const z = await seedZone("C10 Blocked", { sameDay: false });
-      const d = await seedDriver("India Expired", { licenceExpires: "2020-01-01" });
-      for (const fn of ["collection", "delivery"] as const) {
-        await capRepo.grant(d, fn, z, "actor-1");
-      }
-
-      const gaps = (await coverageRepo.coverageGaps()).filter((g) => g.zoneId === z);
-      expect(gaps.length).toBe(2);
-      for (const g of gaps) {
-        expect(g.reason).toBe("all_cleared_unavailable");
-        // Somebody is cleared; the fix is elsewhere.
-        expect(g.clearedDriverCount).toBeGreaterThan(0);
-      }
-    });
-
-    /** A list of problems, not a matrix. */
-    it("⚠ C11 - a COVERED combination emits no row at all", async () => {
-      const z = await seedZone("C11 Covered", { sameDay: false });
-      const v = await seedVehicle("EFY-C11", { regExpires: "2030-01-01" });
-      const d = await seedDriver("Juliet Able", { licenceExpires: "2030-01-01" });
-      await pool.query(`INSERT INTO public.vehicle_holding (vehicle_id, driver_id) VALUES ($1, $2)`, [v, d]);
-      for (const fn of ["collection", "delivery"] as const) {
-        await capRepo.grant(d, fn, z, "actor-1");
-      }
-
-      const gaps = (await coverageRepo.coverageGaps()).filter((g) => g.zoneId === z);
-      expect(gaps).toEqual([]);
-    });
-
-    /** One gap per area and function. */
-    it("⚠ C12 - a gap is per area and function, with no method, whether or not same-day was sold there", async () => {
-      const a = await seedZone("C12 Standard Only", { sameDay: false });
-      const b = await seedZone("C12 Same Day", { sameDay: true });
-
-      const gaps = await coverageRepo.coverageGaps();
-      for (const id of [a, b]) {
-        const mine = gaps.filter((g) => g.zoneId === id);
-        expect(mine.map((g) => g.function).sort()).toEqual(["collection", "delivery"]);
-        expect(mine.every((g) => !("method" in g))).toBe(true);
-      }
-    });
-
-    /** One row per clearance: granting what is held adds none, revoking removes the one there is. */
-    it("⚠ 083 P14 - one row per clearance: grant twice adds none, revoke removes it", async () => {
-      const z = await seedZone("P14 Zone");
-      const d = await seedDriver("P14 Driver");
-      const first = await capRepo.grant(d, "delivery", z, "actor-1");
-      expect(await capRepo.grant(d, "delivery", z, "actor-2")).toBe(first);
-      const everywhere = await capRepo.grant(d, "collection", null, "actor-1");
-      expect(await capRepo.grant(d, "collection", null, "actor-1")).toBe(everywhere);
-      expect((await pool.query(`SELECT 1 FROM public.driver_zone_capability WHERE driver_id = $1`, [d])).rowCount).toBe(2);
-      expect((await capRepo.summariseForDrivers([d])).get(d)!.total).toBe(2);
-
-      expect(await capRepo.revoke(d, first)).toBe(true);
-      expect(await capRepo.revoke(d, first)).toBe(false);
-      expect((await capRepo.listForDriver(d)).map((c) => [c.function, c.zoneId])).toEqual([["collection", null]]);
-      // Another driver's clearance is never removed by naming its id under the wrong driver.
-      const other = await seedDriver("P14 Other");
-      const theirs = await capRepo.grant(other, "delivery", z, "actor-1");
-      expect(await capRepo.revoke(d, theirs)).toBe(false);
-      expect(await capRepo.listForDriver(other)).toHaveLength(1);
-    });
-
-    /** The two views read one availability rule. */
-    it("⚠ C13 - coverage and readiness agree about whether a driver can work", async () => {
-      const z = await seedZone("C13 Agree", { sameDay: false });
-      const d = await seedDriver("Kilo Agree", { licenceExpires: "2020-01-01" });
-      for (const fn of ["collection", "delivery"] as const) {
-        await capRepo.grant(d, fn, z, "actor-1");
-      }
-
-      const blocked = await readinessRepo.blockedDrivers();
-      const isBlockedInReadiness = blocked.some((b) => b.driverName === "Kilo Agree");
-      const gaps = (await coverageRepo.coverageGaps()).filter((g) => g.zoneId === z);
-      const coverageSaysUnavailable = gaps.every((g) => g.reason === "all_cleared_unavailable");
-
-      expect(isBlockedInReadiness).toBe(true);
-      expect(coverageSaysUnavailable).toBe(true);
-    });
-
-    it("C14 - an offboarded driver's clearances do not count toward coverage", async () => {
-      const z = await seedZone("C14 Departed", { sameDay: false });
-      const d = await seedDriver("Lima Gone", { status: "offboarded" });
-      for (const fn of ["collection", "delivery"] as const) {
-        await capRepo.grant(d, fn, z, "actor-1");
-      }
-
-      const gaps = (await coverageRepo.coverageGaps()).filter((g) => g.zoneId === z);
-      expect(gaps.length).toBe(2);
-      for (const g of gaps) expect(g.reason).toBe("all_cleared_unavailable");
-    });
-  });
-
-  describe("SC-009 - readiness surfaces the gap before an order is affected", () => {
-    it("⚠ flags a driver cleared for NOTHING as unable to receive work", async () => {
-      await seedDriver("Uncleared");
-      const blocked = await readinessRepo.blockedDrivers();
-      expect(blocked).toHaveLength(1);
-      expect(blocked[0]!.driverName).toBe("Uncleared");
-      // A driver cleared for nothing is blocked; the remedy is a clearance.
-      expect(blocked[0]!.reasons).toContain("no_capabilities");
-    });
-
-    it("reports each blocking cause separately, so the remedy is obvious", async () => {
-      const zoneId = await seedZone();
-      await seedDriver("Expired", { zoneId, licenceExpires: "2020-01-01" });
-      await seedDriver("Stood Down", { zoneId, status: "suspended" });
-
-      const blocked = await readinessRepo.blockedDrivers();
-      const byName = Object.fromEntries(blocked.map((b) => [b.driverName, b.reasons]));
-
-      // Names the cause this test is about rather than pinning an exact reason list.
-      expect(byName["Expired"]).toContain("licence_expired");
-      expect(byName["Stood Down"]).toContain("suspended");
-      expect(byName["Expired"]).toContain("no_vehicle");
-    });
-
-    it("⚠ the register carries the SAME flag, so the gap is visible where drivers are listed", async () => {
-      await seedDriver("Uncleared");
-      const page = await driversRepo.listDrivers();
-      expect(page.items[0]!.blockedReasons).toContain("no_capabilities");
-    });
-
-    it("reports a zone with no active driver as uncovered", async () => {
-      const empty = await seedZone("Empty Zone");
-      const covered = await seedZone("Covered Zone");
-      await seedDriver("Somebody", { zoneId: covered });
-      const coverage = await readinessRepo.zoneCoverage();
-      const byId = Object.fromEntries(coverage.map((z) => [z.zoneId, z.activeDrivers]));
-      expect(byId[empty]).toBe(0);
-      expect(byId[covered]).toBe(1);
-      // Ordered emptiest-first, so the gaps sit at the top.
-      expect(coverage[0]!.zoneName).toBe("Empty Zone");
-    });
-
-    it("flags an expiry inside the window and one already past, with the date", async () => {
-      const zoneId = await seedZone();
-      const soon = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
-      await seedDriver("Soon", { zoneId, licenceExpires: soon });
-      await seedDriver("Past", { zoneId, licenceExpires: "2020-01-01" });
-      const expiring = await readinessRepo.expiringCredentials();
-      const byName = Object.fromEntries(expiring.map((e) => [e.driverName, e]));
-      expect(byName["Past"]!.expired).toBe(true);
-      expect(byName["Soon"]!.expired).toBe(false);
-      expect(byName["Soon"]!.expiresOn).toBe(soon);
-    });
-
-    it("does not report an offboarded driver as a gap to fix", async () => {
-      await seedDriver("Gone", { zoneId: null, status: "offboarded" });
-      expect(await readinessRepo.blockedDrivers()).toHaveLength(0);
-    });
-  });
 
   describe("FR-005 - offboarded drivers are hidden by default", () => {
     it("excludes them unless asked for, and includes them when asked", async () => {

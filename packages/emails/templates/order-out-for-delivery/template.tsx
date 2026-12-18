@@ -19,7 +19,7 @@ export default defineEmail({
   fixtures: {
     "default": {
       "orderNumber": "EFY-HVX2AE",
-      "arrival": "Today, 4\u00a0pm ⁠–⁠ 6\u00a0pm",
+      "arrival": "Today",
       "orderUrl": "https://dev.effyshopping.com/orders/1",
       "photos": [
         {

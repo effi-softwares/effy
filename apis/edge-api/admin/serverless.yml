@@ -557,106 +557,6 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  deliveryCoverageGroupCreateV1:
-    handler: src/functions/delivery-coverage-group-create-v1-post.handler
-    description: Create a group - 076
-    events:
-      - httpApi:
-          method: POST
-          path: /admin/v1/delivery/coverage/groups
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCoverageGroupPatchV1:
-    handler: src/functions/delivery-coverage-group-patch-v1-patch.handler
-    description: Rename a group - 076
-    events:
-      - httpApi:
-          method: PATCH
-          path: /admin/v1/delivery/coverage/groups/{groupId}
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCoverageGroupRemoveV1:
-    handler: src/functions/delivery-coverage-group-remove-v1-delete.handler
-    description: Remove a group; its postcodes stay listed - 076
-    events:
-      - httpApi:
-          method: DELETE
-          path: /admin/v1/delivery/coverage/groups/{groupId}
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCoverageCourierV1:
-    handler: src/functions/delivery-coverage-courier-v1-put.handler
-    description: Courier delivery on or off, its estimate and the no-window fallback - 076, 079
-    events:
-      - httpApi:
-          method: PUT
-          path: /admin/v1/delivery/coverage/courier
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCourierServicesListV1:
-    handler: src/functions/delivery-courier-services-v1-get.handler
-    description: The courier services Effy uses - 080
-    events:
-      - httpApi:
-          method: GET
-          path: /admin/v1/delivery/courier-services
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCourierServicesCreateV1:
-    handler: src/functions/delivery-courier-services-v1-post.handler
-    description: Add a courier service - 080
-    events:
-      - httpApi:
-          method: POST
-          path: /admin/v1/delivery/courier-services
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCourierServiceUpdateV1:
-    handler: src/functions/delivery-courier-service-v1-put.handler
-    description: Edit, retire or make default a courier service - 080
-    events:
-      - httpApi:
-          method: PUT
-          path: /admin/v1/delivery/courier-services/{id}
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCoverageCourierExclusionAddV1:
-    handler: src/functions/delivery-coverage-courier-exclusion-add-v1-post.handler
-    description: Exclude a postcode from courier delivery - 076
-    events:
-      - httpApi:
-          method: POST
-          path: /admin/v1/delivery/coverage/courier/exclusions
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCoverageCourierExclusionRemoveV1:
-    handler: src/functions/delivery-coverage-courier-exclusion-remove-v1-delete.handler
-    description: Offer courier delivery there again - 076
-    events:
-      - httpApi:
-          method: DELETE
-          path: /admin/v1/delivery/coverage/courier/exclusions/{postcode}
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  # Delivery pricing: one active fee plan per kind (Effy, courier).
   deliveryPlansListV1:
     handler: src/functions/delivery-plans-list-v1-get.handler
     description: List fee plans of a kind (effy | courier) with their gaps - 077
@@ -714,55 +614,44 @@ functions:
 
   deliverySettingsGetV1:
     handler: src/functions/delivery-settings-get-v1-get.handler
-    description: Read the operating hub + same-day prep buffer - 047
+    description: Read the delivery settings - 133
     events:
       - httpApi:
           method: GET
           path: /admin/v1/delivery/settings
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  deliveryClosedDateAddV1:
+    handler: src/functions/delivery-closed-date-add-v1-post.handler
+    description: Close a day for Effy delivery; answers with the paid orders already on it (133). Mutate = admin/manager.
+    events:
+      - httpApi:
+          method: POST
+          path: /admin/v1/delivery/closed-dates
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  deliveryClosedDateRemoveV1:
+    handler: src/functions/delivery-closed-date-remove-v1-delete.handler
+    description: Reopen a closed day (133). Mutate = admin/manager.
+    events:
+      - httpApi:
+          method: DELETE
+          path: /admin/v1/delivery/closed-dates/{day}
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
   deliverySettingsPutV1:
     handler: src/functions/delivery-settings-put-v1-put.handler
-    description: Set the operating hub + same-day prep buffer - 047
+    description: Set the delivery day rules, courier switch and estimate, pricing point, cost model and vehicle check (133). Mutate = admin/manager.
     events:
       - httpApi:
           method: PUT
           path: /admin/v1/delivery/settings
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCollectionRunsListV1:
-    handler: src/functions/delivery-collection-runs-list-v1-get.handler
-    description: List daily collection runs - 047 US2
-    events:
-      - httpApi:
-          method: GET
-          path: /admin/v1/delivery/collection-runs
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCollectionRunsCreateV1:
-    handler: src/functions/delivery-collection-runs-create-v1-post.handler
-    description: Add a daily collection run - 047 US2/FR-040
-    events:
-      - httpApi:
-          method: POST
-          path: /admin/v1/delivery/collection-runs
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  deliveryCollectionRunDeleteV1:
-    handler: src/functions/delivery-collection-run-delete-v1-delete.handler
-    description: Remove a collection run - 047 US2
-    events:
-      - httpApi:
-          method: DELETE
-          path: /admin/v1/delivery/collection-runs/{runId}
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}

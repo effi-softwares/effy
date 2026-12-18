@@ -108,7 +108,6 @@ function toPromiseDTO(p: DeliveryPromise): DeliveryPromiseDTO {
   return {
     readyBy: p.readyBy.toISOString(),
     deliveredBy: p.deliveredBy,
-    ...(p.courierPickup ? { courierPickup: p.courierPickup } : {}),
   };
 }
 

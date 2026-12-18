@@ -264,80 +264,63 @@ step, and the role name, and nothing about an order, customer, product or shop.
 
 ## Tour Inventory (back-office)
 
-**56 tours**: the Welcome tour and 55 pages and tabs, 312 steps. **Points at** is the part of the page a step outlines. **Shown when** is blank when the step is shown to
+**60 tours**: the Welcome tour and 59 pages and tabs, 315 steps. **Points at** is the part of the page a step outlines. **Shown when** is blank when the step is shown to
 every role whenever its part is on screen. Role marks: **Admin or manager**, **Admin**, **Customer support**.
 
 ### BW - Welcome to Effy Back-Office (the whole console; starts by itself at first sign-in)
 
+Rewritten by 133 (specs/133-delivery-days-checkout): no Exceptions page or hub station; its version is raised.
+
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Nothing (centred) | Welcome to Effy Back-Office | This is where Effy is run: orders and refunds, drivers and the hub, shops, the catalogue, promotions and delivery. The tour takes about a minute. | |
-| 2 | The sidebar | Find your way | Operations is the day's work. People holds customers, drivers, vehicles and shops. Catalogue is products, review and promotions. Settings is delivery, the hub and drivers, checkout and the business. | |
-| 3 | Sidebar › Exceptions | Numbers mean work | A number beside a page is work waiting there, such as exceptions to deal with or products to review. It updates by itself. | |
-| 4 | Header search | Search and commands | Find an order, a customer or a package, or type a page's name to go there. Press ⌘K (Ctrl K on Windows) on any page. | |
-| 5 | Nothing (centred) | Scan from anywhere | Scan a bag label with a handheld scanner on any page, and its order opens. The hub station has its own scan box. | |
-| 6 | Header › account menu | Your account | Your role, light or dark, your back-office record, the keyboard shortcuts, and sign out. | |
-| 7 | Header › Help | Help is always here | Every page has its own short tour. It starts the first time you use a page; open it here any time to see it again. | |
+| 1 | Nothing (centred) | Welcome to Effy Back-Office | This is where Effy is run: orders and refunds, drivers, shops, the catalogue, promotions and delivery. The tour takes about a minute. |  |
+| 2 | The sidebar | Find your way | Operations is the day's work. People holds customers, drivers, vehicles and shops. Catalogue is products, review and promotions. Settings is delivery, checkout and the business. |  |
+| 3 | Sidebar › Product review | Numbers mean work | A number beside a page is work waiting there, such as products to review or feedback to read. It updates by itself. |  |
+| 4 | Header search | Search and commands | Find an order, a customer or a package, or type a page's name to go there. Press ⌘K (Ctrl K on Windows) on any page. |  |
+| 5 | Nothing (centred) | Scan from anywhere | Scan a bag label with a handheld scanner on any page, and its order opens. |  |
+| 6 | Header › account menu | Your account | Your role, light or dark, your back-office record, the keyboard shortcuts, and sign out. |  |
+| 7 | Header › Help | Help is always here | Every page has its own short tour. It starts the first time you use a page; open it here any time to see it again. |  |
 
 ### OV - Overview
 
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
+
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | The day at a glance | One sentence says whether today is on track, then the next three things on the clock. Everything here updates live. | |
-| 2 | Find an order | Find an order | Type an order number or a customer to jump straight to it. | |
-| 3 | Needs attention | Needs attention | Most urgent first: what stops work now, what customers are waiting on, and what can wait. Each count opens the list it comes from. | |
-| 4 | Today's delivery windows | Today's delivery windows | Every window on one clock, with its order-by time, the collection runs and a Now line. Point at a bar to see where its packages are. | |
-| 5 | On duty now | On duty now | The drivers working now, problems first, and what each is doing. Drivers go on duty in the driver app; back-office can't do it for them. | |
-| 6 | Orders today | Orders today | Orders, sales and deliveries on time, against the same day last week. Choose a figure to chart it. | |
-| 7 | Shortcuts | Shortcuts | The pages you go to most, one press away. | |
+| 1 | Page heading | The day at a glance | One sentence says whether today is on track, then when orders close for today. Everything here updates live. |  |
+| 2 | Find an order | Find an order | Type an order number or a customer to jump straight to it. |  |
+| 3 | Needs attention | Needs attention | Most urgent first: what stops work now, what customers are waiting on, and what can wait. Each count opens the list it comes from. |  |
+| 4 | On duty now | On duty now | The drivers working now and when each expects to finish. Drivers go on duty in the driver app; back-office can't do it for them. |  |
+| 5 | Orders today | Orders today | Orders, sales and refunds, against the same day last week. Choose a figure to chart it. |  |
+| 6 | Shortcuts | Shortcuts | The pages you go to most, one press away. |  |
 
 ### OL - Orders · All orders
 
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
+
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Every paid order | Every paid order with its status, delivery details and who is handling it. | |
-| 2 | Order views | Views | Narrow the list to one kind of order, such as those that need a driver. | |
-| 3 | Search orders | Search | Find an order by its number, the customer's email or a bag code. | |
-| 4 | Sold as and Shop filters | Filters | Narrow by how it was sold (a window, a day, courier) and by the shop that packs it. | |
+| 1 | Page heading | Every paid order | Every paid order with its status, its delivery day and who delivers it. |  |
+| 2 | Order views | Views | Narrow the list to one kind of order, such as those waiting for a refund decision. |  |
+| 3 | Search orders | Search | Find an order by its number, the customer's email or a bag code. |  |
+| 4 | Delivery day and Shop filters | Filters | Narrow by delivery day, by who delivers it and by the shop that packs it. |  |
 | 5 | Status column | Status | Where each order is up to, in the same nine words every console uses. | There are rows |
-| 6 | Dispatch and Courier parcels | The next desks | Dispatch is the drivers' work; Courier parcels is everything going by courier. | |
 
 ### OD - An order (needs a record)
 
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Order heading | This order | The order number and where it is up to. Use ← and → to move to the previous or next order. | |
-| 2 | Things to notice | Things to notice | Anything that needs a decision: a refund the customer asked for, items a shop couldn't supply, a missed pickup. | Shown |
-| 3 | Packages | Packages | Each shop packs its share, and it moves on its own until it reaches the customer. Every bag has to be accounted for before it moves on. | |
-| 4 | Record hand-over / Record arrival | Recording a step | Record a hand-over or an arrival by hand only when it really happened and no scan recorded it. | Admin or manager |
-| 5 | Items | Items | What was ordered, from which shop, and what is left to refund. | |
-| 6 | Delivery | Delivery | Who delivers, what the customer was sold, and how the delivery fee was worked out, once for the whole order. | |
-| 7 | Payment & refunds | Payment and refunds | How it was paid and what has gone back. A refund returns to the card first, then to points. | |
-| 8 | Order actions | Changing an order | Issue a refund, change the day or time, or move it between Delivered by Effy and Courier delivery. | Admin or manager |
-| 9 | What the customer sees | What the customer sees | The order as the customer sees it in the app and on the website. | |
-| 10 | Order activity | Order activity | Everything that has happened to this order, from every console, newest first. | |
-
-### DS - Dispatch
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Today's driver work | Collection and delivery rounds, who has them, and work still needing a driver. It updates live. | |
-| 2 | Dispatch sections | Three sections | Needs a driver, Delivery windows and Rounds. Jump to any of them here. | |
-| 3 | Needs a driver | Needs a driver | Packages ready at a shop or at the hub that nobody has yet. Each says why auto-assign couldn't place it. | There are rows |
-| 4 | Assign | Assigning by hand | Give a package to a driver yourself when auto-assign can't. The driver must be cleared for that work and area. | Admin or manager |
-| 5 | Delivery windows | Delivery windows | Parcels booked into each window, by day, and the round that will carry them. | |
-| 6 | Rounds | Rounds | Collection runs bring parcels from shops to the hub; delivery rounds take them to customers. Open one to see its stops. | |
-
-### RD - A round (needs a record)
-
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Round heading | This round | A collection run or a delivery round, its driver, and whether it is late. | |
-| 2 | Stops | Stops | Every stop in the order the driver sees them. | |
-| 3 | A stop's arrows | Changing the order | Use a stop's arrows to change the order the driver sees. Nothing changes until you save. | Admin or manager |
-| 4 | Reassign | Reassign | Move the whole round to another driver. Their app tells them the round moved. | Admin or manager |
-| 5 | Take this round back | Take this round back | The driver loses the whole round at once. Anything already in the van stays with them until returned or delivered. | Admin or manager |
-| 6 | Let this run go ahead | Let it go ahead | Only when the driver can't do the step before in the app, for example a dead phone at the hub. | Admin or manager |
+| 1 | Order heading | This order | The order number and where it is up to. Use ← and → to move to the previous or next order. |  |
+| 2 | Things to notice | Things to notice | Anything that needs a decision: a refund the customer asked for, or items a shop couldn't supply. | Shown |
+| 3 | Packages | Packages | Each shop packs its share, and it moves on its own until it reaches the customer. Every bag has to be accounted for before it moves on. |  |
+| 4 | Items | Items | What was ordered, from which shop, and what is left to refund. |  |
+| 5 | Delivery | Delivery | The delivery day, who delivers it, and how the delivery fee was worked out, once for the whole order. |  |
+| 6 | Change day | Change day | Move an Effy order to another open day, with a reason. A full day can still be chosen. The customer is told the new day. | The day can change |
+| 7 | Order actions | Changing an order | Issue a refund or correct the address. | Admin or manager |
+| 8 | What the customer sees | What the customer sees | The order as the customer sees it in the app and on the website. |  |
+| 9 | Order activity | Order activity | Everything that has happened to this order, from every console, newest first. |  |
 
 ### HR - Hand-over report
 
@@ -378,38 +361,6 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 | 4 | Evidence | The order's facts | What was ordered, where and when it was delivered, and the photo - what usually wins a dispute. | Shown |
 | 5 | Held refunds | Held refunds | Refunds a shop made while the payment was disputed. Once the bank decides, send them or call them off. | Shown |
 
-### CP - Courier parcels
-
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Page heading | Parcels going by courier | Every parcel going to a customer by courier, ready to book, track and record each step. | |
-| 2 | Courier stages | Stages | At the hub, late at the hub, supplier pickups, with the courier, and problems. | |
-| 3 | Courier services filter | By service | Narrow to one courier service. | |
-| 4 | Search courier parcels | Search | Find a parcel by order number or service. | |
-| 5 | A parcel | Booking and tracking | Open the order to book the consignment, add tracking and the label, and record each step. | There are rows |
-| 6 | Page heading | Labels stay private | A label opens through a short-lived link and is never shared publicly. | |
-
-### EX - Exceptions
-
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Page heading | When delivery goes wrong | Deliveries a driver couldn't complete, and anything else waiting on a person to decide. | |
-| 2 | Exception kinds | Four kinds | Failed deliveries, runs waiting on their next step, vehicle checks, and packages a driver declared missing. | |
-| 3 | Show | Open or dealt with | Open is what still needs someone. Dealt with is the record of what was decided. | |
-| 4 | Search exceptions | Search | Find one by order, driver or suburb. | |
-| 5 | Action | Dealing with one | Mark a failed delivery dealt with: redelivered, refunded, collected by the customer, or something else. | Admin or manager |
-| 6 | Vehicle checks | Vehicle checks | A vehicle found unsafe stops its driver getting work. Clear it only once it is fixed or they have another vehicle. | Admin or manager |
-| 7 | Page heading | Read-only for support | Customer support sees these lists but can't act on them; an admin or a manager does. | Customer support |
-
-### HS - Hub station (Admin or manager)
-
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Page heading | Checking bags in | Scan bags arriving from collection runs to check them in and see where each goes next. | |
-| 2 | Scan | Scan | Scan a bag, or type its code. Each scan answers with where the bag goes. | |
-| 3 | Runs on the way in | On the way in | Runs a driver is bringing to the hub, and their bags still to check in. | |
-| 4 | Earlier scans | Earlier scans | What has been checked in, with its zone, order and where it goes. | |
-
 ### CU - Customers
 
 | # | Points at | Title | Text | Shown when |
@@ -439,15 +390,14 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 | 3 | Message limit | Largest message | The most people one message may reach. A bigger message is refused. Only administrators can change it. | |
 | 4 | Activity | Rule changes | Every change to these limits, and who made it. | |
 
-### HK - Clean-ups (113: specs/113-data-lifecycle/spec.md › Guided tours; step 4 added by 114, version 2)
+### HK - Clean-ups (113: specs/113-data-lifecycle/spec.md › Guided tours; step 4 added by 114, version 2; removed by 133 with the stock holds, version 3)
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
 | 1 | Page heading | Clean-ups | Jobs that run by themselves to close unpaid orders, erase deleted accounts and remove old phone registrations. | |
 | 2 | The jobs | Did it work? | When each one last ran, what it did and when it runs next. One that failed or hasn't run is marked. | |
 | 3 | Abandon time | Unpaid orders | How long an unpaid checkout waits before it is closed and its points and codes are freed. | |
-| 4 | Hold time | Stock at checkout | How long a shopper's items stay held for them after they press Pay. Unused holds go back on sale by themselves. | |
-| 5 | Activity | Earlier runs | Every run and every change to these settings, with who changed it. | |
+| 4 | Activity | Earlier runs | Every run and every change to these settings, with who changed it. | |
 
 ### RA - Review access (129: specs/129-store-review-access/contracts/words.md; rewritten by amendment B, version 2)
 
@@ -547,28 +497,27 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 
 ### DR - Drivers
 
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
+
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Effy's drivers | Every driver, whether they can be given work, and who is on duty. | |
-| 2 | On duty now | On duty now | Who is working and what each is doing. Drivers go on duty in the driver app. | |
-| 3 | Drivers who cannot be given work | Who can't work | Drivers with something to fix on their record, and licences or registrations about to expire. | Shown |
-| 4 | Driver views | Views | Everyone employed, or everyone including those who have left. | |
-| 5 | Search drivers | Search | Find a driver by name or work email. | |
-| 6 | Cleared for column | Cleared for | The work each driver may be given: collecting, delivering, or both. | There are rows |
-| 7 | Add driver | Add a driver | Gives them a sign-in for the driver app. Their work email is how they sign in and can't change. | Admin or manager |
+| 1 | Page heading | Effy's drivers | Every driver, whether they can be given work, and who is on duty. |  |
+| 2 | On duty now | On duty now | Who is working, since when, and when they expect to finish. Drivers go on duty in the driver app. |  |
+| 3 | Driver views | Views | Everyone employed, or everyone including those who have left. |  |
+| 4 | Search drivers | Search | Find a driver by name or work email. |  |
+| 5 | Add driver | Add a driver | Gives them a sign-in for the driver app. Their work email is how they sign in and can't change. | Admin or manager |
 
 ### DD - A driver (needs a record)
 
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
+
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Driver heading | This driver | Their name, whether they are on duty, and anything that stops them being given work. | |
-| 2 | Driver sections | Two sections | Their profile, and their clearances. | |
-| 3 | Licence | Licence | Class and expiry. Once the date passes, the driver can't be given work. | |
-| 4 | Cleared for | Clearances | Each clearance is one kind of work in one area, or everywhere. Without one, nothing can be assigned to them. | |
-| 5 | Grant clearance | Granting work | Choose the work and where. "Everywhere" includes areas added later. | Admin or manager |
-| 6 | Employment | Employment | When they started, and if they have left. A leaver's sign-in closes for good; their history is kept. | |
-| 7 | Signing in on Effy phones | PIN | Whether they have a PIN for Effy phones. After 5 wrong tries it locks; unlock or clear it here. | |
-| 8 | Driver activity | Driver activity | Every change to this driver, with who made it. | |
+| 1 | Driver heading | This driver | Their name, whether they are on duty, and anything that stops them being given work. |  |
+| 2 | Licence | Licence | Class and expiry. Once the date passes, the driver can't be given work. |  |
+| 3 | Employment | Employment | When they started, and if they have left. A leaver's sign-in closes for good; their history is kept. |  |
+| 4 | Signing in on Effy phones | PIN | Whether they have a PIN for Effy phones. After 5 wrong tries it locks; unlock or clear it here. |  |
+| 5 | Driver activity | Driver activity | Every change to this driver, with who made it. |  |
 
 ### EP - Phones
 
@@ -859,75 +808,42 @@ every role whenever its part is on screen. Role marks: **Admin or manager**, **A
 
 ### DC - Delivery · Coverage
 
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Page heading | Where Effy delivers | The postcodes Effy's own drivers deliver to, in optional groups. Anywhere else is courier delivery or nothing. | |
-| 2 | Check a postcode or place | Check a postcode | Type a postcode or place to see who delivers there and whether delivery today is offered. | |
-| 3 | Postcodes Effy delivers to | The list | Every postcode, its group, its distance from the hub and whether delivery today is offered. | |
-| 4 | Distance column | Distance | Worked out from the hub, or entered by hand. "To review" means the hub moved since. | There are rows |
-| 5 | Delivery today | Delivery today | Switch delivery today off for far postcodes. Customers there see later days only. | Admin or manager |
-| 6 | Groups | Groups | Groups organise the list and decide which drivers are cleared there. Removing one never removes its postcodes. | |
-| 7 | Add places | Add places | Add postcodes or places to the list. | Admin or manager |
-
-### DK - Delivery · Courier delivery
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Courier delivery | Delivery by courier for addresses outside Effy's area. | |
-| 2 | Offer courier delivery | Switching it on | It needs an active courier fee table and a default courier service first. | |
-| 3 | How courier parcels reach the courier | Hub or supplier | Via the hub, or picked up from the supplier. Staff can change one order until its first parcel leaves. | |
-| 4 | Excluded postcodes | Excluded postcodes | Places courier delivery is never offered, with the reason. | |
-| 5 | Courier services | Courier services | The services Effy uses, what customers are told, and pickup days. The default one is what checkout offers. | |
+| 1 | Page heading | Where Effy delivers | The postcodes Effy's own drivers deliver to. Anywhere else is courier delivery or nothing. |  |
+| 2 | Check a postcode or place | Check a postcode | Type a postcode or place to see who delivers there - the same answer checkout gives. |  |
+| 3 | Postcodes Effy delivers to | The list | Every postcode and its distance from the pricing point. |  |
+| 4 | Distance column | Distance | Worked out from the pricing point, or entered by hand. "To review" means the pricing point moved since. | There are rows |
+| 5 | Add places | Add places | Add postcodes or places one by one, or paste a list. | Admin or manager |
 
 ### DP - Delivery · Pricing
 
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
+
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | One fee per order | Distance band, weight band, the basket's value and the chosen window. Placed orders keep their fee. | |
-| 2 | Plans | Fee plans | Exactly one plan is in force. A plan that was active can't change; copy it to a new draft. | |
+| 1 | Page heading | One fee per order | Effy's fee is a distance band, a weight band and the basket's value; a courier fee is priced per parcel. Placed orders keep their fee. |  |
+| 2 | Plans | Fee plans | Exactly one plan is in force. A plan that was active can't change; copy it to a new draft. |  |
 | 3 | Activate | Activating | A plan goes live only when it can price every distance and every weight. | Admin or manager |
-| 4 | Courier tables | Courier tables | The fees for courier delivery, kept apart from Effy's plans. | |
-| 5 | Try a plan | Try a plan | Enter a postcode, weight and basket to see the fee and every step that built it. | |
-
-### DW - Delivery · Delivery windows
-
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Page heading | Delivery windows | The windows customers choose from, with their hours, order-by time and how many deliveries each takes. | |
-| 2 | Windows table | Windows | Each window's hours, order-by time, limit, and how many are booked today. | There are rows |
-| 3 | Any time | Any time | The window for orders with a day but no time. It is always on; its hours and limit can change. | Shown |
-| 4 | New window | New window | It is offered at checkout as soon as you save. Orders already placed keep their window. | Admin or manager |
-| 5 | Switch off | Switching off | A window switched off is no longer offered. With none active, Effy delivery is offered to no one. | Admin or manager |
+| 4 | Courier plans | Courier plans | The fees for courier delivery, kept apart from Effy's plans. |  |
+| 5 | Courier delivery | Courier delivery | Whether addresses off Effy's list get courier delivery, and the estimate customers are told. It needs a courier plan in force. |  |
+| 6 | Pricing point | Pricing point | Where distances for the fee are measured from. Moving it recalculates the list's distances and flags hand-entered ones. |  |
+| 7 | Cost model | Cost per drop | What a drop costs Effy, shown beside the simulator's fee. Customers never see it. |  |
+| 8 | Try a plan | Try a plan | Enter a postcode, weight and basket to see the fee and every step that built it. |  |
 
 ### DY - Delivery · Delivery days
 
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Page heading | Delivery days | Which days customers can choose, what an "as soon as possible" order is told, and the dates Effy is closed. | |
-| 2 | Days customers can choose | Days customers can choose | How many delivery days after today are offered, and the weekdays with no delivery. | |
-| 3 | As soon as possible | As soon as possible | What a customer who chooses no day is told. Always an estimate, never a promised day. | |
-| 4 | Holding a place | Holding a place | How long a place in a window is kept while a customer pays. | |
-| 5 | Dates with no delivery | Closed dates | Dates Effy doesn't deliver, such as public holidays. Closing one saves at once. | |
-
-### DH - Hub and runs
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | Hub and runs | Where the hub is, the time shops and the hub need, and when drivers collect from shops. | |
-| 2 | Where the hub is | The hub | Every postcode's distance is measured from here. Moving it flags hand-entered distances for another look. | |
-| 3 | Shop prep buffer | Prep buffer | How long a shop needs to pack before a collection run. | |
-| 4 | Hub turnaround | Hub turnaround | From a collection run reaching the hub to its parcels being ready to leave. An estimate until rounds are timed. | |
-| 5 | Collection runs | Collection runs | The times drivers collect from shops. No window today can be offered without a run that makes it. | |
-
-### DV - Driver work
-
-| # | Points at | Title | Text | Shown when |
-|---|---|---|---|---|
-| 1 | Page heading | Driver work | The rules for drivers' work: when rounds open, how they are planned, and when dispatch is told. | |
-| 2 | When work opens | When work opens | A round opens this long before it starts. Until then the driver sees it but can't start it. | |
-| 3 | Planning a round | Time at each stop | What the planner allows at each stop when it fills a round. | |
-| 4 | Telling dispatch | Telling dispatch | When a van isn't loaded or parcels aren't checked in in time, it is listed on Exceptions. | |
-| 5 | Vehicle check | Vehicle check | Whether drivers check their vehicle once a day before they get work. | |
+| 1 | Page heading | Delivery days | The daily cut-off, how many orders a day Effy takes, how far ahead customers can choose, and the days Effy is closed. |  |
+| 2 | The delivery day | The day's rules | Paid before the cut-off arrives today; after it, the next delivery day. When a day is full, checkout offers the next one. |  |
+| 3 | No delivery on | Closed weekdays | The weekdays Effy never delivers. At least one day a week must have delivery. |  |
+| 4 | Closed days | Closed dates | Dates Effy doesn't deliver, such as public holidays. Paid orders already on a date keep it until staff change them. |  |
+| 5 | Drivers | Drivers | How many times a driver tries an address, and whether drivers check their vehicle each day. |  |
 
 ### TS - Tax (Admin)
 
@@ -982,14 +898,15 @@ Added by 119 (FR-036).
 
 ### ST - Settings
 
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
+
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | All settings | Everything that decides how Effy runs, in one place. Open a page to change it. | |
-| 2 | Delivery | Delivery | Where Effy delivers, what it costs, and the windows and days customers choose from. | |
-| 3 | Hub and drivers | Hub and drivers | The hub, collection runs from shops, and the rules for drivers' work. | |
-| 4 | Checkout | Checkout | The limits on every cart, and customers' points. | |
-| 5 | Business | Business | Tax and invoices, and the team. | Admin |
-| 6 | Nothing (centred) | Saving | Changes wait on a bar at the bottom: Save or Discard. Leaving a page with unsaved changes asks first. | |
+| 1 | Page heading | All settings | Everything that decides how Effy runs, in one place. Open a page to change it. |  |
+| 2 | Delivery | Delivery | When an order is delivered, what it costs, and where Effy delivers. |  |
+| 3 | Checkout | Checkout | The limits on every cart, and customers' points. |  |
+| 4 | Business | Business | Tax and invoices, and the team. | Admin |
+| 5 | Nothing (centred) | Saving | Changes wait on a bar at the bottom: Save or Discard. Leaving a page with unsaved changes asks first. |  |
 
 ### Not a tour of its own
 

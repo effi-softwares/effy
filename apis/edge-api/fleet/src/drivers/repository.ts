@@ -3,7 +3,6 @@
 import { likePattern, limitOffsetClause, orderBy, query, runOffsetPage, withTransaction } from "@effy/edge-shared";
 import type {
   AdminDriverCredentials,
-  DriverCapabilitySummary,
   AdminDriverListItem,
   AdminDriverProfile,
   DriverBlockedReason,
@@ -13,7 +12,6 @@ import { isReviewDriverSql } from "@effy/edge-shared/review";
 import { OPERATING_TZ } from "@effy/shared-types";
 import type pg from "pg";
 
-import { listForDriver, summariseForDrivers } from "../capabilities/repository";
 import { DRIVER_LIST, DRIVER_VIEWS, type DriverListRequest, type DriverView } from "./list";
 import { BLOCKED_REASONS, ON_DUTY_EXISTS } from "./sql";
 
@@ -42,7 +40,6 @@ interface ProfileRow extends ListRow {
   notes: string | null;
   /** Text, not Date (see the to_char in PROFILE_SELECT). */
   updated_at: string;
-  hub_label: string | null;
 }
 
 /** Only the calendar day is meaningful. */
@@ -51,25 +48,17 @@ function dateOnly(d: Date | null): string | null {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Filled in by the caller in one batched read: a summary, never the full clearance set. */
-function toListItem(r: ListRow, summary: DriverCapabilitySummary): AdminDriverListItem {
+function toListItem(r: ListRow): AdminDriverListItem {
   return {
     id: r.id,
     name: r.name,
     workEmail: r.work_email,
-    capabilitySummary: summary,
     dutyState: r.on_duty ? "on_duty" : "off_duty",
     status: r.status,
     blockedReasons: (r.blocked ?? []) as DriverBlockedReason[],
     reviewAccount: r.review_account === true,
   };
 }
-
-const EMPTY_SUMMARY: DriverCapabilitySummary = {
-  total: 0,
-  coversEveryZone: false,
-  functions: [],
-};
 
 const LIST_SELECT = `
   SELECT d.id,
@@ -89,14 +78,6 @@ function driverWhere(req: Pick<DriverListRequest, "q" | "filters">, args: unknow
     args.push(likePattern(req.q));
     // ILIKE on both (trigram index on name; work_email is citext).
     where.push(`(d.name ILIKE $${args.length} OR d.work_email::text ILIKE $${args.length})`);
-  }
-  if (req.filters.zoneId) {
-    // "Cleared for this zone" includes every-zone drivers.
-    args.push(req.filters.zoneId);
-    where.push(`EXISTS (
-      SELECT 1 FROM public.driver_zone_capability fc
-       WHERE fc.driver_id = d.id AND (fc.zone_id = $${args.length} OR fc.zone_id IS NULL)
-    )`);
   }
   if (view) where.push(VIEW_SQL[view]);
   return where;
@@ -126,12 +107,10 @@ export async function listDrivers(req: DriverListRequest): Promise<{ items: Admi
     );
     return res.rows;
   });
-  // One batched read for the page, not one per row.
-  const summaries = await summariseForDrivers(r.rows.map((x) => x.id));
-  return { items: r.rows.map((x) => toListItem(x, summaries.get(x.id) ?? EMPTY_SUMMARY)), total: r.total, page: r.page };
+  return { items: r.rows.map(toListItem), total: r.total, page: r.page };
 }
 
-/** Every view's count for the search and zone, in one statement (103 FR-017). */
+/** Every view's count for the search, in one statement (103 FR-017). */
 export async function driverViewCounts(req: Pick<DriverListRequest, "q" | "filters">): Promise<Record<DriverView, number>> {
   const args: unknown[] = [];
   const where = driverWhere(req, args, null);
@@ -170,8 +149,7 @@ const PROFILE_SELECT = `
          -- to a mocked one, and invisible to tsc, because both sides are just strings.
          to_char(d.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
          ${ON_DUTY_EXISTS}  AS on_duty,
-         ${BLOCKED_REASONS} AS blocked,
-         (SELECT 'Effy Hub' FROM public.delivery_settings LIMIT 1) AS hub_label
+         ${BLOCKED_REASONS} AS blocked
     FROM public.driver d
     -- ⚠ The OPEN holding is the single source of truth for "what does this driver have".
     -- There is deliberately no driver.current_vehicle_id: two places stating one fact disagree.
@@ -192,8 +170,6 @@ export async function getDriver(
     name: r.name,
     workEmail: r.work_email,
     contactPhone: r.contact_phone,
-    hub: r.hub_label,
-    capabilities: await listForDriver(id),
     vehicle: { type: r.held_vehicle_type, plate: r.held_vehicle_plate },
     credentials: {
       licenceReference: r.licence_reference,

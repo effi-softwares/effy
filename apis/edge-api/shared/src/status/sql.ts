@@ -11,12 +11,7 @@ export const PACKAGE_STATUS_FACTS = `
          del.stop_status                               AS delivery_stop_status,
          del.driver_name                               AS delivery_driver,
          fail.reason                                   AS failed_reason,
-         EXISTS (SELECT 1 FROM public.carrier_handoff ch WHERE ch.shop_fulfillment_id = sf.id) AS handed_to_carrier,
          EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = sf.id) AS arrived,
-         -- An OPEN courier problem on the live consignment: its latest step is failed, lost,
-         -- damaged or returned (a later resolved or delivered closes it, and moves the state on).
-         (SELECT c.state FROM public.courier_consignment c
-           WHERE c.shop_fulfillment_id = sf.id AND c.state IN ('failed', 'lost', 'damaged', 'returned')) AS courier_problem,
          -- Bags of this package a driver declared missing that nobody has decided yet.
          (SELECT count(*) FROM public.package_hold ph
            WHERE ph.shop_fulfillment_id = sf.id AND ph.parcel_id IS NOT NULL AND ph.resolution IS NULL)::int AS bags_held
@@ -68,8 +63,6 @@ export interface PackageStatusFactsRow {
   delivery_stop_status: string | null;
   delivery_driver: string | null;
   failed_reason: string | null;
-  handed_to_carrier: boolean;
   arrived: boolean;
-  courier_problem: string | null;
   bags_held?: number;
 }

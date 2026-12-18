@@ -48,8 +48,8 @@ function onlyKeys(o: Record<string, unknown>, allowed: readonly string[], audien
   for (const k of Object.keys(o)) if (!allowed.includes(k)) throw new AudienceInvalid(`${audience}: unknown filter ${k}`);
 }
 
-const CUSTOMER_KEYS = ["people", "postcodes", "groups", "orderedWithinDays", "neverOrdered", "hasPoints", "appUsers"] as const;
-const DRIVER_KEYS = ["people", "onDuty", "workToday", "collectionToday", "deliveryToday", "clearance"] as const;
+const CUSTOMER_KEYS = ["people", "postcodes", "orderedWithinDays", "neverOrdered", "hasPoints", "appUsers"] as const;
+const DRIVER_KEYS = ["people", "onDuty", "workToday", "collectionToday", "deliveryToday"] as const;
 const SHOP_KEYS = ["shops", "managersOnly"] as const;
 
 /** The closed shape (shared-types messages.ts). Throws `AudienceInvalid` on anything else. */
@@ -65,7 +65,6 @@ export function parseAudience<A extends NotificationAudience>(audience: A, json:
       for (const p of v) if (typeof p !== "string" || !POSTCODE.test(p)) throw new AudienceInvalid("postcodes: four digits");
       f.postcodes = [...new Set(v as string[])];
     }
-    if (json.groups !== undefined) f.groups = ids(json.groups, "groups", MESSAGE_LIMITS.groups);
     if (json.orderedWithinDays !== undefined) {
       const n = json.orderedWithinDays;
       if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > MESSAGE_LIMITS.orderedWithinDays) {
@@ -87,14 +86,6 @@ export function parseAudience<A extends NotificationAudience>(audience: A, json:
     if (json.workToday !== undefined) f.workToday = flag(json.workToday, "workToday");
     if (json.collectionToday !== undefined) f.collectionToday = flag(json.collectionToday, "collectionToday");
     if (json.deliveryToday !== undefined) f.deliveryToday = flag(json.deliveryToday, "deliveryToday");
-    if (json.clearance !== undefined) {
-      const c = json.clearance;
-      if (!isObject(c)) throw new AudienceInvalid("clearance: {function, zoneId}");
-      onlyKeys(c, ["function", "zoneId"], "clearance");
-      if (c.function !== "collection" && c.function !== "delivery") throw new AudienceInvalid("clearance: collection or delivery");
-      if (c.zoneId !== null && (typeof c.zoneId !== "string" || !UUID.test(c.zoneId))) throw new AudienceInvalid("clearance: zoneId is an id or null");
-      f.clearance = { function: c.function, zoneId: c.zoneId as string | null };
-    }
     return f as AudienceFilterByAudience[A];
   }
   if (audience === "shop") {
@@ -144,11 +135,6 @@ function peopleSql(p: Params, audience: NotificationAudience, filter: AudienceFi
     if (f.postcodes) {
       where.push(`EXISTS (SELECT 1 FROM public.customer_address a WHERE a.customer_id = c.id AND a.postal_code = ANY(${p.add(f.postcodes)}::text[]))`);
     }
-    if (f.groups) {
-      where.push(`EXISTS (SELECT 1 FROM public.customer_address a
-                            JOIN public.delivery_zone_postcode z ON z.postcode = a.postal_code
-                           WHERE a.customer_id = c.id AND z.zone_id = ANY(${p.add(f.groups)}::uuid[]))`);
-    }
     if (f.orderedWithinDays) {
       where.push(`EXISTS (SELECT 1 FROM public."order" o
                            WHERE o.customer_id = c.id AND o.status = 'paid'
@@ -175,16 +161,6 @@ function peopleSql(p: Params, audience: NotificationAudience, filter: AudienceFi
     if (f.workToday) where.push(driverRoundToday(p, now, null));
     if (f.collectionToday) where.push(driverRoundToday(p, now, "collection"));
     if (f.deliveryToday) where.push(driverRoundToday(p, now, "delivery"));
-    if (f.clearance) {
-      // Cleared for that area, or everywhere. "Everywhere" asked for (zoneId null) means cleared everywhere.
-      const fn = p.add(f.clearance.function);
-      where.push(
-        f.clearance.zoneId
-          ? `EXISTS (SELECT 1 FROM public.driver_zone_capability k WHERE k.driver_id = d.id AND k.function = ${fn}
-                       AND (k.zone_id IS NULL OR k.zone_id = ${p.add(f.clearance.zoneId)}::uuid))`
-          : `EXISTS (SELECT 1 FROM public.driver_zone_capability k WHERE k.driver_id = d.id AND k.function = ${fn} AND k.zone_id IS NULL)`,
-      );
-    }
     return `SELECT d.cognito_sub AS sub, d.id
               FROM public.driver d
              WHERE d.cognito_sub IS NOT NULL AND d.status = 'active'

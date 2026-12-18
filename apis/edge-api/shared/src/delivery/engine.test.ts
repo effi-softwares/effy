@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  basketValueCents, courierFee, distanceBandFor, effyFee, feeLines, UnpricedDistanceError, UnpricedWeightError,
+  basketValueCents, courierFee, distanceBandFor, effyFee, feeLines, splitParcels, UnpricedDistanceError, UnpricedWeightError,
   weightBandFor, type CourierPlanValues, type EffyPlanValues, type FeeBreakdown,
 } from "./engine";
 
@@ -29,8 +29,8 @@ const plan = (over: Partial<EffyPlanValues> = {}): EffyPlanValues => ({
   ...over,
 });
 
-const price = (km: number, grams: number, over: Partial<EffyPlanValues> = {}, basketCents = 5000, premiumCents = 0) =>
-  effyFee({ km, grams, basketCents, premiumCents, plan: plan(over) });
+const price = (km: number, grams: number, over: Partial<EffyPlanValues> = {}, basketCents = 5000) =>
+  effyFee({ km, grams, basketCents, plan: plan(over) });
 
 const sum = (b: FeeBreakdown) => feeLines(b).reduce((s, l) => s + l.cents, 0);
 
@@ -56,8 +56,8 @@ describe("effyFee - P1, to the cent", () => {
   });
 
   it("rounds UP to the step, never down", () => {
-    // 300 + 200 + 150 + 30 premium = 680 → 700, not 650.
-    const b = price(15, 6000, {}, 5000, 30);
+    // 330 + 200 + 150 = 680 → 700, not 650.
+    const b = price(15, 6000, { baseCents: 330 });
     expect(b.rawCents).toBe(680);
     expect(b.roundedCents).toBe(700);
     expect(b.deliveryCents).toBe(700);
@@ -85,8 +85,8 @@ describe("effyFee - P1, to the cent", () => {
   it("is always a multiple of the step and within the limits", () => {
     for (const km of [0, 9.99, 10, 14.3, 20, 77])
       for (const g of [1, 4999, 5000, 9000, 15001, 99999])
-        for (const premium of [0, 30, 200, 5000]) {
-          const got = price(km, g, {}, 5000, premium).deliveryCents;
+        for (const base of [0, 30, 200, 5000]) {
+          const got = price(km, g, { baseCents: base }).deliveryCents;
           expect(got % 50).toBe(0);
           expect(got).toBeGreaterThanOrEqual(400);
           expect(got).toBeLessThanOrEqual(1500);
@@ -106,20 +106,20 @@ describe("effyFee - P1, to the cent", () => {
     const reversed = { ...shuffled, distanceBands: [...shuffled.distanceBands].reverse(), weightBands: [...shuffled.weightBands].reverse() };
     for (const km of [3, 10, 15, 300])
       for (const g of [100, 9000, 70000])
-        expect(effyFee({ km, grams: g, basketCents: 0, premiumCents: 0, plan: reversed }).totalCents).toBe(price(km, g).totalCents);
+        expect(effyFee({ km, grams: g, basketCents: 0, plan: reversed }).totalCents).toBe(price(km, g).totalCents);
   });
 });
 
 describe("a plan that cannot price fails LOUD, never free", () => {
   it("no open-ended distance band", () => {
     const closed = plan({ distanceBands: [{ upperKm: 10, addCents: 0 }] });
-    expect(() => effyFee({ km: 11, grams: 1, basketCents: 0, premiumCents: 0, plan: closed })).toThrow(UnpricedDistanceError);
+    expect(() => effyFee({ km: 11, grams: 1, basketCents: 0, plan: closed })).toThrow(UnpricedDistanceError);
     expect(() => distanceBandFor(3, [])).toThrow(UnpricedDistanceError);
   });
 
   it("no weight bands", () => {
     expect(() => weightBandFor(500, [])).toThrow(UnpricedWeightError);
-    expect(() => effyFee({ km: 1, grams: 500, basketCents: 0, premiumCents: 0, plan: plan({ weightBands: [] }) })).toThrow(UnpricedWeightError);
+    expect(() => effyFee({ km: 1, grams: 500, basketCents: 0, plan: plan({ weightBands: [] }) })).toThrow(UnpricedWeightError);
   });
 });
 
@@ -143,7 +143,7 @@ describe("P2 - heavier is never cheaper, farther is never cheaper", () => {
       for (const km of kms) {
         let last = -1;
         for (const g of weights) {
-          const got = effyFee({ km, grams: g, basketCents: 0, premiumCents: 0, plan: p }).totalCents;
+          const got = effyFee({ km, grams: g, basketCents: 0, plan: p }).totalCents;
           expect(got).toBeGreaterThanOrEqual(last);
           last = got;
         }
@@ -151,7 +151,7 @@ describe("P2 - heavier is never cheaper, farther is never cheaper", () => {
       for (const g of weights) {
         let last = -1;
         for (const km of kms) {
-          const got = effyFee({ km, grams: g, basketCents: 0, premiumCents: 0, plan: p }).totalCents;
+          const got = effyFee({ km, grams: g, basketCents: 0, plan: p }).totalCents;
           expect(got).toBeGreaterThanOrEqual(last);
           last = got;
         }
@@ -163,19 +163,19 @@ describe("P2 - heavier is never cheaper, farther is never cheaper", () => {
 describe("P4 - free delivery", () => {
   const free = { freeOverCents: 8000 };
 
-  it("a basket exactly at the amount is free - window surcharge included", () => {
-    const b = price(15, 6000, free, 8000, 300);
+  it("a basket exactly at the amount is free", () => {
+    const b = price(15, 6000, free, 8000);
     expect(b.freeApplied).toBe(true);
     expect(b.deliveryCents).toBe(0);
     expect(b.totalCents).toBe(0);
     // The customer is still told what it would have cost.
-    expect(b.clampedCents).toBe(950);
+    expect(b.clampedCents).toBe(650);
   });
 
   it("one cent under is not", () => {
-    const b = price(15, 6000, free, 7999, 300);
+    const b = price(15, 6000, free, 7999);
     expect(b.freeApplied).toBe(false);
-    expect(b.deliveryCents).toBe(950);
+    expect(b.deliveryCents).toBe(650);
   });
 
   it("with no amount set, no basket is ever free", () => {
@@ -213,44 +213,21 @@ describe("P6 - the customer's lines", () => {
     for (const o of overrides)
       for (const km of [0, 10, 10.01, 25, 900])
         for (const g of [1, 5001, 80000])
-          for (const basket of [0, 1999, 2000, 7999, 8000, 20000])
-            for (const premium of [0, 30, 200, 2000]) {
-              const b = price(km, g, o, basket, premium);
-              expect(sum(b)).toBe(b.totalCents);
-              for (const l of feeLines(b)) expect(l.cents).not.toBe(0);
-            }
+          for (const basket of [0, 1999, 2000, 7999, 8000, 20000]) {
+            const b = price(km, g, o, basket);
+            expect(sum(b)).toBe(b.totalCents);
+            for (const l of feeLines(b)) expect(l.cents).not.toBe(0);
+          }
   });
 
   it("an ordinary order is one line", () => {
     expect(feeLines(price(15, 6000))).toEqual([{ kind: "delivery", cents: 650 }]);
   });
 
-  it("a surcharged window is its own line", () => {
-    expect(feeLines(price(15, 6000, {}, 5000, 200))).toEqual([
+  it("free delivery shows what was waived", () => {
+    expect(feeLines(price(15, 6000, { freeOverCents: 8000 }, 9000))).toEqual([
       { kind: "delivery", cents: 650 },
-      { kind: "window_surcharge", cents: 200 },
-    ]);
-  });
-
-  it("at the maximum the surcharge line is what the window REALLY added - here, less than its premium", () => {
-    // Without the premium: 300+500+400 = 1200. With $5 more: 1700 → held at 1500. The window added $3.
-    const b = price(25, 80000, {}, 5000, 500);
-    expect(feeLines(b)).toEqual([
-      { kind: "delivery", cents: 1200 },
-      { kind: "window_surcharge", cents: 300 },
-    ]);
-  });
-
-  it("already at the maximum, a dearer window adds no line at all", () => {
-    const b = price(25, 80000, { capCents: 1000 }, 5000, 500);
-    expect(feeLines(b)).toEqual([{ kind: "delivery", cents: 1000 }]);
-  });
-
-  it("free delivery shows what was waived, surcharge and all", () => {
-    expect(feeLines(price(15, 6000, { freeOverCents: 8000 }, 9000, 200))).toEqual([
-      { kind: "delivery", cents: 650 },
-      { kind: "window_surcharge", cents: 200 },
-      { kind: "free_delivery", cents: -850 },
+      { kind: "free_delivery", cents: -650 },
     ]);
   });
 
@@ -262,41 +239,67 @@ describe("P6 - the customer's lines", () => {
   });
 });
 
-describe("P18 - courierFee", () => {
+describe("F3 - courierFee, per parcel", () => {
+  // $11.50 a parcel · ≤5 kg +$0 · ≤22 kg +$4.00 · parcels of at most 22 kg · step $0.50 · $11.50 to $150.00
   const courier = (over: Partial<CourierPlanValues> = {}): CourierPlanValues => ({
-    baseCents: 900,
-    weightBands: [{ upperGrams: 5000, addCents: 0 }, { upperGrams: 20000, addCents: 425 }],
+    baseCents: 1150,
+    weightBands: [{ upperGrams: 5000, addCents: 0 }, { upperGrams: 22000, addCents: 400 }],
+    maxParcelGrams: 22000,
     freeOverCents: null,
-    stepCents: 50, floorCents: 900, capCents: 2000,
+    stepCents: 50, floorCents: 1150, capCents: 15000,
     ...over,
   });
+  const fee = (shareGrams: number[], over: Partial<CourierPlanValues> = {}, basketCents = 5000) =>
+    courierFee({ shareGrams, basketCents, plan: courier(over) });
 
-  it("is the flat amount plus the weight band, rounded up", () => {
-    expect(courierFee({ grams: 1000, basketCents: 5000, plan: courier() }).totalCents).toBe(900);
-    // 900 + 425 = 1325 → 1350
-    expect(courierFee({ grams: 9000, basketCents: 5000, plan: courier() }).totalCents).toBe(1350);
-    expect(courierFee({ grams: 90000, basketCents: 5000, plan: courier() }).totalCents).toBe(1350);
+  it.each([
+    // shares, parcels, total - and why
+    [[1000], 1, 1150], //           one parcel, the light band
+    [[5000], 1, 1150], //           on the boundary: the lower band
+    [[5001], 1, 1550], //           1150 + 400
+    [[22000], 1, 1550], //          exactly the heaviest parcel
+    [[22001], 2, 3100], //          split evenly into 11001 + 11000: two parcels, each 1150 + 400
+    [[1000, 1000], 2, 2300], //     two warehouses travel separately
+    [[1000, 30000], 3, 4250], //    1150 + 2 × (1150 + 400)
+  ])("%j → %s parcel(s), %s", (shares, parcels, want) => {
+    const b = fee(shares as number[]);
+    expect(b.parcels).toHaveLength(parcels as number);
+    expect(b.totalCents).toBe(want);
+  });
+
+  it("splits a heavy share evenly, never above the heaviest parcel", () => {
+    expect(splitParcels(30000, 22000)).toEqual([15000, 15000]);
+    expect(splitParcels(44001, 22000)).toEqual([14667, 14667, 14667]);
+    expect(splitParcels(0, 22000)).toEqual([0]);
+    for (const g of [1, 21999, 22000, 22001, 65000, 200000]) {
+      const parts = splitParcels(g, 22000);
+      expect(parts.reduce((a, b) => a + b, 0)).toBe(g);
+      expect(Math.max(...parts)).toBeLessThanOrEqual(22000);
+    }
+  });
+
+  it("each parcel names its share by position, never a warehouse", () => {
+    expect(fee([1000, 30000]).parcels!.map((p) => p.share)).toEqual([0, 1, 1]);
   });
 
   it("is held between its own minimum and maximum", () => {
-    expect(courierFee({ grams: 9000, basketCents: 0, plan: courier({ capCents: 1000 }) }).totalCents).toBe(1000);
-    expect(courierFee({ grams: 1, basketCents: 0, plan: courier({ baseCents: 100 }) }).totalCents).toBe(900);
+    expect(fee([1000, 1000, 1000], { capCents: 3000 }).totalCents).toBe(3000);
+    expect(fee([1], { baseCents: 100 }).totalCents).toBe(1150);
   });
 
   it("is never free unless ITS OWN amount is set", () => {
-    expect(courierFee({ grams: 1000, basketCents: 99_999_900, plan: courier() }).totalCents).toBe(900);
-    const b = courierFee({ grams: 1000, basketCents: 10000, plan: courier({ freeOverCents: 10000 }) });
+    expect(fee([1000], {}, 99_999_900).totalCents).toBe(1150);
+    const b = fee([1000], { freeOverCents: 10000 }, 10000);
     expect(b.totalCents).toBe(0);
-    expect(feeLines(b)).toEqual([{ kind: "delivery", cents: 900 }, { kind: "free_delivery", cents: -900 }]);
+    expect(feeLines(b)).toEqual([{ kind: "courier", cents: 1150 }, { kind: "free_delivery", cents: -1150 }]);
   });
 
-  it("has no distance, no window and no small-order fee", () => {
-    const b = courierFee({ grams: 9000, basketCents: 1, plan: courier() });
+  it("is ONE courier line, with no distance and no small-order fee", () => {
+    const b = fee([9000, 2000], {}, 1);
     expect(b.km).toBeNull();
     expect(b.distanceCents).toBe(0);
-    expect(b.premiumCents).toBe(0);
     expect(b.smallOrderCents).toBe(0);
-    expect(feeLines(b)).toEqual([{ kind: "delivery", cents: 1350 }]);
+    expect(feeLines(b)).toEqual([{ kind: "courier", cents: 2700 }]);
   });
 });
 

@@ -63,7 +63,7 @@ d("070 — storefront reads against the real schema", () => {
     await product("Oat Milk", { price: "4.50", brand: "Oatly", ageDays: 1 });
     await product("Soy Milk", { price: "3.00", brand: "Vitasoy", compareAt: "4.00", ageDays: 5 });
     await product("Almond Milk", { price: "5.25", brand: "Oatly", ageDays: 20 });
-    await product("Sold Out Milk", { price: "2.00", brand: "Vitasoy", tracked: true, onHand: 0, ageDays: 3 });
+    await product("Empty Shelf Milk", { price: "2.00", brand: "Vitasoy", tracked: true, onHand: 0, ageDays: 3 });
     await product("Sourdough", { price: "9.00", brand: "Bakers", category: "sft-bakery", ageDays: 40 });
     await product("Draft Loaf", { price: "1.00", category: "sft-bakery", status: "draft" });
   }, 180_000);
@@ -90,11 +90,11 @@ d("070 — storefront reads against the real schema", () => {
     sort: "newest" as const, cursor: "", limit: 0, ...over,
   });
 
-  it("lists active products — including one that is sold out, marked unavailable — and never a draft", async () => {
+  it("lists active products - one with an empty shelf is on sale too (133) - and never a draft", async () => {
     const res = await search().search(q({ categoryKey: "sft-dairy" }));
     expect(res.total).toBe(4);
-    expect(res.items.map((i) => i.name)).toEqual(["Oat Milk", "Sold Out Milk", "Soy Milk", "Almond Milk"]); // newest first
-    expect(res.items.find((i) => i.name === "Sold Out Milk")?.available).toBe(false);
+    expect(res.items.map((i) => i.name)).toEqual(["Oat Milk", "Empty Shelf Milk", "Soy Milk", "Almond Milk"]); // newest first
+    expect(res.items.find((i) => i.name === "Empty Shelf Milk")?.available).toBe(true);
     expect((await search().search(q({ categoryKey: "sft-bakery" }))).items.map((i) => i.name)).toEqual(["Sourdough"]);
   });
 
@@ -118,8 +118,8 @@ d("070 — storefront reads against the real schema", () => {
       }
       expect(seen).toHaveLength(4);
       expect(new Set(seen).size).toBe(4);
-      if (sort === "price_asc") expect(seen).toEqual(["Sold Out Milk", "Soy Milk", "Oat Milk", "Almond Milk"]);
-      if (sort === "price_desc") expect(seen).toEqual(["Almond Milk", "Oat Milk", "Soy Milk", "Sold Out Milk"]);
+      if (sort === "price_asc") expect(seen).toEqual(["Empty Shelf Milk", "Soy Milk", "Oat Milk", "Almond Milk"]);
+      if (sort === "price_desc") expect(seen).toEqual(["Almond Milk", "Oat Milk", "Soy Milk", "Empty Shelf Milk"]);
     },
   );
 
@@ -217,22 +217,21 @@ d("070 — storefront reads against the real schema", () => {
   it("home rails carry only purchasable products; an empty category gets no rail", async () => {
     const home = await createHomeService(createHomeRepository(pool), noImage).home();
     const all = home.rails.flatMap((r) => r.products.map((p) => p.name));
-    expect(all).not.toContain("Sold Out Milk");
     expect(all).not.toContain("Draft Loaf");
     expect(home.rails.map((r) => r.key)).not.toContain("category:sft-empty");
     expect(home.rails.find((r) => r.key === "on_sale")?.products.map((p) => p.name)).toContain("Soy Milk");
   });
 
-  it("categories: purchasable counts as numbers, sold-out excluded from the count", async () => {
+  it("categories: purchasable counts as numbers - the shelf never takes one off (133)", async () => {
     const cats = await createCatalogService(createCatalogRepository(pool), noImage).categories();
-    expect(cats.find((c) => c.key === "sft-dairy")?.productCount).toBe(3); // 4 active, 1 sold out
+    expect(cats.find((c) => c.key === "sft-dairy")?.productCount).toBe(4);
     expect(cats.find((c) => c.key === "sft-empty")?.productCount).toBe(0);
   });
 
-  it("product detail: an out-of-stock product renders; a draft and an unknown id are not found", async () => {
+  it("product detail: an empty-shelf product renders and is on sale; a draft and an unknown id are not found", async () => {
     const catalog = createCatalogService(createCatalogRepository(pool), noImage);
-    const out = await catalog.productDetail(ids["Sold Out Milk"]!);
-    expect(out).toMatchObject({ name: "Sold Out Milk", available: false, categoryKey: "sft-dairy", categoryPath: ["Test Dairy"] });
+    const out = await catalog.productDetail(ids["Empty Shelf Milk"]!);
+    expect(out).toMatchObject({ name: "Empty Shelf Milk", available: true, categoryKey: "sft-dairy", categoryPath: ["Test Dairy"] });
     expect(await catalog.productDetail(ids["Draft Loaf"]!)).toBeNull();
     expect(await catalog.productDetail("00000000-0000-0000-0000-000000000000")).toBeNull();
   });

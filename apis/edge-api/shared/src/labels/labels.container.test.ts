@@ -27,16 +27,16 @@ async function pkg(): Promise<{ id: string; code: string; orderId: string; order
   )).rows[0]!.id;
   const orderNumber = `EFY-T${String(n).padStart(5, "0")}`;
   const order = (await pool.query<{ id: string }>(
-    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_type_reason)
-     VALUES ($1, $2, 10, 15, '{"city":"Richmond","postalCode":"3121"}'::jsonb, 'paid', 'effy', 'in_coverage') RETURNING id`,
+    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
+     VALUES ($1, $2, 10, 15, '{"city":"Richmond","postalCode":"3121"}'::jsonb, 'paid', 'effy', current_date + 1, 'next') RETURNING id`,
     [cust, orderNumber],
   )).rows[0]!.id;
   const shop = (await pool.query<{ id: string }>(
     `INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`S${n}${crypto.randomUUID().slice(0, 4)}`],
   )).rows[0]!.id;
   const sf = (await pool.query<{ id: string; package_code: string }>(
-    `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, delivery_method)
-     VALUES ($1, $2, 1, 10, 'ready_for_pickup', 'same_day') RETURNING id, package_code`, [order, shop],
+    `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status)
+     VALUES ($1, $2, 1, 10, 'ready_for_pickup') RETURNING id, package_code`, [order, shop],
   )).rows[0]!;
   await createFirstParcels(pool, { orderId: order });
   return { id: sf.id, code: sf.package_code, orderId: order, orderNumber };

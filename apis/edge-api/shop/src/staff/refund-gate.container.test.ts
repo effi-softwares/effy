@@ -45,8 +45,8 @@ d("070 - who may refund part of an order from the shop console", () => {
     const customer = (await pool.query<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('gt-c', 'gt@example.test') RETURNING id`)).rows[0]!.id;
     orderId = (
       await pool.query<{ id: string }>(
-        `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_address, delivery_type, delivery_type_reason)
-         VALUES ($1, 'EFY-GATE01', 'paid', 'AUD', 10, 10, '{}'::jsonb, 'effy', 'in_coverage') RETURNING id::text AS id`,
+        `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+         VALUES ($1, 'EFY-GATE01', 'paid', 'AUD', 10, 10, '{}'::jsonb, 'effy', current_date + 1, 'next') RETURNING id::text AS id`,
         [customer],
       )
     ).rows[0]!.id;

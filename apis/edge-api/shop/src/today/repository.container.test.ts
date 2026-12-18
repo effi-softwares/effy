@@ -85,9 +85,9 @@ SELECT id FROM p`,
     const total = opts.total ?? 30;
     const o = await pool.query<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount,
-         delivery_fee_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_type_reason)
+         delivery_fee_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
        VALUES ($1,$2,'paid',$3,0,$4,'{"recipientName":"Ada Lovelace"}'::jsonb,
-               now() - make_interval(mins => $5), 'effy', 'in_coverage') RETURNING id`,
+               now() - make_interval(mins => $5), 'effy', current_date + 1, 'next') RETURNING id`,
       [CUST, opts.number, total, total, opts.minutesAgo ?? 10],
     );
     const orderId = o.rows[0]!.id;
@@ -97,8 +97,8 @@ SELECT id FROM p`,
       [orderId, productId, shop, qty, qty * 10],
     );
     const f = await pool.query<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount,
-         delivery_method) VALUES ($1,$2,$3,$4,$5,'standard') RETURNING id`,
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id`,
       [orderId, shop, opts.status ?? "received", qty, qty * 10],
     );
     return { orderId, fulfillmentId: f.rows[0]!.id };
@@ -264,8 +264,8 @@ SELECT id FROM p`,
     it("never shows an unpaid order, another shop's, or yesterday's", async () => {
       await pool.query(
         `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount,
-           delivery_fee_amount, grand_total_amount, delivery_address, delivery_type, delivery_type_reason)
-         VALUES ($1,'EFY-UNPAID','pending_payment',10,0,10,'{"recipientName":"X"}'::jsonb, 'effy', 'in_coverage')`,
+           delivery_fee_amount, grand_total_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+         VALUES ($1,'EFY-UNPAID','pending_payment',10,0,10,'{"recipientName":"X"}'::jsonb, 'effy', current_date + 1, 'next')`,
         [CUST],
       );
       await paidOrder({ number: "EFY-THEIRS", shop: OTHER_SHOP, minutesAgo: 0 });

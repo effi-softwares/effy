@@ -4,6 +4,7 @@
 // them on the row, and the worker sends the row's words, never this file's (a wording change never rewrites what a
 // person was told). No PII: titles and bodies are generic, because lock screens are public.
 import {
+  DELIVERY_DAY_WORDS,
   serializeDestination,
   type CustomerDestination,
   type DriverDestination,
@@ -34,8 +35,6 @@ export type NotificationType =
   // Both push + email (`points_expiring` gained push in 110).
   | "points_credited"
   | "points_expiring"
-  // Push + email, once per consignment.
-  | "order_with_courier"
   // Push + email, once per move.
   | "order_delivery_changed"
   // Pilot fixes 19-22: push + email, "Order updates". The entity is the refund / failure; the others are the order.
@@ -90,7 +89,7 @@ export type NotificationImportance = "normal" | "important";
 /** Orders and attention coalesce by different mechanisms in the shop console's service worker. */
 export type NotificationGroup = "orders" | "attention" | "customer" | "driver";
 
-/** What a notification is about. `orderId` is needed where the entity is not the order (a consignment, a move). */
+/** What a notification is about. `orderId` is needed where the entity is not the order (a move). */
 export interface NotificationSubject {
   entityId: string;
   orderId?: string;
@@ -137,7 +136,7 @@ function need(value: string | undefined, what: string): string {
 }
 
 const theOrder = (s: NotificationSubject): CustomerDestination => ({ kind: "order", orderId: need(s.orderId ?? s.entityId, "the order id") });
-/** The entity is not the order (a consignment, a move), so the order id must be given. */
+/** The entity is not the order (a move), so the order id must be given. */
 const itsOrder = (s: NotificationSubject): CustomerDestination => ({ kind: "order", orderId: need(s.orderId, "the order id") });
 const points = (): CustomerDestination => ({ kind: "points" });
 const theRun = (s: NotificationSubject): DriverDestination => ({ kind: "run", runId: need(s.entityId, "the run id") });
@@ -195,13 +194,12 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   order_ready: { ...customerOrder, title: "Your order is packed", body: "It will be on its way to you soon.", destination: theOrder },
   order_out_for_delivery: { ...customerOrder, title: "Out for delivery", body: "Your order is on the way.", destination: theOrder },
   order_delivered: { ...customerOrder, title: "Delivered", body: "Your order has been delivered.", destination: theOrder },
-  // The entity is the consignment; the tap opens the order. Never a parcel count.
-  order_with_courier: { ...customerOrder, title: "With the courier", body: "Your order is with the courier.", destination: itsOrder },
-  // The entity is the move; the tap opens the order. No reason or amount in the banner.
+  // 133: staff changed the delivery day. The entity is the day change; the tap opens the order. No date on the lock
+  // screen (it is public): the email and the order say the day.
   order_delivery_changed: {
     ...customerOrder,
-    title: "A change to your delivery",
-    body: "How your order is delivered has changed. Tap to see it.",
+    title: DELIVERY_DAY_WORDS.changedTitle,
+    body: DELIVERY_DAY_WORDS.changedBody,
     destination: itsOrder,
   },
 

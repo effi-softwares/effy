@@ -79,13 +79,12 @@ export function parseDeliveryDetails(body: Record<string, unknown>): Parsed {
   return { address: { recipientName, line1, line2, city, region, postalCode, phone }, handover: value.handover, note: value.note, reason };
 }
 
-/** Out for delivery, delivered, or (courier) left for the courier: too late to redirect it here. */
+/** Out for delivery or delivered: too late to redirect it here. */
 const TOO_LATE = `
 SELECT EXISTS (
          SELECT 1 FROM public.round_stop rs
           WHERE rs.order_id = $1 AND rs.kind = 'customer_drop' AND rs.status IN ('out_for_delivery', 'en_route', 'arrived', 'done'))
     OR EXISTS (SELECT 1 FROM public.shop_fulfillment sf JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id WHERE sf.order_id = $1)
-    OR EXISTS (SELECT 1 FROM public.shop_fulfillment sf JOIN public.carrier_handoff h ON h.shop_fulfillment_id = sf.id WHERE sf.order_id = $1)
        AS too_late`;
 
 export async function changeDeliveryDetails(orderId: string, body: Record<string, unknown>, actorSub: string, db?: Queryable) {

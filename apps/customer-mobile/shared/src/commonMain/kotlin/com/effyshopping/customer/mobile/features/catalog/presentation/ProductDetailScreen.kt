@@ -147,7 +147,7 @@ import org.jetbrains.compose.resources.painterResource
  * name, one price line, the sizes, then plain rows - who delivers, points, "Add to a list" - the description (four lines, then
  * "Read more"), the details as label/value rows with any further sections folded, the allergen note, and "More like this".
  * The buy bar is pinned: a quantity and "Add to cart", the cart's own stepper once this size is in the cart, "Save for later"
- * when it is sold out.
+ * when it is unavailable.
  */
 @Composable
 fun ProductDetailScreen(
@@ -289,8 +289,8 @@ private fun ProductBody(
 
                         if (!card.available) {
                             EffyNote(
-                                if (product.options.isNotEmpty()) "This size is sold out. Choose another, or save it for later."
-                                else "Currently unavailable. Save it for later, or browse the rest of the store while we restock.",
+                                if (product.options.isNotEmpty()) "This size is unavailable right now. Choose another, or save it for later."
+                                else "Currently unavailable. Save it for later, or browse the rest of the store.",
                                 icon = Res.drawable.lucide_info,
                                 modifier = Modifier.padding(top = EffySpacing.md),
                             )
@@ -695,7 +695,7 @@ private fun ProductSkeleton(productId: String, onBack: () -> Unit) {
  * - not in the cart: a quantity and "Add to cart · $total" ("Added" with a tick for a moment after, and a light haptic);
  * - in the cart: the cart's own stepper for this size - "2 in cart · $6.20" between − and + - so a second tap never adds again
  *   by mistake; − on the last one takes it out;
- * - sold out: "Save for later" (or "Saved"), never an empty foot.
+ * - unavailable: "Save for later" (or "Saved"), never an empty foot.
  */
 @Composable
 private fun BuyBar(

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Route, Search } from "lucide-react"
+import { Package, Search } from "lucide-react"
 
 import { Button } from "@effy/design-system/ui"
 import { Kbd, PageHeader } from "@effy/web-kit/patterns"
@@ -10,14 +10,12 @@ import { displayName } from "@/components/shell/identity"
 import { sessionQuery } from "@/features/auth/queries"
 import { setCommandPaletteOpen } from "@/lib/ui-store"
 
-import { DayLine } from "./DayLine"
 import { NeedsAttention } from "./NeedsAttention"
 import { OnDuty } from "./OnDuty"
 import { OrdersToday } from "./OrdersToday"
 import { dateLine, greeting } from "./overviewFormat"
 import { PackageFlow } from "./PackageFlow"
-import { overviewRunsQuery } from "./queries"
-import { CourierParcels, FleetReadiness, ShopsBehind, Shortcuts } from "./SidePanels"
+import { Shortcuts } from "./SidePanels"
 import { StatusBrief } from "./StatusBrief"
 import { useNow } from "./useNow"
 import { useOverview } from "./useOverview"
@@ -32,14 +30,13 @@ export function OverviewScreen() {
   const first = displayName(email).split(" ")[0] ?? ""
   const now = useNow()
   const o = useOverview(now)
-  const runs = useQuery(overviewRunsQuery())
   useTourPage("overview", { status: "ready" })
 
   return (
     <div className="ef-board">
       <PageHeader
         title={first ? `${greeting()}, ${first}` : greeting()}
-        description={`${dateLine.format(new Date(now))} · What needs attention now, and how today's deliveries are going.`}
+        description={`${dateLine.format(new Date(now))} · What needs attention now, and how today's delivery day is going.`}
         actions={
           <>
             <Button data-tour="overview.find" variant="outline" onClick={() => setCommandPaletteOpen(true)}>
@@ -48,9 +45,9 @@ export function OverviewScreen() {
               <Kbd>⌘K</Kbd>
             </Button>
             <Button asChild>
-              <Link to="/orders/assignments">
-                <Route aria-hidden="true" />
-                Open dispatch
+              <Link to="/orders">
+                <Package aria-hidden="true" />
+                Open orders
               </Link>
             </Button>
           </>
@@ -61,21 +58,13 @@ export function OverviewScreen() {
 
       <div className="ef-board-layout">
         <div className="ef-board-main">
-          <DayLine now={now} runs={o.runs} />
           <PackageFlow />
           <OrdersToday nowH={o.nowH} />
-          <div className="grid items-start gap-x-10 gap-y-9 md:grid-cols-2 max-[1359px]:contents">
-            <CourierParcels />
-            <ShopsBehind runs={o.runs} failed={runs.isError} />
-          </div>
-          <div className="grid items-start gap-x-10 gap-y-9 md:grid-cols-2 max-[1359px]:contents">
-            <FleetReadiness />
-            <Shortcuts />
-          </div>
+          <Shortcuts />
         </div>
         <div className="ef-board-rail">
           <NeedsAttention rows={o.rows} />
-          <OnDuty unsafe={o.unsafe} waiting={o.waiting} />
+          <OnDuty toGo={o.toGo} />
         </div>
       </div>
     </div>

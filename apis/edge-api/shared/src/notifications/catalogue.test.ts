@@ -16,7 +16,7 @@ const ALL: NotificationType[] = [
   "order_paid", "order_ready", "order_out_for_delivery", "order_delivered", "shop_new_order", "run_assigned",
   "shop_awaiting_pick", "shop_out_of_stock", "shop_low_stock", "shop_refund_proposed", "shop_product_approved",
   "shop_product_sent_back", "shop_product_held", "shop_product_released", "shop_product_added_by_effy",
-  "shop_products_imported", "points_credited", "points_expiring", "order_with_courier", "order_delivery_changed",
+  "shop_products_imported", "points_credited", "points_expiring", "order_delivery_changed",
   "order_refunded", "order_cancelled", "order_items_unavailable", "order_delivery_failed", "order_running_late",
   "run_changed", "run_withdrawn", "run_opens_soon", "driver_runs_today",
   "run_open", "run_overdue", "run_go_ahead", "delivery_report_closed", "package_hold_settled", "vehicle_cleared",
@@ -66,10 +66,10 @@ describe("notification catalogue (109)", () => {
     for (const t of ["order_paid", "order_ready", "order_out_for_delivery", "order_delivered"] as const) {
       expect(destinationFor(t, { entityId: "o9" })).toEqual({ kind: "order", orderId: "o9" });
     }
-    // The entity is a consignment / a move, not the order: the order id is given separately.
-    expect(destinationFor("order_with_courier", { entityId: "consignment-1", orderId: "o1" })).toEqual({ kind: "order", orderId: "o1" });
+    // The entity is a move, not the order: the order id is given separately.
+    expect(destinationFor("order_delivery_changed", { entityId: "change-1", orderId: "o1" })).toEqual({ kind: "order", orderId: "o1" });
     expect(destinationFor("order_delivery_changed", { entityId: "move-1", orderId: "o1" })).toEqual({ kind: "order", orderId: "o1" });
-    expect(() => destinationFor("order_with_courier", { entityId: "consignment-1" })).toThrow(/order id/);
+    expect(() => destinationFor("order_delivery_changed", { entityId: "change-1" })).toThrow(/order id/);
   });
 
   it("points open points; runs open the run; a removed run opens Today", () => {

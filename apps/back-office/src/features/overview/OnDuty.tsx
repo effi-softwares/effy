@@ -3,49 +3,35 @@ import { Link } from "@tanstack/react-router"
 import { ArrowRight } from "lucide-react"
 
 import { Avatar, AvatarFallback, Button } from "@effy/design-system/ui"
-import type { VehicleCheckDTO } from "@effy/shared-types"
 import { Bone, DotWord, Loading } from "@effy/web-kit/patterns"
 
 import { initialsOf } from "@/components/shell/identity"
-import { dispatchDayQuery } from "@/features/dispatch/queries"
 import { dutyQuery } from "@/features/drivers/queries"
 
 import { plural } from "./model"
 import { at12 } from "./overviewFormat"
 import { CouldNotLoad, Section } from "./Section"
 
-type Tone = "alert" | "busy" | "on"
-const RANK: Record<Tone, number> = { alert: 0, busy: 1, on: 2 }
+type Tone = "alert" | "on"
 
-/** Who is working, problems first. `waiting` is the same figure as "Packages need a driver". */
-export function OnDuty({ unsafe, waiting }: { unsafe: readonly VehicleCheckDTO[]; waiting: number | undefined }) {
+/** Who is working, problems first. `toGo` is today's Effy packages not yet delivered. */
+export function OnDuty({ toGo }: { toGo: number | undefined }) {
   const duty = useQuery(dutyQuery())
-  const day = useQuery(dispatchDayQuery())
-  const blocked = new Set(unsafe.map((c) => c.driverId))
   const onDuty = duty.data?.onDuty ?? []
   const late = onDuty.find((d) => d.pastExpectedEnd)
 
+  // 133: what each driver is doing is the driver engine's (spec C); here, who is on and who is past their finish.
   const drivers = onDuty
     .map((d) => {
-      const round = day.data?.rounds.find((r) => r.driverId === d.driverId && r.round.status !== "completed")
-      const kind = round?.round.kind === "collection" ? "Collection run" : "Delivery round"
-      const [word, tone]: [string, Tone] = blocked.has(d.driverId)
-        ? ["Blocked", "alert"]
-        : d.pastExpectedEnd
-          ? ["Past finish", "alert"]
-          : round?.isLate
-            ? ["Running late", "alert"]
-            : round
-              ? [round.round.kind === "collection" ? "On a run" : "On a round", "busy"]
-              : ["Idle", "on"]
-      const doing = blocked.has(d.driverId)
-        ? "Vehicle check found it unsafe - no work until cleared"
-        : round
-          ? `${kind}${round.stageLabel ? ` · ${round.stageLabel}` : ""} · ${plural(Number(round.stopsRemaining), "stop")} left`
-          : "Nothing assigned yet"
-      return { d, word, tone, doing }
+      const [word, tone]: [string, Tone] = d.pastExpectedEnd ? ["Past finish", "alert"] : ["On duty", "on"]
+      return {
+        d,
+        word,
+        tone,
+        doing: `Since ${at12(d.onDutySince)}${d.expectedEndAt ? ` · expects to finish ${at12(d.expectedEndAt)}` : ""}`,
+      }
     })
-    .sort((a, b) => RANK[a.tone] - RANK[b.tone] || a.d.driverName.localeCompare(b.d.driverName))
+    .sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "alert" ? -1 : 1) || a.d.driverName.localeCompare(b.d.driverName))
 
   return (
     <Section
@@ -55,7 +41,7 @@ export function OnDuty({ unsafe, waiting }: { unsafe: readonly VehicleCheckDTO[]
       title="On duty now"
       description={
         duty.data
-          ? `${plural(onDuty.length, "driver")}${waiting !== undefined ? ` · ${plural(waiting, "package")} waiting for a driver` : ""}`
+          ? `${plural(onDuty.length, "driver")}${toGo !== undefined ? ` · ${plural(toGo, "package")} still to deliver today` : ""}`
           : undefined
       }
       actions={
@@ -86,7 +72,7 @@ export function OnDuty({ unsafe, waiting }: { unsafe: readonly VehicleCheckDTO[]
         </Loading>
       ) : drivers.length === 0 ? (
         <p className="border-t py-3.5 text-sm text-muted-foreground">
-          {waiting ? "Nobody is on duty." : "Nobody is on duty yet."} Drivers go on duty in the driver app.
+          {toGo ? "Nobody is on duty." : "Nobody is on duty yet."} Drivers go on duty in the driver app.
         </p>
       ) : (
         <ul>

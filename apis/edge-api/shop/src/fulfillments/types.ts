@@ -1,4 +1,3 @@
-import type { CourierPickupDTO } from "@effy/shared-types";
 // No request type has a `shopId` (scope comes from the operator's record via gate), and no type has
 // a payment field.
 
@@ -57,13 +56,11 @@ export function isLegalTransition(from: FulfillmentStatus, to: FulfillmentStatus
 
 /**
  * Who takes the package away, in one of two words: an Effy driver or a courier. No name, company or
- * tracking. A parcel a courier collects from this shop carries `courierPickup`.
+ * tracking.
  */
 export interface DeliveryPromise {
   readyBy: Date;
   deliveredBy: "effy_driver" | "courier";
-  /** Present only when a courier collects this package from the shop. */
-  courierPickup?: CourierPickupDTO;
 }
 
 /** Counts are this shop's portion only. */

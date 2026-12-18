@@ -40,12 +40,6 @@ export const formerDriverName = (n: number): string => `Former driver ${n}`;
 /** An erased field, as staff read it. Never blank, never "not set". */
 export const ERASED_WORD = "Erased";
 
-/** `leftOn` (yyyy-mm-dd) plus whole days, as yyyy-mm-dd. */
-export function addDays(day: string, days: number): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 /** `leftOn` (yyyy-mm-dd) plus whole years; 29 February becomes 1 March. */
 export function addYears(day: string, years: number): string {

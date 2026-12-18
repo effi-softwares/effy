@@ -343,8 +343,8 @@ d("notification preferences and consent (111)", () => {
   describe("the offers ask (FR-012, Story 2)", () => {
     async function order(customerId: string, status = "paid") {
       await pool.query(
-        `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_type_reason)
-         VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 8), 10, 12, '{}'::jsonb, $2, 'effy', 'in_coverage')`,
+        `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
+         VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 8), 10, 12, '{}'::jsonb, $2, 'effy', current_date + 1, 'next')`,
         [customerId, status],
       );
     }

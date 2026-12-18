@@ -56,9 +56,9 @@ describe("Settings index (settings redesign)", () => {
 
   it("draws each page as a link with its sentence", async () => {
     show(["admin"])
-    const link = await screen.findByRole("link", { name: /Driver work/ })
-    expect(link).toHaveAttribute("href", "/settings/drivers")
-    expect(link).toHaveTextContent("When rounds open, time at each stop")
+    const link = await screen.findByRole("link", { name: /Delivery days/ })
+    expect(link).toHaveAttribute("href", "/settings/delivery/days")
+    expect(link).toHaveTextContent("The daily cut-off, orders a day")
     expect(screen.getByRole("link", { name: /Team and access/ })).toHaveAttribute("href", "/settings/team")
   })
 

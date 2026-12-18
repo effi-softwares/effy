@@ -1,6 +1,27 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 4.7.0 → 4.8.0  (warehouse model; approved by the operator 2026-12-17)
+Bump rationale: MINOR - the fourth audience is redefined in the preamble (materially expanded guidance on what a
+"shop" is). No principle is removed or redefined; every plan's Constitution Check still applies.
+Trigger: operator decision 2026-12-17. Effy no longer onboards third-party shops. Its own warehouses (one or more)
+fulfil orders; staff take items from Effy's shelf or buy them from suppliers after the day's cut-off; Effy drivers
+collect from the warehouses and deliver straight to customers. There is no hub.
+What changed in the text:
+  - Preamble: "shops" are now **Effy's own warehouses**, run by Effy staff. Each product belongs to exactly one
+    warehouse; an order splits into one package per warehouse; customers never see a warehouse. A warehouse runs its
+    own orders end to end (pack, mark ready, cancel and refund what it cannot supply) without back-office approval;
+    back-office handles exceptions. Drivers collect from the warehouses and deliver directly - no hub.
+  - Unchanged on purpose: the shop Cognito pool and its `shop_manager` / `shop_staff` groups, the shop console, the
+    code name `shop` in services, tables and contracts (renaming identifiers buys nothing; product wording becomes
+    "warehouse"), the three gateways, and every principle.
+Guards: none new here; the delivery-model and warehouse specs that follow carry their own.
+Templates: plan / spec / tasks templates checked - none names shops, hubs or fulfilment; unchanged.
+Follow-up: CLAUDE.md ("What Effy is", "Delivery model", "Driver operations") is rewritten as the warehouse specs
+land - until then its hub-and-spoke and window text describes the code as built, not the target.
+
+Previous report (4.6.0 → 4.7.0)
+-------------------------------
 Version change: 4.6.0 → 4.7.0  (feature 132; approved by the operator 2026-12-16)
 Bump rationale: MINOR - the customer pool gains a second federated route (Apple) and a bounded way to complete a native
 Apple sign-in. Nothing removed; every plan stands.
@@ -780,8 +801,13 @@ Prior history:
 
 Effy is a single-brand, vertically-integrated grocery + e-commerce delivery platform spanning
 four audiences - customers, drivers, shops, and admin/back-office. Customers buy from one brand
-("Effy"); shops are hidden internal fulfillment nodes (dark-store-like) that customers never see;
-drivers and back-office staff are Effy employees on internal apps. This document encodes the
+("Effy"). Since v4.8.0 the "shops" are **Effy's own warehouses** (one or more), run by Effy staff in
+the shop console - there are no onboarded third-party shops. Each product belongs to exactly one
+warehouse, an order splits into one package per warehouse, and customers never see a warehouse. A
+warehouse runs its own orders end to end - packing, marking ready, cancelling and refunding what it
+cannot supply - without back-office approval; back-office handles exceptions. Effy drivers collect
+packages from the warehouses and deliver them straight to customers; there is no hub. Drivers,
+warehouse staff and back-office staff are Effy employees on internal apps. This document encodes the
 non-negotiable rules every spec, plan, and implementation MUST obey. It governs how the platform
 is built.
 
@@ -1211,4 +1237,4 @@ habit conflicts with it, this document wins.
 - **Runtime guidance**: `CLAUDE.md` provides day-to-day working guidance for agents and
   contributors; it elaborates but never overrides this constitution.
 
-**Version**: 4.7.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-16
+**Version**: 4.8.0 | **Ratified**: 2026-06-25 | **Last Amended**: 2026-12-17

@@ -28,22 +28,6 @@ async function seedDriver(sub = "sub-1"): Promise<string> {
   return r.rows[0].id as string;
 }
 
-async function seedZone(name: string, postcode: string, status = "active"): Promise<string> {
-  const r = await holder.pool!.query(
-    `INSERT INTO public.delivery_zone (code, name, status, updated_by) VALUES ('Z-' || $2, $1, $3, 'test') RETURNING id`,
-    [name, postcode, status],
-  );
-  return r.rows[0].id as string;
-}
-
-async function grant(driverId: string, zoneId: string | null): Promise<void> {
-  await holder.pool!.query(
-    `INSERT INTO public.driver_zone_capability (driver_id, function, zone_id)
-     VALUES ($1, 'delivery', $2)`,
-    [driverId, zoneId],
-  );
-}
-
 describe.skipIf(!RUN)("driver record read against real PostgreSQL", () => {
   let container: StartedPostgreSqlContainer;
 
@@ -61,44 +45,15 @@ describe.skipIf(!RUN)("driver record read against real PostgreSQL", () => {
   beforeEach(async () => {
     await holder.pool!.query(
       `TRUNCATE public.driver_zone_capability, public.vehicle_holding, public.vehicle,
-                public.driver_duty_session, public.driver, public.delivery_zone CASCADE`,
+                public.driver_duty_session, public.driver CASCADE`,
     );
   });
 
-  it("reads a driver whose record has no zone column at all", async () => {
+  it("reads a driver record", async () => {
     await seedDriver();
     const rec = await repo.findBySubject("sub-1");
     expect(rec).not.toBeNull();
     expect(rec!.name).toBe("Ada Driver");
-    expect(rec!.coverageLabel).toBeNull();
-  });
-
-  it("names the single zone a driver is cleared for", async () => {
-    const d = await seedDriver();
-    await grant(d, await seedZone("Inner North", "3068"));
-    expect((await repo.findBySubject("sub-1"))!.coverageLabel).toBe("Inner North");
-  });
-
-  it("counts several zones rather than listing them", async () => {
-    const d = await seedDriver();
-    await grant(d, await seedZone("Inner North", "3068"));
-    await grant(d, await seedZone("Inner West", "3011"));
-    expect((await repo.findBySubject("sub-1"))!.coverageLabel).toBe("2 zones");
-  });
-
-  // An every-zone grant is stored as null: it must beat a count, not join one.
-  it("says Every zone for a null-zone grant, even beside named ones", async () => {
-    const d = await seedDriver();
-    await grant(d, null);
-    await grant(d, await seedZone("Inner North", "3068"));
-    expect((await repo.findBySubject("sub-1"))!.coverageLabel).toBe("Every zone");
-  });
-
-  // A clearance for a disabled zone matches no work.
-  it("ignores a clearance for a disabled zone", async () => {
-    const d = await seedDriver();
-    await grant(d, await seedZone("Retired", "3999", "disabled"));
-    expect((await repo.findBySubject("sub-1"))!.coverageLabel).toBeNull();
   });
 
   // The vehicle comes from the open holding.

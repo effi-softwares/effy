@@ -116,7 +116,7 @@ export interface CreditInput {
   author: Author;
   /** For automatic flows: the same key twice is one credit. */
   dedupeKey?: string | null;
-  /** No message, for a flow whose own message already tells the customer the points (a courier override). */
+  /** No message: a flow the customer is not told about (the store review account's daily top-up). */
   quiet?: boolean;
   now: Date;
 }

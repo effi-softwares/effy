@@ -54,7 +54,7 @@ import com.effyshopping.mobile.design.EffySpacing
 /**
  * A chip: filters, sort, list names, hand-over choices, sub-aisles. Continuous corners ([EffyShape.chip]; controls are
  * never pills), [EffySize.chip] visual in a 48dp target. Selected is solid blue with a white label. [unavailable] (a sold-out size) strikes
- * the label and says "sold out" to a screen reader; it stays pressable, so choosing it shows that size is sold out.
+ * the label and says "unavailable" to a screen reader; it stays pressable, so choosing it shows that size is unavailable.
  */
 @Composable
 fun EffyChip(
@@ -70,7 +70,7 @@ fun EffyChip(
             .heightIn(min = EffySize.target)
             .effyPress(interactions)
             .selectable(selected = selected, interactionSource = interactions, indication = null, role = Role.Tab, onClick = onClick)
-            .then(if (unavailable) Modifier.semantics { stateDescription = "sold out" } else Modifier),
+            .then(if (unavailable) Modifier.semantics { stateDescription = "unavailable" } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Box(

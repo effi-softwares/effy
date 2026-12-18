@@ -7,8 +7,6 @@ export interface DriverRecord {
   subject: string;
   name: string;
   workEmail: string;
-  /** Derived from clearances ("Every zone" / a zone name / "N zones"), or null; worded in @effy/edge-shared. */
-  coverageLabel: string | null;
   vehicleType: string | null;
   vehiclePlate: string | null;
   /** The vehicle behind the open holding, its label, and today's check. */

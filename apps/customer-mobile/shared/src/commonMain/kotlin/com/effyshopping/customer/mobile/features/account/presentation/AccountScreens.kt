@@ -2,7 +2,7 @@ package com.effyshopping.customer.mobile.features.account.presentation
 
 import com.effyshopping.customer.mobile.core.presentation.EffyShape
 import com.effyshopping.customer.mobile.core.presentation.LocalBarRoom
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
+import com.effyshopping.customer.mobile.core.time.EffyClock
 import com.effyshopping.customer.mobile.core.presentation.EffyPage
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -561,4 +561,4 @@ private fun FormColumn(content: @Composable () -> Unit) = Column(
 
 /** "Last changed Mon 30 Nov", on Effy's clock; the stored date as it is if it cannot be read. */
 private fun lastChanged(iso: String): String =
-    "Last changed " + (DeliveryWindowText.epochMillisOrNull(iso)?.let { DeliveryWindowText.formatDay(DeliveryWindowText.melbourneDay(it)) } ?: iso.take(10))
+    "Last changed " + (EffyClock.epochMillisOrNull(iso)?.let { EffyClock.formatDay(EffyClock.melbourneDay(it)) } ?: iso.take(10))

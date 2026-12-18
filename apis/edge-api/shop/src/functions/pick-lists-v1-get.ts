@@ -26,7 +26,6 @@ export const handler = async (
           customerName: l.customerName,
           paidAt: l.paidAt.toISOString(),
           deliveredBy: l.deliveredBy,
-          ...(l.courierPickup ? { courierPickup: l.courierPickup } : {}),
           lines: l.lines,
         })),
         more,

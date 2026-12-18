@@ -431,7 +431,7 @@ functions:
 
   checkoutQuoteV1:
     handler: src/functions/checkout-quote-v1-post.handler
-    description: Delivery preview before payment - packages, fees, open same-day windows, available standard days.
+    description: Delivery preview before payment - who delivers, the delivery day or courier estimate, the fee - 133.
     events:
       - httpApi:
           method: POST

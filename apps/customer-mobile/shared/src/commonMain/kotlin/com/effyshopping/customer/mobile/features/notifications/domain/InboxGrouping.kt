@@ -1,7 +1,7 @@
 package com.effyshopping.customer.mobile.features.notifications.domain
 
 import com.effyshopping.customer.mobile.core.platform.melbourneOffsetSeconds
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
+import com.effyshopping.customer.mobile.core.time.EffyClock
 
 /** A day heading in the inbox and the rows under it, newest first. */
 data class InboxGroup(val heading: String, val rows: List<InboxRow>)
@@ -19,7 +19,7 @@ object InboxGrouping {
         offsetAt: (Long) -> Int = ::melbourneOffsetSeconds,
     ): List<InboxGroup> {
         val byHeading = rows.groupBy { row ->
-            val days = DeliveryWindowText.epochMillisOrNull(row.lead.createdAt)?.let { daysAgo(it, nowEpochMillis, offsetAt) }
+            val days = EffyClock.epochMillisOrNull(row.lead.createdAt)?.let { daysAgo(it, nowEpochMillis, offsetAt) }
             when {
                 days == null -> "Earlier"
                 days <= 0 -> "Today"
@@ -33,10 +33,10 @@ object InboxGrouping {
 
     /** "9:12 am" today and yesterday, "Fri" in the last seven days, "6 Nov" before that. */
     fun timeLabel(item: InboxItem, nowEpochMillis: Long, offsetAt: (Long) -> Int = ::melbourneOffsetSeconds): String {
-        val at = DeliveryWindowText.epochMillisOrNull(item.createdAt) ?: return ""
+        val at = EffyClock.epochMillisOrNull(item.createdAt) ?: return ""
         val days = daysAgo(at, nowEpochMillis, offsetAt)
-        if (days <= 1) return DeliveryWindowText.formatMoment(at, at, offsetAt)
-        val date = DeliveryWindowText.formatDay(DeliveryWindowText.melbourneDay(at, offsetAt)) // "Fri 6 Nov"
+        if (days <= 1) return EffyClock.formatMoment(at, at, offsetAt)
+        val date = EffyClock.formatDay(EffyClock.melbourneDay(at, offsetAt)) // "Fri 6 Nov"
         return if (days <= 6) date.substringBefore(' ') else date.substringAfter(' ')
     }
 

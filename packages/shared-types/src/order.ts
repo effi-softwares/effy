@@ -48,8 +48,6 @@ export interface OrderSummaryDTO {
    */
   /** The one word for where a paid order is. Absent on an unpaid, failed or cancelled order. */
   stage?: OrderStage;
-  /** The promise the order was sold, as on the receipt. Absent for a courier order. */
-  arrivalEstimates?: ArrivalEstimateDTO[];
   /** When the whole order had arrived (ISO); only once `stage` is `delivered`. */
   deliveredAt?: string;
   /** What has gone back to the customer so far. Absent when nothing has. */
@@ -209,12 +207,7 @@ export interface OrderDTO {
   /** How the order was paid when points were part of it, and what has come back. Absent with no points; points are a way of paying, never a discount. */
   paymentSplit?: OrderPaymentSplitDTO;
 
-  /**
-   * When the order is expected to arrive. Carries no shop reference. Empty for a courier order, which has
-   * no window or day: read `delivery` and print `deliverySummary`.
-   */
-  arrivalEstimates: ArrivalEstimateDTO[];
-  /** Who delivers the order, and for a courier the estimate sold; printed through `deliverySummary`. */
+  /** Who delivers the order: its day (Effy) or the estimate sold (courier); printed through `deliverySummary`. */
   delivery: OrderDeliveryDTO;
 }
 
@@ -229,21 +222,4 @@ export interface PaymentMethodSummaryDTO {
   last4: string | null;
 }
 
-/**
- * When one package is expected to arrive, as shown at checkout. Not `DeliveryPromiseDTO` (shop-order.ts),
- * which is the shop's ready-by and must never reach a customer.
- *
- * `promisedFrom`/`promisedTo` are the delivery day (yyyy-mm-dd), equal for a sold window or day; null
- * means the date will be confirmed (never invent one). `windowStart`/`windowEnd` are the window sold,
- * null for an untimed day. Render through `formatArrival`.
- */
-export interface ArrivalEstimateDTO {
-  /** The method the customer chose for this package. */
-  method: "same_day" | "scheduled" | "standard";
-  promisedFrom: string | null;
-  promisedTo: string | null;
-  /** ISO datetimes with the Australia/Melbourne offset, or null. */
-  windowStart: string | null;
-  windowEnd: string | null;
-}
 

@@ -10,8 +10,6 @@ export const driverKeys = {
   list: (p: DriverListParams) => ["drivers", "list", p] as const,
   detail: (id: string) => ["drivers", "detail", id] as const,
   duty: ["drivers", "duty"] as const,
-  readiness: ["drivers", "readiness"] as const,
-  zones: ["drivers", "zones"] as const,
 }
 
 export const driversListQuery = (p: DriverListParams) =>
@@ -24,16 +22,6 @@ export const dutyQuery = () =>
   queryOptions({
     queryKey: driverKeys.duty,
     queryFn: () => repo.getDuty(),
-  })
-
-export const readinessQuery = () => queryOptions({ queryKey: driverKeys.readiness, queryFn: () => repo.getReadiness() })
-
-export const zonesQuery = () =>
-  queryOptions({
-    queryKey: driverKeys.zones,
-    queryFn: () => repo.listZones(),
-    // Zones change with the delivery engine, not with drivers.
-    staleTime: 5 * 60_000,
   })
 
 export function useCreateDriver() {

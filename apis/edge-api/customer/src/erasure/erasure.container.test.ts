@@ -42,7 +42,6 @@ interface Seeded {
   inTransitFulfilmentId: string
   unpaidOrderId: string
   abandonedOrderId: string
-  labelKey: string
 }
 
 async function shop(): Promise<string> {
@@ -143,28 +142,17 @@ async function seedCustomer(opts: { barred?: boolean; due?: boolean } = {}): Pro
   const order = (status: string, extra = "") =>
     id(
       `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address,
-                                   billing_address, delivery_note, delivery_type, delivery_type_reason, placed_at)
-       VALUES ($1, $2, $3, 40, 40, $4::jsonb, $4::jsonb, $5, 'effy', 'in_coverage', ${status === "paid" ? "now()" : "NULL"}) RETURNING id::text AS id${extra}`,
+                                   billing_address, delivery_note, delivery_type, delivery_date, delivery_choice, placed_at)
+       VALUES ($1, $2, $3, 40, 40, $4::jsonb, $4::jsonb, $5, 'effy', current_date + 1, 'next', ${status === "paid" ? "now()" : "NULL"}) RETURNING id::text AS id${extra}`,
       [customerId, `EFY-${status.slice(0, 2).toUpperCase()}${n}${++seq}`, status, address, `Ring ${marks.name}`],
     )
 
-  // A paid, finished order: refund request, business identity, receipt, tax invoice, courier label.
+  // A paid, finished order: refund request, business identity, receipt, tax invoice.
   const paidOrderId = await order("paid")
   const s = await shop()
-  const fulfilment = await id(
+  await id(
     `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 40, 'delivered') RETURNING id::text AS id`,
     [paidOrderId, s],
-  )
-  const courierService = await id(
-    `INSERT INTO public.courier_service (courier_name, service_name, estimate_text, max_business_days, pickup_weekdays, pickup_cutoff, updated_by)
-     VALUES ('Carrier', $1, '2-3 days', 3, '{1,2,3,4,5}', '15:00', 'staff-1') RETURNING id::text AS id`,
-    [`Svc ${n}`],
-  )
-  const labelKey = `courier-label/${paidOrderId}/label.pdf`
-  await pool.query(
-    `INSERT INTO public.courier_consignment (shop_fulfillment_id, courier_service_id, collection, state, created_by, label_key)
-     VALUES ($1, $2, 'hub', 'delivered', 'staff-1', $3)`,
-    [fulfilment, courierService, labelKey],
   )
   await pool.query(`INSERT INTO public.refund_request (order_id, customer_id, message) VALUES ($1, $2, $3)`, [
     paidOrderId,
@@ -207,7 +195,7 @@ async function seedCustomer(opts: { barred?: boolean; due?: boolean } = {}): Pro
     [abandonedOrderId, `unplaced:pi_${n}`],
   )
 
-  return { customerId, sub, requestId, marks, paidOrderId, inTransitOrderId, inTransitFulfilmentId, unpaidOrderId, abandonedOrderId, labelKey }
+  return { customerId, sub, requestId, marks, paidOrderId, inTransitOrderId, inTransitFulfilmentId, unpaidOrderId, abandonedOrderId }
 }
 
 /** Every text-like column of every table in public and admin that contains any mark, as `table.column`. */
@@ -282,7 +270,7 @@ describe.skipIf(!RUN)("113 - account erasure against real PostgreSQL", () => {
     expect(out.problems).toEqual([])
     expect(calls.provider).toEqual([expect.stringMatching(/^cus_/)])
     expect(calls.signIn).toEqual([c.sub])
-    expect(calls.labels).toEqual([c.labelKey])
+    expect(calls.labels).toEqual([])
 
     expect(await placesNaming(c.marks)).toEqual(["order.billing_address", "order.delivery_address", "order.delivery_note", "tax_document.snapshot"])
     const transit = await one<{ delivery_address: Record<string, unknown> }>(`SELECT delivery_address FROM public."order" WHERE id = $1`, [
@@ -345,7 +333,6 @@ describe.skipIf(!RUN)("113 - account erasure against real PostgreSQL", () => {
       message: REFUND_MESSAGE_REMOVED,
     })
     expect(await one(`SELECT count(*)::int AS n FROM public.refund WHERE order_id = $1`, [c.abandonedOrderId])).toEqual({ n: 1 })
-    expect(await one(`SELECT label_key FROM public.courier_consignment cc JOIN public.shop_fulfillment f ON f.id = cc.shop_fulfillment_id WHERE f.order_id = $1`, [c.paidOrderId])).toEqual({ label_key: null })
 
     expect(
       await one(`SELECT points, kind FROM public.points_entry WHERE customer_id = $1 AND kind = 'forfeited'`, [c.customerId]),

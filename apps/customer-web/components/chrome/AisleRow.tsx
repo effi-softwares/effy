@@ -254,7 +254,7 @@ const INFORMATION = [
     key="saved"
     badge="Tip"
     title="Keep an eye on the price"
-    text="Save an item and we'll show you when its price drops or it's back in stock."
+    text="Save an item and we'll show you when its price drops or it's available again."
     href="/saved"
     action="Your saved items"
   />,

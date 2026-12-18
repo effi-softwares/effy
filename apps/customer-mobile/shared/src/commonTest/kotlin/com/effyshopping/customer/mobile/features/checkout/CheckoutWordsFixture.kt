@@ -7,6 +7,6 @@ package com.effyshopping.customer.mobile.features.checkout
  */
 internal const val CHECKOUT_WORDS_FIXTURE = """
 {
-  "stockChanged": "Some items in your cart changed while you were paying. Check your order, then pay again."
+  "itemUnavailable": "Some items in your cart changed while you were paying. Check your order, then pay again."
 }
 """

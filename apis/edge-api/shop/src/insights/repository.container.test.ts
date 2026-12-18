@@ -101,9 +101,9 @@ SELECT id FROM p`,
     // The production path: created `pending_payment`, then the UPDATE to `paid` the trigger watches.
     const o = await pool.query<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount,
-         delivery_fee_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_type_reason)
+         delivery_fee_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
        VALUES ($1,$2,'pending_payment',$3,5,$4,'{"recipientName":"Ada"}'::jsonb,
-               now() - make_interval(mins => $5), 'effy', 'in_coverage')
+               now() - make_interval(mins => $5), 'effy', current_date + 1, 'next')
        RETURNING id`,
       [CUST, opts.number, qty * 10, qty * 10 + 5, opts.minutesAgo ?? 30],
     );

@@ -1,6 +1,6 @@
 // 113: the account-erasure clean-up (hourly). For each closure whose date has passed: the erased-account list (122), the
 // provider's customer record, then the sign-in, then one transaction that erases the rest (repository.ts), then the last
-// email (122). Afterwards, once a run: finished orders, label files, old delivery photos and analytics (122). A failing step leaves the account
+// email (122). Afterwards, once a run: finished orders, old delivery photos and analytics (122). A failing step leaves the account
 // `closing`, counts it `retried` and says which step failed; the next run picks it up again (FR-017).
 //
 // ⚠ Known window (research R7): when the sign-in is deleted and the transaction then fails, the email is free in
@@ -43,7 +43,7 @@ export interface ErasureDeps {
   deleteSignIn: (sub: string) => Promise<void>
   /** 132: Effy's Sign in with Apple authorization revoked (Apple's rule). Throws to try again next run. */
   revokeApple?: (sub: string) => Promise<void>
-  /** A stored file (courier label, delivery photo), every version. */
+  /** A stored file (a delivery photo), every version. */
   deleteFile: (key: string) => Promise<void>
   /** 122: null when analytics deletion isn't configured. */
   analyticsDeleter: () => Promise<DeletePerson | null>
@@ -71,7 +71,6 @@ export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
     analyticsPending: 0,
   }
   const problems: string[] = []
-  const labels: string[] = []
 
   // The claim is only a snapshot of who is due: each account is erased in its own transaction below, and the claim
   // query's own conditions are checked again there (a restore since then simply matches nothing).
@@ -109,7 +108,6 @@ export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
       if (out) {
         counts.erased += 1
         counts.pointsForfeited += out.pointsForfeited
-        labels.push(...out.labelKeys)
         // After the commit, at most once, and only from the address still in memory (122 FR-015).
         if (out.notify && c.email) await deps.sendErased(c.email, melbourneDate(now()))
       }
@@ -125,18 +123,8 @@ export async function runErasure(deps: ErasureDeps): Promise<RunResult> {
     try {
       const later = await transact((tx) => scrubFinishedOrders(tx))
       counts.ordersScrubbedLater = later.orders
-      labels.push(...later.labelKeys)
     } catch (err) {
       problems.push(problemOf("finished orders", err))
-    }
-  }
-
-  // Label files go after their commits: a deleted file with a rolled-back row would point at nothing.
-  for (const k of labels) {
-    try {
-      await deps.deleteFile(k)
-    } catch (err) {
-      problems.push(problemOf("label file", err))
     }
   }
 

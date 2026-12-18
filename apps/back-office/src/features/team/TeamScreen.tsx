@@ -48,9 +48,7 @@ import { canManageTaxonomy } from "@/features/taxonomy/access"
 import { canDebitPoints, canEditPointsSettings } from "@/features/customers/access"
 import { canRepairDelivery } from "@/features/deliverability/access"
 import { canManageDelivery } from "@/features/delivery/access"
-import { canDispatch } from "@/features/dispatch/access"
 import { canManageDrivers } from "@/features/drivers/access"
-import { canResolveExceptions } from "@/features/exceptions/access"
 import { canReplyFeedback } from "@/features/feedback/access"
 import { canRecordOrderProgress } from "@/features/orders/access"
 import { canDecideReview } from "@/features/product-review/access"
@@ -73,8 +71,6 @@ type Rule = (roles: readonly BackOfficeRole[]) => boolean
 export const PERMISSIONS: readonly { what: string; rule: Rule }[] = [
   { what: "Read every page", rule: () => true },
   { what: "Record order progress and refunds", rule: canRecordOrderProgress },
-  { what: "Assign and plan driver work", rule: canDispatch },
-  { what: "Deal with exceptions", rule: canResolveExceptions },
   { what: "Credit customer points", rule: () => true },
   { what: "Remove customer points", rule: canDebitPoints },
   { what: "Reply to feedback", rule: canReplyFeedback },

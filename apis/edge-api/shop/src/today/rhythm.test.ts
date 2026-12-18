@@ -32,18 +32,12 @@ describe("the day ahead", () => {
   const now = new Date("2026-09-14T00:30:00Z"); // 10:30 am in Melbourne
   const at = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
 
-  it("merges runs and usual hours, soonest first, and drops what has passed", () => {
-    const ahead = buildAhead([{ runAt: at(2.5), orders: 2 }], { hours: week, days: 4 }, now);
-    expect(ahead.map((a) => a.kind)).toEqual(["busiest", "run"]);
-    expect(ahead[1]).toMatchObject({ orders: 2 });
-  });
-
-  it("stops at the limit", () => {
-    const runs = [1, 2, 3, 4, 5, 6, 7].map((h) => ({ runAt: at(h), orders: 0 }));
-    expect(buildAhead(runs, { hours: [], days: 0 }, now)).toHaveLength(5);
+  it("keeps the usual hours still to come, soonest first", () => {
+    const ahead = buildAhead({ hours: week, days: 4 }, now);
+    expect(ahead.map((a) => a.kind)).toEqual(["busiest"]);
   });
 
   it("is empty at the end of the day", () => {
-    expect(buildAhead([], { hours: week, days: 4 }, at(13))).toEqual([]);
+    expect(buildAhead({ hours: week, days: 4 }, at(13))).toEqual([]);
   });
 });

@@ -15,7 +15,6 @@ import {
   Play,
   ReceiptText,
   TrendingDown,
-  Truck,
   Undo2,
   type LucideIcon,
 } from "lucide-react"
@@ -33,7 +32,6 @@ import { TIER_WORDS, tiersOf, type NeedItem, type NeedRow } from "./model"
 const ICON: Record<NeedRow["id"], LucideIcon> = {
   late: AlarmClock,
   pick: ClipboardList,
-  handover: Truck,
   oos: PackageX,
   refund: ReceiptText,
   low: TrendingDown,
@@ -46,7 +44,13 @@ const ICON: Record<NeedRow["id"], LucideIcon> = {
 export function NeedsYou({ rows }: { rows: readonly NeedRow[] | null }) {
   const [open, setOpen] = useState<Record<string, boolean>>({ late: true, pick: true })
   return (
-    <BoardSection id="td-needs-t" tour="today.next" order={1} title="Needs you" description="Most urgent first. Each count opens the list it comes from.">
+    <BoardSection
+      id="td-needs-t"
+      tour="today.next"
+      order={1}
+      title="Needs you"
+      description="Most urgent first. Each count opens the list it comes from."
+    >
       {!rows ? (
         <NeedsYouSkeleton />
       ) : (
@@ -70,9 +74,16 @@ export function NeedsYou({ rows }: { rows: readonly NeedRow[] | null }) {
           const quiet = rows.filter((r) => r.tier === t.tier && r.quiet && r.n > 0)
           return (
             <div key={t.tier}>
-              <h3 className="border-t pt-3 pb-1.5 text-[12.5px] font-medium text-muted-foreground">{TIER_WORDS[t.tier]}</h3>
+              <h3 className="border-t pt-3 pb-1.5 text-[12.5px] font-medium text-muted-foreground">
+                {TIER_WORDS[t.tier]}
+              </h3>
               {[...t.live.filter((r) => !r.quiet), ...quiet].map((r) => (
-                <Row key={r.id} row={r} open={open[r.id] === true} onToggle={() => setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))} />
+                <Row
+                  key={r.id}
+                  row={r}
+                  open={open[r.id] === true}
+                  onToggle={() => setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))}
+                />
               ))}
               {clearLine}
             </div>
@@ -103,15 +114,34 @@ function Row({ row: r, open, onToggle }: { row: NeedRow; open: boolean; onToggle
         </span>
         <span className="min-w-0">
           <span className="block font-medium">{r.title}</span>
-          <span className={cn("mt-px block text-[13px] leading-[18px] text-muted-foreground", r.tier === "later" && "truncate")}>{r.desc}</span>
-          {r.age && !foldable ? <span className={cn("mt-0.5 block text-[12.5px] text-muted-foreground", r.old && "font-medium text-accent2")}>{r.age}</span> : null}
+          <span
+            className={cn(
+              "mt-px block text-[13px] leading-[18px] text-muted-foreground",
+              r.tier === "later" && "truncate",
+            )}
+          >
+            {r.desc}
+          </span>
+          {r.age && !foldable ? (
+            <span
+              className={cn("mt-0.5 block text-[12.5px] text-muted-foreground", r.old && "font-medium text-accent2")}
+            >
+              {r.age}
+            </span>
+          ) : null}
         </span>
-        <span className="min-w-[26px] text-right text-xl leading-7 font-semibold tracking-[-0.02em] tabular-nums">{r.n}</span>
+        <span className="min-w-[26px] text-right text-xl leading-7 font-semibold tracking-[-0.02em] tabular-nums">
+          {r.n}
+        </span>
       </Link>
       {foldable ? (
         <>
           <div className="-mt-2 mb-1.5 ml-[42px] flex min-h-[26px] items-center gap-1.5">
-            {r.age ? <span className={cn("block text-[12.5px] text-muted-foreground", r.old && "font-medium text-accent2")}>{r.age}</span> : null}
+            {r.age ? (
+              <span className={cn("block text-[12.5px] text-muted-foreground", r.old && "font-medium text-accent2")}>
+                {r.age}
+              </span>
+            ) : null}
             <button
               type="button"
               aria-expanded={open}
@@ -126,7 +156,10 @@ function Row({ row: r, open, onToggle }: { row: NeedRow; open: boolean; onToggle
             <ul className="mb-2 ml-[42px] border-l">
               {r.items.map((it, i) => (
                 <li key={it.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 py-1 pl-2.5">
-                  <Link to={it.action.to as never} className="grid min-w-0 text-[13px] leading-[18px] no-underline hover:[&_b]:underline">
+                  <Link
+                    to={it.action.to as never}
+                    className="grid min-w-0 text-[13px] leading-[18px] no-underline hover:[&_b]:underline"
+                  >
                     <b className="truncate font-mono text-[12.5px] font-semibold">{it.primary}</b>
                     <small className="truncate text-[12.5px] text-muted-foreground">{it.secondary}</small>
                   </Link>

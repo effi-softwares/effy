@@ -64,7 +64,7 @@ import com.effyshopping.customer.mobile.core.presentation.EffySkeletonText
 import com.effyshopping.customer.mobile.core.presentation.EffySurface
 import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.core.theme.EffyRoles
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
+import com.effyshopping.customer.mobile.core.time.EffyClock
 import com.effyshopping.customer.mobile.features.points.domain.PointsBalance
 import com.effyshopping.customer.mobile.features.points.domain.PointsLine
 import com.effyshopping.customer.mobile.resources.Res
@@ -205,7 +205,7 @@ private fun BalanceBand(balance: PointsBalance?, modifier: Modifier = Modifier) 
             ) {
                 Icon(painterResource(Res.drawable.lucide_clock), contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                 Text(
-                    "${formatPoints(expiry.points)} points can be used until ${DeliveryWindowText.formatDay(expiry.date)}",
+                    "${formatPoints(expiry.points)} points can be used until ${EffyClock.formatDay(expiry.date)}",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = Color.White,
                 )
@@ -286,7 +286,7 @@ private fun PointsSkeleton() {
 @Composable
 private fun LineRow(line: PointsLine) {
     val credit = line.points > 0
-    val day = DeliveryWindowText.epochMillisOrNull(line.at)?.let { DeliveryWindowText.formatDay(DeliveryWindowText.melbourneDay(it)) } ?: ""
+    val day = EffyClock.epochMillisOrNull(line.at)?.let { EffyClock.formatDay(EffyClock.melbourneDay(it)) } ?: ""
     Row(
         Modifier.fillMaxWidth().heightIn(min = EffyMinTouchTarget).padding(horizontal = EffySpacing.lg, vertical = EffySpacing.md),
         horizontalArrangement = Arrangement.spacedBy(EffySpacing.md),
@@ -297,7 +297,7 @@ private fun LineRow(line: PointsLine) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(line.words, style = MaterialTheme.typography.titleSmall)
             Text(
-                if (credit && line.usableUntil != null) "$day · use by ${DeliveryWindowText.formatDay(line.usableUntil)}" else day,
+                if (credit && line.usableUntil != null) "$day · use by ${EffyClock.formatDay(line.usableUntil)}" else day,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -325,7 +325,7 @@ private fun RowIcon(
 
 /** "December 2026" - the month a line happened in, on Effy's clock. */
 private fun monthOf(line: PointsLine): String {
-    val day = DeliveryWindowText.epochMillisOrNull(line.at)?.let { DeliveryWindowText.melbourneDay(it) } ?: return ""
+    val day = EffyClock.epochMillisOrNull(line.at)?.let { EffyClock.melbourneDay(it) } ?: return ""
     return "${MONTHS[day.substring(5, 7).toInt() - 1]} ${day.substring(0, 4)}"
 }
 

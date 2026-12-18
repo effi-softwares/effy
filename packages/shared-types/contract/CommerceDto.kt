@@ -66,8 +66,7 @@ data class AddressDTO (
  * Decided only by `public.coverage_for_postcode`, when asked, never stored against an
  * address. A customer contract carries this value and nothing about why.
  *
- * Who delivers to this address. `none` means not serviced; `courier` only when a courier
- * order can be placed.
+ * Who delivers to this address. `courier` only when a courier order can be placed now.
  */
 @Serializable
 enum class CoverageKind(val value: String) {
@@ -613,6 +612,25 @@ data class CreateCheckoutIntentRequest (
     val billingAddressID: String? = null,
 
     /**
+     * 133, courier: the customer accepted courier delivery. Without it a courier order is 409
+     * `courier_not_accepted`.
+     */
+    val courierAccepted: Boolean? = null,
+
+    /**
+     * 133, Effy: `next` when the customer kept the offered day, `chosen` when they picked a
+     * later one.
+     */
+    val deliveryChoice: DeliveryChoice? = null,
+
+    /**
+     * 133, Effy: the day the client showed (yyyy-mm-dd, Effy's clock). A kept day that is no
+     * longer the next day, or a chosen day no longer choosable, is 409 `delivery_day_changed`;
+     * a day at its limit is 409 `day_full`.
+     */
+    val deliveryDate: String? = null,
+
+    /**
      * What the customer tells the driver for this order, or null. Normalised by the server with
      * the client's own rule (`normaliseDeliveryInstructions`); refused with a field error,
      * never truncated. The server stores what this request carries and never reads the
@@ -621,24 +639,10 @@ data class CreateCheckoutIntentRequest (
     val deliveryInstructions: DeliveryInstructionsDTO? = null,
 
     /**
-     * "As soon as possible", sent instead of `deliveryWindow` when the quote carried
-     * `effyWindows.asap`; both or neither is `slot_required`. A day with no time is
-     * `deliveryWindow` naming its `anyTime`.
+     * The delivery type the client is showing. A mismatch with what applies now is 409
+     * `delivery_type_changed` with a fresh quote.
      */
-    val deliveryPromise: DeliveryPromise? = null,
-
-    /**
-     * The delivery type the client is showing; required for a courier order. A mismatch with
-     * what applies now (or a courier quote answered without it) is 409 `delivery_type_changed`
-     * with a fresh quote.
-     */
-    val deliveryType: DeliveryType? = null,
-
-    /**
-     * The window chosen, one for the whole order. Required when the quote carried `effyWindows`
-     * (else `slot_required`). The server holds a place when it accepts it (`slotHeldUntil`).
-     */
-    val deliveryWindow: DeliveryWindow? = null,
+    val deliveryType: DeliveryType,
 
     /**
      * The promotions total (goods + delivery) the client is showing. A different server total
@@ -662,10 +666,10 @@ data class CreateCheckoutIntentRequest (
     val shownDeliveryAmount: String? = null,
 
     /**
-     * 114: the payable lines the checkout displayed (the cart's quantities, already capped
-     * where stock is short). The server compares them, as a set, with what it can sell and hold
-     * now; any difference is 409 `stock_changed` with nothing charged. Required: a client that
-     * skipped it could be charged for a basket it never showed.
+     * The payable lines the checkout displayed. The server compares them, as a set, with what
+     * can be sold now; any difference (a size marked unavailable, its warehouse paused or
+     * closed today) is 409 `item_unavailable` with nothing charged. Never the shelf count
+     * (133). Required: a client that skipped it could be charged for a basket it never showed.
      */
     val shownLines: List<ShownLine>,
 
@@ -677,33 +681,26 @@ data class CreateCheckoutIntentRequest (
     val wantsProviderMethodList: Boolean? = null
 )
 
+/**
+ * How the customer chose an Effy day: kept the next day, or picked a later one.
+ */
 @Serializable
-enum class DeliveryPromise(val value: String) {
-    @SerialName("asap") Asap("asap");
+enum class DeliveryChoice(val value: String) {
+    @SerialName("chosen") Chosen("chosen"),
+    @SerialName("next") Next("next");
 }
 
 /**
- * The delivery type the client is showing; required for a courier order. A mismatch with
- * what applies now (or a courier quote answered without it) is 409 `delivery_type_changed`
- * with a fresh quote.
+ * The delivery type the client is showing. A mismatch with what applies now is 409
+ * `delivery_type_changed` with a fresh quote.
  *
- * The delivery type the order was written with.
- *
- * Who delivers an order. One per order, whatever number of suppliers fill it.
+ * Who delivers an order. One per order, whatever number of warehouses fill it.
  */
 @Serializable
 enum class DeliveryType(val value: String) {
     @SerialName("courier") Courier("courier"),
     @SerialName("effy") Effy("effy");
 }
-
-@Serializable
-data class DeliveryWindow (
-    val date: String,
-
-    @SerialName("slotId")
-    val slotID: String
-)
 
 /**
  * One payable line as the checkout showed it (114).
@@ -748,6 +745,11 @@ data class CreateCheckoutIntentResponse (
     val customerSessionSecret: String? = null,
 
     /**
+     * What was sold: who delivers, the day (Effy) or the estimate (courier).
+     */
+    val delivery: OrderDeliveryDTO,
+
+    /**
      * What delivery promotions took off the fee; absent or "0.00" when none.
      */
     val deliveryDiscountAmount: String? = null,
@@ -756,11 +758,6 @@ data class CreateCheckoutIntentResponse (
      * The delivery charge inside `grandTotalAmount`, as lines.
      */
     val deliveryFee: DeliveryFeeDTO? = null,
-
-    /**
-     * The delivery type the order was written with.
-     */
-    val deliveryType: DeliveryType? = null,
 
     val grandTotalAmount: String,
 
@@ -788,13 +785,33 @@ data class CreateCheckoutIntentResponse (
      */
     val pointsUsed: Long? = null,
 
-    val publishableKey: String,
+    val publishableKey: String
+)
+
+/**
+ * What was sold: who delivers, the day (Effy) or the estimate (courier).
+ *
+ * An order's delivery, as a customer contract carries it.
+ *
+ * Who delivers the order: its day (Effy) or the estimate sold (courier); printed through
+ * `deliverySummary`.
+ *
+ * Who delivers it.
+ */
+@Serializable
+data class OrderDeliveryDTO (
+    /**
+     * Courier: the estimate as it was sold ("usually 3-5 business days"). Null for an Effy
+     * order.
+     */
+    val courierEstimate: String? = null,
 
     /**
-     * Until when the window place is held. Once passed, call intent again before confirming
-     * payment: it is the last moment the server can say the place has gone.
+     * Effy: the delivery day (yyyy-mm-dd, Effy's clock). Null for a courier order.
      */
-    val slotHeldUntil: String? = null
+    val date: String? = null,
+
+    val type: DeliveryType
 )
 
 /**
@@ -804,11 +821,9 @@ data class CreateCheckoutIntentResponse (
  * omitted. Nothing else: no distance, band, weight or plan, so nobody can work out where
  * the hub is or how pricing works.
  *
- * The courier fee for the whole order: lines and a total.
+ * One `courier` line (and `free_delivery` when its plan makes it free).
  *
- * Never carries a window or a delivery-today surcharge.
- *
- * The order's delivery charge with this window chosen.
+ * The order's delivery charge, whichever day is chosen.
  *
  * The same charge as lines (delivery, window surcharge, small-order fee, free delivery), as
  * sold and never recomputed.
@@ -836,17 +851,17 @@ data class DeliveryFeeLineDTO (
 )
 
 /**
- * One line of what a customer is charged for delivery:  delivery the fee for distance and
- * weight, before any window surcharge  window_surcharge what the chosen window adds
+ * One line of what a customer is charged for delivery:  delivery the Effy fee for distance
+ * and weight  courier the courier fee for the whole order (one line, never a parcel count)
  * small_order the extra fee under the small-order amount  free_delivery the saving at the
  * free-delivery amount (negative)
  */
 @Serializable
 enum class DeliveryFeeLineKind(val value: String) {
+    @SerialName("courier") Courier("courier"),
     @SerialName("delivery") Delivery("delivery"),
     @SerialName("free_delivery") FreeDelivery("free_delivery"),
-    @SerialName("small_order") SmallOrder("small_order"),
-    @SerialName("window_surcharge") WindowSurcharge("window_surcharge");
+    @SerialName("small_order") SmallOrder("small_order");
 }
 
 /**
@@ -884,59 +899,58 @@ enum class State(val value: String) {
 }
 
 /**
- * The body of a delivery-choice refusal.
+ * The body of a delivery refusal.
  */
 @Serializable
 data class DeliveryChoiceRefusalDTO (
     val code: DeliveryChoiceRefusalCode,
 
     /**
-     * The options as they stand now. Absent on `slot_required` when no slot was sent.
+     * The options as they stand now.
      */
     val quote: DeliveryQuoteDTO? = null
 )
 
 /**
- * Why an intent was refused over the delivery choice: the `code` of a 409, with a fresh
- * `quote`. A refusal never substitutes a window or a day; the customer chooses again.
+ * Why an intent was refused over delivery: the `code` of a 409, with a fresh `quote`.
+ * Nothing is written and no money moves; the customer sees the current answer and confirms
+ * again.
  */
 @Serializable
 enum class DeliveryChoiceRefusalCode(val value: String) {
-    @SerialName("date_unavailable") DateUnavailable("date_unavailable"),
+    @SerialName("courier_not_accepted") CourierNotAccepted("courier_not_accepted"),
+    @SerialName("day_full") DayFull("day_full"),
+    @SerialName("delivery_day_changed") DeliveryDayChanged("delivery_day_changed"),
     @SerialName("delivery_type_changed") DeliveryTypeChanged("delivery_type_changed"),
-    @SerialName("no_windows_available") NoWindowsAvailable("no_windows_available"),
-    @SerialName("slot_required") SlotRequired("slot_required"),
-    @SerialName("slot_unavailable") SlotUnavailable("slot_unavailable");
+    @SerialName("no_delivery_day") NoDeliveryDay("no_delivery_day");
 }
 
 /**
  * The delivery quote shown at checkout, captured server-side so the order is honoured at it
- * (the client never sends a fee). A serviced address answers `effyWindows` or `courier`. No
- * package list.
+ * (the client never sends a fee). A serviced address answers exactly one of `effy` or
+ * `courier`; `none` carries `refusal`. No package, warehouse or parcel count anywhere.
  */
 @Serializable
 data class DeliveryQuoteDTO (
     /**
-     * Present exactly when `coverage` is `"courier"`: nothing to choose; show "Courier
-     * delivery", the estimate and the fee, and send `deliveryType: "courier"`. No distance,
-     * company or supplier count.
+     * Exactly when `coverage` is `"courier"`: the estimate and one fee line; the customer must
+     * accept it.
      */
     val courier: CourierQuoteDTO? = null,
 
     /**
-     * Who delivers to this address. `none` means not serviced; `courier` only when a courier
-     * order can be placed.
+     * Who delivers to this address. `courier` only when a courier order can be placed now.
      */
-    val coverage: CoverageKind? = null,
+    val coverage: CoverageKind,
 
     /**
-     * Present exactly when `coverage` is `"effy"`: today's windows ("Same-day delivery") and
-     * later days' ("Standard delivery"). The choice goes back as `deliveryWindow`.
+     * Exactly when `coverage` is `"effy"`: the next delivery day, the days the customer may
+     * choose, the one fee.
      */
-    val effyWindows: EffyWindowsDTO? = null,
+    val effy: EffyDaysDTO? = null,
 
     /**
-     * ISO datetime with the Australia/Melbourne offset; "" when not serviced.
+     * ISO datetime with Effy's offset; "" when not serviced.
      */
     val expiresAt: String,
 
@@ -952,172 +966,63 @@ data class DeliveryQuoteDTO (
     val points: CheckoutPointsDTO? = null,
 
     val postcode: String,
+
+    /**
+     * Exactly when `coverage` is `"none"`: `address_not_covered` (say
+     * `COVERAGE_REFUSAL_SENTENCE`) or `no_delivery_day` (say
+     * `DELIVERY_DAY_WORDS.noDeliveryDay`).
+     */
+    val refusal: DeliveryRefusal? = null,
+
     val serviced: Boolean
 )
 
 /**
- * Present exactly when `coverage` is `"courier"`: nothing to choose; show "Courier
- * delivery", the estimate and the fee, and send `deliveryType: "courier"`. No distance,
- * company or supplier count.
- *
  * What a customer is told and charged when a courier delivers the order.
  */
 @Serializable
 data class CourierQuoteDTO (
     /**
-     * The courier's usual timeframe in the business's words ("2–4 business days"); always
-     * printed through `courierLines`.
+     * The business's words, e.g. "usually 3-5 business days"; always printed through
+     * `courierSentence`.
      */
     val estimate: String,
 
     /**
-     * The courier fee for the whole order: lines and a total.
-     */
-    val fee: DeliveryFeeDTO,
-
-    /**
-     * `out_of_coverage`: Effy does not deliver there. `no_window`: it does, but no window is
-     * available and the business sends it by courier; the client says there are no windows
-     * first.
-     */
-    val reason: CourierQuoteReason
-)
-
-/**
- * `out_of_coverage`: Effy does not deliver there. `no_window`: it does, but no window is
- * available and the business sends it by courier; the client says there are no windows
- * first.
- *
- * Why a courier delivers this order. Named, so the generated Kotlin enum is too.
- */
-@Serializable
-enum class CourierQuoteReason(val value: String) {
-    @SerialName("no_window") NoWindow("no_window"),
-    @SerialName("out_of_coverage") OutOfCoverage("out_of_coverage");
-}
-
-@Serializable
-data class EffyWindowsDTO (
-    /**
-     * "As soon as possible", when some day can take an untimed order. Carries no day; chosen
-     * with `deliveryPromise: "asap"`.
-     */
-    val asap: EffyAsapDTO? = null,
-
-    /**
-     * Today first, then the next delivery days. Never empty.
-     */
-    val days: List<EffyDayDTO>,
-
-    /**
-     * Set when no window is open on any day: `no_windows` (closed or taken) or `none_defined`
-     * (none switched on).
-     */
-    val unavailable: Unavailable? = null
-)
-
-@Serializable
-data class EffyAsapDTO (
-    /**
-     * The business's words, e.g. "usually within 2–3 days". Print it only as an estimate.
-     */
-    val estimate: String,
-
-    /**
-     * Never carries a window or a delivery-today surcharge.
+     * One `courier` line (and `free_delivery` when its plan makes it free).
      */
     val fee: DeliveryFeeDTO
 )
 
 /**
- * One day on offer: today (`same_day`) or a later delivery day (`standard`).
+ * 133: Effy delivers. The day is said through `arrivesLine`; the fee is the same for every
+ * day.
  */
 @Serializable
-data class EffyDayDTO (
+data class EffyDaysDTO (
     /**
-     * This day sold with no time, sent back as `deliveryWindow`; the order is promised the day.
-     * Always null for today, never in `windows`.
+     * Open, not-full days from `nextDay` to today + the days-ahead setting, ascending; always
+     * contains `nextDay`.
      */
-    val anyTime: EffyWindowDTO? = null,
+    val choosableDays: List<String>,
 
     /**
-     * Why `windows` is empty; null when it is not.
+     * Set only while `nextDay` is today: the cut-off instant, for "Order within 1 h 20 m for
+     * today".
      */
-    val closedReason: EffyDayClosedReason? = null,
-
-    val date: String,
-    val section: DeliveryMethod,
+    val cutoffAt: String? = null,
 
     /**
-     * Open windows only, earliest first.
-     */
-    val windows: List<EffyWindowDTO>
-)
-
-/**
- * One window on one day. No capacity or remaining count: a full window is absent.
- */
-@Serializable
-data class EffyWindowDTO (
-    /**
-     * After this the window can no longer be chosen.
-     */
-    val cutoffAt: String,
-
-    /**
-     * yyyy-mm-dd (Melbourne).
-     */
-    val date: String,
-
-    val endAt: String,
-
-    /**
-     * The order's delivery charge with this window chosen.
+     * The order's delivery charge, whichever day is chosen.
      */
     val fee: DeliveryFeeDTO,
 
     /**
-     * Opaque. Sent back with `date` as `deliveryWindow` on the intent request.
+     * yyyy-mm-dd on Effy's clock: the day the rule gives (before the cut-off today, else the
+     * next open day).
      */
-    @SerialName("slotId")
-    val slotID: String,
-
-    /**
-     * ISO datetimes with the Australia/Melbourne offset.
-     */
-    val startAt: String,
-
-    /**
-     * What this window adds over the plain later-day fee; "0.00" when nothing.
-     */
-    val surchargeAmount: String
+    val nextDay: String
 )
-
-/**
- * Why a day has no window to choose. A later day is only ever "full".
- */
-@Serializable
-enum class EffyDayClosedReason(val value: String) {
-    @SerialName("closed") Closed("closed"),
-    @SerialName("full") Full("full"),
-    @SerialName("not_delivery_day") NotDeliveryDay("not_delivery_day");
-}
-
-/**
- * The customer's words for when an Effy order arrives: `same_day` (a window today) or
- * `standard` (a later day). No price of its own.
- */
-@Serializable
-enum class DeliveryMethod(val value: String) {
-    @SerialName("same_day") SameDay("same_day"),
-    @SerialName("standard") Standard("standard");
-}
-
-@Serializable
-enum class Unavailable(val value: String) {
-    @SerialName("no_windows") NoWindows("no_windows"),
-    @SerialName("none_defined") NoneDefined("none_defined");
-}
 
 /**
  * The customer's spendable points, when they have any.
@@ -1131,6 +1036,15 @@ data class CheckoutPointsDTO (
     val centsPerPoint: Long,
     val usable: Long
 )
+
+/**
+ * Why nothing can be delivered: nobody delivers there, or no delivery day is open (133).
+ */
+@Serializable
+enum class DeliveryRefusal(val value: String) {
+    @SerialName("address_not_covered") AddressNotCovered("address_not_covered"),
+    @SerialName("no_delivery_day") NoDeliveryDay("no_delivery_day");
+}
 
 /**
  * `GET /commerce/v1/orders/{id}/delivery-note` - what was supplied, line by line.
@@ -1678,12 +1592,6 @@ data class OrderDTO (
     val amountPaidAfterRefunds: String? = null,
 
     /**
-     * When the order is expected to arrive. Carries no shop reference. Empty for a courier
-     * order, which has no window or day: read `delivery` and print `deliverySummary`.
-     */
-    val arrivalEstimates: List<ArrivalEstimateDTO>,
-
-    /**
      * The billing address snapshot; `null` means same as shipping. Never exposed to a shop.
      */
     val billingAddress: OrderAddressDTO? = null,
@@ -1698,7 +1606,7 @@ data class OrderDTO (
     val currency: String,
 
     /**
-     * Who delivers the order, and for a courier the estimate sold; printed through
+     * Who delivers the order: its day (Effy) or the estimate sold (courier); printed through
      * `deliverySummary`.
      */
     val delivery: OrderDeliveryDTO,
@@ -1804,41 +1712,6 @@ data class OrderDTO (
 )
 
 /**
- * When one package is expected to arrive, as shown at checkout. Not `DeliveryPromiseDTO`
- * (shop-order.ts), which is the shop's ready-by and must never reach a customer.
- *
- * `promisedFrom`/`promisedTo` are the delivery day (yyyy-mm-dd), equal for a sold window or
- * day; null means the date will be confirmed (never invent one). `windowStart`/`windowEnd`
- * are the window sold, null for an untimed day. Render through `formatArrival`.
- */
-@Serializable
-data class ArrivalEstimateDTO (
-    /**
-     * The method the customer chose for this package.
-     */
-    val method: Method,
-
-    val promisedFrom: String? = null,
-    val promisedTo: String? = null,
-    val windowEnd: String? = null,
-
-    /**
-     * ISO datetimes with the Australia/Melbourne offset, or null.
-     */
-    val windowStart: String? = null
-)
-
-/**
- * The method the customer chose for this package.
- */
-@Serializable
-enum class Method(val value: String) {
-    @SerialName("same_day") SameDay("same_day"),
-    @SerialName("scheduled") Scheduled("scheduled"),
-    @SerialName("standard") Standard("standard");
-}
-
-/**
  * The snapshotted delivery address on the receipt.
  *
  * The shipping address snapshot, where the order is delivered.
@@ -1854,109 +1727,6 @@ data class OrderAddressDTO (
     val recipientName: String,
     val region: String? = null
 )
-
-/**
- * Who delivers the order, and for a courier the estimate sold; printed through
- * `deliverySummary`.
- *
- * An order's delivery, as a customer contract carries it.
- *
- * Who delivers it.
- */
-@Serializable
-data class OrderDeliveryDTO (
-    /**
-     * Present exactly when `promise` is `asap`.
-     */
-    val asapEstimate: String? = null,
-
-    /**
-     * The courier's usual timeframe as it was sold ("2–4 business days"); null for an Effy
-     * order.
-     */
-    val courierEstimate: String? = null,
-
-    /**
-     * Present only after back-office moved the order to the other type: the latest move and
-     * what the customer received. Never the reason, the courier fee, the difference or Effy's
-     * cost.
-     */
-    val moved: OrderDeliveryMoveDTO? = null,
-
-    /**
-     * Absent on a courier order. `day`: the arrival has the day and no hours. `asap`: no
-     * arrival, only `asapEstimate`.
-     */
-    val promise: PromiseEnum? = null,
-
-    /**
-     * How the customer follows a courier order: `link` (one consignment with a tracking link)
-     * or `email` (several, each tracking emailed). Absent otherwise. Never a count or anything
-     * per parcel.
-     */
-    val tracking: TrackingClass? = null,
-
-    val type: DeliveryType
-)
-
-/**
- * Present only after back-office moved the order to the other type: the latest move and
- * what the customer received. Never the reason, the courier fee, the difference or Effy's
- * cost.
- *
- * The latest move of an order's delivery type by back-office, as the customer reads it.
- */
-@Serializable
-data class OrderDeliveryMoveDTO (
-    val at: String,
-    val compensation: CustomerCompensationDTO? = null,
-    val to: DeliveryType
-)
-
-@Serializable
-data class CustomerCompensationDTO (
-    val amount: String,
-    val kind: CompensationKind,
-    val points: Double? = null
-)
-
-@Serializable
-enum class CompensationKind(val value: String) {
-    @SerialName("points") Points("points"),
-    @SerialName("refund") Refund("refund");
-}
-
-/**
- * Absent on a courier order. `day`: the arrival has the day and no hours. `asap`: no
- * arrival, only `asapEstimate`.
- *
- * What an Effy order was sold: a time on a day, a day with no time, or "as soon as
- * possible".
- */
-@Serializable
-enum class PromiseEnum(val value: String) {
-    @SerialName("asap") Asap("asap"),
-    @SerialName("day") Day("day"),
-    @SerialName("window") Window("window");
-}
-
-/**
- * How the customer follows a courier order: `link` (one consignment with a tracking link)
- * or `email` (several, each tracking emailed). Absent otherwise. Never a count or anything
- * per parcel.
- */
-@Serializable
-data class TrackingClass (
-    val courierName: String? = null,
-    val kind: TrackingKind,
-    val url: String? = null
-)
-
-@Serializable
-enum class TrackingKind(val value: String) {
-    @SerialName("email") Email("email"),
-    @SerialName("link") Link("link");
-}
 
 /**
  * Pilot fix 24: where the driver left it - a photo taken at the door, one per drop. A
@@ -2183,11 +1953,6 @@ enum class OrderStatus(val value: String) {
  */
 @Serializable
 data class OrderSummaryDTO (
-    /**
-     * The promise the order was sold, as on the receipt. Absent for a courier order.
-     */
-    val arrivalEstimates: List<ArrivalEstimateDTO>? = null,
-
     val currency: String,
 
     /**
@@ -2863,7 +2628,7 @@ data class DarkLabel (
     val colour: String,
     val show: Boolean,
     val size: Size,
-    val tracking: TrackingEnum,
+    val tracking: Tracking,
     val words: String
 )
 
@@ -2874,7 +2639,7 @@ enum class Size(val value: String) {
 }
 
 @Serializable
-enum class TrackingEnum(val value: String) {
+enum class Tracking(val value: String) {
     @SerialName("normal") Normal("normal"),
     @SerialName("wide") Wide("wide");
 }
@@ -2901,7 +2666,7 @@ data class SettingsLabel (
     val colour: String,
     val show: Boolean,
     val size: Size,
-    val tracking: TrackingEnum,
+    val tracking: Tracking,
     val words: String
 )
 
@@ -3188,8 +2953,8 @@ data class SavedItemDTO (
 
 /**
  * Whether the shopper can buy a saved item now, each value implying a next action:
- * purchasable → buy now  temporarily_unavailable → sold, not in stock: wait  no_longer_sold
- * → withdrawn: give up
+ * purchasable → buy now  temporarily_unavailable → sold, but marked unavailable or its shop
+ * is not selling now (133: never the shelf count): wait  no_longer_sold → withdrawn: give up
  */
 @Serializable
 enum class SavedVerdict(val value: String) {

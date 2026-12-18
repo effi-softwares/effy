@@ -6,14 +6,10 @@ import {
   ChevronDown,
   CircleCheck,
   ClipboardCheck,
-  Hourglass,
   MailWarning,
   MessageSquareText,
   PackageX,
   ReceiptText,
-  ShieldAlert,
-  Truck,
-  UserX,
   type LucideIcon,
 } from "lucide-react"
 
@@ -24,12 +20,8 @@ import { TIER_WORDS, tiersOf, type AttentionRow } from "./model"
 import { Section } from "./Section"
 
 const ROW: Record<string, { icon: LucideIcon; link: LinkProps }> = {
-  unsafe: { icon: ShieldAlert, link: { to: "/exceptions" } },
-  driver: { icon: UserX, link: { to: "/orders/assignments" } },
-  runs: { icon: Hourglass, link: { to: "/exceptions" } },
-  failed: { icon: PackageX, link: { to: "/exceptions" } },
+  problem: { icon: PackageX, link: { to: "/orders" } },
   refund: { icon: ReceiptText, link: { to: "/orders", search: { view: "refund" } } as LinkProps },
-  courier: { icon: Truck, link: { to: "/orders/handover", search: { view: "hub_late" } } as LinkProps },
   review: { icon: ClipboardCheck, link: { to: "/product-review" } },
   feedback: { icon: MessageSquareText, link: { to: "/feedback" } },
   email: { icon: MailWarning, link: { to: "/deliverability" } },

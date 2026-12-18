@@ -7,8 +7,8 @@ import { expect, it } from "vitest";
 /**
  * "CAN A SHOPPER BUY THIS?" is decided in one place. Fails on any hand-written `status = 'active'` in
  * shopper code unless an `availability-exempt: <table> — <why>` comment sits within eight lines above.
- * 114: also on a hand-written comparison against `stock_on_hand` - a shelf count compared by hand ignores checkout
- * holds (`leftToSell` / `stockHeldSql` are the rule). Same exemption comment.
+ * 133: also on ANY shelf comparison (`stock_on_hand`) - stock never decides whether a shopper can buy (D17). The one
+ * place that reads the shelf at payment (finalize, to take stock and record what is to buy) carries the exemption.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -26,7 +26,7 @@ const RULE_HOME = /shared\/src\/lib\/availability(\.test)?\.ts$/;
 
 // A variant's `state = 'active'` is half of the rule too.
 const HAND_WRITTEN = /\b([a-z_]+\.)?(status|state)\s*(=|==|!=|<>)\s*['"]active['"]/;
-// 114: `stock_on_hand > …`, `… <= v.stock_on_hand`, `row.stock_on_hand < x` - not `=>` and not inside COALESCE(…).
+// 133: `stock_on_hand > …`, `… <= v.stock_on_hand`, `row.stock_on_hand < x` - not `=>` and not inside COALESCE(…).
 const STOCK_BY_HAND = /\bstock_on_hand(\s*,\s*0\s*\))?\s*(<=|>=|<|>)|(?<![=-])(<=|>=|<|>)\s*([a-z_]+\.)?stock_on_hand\b/;
 const EXEMPT = "availability-exempt:";
 
@@ -73,6 +73,6 @@ it("no shopper-facing code decides product availability by hand", () => {
   expect(
     offences,
     `availability is decided by hand in ${offences.length} place(s). Use variantPurchasableSql / productAvailableSql in SQL or ` +
-      `purchasable(...) in code, or mark the line \`${EXEMPT} <table> — <why>\`:\n  ${offences.join("\n  ")}`,
+      `purchasable(...) in code (stock never decides a sale, 133), or mark the line \`${EXEMPT} <table> — <why>\`:\n  ${offences.join("\n  ")}`,
   ).toEqual([]);
 });

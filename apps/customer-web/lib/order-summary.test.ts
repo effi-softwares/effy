@@ -6,28 +6,27 @@ import { inPeriod, matchesFilter, orderRowWords, periodsFor } from "./order-summ
 const NOW = new Date("2026-10-12T02:00:00Z") // midday in Melbourne
 const order = (over: Partial<OrderSummaryDTO> = {}): OrderSummaryDTO => ({
   id: "o1", orderNumber: "EF-1", status: "paid", placedAt: "2026-10-12T00:00:00Z", itemCount: 3,
-  grandTotalAmount: "26.00", currency: "AUD", delivery: { type: "effy", courierEstimate: null, promise: "window" }, ...over,
+  grandTotalAmount: "26.00", currency: "AUD", delivery: { type: "effy", date: "2026-10-12", courierEstimate: null }, ...over,
 })
-const window = { method: "same_day" as const, promisedFrom: null, promisedTo: null, windowStart: "2026-10-12T16:00:00+11:00", windowEnd: "2026-10-12T18:00:00+11:00" }
+const tomorrow = { type: "effy" as const, date: "2026-10-13", courierEstimate: null }
 
 describe("what an order row says", () => {
-  it("a confirmed order says when it is arriving", () => {
-    const w = orderRowWords(order({ stage: "confirmed", arrivalEstimates: [window] }), NOW)
-    expect(w).toMatchObject({ badge: "Confirmed", inProgress: true })
-    expect(w.line).toMatch(/^Arriving today, /)
+  it("a confirmed order says the day it arrives (133)", () => {
+    const w = orderRowWords(order({ stage: "confirmed" }), NOW)
+    expect(w).toMatchObject({ badge: "Confirmed", inProgress: true, line: "Arrives today" })
+    expect(orderRowWords(order({ stage: "confirmed", delivery: tomorrow }), NOW).line).toBe("Arrives tomorrow")
   })
 
-  it("an order on the way says so, with its window", () => {
-    const w = orderRowWords(order({ stage: "on_the_way", arrivalEstimates: [window] }), NOW)
+  it("an order on the way says so, with its day", () => {
+    const w = orderRowWords(order({ stage: "on_the_way" }), NOW)
     expect(w.badge).toBe("On the way")
-    expect(w.line).toMatch(/^On the way - today, /)
+    expect(w.line).toBe("On the way - arrives today")
   })
 
-  it("pilot fix 16 - a scheduled order says when it is arriving; a failed attempt says what happens next", () => {
-    const scheduled = orderRowWords(order({ stage: "scheduled", arrivalEstimates: [window] }), NOW)
-    expect(scheduled).toMatchObject({ badge: "Scheduled", inProgress: true })
-    expect(scheduled.line).toMatch(/^Arriving today, /)
-    const failed = orderRowWords(order({ stage: "attempt_failed", arrivalEstimates: [window] }), NOW)
+  it("pilot fix 16 - a scheduled order says its day; a failed attempt says what happens next", () => {
+    const scheduled = orderRowWords(order({ stage: "scheduled", delivery: { type: "effy", date: "2026-10-16", courierEstimate: null } }), NOW)
+    expect(scheduled).toMatchObject({ badge: "Scheduled", inProgress: true, line: "Arrives Fri 16 Oct" })
+    const failed = orderRowWords(order({ stage: "attempt_failed" }), NOW)
     expect(failed).toMatchObject({ badge: "Delivery attempt failed", inProgress: true })
     expect(failed.line).toBe("We couldn't deliver it. We'll be in touch to arrange another time.")
   })
@@ -39,8 +38,8 @@ describe("what an order row says", () => {
   })
 
   it("⚠ a courier estimate is always said as an estimate", () => {
-    const w = orderRowWords(order({ stage: "confirmed", delivery: { type: "courier", courierEstimate: "2 to 4 business days" } }), NOW)
-    expect(w.line).toContain("an estimate, not a guaranteed date")
+    const w = orderRowWords(order({ stage: "confirmed", delivery: { type: "courier", date: null, courierEstimate: "usually 3-5 business days" } }), NOW)
+    expect(w.line).toBe("Courier delivery - usually 3-5 business days")
   })
 
   it("a full refund outranks the stage; a cancelled order outranks everything", () => {
@@ -48,9 +47,8 @@ describe("what an order row says", () => {
     expect(orderRowWords(order({ status: "canceled", fullyRefunded: true })).badge).toBe("Cancelled")
   })
 
-  it("never invents an arrival for an order with no promise on record", () => {
-    const none = { method: "standard" as const, promisedFrom: null, promisedTo: null, windowStart: null, windowEnd: null }
-    expect(orderRowWords(order({ stage: "packing", arrivalEstimates: [none] }), NOW).line).toBe("Your order is being packed")
+  it("never invents an arrival for an order with no day on record", () => {
+    expect(orderRowWords(order({ stage: "packing", delivery: { type: "effy", date: null, courierEstimate: null } }), NOW).line).toBe("Your order is being packed")
   })
 
   it("a row from a server without the new fields still reads sensibly", () => {

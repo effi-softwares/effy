@@ -7,29 +7,25 @@
  * the first statement is the guard: `UPDATE … WHERE status = 'pending_payment'`. A racing delivery
  * waits on the row lock, then matches nothing and does nothing. Nothing below adds a guard of its own.
  */
+import { melbourneDate } from "@effy/shared-types";
+
 import type { Queryable } from "../lib/db";
-import { recordDeliveryType } from "../delivery/delivery-type";
-import { slotLoad } from "../delivery/slots";
+import { changeDeliveryDay } from "../delivery/day-change";
+import { loadDayInputs, nextDeliveryDay } from "../delivery/days";
 import { createFirstParcels } from "../labels/parcels";
 import { emitMetric } from "../lib/metrics";
 import { announce, type LiveChange } from "../live";
 import { release as releasePoints, spendHeld } from "../points/ledger";
 import { confirmUses, releaseUses } from "../promotions/uses";
 import { notify } from "../notifications/notify";
-import { stockHeldSql } from "../lib/availability";
-import { consumeStockHolds, releaseStockHolds, type ReleaseResult } from "../stock/holds";
-import { meterStockHoldsEnded } from "../stock/announce";
-import { MONEY_METRIC_NAMESPACE } from "./index";
 
 export interface FinalizeOutcome {
   /** False when the order was not pending (a redelivery): nothing ran. */
   applied: boolean;
-  /** The order's window place was confirmed. */
-  slotConfirmed: boolean;
-  /** A late payer honoured above the slot's capacity. Alarmed. */
-  slotOverCapacity: boolean;
-  /** An oversell: more was ordered than the shop had. The pick line is pre-flagged. */
-  stockShortfall: boolean;
+  /** 133: more was ordered than the shelf held - the warehouse buys the rest (`order_item.to_buy_quantity`). */
+  toBuy: boolean;
+  /** 133 (R3): paid after its delivery day had passed, so moved to the next delivery day and the customer told. */
+  dayMoved: boolean;
   /** Whose screens this payment changes, for routing only. Empty / null when nothing was applied. */
   shopIds: readonly string[];
   customerSub: string | null;
@@ -41,62 +37,12 @@ export interface FinalizeOutcome {
   pointsShortfall: number;
   /** Who delivers the order; null when nothing was applied. */
   deliveryType: "effy" | "courier" | null;
-  /**
-   * 114: the payment landed after a counted line's checkout hold had run out (or with none). It took only what other
-   * shoppers did not hold; anything missing is `stockShortfall`. Alarmed when short (`StockHoldLate`).
-   */
-  stockHoldLate: boolean;
-  /** 114: the order's holds this payment ended. */
-  stockHoldsEnded: { live: number; lapsed: number };
 }
 
 const NOT_APPLIED: FinalizeOutcome = {
-  applied: false, slotConfirmed: false, slotOverCapacity: false, stockShortfall: false, shopIds: [], customerSub: null, stockShopIds: [],
-  pointsSpent: 0, pointsShortfall: 0, deliveryType: null, stockHoldLate: false, stockHoldsEnded: { live: 0, lapsed: 0 },
+  applied: false, toBuy: false, dayMoved: false, shopIds: [], customerSub: null, stockShopIds: [],
+  pointsSpent: 0, pointsShortfall: 0, deliveryType: null,
 };
-
-/**
- * Turns the held window place into a booking. A hold lasts minutes and bank authentication can outlast
- * it: a lapsed hold on a since-filled slot is honoured and flagged `over_capacity`, since the shopper
- * has paid. The slot row is locked first, in the same order as the hold.
- */
-async function confirmSlotBooking(tx: Queryable, orderId: string): Promise<{ confirmed: boolean; overCapacity: boolean }> {
-  const held = (
-    await tx.query<{ slot_id: string; delivery_date: string }>(
-      `
-SELECT slot_id::text AS slot_id, delivery_date::text AS delivery_date FROM public.delivery_slot_booking
-WHERE order_id = $1 AND state = 'held'`,
-      [orderId],
-    )
-  ).rows[0];
-  if (!held) return { confirmed: false, overCapacity: false };
-
-  const slot = (
-    await tx.query<{ capacity: number | null }>(`SELECT capacity FROM public.delivery_slot WHERE id = $1 FOR UPDATE`, [held.slot_id])
-  ).rows[0];
-  if (!slot) throw new Error("finalize: booked slot no longer exists");
-  // null: the slot has no limit.
-  const capacity = slot.capacity;
-
-  const live = (
-    await tx.query<{ live: boolean }>(`SELECT held_until > now() AS live FROM public.delivery_slot_booking WHERE order_id = $1`, [orderId])
-  ).rows[0]?.live === true;
-
-  let overCapacity = false;
-  if (!live && capacity !== null) {
-    // The lapsed hold no longer counts, so this is everyone else holding a place.
-    overCapacity = ((await slotLoad(tx, held.delivery_date)).get(held.slot_id) ?? 0) >= capacity;
-  }
-
-  await tx.query(
-    `
-UPDATE public.delivery_slot_booking
-SET state = 'confirmed', held_until = NULL, over_capacity = $2, updated_at = now()
-WHERE order_id = $1`,
-    [orderId, overCapacity],
-  );
-  return { confirmed: true, overCapacity };
-}
 
 /** Runs the paid transition inside the caller's transaction. */
 export async function finalizeSucceeded(tx: Queryable, orderId: string): Promise<FinalizeOutcome> {
@@ -128,21 +74,9 @@ ON CONFLICT (order_id, shop_id) DO NOTHING`,
   // Bag 1 of every package, carrying the package's own code.
   await createFirstParcels(tx, { orderId });
 
-  // Each package's delivery method. No fee: delivery is priced per order.
-  await tx.query(
-    `
-UPDATE public.shop_fulfillment sf
-SET delivery_method = opd.method,
-    updated_at      = now()
-FROM public.order_package_delivery opd
-WHERE opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id AND sf.order_id = $1`,
-    [orderId],
-  );
-
-  // The first entry of the order's delivery-type history, in this transaction.
-  await recordDeliveryType(tx, { orderId, actor: { kind: "checkout" } });
-
-  const slot = await confirmSlotBooking(tx, orderId);
+  // 133 (R3): the day was fixed when its place was held. A payment that completes after that day has passed (a payment
+  // stuck for a day) moves to the next delivery day - the limit is not checked: the customer has paid.
+  const dayMoved = await moveIfDayPassed(tx, orderId);
 
   // Held points become `spent`, under the customer's points lock (taken after the order row's). If they
   // went elsewhere meanwhile, what is usable is spent and the rest is recorded as a shortfall.
@@ -168,32 +102,28 @@ SELECT v.id FROM public.product_variant v
     [orderId],
   );
 
-  // What this order may take: the shelf less OTHER customers' live checkout holds (114). An order paid within its own
-  // hold always fits (holds never exceed the shelf); a late one cannot take units another shopper holds in time.
-  const LEFT_FOR_ORDER = `GREATEST(0, COALESCE(v.stock_on_hand, 0) - ${stockHeldSql("v", "o.customer_id")})`;
-
-  // Flag the shortfall before deducting: after the deduction the shelf reads 0. Pick rows are created
-  // with the deficit already unavailable.
-  const flagged = await tx.query(
+  // 133 (D17): stock never blocks a sale. What the shelf did not hold is recorded on each counted line as its "to buy"
+  // quantity - read BEFORE the shelf goes down. Lines of one size share its shelf in line order. An uncounted size stays
+  // NULL ("not counted"). availability-exempt: public.product_variant - the warehouse's shelf, read to record what to buy.
+  const toBuy = await tx.query<{ to_buy: number }>(
     `
-INSERT INTO public.fulfillment_item
-    (shop_fulfillment_id, order_item_id, ordered_quantity, unavailable_quantity)
-SELECT sf.id, oi.id, oi.quantity,
-       LEAST(oi.quantity, oi.quantity - ${LEFT_FOR_ORDER})
-  FROM public.order_item oi
-  JOIN public."order" o ON o.id = oi.order_id
-  JOIN public.shop_fulfillment sf ON sf.order_id = oi.order_id AND sf.shop_id = oi.shop_id
-  JOIN public.product_variant v ON v.id = oi.variant_id
- WHERE oi.order_id = $1
-   AND v.stock_tracked
-   AND oi.quantity > ${LEFT_FOR_ORDER}
-ON CONFLICT (shop_fulfillment_id, order_item_id) DO NOTHING`,
+WITH lines AS (
+    SELECT oi.id, oi.quantity, COALESCE(v.stock_on_hand, 0) AS shelf,
+           SUM(oi.quantity) OVER (PARTITION BY oi.variant_id ORDER BY oi.created_at, oi.id) AS upto
+      FROM public.order_item oi
+      JOIN public.product_variant v ON v.id = oi.variant_id
+     WHERE oi.order_id = $1 AND v.stock_tracked
+)
+UPDATE public.order_item oi
+   SET to_buy_quantity = LEAST(l.quantity, GREATEST(0, l.upto - l.shelf))
+  FROM lines l
+ WHERE oi.id = l.id
+RETURNING oi.to_buy_quantity AS to_buy`,
     [orderId],
   );
 
-  // Stock: the shelf goes down by what was sold - the order's quantity, up to what it may take (114: never units
-  // another shopper holds in time). `GREATEST(0, …)` keeps a negative count impossible despite the locks; `prev`
-  // carries the before-value into the movement. Untracked variants match nothing.
+  // Stock: the shelf goes down by what was sold, never below zero (the rest is to buy). `prev` carries the before-value
+  // into the movement. Untracked variants match nothing.
   const stockMoved = await tx.query<{ shop_id: string }>(
     `
 WITH ordered AS (
@@ -202,8 +132,7 @@ WITH ordered AS (
      WHERE oi.order_id = $1
      GROUP BY oi.variant_id, oi.shop_id
 ), prev AS (
-    SELECT v.id, v.product_id, od.shop_id, v.stock_on_hand,
-           LEAST(od.qty, GREATEST(0, COALESCE(v.stock_on_hand, 0) - ${stockHeldSql("v", "(SELECT ord.customer_id FROM public.\"order\" ord WHERE ord.id = $1)")})) AS qty
+    SELECT v.id, v.product_id, od.shop_id, v.stock_on_hand, od.qty
       FROM public.product_variant v
       JOIN ordered od ON od.variant_id = v.id
      WHERE v.stock_tracked
@@ -211,21 +140,19 @@ WITH ordered AS (
      FOR UPDATE OF v
 ), moved AS (
     UPDATE public.product_variant v
-       SET stock_on_hand = GREATEST(0, prev.stock_on_hand - prev.qty)
+       SET stock_on_hand = GREATEST(0, COALESCE(prev.stock_on_hand, 0) - prev.qty)
       FROM prev
      WHERE v.id = prev.id
-    RETURNING v.id, prev.product_id, prev.shop_id, prev.stock_on_hand AS before, v.stock_on_hand AS after
+    RETURNING v.id, prev.product_id, prev.shop_id, COALESCE(prev.stock_on_hand, 0) AS before, v.stock_on_hand AS after
 )
 INSERT INTO public.stock_movement
     (product_id, variant_id, shop_id, quantity_delta, quantity_before, quantity_after, reason, actor_kind, actor_sub, order_id)
 SELECT product_id, id, shop_id, after - before, before, after, 'order_paid', 'system', NULL, $1
   FROM moved
+ WHERE after <> before
 RETURNING shop_id::text AS shop_id`,
     [orderId],
   );
-
-  // 114: the order's checkout holds are used up; a payment that outran them is recorded as late.
-  const holds = await consumeStockHolds(tx, orderId);
 
   // "New order to pick": one per active staff member of each shop, per package.
   const staffByPackage = (
@@ -300,29 +227,45 @@ DELETE FROM public.cart_item WHERE cart_id = (
 
   return {
     applied: true,
-    slotConfirmed: slot.confirmed,
-    slotOverCapacity: slot.overCapacity,
     // One occurrence per order, not per line.
-    stockShortfall: (flagged.rowCount ?? 0) > 0,
+    toBuy: toBuy.rows.some((r) => r.to_buy > 0),
+    dayMoved,
     shopIds,
     customerSub: meta.cognito_sub,
-    stockShopIds: [...new Set([...stockMoved.rows.map((r) => r.shop_id), ...holds.shopIds])],
+    stockShopIds: [...new Set(stockMoved.rows.map((r) => r.shop_id))],
     pointsSpent: points.spent,
     pointsShortfall: points.shortfallPoints,
     deliveryType: meta.delivery_type,
-    stockHoldLate: holds.hadCountedLines && holds.late,
-    stockHoldsEnded: holds.ended,
   };
 }
 
 /**
- * 129 (research R6): a store review customer's order, already marked paid. Its delivery type is recorded, its held points
- * spent, its receipt and its "order placed" push go to the review account, and the cart is emptied - and nothing else:
+ * R3: an Effy order whose delivery day passed before its payment completed moves to the next delivery day (its
+ * warehouses' closures respected, the limit not - it is paid) through the one day writer, which tells the customer.
+ */
+async function moveIfDayPassed(tx: Queryable, orderId: string): Promise<boolean> {
+  const now = new Date();
+  const row = (
+    await tx.query<{ delivery_date: string | null; delivery_type: string | null }>(
+      `SELECT delivery_date::text AS delivery_date, delivery_type FROM public."order" WHERE id = $1`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!row || row.delivery_type !== "effy" || row.delivery_date === null || row.delivery_date >= melbourneDate(now)) return false;
+  const shopIds = (
+    await tx.query<{ shop_id: string }>(`SELECT DISTINCT shop_id::text AS shop_id FROM public.order_item WHERE order_id = $1`, [orderId])
+  ).rows.map((r) => r.shop_id);
+  const to = nextDeliveryDay(now, await loadDayInputs(tx, shopIds, now), { ignoreLimit: true });
+  if (to === null) return false;
+  return (await changeDeliveryDay(tx, { orderId, toDate: to, actor: { kind: "checkout" } })) !== null;
+}
+
+/**
+ * 129 (research R6): a store review customer's order, already marked paid. Its held points spent, its receipt and its "order placed" push go to the review account, and the cart is emptied - and nothing else:
  * no package (so no shop, driver, hub, label or stock reader can see it), no bags, no window booking, no stock movement,
  * no shop notification, no promotion use. The customer sees it as "Confirmed" until the review upkeep cancels it.
  */
 async function finalizeReviewOrder(tx: Queryable, orderId: string): Promise<FinalizeOutcome> {
-  await recordDeliveryType(tx, { orderId, actor: { kind: "checkout" } });
   const points = await spendHeld(tx, orderId, new Date());
   if (points.shortfallPoints > 0) {
     await tx.query(
@@ -361,23 +304,19 @@ async function finalizeReviewOrder(tx: Queryable, orderId: string): Promise<Fina
     [orderId],
   );
   return {
-    applied: true, slotConfirmed: false, slotOverCapacity: false, stockShortfall: false, shopIds: [],
+    applied: true, toBuy: false, dayMoved: false, shopIds: [],
     customerSub: meta.cognito_sub, stockShopIds: [], pointsSpent: points.spent, pointsShortfall: points.shortfallPoints,
-    deliveryType: meta.delivery_type, stockHoldLate: false, stockHoldsEnded: { live: 0, lapsed: 0 },
+    deliveryType: meta.delivery_type,
   };
 }
 
-/**
- * Marks the order and its payment failed. The cart is preserved. Returns the stock holds it ended (114 FR-012a): the
- * caller meters them and announces `stock` after the commit (`announceStockChange`).
- */
-export async function finalizeFailed(tx: Queryable, orderId: string): Promise<ReleaseResult> {
+/** Marks the order and its payment failed (its day's place goes with it). The cart is preserved. */
+export async function finalizeFailed(tx: Queryable, orderId: string): Promise<void> {
   await tx.query(`UPDATE public."order" SET status='failed', updated_at=now() WHERE id=$1 AND status='pending_payment'`, [orderId]);
   await tx.query(`UPDATE public.payment SET status='failed', updated_at=now() WHERE order_id=$1`, [orderId]);
-  // Points, promotion uses and stock held for this checkout are usable again at once.
+  // Points and promotion uses held for this checkout are usable again at once.
   await releasePoints(tx, orderId);
   await releaseUses(tx, orderId, "payment_failed");
-  return releaseStockHolds(tx, orderId);
 }
 
 export interface AbandonOutcome {
@@ -386,14 +325,13 @@ export interface AbandonOutcome {
   customerSub: string | null;
   /** Points went back to the customer's balance. */
   pointsReleased: boolean;
-  /** 114: the stock holds it ended (announced and metered by `abandonOrder` after the commit). */
-  stockReleased: ReleaseResult;
 }
 
 /**
  * 113: closes an order nobody paid for - the unpaid-orders clean-up and closing an account, both through
  * `abandonOrder` (`abandon.ts`), which has already made sure the payment can no longer be taken. One transaction, the
- * caller's; the first statement is the guard. Frees the points and promotion uses held for it and its delivery place.
+ * caller's; the first statement is the guard. Frees the points and promotion uses held for it; its delivery day's place
+ * goes with the status (a day counts only paid and in-payment orders, 133).
  * The cart is untouched, so the customer can check out again.
  */
 export async function finalizeAbandoned(tx: Queryable, orderId: string, now: Date = new Date()): Promise<AbandonOutcome> {
@@ -405,42 +343,25 @@ export async function finalizeAbandoned(tx: Queryable, orderId: string, now: Dat
     [orderId],
   );
   if ((closed.rowCount ?? 0) === 0) {
-    return { applied: false, customerSub: null, pointsReleased: false, stockReleased: { released: 0, lapsed: 0, shopIds: [] } };
+    return { applied: false, customerSub: null, pointsReleased: false };
   }
 
   await tx.query(`UPDATE public.payment SET status = 'canceled', updated_at = now() WHERE order_id = $1`, [orderId]);
   const held = await tx.query(`SELECT 1 FROM public.points_hold WHERE order_id = $1 AND state = 'held'`, [orderId]);
   await releasePoints(tx, orderId);
   await releaseUses(tx, orderId, "expired", now);
-  await tx.query(
-    `UPDATE public.delivery_slot_booking SET state = 'released', held_until = NULL, updated_at = now()
-      WHERE order_id = $1 AND state = 'held'`,
-    [orderId],
-  );
-  // 114: its checkout stock goes back on sale at once (FR-011).
-  const stockReleased = await releaseStockHolds(tx, orderId);
-  return { applied: true, customerSub: closed.rows[0]!.sub, pointsReleased: (held.rowCount ?? 0) > 0, stockReleased };
+  return { applied: true, customerSub: closed.rows[0]!.sub, pointsReleased: (held.rowCount ?? 0) > 0 };
 }
 
 /** The metrics a finalisation raises. After the commit. */
 export function meterFinalize(namespace: string, out: FinalizeOutcome): void {
-  if (out.slotConfirmed) {
-    emitMetric(namespace, "SlotBookings", 1, { outcome: "confirmed" });
-    if (out.slotOverCapacity) emitMetric(namespace, "SlotBookings", 1, { outcome: "over_capacity" });
-  }
-  if (out.applied) emitMetric(namespace, "StockDeducted", 1, { outcome: out.stockShortfall ? "partial" : "full" });
+  if (out.applied) emitMetric(namespace, "StockDeducted", 1, { outcome: out.toBuy ? "to_buy" : "full" });
+  if (out.dayMoved) emitMetric(namespace, "DeliveryDayChanged", 1, { actor: "checkout" });
   // Orders placed, by who delivers them.
   if (out.applied && out.deliveryType) emitMetric(namespace, "OrdersPlaced", 1, { deliveryType: out.deliveryType });
   if (out.pointsSpent > 0) emitMetric(namespace, "PointsSpent", 1);
   // Alarmed: Effy absorbed value it did not plan to.
   if (out.pointsShortfall > 0) emitMetric(namespace, "PointsHoldShortfall", 1);
-  // 114: in the fixed money namespace whichever service took the payment, so one alarm sees every late short payment.
-  if (out.applied) {
-    if (out.stockHoldLate) {
-      emitMetric(MONEY_METRIC_NAMESPACE, "StockHoldLate", 1, { outcome: out.stockShortfall ? "short" : "complete" });
-    }
-    meterStockHoldsEnded("paid", out.stockHoldsEnded);
-  }
 }
 
 /**
@@ -451,12 +372,11 @@ export async function announcePaid(out: FinalizeOutcome): Promise<void> {
   if (!out.applied) return;
   const changes: LiveChange[] = out.shopIds.map((shopId) => ({ scope: "shop", shopId, kind: "orders" }));
   for (const shopId of out.stockShopIds) changes.push({ scope: "shop", shopId, kind: "stock" });
-  // 114: back-office's product stock (held and left to sell) moved too.
+  // Back-office's product stock moved too.
   if (out.stockShopIds.length > 0) changes.push({ scope: "ops", kind: "stock" });
   if (out.customerSub) changes.push({ scope: "customer", sub: out.customerSub, kind: "orders" });
   // The customer's points balance moved too.
   if (out.customerSub && out.pointsSpent > 0) changes.push({ scope: "customer", sub: out.customerSub, kind: "points" });
   changes.push({ scope: "ops", kind: "orders" });
-  if (out.slotConfirmed) changes.push({ scope: "ops", kind: "slots" });
   await announce(changes);
 }

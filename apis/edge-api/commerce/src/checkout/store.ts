@@ -1,17 +1,13 @@
 // What the charge is computed from and the pending order it is recorded against. Payment
 // finalisation lives in `@effy/edge-shared/payments`.
 import {
-  formatCents, parseCents, pooled, stockHeldSql, variantPurchasableSql, withTransaction, type Queryable, type Transactor,
+  formatCents, parseCents, pooled, variantPurchasableSql, withTransaction, type Queryable, type Transactor,
 } from "@effy/edge-shared";
 import { variantLabelSql } from "@effy/edge-shared/catalog";
-import {
-  judgeWindow, loadSlotSettings, lockSlot, collectionSchedule, slotLoad, type SlotVerdict,
-} from "@effy/edge-shared/delivery";
+import { loadDaySettings, lockDeliveryDay } from "@effy/edge-shared/delivery";
 import type { PaymentMethodSummary } from "@effy/edge-shared/payments";
-import { holdUses } from "@effy/edge-shared/promotions";
+import { holdUses, PROMOTION_HOLD_MIN } from "@effy/edge-shared/promotions";
 import { isReviewCustomer } from "@effy/edge-shared/review";
-import { holdStock as holdOrderStock, releaseStockHolds as releaseOrderStock, type HoldStockResult, type ReleaseResult } from "@effy/edge-shared/stock";
-import type { DeliveryPromise } from "@effy/shared-types";
 import { hold as holdLedgerPoints, loadSettings as loadPointsSettings, usable as usablePoints } from "@effy/edge-shared/points";
 import { randomBytes } from "node:crypto";
 
@@ -28,10 +24,8 @@ export interface CheckoutLine {
   shopId: string;
   name: string;
   unitCents: number;
-  /** What will be charged, already capped at what is left to sell to this shopper (114: shelf less others' holds). */
+  /** What will be charged: the cart's quantity. Never capped at the shelf (133: the warehouse buys what it lacks). */
   quantity: number;
-  /** What the cart asked for, before the cap. */
-  requestedQuantity: number;
   /** The variant's per-unit weight. */
   weightGrams: number;
   /** frozen | chilled | ambient, snapshotted so a driver is told what was sold. */
@@ -40,42 +34,21 @@ export interface CheckoutLine {
   shopUnitCents: number;
 }
 
-export interface PackageDelivery {
-  shopId: string;
-  method: string;
-  /** yyyy-mm-dd, Melbourne. */
-  promisedDay: string;
-  slotId: string | null;
-  windowStart: Date | null;
-  windowEnd: Date | null;
-}
-
+/** What the order is sold, written on the pending order at every payment attempt. */
 export interface SoldDelivery {
   type: "effy" | "courier";
-  reason: "in_coverage" | "out_of_coverage" | "no_window";
-  /** The courier timeframe as shown; null unless a courier delivers. */
+  /** Effy: the delivery day (yyyy-mm-dd, Effy's clock); null for courier. */
+  date: string | null;
+  /** Effy: kept the next day, or chose one; null for courier. */
+  choice: "next" | "chosen" | null;
+  /** Courier: the estimate as shown; null for Effy. */
   courierEstimate: string | null;
-  /** The default courier service behind that timeframe. */
-  courierServiceId?: string | null;
-  /** How the parcels reach the courier. */
-  courierCollection?: "hub" | "supplier" | null;
-  /** Null for a courier order. */
-  promise?: DeliveryPromise | null;
-  /** Set exactly when `promise` is `asap`. */
-  asapEstimate?: string | null;
 }
 
-export interface SlotHold {
-  slotId: string;
-  /** yyyy-mm-dd (Melbourne). */
-  date: string;
-  now: Date;
-}
-
-/** Nothing was written. */
-export class SlotUnavailableError extends Error {
-  constructor(readonly verdict: Exclude<SlotVerdict, "open">) {
-    super(`checkout: delivery slot unavailable (${verdict})`);
+/** The day reached its order limit under its lock. Nothing was written. */
+export class DayFullError extends Error {
+  constructor(readonly date: string) {
+    super(`checkout: delivery day ${date} is full`);
   }
 }
 
@@ -116,7 +89,6 @@ interface LineRow {
   unit_price_amount: string;
   shop_unit_price_amount: string;
   quantity: number;
-  requested_quantity: number;
   weight_grams: number;
   storage_class: string;
 }
@@ -137,7 +109,11 @@ export interface CheckoutStore {
   ): Promise<{ orderId: string; orderNumber: string }>;
   setOrderBilling(orderId: string, billing: Record<string, unknown> | null): Promise<void>;
   setOrderDeliveryInstructions(orderId: string, handover: string | null, note: string | null): Promise<void>;
-  captureDelivery(orderId: string, pkgs: readonly PackageDelivery[], hold: SlotHold | null, sold: SoldDelivery | null): Promise<Date | null>;
+  /**
+   * Writes what was sold on the pending order. An Effy day is counted under its lock first (`lockDay`): at the limit it
+   * throws `DayFullError` and writes nothing. A review order (129) is not counted.
+   */
+  sellDelivery(orderId: string, sold: SoldDelivery, opts: { lockDay: boolean }): Promise<void>;
   upsertPayment(orderId: string, intentId: string, amountCents: number, status: string): Promise<void>;
   pointsFor(customerId: string, now: Date): Promise<{ usable: number; centsPerPoint: number }>;
   /** 0 releases any earlier hold. Throws InsufficientPointsError. */
@@ -154,10 +130,6 @@ export interface CheckoutStore {
   /** 129: whether this customer is a marked store review account. */
   isReviewCustomer(customerId: string): Promise<boolean>;
   savePaymentMethod(orderId: string, m: PaymentMethodSummary): Promise<void>;
-  /** 114: holds the order's counted sizes for the hold time (its own transaction, the size locks), or nothing. */
-  holdStock(orderId: string, customerId: string): Promise<HoldStockResult>;
-  /** 114: ends every stock hold of the customer's unpaid orders (a refused or failed payment start). */
-  releaseHeldStock(customerId: string): Promise<ReleaseResult>;
 }
 
 /** Takes the caller's connection: the webhook runs it in a transaction. */
@@ -170,7 +142,7 @@ export async function findOrderByIntent(q: Queryable, intentId: string): Promise
 
 export function createCheckoutStore(db: Queryable = pooled, transact: Transactor = withTransaction): CheckoutStore {
   return {
-    /** Payable lines, already capped at stock. */
+    /** Payable lines: on sale now (the product, the size, its warehouse selling). The shelf count is never read (133). */
     async cartLines(customerId) {
       const rows = (
         await db.query<LineRow>(
@@ -186,22 +158,14 @@ SELECT ci.product_id::text AS product_id,
        -- ; the shop's own price rides beside it.
        v.price_amount::text AS unit_price_amount,
        v.shop_price_amount::text AS shop_unit_price_amount,
-       -- ⚠ the quantity PAID FOR is capped at what is left to sell to this shopper: the shelf less other
-       -- shoppers' live checkout holds (114; their own holds are theirs). Without this a line asking for 5
-       -- with 2 left would create a charge for 5, and the shopper would pay for three units they cannot have.
-       -- ⚠ In SQL, not in code, so it cannot be forgotten by a second caller of this read.
-       LEAST(ci.quantity,
-             CASE WHEN v.stock_tracked
-                  THEN GREATEST(0, v.stock_on_hand - ${stockHeldSql("v", "$1")})
-                  ELSE ci.quantity END) AS quantity,
-       ci.quantity         AS requested_quantity,
+       ci.quantity         AS quantity,
        v.weight_grams      AS weight_grams,
        p.storage           AS storage_class
 FROM public.cart c
 JOIN public.cart_item ci ON ci.cart_id = c.id
 JOIN public.product p ON p.id = ci.product_id
 JOIN public.product_variant v ON v.id = ci.variant_id
-WHERE c.customer_id = $1 AND ${variantPurchasableSql("p", "v", "$1")}
+WHERE c.customer_id = $1 AND ${variantPurchasableSql("p", "v")}
 ORDER BY ci.added_at ASC`,
           [customerId],
         )
@@ -210,7 +174,7 @@ ORDER BY ci.added_at ASC`,
         productId: r.product_id, variantId: r.variant_id, variantLabel: r.variant_label, sku: r.sku, gtin: r.gtin,
         shopId: r.shop_id, name: r.name,
         unitCents: parseCents(r.unit_price_amount), shopUnitCents: parseCents(r.shop_unit_price_amount),
-        quantity: r.quantity, requestedQuantity: r.requested_quantity,
+        quantity: r.quantity,
         weightGrams: r.weight_grams, storageClass: r.storage_class,
       }));
     },
@@ -367,64 +331,25 @@ VALUES ($1, $2, $3, $4, $5::numeric, $6, $7::numeric, $8, $9::numeric, $10::nume
     },
 
     /**
-     * The last moment the server can refuse before money moves (the client confirms payment directly).
-     * A refusal rolls back and leaves any previously held place as it was.
+     * The last moment the server can refuse before money moves (the client confirms payment directly). The day's lock
+     * serialises every checkout for that day, so the last place goes to one customer; the count excludes this order.
      */
-    captureDelivery: (orderId, pkgs, hold, sold) =>
+    sellDelivery: (orderId, sold, opts) =>
       transact(async (tx) => {
-        // The order's own place is released first, so it does not count against itself.
-        await tx.query(`DELETE FROM public.delivery_slot_booking WHERE order_id = $1`, [orderId]);
-
-        let heldUntil: Date | null = null;
-        if (hold) {
-          // The slot's row lock is the capacity guarantee.
-          const slot = await lockSlot(tx, hold.slotId);
-          if (!slot) throw new SlotUnavailableError("cutoff");
-          const { runs, bufferMin } = await collectionSchedule(tx);
-          const settings = await loadSlotSettings(tx);
-          // The same rule the quote offered it by, judged for that day.
-          const load = await slotLoad(tx, hold.date);
-          const judged = judgeWindow(hold.now, hold.date, slot, load.get(slot.id) ?? 0, runs, bufferMin, settings.turnaroundMin);
-          if (judged.verdict !== "open") throw new SlotUnavailableError(judged.verdict);
-
-          heldUntil = new Date(hold.now.getTime() + settings.holdMin * 60_000);
-          await tx.query(
-            `
-INSERT INTO public.delivery_slot_booking
-    (slot_id, delivery_date, order_id, state, held_until, window_start, window_end)
-VALUES ($1, $2::date, $3, 'held', $4, $5, $6)`,
-            [slot.id, judged.slot.date, orderId, heldUntil, judged.slot.start, judged.slot.end],
-          );
+        if (sold.type === "effy" && sold.date !== null && opts.lockDay) {
+          const limit = (await loadDaySettings(tx)).dailyOrderLimit;
+          const load = await lockDeliveryDay(tx, sold.date, orderId);
+          if (load >= limit) throw new DayFullError(sold.date);
         }
-
         await tx.query(
           `
 UPDATE public."order"
-   -- Rewritten on every payment attempt (the address, and with it the answer, may have changed). Once
-   -- paid, only the delivery-type writer changes them.
-   SET delivery_type = $2, delivery_type_reason = $3, courier_estimate = $4,
-       courier_service_id = $5::uuid, courier_collection = $6,
-       delivery_promise = $7, asap_estimate = $8,
-       updated_at = now()
+   -- Rewritten on every payment attempt (the address, and with it the answer, may have changed). Once paid, only
+   -- changeDeliveryDay (staff, or a late payment) moves the day.
+   SET delivery_type = $2, delivery_date = $3::date, delivery_choice = $4, courier_estimate = $5, updated_at = now()
 WHERE id = $1`,
-          [orderId, sold?.type ?? null, sold?.reason ?? null, sold?.courierEstimate ?? null,
-           sold?.courierServiceId ?? null, sold?.courierCollection ?? null,
-           sold?.type === "effy" ? (sold.promise ?? "window") : null, sold?.promise === "asap" ? (sold.asapEstimate ?? null) : null],
+          [orderId, sold.type, sold.date, sold.choice, sold.courierEstimate],
         );
-        await tx.query(`DELETE FROM public.order_package_delivery WHERE order_id = $1`, [orderId]);
-        for (const p of pkgs) {
-          await tx.query(
-            `
-INSERT INTO public.order_package_delivery
-    (order_id, shop_id, method, promised_from, promised_to,
-     slot_id, window_start, window_end)
-VALUES ($1, $2, $3, NULLIF($4, '')::date, NULLIF($4, '')::date,
-        $5::uuid, $6, $7)`,
-            // No fee: delivery is priced once per order.
-            [orderId, p.shopId, p.method, p.promisedDay, p.slotId, p.windowStart, p.windowEnd],
-          );
-        }
-        return heldUntil;
       }),
 
     async upsertPayment(orderId, intentId, amountCents, status) {
@@ -446,26 +371,6 @@ ON CONFLICT (order_id) DO UPDATE SET stripe_payment_intent_id = EXCLUDED.stripe_
     holdPoints: (orderId, customerId, points, now) =>
       transact(async (tx) => {
         await holdLedgerPoints(tx, { customerId, orderId, points, now });
-      }),
-
-    holdStock: (orderId, customerId) => transact((tx) => holdOrderStock(tx, { orderId, customerId })),
-
-    releaseHeldStock: (customerId) =>
-      transact(async (tx) => {
-        const pending = (
-          await tx.query<{ id: string }>(
-            `SELECT id::text AS id FROM public."order" WHERE customer_id = $1 AND status = 'pending_payment'`,
-            [customerId],
-          )
-        ).rows;
-        const out: ReleaseResult = { released: 0, lapsed: 0, shopIds: [] };
-        for (const { id } of pending) {
-          const r = await releaseOrderStock(tx, id);
-          out.released += r.released;
-          out.lapsed += r.lapsed;
-          out.shopIds = [...new Set([...out.shopIds, ...r.shopIds])];
-        }
-        return out;
       }),
 
     /** No intent and nothing charged; the row gives refunds a payment record to find. */
@@ -522,16 +427,13 @@ WHERE o.id = $1 AND o.customer_id = $2 AND pay.stripe_payment_intent_id IS NOT N
             [orderId, a.promotionId, a.codeId, a.codeText, rec?.name ?? "Promotion", rec?.headline ?? null, a.kind, formatCents(a.goodsCents), formatCents(a.deliveryCents)],
           );
         }
-        const holdMin = (
-          await tx.query<{ m: number }>(`SELECT coalesce((SELECT slot_hold_min FROM public.delivery_settings WHERE id = 1), 10)::int AS m`)
-        ).rows[0]!.m;
         if (opts?.holdUses === false) return;
         await holdUses(tx, {
           orderId,
           customerId,
           applied: o.applied.filter((a) => !a.awaitingDeliveryFee),
           singleUseCodeIds: priced.singleUseCodeIds,
-          expiresAt: new Date(now.getTime() + holdMin * 60_000),
+          expiresAt: new Date(now.getTime() + PROMOTION_HOLD_MIN * 60_000),
           now,
         });
       }),

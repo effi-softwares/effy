@@ -1426,8 +1426,8 @@ enum class Type(val value: String) {
 @Serializable
 data class ProblemJSON (
     /**
-     * A stable refusal code where the route defines one (e.g. `slot_required`), mapped by the
-     * client to its own copy; `detail` is prose.
+     * A stable refusal code where the route defines one (e.g. `delivery_day_changed`), mapped
+     * by the client to its own copy; `detail` is prose.
      */
     val code: String? = null,
 

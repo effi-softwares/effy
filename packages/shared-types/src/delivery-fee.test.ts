@@ -18,7 +18,7 @@ describe("the Kotlin delivery-fee words", () => {
     );
     expect(labels).toEqual({
       Delivery: DELIVERY_FEE_LINE_LABEL.delivery,
-      WindowSurcharge: DELIVERY_FEE_LINE_LABEL.window_surcharge,
+      Courier: DELIVERY_FEE_LINE_LABEL.courier,
       SmallOrder: DELIVERY_FEE_LINE_LABEL.small_order,
       FreeDelivery: DELIVERY_FEE_LINE_LABEL.free_delivery,
     });

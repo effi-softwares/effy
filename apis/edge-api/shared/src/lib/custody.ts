@@ -1,6 +1,21 @@
-// Who is physically holding a package now: one definition for fleet's custody view and the driver's off-duty check.
+// Who is physically holding a package now: one definition for the driver's off-duty check. (Rounds are replaced by
+// routes in spec C, which rewrites this.)
 
-import { IN_TRANSIT_SQL, TO_RETURN_SQL } from "../delivery/parcel-return";
+/** Still in a van after a failed drop: `assigned` on a `skipped` delivery stop with no arrival. A predicate over `rp`, `rs`, `dr`. */
+export const TO_RETURN_SQL = `(
+  dr.kind = 'delivery'
+  AND rp.state = 'assigned'
+  AND rs.status = 'skipped'
+  AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = rp.shop_fulfillment_id)
+)`;
+
+/** On the way to a door: `assigned` on a drop the driver has started (a staged drop is not counted). */
+export const IN_TRANSIT_SQL = `(
+  dr.kind = 'delivery'
+  AND rp.state = 'assigned'
+  AND rs.status IN ('out_for_delivery', 'en_route', 'arrived')
+  AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = rp.shop_fulfillment_id)
+)`;
 
 /**
  * Every package in a driver's hands, derived on read. Custody runs from pick-up to hand-on:

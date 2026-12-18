@@ -1,10 +1,20 @@
-import type { DeliveryDaysDTO, DeliveryDaysInput } from "@effy/shared-types"
+import type { DeliverySettingsDTO, DeliverySettingsInput } from "@effy/shared-types"
 
 /**
- * The saved delivery-day settings as a PUT body. The three settings pages that share this one record (Delivery days,
- * Hub and runs, Driver work) each send it whole with only their own fields changed, so no page resets another's.
+ * The saved delivery settings as a PUT body. Delivery days and Delivery fees share this one record; each sends it whole
+ * with only its own fields changed, so neither page resets the other's.
  */
-export function daysInput(v: DeliveryDaysDTO): DeliveryDaysInput {
-  const { dates: _dates, ...rest } = v
-  return rest
+export function settingsInput(v: DeliverySettingsDTO): DeliverySettingsInput {
+  return {
+    cutoffTime: v.cutoffTime,
+    dailyOrderLimit: v.dailyOrderLimit,
+    daysAhead: v.daysAhead,
+    attemptsLimit: v.attemptsLimit,
+    closedWeekdays: v.closedWeekdays,
+    courierOffered: v.courierOffered,
+    courierEstimate: v.courierEstimate,
+    pricingPoint: v.pricingPoint,
+    costModel: v.costModel,
+    vehicleCheckRequired: v.vehicleCheckRequired,
+  }
 }

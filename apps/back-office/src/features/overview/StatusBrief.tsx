@@ -96,7 +96,7 @@ export function StatusBrief({
                 )}
               >
                 <Link
-                  to="/orders/assignments"
+                  to="/settings/delivery/days"
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2.5 py-2.5 no-underline hover:bg-row-hover"
                 >
                   <b className="truncate font-medium">{c.title}</b>

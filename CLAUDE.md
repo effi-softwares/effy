@@ -4,6 +4,14 @@ Effy is a **single-brand, vertically-integrated grocery + e-commerce delivery pl
 it **spec-first** using **GitHub Spec Kit**. Read this before doing anything.
 
 ## What Effy is (the product model)
+⚠ **THE WAREHOUSE MODEL IS DECIDED, NOT BUILT (constitution v4.8.0, 2026-12-17).** No third-party shops: "shops" are Effy's own
+warehouses (code name `shop` kept); one daily cut-off (default 11:00) and run times replace windows and slots; drivers collect from
+the warehouses and deliver directly - no hub, no collection runs. Until its specs (A delivery model + checkout, B warehouse batch +
+stock, C driver engine) land, the delivery and driver sections below describe the code as built, not the target.
+⚠ **SPEC A IS BUILT IN THE TREE (133, 2026-12-18; not migrated or deployed)** - delivery DAYS with one cut-off, courier = one
+estimate + one fee, no stock holds, the old fleet/dispatch/hub/courier-parcel code deleted. Where a section below says
+windows, slots, ASAP, a "Delivery today" surcharge, groups, courier services/consignments, moves or stock holds, the tree
+no longer has it: read FEATURE-HISTORY 133 and [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/) (driver app untouched until C).
 - Customers buy from **one brand: "Effy."** There is no marketplace of named storefronts.
 - **Shops are hidden internal fulfillment nodes** (dark-store-like). Customers never see or pick a
   shop - the platform decides fulfillment behind the scenes.
@@ -49,7 +57,8 @@ window on a later day*.
   by a test. `coverage.guard.test.ts` fails a second wording, a customer contract that carries a
   group/distance/reason, or a new reader of the list's table.
 
-**The fee (077).** ⚠ **DELIVERY IS PRICED ONCE PER ORDER, NEVER PER SHOP.** base + distance band (the
+**The fee (077).** ⚠ (133: no window surcharge; courier priced per parcel; distance from the pricing point - [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/).)
+⚠ **DELIVERY IS PRICED ONCE PER ORDER, NEVER PER SHOP.** base + distance band (the
 postcode's own distance) + weight band (the whole basket) + window surcharge, rounded UP, clamped; $0 at
 the plan's free-delivery amount (surcharge included); + a small-order fee below its amount. **One sum**:
 `effyFee` / `courierFee` in `shared/src/delivery/engine.ts` (`fee.guard.test.ts`). A window today costs
@@ -57,7 +66,8 @@ more by the plan's **fixed "Delivery today" surcharge**. The order stores its br
 (`delivery_fee_breakdown`; customers get `->'lines'` only); the intent refuses a total the client did not
 show (409 `delivery_fee_changed`). A package carries no fee; a shop never sees delivery money.
 
-**Windows (069, 078).** Back-office defines daily windows (start, end, cutoff, capacity).
+**Windows (069, 078).** ⚠ (133 deleted windows, slots, ASAP and the "any time" window: one cut-off and delivery days, `days.ts` -
+[specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/).) Back-office defines daily windows (start, end, cutoff, capacity).
 - ⚠ **ONE WINDOW RULE**: `judgeWindow(now, date, …)` in `slots.ts` - its cutoff has not passed (any day), a
   collection run can still reach the hub before it starts (**today only**), and it has room per
   `(window, date)`. The quote, the hold and back-office's move to Effy all call it. The calendar is
@@ -103,7 +113,7 @@ day - that word is ROUTING; a courier order's customer DTO carries `delivery` an
   `home.banners`). A contract field is required unless it is genuinely absent in some state. There is
   still no app-update mechanism: once builds are in people's hands, a removal needs a compatibility plan.
 
-**Courier parcels (080).** A courier order's parcels reach the courier **via the hub** or by **pickup from
+**Courier parcels (080).** ⚠ (133 deleted courier services, consignments, the hub route and the override/moves - [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/).) A courier order's parcels reach the courier **via the hub** or by **pickup from
 the supplier** (`order.courier_collection`; staff may switch one order until its first parcel leaves). The
 business keeps **courier services** (operator-entered, never seeded; ONE default - checkout tells its
 timeframe, the order keeps it and `courier_service_id`). Each parcel handed over gets a
@@ -296,7 +306,8 @@ for `shop-web` only.
     destination (`link_kind`), a schedule and groups; NULL `trigger`/`value_type`/`applies_to` (`promotion_banner_shape_ck`). The
     engine never sees one (`automaticOnly` excludes it, `toCandidate` throws). A fact a setting owns is written as a **live value**
     (`{free_delivery_amount}`, `{order_minimum}`), filled at read by `live-values.ts` only; an empty value hides the banner.
-  - ⚠ **STOCK IS HELD AT PAYMENT START (114)** - `stock_hold`, ONE writer `@effy/edge-shared/stock` `holds.ts`; a hold counts
+  - ⚠ (133 deleted stock holds: on sale = active, a shortfall becomes `order_item.to_buy_quantity` - [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/).)
+    **STOCK IS HELD AT PAYMENT START (114)** - `stock_hold`, ONE writer `@effy/edge-shared/stock` `holds.ts`; a hold counts
     only while `held_until > now()` (nothing sweeps it) and never changes `stock_on_hand`. Left to sell = shelf − OTHER
     CUSTOMERS' live holds, written once (`stockHeldSql` in `lib/availability.ts`); "own" is the customer, never the order. The
     intent's required `shownLines` must match what can be sold and held (409 `stock_changed`).
@@ -763,7 +774,8 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
-- **132-google-apple-sign-in** - Sign In with Google and Apple (constitution v4.7.0: Apple as a customer federated route, a native Apple sign-in completed by 124's single-use ticket; Cognito module + dev switches, website buttons drawn only when on, `POST /customer/v1/sign-in/apple`, erasure revokes Apple; words in `sign-in-words.ts`) - backend, infra, website and the app's Google built 2026-12-16; the app's native Apple sheet not started; nothing applied, deployed or walked
+- **133-delivery-days-checkout** - Delivery Days and Checkout (warehouse spec A, constitution v4.8.0: one daily cut-off and delivery days replace windows/slots/ASAP; a later day at the same fee; daily limit, closed weekdays/dates, warehouse closed/paused; courier = one estimate + one per-parcel fee + an accept box; no stock holds - shortfall becomes "to buy"; staff Change day; settings in Delivery days / Delivery fees; the planner, rounds, dispatch, hub, consignments, courier services, moves and groups deleted; back-office 60 tours; one migration `20261218090000_delivery_days.sql`) - built 2026-12-18; not purged, migrated, seeded, deployed or walked; documents carry `[GAP]`s
+- **132-google-apple-sign-in** - Sign In with Google and Apple (constitution v4.7.0: Apple as a customer federated route, a native Apple sign-in completed by 124's single-use ticket; Cognito module + dev switches, website buttons drawn only when on, `POST /customer/v1/sign-in/apple`, erasure revokes Apple; words in `sign-in-words.ts`) - backend, infra, website and the app's Google built 2026-12-16; Google applied and deployed to dev and working 2026-12-17 (sign-in pages at `auth.dev.effyshopping.com`; Google brand verified; full walk not recorded); the app's native Apple sheet not started
 - **131-driver-leaving-data** - A Driver's Data When They Leave (personal extras erased 90 days after leaving by a nightly fleet job - columns, PIN, phone sign-ins, notifications, push tokens, audit values, driver-pool user, PostHog; work record named for 7 years, then "Former driver N"; admin Erase now / Keep for now; one statement `driver-retention.ts`; privacy notice gap filled; driver app "Your account and data"; staff gateway 249/300) - built 2026-12-16; not migrated, deployed or walked
 - **130-card-disputes** - Card Disputes (Stripe's dispute events recorded by one writer `payments/disputes.ts`; staff emailed (workspace-admin@) on opening, 3 and 1 days before the deadline and at the end, plus an alarm; back-office Orders › Disputes and a dispute page with the order's evidence and Open in Stripe; while open, staff refunds are refused (409 `payment_disputed`) and a shop's refund is held, unseen by the shop; lost money in a disputes export; staff gateway 246/300) - built 2026-12-16; not migrated, deployed or walked
 - **129-store-review-access** - Store Reviewer Access (amendment B 2026-12-12: two review sets that never meet - App Store and Google Play each get a customer, two drivers, a demo shop, vans, phone setup code, review phones and switch; six ordinary-name addresses replace the four hello+ ones (constitution v4.6.0); `make review-retire`. Before: back-office Settings › Review access with an end date; review drivers sign in with a reusable code (constitution v4.4.0) and always have open demo work at a hidden demo shop; review customers pay with points, their orders have no packages and are cancelled after 24 h; prepared history and a daily points top-up; four store texts; `make review-ready` / `review-check` / `seed-fleet` / `reset-drivers`) - deployed to dev 2026-12-09; amendment B built 2026-12-12, not migrated, deployed or walked
@@ -870,5 +882,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/130-card-disputes/plan.md
+at specs/133-delivery-days-checkout/plan.md
 <!-- SPECKIT END -->

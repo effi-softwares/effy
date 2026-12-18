@@ -266,7 +266,7 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
         return { status: REFUND_SUBMITTING, stalled: true };
       }
       await quietly(repo.markSubmitted(r.id, provider.id));
-      emitMetric(ns(), "RefundsIssued", 1, { kind: options.tell ? "released" : "delivery" });
+      emitMetric(ns(), "RefundsIssued", 1, { kind: options.tell ? "released" : "recorded" });
       // 130: a refund held for a dispute tells the customer when it finally goes, as any refund does.
       if (options.tell) await quietly(tellRefunded(repo.db, r.id));
       if (r.pointsReturned > 0) {
@@ -293,7 +293,7 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
 
       // The order is cancelled from here whatever becomes of the refund, so it is announced now; the
       // refund's own fate is announced when known.
-      await announceOrder(input.orderId, { slots: true, drivers: true, db: repo.db });
+      await announceOrder(input.orderId, { drivers: true, db: repo.db });
 
       // What remains, not what was paid: the order may be partly refunded.
       // Pilot fix 20: the customer is told once, after the refund is recorded (the email says how much comes back).

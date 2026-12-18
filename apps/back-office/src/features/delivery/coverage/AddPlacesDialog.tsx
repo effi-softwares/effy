@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { useDebouncedValue } from "@effy/web-kit"
 
-import type { CoverageGroupDTO, CoveragePlaceResultDTO } from "@effy/shared-types"
+import type { AddCoveragePostcodesResult, CoveragePlaceResultDTO } from "@effy/shared-types"
 import {
   Button,
   Checkbox,
@@ -14,25 +14,26 @@ import {
   DialogTitle,
   Input,
   Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Textarea,
 } from "@effy/design-system/ui"
 
-import { coverageError, isNoDriverCovers, NO_DRIVER_GROUP, NO_DRIVER_UNGROUPED } from "../errorText"
+import { coverageError } from "../errorText"
 import { coveragePlacesQuery, useAddCoveragePostcodes } from "../queries"
 
-export function AddPlacesDialog({
-  open,
-  onOpenChange,
-  groups,
-}: {
-  open: boolean
-  onOpenChange: (o: boolean) => void
-  groups: CoverageGroupDTO[]
-}) {
+/** "3121, 3141 and 2 more" - what an import could not add, and why, in a line each. */
+function importSummary(r: AddCoveragePostcodesResult): string[] {
+  const list = (codes: string[]) => (codes.length > 6 ? `${codes.slice(0, 6).join(", ")} and ${codes.length - 6} more` : codes.join(", "))
+  const malformed = r.refused.filter((x) => x.why === "malformed").map((x) => x.postcode || "(blank)")
+  const noDistance = r.refused.filter((x) => x.why === "no_distance").map((x) => x.postcode)
+  return [
+    `${r.added.length} added.`,
+    ...(r.alreadyListed.length ? [`Already on the list: ${list(r.alreadyListed)}.`] : []),
+    ...(malformed.length ? [`Not a known postcode: ${list(malformed)}.`] : []),
+    ...(noDistance.length ? [`No known location, so add these one by one with a distance: ${list(noDistance)}.`] : []),
+  ]
+}
+
+export function AddPlacesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const add = useAddCoveragePostcodes()
   const [q, setQ] = useState("")
   const term = useDebouncedValue(q.trim())
@@ -40,10 +41,9 @@ export function AddPlacesDialog({
   const results = term.length >= 2 ? (search.data?.results ?? null) : null
   const [picked, setPicked] = useState<Map<string, CoveragePlaceResultDTO>>(new Map())
   const [manual, setManual] = useState<Record<string, string>>({})
-  const [groupId, setGroupId] = useState("")
-  const [todayOffered, setTodayOffered] = useState(true)
+  const [pasted, setPasted] = useState("")
+  const [imported, setImported] = useState<string[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [askNoDrivers, setAskNoDrivers] = useState(false)
 
   const exact = /^[0-9]{4}$/.test(term) ? search.data?.results.find((r) => r.postcode === term && !r.listed) : undefined
   useEffect(() => {
@@ -55,10 +55,9 @@ export function AddPlacesDialog({
     setQ("")
     setPicked(new Map())
     setManual({})
-    setGroupId("")
-    setTodayOffered(true)
+    setPasted("")
+    setImported(null)
     setError(null)
-    setAskNoDrivers(false)
   }
 
   function toggle(r: CoveragePlaceResultDTO) {
@@ -73,7 +72,7 @@ export function AddPlacesDialog({
   const chosen = [...picked.values()]
   const missingDistance = chosen.some((r) => r.computedDistanceKm === null && !(manual[r.postcode] ?? "").trim())
 
-  async function submit(confirmNoDrivers = false) {
+  async function submit() {
     setError(null)
     try {
       await add.mutateAsync({
@@ -81,15 +80,26 @@ export function AddPlacesDialog({
           postcode: r.postcode,
           manualDistanceKm: r.computedDistanceKm === null ? (manual[r.postcode] ?? "").trim() : null,
         })),
-        groupId: groupId || null,
-        ...(todayOffered ? {} : { todayOffered: false }),
-        ...(confirmNoDrivers ? { confirmNoDrivers: true } : {}),
       })
       reset()
       onOpenChange(false)
     } catch (err) {
-      if (isNoDriverCovers(err) && !confirmNoDrivers) setAskNoDrivers(true)
-      else setError(coverageError(err))
+      setError(coverageError(err))
+    }
+  }
+
+  const pastedCodes = [...new Set(pasted.split(/[\s,;]+/).map((p) => p.trim()).filter(Boolean))]
+
+  /** A pasted list goes in one request; what can be listed is listed and the rest is reported. */
+  async function importList() {
+    setError(null)
+    setImported(null)
+    try {
+      const result = await add.mutateAsync({ postcodes: pastedCodes.map((postcode) => ({ postcode })) })
+      setPasted("")
+      setImported(importSummary(result))
+    } catch (err) {
+      setError(coverageError(err))
     }
   }
 
@@ -161,14 +171,14 @@ export function AddPlacesDialog({
                               .join(", ")}${r.places.length > 7 ? "…" : ""}. `
                             : ""}
                           {r.computedDistanceKm !== null
-                            ? `${r.computedDistanceKm} km from the hub.`
+                            ? `${r.computedDistanceKm} km from the pricing point.`
                             : "No known location - its distance must be entered."}
                         </span>
                       </span>
                     </label>
                     {picked.has(r.postcode) && r.computedDistanceKm === null ? (
                       <div className="ml-7 mt-2 flex items-center gap-2">
-                        <Label htmlFor={`km-${r.postcode}`}>Distance from the hub (km)</Label>
+                        <Label htmlFor={`km-${r.postcode}`}>Distance from the pricing point (km)</Label>
                         <Input
                           id={`km-${r.postcode}`}
                           className="w-28"
@@ -184,46 +194,27 @@ export function AddPlacesDialog({
             )
           ) : null}
 
-          {chosen.length > 0 ? (
-            <div className="space-y-2">
-              <Label htmlFor="add-group">Group (optional)</Label>
-              <Select
-                value={groupId || "__none"}
-                onValueChange={(raw) => {
-                  const next = raw === "__none" ? "" : raw
+          <div className="space-y-2 border-t pt-4">
+            <Label htmlFor="add-paste">Or paste a list of postcodes</Label>
+            <Textarea
+              id="add-paste"
+              rows={3}
+              placeholder="3121, 3141, 3181"
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+            />
+            <Button variant="outline" size="sm" disabled={add.isPending || pastedCodes.length === 0} onClick={() => void importList()}>
+              Add {pastedCodes.length > 0 ? `${pastedCodes.length} from the list` : "the list"}
+            </Button>
+            {imported ? (
+              <ul role="status" className="space-y-1 text-sm" data-testid="add-imported">
+                {imported.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
 
-                  setGroupId(next)
-                  setAskNoDrivers(false)
-                }}
-              >
-                <SelectTrigger id="add-group" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">No group</SelectItem>
-                  {groups.map((g) => (
-                    <SelectItem key={g.id} value={g.id}>
-                      {g.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <label className="flex items-center gap-2 pt-2 text-sm">
-                <Checkbox checked={todayOffered} onCheckedChange={(v) => setTodayOffered(v === true)} />
-                Offer delivery today
-              </label>
-            </div>
-          ) : null}
-
-          {askNoDrivers ? (
-            <p
-              className="rounded-md border border-warning bg-warning-soft px-3 py-2 text-sm"
-              role="alert"
-              data-testid="add-no-drivers"
-            >
-              {groupId ? NO_DRIVER_GROUP : NO_DRIVER_UNGROUPED}
-            </p>
-          ) : null}
           {error ? (
             <p className="text-sm text-destructive" role="alert">
               {error}
@@ -246,15 +237,9 @@ export function AddPlacesDialog({
           >
             Cancel
           </Button>
-          {askNoDrivers ? (
-            <Button disabled={add.isPending} onClick={() => void submit(true)}>
-              Add anyway
-            </Button>
-          ) : (
-            <Button disabled={add.isPending || chosen.length === 0 || missingDistance} onClick={() => void submit()}>
-              Add {chosen.length > 0 ? `${chosen.length} postcode${chosen.length === 1 ? "" : "s"}` : ""}
-            </Button>
-          )}
+          <Button disabled={add.isPending || chosen.length === 0 || missingDistance} onClick={() => void submit()}>
+            Add {chosen.length > 0 ? `${chosen.length} postcode${chosen.length === 1 ? "" : "s"}` : ""}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -19,8 +19,8 @@ async function order(): Promise<string> {
     [`c-${crypto.randomUUID()}`],
   )).rows[0]!.id;
   return (await pool.query<{ id: string }>(
-    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_type_reason)
-     VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 6), 10, 12, '{}'::jsonb, 'paid', 'effy', 'in_coverage') RETURNING id`,
+    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
+     VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 6), 10, 12, '{}'::jsonb, 'paid', 'effy', current_date + 1, 'next') RETURNING id`,
     [cust],
   )).rows[0]!.id;
 }

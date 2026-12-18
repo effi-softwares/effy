@@ -84,8 +84,6 @@ export async function announceMoves(moves: readonly PackageMove[], options: Anno
 export interface AnnounceOrderOptions {
   /** False when no shop's screen shows it (a refund request). */
   shops?: boolean;
-  /** True when the change frees or takes a same-day place. */
-  slots?: boolean;
   /** True when a driver holding the order's packages on an open round must see it (a cancellation). */
   drivers?: boolean;
   db?: Queryable;
@@ -126,7 +124,6 @@ export async function announceOrder(orderId: string, options: AnnounceOrderOptio
     if (options.shops ?? true) {
       for (const shopId of order.shop_ids) changes.push({ scope: "shop", shopId, kind: "orders" });
     }
-    if (options.slots) changes.push({ scope: "ops", kind: "slots" });
     if (options.drivers && order.driver_ids.length > 0) {
       for (const driverId of order.driver_ids) changes.push({ scope: "driver", driverId, kind: "work" });
       changes.push({ scope: "ops", kind: "dispatch" });

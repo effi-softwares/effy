@@ -11,7 +11,6 @@ enum class LiveKind(val wire: String) {
     ATTENTION("attention"),
     WORK("work"),
     DISPATCH("dispatch"),
-    SLOTS("slots"),
     REVIEW("review"),
 
     /** The customer's points balance changed. */

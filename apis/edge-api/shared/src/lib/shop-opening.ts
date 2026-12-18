@@ -3,7 +3,7 @@
 
 import { SHOP_CLOSED_DAYS_AHEAD, SHOP_CLOSED_DAYS_MAX, type ShopOpeningDTO, type ShopOpeningRequest } from "@effy/shared-types";
 
-import { OPERATING_TZ } from "./collection-deadline";
+import { OPERATING_TZ } from "./operating-time";
 import type { Queryable } from "./db";
 import { shopSellingSql } from "./availability";
 

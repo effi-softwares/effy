@@ -7,7 +7,8 @@ import com.effyshopping.customer.mobile.features.checkout.data.deliveryRefusalOr
 import com.effyshopping.customer.mobile.features.checkout.data.toDomain
 import com.effyshopping.customer.mobile.features.checkout.data.toRequest
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoiceRefusal
-import com.effyshopping.customer.mobile.features.checkout.domain.ChosenWindow
+import com.effyshopping.customer.mobile.features.checkout.domain.ChosenDay
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoice
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryType
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderDelivery
 import com.effyshopping.customer.mobile.features.checkout.domain.PlaceOrder
@@ -20,9 +21,8 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
 /**
- * The courier checkout at the wire: what the server sends for a courier address, what the app sends back,
- * and the refusal when they disagree. A courier quote read as an Effy quote would be a serviced order with
- * no window to pick and no way to pay.
+ * The courier checkout at the wire (133): what the server sends for a courier address, what the app sends back (the
+ * acceptance, never a day), and the refusal when they disagree.
  */
 class CourierWireTest {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
@@ -30,10 +30,7 @@ class CourierWireTest {
     companion object {
         /** What POST /commerce/v1/checkout/quote answers when a courier delivers (commerce `toQuoteDTO`). */
         const val COURIER_QUOTE_WIRE =
-            """{"postcode":"7000","serviced":true,"coverage":"courier","expiresAt":"2026-10-09T12:20:00+11:00","freeDeliveryRemainingAmount":null,"courier":{"estimate":"2–4 business days","fee":{"lines":[{"kind":"delivery","amount":"9.00"}],"totalAmount":"9.00"},"reason":"out_of_coverage"}}"""
-
-        const val NO_WINDOW_QUOTE_WIRE =
-            """{"postcode":"3121","serviced":true,"coverage":"courier","expiresAt":"2026-10-09T12:20:00+11:00","freeDeliveryRemainingAmount":"11.00","courier":{"estimate":"2–4 business days","fee":{"lines":[{"kind":"delivery","amount":"9.00"}],"totalAmount":"9.00"},"reason":"no_window"}}"""
+            """{"postcode":"7000","serviced":true,"coverage":"courier","expiresAt":"2026-10-09T12:20:00+11:00","freeDeliveryRemainingAmount":"11.00","courier":{"estimate":"usually 3-5 business days","fee":{"lines":[{"kind":"courier","amount":"9.00"}],"totalAmount":"9.00"}}}"""
     }
 
     @Test
@@ -42,28 +39,26 @@ class CourierWireTest {
         assertTrue(q.serviced)
         assertEquals(DeliveryType.COURIER, q.deliveryType)
         val courier = assertNotNull(q.courier)
-        assertEquals("2–4 business days", courier.estimate)
-        assertFalse(courier.noWindowLeft)
-        assertEquals("9.00", courier.fee.totalAmount)
-        // Whatever the shopper has (not) chosen, the fee is the courier's.
-        assertEquals("9.00", q.feeFor(null)?.totalAmount)
-        assertEquals("9.00", q.feeFor(ChosenWindow("any-slot", "2026-10-09"))?.totalAmount)
-        assertNull(q.effyWindows)
-    }
-
-    @Test
-    fun `no window left - the same shape, and the app is told to say so first`() {
-        val q = json.decodeFromString<DeliveryQuoteDTO>(NO_WINDOW_QUOTE_WIRE).toDomain()
-        assertEquals(true, q.courier?.noWindowLeft)
+        assertEquals("usually 3-5 business days", courier.estimate)
+        assertEquals("9.00", q.fee?.totalAmount)
         assertEquals("11.00", q.freeDeliveryRemainingAmount)
+        assertNull(q.effy)
     }
 
     @Test
-    fun `the intent says which type the screen showed`() {
-        fun sent(type: DeliveryType?) = json.encodeToString(CreateCheckoutIntentRequest.serializer(), PlaceOrder(addressId = "a1", deliveryType = type, shownLines = emptyList()).toRequest())
-        assertTrue(sent(DeliveryType.COURIER).contains(""""deliveryType":"courier""""), sent(DeliveryType.COURIER))
-        assertTrue(sent(DeliveryType.EFFY).contains(""""deliveryType":"effy""""))
-        assertFalse(sent(null).contains("deliveryType"), sent(null))
+    fun `the intent says which type the screen showed, the acceptance for a courier and the day for Effy`() {
+        fun sent(order: PlaceOrder) = json.encodeToString(CreateCheckoutIntentRequest.serializer(), order.toRequest())
+        val courier = sent(PlaceOrder(addressId = "a1", deliveryType = DeliveryType.COURIER, courierAccepted = true, shownLines = emptyList()))
+        assertTrue(courier.contains(""""deliveryType":"courier""""), courier)
+        assertTrue(courier.contains(""""courierAccepted":true"""), courier)
+        assertFalse(courier.contains("deliveryDate"), courier)
+        val effy = sent(
+            PlaceOrder(addressId = "a1", deliveryType = DeliveryType.EFFY, deliveryDay = ChosenDay("2026-12-21", DeliveryChoice.CHOSEN), shownLines = emptyList()),
+        )
+        assertTrue(effy.contains(""""deliveryType":"effy""""), effy)
+        assertTrue(effy.contains(""""deliveryDate":"2026-12-21""""), effy)
+        assertTrue(effy.contains(""""deliveryChoice":"chosen""""), effy)
+        assertFalse(effy.contains("courierAccepted"), effy)
     }
 
     @Test
@@ -79,20 +74,20 @@ class CourierWireTest {
         fun row(extra: String) = json.decodeFromString<OrderSummaryDTO>(
             """{"id":"o1","orderNumber":"EFY-1","status":"paid","placedAt":null,"itemCount":2,"grandTotalAmount":"19.00","currency":"AUD"$extra}""",
         ).toDomain()
-        assertEquals(OrderDelivery(DeliveryType.COURIER, "2–4 business days"), row(""","delivery":{"type":"courier","courierEstimate":"2–4 business days"}""").delivery)
-        assertEquals(OrderDelivery(DeliveryType.EFFY, null), row(""","delivery":{"type":"effy","courierEstimate":null}""").delivery)
+        assertEquals(OrderDelivery(DeliveryType.COURIER, null, "usually 3-5 business days"), row(""","delivery":{"type":"courier","date":null,"courierEstimate":"usually 3-5 business days"}""").delivery)
+        assertEquals(OrderDelivery(DeliveryType.EFFY, "2026-12-18", null), row(""","delivery":{"type":"effy","date":"2026-12-18","courierEstimate":null}""").delivery)
     }
 
     @Test
-    fun `114 - the request carries the lines shown, and the stock refusal is decoded`() {
+    fun `the request carries the lines shown, and the item-unavailable refusal is decoded (133)`() {
         val sent = json.encodeToString(
             CreateCheckoutIntentRequest.serializer(),
-            PlaceOrder(addressId = "a1", shownLines = listOf(com.effyshopping.customer.mobile.features.checkout.domain.ShownLine("v1", 2))).toRequest(),
+            PlaceOrder(addressId = "a1", deliveryType = DeliveryType.EFFY, shownLines = listOf(com.effyshopping.customer.mobile.features.checkout.domain.ShownLine("v1", 2))).toRequest(),
         )
         assertTrue(sent.contains(""""shownLines":[{"quantity":2,"variantId":"v1"}]"""), sent)
-        val refusal = """{"type":"https://effyshopping.com/problems/conflict","title":"Your cart changed","status":409,"code":"stock_changed"}"""
-        assertNotNull(com.effyshopping.customer.mobile.features.checkout.data.stockChangedOrNull(refusal))
-        assertNull(com.effyshopping.customer.mobile.features.checkout.data.stockChangedOrNull("""{"code":"promotions_changed"}"""))
+        val refusal = """{"type":"https://effyshopping.com/problems/conflict","title":"Your cart changed","status":409,"code":"item_unavailable"}"""
+        assertNotNull(com.effyshopping.customer.mobile.features.checkout.data.itemUnavailableOrNull(refusal))
+        assertNull(com.effyshopping.customer.mobile.features.checkout.data.itemUnavailableOrNull("""{"code":"promotions_changed"}"""))
     }
 
     @Test

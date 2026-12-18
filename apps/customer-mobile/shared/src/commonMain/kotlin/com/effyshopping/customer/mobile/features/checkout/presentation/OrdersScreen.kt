@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import com.effyshopping.customer.mobile.resources.lucide_package
 import com.effyshopping.customer.mobile.resources.Res
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
+import com.effyshopping.customer.mobile.core.time.EffyClock
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStage
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStageWords
 import com.effyshopping.customer.mobile.core.presentation.ProductImage
@@ -334,14 +334,10 @@ internal fun orderStageWord(order: OrderSummary): Pair<String, EffyStatusKind> =
 
 /** The arrival line - only ever as sold, only through the pinned wording. */
 internal fun orderArrivalLine(order: OrderSummary): String? {
-    order.deliveredAt?.let { at -> DeliveryWindowText.epochMillisOrNull(at)?.let { return "Delivered ${DeliveryWindowText.formatDay(DeliveryWindowText.melbourneDay(it))}" } }
+    order.deliveredAt?.let { at -> EffyClock.epochMillisOrNull(at)?.let { return "Delivered ${EffyClock.formatDay(EffyClock.melbourneDay(it))}" } }
     if (order.status in setOf("cancelled", "refunded") || order.fullyRefunded) return null
-    val delivery = order.delivery
-    if (delivery.type == DeliveryType.COURIER) {
-        return delivery.courierEstimate?.let { DeliveryTypeWords.courierEstimateSentence(it) }
-    }
-    val arrival = order.arrivals.firstOrNull() ?: return null
-    return arrivalLabel(arrival)
+    // 133: the day words, or the courier estimate - nothing when neither is on record.
+    return arrivalLabel(order.delivery).ifEmpty { null }
 }
 
 private fun statusLabel(status: String) = when (status) {

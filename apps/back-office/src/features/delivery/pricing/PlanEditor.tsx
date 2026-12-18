@@ -1,6 +1,5 @@
 import { useState } from "react"
 
-import { useQuery } from "@tanstack/react-query"
 import { Plus, X } from "lucide-react"
 
 import type { FeePlanKind, FeePlanDTO } from "@effy/shared-types"
@@ -22,7 +21,7 @@ import {
   TableRow,
 } from "@effy/design-system/ui"
 
-import { slotsQuery, useSavePlan } from "../queries"
+import { useSavePlan } from "../queries"
 import { GapList } from "./GapList"
 import { planFieldErrors, pricingError } from "./gapText"
 import { draftFrom, emptyDraft, toInput, type PlanDraft } from "./planDraft"
@@ -46,7 +45,6 @@ export function PlanEditor({
   const [fields, setFields] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const save = useSavePlan()
-  const slots = useQuery({ ...slotsQuery(), enabled: kind === "effy" })
 
   const editable = canManage && (saved === null || saved.state === "draft")
   const set = (patch: Partial<PlanDraft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -67,7 +65,7 @@ export function PlanEditor({
     }
   }
 
-  const title = saved ? saved.name : kind === "courier" ? "New courier table" : "New fee plan"
+  const title = saved ? saved.name : kind === "courier" ? "New courier plan" : "New fee plan"
   const amount = (id: keyof PlanDraft, label: string, help?: string) => (
     <div className="space-y-2">
       <Label htmlFor={`plan-${id}`}>{label}</Label>
@@ -115,8 +113,8 @@ export function PlanEditor({
             <div className="grid gap-3 sm:grid-cols-2">
               {amount(
                 "baseAmount",
-                kind === "courier" ? "Flat amount per order" : "Base",
-                kind === "effy" ? "Every delivery starts here." : undefined,
+                kind === "courier" ? "Per parcel" : "Base",
+                kind === "effy" ? "Every delivery starts here." : "Each parcel starts here; each shop's items travel as their own parcels.",
               )}
               {amount("roundingStepAmount", "Round up to", "Every fee is rounded UP to a multiple of this.")}
               {amount("floorAmount", "Minimum fee")}
@@ -127,7 +125,7 @@ export function PlanEditor({
           {kind === "effy" ? (
             <BandsSection
               title="Distance bands"
-              help="From the hub, straight line. Leave the last band's limit empty: it prices everything beyond."
+              help="From the pricing point, straight line. Leave the last band's limit empty: it prices everything beyond."
               unit="km"
               rows={draft.distanceBands.map((b) => ({ upper: b.upperKm, add: b.addAmount }))}
               editable={editable}
@@ -137,9 +135,35 @@ export function PlanEditor({
             />
           ) : null}
 
+          {kind === "courier" ? (
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">Parcels</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="plan-maxParcelKg">Heaviest parcel (kg)</Label>
+                  <Input
+                    id="plan-maxParcelKg"
+                    inputMode="decimal"
+                    disabled={!editable}
+                    value={draft.maxParcelKg}
+                    onChange={(e) => set({ maxParcelKg: e.target.value })}
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    A shop's share above it is split evenly into more parcels, each priced on its own.
+                  </p>
+                  {fieldError("maxParcelGrams")}
+                </div>
+              </div>
+            </section>
+          ) : null}
+
           <BandsSection
             title="Weight bands"
-            help="The whole basket's weight. The heaviest band also prices everything above it."
+            help={
+              kind === "courier"
+                ? "Each parcel's weight. The heaviest band must reach the heaviest parcel."
+                : "The whole basket's weight. The heaviest band also prices everything above it."
+            }
             unit="kg"
             rows={draft.weightBands.map((b) => ({ upper: b.upperKg, add: b.addAmount }))}
             editable={editable}
@@ -156,7 +180,7 @@ export function PlanEditor({
                 kind === "courier" ? "Free courier delivery over (optional)" : "Free delivery over (optional)",
                 kind === "courier"
                   ? "Off unless set. Effy's free-delivery amount never applies to courier orders."
-                  : "Goods after promotions. Waives the whole delivery charge, window surcharge included.",
+                  : "Goods after promotions. Waives the whole delivery charge.",
               )}
               {kind === "effy" ? (
                 <>
@@ -166,56 +190,6 @@ export function PlanEditor({
               ) : null}
             </div>
           </section>
-
-          {kind === "effy" ? (
-            <section className="space-y-3">
-              <h3 className="text-sm font-semibold">Window surcharges</h3>
-              <p className="text-sm text-muted-foreground">
-                Belong to this plan, not to the windows: replacing the plan never changes a window. A customer sees a
-                window's surcharge before choosing it.
-              </p>
-              {amount(
-                "todayPremiumAmount",
-                "Delivery today",
-                "Added to any window today - what makes same-day a bit dearer.",
-              )}
-              <Table className="w-full text-sm">
-                <TableHeader>
-                  <TableRow className="text-left text-muted-foreground">
-                    <TableHead className="py-1 font-normal">Window</TableHead>
-                    <TableHead className="py-1 font-normal">Adds (any day)</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(slots.data ?? [])
-                    .filter((s) => !s.anyTime)
-                    .map((s, i) => (
-                      <TableRow key={s.id} className="border-t">
-                        <TableCell className="py-2 font-mono tabular-nums">
-                          {s.startTime}–{s.endTime}
-                          {s.status !== "active" ? (
-                            <span className="ml-2 font-sans text-muted-foreground">switched off</span>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="py-2">
-                          <Input
-                            aria-label={`Surcharge for ${s.startTime}–${s.endTime}`}
-                            inputMode="decimal"
-                            className="w-28"
-                            disabled={!editable}
-                            placeholder="0.00"
-                            value={draft.slotPremiums[s.id] ?? ""}
-                            onChange={(e) => set({ slotPremiums: { ...draft.slotPremiums, [s.id]: e.target.value } })}
-                          />
-                          {fieldError(`slotPremiums.${i}.addAmount`)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                </TableBody>
-              </Table>
-              {fieldError("slotPremiums")}
-            </section>
-          ) : null}
 
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <DrawerFooter className="flex-row justify-end gap-2 p-0">

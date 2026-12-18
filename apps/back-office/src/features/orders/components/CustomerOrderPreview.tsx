@@ -1,11 +1,11 @@
 import { CircleCheck, Info } from "lucide-react"
 
-import { asapSentence, courierEstimateSentence, DELIVERY_TYPE_WORDS } from "@effy/shared-types"
+import { deliverySummary, DELIVERY_TYPE_WORDS } from "@effy/shared-types"
 import { Card } from "@effy/design-system/ui"
 
 import { cn } from "@/lib/utils"
 
-import { aud, CUSTOMER_STAGES, promiseTextFor, type OrderDetail } from "../model"
+import { aud, CUSTOMER_STAGES, type OrderDetail } from "../model"
 
 /**
  * The customer's own order screen, as they see it now: one order, its progress in their four steps, when it comes
@@ -19,19 +19,12 @@ export function CustomerOrderPreview({ order }: { order: OrderDetail }) {
   const finished = order.stage === "delivered"
   const step = CUSTOMER_STAGES[at]!
   const units = order.items.reduce((n, i) => n + i.quantity, 0)
-  const first = order.packages[0]
+  // The customer's own words for when it comes (133): "Arrives Fri 19 Dec" or the courier estimate - never a time.
   const when =
-    order.deliveryType === "courier"
-      ? order.courierEstimate
-        ? courierEstimateSentence(order.courierEstimate)
-        : null
-      : order.promise === "asap"
-        ? order.asapEstimate
-          ? asapSentence(order.asapEstimate)
-          : null
-        : first
-          ? promiseTextFor(first)
-          : null
+    deliverySummary(
+      { delivery: { type: order.deliveryType, date: order.deliveryDate, courierEstimate: order.courierEstimate } },
+      new Date(),
+    ).lines[0] ?? null
 
   return (
     <div className="grid gap-3">

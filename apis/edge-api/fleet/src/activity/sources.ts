@@ -105,11 +105,9 @@ export function driverActivitySource(driverId: string): ActivitySource {
     sql: `
       SELECT a.id::text AS id, a.created_at AS at, ${DRIVER_KIND} AS kind, a.action,
              ${staffNameSql("a.actor_sub")} AS actor,
-             concat_ws(' ', a.detail::text, z.name) AS search_text,
-             a.detail || jsonb_build_object('zoneName', z.name) AS facts
+             a.detail::text AS search_text,
+             a.detail AS facts
         FROM admin.audit_log a
-        LEFT JOIN public.delivery_zone z
-          ON a.action = 'driver.capability_granted' AND z.id::text = a.detail->>'zoneId'
        WHERE a.target_type = 'driver' AND a.target_id = $1::uuid`,
     args: [requireId(driverId, "driver")],
     actionWords: DRIVER_WORDS,

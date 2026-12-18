@@ -8,7 +8,6 @@ import { ArrowRight, BellRing } from "lucide-react"
 import { playCue } from "@effy/design-system/toast"
 import { Banner } from "@effy/web-kit/patterns"
 
-import { courierPickupLine } from "@/features/fulfillment/courierPickup"
 import { deliveredByText } from "@/features/fulfillment/orderConsole"
 import { orderListQuery } from "@/features/fulfillment/queries"
 import { consoleStore } from "@/lib/console-store"
@@ -48,7 +47,7 @@ export function NewOrderAlert() {
   if (!first) return null
 
   const items = `${first.itemCount} ${first.itemCount === 1 ? "item" : "items"}`
-  const who = first.courierPickup ? courierPickupLine(first.courierPickup) : deliveredByText(first.deliveredBy)
+  const who = deliveredByText(first.deliveredBy)
   const more = waiting.length - 1
 
   return (

@@ -31,8 +31,8 @@ async function customer() {
 async function order(customerId: string) {
   return (
     await one<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_type_reason)
-       VALUES ($1, $2, 'pending_payment', 'AUD', 40.00, 40.00, 0, '{}'::jsonb, 'effy', 'in_coverage') RETURNING id::text AS id`,
+      `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, $2, 'pending_payment', 'AUD', 40.00, 40.00, 0, '{}'::jsonb, 'effy', current_date + 1, 'next') RETURNING id::text AS id`,
       [customerId, `EFY-PT${++seq}`],
     )
   ).id;
@@ -76,7 +76,7 @@ d("074 - the points ledger against the real schema", () => {
   it("an automatic credit with a dedupe key is one credit however often it is asked for", async () => {
     const c = await customer();
     const now = new Date();
-    const ask = () => transact((tx) => credit(tx, { customerId: c, points: 300, kind: "auto_credit", reason: "courier_override_compensation", author: { kind: "system", flow: "courier_override" }, dedupeKey: `test:${c}`, now }));
+    const ask = () => transact((tx) => credit(tx, { customerId: c, points: 300, kind: "auto_credit", reason: "review_top_up", author: { kind: "system", flow: "review_upkeep" }, dedupeKey: `test:${c}`, now }));
     const first = await ask();
     const second = await ask();
     expect(second).toMatchObject({ entryId: first.entryId, created: false });
@@ -90,11 +90,11 @@ d("074 - the points ledger against the real schema", () => {
     expect(told).toEqual({ n: "1", d: "2" });
   });
 
-  it("081 - a quiet credit is the same lot, and sends no message (its caller says it)", async () => {
+  it("a quiet credit is the same lot, and sends no message", async () => {
     const c = await customer();
     const now = new Date();
     const { entryId } = await transact((tx) => credit(tx, {
-      customerId: c, points: 250, kind: "auto_credit", reason: "courier_override_compensation", author: staff,
+      customerId: c, points: 250, kind: "auto_credit", reason: "review_top_up", author: { kind: "system", flow: "review_upkeep" },
       dedupeKey: `quiet:${c}`, quiet: true, now,
     }));
     expect(await usable(pool, c, now)).toBe(250);

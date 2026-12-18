@@ -1,4 +1,4 @@
-import type { CourierPickupDTO, ParcelZone, ShopLabelCommonDTO, ShopOrderCollectionDTO, ShopParcelLabelDTO, StorageClass } from "@effy/shared-types";
+import type { ParcelZone, ShopLabelCommonDTO, ShopParcelLabelDTO, StorageClass } from "@effy/shared-types";
 // The order console's routes (`/shop/v1/orders…`) carry the order's money by operator decision; the
 // pick routes (`fulfillments/`) do not, and the two modules stay separate so that rule cannot leak. No
 // request type carries a shop id, and nothing names the payer's address (the address guard reads this directory).
@@ -78,10 +78,6 @@ export interface OrderRow {
   unavailableCount: number;
   /** The only thing a shop is told about delivery. */
   deliveredBy: "effy_driver" | "courier";
-  /** Present only when a courier collects this package from the shop. */
-  courierPickup?: CourierPickupDTO;
-  /** The run expected to collect it, when an Effy driver will (099). */
-  collection?: ShopOrderCollectionDTO;
   atRisk: boolean;
   payment: PaymentState;
   total: string;
@@ -149,10 +145,6 @@ export interface OrderDetail {
   readyBy: Date;
   /** The only thing a shop is told about delivery. */
   deliveredBy: "effy_driver" | "courier";
-  /** Present only when a courier collects this package from the shop. */
-  courierPickup?: CourierPickupDTO;
-  /** The run expected to collect it, when an Effy driver will (099). */
-  collection?: ShopOrderCollectionDTO;
   atRisk: boolean;
   delivery: FulfillmentDelivery;
   parcels: ShopParcelLabelDTO[];

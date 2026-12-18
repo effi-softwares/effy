@@ -9,14 +9,9 @@ import { taxonomyRoute } from "./routes/taxonomy"
 import { customerDetailRoute, customersIndexRoute } from "./routes/customers"
 import { deliverabilityDetailRoute, deliverabilityIndexRoute } from "./routes/deliverability"
 import { driverDetailRoute, driversIndexRoute } from "./routes/drivers"
-import { exceptionsRoute } from "./routes/exceptions"
 import { feedbackDetailRoute, feedbackIndexRoute } from "./routes/feedback"
-import { hubRoute } from "./routes/hub"
 import {
   orderDetailRoute,
-  ordersAssignmentRoundRoute,
-  ordersAssignmentsRoute,
-  ordersHandoverRoute,
   ordersIndexRoute,
   ordersDisputesRoute,
   disputeDetailRoute,
@@ -59,13 +54,9 @@ import {
 } from "./routes/messages"
 import { exportsReportRoute, handoverReportRoute } from "./routes/reports"
 import {
-  deliveryCourierRoute,
   deliveryCoverageRoute,
   deliveryDaysRoute,
   deliveryPricingRoute,
-  deliveryWindowsRoute,
-  driverWorkRoute,
-  hubSettingsRoute,
   oldAdminRoute,
   oldDeliveryRoute,
   oldOrderRulesRoute,
@@ -89,11 +80,8 @@ const routeTree = rootRoute.addChildren([
     shopsIndexRoute,
     shopDetailRoute,
     ordersIndexRoute,
-    ordersHandoverRoute,
     ordersDisputesRoute,
     disputeDetailRoute,
-    ordersAssignmentsRoute,
-    ordersAssignmentRoundRoute,
     orderDetailRoute,
     customersIndexRoute,
     customerDetailRoute,
@@ -103,18 +91,12 @@ const routeTree = rootRoute.addChildren([
     vehicleDetailRoute,
     phonesIndexRoute,
     phoneRecordRoute,
-    exceptionsRoute,
-    hubRoute,
     exportsReportRoute,
     handoverReportRoute,
     settingsIndexRoute,
     deliveryCoverageRoute,
-    deliveryCourierRoute,
     deliveryPricingRoute,
-    deliveryWindowsRoute,
     deliveryDaysRoute,
-    hubSettingsRoute,
-    driverWorkRoute,
     orderRulesRoute,
     pointsSettingsRoute,
     notificationSettingsRoute,

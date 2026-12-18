@@ -5,7 +5,7 @@ import { json, preamble, problem } from "@effy/edge-shared";
 import type { ClearVehicleCheckRequest, StaffActionResponse } from "@effy/shared-types";
 
 import { announceDispatch } from "../lib/live";
-import { SequenceActionError, clearVehicleCheck } from "../sequence/service";
+import { VehicleCheckActionError, clearVehicleCheck } from "../vehicle-checks/service";
 import { denied, guard } from "../shared/handler-support";
 
 /** The vehicle a driver found unsafe was fixed or swapped; they can be given work again. */
@@ -36,7 +36,7 @@ export const handler = async (event: AuthedEvent, context: Context): Promise<API
     const response: StaffActionResponse = { message: r.message };
     return json(200, response, scope);
   } catch (err) {
-    if (err instanceof SequenceActionError) return problem(err.status, err.code, "Not done", err.sentence, scope);
+    if (err instanceof VehicleCheckActionError) return problem(err.status, err.code, "Not done", err.sentence, scope);
     throw err;
   }
 };

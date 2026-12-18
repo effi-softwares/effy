@@ -19,10 +19,12 @@ import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoiceR
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeChanged
 import com.effyshopping.customer.mobile.features.checkout.domain.PromotionsChanged
 import com.effyshopping.customer.mobile.features.checkout.domain.ShownLine
-import com.effyshopping.customer.mobile.features.checkout.domain.StockChanged
+import com.effyshopping.customer.mobile.features.checkout.domain.ItemUnavailable
 import com.effyshopping.customer.mobile.features.checkout.domain.PhoneRequired
-import com.effyshopping.customer.mobile.features.checkout.domain.ChosenWindow
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyWindows
+import com.effyshopping.customer.mobile.features.checkout.domain.ChosenDay
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryRefusal
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryType
+import com.effyshopping.customer.mobile.features.checkout.domain.EffyDays
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryQuote
 import com.effyshopping.customer.mobile.features.checkout.domain.CreateIntent
 import com.effyshopping.customer.mobile.features.checkout.domain.PlaceOrder
@@ -82,15 +84,14 @@ sealed interface CheckoutUiState {
         val quote: DeliveryQuote? = null,
         val quoting: Boolean = false,
         /**
-         * When - the one window for the order. Never chosen for the shopper: a
-         * window is a promise about when someone will be home. Lives here so it survives the hand-off
-         * to payment and a failed payment while it is still offered; dropped when the address changes.
+         * 133: the order's day - the quote's next delivery day unless the shopper chose a later one. Lives here so it
+         * survives the hand-off to payment and a failed payment; reset when the address changes.
          */
-        val window: ChosenWindow? = null,
-        /**
-         * "as soon as possible" is chosen instead of a window. At most one of [window] / [asap].
-         */
-        val asap: Boolean = false,
+        val day: ChosenDay? = null,
+        /** 133: the shopper accepted courier delivery. Reset when the address or who delivers changes. */
+        val courierAccepted: Boolean = false,
+        /** The day sheet is open ("Choose another day"); opened again by a refused day. */
+        val choosingDay: Boolean = false,
         /**
          * What the shopper tells the driver. Starts from the selected address's saved default and
          * lives here, not in the control, so it survives the hand-off to payment and a failed payment.
@@ -130,23 +131,18 @@ sealed interface CheckoutUiState {
         /** Serviced ⇔ a quote came back for a served address. Pay is blocked otherwise. */
         val serviced: Boolean get() = quote?.serviced == true
 
-        /** The windows Effy offers this order; null when a courier delivers or the address is not served. */
-        val effyWindows: EffyWindows? get() = quote?.effyWindows?.takeIf { serviced }
+        /** Effy's days for this order; null when a courier delivers or nobody does. */
+        val effy: EffyDays? get() = quote?.effy?.takeIf { serviced }
 
-        /** Set when a courier delivers this order: then there is nothing to choose. */
+        /** Set when a courier delivers this order; the shopper accepts it. */
         val courier get() = quote?.courier?.takeIf { serviced }
 
-        /** Every delivery choice this order needs has been made. A courier order needs none. */
+        /** Delivery is settled: an Effy order has its day, a courier order has been accepted. */
         val deliveryChosen: Boolean
-            get() = courier != null || effyWindows?.let {
-                it.unavailable == null && (if (asap) it.asap != null else it.find(window) != null)
-            } == true
+            get() = if (courier != null) courierAccepted else effy != null && day != null
 
-        /**
-         * What delivery costs for what is chosen, as the lines the server priced. Null until a
-         * window is chosen. Picked, never added up: the server is the judge.
-         */
-        val deliveryFee get() = quote?.feeFor(window, asap)
+        /** The order's one delivery charge, as the server priced it - the same whichever day. */
+        val deliveryFee get() = quote?.fee
     }
 
 }
@@ -166,9 +162,9 @@ class CheckoutViewModel(
     private val handoff: PaymentHandoff,
     private val quoteDelivery: QuoteDelivery,
     private val saveAddressInstructions: SaveAddressInstructions,
-    /** 114: the payable lines the screen shows now (`shownLinesOf` over the cart the screen draws). */
+    /** The payable lines the screen shows now (`shownLinesOf` over the cart the screen draws). */
     private val shownLines: () -> List<ShownLine> = { emptyList() },
-    /** 114: re-reads the cart after the server said it changed. */
+    /** Re-reads the cart after the server said a line went off sale. */
     private val refreshCart: suspend () -> Unit = {},
 ) : ViewModel() {
 
@@ -203,13 +199,14 @@ class CheckoutViewModel(
     fun select(id: String) {
         val s = ready() ?: return
         if (s.selectedId == id) return
-        // A new address re-prices delivery, and a window belongs to the address it was quoted
+        // A new address re-prices delivery, and a day belongs to the address it was quoted
         // for - nothing chosen for one address is carried to another.
         _state.value = s.copy(
             selectedId = id,
             quote = null,
-            window = null,
-            asap = false,
+            day = null,
+            courierAccepted = false,
+            choosingDay = false,
             error = null,
             // Replaced by the new address's saved instructions, even over something the
             // shopper typed. A note is about a place - "use the side gate" carried to another building
@@ -245,42 +242,42 @@ class CheckoutViewModel(
         _state.value = s.copy(saveInstructions = save)
     }
 
-    /** Choose the one window for the order. Ignored unless the quote offers it on that day. */
-    fun setWindow(slotId: String, date: String) {
+    /** Open or close "Choose another day". */
+    fun setChoosingDay(open: Boolean) {
         val s = ready() ?: return
-        val chosen = ChosenWindow(slotId, date)
-        if (s.effyWindows?.find(chosen) == null) return
-        // A window un-chooses "as soon as possible".
-        _state.value = s.copy(window = chosen, asap = false, error = null)
+        _state.value = s.copy(choosingDay = open)
+    }
+
+    /** Choose the order's day. Ignored unless the quote offers it. */
+    fun chooseDay(date: String) {
+        val s = ready() ?: return
+        val effy = s.effy ?: return
+        if (date !in effy.choosableDays) return
+        _state.value = s.copy(day = effy.choose(date), choosingDay = false, error = null)
+    }
+
+    /** Accept (or un-accept) courier delivery. */
+    fun setCourierAccepted(accepted: Boolean) {
+        val s = ready() ?: return
+        if (s.courier == null) return
+        _state.value = s.copy(courierAccepted = accepted, error = null)
+    }
+
+    /** Today's cut-off passed while the screen was open: the next day has moved, so ask again. */
+    fun cutoffPassed() {
+        val s = ready() ?: return
+        s.selectedId?.let(::refreshQuote)
     }
 
     /**
-     * A day that cannot be bought without a time was tapped: nothing is chosen until a time is.
-     * Also how the time option is closed on a day that has no Any time window left.
-     */
-    fun clearWindow() {
-        val s = ready() ?: return
-        _state.value = s.copy(window = null, asap = false)
-    }
-
-    /** "as soon as possible": no day, no time. Ignored unless the quote offers it. */
-    fun setAsap() {
-        val s = ready() ?: return
-        if (s.effyWindows?.asap == null) return
-        _state.value = s.copy(window = null, asap = true, error = null)
-    }
-
-    /**
-     * Fold a new quote into state, keeping the window only while it is still on offer.
-     *
-     * A window that has gone is not replaced. Nothing is selected and the shopper chooses again
-     * .
+     * Fold a new quote into state: a later day the shopper chose stays while it is still choosable; otherwise the order
+     * is for the quote's next day. Courier acceptance is kept only while a courier still delivers.
      */
     private fun CheckoutUiState.Ready.withQuote(q: DeliveryQuote?): CheckoutUiState.Ready = copy(
         quote = q,
         quoting = false,
-        window = window?.takeIf { q?.effyWindows?.find(it) != null },
-        asap = asap && q?.effyWindows?.asap != null,
+        day = q?.effy?.carry(day),
+        courierAccepted = courierAccepted && q?.courier != null,
     )
 
     /**
@@ -360,7 +357,7 @@ class CheckoutViewModel(
                     _state.value = cur.copy(addresses = cur.addresses.map { if (it.id == saved.id) saved else it }, sheet = null, error = null)
                     // A different postcode is a different destination: delivery is priced again.
                     if (before?.postalCode != saved.postalCode && cur.selectedId == saved.id) {
-                        _state.value = (ready() ?: return@launch).copy(quote = null, window = null, asap = false)
+                        _state.value = (ready() ?: return@launch).copy(quote = null, day = null, courierAccepted = false)
                         refreshQuote(saved.id)
                     }
                     return@launch
@@ -399,32 +396,32 @@ class CheckoutViewModel(
         }
         // Never let a shopper pay for an address we can't deliver to.
         if (!s.serviced) {
-            _state.value = s.copy(error = CoverageWords.REFUSAL); return
-        }
-        // A same-day order needs a slot. The server refuses it regardless (`slot_required`);
-        // this only tells the shopper before the round trip.
-        if (!s.deliveryChosen) {
             _state.value = s.copy(
-                error = if (s.effyWindows?.unavailable != null) DeliveryWindowWords.NO_WINDOWS else "Choose a delivery time to continue.",
+                error = if (s.quote?.refusal == DeliveryRefusal.NoDeliveryDay) DeliveryDayWords.NO_DELIVERY_DAY else CoverageWords.REFUSAL,
             )
             return
         }
+        // A courier order is accepted first. The server refuses it regardless (`courier_not_accepted`).
+        if (!s.deliveryChosen) {
+            _state.value = s.copy(error = "${DeliveryDayWords.ACCEPT_COURIER} to continue.")
+            return
+        }
+        val deliveryType = s.quote?.deliveryType ?: return
         val order = PlaceOrder(
             addressId = addressId,
             billingAddressId = s.effectiveBillingId,
             deliveryInstructions = s.instructions.toInstructions(),
-            // One window for an Effy order; a courier order has nothing to choose.
-            deliveryWindow = s.window.takeIf { s.courier == null && !s.asap },
-            // "as soon as possible", sent instead of a window.
-            asap = s.courier == null && s.asap,
             // Who delivers, as this screen shows it. The server refuses a mismatch, unpaid.
-            deliveryType = s.quote?.deliveryType,
+            deliveryType = deliveryType,
+            // 133: the day shown (kept or chosen) for an Effy order; the acceptance for a courier one.
+            deliveryDay = s.day.takeIf { deliveryType == DeliveryType.EFFY },
+            courierAccepted = deliveryType == DeliveryType.COURIER && s.courierAccepted,
             // "the most I can": the balance. If that is more than the order needs, the server says
             // so with the most it will take, and that is sent instead (below).
             pointsToUse = if (s.usePoints) s.points?.usable ?: 0 else 0,
             // The delivery total on screen. A different one at the server is refused unpaid.
             shownDeliveryAmount = s.deliveryFee?.totalAmount,
-            // 114: the lines on screen. A basket the server cannot sell and hold now is refused unpaid.
+            // The lines on screen. A line that went off sale is refused unpaid (`item_unavailable`).
             shownLines = shownLines(),
         )
         _state.value = s.copy(paying = true, error = null)
@@ -458,11 +455,11 @@ class CheckoutViewModel(
                 )
                 if (refused.reason == PointsRefusal.BalanceChanged) refreshQuote(addressId)
                 return@launch
-            } catch (changed: StockChanged) {
-                // 114: the cart changed while paying (another shopper took stock). Nothing was held or
-                // charged; the cart is re-read - its lines say what changed - and the shopper pays again.
+            } catch (changed: ItemUnavailable) {
+                // A line went off sale while paying. Nothing was charged; the cart is re-read - its lines say what
+                // changed - and the shopper pays again.
                 val cur = ready() ?: return@launch
-                _state.value = cur.copy(paying = false, error = CheckoutWords.STOCK_CHANGED)
+                _state.value = cur.copy(paying = false, error = CheckoutWords.ITEM_UNAVAILABLE)
                 runCatching { refreshCart() }
                 refreshQuote(addressId)
                 return@launch
@@ -485,20 +482,20 @@ class CheckoutViewModel(
                 _state.value = (ready() ?: return@launch).copy(paying = false, error = AddressPhone.NEEDED)
                 return@launch
             } catch (refused: DeliveryChoiceRefused) {
-                // The window could not be honoured. Nothing has been charged and no payment
-                // exists. The choice is not replaced: the shopper is told, shown what is on offer
-                // now, and chooses again.
+                // Delivery changed under the shopper (the day, who delivers, or no day is open). Nothing has been
+                // charged and no payment exists: the shopper is told, shown what is on offer now, and confirms again.
                 val cur = ready() ?: return@launch
-                // The window is dropped whenever the refusal is about it, and never replaced - and
-                // when who delivers has changed: nothing chosen for the old answer is kept.
-                val cleared = if (refused.reason == DeliveryChoiceRefusal.SlotRequired) cur else cur.copy(window = null, asap = false)
+                val dayRefused = refused.reason == DeliveryChoiceRefusal.DayFull || refused.reason == DeliveryChoiceRefusal.DeliveryDayChanged
+                val cleared = if (refused.reason == DeliveryChoiceRefusal.DeliveryTypeChanged) cur.copy(courierAccepted = false) else cur
                 _state.value = cleared.withQuote(refused.quote ?: cur.quote).copy(
                     paying = false,
+                    // A refused day opens the day sheet on the fresh days (US2/US3).
+                    choosingDay = dayRefused,
                     error = when (refused.reason) {
-                        DeliveryChoiceRefusal.SlotUnavailable -> "That delivery time is no longer available. Please choose another."
-                        DeliveryChoiceRefusal.SlotRequired -> "Choose a delivery time to continue."
-                        DeliveryChoiceRefusal.DateUnavailable -> "That delivery day is no longer available. Please choose another."
-                        DeliveryChoiceRefusal.NoWindowsAvailable -> DeliveryWindowWords.NO_WINDOWS
+                        DeliveryChoiceRefusal.DeliveryDayChanged -> DeliveryDayWords.DAY_CHANGED
+                        DeliveryChoiceRefusal.DayFull -> DeliveryDayWords.DAY_FULL
+                        DeliveryChoiceRefusal.NoDeliveryDay -> DeliveryDayWords.NO_DELIVERY_DAY
+                        DeliveryChoiceRefusal.CourierNotAccepted -> "${DeliveryDayWords.ACCEPT_COURIER} to continue."
                         DeliveryChoiceRefusal.DeliveryTypeChanged -> DeliveryTypeWords.TYPE_CHANGED
                     },
                 )

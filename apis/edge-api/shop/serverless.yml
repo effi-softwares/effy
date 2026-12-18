@@ -396,18 +396,6 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
 
-  fulfillmentCourierHandoverV1:
-    handler: src/functions/fulfillment-courier-handover-v1-post.handler
-    description: The courier collected this parcel from the shop — own shop, booked pickups only — 080
-    events:
-      - httpApi:
-          method: POST
-          path: /shop/v1/fulfillments/{id}/courier-handover
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/edge/authorizer/shop_id}
-
-  # The order console: carries the order's money, tags, notes and history. Same gate as fulfilment.
   ordersListV1:
     handler: src/functions/orders-list-v1-get.handler
     description: Order console list — server-side search/filters/sort/paging + per-state counts — 057 A3

@@ -23,7 +23,6 @@ import { NeedsYou } from "./NeedsYou"
 import { OrdersToday } from "./OrdersToday"
 import { JustHappened, OrdersFlow, PickingNow, SellingToday, Shortcuts } from "./Panels"
 import { printLists, QuickActionsSheet } from "./QuickActionsSheet"
-import { RunLine } from "./RunLine"
 import { StatusBrief } from "./StatusBrief"
 import { todayQuery } from "./queries"
 import { useNow } from "./useNow"
@@ -59,9 +58,14 @@ export function TodayScreen() {
     if (sales.isError) parts.push("Sales couldn’t load")
     else if (figures && sales.data) {
       const orders = Number(figures.orders.value)
-      parts.push(orders === 0 ? "No orders yet" : `${money(figures.revenue.value, sales.data.currency)} from ${plural(orders, "order")} so far`)
+      parts.push(
+        orders === 0
+          ? "No orders yet"
+          : `${money(figures.revenue.value, sales.data.currency)} from ${plural(orders, "order")} so far`,
+      )
     }
-    if (!online && today.dataUpdatedAt > 0) parts.push(`last updated ${relativeTime(new Date(today.dataUpdatedAt).toISOString(), clientNow)}`)
+    if (!online && today.dataUpdatedAt > 0)
+      parts.push(`last updated ${relativeTime(new Date(today.dataUpdatedAt).toISOString(), clientNow)}`)
     return parts.join(" · ")
   }, [data, figures, sales.data, sales.isError, online, today.dataUpdatedAt, clientNow])
 
@@ -104,7 +108,6 @@ export function TodayScreen() {
             <StatusBrief brief={brief} coming={coming} now={now} timezone={data?.timezone ?? OPERATING_TZ} />
             <div className="ef-board-layout">
               <div className="ef-board-main">
-                <RunLine today={data} now={now} />
                 <OrdersFlow today={data} />
                 <OrdersToday sales={sales.data} failed={sales.isError} today={data} />
                 <div data-order={6} className="grid grid-cols-2 gap-x-10 gap-y-9 max-lg:grid-cols-1">

@@ -37,8 +37,8 @@ describe.skipIf(!RUN)("130 - card disputes in back-office", () => {
       `INSERT INTO public.customer (cognito_sub, email, given_name, family_name) VALUES ('dc', 'dc@example.com', 'Priya', 'Shah') RETURNING id`,
     )).rows[0]!.id;
     orderId = (await pool.query<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_type_reason)
-       VALUES ($1, 'EFY-DSP1', 'paid', 30, 30, '{}'::jsonb, now(), 'effy', 'in_coverage') RETURNING id`, [c],
+      `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, 'EFY-DSP1', 'paid', 30, 30, '{}'::jsonb, now(), 'effy', current_date + 1, 'next') RETURNING id`, [c],
     )).rows[0]!.id;
     const dispute = async (pdi: string, status: string, due: string | null, ended: boolean) => (await pool.query<{ id: string }>(
       `INSERT INTO public.payment_dispute (provider_dispute_id, payment_intent_id, order_id, amount, currency, reason, status,

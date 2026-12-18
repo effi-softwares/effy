@@ -2,7 +2,6 @@
 // picking, what missed its driver, what is selling and what the catalogue needs. Live rows, counted on each read, like
 // the rest of Today. A shop's own rows only: every statement is keyed on `$1` = the shop.
 import { packageStatuses, query } from "@effy/edge-shared";
-import { COURIER_COLLECTION_SQL } from "@effy/edge-shared/delivery";
 import { OPERATING_TZ, PACKAGE_STATUSES, type DeliveredBy, type PackageStatus } from "@effy/shared-types";
 
 import { DELIVERED_BY_SQL } from "../lib/delivered-by";
@@ -205,41 +204,4 @@ export async function readCatalogCounts(shopId: string): Promise<{ missingDetail
   const res = await query<{ missing: number; in_review: number; sent_back: number }>(SELECT_CATALOG, [shopId]);
   const r = res.rows[0];
   return { missingDetails: r?.missing ?? 0, inReview: r?.in_review ?? 0, sentBack: r?.sent_back ?? 0 };
-}
-
-/** Today's courier pickups from this shop: the latest live consignment of each parcel booked for today. */
-const SELECT_PICKUPS = `
-SELECT to_char(cc.pickup_from, 'HH24:MI') AS pickup_from,
-       to_char(cc.pickup_to, 'HH24:MI') AS pickup_to,
-       cs.courier_name,
-       COUNT(*)::int AS parcels,
-       COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.carrier_handoff h WHERE h.shop_fulfillment_id = sf.id))::int AS handed_over
-  FROM public.shop_fulfillment sf
-  JOIN public."order" o ON o.id = sf.order_id
-  JOIN LATERAL (
-    SELECT c.* FROM public.courier_consignment c
-     WHERE c.shop_fulfillment_id = sf.id AND c.state <> 'cancelled'
-     ORDER BY c.created_at DESC
-     LIMIT 1
-  ) cc ON true
-  LEFT JOIN public.courier_service cs ON cs.id = COALESCE(cc.courier_service_id, o.courier_service_id)
- WHERE sf.shop_id = $1::uuid
-   AND ${COURIER_COLLECTION_SQL("o")} = 'supplier'
-   AND cc.pickup_date = (now() AT TIME ZONE '${OPERATING_TZ}')::date
- GROUP BY 1, 2, 3
- ORDER BY 1 NULLS LAST, 3
-`;
-
-export interface PickupRow {
-  /** "HH:MM" on the shop's clock, or null. */
-  from: string | null;
-  to: string | null;
-  courierName: string | null;
-  parcels: number;
-  handedOver: number;
-}
-
-export async function readPickupsToday(shopId: string): Promise<PickupRow[]> {
-  const res = await query<{ pickup_from: string | null; pickup_to: string | null; courier_name: string | null; parcels: number; handed_over: number }>(SELECT_PICKUPS, [shopId]);
-  return res.rows.map((r) => ({ from: r.pickup_from, to: r.pickup_to, courierName: r.courier_name, parcels: r.parcels, handedOver: r.handed_over }));
 }

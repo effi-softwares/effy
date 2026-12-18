@@ -1,7 +1,7 @@
 // 113: erasing a customer whose deletion date has passed (FR-009 to FR-019). One account, one transaction: everything
 // below happens, or nothing does and the account is still `closing` for the next run. Safe to run twice.
 //
-// ⚠ NO ORDER IS DELETED. promotion_use, order_promotion, points_entry, refund, round_stop and delivery_override all hold
+// ⚠ NO ORDER IS DELETED. promotion_use, order_promotion, points_entry, refund and round_stop all hold
 // `order` with ON DELETE RESTRICT, and refunds are money records. Every order is stripped instead (FR-010a, FR-013),
 // once it is finished; an order still on its way keeps its address until a later run (`scrubFinishedOrders`).
 //
@@ -9,7 +9,6 @@
 // every text column in the database afterwards, so a new table with a customer column fails that test until it is here.
 import { ERASED_CUSTOMER_WORD } from "@effy/shared-types"
 import type { Queryable } from "@effy/edge-shared"
-import { clearLabelsForErasure } from "@effy/edge-shared/delivery"
 import { forfeit } from "@effy/edge-shared/points"
 
 import type { Fingerprints } from "./fingerprint"
@@ -73,14 +72,14 @@ export const REFUND_MESSAGE_REMOVED = "Removed when the customer deleted their a
 
 /**
  * The scrub of an erased customer's orders that are finished and not yet scrubbed (`delivery_note` or a street key
- * still there). Returns the courier label keys cleared, for the caller to delete from the bucket after the commit.
+ * still there). Returns how many it scrubbed.
  */
 async function scrubOrders(
   tx: Queryable,
   where: string,
   args: unknown[],
   limit = 1000,
-): Promise<{ orders: number; labelKeys: string[] }> {
+): Promise<{ orders: number }> {
   const ids = (
     await tx.query<{ id: string }>(
       `SELECT o.id::text AS id FROM public."order" o
@@ -88,8 +87,8 @@ async function scrubOrders(
           AND (o.delivery_note IS NOT NULL OR o.delivery_handover IS NOT NULL
                OR EXISTS (SELECT 1 FROM jsonb_object_keys(o.delivery_address) k WHERE k <> ALL(${KEEP_ADDRESS_KEYS}))
                OR EXISTS (SELECT 1 FROM jsonb_object_keys(COALESCE(o.billing_address, '{}'::jsonb)) k WHERE k <> ALL(${KEEP_ADDRESS_KEYS}))
-               OR EXISTS (SELECT 1 FROM public.shop_fulfillment f JOIN public.courier_consignment cc ON cc.shop_fulfillment_id = f.id
-                           WHERE f.order_id = o.id AND cc.label_key IS NOT NULL)
+               -- 133: a staff change of the delivery day keeps its reason (free text).
+               OR EXISTS (SELECT 1 FROM public.order_delivery_day_change dd WHERE dd.order_id = o.id AND dd.reason IS NOT NULL)
                OR EXISTS (SELECT 1 FROM public.round_stop s JOIN public.delivery_proof p ON p.stop_id = s.id
                            WHERE s.order_id = o.id AND p.note IS NOT NULL)
                OR EXISTS (SELECT 1 FROM public.refund_request rr WHERE rr.order_id = o.id AND rr.message <> $${args.length + 1})
@@ -100,7 +99,7 @@ async function scrubOrders(
       [...args, REFUND_MESSAGE_REMOVED, limit],
     )
   ).rows.map((r) => r.id)
-  if (ids.length === 0) return { orders: 0, labelKeys: [] }
+  if (ids.length === 0) return { orders: 0 }
 
   await tx.query(
     `UPDATE public."order" o
@@ -118,15 +117,15 @@ async function scrubOrders(
        FROM public.round_stop s WHERE p.stop_id = s.id AND s.order_id = ANY($1::uuid[]) AND p.note IS NOT NULL`,
     [ids],
   )
-  // Courier labels through their one writer (080's consignment.ts).
-  const labelKeys = await clearLabelsForErasure(tx, ids)
-  return { orders: ids.length, labelKeys }
+  // 133: a staff change of the delivery day keeps its staff-written reason; the change stays, the words go.
+  await tx.query(`UPDATE public.order_delivery_day_change SET reason = $2 WHERE order_id = ANY($1::uuid[]) AND reason IS NOT NULL`, [
+    ids, REFUND_MESSAGE_REMOVED,
+  ])
+  return { orders: ids.length }
 }
 
 export interface ErasureOutcome {
   pointsForfeited: number
-  /** Courier label files to delete from the media bucket once this commits. */
-  labelKeys: string[]
   /** 122: this erasure owes the customer the last email (stamped here, so it is sent at most once). */
   notify: boolean
 }
@@ -185,7 +184,7 @@ export async function eraseCustomer(
   }
 
   // 3. Their orders, once finished (an order still on its way keeps its address until a later run).
-  const scrubbed = await scrubOrders(tx, `o.customer_id = $1`, [c.customerId])
+  await scrubOrders(tx, `o.customer_id = $1`, [c.customerId])
 
   // 4. Security records for a barred account only (FR-016).
   if (c.barred && fingerprints) {
@@ -224,11 +223,11 @@ export async function eraseCustomer(
   // 7. Their analytics, deleted at the provider by the same run or a later one (122 FR-019).
   await tx.query(`INSERT INTO public.analytics_deletion (customer_id) VALUES ($1) ON CONFLICT (customer_id) DO NOTHING`, [c.customerId])
 
-  return { pointsForfeited, labelKeys: scrubbed.labelKeys, notify: (stamped.rowCount ?? 0) > 0 }
+  return { pointsForfeited, notify: (stamped.rowCount ?? 0) > 0 }
 }
 
 /** Erased customers' orders that were on their way at erasure and have since finished: the same scrub (FR-013). */
-export async function scrubFinishedOrders(tx: Queryable, limit = 200): Promise<{ orders: number; labelKeys: string[] }> {
+export async function scrubFinishedOrders(tx: Queryable, limit = 200): Promise<{ orders: number }> {
   return scrubOrders(
     tx,
     `EXISTS (SELECT 1 FROM public.customer c WHERE c.id = o.customer_id AND c.closure_state = 'erased')`,

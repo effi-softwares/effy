@@ -216,8 +216,8 @@ d("the inbox (110)", () => {
   it("says which order an item is about and its number; a run by itself; nothing for the rest (123)", async () => {
     const customer = (await pool.query<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('c-t1', 't1@example.com') RETURNING id`)).rows[0]!.id;
     const order = (await pool.query<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_type_reason)
-       VALUES ($1, 'EFY-THREAD', 10, 12, '{}'::jsonb, 'paid', 'effy', 'in_coverage') RETURNING id`, [customer],
+      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, 'EFY-THREAD', 10, 12, '{}'::jsonb, 'paid', 'effy', current_date + 1, 'next') RETURNING id`, [customer],
     )).rows[0]!.id;
     await about("c-t1", ["order_paid", "order_ready"], order);
     await note("c-t1", "points_credited");

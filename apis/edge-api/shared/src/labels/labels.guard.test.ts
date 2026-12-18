@@ -52,26 +52,6 @@ describe("096 — the bag record's one writers", () => {
   it.each(["label_read", "label_print", "tax_document", "package_handover"])("%s is never updated or deleted", (table) =>
     expect(changers(table)).toEqual([]));
 
-  it("every driver or fleet hand-over judges completeness through expectedParcels + accountFor", () => {
-    const recording = sources.filter((s) => /^(driver|fleet)\//.test(s.file) && /\brecordHandovers\(/.test(s.src));
-    expect(recording.length).toBeGreaterThan(0);
-    const without = recording
-      .filter((s) => !(s.file in PER_SCAN))
-      .filter((s) => !/\bexpectedParcels\(/.test(s.src) || !/\baccountFor\(/.test(s.src))
-      .map((s) => s.file);
-    expect(without).toEqual([]);
-  });
-
-  /** The one exception: the hub station checks in one bag per read; the run closes when `bagsToCheckIn` is empty. */
-  const PER_SCAN: Record<string, RegExp> = { "fleet/src/hub/service.ts": /\bbagsToCheckIn\(/ };
-  it("the hub station judges each scan against what the run still owes (bagsToCheckIn)", () => {
-    for (const [file, needs] of Object.entries(PER_SCAN)) {
-      const src = sources.find((s) => s.file === file)?.src;
-      expect(src, `${file} is exempted but does not exist — remove it`).toBeDefined();
-      expect(needs.test(src!)).toBe(true);
-    }
-  });
-
   /** A shop sees its own bags' records but never a driver's name. */
   it("no shop route reads a driver's name alongside a read or hand-over", () => {
     const leaking = sources

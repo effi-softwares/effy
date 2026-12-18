@@ -31,9 +31,9 @@ async function makeOrder(handover: string | null, note: string | null): Promise<
   );
   const o = await pool.query<{ id: string }>(
     `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount,
-                                 delivery_address, status, delivery_handover, delivery_note, delivery_type, delivery_type_reason)
+                                 delivery_address, status, delivery_handover, delivery_note, delivery_type, delivery_date, delivery_choice)
      VALUES ($1, 'EFY-' || substr(md5(random()::text), 1, 6), 10, 12, '{"line1":"1 Test St"}'::jsonb,
-             'paid', $2, $3, 'effy', 'in_coverage') RETURNING id`,
+             'paid', $2, $3, 'effy', current_date + 1, 'next') RETURNING id`,
     [c.rows[0]!.id, handover, note],
   );
   return o.rows[0]!.id;

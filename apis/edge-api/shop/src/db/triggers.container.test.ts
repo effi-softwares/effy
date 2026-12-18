@@ -46,8 +46,8 @@ describe.skipIf(!RUN)("shop_ops triggers — real PostgreSQL, real migrations", 
   async function paidOrder(number: string): Promise<{ orderId: string; fulfillmentId: string }> {
     const o = await pool.query<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount,
-         delivery_fee_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_type_reason)
-       VALUES ($1,$2,'pending_payment',30,0,30,'{"recipientName":"Ada"}'::jsonb, now(), 'effy', 'in_coverage') RETURNING id`,
+         delivery_fee_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1,$2,'pending_payment',30,0,30,'{"recipientName":"Ada"}'::jsonb, now(), 'effy', current_date + 1, 'next') RETURNING id`,
       [CUST, number],
     );
     const orderId = o.rows[0]!.id;

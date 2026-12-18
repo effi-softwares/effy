@@ -1,11 +1,11 @@
-import { ADMIN_ORDER_DELIVERY_FILTERS, ADMIN_ORDER_PROMISE_FILTERS } from "@effy/shared-types"
+import { ADMIN_ORDER_DELIVERY_FILTERS } from "@effy/shared-types"
 import { defineListSearch, searchFilter } from "@effy/web-kit/data-table"
 
 /**
  * Back-office Orders' view, in the address (103). Mirrors the orders service's `ORDER_LIST_SPEC`: a keyset
  * list, newest first, so a reload past page 1 starts again from the newest.
  */
-export const ORDER_LIST_VIEWS = ["driver", "handover", "arrival", "refund", "courier"] as const
+export const ORDER_LIST_VIEWS = ["arrival", "refund"] as const
 export type OrderListView = "all" | (typeof ORDER_LIST_VIEWS)[number]
 
 export const ORDER_LIST_STATUSES = ["paid", "canceled", "failed"] as const
@@ -24,7 +24,7 @@ export const ordersList = defineListSearch({
   filters: {
     view: searchFilter.oneOf(ORDER_LIST_VIEWS),
     deliveryType: searchFilter.oneOf(ADMIN_ORDER_DELIVERY_FILTERS),
-    promise: searchFilter.oneOf(ADMIN_ORDER_PROMISE_FILTERS),
+    deliveryDay: searchFilter.day,
     status: searchFilter.oneOf(ORDER_LIST_STATUSES),
     shopId: searchFilter.uuid,
     placedFrom: searchFilter.day,

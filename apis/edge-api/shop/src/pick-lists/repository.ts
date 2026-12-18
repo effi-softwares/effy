@@ -1,8 +1,7 @@
 // Printable pick lists: no money, because sheets get left on benches.
 import { query } from "@effy/edge-shared";
-import type { CourierPickupDTO, StorageClass } from "@effy/shared-types";
+import type { StorageClass } from "@effy/shared-types";
 
-import { courierPickups, pickupOf } from "../lib/courier-pickup";
 
 import { DELIVERED_BY_SQL, type DeliveredBy } from "../lib/delivered-by";
 
@@ -14,10 +13,8 @@ export interface PickListRow {
   orderNumber: string;
   customerName: string;
   paidAt: Date;
-  /** Who takes it away, never "same-day" or "standard". */
+  /** Who takes it away - never a day, a time or a fee. */
   deliveredBy: DeliveredBy;
-  /** Present only when a courier collects this package from the shop. */
-  courierPickup?: CourierPickupDTO;
   lines: Array<{ name: string; variantLabel: string | null; variantCode: string | null; sku: string | null; quantity: number; storageClass: StorageClass }>;
 }
 
@@ -71,9 +68,7 @@ export async function readPickLists(
     query<{ n: number }>(COUNT_AWAITING, [shopId]),
   ]);
 
-  const pickups = await courierPickups(shopId, rows.rows.map((r) => r.fulfillment_id));
   const lists = rows.rows.map((r) => ({
-    ...pickupOf(pickups, r.fulfillment_id),
     fulfillmentId: r.fulfillment_id,
     orderNumber: r.order_number,
     customerName: r.customer_name,

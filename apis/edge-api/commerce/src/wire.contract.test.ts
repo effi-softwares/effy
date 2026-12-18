@@ -103,44 +103,33 @@ describe("payment methods and billing details", () => {
 });
 
 describe("the delivery quote", () => {
-  // 12:20 Melbourne (AEST) less the 30-minute validity.
-  const now = new Date("2026-08-24T01:50:00Z");
-  const slot = {
-    id: "33333333-3333-3333-3333-333333333333", date: "2026-08-24",
-    start: new Date("2026-08-24T07:00:00Z"), end: new Date("2026-08-24T09:00:00Z"), cutoff: new Date("2026-08-24T03:00:00Z"),
-  };
+  // 10:20 on Effy's clock (AEST, +10:00), before the 11:00 cut-off; the quote is good for 30 minutes.
+  const now = new Date("2026-08-24T00:20:00Z");
 
   /** Only the lines and the total reach the wire. */
-  const priced = (totalCents: number, withoutPremiumCents = totalCents) => ({
-    planId: "p", planName: "P", slotId: null, windowIsToday: false, breakdown: {}, totalCents,
-    lines: [
-      { kind: "delivery", cents: withoutPremiumCents },
-      ...(totalCents > withoutPremiumCents ? [{ kind: "window_surcharge", cents: totalCents - withoutPremiumCents }] : []),
-    ],
-  });
+  const priced = (kind: string, totalCents: number) => ({ planId: "p", planName: "P", breakdown: {}, totalCents, lines: [{ kind, cents: totalCents }] });
 
-  const effy = (over: Record<string, unknown>) => ({
-    serviced: true, coverage: "effy", zoneId: null, shopIds: ["a-shop", "b-shop"], baseFee: priced(600), freeDeliveryRemainingCents: null, ...over,
-  }) as unknown as QuoteResult;
-  const day = (date: string, isToday: boolean, windows: unknown[], closedReason: string | null) => ({ date, isToday, nonDelivery: false, windows, closedReason });
-
-  it("windows on offer - byte for byte: one fee per window, every time with the Melbourne offset, nothing about suppliers", () => {
-    const q = effy({
-      freeDeliveryRemainingCents: 2600,
-      effyWindows: {
-        days: [day("2026-08-24", true, [slot], null), day("2026-08-25", false, [], "full")],
-        fees: new Map([[`${slot.id}|2026-08-24`, priced(1100, 600)]]),
-        unavailable: null,
-      },
-    });
+  it("Effy days - byte for byte: the next day, the cut-off while it is today, the choosable days, one fee; nothing about warehouses", () => {
+    const q = {
+      serviced: true, coverage: "effy", shopIds: ["a-shop", "b-shop"], nextDay: "2026-08-24", cutoffAt: new Date("2026-08-24T01:00:00Z"),
+      choosableDays: ["2026-08-24", "2026-08-25", "2026-08-27"], fee: priced("delivery", 600), freeDeliveryRemainingCents: 2600,
+      dayInputs: { load: new Map([["2026-08-26", 80]]) },
+    } as unknown as QuoteResult;
     const got = JSON.stringify(toQuoteDTO("3121", q, now));
     expect(got).toBe(kotlinFixture(DELIVERY, "DELIVERY_QUOTE_WIRE"));
-    expect(got).not.toMatch(/shop|package|pkg-/);
+    expect(got).not.toMatch(/shop|package|load|limit/);
   });
 
-  it("no window anywhere - byte for byte", () => {
-    const q = effy({ effyWindows: { days: [day("2026-08-24", true, [], "closed")], fees: new Map(), unavailable: "no_windows" } });
-    expect(JSON.stringify(toQuoteDTO("3121", q, now))).toBe(kotlinFixture(DELIVERY, "DELIVERY_QUOTE_NO_WINDOWS_WIRE"));
+  it("courier - byte for byte: the estimate and one courier line", () => {
+    const q = {
+      serviced: true, coverage: "courier", estimate: "usually 3-5 business days", fee: priced("courier", 2300), freeDeliveryRemainingCents: null,
+    } as unknown as QuoteResult;
+    expect(JSON.stringify(toQuoteDTO("7000", q, now))).toBe(kotlinFixture(DELIVERY, "DELIVERY_QUOTE_COURIER_WIRE"));
+  });
+
+  it("no delivery day - byte for byte", () => {
+    expect(JSON.stringify(toQuoteDTO("3121", { serviced: false, coverage: "none", refusal: "no_delivery_day" }, now)))
+      .toBe(kotlinFixture(DELIVERY, "DELIVERY_QUOTE_NO_DAY_WIRE"));
   });
 });
 
@@ -153,10 +142,10 @@ describe("an order line", () => {
         get: async () => ({
           id: "11111111-1111-4111-8111-111111111111", order_number: "EFY-1", status: "paid", placed_at: null, delivery_address: {}, billing_address: null,
           delivery_handover: null, delivery_note: null, item_subtotal_amount: "13.00", discount_amount: "0.00", promo_code: null, delivery_discount_amount: "0.00", promotions: null,
-          delivery_fee_amount: "0.00", delivery_fee_lines: [], delivery_type: "effy", delivery_promise: "window", grand_total_amount: "13.00", currency: "AUD", payment_status: "succeeded",
+          delivery_fee_amount: "0.00", delivery_fee_lines: [], delivery_type: "effy", delivery_date: "2026-10-06", grand_total_amount: "13.00", currency: "AUD", payment_status: "succeeded",
         }),
         items: async () => [{ order_item_id: "1a2b3c4d-0000-0000-0000-000000000009", product_id: EGGS, variant_id: "v1", variant_label: null, age_restricted: false, product_name: "Free Range Eggs 12pk", unit_price_amount: "6.50", quantity: 2, line_subtotal_amount: "13.00", discount_amount: "0.00", image_key: null, image_widths: null }],
-        fulfillments: async () => [], shortfalls: async () => [], arrivals: async () => [], paymentMethod: async () => null, refunds: async () => [], list: async () => [],
+        fulfillments: async () => [], shortfalls: async () => [], paymentMethod: async () => null, refunds: async () => [], list: async () => [],
       },
       imageAddress: async () => null,
     });

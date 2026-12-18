@@ -1,20 +1,11 @@
 import type {
-  ConsignmentEventInput,
-  ConsignmentInput,
-  ConsignmentLabelUploadDTO,
-  CourierCollectionInput,
   AdminOrderDetailDTO,
   AdminOrdersTodayDTO,
   AdminOrderViewCountsDTO,
-  DeliveryMovePreviewDTO,
-  DeliveryMoveRequest,
-  DeliveryMoveResponse,
-  DeliveryType,
   AdminOrderListResponse,
-  CourierParcelListDTO,
-  RecordArrivalRequest,
-  RecordHandoffRequest,
   AdminLookupDTO,
+  ChangeDeliveryDayRequest,
+  DeliveryDayOptionsDTO,
   DeliveryDetailsChangeRequest,
 } from "@effy/shared-types"
 
@@ -25,18 +16,18 @@ import { api } from "@/lib/api"
 import type { OrderListParams } from "./model"
 
 /** For the quick reads outside the list (the command palette's search, the overview's counts). */
-function encodeListQuery({ q, status, deliveryType, promise }: OrderListParams): string {
+function encodeListQuery({ q, status, deliveryType, deliveryDay }: OrderListParams): string {
   const params = new URLSearchParams()
   if (q && q.trim()) params.set("q", q.trim())
   if (status) params.set("status", status)
   if (deliveryType) params.set("deliveryType", deliveryType)
-  if (promise) params.set("promise", promise)
+  if (deliveryDay) params.set("deliveryDay", deliveryDay)
   return params.toString()
 }
 
 export async function getOrderViewCounts(params: OrderListParams): Promise<AdminOrderViewCountsDTO> {
-  const { q, deliveryType, promise } = params
-  const qs = encodeListQuery({ q, deliveryType, promise })
+  const { q, deliveryType, deliveryDay } = params
+  const qs = encodeListQuery({ q, deliveryType, deliveryDay })
   return api.get<AdminOrderViewCountsDTO>(`/orders/v1/summary/views${qs ? `?${qs}` : ""}`)
 }
 
@@ -72,70 +63,17 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO> {
   return api.get<AdminOrderDetailDTO>(`/orders/v1/orders/${orderId}`)
 }
 
-export async function recordHandoff(fulfillmentId: string, body: RecordHandoffRequest): Promise<unknown> {
-  return api.post(`/orders/v1/fulfillments/${fulfillmentId}/handoff`, body)
-}
-
-export async function recordArrival(fulfillmentId: string, body: RecordArrivalRequest): Promise<unknown> {
-  return api.post(`/orders/v1/fulfillments/${fulfillmentId}/arrival`, body)
-}
-
-export function saveConsignment(
-  fulfillmentId: string,
-  body: ConsignmentInput,
-): Promise<{ consignmentId: string; created: boolean }> {
-  return api.put(`/orders/v1/fulfillments/${fulfillmentId}/consignment`, body)
-}
-
-export function recordConsignmentStep(
-  fulfillmentId: string,
-  body: ConsignmentEventInput,
-): Promise<{ orderFinished: boolean }> {
-  return api.post(`/orders/v1/fulfillments/${fulfillmentId}/consignment/events`, body)
-}
-
-export async function uploadConsignmentLabel(fulfillmentId: string, file: File): Promise<string> {
-  const target = await api.post<ConsignmentLabelUploadDTO>(
-    `/orders/v1/fulfillments/${fulfillmentId}/consignment/label`,
-    {
-      contentType: file.type,
-      fileSize: file.size,
-    },
-  )
-  const res = await fetch(target.uploadUrl, {
-    method: "PUT",
-    body: file,
-    headers: { "content-type": target.contentType },
-  })
-  if (!res.ok) throw new Error("the label could not be uploaded")
-  return target.labelKey
-}
-
-export function changeCourierCollection(orderId: string, body: CourierCollectionInput): Promise<{ changed: boolean }> {
-  return api.put(`/orders/v1/orders/${orderId}/courier-collection`, body)
-}
-
-/** One page of courier parcels for the address's view (103), with every stage's count. */
-export function fetchCourierPage(qs: URLSearchParams, signal: AbortSignal): Promise<CourierParcelListDTO> {
-  return api.get<CourierParcelListDTO>(`/orders/v1/handovers?${qs}`, { signal })
-}
-
-export function previewDeliveryMove(orderId: string, to: DeliveryType): Promise<DeliveryMovePreviewDTO> {
-  return api.get(`/orders/v1/orders/${orderId}/delivery-move?to=${to}`)
-}
-
-export function moveDelivery(orderId: string, body: DeliveryMoveRequest): Promise<DeliveryMoveResponse> {
-  return api.post(`/orders/v1/orders/${orderId}/delivery-move`, body)
-}
-
 /** Pilot fix 25: correct a paid order's address, phone and instructions. */
 export function changeDeliveryDetails(orderId: string, body: DeliveryDetailsChangeRequest): Promise<{ changeId: string; changedAt: string }> {
   return api.put(`/orders/v1/orders/${orderId}/delivery-details`, body)
 }
 
-export function changeDeliveryWindow(
-  orderId: string,
-  body: { window: { slotId: string; date: string }; reason: string; expectedUpdatedAt: string },
-): Promise<{ orderId: string; promise: "window" | "day" }> {
-  return api.post(`/orders/v1/orders/${orderId}/delivery-window`, body)
+/** 133: move a paid Effy order to another delivery day (the orders service re-checks the day under its lock). */
+export function changeDeliveryDay(orderId: string, body: ChangeDeliveryDayRequest): Promise<{ changeId: string; day: string }> {
+  return api.post(`/orders/v1/orders/${orderId}/delivery-day`, body)
+}
+
+/** 133: the staff day picker - each day in range, whether it is open and whether it is full. */
+export function getDeliveryDayOptions(orderId: string, from: string, to: string): Promise<DeliveryDayOptionsDTO> {
+  return api.get(`/orders/v1/orders/${orderId}/delivery-day/options?${new URLSearchParams({ from, to })}`)
 }

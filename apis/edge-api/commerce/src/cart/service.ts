@@ -2,7 +2,7 @@
 // the device and is re-priced through `preview`. Prices are re-read on every read, a line that cannot
 // be bought is shown but excluded from every total, and promotions are re-evaluated, never stored.
 import {
-  CURRENCY, emitMetric, formatCents, imageWidthsField, leftToSell, metricNamespace, outOfStock, parseCents, pooled, publicImageAddress, purchasable,
+  CURRENCY, formatCents, imageWidthsField, parseCents, pooled, publicImageAddress, purchasable, STATUS_SHOP_CLOSED,
 } from "@effy/edge-shared";
 import { hasMinimum, meetsMinimum, remainingToMinimum, type CartPolicy } from "@effy/edge-shared/cart-policy";
 import {
@@ -22,14 +22,6 @@ export class ProductUnavailableError extends Error {}
 export class CartFullError extends Error {}
 export class OrderNotFoundError extends Error {}
 
-/** Carries how many the shop can supply; `ProductUnavailableError` means none. */
-export class InsufficientStockError extends Error {
-  /** The variant id; the field name is kept for the problem body. */
-  constructor(readonly productId: string, readonly available: number) {
-    super(`cart: only ${available} available`);
-  }
-}
-
 export interface LineInput {
   variantId: string;
   quantity: number;
@@ -41,15 +33,14 @@ export type PolicyReader = () => Promise<CartPolicy>;
 const clampTo = (qty: number, max: number): number => (qty < 1 ? 1 : qty > max ? max : qty);
 const quantityOf = (rows: readonly CartLineRow[], variantId: string) => rows.find((r) => r.variant_id === variantId)?.quantity ?? 0;
 const containsVariant = (rows: readonly CartLineRow[], variantId: string) => rows.some((r) => r.variant_id === variantId);
-const isPurchasable = (r: Pick<CartLineRow, "status" | "variant_state" | "stock_tracked" | "stock_on_hand" | "stock_held">) =>
-  purchasable(r.status, r.variant_state, r.stock_tracked, r.stock_on_hand, r.stock_held);
+const isPurchasable = (r: Pick<CartLineRow, "status" | "variant_state">) => purchasable(r.status, r.variant_state);
 const lineWords = (row: Pick<CartLineRow, "name" | "variant_label">) => (row.variant_label ? `${row.name} (${row.variant_label})` : row.name);
 
-/** Why a line cannot be bought, said about the product, never the shop. */
+/** Why a line cannot be bought, said about the product, never the warehouse. Never "out of stock" (133). */
 function unavailableDetail(row: CartLineRow): string {
   const name = lineWords(row);
   if (row.status === STATUS_ARCHIVED || row.variant_state === "removed") return `${name} is no longer sold`;
-  if (outOfStock(row.status, row.variant_state, row.stock_tracked, row.stock_on_hand, row.stock_held)) return `${name} is out of stock`;
+  if (row.status === STATUS_SHOP_CLOSED) return `${name} is unavailable today`;
   return `${name} is unavailable right now`;
 }
 
@@ -66,20 +57,14 @@ export function dedupe(lines: readonly LineInput[], max: number): { ids: string[
   return { ids, qty };
 }
 
-/** The payable subtotal: unsuppliable lines excluded, partly-supplied lines counted up to stock. */
+/** The payable subtotal: lines that cannot be bought now excluded. Never capped at the shelf (133). */
 export function payableCents(rows: readonly CartLineRow[]): number {
   let total = 0;
   for (const row of rows) {
     if (!isPurchasable(row)) continue;
-    total += parseCents(row.unit_price_amount) * suppliableQuantity(row);
+    total += parseCents(row.unit_price_amount) * row.quantity;
   }
   return total;
-}
-
-/** The line up to what is left to sell (114: the shelf less other shoppers' live checkout holds). */
-function suppliableQuantity(row: CartLineRow): number {
-  const left = leftToSell(row.stock_tracked, row.stock_on_hand, row.stock_held);
-  return Math.max(0, left === null ? row.quantity : Math.min(row.quantity, left));
 }
 
 /** Judged on the payable total after discount; enforced again at the intent. */
@@ -117,9 +102,7 @@ export function createCartService(deps: {
         const available = isPurchasable(row);
         const unitCents = parseCents(row.unit_price_amount);
 
-        // The shown quantity is capped at stock so line totals add up; the cart row keeps the asked
-        // quantity in case stock returns.
-        const payableQty = suppliableQuantity(row);
+        const payableQty = row.quantity;
         const lineCents = unitCents * payableQty;
 
         const changedFrom = row.unit_price_at_add !== null && row.unit_price_at_add !== row.unit_price_amount
@@ -154,11 +137,8 @@ export function createCartService(deps: {
       }
       if (line.available) {
         subtotalCents += parseCents(line.lineSubtotalAmount);
-        if (collectNotices && line.quantity < row.quantity) {
-          notices.push({ productId: row.product_id, variantId: row.variant_id, kind: "quantity_clamped", detail: `Only ${line.quantity} of ${lineWords(row)} available` });
-        }
       } else if (collectNotices) {
-        // One notice kind with the cause in the detail: out of stock (wait) differs from no longer sold.
+        // One notice kind with the cause in the detail: unavailable today (wait) differs from no longer sold.
         notices.push({ productId: row.product_id, variantId: row.variant_id, kind: "unavailable", detail: unavailableDetail(row) });
       }
     });
@@ -255,28 +235,12 @@ export function createCartService(deps: {
     return assemble({ cartId, lineRows: all.lines, savedRows: all.saved, revision: all.revision, policy: p, extra, sweep: true });
   }
 
-  async function assertPurchasable(customerId: string, variantId: string): Promise<void> {
+  /** On sale now. Any quantity up to the line limit: the warehouse buys what the shelf lacks (133). */
+  async function assertPurchasable(variantId: string): Promise<void> {
     if (!isUuid(variantId)) throw new ProductNotFoundError();
-    const v = await repo.variantStatus(variantId, customerId);
+    const v = await repo.variantStatus(variantId);
     if (!v) throw new ProductNotFoundError();
     if (!isPurchasable(v)) throw new ProductUnavailableError();
-  }
-
-  /**
-   * Advisory: checks the line's resulting quantity so the shopper hears before payment. The binding
-   * check is the locked stock deduction at payment.
-   */
-  async function assertCanTake(customerId: string, variantId: string, want: number): Promise<void> {
-    if (!isUuid(variantId)) throw new ProductNotFoundError();
-    const v = await repo.variantStatus(variantId, customerId);
-    if (!v) throw new ProductNotFoundError();
-    if (!isPurchasable(v)) throw new ProductUnavailableError();
-    // 114: "only N available" counts what other shoppers' checkouts hold; the shopper's own holds are theirs.
-    const left = leftToSell(v.stock_tracked, v.stock_on_hand, v.stock_held);
-    if (left !== null && want > left) {
-      emitMetric(metricNamespace(), "StockBlocked", 1, { stage: "add" });
-      throw new InsufficientStockError(variantId, left);
-    }
   }
 
   const clampNotice = (variantId: string, max: number): CartNoticeDTO => ({
@@ -315,9 +279,8 @@ export function createCartService(deps: {
       const existing = await repo.lines(cartId);
       if (!containsVariant(existing, variantId) && existing.length >= p.maxDistinctItems) throw new CartFullError();
 
-      // Checked on the resulting quantity, so repeated adds cannot walk a line past stock.
       const held = quantityOf(existing, variantId);
-      await assertCanTake(customerId, variantId, held + qty);
+      await assertPurchasable(variantId);
 
       const clamped = clampTo(qty, p.maxLineQuantity);
       const applied = await repo.addItem(cartId, variantId, changeId, clamped, p.maxLineQuantity);
@@ -336,7 +299,7 @@ export function createCartService(deps: {
         return build(cartId, p);
       }
 
-      await assertCanTake(customerId, variantId, qty);
+      await assertPurchasable(variantId);
 
       const clamped = clampTo(qty, p.maxLineQuantity);
       const applied = await repo.setQty(cartId, variantId, changeId, clamped);
@@ -364,7 +327,7 @@ export function createCartService(deps: {
       // Archived products and removed variants are dropped; unavailable ones merge and arrive flagged.
       const kept: string[] = [];
       for (const id of ids) {
-        const v = await repo.variantStatus(id, customerId);
+        const v = await repo.variantStatus(id);
         if (v && v.status !== STATUS_ARCHIVED && v.variant_state !== "removed") kept.push(id);
       }
 
@@ -386,7 +349,7 @@ export function createCartService(deps: {
 
     /** Gated like add, so the saved list is not a way round purchasability. */
     async restoreSaved(customerId: string, variantId: string, changeId: string): Promise<CartDTO> {
-      await assertPurchasable(customerId, variantId);
+      await assertPurchasable(variantId);
       const p = await policy();
       const cartId = await repo.getOrCreateCartId(customerId);
       const existing = await repo.lines(cartId);
@@ -424,8 +387,8 @@ export function createCartService(deps: {
           skip(c, "removed");
           continue;
         }
-        // Out of stock is skipped like withdrawn, never added to a cart that cannot be paid.
-        if (!purchasable(c.status, c.variant_state, c.stock_tracked === true, c.stock_on_hand, c.stock_held)) {
+        // Not on sale now (made unavailable, its warehouse paused or closed today): skipped, never added unpayable.
+        if (!purchasable(c.status, c.variant_state)) {
           skip(c, "unavailable");
           continue;
         }
@@ -460,7 +423,7 @@ export function createCartService(deps: {
       const codeId = await promotions.vet({
         customerId,
         raw: rawCode,
-        lines: rows.map((r) => ({ variantId: r.variant_id, productId: r.product_id, unitCents: parseCents(r.unit_price_amount), quantity: suppliableQuantity(r) })),
+        lines: rows.map((r) => ({ variantId: r.variant_id, productId: r.product_id, unitCents: parseCents(r.unit_price_amount), quantity: r.quantity })),
         now: now(),
       });
       await repo.setCartPromo(cartId, codeId);

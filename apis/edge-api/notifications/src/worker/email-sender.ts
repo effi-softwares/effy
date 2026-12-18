@@ -1,16 +1,14 @@
 // Resolves what it renders at send time from the entity id: the outbox carries routing ids only. The
 // address was snapshotted at enqueue and is never looked up here.
 import { emailCopySql, emailPictureAddress, logger, pooled, type Queryable } from "@effy/edge-shared";
-import { customerCompensationOf } from "@effy/edge-shared/delivery";
 import { customerWords, type EntryKind } from "@effy/edge-shared/points";
-import { compensationLine, courierEstimateSentence, customerWebUrlFor, DELIVERY_TYPE_WORDS, DRIVER_PIN_EMAILS, formatArrival, movedLines, OPERATING_TZ } from "@effy/shared-types";
+import { arrivesLine, customerWebUrlFor, DRIVER_PIN_EMAILS, OPERATING_TZ } from "@effy/shared-types";
 import { emailImageOf, emailRecipientOf, isSuppressed, messageEmailVars, type MessageEmail } from "@effy/edge-shared/notifications";
 import { identityFromEnv, MailConfigError } from "@effy/emails";
 import { sendEmail } from "@effy/emails/send";
 
 import type { SendResult } from "../fcm/sender";
 import type { NotificationType } from "@effy/edge-shared/notifications";
-import { keepTimes } from "../receipts/sender";
 
 /** A delivery date is the shopper's day, not the server's. */
 const TZ = OPERATING_TZ;
@@ -27,7 +25,6 @@ const EMAIL_TEMPLATES = {
   order_running_late: "order-running-late",
   points_credited: "points-credited",
   points_expiring: "points-expiring",
-  order_with_courier: "order-with-courier",
   order_delivery_changed: "order-delivery-changed",
   // 124.
   driver_pin_set: "driver-pin",
@@ -53,7 +50,6 @@ const REFUND_FOR: Record<string, string> = {
   item_not_supplied: "items we couldn't supply",
   item_unusable: "items that weren't usable",
   goodwill: "a goodwill refund from Effy",
-  courier_override: "your delivery",
 };
 
 async function loadRefunded(refundId: string, db: Queryable) {
@@ -146,22 +142,9 @@ async function loadDeliveryFailed(failureId: string, db: Queryable) {
   return { orderId: r.order_id, vars: { orderNumber: r.order_number, reasonLine: FAILED_BECAUSE[r.reason] ?? FAILED_BECAUSE.other! } };
 }
 
-async function loadRunningLate(orderId: string, db: Queryable, now = new Date()) {
-  const r = (
-    await db.query<{ order_number: string; window_start: Date | null; window_end: Date | null }>(
-      `SELECT o.order_number, d.window_start, d.window_end
-         FROM public."order" o
-         LEFT JOIN LATERAL (SELECT window_start, window_end FROM public.order_package_delivery
-                             WHERE order_id = o.id AND window_start IS NOT NULL ORDER BY window_start LIMIT 1) d ON true
-        WHERE o.id = $1`,
-      [orderId],
-    )
-  ).rows[0];
-  if (!r) return null;
-  const windowLine = r.window_start && r.window_end
-    ? formatArrival({ promisedFrom: null, promisedTo: null, windowStart: r.window_start.toISOString(), windowEnd: r.window_end.toISOString() }, now)
-    : "the time you chose";
-  return { orderNumber: r.order_number, windowLine };
+async function loadRunningLate(orderId: string, db: Queryable) {
+  const r = (await db.query<{ order_number: string }>(`SELECT o.order_number FROM public."order" o WHERE o.id = $1`, [orderId])).rows[0];
+  return r ? { orderNumber: r.order_number } : null;
 }
 
 export function hasEmailTemplate(type: NotificationType): boolean {
@@ -211,31 +194,15 @@ async function loadDelivered(orderId: string, db: Queryable): Promise<DeliveredR
   return res.rows[0] ?? null;
 }
 
-/**
- * Pilot fix 14: an Effy order that has just left the hub. "Arriving" is its window today when it was sold a time (085:
- * `window`, or NULL from before then), else just "Today" - a day-only or "as soon as possible" order was never told hours,
- * and the van delivers on the day it leaves. Selects nothing about the shop, the driver or the parcels.
- */
-async function loadOutForDelivery(orderId: string, db: Queryable, now = new Date()) {
+/** Pilot fix 14: an Effy order on its way - it is delivered on the day it goes out (133: a day, never a window). */
+async function loadOutForDelivery(orderId: string, db: Queryable) {
   const row = (
-    await db.query<{ order_number: string; promise: string | null; window_start: Date | null; window_end: Date | null }>(
-      `SELECT o.order_number, o.delivery_promise AS promise, d.window_start, d.window_end
-         FROM public."order" o
-         LEFT JOIN LATERAL (
-           SELECT window_start, window_end FROM public.order_package_delivery
-            WHERE order_id = o.id AND window_start IS NOT NULL AND window_end IS NOT NULL
-            ORDER BY window_start LIMIT 1
-         ) d ON true
-        WHERE o.id = $1 AND o.delivery_type = 'effy'`,
+    await db.query<{ order_number: string }>(
+      `SELECT o.order_number FROM public."order" o WHERE o.id = $1 AND o.delivery_type = 'effy'`,
       [orderId],
     )
   ).rows[0];
-  if (!row) return null;
-  const timed = (row.promise === null || row.promise === "window") && row.window_start && row.window_end;
-  const arrival = timed
-    ? formatArrival({ promisedFrom: null, promisedTo: null, windowStart: row.window_start!.toISOString(), windowEnd: row.window_end!.toISOString() }, now)
-    : "Today";
-  return { orderNumber: row.order_number, arrival: keepTimes(arrival) };
+  return row ? { orderNumber: row.order_number, arrival: "Today" } : null;
 }
 
 /** A date, never a time: the timestamp is a button press, not the doorbell. */
@@ -285,50 +252,19 @@ async function loadExpiring(noticeId: string, db: Queryable) {
   return { points: points(row.points), value: dollars(row.points * row.cents_per_point), expiresOn: longDate(row.expiry_date) };
 }
 
-/** Selects nothing about the shop, other parcels or the fee. */
-async function loadWithCourier(consignmentId: string, db: Queryable) {
-  return (
-    await db.query<{ order_id: string; order_number: string; courier_name: string; reference: string | null; tracking_url: string | null }>(
-      `SELECT o.id::text AS order_id, o.order_number, s.courier_name, c.reference, c.tracking_url
-         FROM public.courier_consignment c
-         JOIN public.courier_service s ON s.id = c.courier_service_id
-         JOIN public.shop_fulfillment sf ON sf.id = c.shop_fulfillment_id
-         JOIN public."order" o ON o.id = sf.order_id
-        WHERE c.id = $1`,
-      [consignmentId],
-    )
-  ).rows[0] ?? null;
-}
-
-/** Selects nothing about the staff reason, the courier fee or the difference. */
-async function loadDeliveryChanged(overrideId: string, db: Queryable) {
+/** 133: staff changed the order's delivery day. Selects nothing about the staff reason or who changed it. */
+async function loadDeliveryChanged(changeId: string, db: Queryable, now = new Date()) {
   const row = (
-    await db.query<{
-      order_id: string; order_number: string; to_type: "effy" | "courier"; compensation: string; amount_cents: number; points: number | null;
-      estimate: string | null; window_start: string | null; window_end: string | null;
-    }>(
-      `SELECT o.id::text AS order_id, o.order_number, x.to_type, x.compensation, x.amount_cents, x.points,
-              s.estimate_text AS estimate, x.window_start::text AS window_start, x.window_end::text AS window_end
-         FROM public.delivery_override x
+    await db.query<{ order_id: string; order_number: string; to_date: string }>(
+      `SELECT o.id::text AS order_id, o.order_number, x.to_date::text AS to_date
+         FROM public.order_delivery_day_change x
          JOIN public."order" o ON o.id = x.order_id
-         LEFT JOIN public.courier_service s ON s.id = x.courier_service_id
         WHERE x.id = $1`,
-      [overrideId],
+      [changeId],
     )
   ).rows[0];
   if (!row) return null;
-  const moved = { to: row.to_type, at: "", compensation: customerCompensationOf(row) };
-  const comp = row.to_type === "courier" ? compensationLine(moved.compensation) : null;
-  const arrivalLine = row.to_type === "courier"
-    ? courierEstimateSentence(row.estimate ?? "")
-    : `${DELIVERY_TYPE_WORDS.effy} · ${formatArrival({ promisedFrom: null, promisedTo: null, windowStart: row.window_start, windowEnd: row.window_end }, new Date())}`;
-  return {
-    orderId: row.order_id,
-    orderNumber: row.order_number,
-    movedLine: movedLines(moved)[0]!,
-    arrivalLine,
-    ...(comp ? { compensationLine: comp } : {}),
-  };
+  return { orderId: row.order_id, orderNumber: row.order_number, dayLine: arrivesLine(row.to_date, now) };
 }
 
 export interface EmailSenderOptions {
@@ -398,7 +334,7 @@ export function createEmailSender(opts: EmailSenderOptions) {
         }
       } else if (type === "order_delivery_changed") {
         const c = await loadDeliveryChanged(entityId, db);
-        if (!c) return { ok: false, prune: false, errorClass: "delivery_override_not_found" };
+        if (!c) return { ok: false, prune: false, errorClass: "delivery_day_change_not_found" };
         const { orderId, ...vars } = c;
         res = await sendEmail("order-delivery-changed", { ...vars, orderUrl: customerWebUrlFor(site, { kind: "order", orderId }) }, { to, audience: "customer" }, logger);
       } else if (type === "order_refunded" || type === "order_delivery_failed") {
@@ -425,22 +361,6 @@ export function createEmailSender(opts: EmailSenderOptions) {
         res = await sendEmail(
           "order-out-for-delivery",
           { ...loaded, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: entityId }), photos },
-          { to, audience: "customer" },
-          logger,
-        );
-      } else if (type === "order_with_courier") {
-        const c = await loadWithCourier(entityId, db);
-        if (!c) return { ok: false, prune: false, errorClass: "consignment_not_found" };
-        res = await sendEmail(
-          "order-with-courier",
-          {
-            orderNumber: c.order_number,
-            courierName: c.courier_name,
-            ...(c.reference ? { reference: c.reference } : {}),
-            // An email takes only an https link.
-            ...(c.tracking_url?.startsWith("https://") ? { trackingUrl: c.tracking_url } : {}),
-            orderUrl: customerWebUrlFor(site, { kind: "order", orderId: c.order_id }),
-          },
           { to, audience: "customer" },
           logger,
         );

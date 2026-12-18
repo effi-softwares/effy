@@ -8,7 +8,7 @@ import type { ListPage } from "./list"
 
 import type { WireInt } from "./cart"
 import type { RefundActorKind, RefundReason, RefundStatus } from "./refund"
-import type { CourierPickupDTO, FulfillmentDeliveryDTO, FulfillmentStatus } from "./shop-order"
+import type { FulfillmentDeliveryDTO, FulfillmentStatus } from "./shop-order"
 import type { PackageStatusView } from "./package-status"
 import type { DeliveredBy } from "./delivery-type"
 import type { ParcelCustody, ParcelZone } from "./parcels"
@@ -69,43 +69,6 @@ export interface ShopOrderListQuery {
   pageSize?: 25 | 50 | 100
 }
 
-// Collection (099)
-
-/**
- * Where the Effy collection run's driver is, as far as one shop is concerned: no round yet, a driver
- * given the run, set off (the round is open and the driver on duty), or collected from this shop.
- * Never a name, a position or another stop.
- */
-export const COLLECTION_DRIVER_STATES = ["none", "assigned", "on_the_way", "collected"] as const
-export type CollectionDriver = (typeof COLLECTION_DRIVER_STATES)[number]
-
-/** One Effy collection run as a shop sees it. */
-export interface ShopCollectionRunDTO {
-  /** The run's instant. */
-  runAt: string
-  /** 0 today, 1 tomorrow… in the shop's timezone. */
-  dayOffset: WireInt
-  driver: CollectionDriver
-  /** When the run's round opens to its driver; null while no round exists. The screen words "on the way" from it. */
-  opensAt: string | null
-  driverOnDuty: boolean
-}
-
-/**
- * Today's "Next collection": the run, and this shop's Effy orders due on it. `picking` is every order not ready yet;
- * `started` is how many of those someone has begun.
- */
-export interface ShopNextCollectionDTO extends ShopCollectionRunDTO {
-  due: { ready: WireInt; picking: WireInt; started: WireInt }
-}
-
-/** The run expected to collect an Effy-driver package still at the shop. A courier package never has one. */
-export interface ShopOrderCollectionDTO {
-  runAt: string
-  dayOffset: WireInt
-  driver: CollectionDriver
-}
-
 /** A line's temperature, from the item at checkout. Pick lists run Ambient → Chilled → Frozen. */
 export const STORAGE_CLASSES = ["ambient", "chilled", "frozen"] as const
 export type StorageClass = (typeof STORAGE_CLASSES)[number]
@@ -133,10 +96,6 @@ export interface ShopOrderRowDTO {
   unavailableCount: WireInt
   /** Who takes this package away: the only delivery fact a shop is told (never a window, day, estimate or fee). */
   deliveredBy: DeliveredBy
-  /** Present only when a courier collects this package from the shop. */
-  courierPickup?: CourierPickupDTO
-  /** Present only for an Effy-driver package still at the shop: the run expected to collect it (099). */
-  collection?: ShopOrderCollectionDTO
   /** Open and within 15 minutes of, or past, its ready-by. */
   atRisk: boolean
   payment: ShopOrderPaymentState
@@ -281,10 +240,6 @@ export interface ShopOrderDetailDTO {
   readyBy: string
   /** Who takes this package away: the only delivery fact a shop is told. */
   deliveredBy: DeliveredBy
-  /** Present only when a courier collects this package from the shop. */
-  courierPickup?: CourierPickupDTO
-  /** Present only for an Effy-driver package still at the shop: the run expected to collect it (099). */
-  collection?: ShopOrderCollectionDTO
   atRisk: boolean
   delivery: FulfillmentDeliveryDTO
   /** This package's live bags, each with its own label. */

@@ -13,23 +13,13 @@ const READERS = [
   // orders (back-office): lists, search, counts, reports, tools
   "orders/src/customers/repository.ts",
   "orders/src/orders/repository.ts",
-  "orders/src/orders/assignments.ts",
   "orders/src/reports/money.ts",
   "orders/src/activity/points.ts",
   "orders/src/housekeeping/activity.ts",
   "orders/src/delivery-details/service.ts",
   // fleet: the planner, dispatch, hub, exceptions, reports, overview
-  "fleet/src/planner/sql.ts",
-  "fleet/src/dispatch/sql.ts",
-  "fleet/src/dispatch/windows.ts",
-  "fleet/src/exceptions/sql.ts",
-  "fleet/src/exceptions/service.ts",
-  "fleet/src/deliverydays/repository.ts",
-  "fleet/src/sequence/sql.ts",
-  "fleet/src/hub/repository.ts",
   "fleet/src/drivers/sql.ts",
   "fleet/src/drivers/repository.ts",
-  "fleet/src/overview/service.ts",
   "fleet/src/reports/repository.ts",
   "fleet/src/reports/driver-hours.ts",
   // shop: Insights and Today read order items, which name real shops for a review order
@@ -42,7 +32,6 @@ const READERS = [
   "admin/src/shops/repository.ts",
   "shared/src/notifications/messages/audience.ts",
   // the runs a shop is told about, points warnings, coverage
-  "shared/src/delivery/shop-collection.ts",
   "shared/src/points/warnings.ts",
   "shared/src/delivery/quote.ts",
   "customer/src/addresses/model.ts",

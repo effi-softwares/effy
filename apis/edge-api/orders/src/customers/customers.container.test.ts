@@ -44,8 +44,8 @@ describe.skipIf(!RUN)("074 - back-office customers and points", () => {
   async function paidOrder(customerId: string, number: string) {
     return (
       await one<{ id: string }>(
-        `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, placed_at, delivery_type, delivery_type_reason)
-         VALUES ($1, $2, 'paid', 'AUD', 40.00, 40.00, 0, '{}'::jsonb, now(), 'effy', 'in_coverage') RETURNING id::text AS id`,
+        `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
+         VALUES ($1, $2, 'paid', 'AUD', 40.00, 40.00, 0, '{}'::jsonb, now(), 'effy', current_date + 1, 'next') RETURNING id::text AS id`,
         [customerId, number],
       )
     ).id;

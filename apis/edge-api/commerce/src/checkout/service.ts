@@ -1,31 +1,28 @@
 // The amount is decided here and nowhere else: catalogue prices, promotions re-evaluated now, the
 // delivery engine's fee. No figure a client sends is used.
 import { PromotionsChangedError } from "@effy/edge-shared/promotions";
-import { announceStockChange, meterStockHold, meterStockHoldsEnded } from "@effy/edge-shared/stock";
 import {
-  CURRENCY, emitMetric, formatCents, metricNamespace, operatingStamp, parseCents, withTransaction, type RequestScope, type Transactor,
+  CURRENCY, emitMetric, formatCents, metricNamespace, parseCents, withTransaction, type RequestScope, type Transactor,
 } from "@effy/edge-shared";
 import { meetsMinimum, remainingToMinimum, type CartPolicy } from "@effy/edge-shared/cart-policy";
 import {
   basketValueCents, CourierNotPurchasableError, feeDTO, ListedPostcodeUnpricedError, NoActivePlanError,
-  storedBreakdown, type PricedFee, type QuoteResult,
+  storedBreakdown, type QuoteResult,
 } from "@effy/edge-shared/delivery";
 import {
   announcePaid, finalizeFailed, finalizeSucceeded, meterFinalize,
   type FinalizeOutcome, type IntentStatus, type PaymentGateway,
 } from "@effy/edge-shared/payments";
-import { hasDeliveryPhone, type DeliveryInstructionsDTO } from "@effy/shared-types";
+import { hasDeliveryPhone, type DeliveryChoice, type DeliveryInstructionsDTO, type OrderDeliveryDTO } from "@effy/shared-types";
 import { createHash } from "node:crypto";
 
 import { isUuid } from "../lib/ids";
-import {
-  DeliveryChoiceError, resolveCourier, resolveEffyChoice, type ChosenWindow,
-} from "./delivery-choice";
+import { DeliveryChoiceError, resolveDeliveryDay } from "./delivery-choice";
 import {
   AddressNotFoundError, CARD_MINIMUM_CENTS, destinationPostcode, packagesFromLines, type DeliveryQuoter,
   type PromoSource,
 } from "./quote";
-import { SlotUnavailableError, type CheckoutStore, type PackageDelivery, type SlotHold, type SoldDelivery } from "./store";
+import { DayFullError, type CheckoutStore, type SoldDelivery } from "./store";
 
 export { AddressNotFoundError };
 
@@ -70,12 +67,13 @@ export interface IntentInput {
   addressId: string;
   /** Empty, or equal to `addressId`, means billing same as shipping. */
   billingAddressId: string;
-  /** Required when Effy delivers; a courier order has none. */
-  deliveryWindow?: ChosenWindow | null;
   /** The type the client is showing; a mismatch is refused before anything is written. */
-  deliveryType?: "effy" | "courier" | null;
-  /** Sent instead of a window. */
-  deliveryPromise?: "asap" | null;
+  deliveryType: "effy" | "courier";
+  /** Effy: the day shown, and whether the customer kept the next day or chose one. */
+  deliveryDate?: string | null;
+  deliveryChoice?: DeliveryChoice | null;
+  /** Courier: the customer accepted courier delivery. */
+  courierAccepted?: boolean;
   /** Already validated and normalised. */
   deliveryInstructions: DeliveryInstructionsDTO;
   /** Set only by a client that renders a provider-owned payment-method list (mobile). */
@@ -90,18 +88,11 @@ export interface IntentInput {
 }
 
 /**
- * 114: told which shops' held stock changed, so the route can announce `stock` after the commit. The service never
- * announces itself: the route does (`change-map.guard`).
+ * 133: the lines the client showed are not what can be sold now (a size or product made unavailable, its warehouse
+ * paused or closed today, a price change). Nothing was written or charged; the shopper re-reads the cart. Never the
+ * shelf count: stock does not decide a sale.
  */
-export interface IntentObserver {
-  stockChanged(shopIds: readonly string[]): void;
-}
-
-/**
- * 114: the lines the client showed are not what can be sold and held now (another shopper took stock, or a line
- * went off sale). Nothing was charged; the shopper re-reads the cart and confirms again.
- */
-export class StockChangedError extends Error {
+export class ItemUnavailableError extends Error {
   constructor() {
     super("checkout: the cart changed while paying");
   }
@@ -149,10 +140,13 @@ export function paymentStatusFor(s: IntentStatus): string {
 }
 
 function deliveryOutcome(q: QuoteResult): string {
-  if (!q.serviced) return "unserviced";
-  // Effy does not deliver there, or has no window left.
-  if (q.coverage === "courier") return q.reason === "no_window" ? "courier_fallback" : "courier";
-  return q.effyWindows.unavailable ?? "windows_offered";
+  if (!q.serviced) return q.refusal === "no_delivery_day" ? "no_delivery_day" : "unserviced";
+  return q.coverage;
+}
+
+/** What was sold, as the customer contracts carry it. */
+function deliveryDTO(sold: SoldDelivery): OrderDeliveryDTO {
+  return { type: sold.type, date: sold.date, courierEstimate: sold.courierEstimate };
 }
 
 /** Billing details for confirmation, derived from the order's address snapshot. */
@@ -190,11 +184,9 @@ export function createCheckoutService(deps: {
   const transact = deps.transact ?? withTransaction;
   const ns = () => metricNamespace();
 
-  /** The order can never be paid: fail it; its stock goes back on sale and the shops are told after the commit (114). */
+  /** The order can never be paid: fail it (its points and promotion uses are usable again at once). */
   async function failOrder(orderId: string): Promise<void> {
-    const r = await transact((tx) => finalizeFailed(tx, orderId));
-    meterStockHoldsEnded("failed", { live: r.released - r.lapsed, lapsed: r.lapsed });
-    await announceStockChange(r.shopIds);
+    await transact((tx) => finalizeFailed(tx, orderId));
   }
 
   async function settlePaid(orderId: string): Promise<FinalizeOutcome> {
@@ -247,37 +239,26 @@ export function createCheckoutService(deps: {
     return true;
   }
 
-  function meterChoiceRefusal(e: DeliveryChoiceError, verdict?: string): void {
-    if (e.code === "delivery_type_changed") return emitMetric(ns(), "DeliveryTypeChanged");
-    if (e.code === "date_unavailable") return emitMetric(ns(), "StandardDateRefused");
-    if (e.code === "no_windows_available") return emitMetric(ns(), "SlotBookings", 1, { outcome: "refused_no_windows" });
-    if (e.code === "slot_required") return emitMetric(ns(), "SlotBookings", 1, { outcome: "refused_no_choice" });
-    const outcome =
-      e.code === "slot_unavailable" && verdict === "full" ? "refused_full"
-      : e.code === "slot_unavailable" && verdict === "uncollectable" ? "refused_uncollectable"
-      : e.code === "slot_unavailable" && verdict === "cutoff" ? "refused_cutoff"
-      : "refused_unknown";
-    emitMetric(ns(), "SlotBookings", 1, { outcome });
+  function meterDayRefusal(code: string): void {
+    if (code === "delivery_type_changed") return emitMetric(ns(), "DeliveryTypeChanged");
+    if (code === "day_full") emitMetric(ns(), "DayFull");
+    emitMetric(ns(), "DeliveryDayRefused", 1, { code });
   }
 
   return {
     mayReusePendingOrder,
 
     /** Safe to call again for the same basket: it resolves to the same order and intent. */
-    async createIntent(customerId: string, input: IntentInput, now: Date, observe?: IntentObserver) {
+    async createIntent(customerId: string, input: IntentInput, now: Date) {
       if (!isUuid(input.addressId)) throw new AddressNotFoundError();
 
       const lines = await store.cartLines(customerId);
 
-      // 114: the basket the client showed must be the one that can be sold now, or nothing is charged. Checked before
-      // every other refusal (the lines decide both totals) and before anything is written - except that an earlier
-      // attempt's stock holds go, so nothing stays held for a payment that did not start.
+      // The basket the client showed must be the one that can be sold now, or nothing is charged. Checked before every
+      // other refusal (the lines decide both totals) and before anything is written.
       if (!(input.shownLines.length === 0 && lines.length === 0) && !sameLines(input.shownLines, lines)) {
-        const released = await store.releaseHeldStock(customerId);
-        meterStockHoldsEnded("refused", { live: released.released - released.lapsed, lapsed: released.lapsed });
-        observe?.stockChanged(released.shopIds);
-        meterStockHold("refused_shown");
-        throw new StockChangedError();
+        emitMetric(ns(), "ItemUnavailable");
+        throw new ItemUnavailableError();
       }
 
       const address = await store.addressSnapshot(customerId, input.addressId);
@@ -287,10 +268,7 @@ export function createCheckoutService(deps: {
       // Refused here: the provider would fail a zero amount without explanation.
       if (lines.length === 0) throw new EmptyCartError();
 
-      // Out-of-stock lines are already gone and partial lines capped (to what is left to sell), so the charge covers
-      // only stock; a capped line the client showed as capped pays as shown.
       const itemSubtotalCents = lines.reduce((sum, l) => sum + l.unitCents * l.quantity, 0);
-      if (lines.some((l) => l.requestedQuantity > l.quantity)) emitMetric(ns(), "StockBlocked", 1, { stage: "checkout" });
 
       // Re-decided here, so a client that ignores the cart's gate is still refused.
       const policy = await deps.policy();
@@ -316,44 +294,37 @@ export function createCheckoutService(deps: {
         throw err;
       }
       emitMetric(ns(), "DeliveryQuotes", 1, { outcome: deliveryOutcome(quote) });
-      if (!quote.serviced) throw new NotServiceableError();
-      // Pages: a covered address with no window switched on.
-      if (quote.coverage === "effy" && quote.effyWindows.unavailable === "none_defined") emitMetric(ns(), "EffyWindowsNoneDefined");
-
-      // The delivery type must be the one the shopper was shown, refused before anything is written: a
-      // courier order is asked for by name, and a stale "Courier delivery" screen sees the windows first.
-      if (quote.coverage === "courier" ? input.deliveryType !== "courier" : input.deliveryType === "courier") {
-        const changed = new DeliveryChoiceError("delivery_type_changed");
-        meterChoiceRefusal(changed);
-        throw changed;
+      if (!quote.serviced && quote.refusal === "address_not_covered") throw new NotServiceableError();
+      if (!quote.serviced) {
+        emitMetric(ns(), "NoDeliveryDay");
+        meterDayRefusal("no_delivery_day");
+        throw new DeliveryChoiceError("no_delivery_day");
       }
-      const soldType: SoldDelivery =
-        quote.coverage === "courier"
-          ? { type: "courier", reason: quote.reason, courierEstimate: quote.estimate, courierServiceId: quote.serviceId, courierCollection: quote.collection }
-          : { type: "effy", reason: "in_coverage", courierEstimate: null };
 
-      // Refused before anything is written when the window is no longer offered.
-      let packages: PackageDelivery[];
-      let hold: SlotHold | null;
-      let fee: PricedFee;
-      let promise: SoldDelivery["promise"];
-      let asapEstimate: string | null;
+      // Who delivers must be what the client showed; a courier order must have been accepted; an Effy day must still
+      // be the next day (kept) or choosable (chosen). All before anything is written. The day's last place is taken
+      // under its lock below.
+      let resolved: ReturnType<typeof resolveDeliveryDay>;
       try {
-        ({ packages, hold, fee, promise, asapEstimate } = quote.coverage === "courier"
-          // Nothing to choose or hold: each shop's package goes by courier.
-          ? resolveCourier(quote, packagesFromLines(lines))
-          : resolveEffyChoice(quote, input.deliveryWindow ?? null, input.deliveryPromise === "asap", now));
+        resolved = resolveDeliveryDay(quote, input);
       } catch (err) {
-        if (err instanceof DeliveryChoiceError) meterChoiceRefusal(err);
+        if (err instanceof DeliveryChoiceError) meterDayRefusal(err.code);
         throw err;
       }
-      const sold: SoldDelivery = { ...soldType, promise, asapEstimate };
-      // One fee for the order, never a sum over packages.
+      const { fee } = resolved;
+      const sold: SoldDelivery = { type: resolved.type, date: resolved.date, choice: resolved.choice, courierEstimate: resolved.courierEstimate };
+      // One fee for the order, never a sum over warehouses.
       const deliveryFeeCents = fee.totalCents;
+
+      // Refused before anything is written when the delivery total differs from the one shown.
+      if (input.shownDeliveryAmount !== "" && parseCents(input.shownDeliveryAmount) !== deliveryFeeCents) {
+        emitMetric(ns(), "DeliveryFeeChanged");
+        throw new DeliveryFeeChangedError(parseCents(input.shownDeliveryAmount), deliveryFeeCents);
+      }
 
       // The final price, with the delivery type and fee known.
       const priced = await deps.promos({
-        customerId, lines, deliveryType: soldType.type, deliveryFeeCents, now, excludeOrderId: pendingBefore?.orderId ?? null,
+        customerId, lines, deliveryType: sold.type, deliveryFeeCents, now, excludeOrderId: pendingBefore?.orderId ?? null,
       });
       const goodsDiscountCents = priced.outcome.goodsDiscountCents;
       const deliveryDiscountCents = priced.outcome.deliveryDiscountCents;
@@ -363,18 +334,11 @@ export function createCheckoutService(deps: {
         emitMetric(ns(), "PromotionsChanged");
         throw new PromotionsChangedRefusal(parseCents(expected), goodsDiscountCents + deliveryDiscountCents);
       }
-      let grandTotalCents = Math.max(0, itemSubtotalCents - goodsDiscountCents);
-
-      // Refused before anything is written when the delivery total differs from the one shown.
-      if (input.shownDeliveryAmount !== "" && parseCents(input.shownDeliveryAmount) !== deliveryFeeCents) {
-        emitMetric(ns(), "DeliveryFeeChanged");
-        throw new DeliveryFeeChangedError(parseCents(input.shownDeliveryAmount), deliveryFeeCents);
-      }
       if (fee.breakdown.freeApplied) emitMetric(ns(), "FreeDeliveryOrders");
-      grandTotalCents += deliveryFeeCents - deliveryDiscountCents;
+      const grandTotalCents = Math.max(0, itemSubtotalCents - goodsDiscountCents) + deliveryFeeCents - deliveryDiscountCents;
 
       // 129: a store review customer pays with points only, whatever was sent - never a card. Short of points is refused
-      // before anything is written; the order has no packages, holds no window place, stock or promotion use.
+      // before anything is written; the order has no packages, takes no place in its day and holds no promotion use.
       const review = await store.isReviewCustomer(customerId);
 
       // Points pay part of the final total; refused, never clamped, so the shopper sees real figures.
@@ -428,24 +392,8 @@ export function createCheckoutService(deps: {
         throw err;
       }
 
-      // Points are set aside before the delivery place and any charge; zero releases an earlier hold. A
-      // refusal leaves the order pending with nothing held.
+      // Points are set aside before the day's place and any charge; zero releases an earlier hold.
       await store.holdPoints(orderId, customerId, pointsUsed, now);
-
-      // Held under the slot's row lock before the intent, so losing the last place costs nothing.
-      let slotHeldUntil: Date | null;
-      try {
-        // 129: a review order's window is judged (by the quote) and never held: it takes no place in a window's room.
-        slotHeldUntil = await store.captureDelivery(orderId, packages, review ? null : hold, sold);
-      } catch (err) {
-        if (err instanceof SlotUnavailableError) {
-          const choice = new DeliveryChoiceError("slot_unavailable");
-          meterChoiceRefusal(choice, err.verdict);
-          throw choice;
-        }
-        throw err;
-      }
-      if (slotHeldUntil) emitMetric(ns(), "SlotBookings", 1, { outcome: "held" });
 
       // Written on every intent, so switching back to "same as shipping" clears it.
       let billingSnapshot = address;
@@ -462,23 +410,17 @@ export function createCheckoutService(deps: {
       // Written on every intent, so a cleared note is not delivered from an earlier draft.
       await store.setOrderDeliveryInstructions(orderId, input.deliveryInstructions.handover, input.deliveryInstructions.note);
 
-      // 114: the stock is held LAST, so every earlier refusal (promotions, the window, points, an address) leaves none
-      // held. Under the size locks: another checkout may have taken the units since the read above.
-      // 129: a review order never holds stock (it never takes any).
-      const held = review
-        ? { ok: true, counted: false, shopIds: [], lapsedReplaced: 0, liveReplaced: 0 }
-        : await store.holdStock(orderId, customerId);
-      meterStockHoldsEnded("replaced", { live: held.liveReplaced, lapsed: held.lapsedReplaced });
-      observe?.stockChanged(held.shopIds);
-      if (!held.ok) {
-        meterStockHold("refused_locked");
-        throw new StockChangedError();
-      }
-      if (held.counted) meterStockHold("held");
-
-      // Anything that fails from here (the provider, a payment already in progress) must not leave stock held for a
-      // payment that never started.
+      // LAST before the provider: the day is counted under its lock and the order written into it, so losing the last
+      // place costs nothing. 129: a review order is never counted (its day is still written).
       try {
+        await store.sellDelivery(orderId, sold, { lockDay: !review });
+      } catch (err) {
+        if (err instanceof DayFullError) {
+          meterDayRefusal("day_full");
+          throw new DeliveryChoiceError("day_full");
+        }
+        throw err;
+      }
 
       const pointsSplit = {
         pointsUsed, pointsAmount: formatCents(pointsValueCents), cardAmount: formatCents(cardCents),
@@ -505,8 +447,7 @@ export function createCheckoutService(deps: {
           deliveryFee: feeDTO(fee),
           ...pointsSplit, paidWithPoints: true,
           billingDetails: null,
-          ...(slotHeldUntil ? { slotHeldUntil: operatingStamp(slotHeldUntil) } : {}),
-          ...(sold ? { deliveryType: sold.type } : {}),
+          delivery: deliveryDTO(sold),
         };
       }
 
@@ -546,19 +487,8 @@ export function createCheckoutService(deps: {
         deliveryFee: feeDTO(fee),
         ...pointsSplit,
         paidWithPoints: false,
-        ...(slotHeldUntil ? { slotHeldUntil: operatingStamp(slotHeldUntil) } : {}),
-        ...(sold ? { deliveryType: sold.type } : {}),
+        delivery: deliveryDTO(sold),
       };
-      } catch (err) {
-        // A payment already under way for this order did start: its stock stays held for it.
-        if (err instanceof PaymentInProgressError) throw err;
-        const released = await store.releaseHeldStock(customerId).catch(() => null);
-        if (released) {
-          meterStockHoldsEnded("refused", { live: released.released - released.lapsed, lapsed: released.lapsed });
-          observe?.stockChanged(released.shopIds);
-        }
-        throw err;
-      }
     },
 
     /** Settles the order even if the provider's webhook never arrives. */

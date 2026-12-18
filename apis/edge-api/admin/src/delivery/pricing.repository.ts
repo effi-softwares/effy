@@ -2,7 +2,7 @@
 // (`public.delivery_plan_activate`). An activated plan is never changed (`savePlan`) or deleted.
 // Every write records its audit row in the same transaction.
 import { query, withTransaction, type Queryable, setIsFull } from "@effy/edge-shared";
-import type { FeePlanInput, FeePlanKind, FeePlanDTO, PlanGapDTO, SlotPremiumDTO } from "@effy/shared-types";
+import type { FeePlanInput, FeePlanKind, FeePlanDTO, PlanGapDTO } from "@effy/shared-types";
 
 /** `code` becomes the problem's type. */
 export class PricingError extends Error {
@@ -30,7 +30,7 @@ interface PlanRow {
   free_over_amount: string | null;
   small_order_under_amount: string | null;
   small_order_fee_amount: string | null;
-  today_premium_amount: string;
+  max_parcel_grams: number | null;
   rounding_step: string;
   floor_amount: string;
   cap_amount: string;
@@ -40,11 +40,11 @@ const COLS = `id::text AS id, kind, name, is_active, activated_at, activated_by,
               base_amount::text AS base_amount, free_over_amount::text AS free_over_amount,
               small_order_under_amount::text AS small_order_under_amount,
               small_order_fee_amount::text AS small_order_fee_amount,
-              today_premium_amount::text AS today_premium_amount,
+              max_parcel_grams,
               rounding_step::text AS rounding_step, floor_amount::text AS floor_amount, cap_amount::text AS cap_amount`;
 
 async function hydrate(q: Queryable, r: PlanRow): Promise<FeePlanDTO> {
-  const [distance, weight, premiums, gaps] = await Promise.all([
+  const [distance, weight, gaps] = await Promise.all([
     q.query<{ upper_km: string | null; add_amount: string }>(
       `SELECT upper_km::text AS upper_km, add_amount::text AS add_amount FROM public.delivery_distance_band
         WHERE plan_id = $1 ORDER BY upper_km NULLS LAST`,
@@ -54,23 +54,11 @@ async function hydrate(q: Queryable, r: PlanRow): Promise<FeePlanDTO> {
       `SELECT upper_grams, add_amount::text AS add_amount FROM public.delivery_weight_band WHERE plan_id = $1 ORDER BY upper_grams`,
       [r.id],
     ),
-    q.query<{ slot_id: string; label: string; active: boolean; add_amount: string }>(
-      `SELECT p.slot_id::text AS slot_id,
-              to_char(s.start_time, 'HH24:MI') || '–' || to_char(s.end_time, 'HH24:MI') AS label,
-              -- availability-exempt: public.delivery_slot - a delivery window's lifecycle, not a product's.
-              s.status = 'active' AS active, p.add_amount::text AS add_amount
-         FROM public.delivery_slot_premium p JOIN public.delivery_slot s ON s.id = p.slot_id
-        WHERE p.plan_id = $1 ORDER BY s.start_time`,
-      [r.id],
-    ),
     q.query<{ code: PlanGapDTO["code"]; blocking: boolean; detail: PlanGapDTO["detail"] }>(
       `SELECT code, blocking, detail FROM public.delivery_plan_gaps($1)`,
       [r.id],
     ),
   ]);
-  const slotPremiums: SlotPremiumDTO[] = premiums.rows.map((p) => ({
-    slotId: p.slot_id, label: p.label, slotActive: p.active, addAmount: p.add_amount,
-  }));
   return {
     id: r.id,
     kind: r.kind,
@@ -82,8 +70,7 @@ async function hydrate(q: Queryable, r: PlanRow): Promise<FeePlanDTO> {
     freeOverAmount: r.free_over_amount,
     smallOrderUnderAmount: r.small_order_under_amount,
     smallOrderFeeAmount: r.small_order_fee_amount,
-    todayPremiumAmount: r.today_premium_amount,
-    slotPremiums,
+    maxParcelGrams: r.max_parcel_grams,
     roundingStepAmount: r.rounding_step,
     floorAmount: r.floor_amount,
     capAmount: r.cap_amount,
@@ -110,16 +97,6 @@ export async function readPlan(id: string): Promise<FeePlanDTO | null> {
   return r ? hydrate({ query } as Queryable, r) : null;
 }
 
-/** Switched on or off. */
-export async function slotIds(): Promise<Set<string>> {
-  return new Set((await query<{ id: string }>(`SELECT id::text AS id FROM public.delivery_slot`)).rows.map((r) => r.id));
-}
-
-/** The Any-time window is never priced as a window, so it carries no surcharge. */
-export async function anyTimeSlotIds(): Promise<Set<string>> {
-  return new Set((await query<{ id: string }>(`SELECT id::text AS id FROM public.delivery_slot WHERE any_time`)).rows.map((r) => r.id));
-}
-
 export async function activePlanId(kind: FeePlanKind): Promise<string | null> {
   return (await query<{ id: string }>(`SELECT id::text AS id FROM public.delivery_fee_plan WHERE is_active AND kind = $1`, [kind])).rows[0]?.id ?? null;
 }
@@ -132,15 +109,15 @@ export async function savePlan(id: string | null, input: FeePlanInput, actorSub:
       let planId = id;
       const values = [
         input.name, input.baseAmount, input.freeOverAmount, input.smallOrderUnderAmount, input.smallOrderFeeAmount,
-        input.todayPremiumAmount, input.roundingStepAmount, input.floorAmount, input.capAmount, actorSub,
+        input.maxParcelGrams, input.roundingStepAmount, input.floorAmount, input.capAmount, actorSub,
       ];
       if (planId === null) {
         planId = (
           await tx.query<{ id: string }>(
             `INSERT INTO public.delivery_fee_plan
-               (name, base_amount, free_over_amount, small_order_under_amount, small_order_fee_amount, today_premium_amount,
+               (name, base_amount, free_over_amount, small_order_under_amount, small_order_fee_amount, max_parcel_grams,
                 rounding_step, floor_amount, cap_amount, created_by, updated_by, kind)
-             VALUES ($1, $2::numeric, $3::numeric, $4::numeric, $5::numeric, $6::numeric, $7::numeric, $8::numeric, $9::numeric, $10, $10, $11)
+             VALUES ($1, $2::numeric, $3::numeric, $4::numeric, $5::numeric, $6::int, $7::numeric, $8::numeric, $9::numeric, $10, $10, $11)
              RETURNING id::text AS id`,
             [...values, input.kind],
           )
@@ -154,23 +131,19 @@ export async function savePlan(id: string | null, input: FeePlanInput, actorSub:
         await tx.query(
           `UPDATE public.delivery_fee_plan
               SET name = $1, base_amount = $2::numeric, free_over_amount = $3::numeric, small_order_under_amount = $4::numeric,
-                  small_order_fee_amount = $5::numeric, today_premium_amount = $6::numeric, rounding_step = $7::numeric,
+                  small_order_fee_amount = $5::numeric, max_parcel_grams = $6::int, rounding_step = $7::numeric,
                   floor_amount = $8::numeric, cap_amount = $9::numeric, updated_by = $10, updated_at = now()
             WHERE id = $11`,
           [...values, planId],
         );
         await tx.query(`DELETE FROM public.delivery_distance_band WHERE plan_id = $1`, [planId]);
         await tx.query(`DELETE FROM public.delivery_weight_band WHERE plan_id = $1`, [planId]);
-        await tx.query(`DELETE FROM public.delivery_slot_premium WHERE plan_id = $1`, [planId]);
       }
       for (const b of input.distanceBands) {
         await tx.query(`INSERT INTO public.delivery_distance_band (plan_id, upper_km, add_amount) VALUES ($1, $2::numeric, $3::numeric)`, [planId, b.upperKm, b.addAmount]);
       }
       for (const b of input.weightBands) {
         await tx.query(`INSERT INTO public.delivery_weight_band (plan_id, upper_grams, add_amount) VALUES ($1, $2, $3::numeric)`, [planId, b.upperGrams, b.addAmount]);
-      }
-      for (const p of input.slotPremiums) {
-        await tx.query(`INSERT INTO public.delivery_slot_premium (plan_id, slot_id, add_amount) VALUES ($1, $2, $3::numeric)`, [planId, p.slotId, p.addAmount]);
       }
       await tx.query(
         `INSERT INTO admin.audit_log (actor_sub, action, target_type, target_id, detail) VALUES ($1, $2, 'pricing', $3, $4::jsonb)`,

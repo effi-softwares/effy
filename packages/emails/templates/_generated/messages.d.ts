@@ -441,19 +441,21 @@ declare module "@email-kit/core" {
       readonly "why": { readonly product: MessageParam }
     }
     readonly "order-delivery-changed": {
-      /** Now arriving */
+      /** Your order now */
       readonly "arriving": {}
       /** A change to your order */
       readonly "eyebrow": {}
-      /** New delivery */
+      /** New delivery day */
       readonly "fact": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
+      /** We've moved your delivery to a new day. */
+      readonly "line": {}
       /** Order {order} */
       readonly "order": { readonly order: MessageParam }
       /** Sorry for the change. Something not right? Reply to this email or write to {email} and we'll sort it out. */
       readonly "sorry": { readonly email: MessageParam }
-      /** A change to the delivery of order {order} */
+      /** Your delivery day for order {order} changed */
       readonly "subject": { readonly order: MessageParam }
       /** View your order */
       readonly "view": {}
@@ -567,52 +569,18 @@ declare module "@email-kit/core" {
       readonly "fact": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
-      /** Your order won't arrive in the time you chose ({window}). */
-      readonly "line": { readonly window: MessageParam }
+      /** Your order is taking longer than we planned today. */
+      readonly "line": {}
       /** We're getting it to you as soon as we can, and we'll tell you when it's on the way. */
       readonly "next": {}
       /** Order {order} */
       readonly "order": { readonly order: MessageParam }
-      /** Sorry - it will arrive after its delivery time. */
+      /** Sorry - it's taking longer than we planned. */
       readonly "preheader": {}
       /** Something not right? Reply to this email or write to {email} and we'll sort it out. */
       readonly "sortIt": { readonly email: MessageParam }
       /** Your {product} order {order} is running late */
       readonly "subject": { readonly product: MessageParam; readonly order: MessageParam }
-      /** View your order */
-      readonly "view": {}
-      /** You're getting this because you placed an order with {product}. */
-      readonly "why": { readonly product: MessageParam }
-    }
-    readonly "order-with-courier": {
-      /** On its way */
-      readonly "eyebrow": {}
-      /** With the courier */
-      readonly "fact": {}
-      /** Questions? Reply to this email or write to {email}. */
-      readonly "help": { readonly email: MessageParam }
-      /** A parcel from your order is with {courier} and on its way to you. */
-      readonly "line": { readonly courier: MessageParam }
-      /** Order {order} */
-      readonly "order": { readonly order: MessageParam }
-      /** A parcel from your order is on its way with {courier}. */
-      readonly "preheader": { readonly courier: MessageParam }
-      /** Courier reference */
-      readonly "reference": {}
-      /** Confirmed */
-      readonly "s1": {}
-      /** Packed */
-      readonly "s2": {}
-      /** On its way */
-      readonly "s3": {}
-      /** Delivered */
-      readonly "s4": {}
-      /** Something not right? Reply to this email or write to {email} and we'll sort it out. */
-      readonly "sortIt": { readonly email: MessageParam }
-      /** Your order {order} is with the courier */
-      readonly "subject": { readonly order: MessageParam }
-      /** Track your parcel */
-      readonly "track": {}
       /** View your order */
       readonly "view": {}
       /** You're getting this because you placed an order with {product}. */

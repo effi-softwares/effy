@@ -18,7 +18,7 @@ export const driversList = defineListSearch({
   sorts: ["name"] as const,
   defaultSort: "name",
   sortDir: { name: "asc" },
-  filters: { view: searchFilter.oneOf(DRIVER_LIST_VIEWS), zoneId: searchFilter.uuid },
+  filters: { view: searchFilter.oneOf(DRIVER_LIST_VIEWS) },
 })
 
 export const STATUS_LABEL: Record<DriverEmploymentStatus, string> = {
@@ -34,7 +34,6 @@ export const STATUS_MEANING: Record<DriverEmploymentStatus, string> = {
 }
 
 export const BLOCKED_LABEL: Record<DriverBlockedReason, string> = {
-  no_capabilities: "Not cleared for any work - cannot be given work",
   suspended: "Suspended - cannot be given work",
   offboarded: "Offboarded - cannot be given work",
   licence_expired: "Licence expired - cannot be given work",

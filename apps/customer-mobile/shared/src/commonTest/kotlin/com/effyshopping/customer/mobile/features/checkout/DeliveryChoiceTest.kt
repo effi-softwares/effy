@@ -13,22 +13,21 @@ import com.effyshopping.customer.mobile.features.checkout.domain.CheckoutReposit
 import com.effyshopping.customer.mobile.features.checkout.domain.CreateIntent
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoiceRefusal
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoiceRefused
-import com.effyshopping.customer.mobile.features.checkout.domain.ChosenWindow
+import com.effyshopping.customer.mobile.features.checkout.domain.ChosenDay
+import com.effyshopping.customer.mobile.features.checkout.domain.CourierDelivery
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoice
+import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryType
+import com.effyshopping.customer.mobile.features.checkout.domain.EffyDays
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFee
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLine
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLineKind
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryQuote
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyAsap
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyDay
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyWindow
-import com.effyshopping.customer.mobile.features.checkout.domain.EffyWindows
 import com.effyshopping.customer.mobile.features.checkout.domain.PlaceOrder
 import com.effyshopping.customer.mobile.features.checkout.domain.QuoteDelivery
 import com.effyshopping.customer.mobile.features.checkout.presentation.CheckoutUiState
 import com.effyshopping.customer.mobile.features.checkout.presentation.CheckoutViewModel
 import com.effyshopping.customer.mobile.features.deliveryinstructions.domain.InstructionsDraft
 import com.effyshopping.customer.mobile.features.payment.domain.PaymentHandoff
-import com.effyshopping.customer.mobile.features.payment.presentation.holdLapsed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -44,11 +43,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * What happens when the window a shopper chose goes before payment, the refusal on the wire, and the
- * hold. Choosing a window is covered in `CheckoutViewModelTest`.
- *
- * The rule this suite pins: the app never chooses a delivery time for the shopper, and never moves
- * them to a different one. A window that has gone leaves nothing selected.
+ * 133: the order's day and the courier's acceptance through refusals - the app never moves the shopper to a day they did
+ * not see without telling them, never carries a chosen day that has gone, and keeps a later day they chose while it is
+ * still offered. Choosing is covered in `CheckoutViewModelTest`.
  */
 class DeliveryChoiceTest {
 
@@ -61,21 +58,15 @@ class DeliveryChoiceTest {
         city = "Melbourne", region = "VIC", postalCode = "3000", country = "AU", isDefault = true,
     )
 
-    private fun window(slot: String, date: String) = EffyWindow(
-        slotId = slot, date = date, startAt = "${date}T17:00:00+11:00", endAt = "${date}T19:00:00+11:00", cutoffAt = "${date}T15:00:00+11:00",
-        surchargeAmount = "0.00", fee = DeliveryFee(listOf(DeliveryFeeLine(DeliveryFeeLineKind.Delivery, "6.00")), "6.00"),
-    )
+    private val fee = DeliveryFee(listOf(DeliveryFeeLine(DeliveryFeeLineKind.Delivery, "6.00")), "6.00")
 
-    /** Today and tomorrow, each with the windows named. */
-    private fun quote(today: List<String> = listOf("evening", "late"), tomorrow: List<String> = listOf("evening")) = DeliveryQuote(
+    /** Effy delivers: the next day and the days the shopper may choose instead. */
+    private fun quote(next: String = "2026-12-18", days: List<String> = listOf("2026-12-18", "2026-12-19", "2026-12-21")) =
+        DeliveryQuote(serviced = true, effy = EffyDays(nextDay = next, cutoffAt = null, choosableDays = days, fee = fee))
+
+    private val courierQuote = DeliveryQuote(
         serviced = true,
-        effyWindows = EffyWindows(
-            days = listOf(
-                EffyDay(date = "2026-10-08", today = true, windows = today.map { window(it, "2026-10-08") }, closedReason = null),
-                EffyDay(date = "2026-10-09", today = false, windows = tomorrow.map { window(it, "2026-10-09") }, closedReason = null),
-            ),
-            unavailable = null,
-        ),
+        courier = CourierDelivery("usually 3-5 business days", DeliveryFee(listOf(DeliveryFeeLine(DeliveryFeeLineKind.Courier, "9.00")), "9.00")),
     )
 
     private class Addresses(private val a: SavedAddress) : AddressRepository {
@@ -94,11 +85,8 @@ class DeliveryChoiceTest {
 
         override suspend fun createIntent(order: PlaceOrder): CheckoutIntent {
             orders += order
-            refuseWith?.let { throw it }
-            return CheckoutIntent(
-                orderId = "o1", orderNumber = "EFY-1", clientSecret = "cs", publishableKey = "pk",
-                grandTotalAmount = "21.00", currency = "AUD", slotHeldUntil = "2026-10-08T15:10:00+11:00",
-            )
+            refuseWith?.let { refuseWith = null; throw it }
+            return CheckoutIntent(orderId = "o1", orderNumber = "EFY-1", clientSecret = "cs", publishableKey = "pk", grandTotalAmount = "21.00", currency = "AUD")
         }
         override suspend fun confirm(orderId: String) = true
         override suspend fun quote(addressId: String): DeliveryQuote {
@@ -122,148 +110,114 @@ class DeliveryChoiceTest {
 
     private fun ready(vm: CheckoutViewModel) = assertNotNull(vm.state.value as? CheckoutUiState.Ready)
 
-    // A window that goes before payment
+    @Test
+    fun `the order starts on the next day, kept - ready to pay`() = runTest {
+        val checkout = Checkout(quote())
+        val vm = vm(checkout)
+        assertEquals(ChosenDay("2026-12-18", DeliveryChoice.NEXT), ready(vm).day)
+        assertTrue(ready(vm).deliveryChosen)
+        vm.payNow()
+        val order = checkout.orders.single()
+        assertEquals(DeliveryType.EFFY, order.deliveryType)
+        assertEquals(ChosenDay("2026-12-18", DeliveryChoice.NEXT), order.deliveryDay)
+        assertFalse(order.courierAccepted)
+    }
 
     @Test
-    fun `a window that has gone is refused - nothing is selected in its place and no payment opens`() = runTest {
+    fun `a day that filled is refused - the day sheet opens on the fresh days, and the full day is gone`() = runTest {
         val checkout = Checkout(quote())
         val handoff = PaymentHandoff()
         val vm = vm(checkout, handoff)
-        vm.setWindow("late", "2026-10-08")
-        assertEquals(ChosenWindow("late", "2026-10-08"), ready(vm).window)
+        vm.chooseDay("2026-12-21")
+        assertEquals(ChosenDay("2026-12-21", DeliveryChoice.CHOSEN), ready(vm).day)
 
-        // The server refuses, and says what is on offer now: "late" has gone, "evening" has not.
-        checkout.refuseWith = DeliveryChoiceRefused(DeliveryChoiceRefusal.SlotUnavailable, quote(today = listOf("evening")))
+        checkout.refuseWith = DeliveryChoiceRefused(DeliveryChoiceRefusal.DayFull, quote(days = listOf("2026-12-18", "2026-12-19")))
         vm.payNow()
 
         val s = ready(vm)
-        assertNull(s.window) // Not moved to "evening"
-        assertFalse(s.deliveryChosen)
+        assertEquals(ChosenDay("2026-12-18", DeliveryChoice.NEXT), s.day) // back on the next day, never another chosen one
+        assertTrue(s.choosingDay)
         assertFalse(s.handedOffToPayment)
-        assertNotNull(s.error)
-        assertEquals(listOf("evening"), s.effyWindows!!.days.first().windows.map { it.slotId })
-    }
-
-    // A day with no time, and as soon as possible
-
-    /** Tomorrow can be bought with no time (the Any time window), and "as soon as possible" is offered. */
-    private fun flexQuote(asap: Boolean = true): DeliveryQuote {
-        val q = quote()
-        val fee = DeliveryFee(listOf(DeliveryFeeLine(DeliveryFeeLineKind.Delivery, "6.00")), "6.00")
-        return q.copy(
-            effyWindows = q.effyWindows!!.copy(
-                days = q.effyWindows!!.days.map { if (it.today) it else it.copy(anyTime = window("anytime", it.date)) },
-                asap = if (asap) EffyAsap("usually within 2–3 days", fee) else null,
-            ),
-        )
+        assertEquals("That day is now full. Please choose another day.", s.error)
+        assertEquals(listOf("2026-12-18", "2026-12-19"), s.effy!!.choosableDays)
     }
 
     @Test
-    fun `085 - a day with no time is a complete choice, sent as that day's Any time window`() = runTest {
-        val checkout = Checkout(flexQuote())
+    fun `a later day still offered survives a re-quote, and the next day follows the quote`() = runTest {
+        val checkout = Checkout(quote())
         val vm = vm(checkout)
-        assertFalse(ready(vm).deliveryChosen) // nothing is chosen for the shopper
-        vm.setWindow("anytime", "2026-10-09")
-
-        val s = ready(vm)
-        assertTrue(s.deliveryChosen)
-        assertTrue(s.effyWindows!!.isAnyTime(s.window))
-        assertEquals("6.00", s.deliveryFee?.totalAmount)
+        vm.chooseDay("2026-12-21")
+        checkout.refuseWith = DeliveryChoiceRefused(DeliveryChoiceRefusal.DeliveryDayChanged, quote(next = "2026-12-19", days = listOf("2026-12-19", "2026-12-21")))
         vm.payNow()
-        assertEquals(ChosenWindow("anytime", "2026-10-09"), checkout.orders.single().deliveryWindow)
-        assertFalse(checkout.orders.single().asap)
+        assertEquals(ChosenDay("2026-12-21", DeliveryChoice.CHOSEN), ready(vm).day)
+        assertEquals("Your delivery day has changed. Please check it before paying.", ready(vm).error)
     }
 
     @Test
-    fun `085 - as soon as possible is sent alone, and each choice un-makes the other`() = runTest {
-        val checkout = Checkout(flexQuote())
-        val vm = vm(checkout)
-        vm.setWindow("late", "2026-10-08")
-        vm.setAsap()
-        assertNull(ready(vm).window)
-        assertTrue(ready(vm).asap)
-        assertTrue(ready(vm).deliveryChosen)
-        assertEquals("6.00", ready(vm).deliveryFee?.totalAmount)
+    fun `a day the quote does not offer cannot be chosen`() = runTest {
+        val vm = vm(Checkout(quote()))
+        vm.chooseDay("2026-12-20")
+        assertEquals(ChosenDay("2026-12-18", DeliveryChoice.NEXT), ready(vm).day)
+    }
 
-        // A window un-chooses it…
-        vm.setWindow("anytime", "2026-10-09")
-        assertFalse(ready(vm).asap)
-        // …and it un-chooses a window.
-        vm.setAsap()
+    @Test
+    fun `a courier order waits for acceptance, sends it, and sends no day`() = runTest {
+        val checkout = Checkout(courierQuote)
+        val vm = vm(checkout)
+        assertFalse(ready(vm).deliveryChosen)
+        vm.payNow()
+        assertTrue(checkout.orders.isEmpty())
+        assertEquals("Accept courier delivery to continue.", ready(vm).error)
+        vm.setCourierAccepted(true)
         vm.payNow()
         val order = checkout.orders.single()
-        assertTrue(order.asap)
-        assertNull(order.deliveryWindow)
+        assertEquals(DeliveryType.COURIER, order.deliveryType)
+        assertTrue(order.courierAccepted)
+        assertNull(order.deliveryDay)
     }
 
     @Test
-    fun `085 - as soon as possible is ignored when the quote does not offer it, and a day that needs a time chooses nothing`() = runTest {
-        val vm = vm(Checkout(flexQuote(asap = false)))
-        vm.setAsap()
-        assertFalse(ready(vm).asap)
-        vm.setWindow("evening", "2026-10-09")
-        vm.clearWindow()
-        assertNull(ready(vm).window)
-        assertFalse(ready(vm).deliveryChosen)
-    }
-
-    @Test
-    fun `085 - as soon as possible that has gone is not replaced by anything`() = runTest {
-        val checkout = Checkout(flexQuote())
+    fun `who delivers changed - acceptance is not carried to what is now shown`() = runTest {
+        val checkout = Checkout(courierQuote)
         val vm = vm(checkout)
-        vm.setAsap()
-        checkout.refuseWith = DeliveryChoiceRefused(DeliveryChoiceRefusal.SlotUnavailable, flexQuote(asap = false))
+        vm.setCourierAccepted(true)
+        checkout.refuseWith = DeliveryChoiceRefused(DeliveryChoiceRefusal.DeliveryTypeChanged, courierQuote)
         vm.payNow()
-        val s = ready(vm)
-        assertFalse(s.asap)
-        assertNull(s.window)
-        assertFalse(s.deliveryChosen)
+        assertFalse(ready(vm).courierAccepted)
+        assertFalse(ready(vm).deliveryChosen)
     }
 
     @Test
     fun `a refusal without fresh options asks for them`() = runTest {
         val checkout = Checkout(quote())
-        checkout.refuseWith = DeliveryChoiceRefused(DeliveryChoiceRefusal.SlotUnavailable, null)
+        checkout.refuseWith = DeliveryChoiceRefused(DeliveryChoiceRefusal.DeliveryDayChanged, null)
         val vm = vm(checkout)
         val before = checkout.quoteCalls
-        vm.setWindow("evening", "2026-10-08")
         vm.payNow()
         assertEquals(before + 1, checkout.quoteCalls)
-        assertNull(ready(vm).window)
+    }
+
+    @Test
+    fun `no delivery day is said in its own words`() = runTest {
+        val vm = vm(Checkout(DeliveryQuote(serviced = false, refusal = com.effyshopping.customer.mobile.features.checkout.domain.DeliveryRefusal.NoDeliveryDay)))
+        vm.payNow()
+        assertEquals("Sorry, there's no delivery day available right now.", ready(vm).error)
     }
 
     // ── The wire ────────────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `the server's refusal decodes - byte for byte what the Go wire test emits`() {
-        // Byte-identical to deliveryChoiceRefusalWire in checkout/delivery_wire_contract_test.go.
-        val wire = """{"type":"https://effyshopping.com/problems/conflict","title":"Conflict","status":409,"detail":"that delivery time is no longer available - choose another","instance":"/v1/checkout/intent","request_id":"req-1","code":"slot_unavailable"}"""
+    fun `the server's refusal decodes, with its fresh quote`() {
+        val wire = """{"type":"https://effyshopping.com/problems/conflict","title":"Conflict","status":409,"code":"day_full","quote":${DeliveryWireContractTest.DELIVERY_QUOTE_WIRE}}"""
         val refused = assertNotNull(deliveryRefusalOrNull(wire))
-        assertEquals(DeliveryChoiceRefusal.SlotUnavailable, refused.reason)
-        assertNull(refused.quote)
+        assertEquals(DeliveryChoiceRefusal.DayFull, refused.reason)
+        assertEquals("2026-08-24", refused.quote?.effy?.nextDay)
     }
 
     @Test
     fun `any other conflict is not mistaken for a delivery refusal`() {
         assertNull(deliveryRefusalOrNull("""{"type":"https://effyshopping.com/problems/conflict","title":"Conflict","status":409}"""))
-        assertNull(deliveryRefusalOrNull("""{"title":"Conflict","status":409,"code":"something_new"}"""))
+        assertNull(deliveryRefusalOrNull("""{"title":"Conflict","status":409,"code":"promotion_changed"}"""))
         assertNull(deliveryRefusalOrNull("not json"))
-    }
-
-    // The hold
-
-    @OptIn(kotlin.time.ExperimentalTime::class)
-    @Test
-    fun `a hold is live until the moment it lapses`() {
-        val until = "2026-10-08T15:10:00+11:00"
-        val at = { iso: String -> kotlin.time.Instant.parse(iso).toEpochMilliseconds() }
-        assertFalse(holdLapsed(until, at("2026-10-08T15:09:59+11:00")))
-        assertTrue(holdLapsed(until, at("2026-10-08T15:10:00+11:00")))
-    }
-
-    @Test
-    fun `a courier order holds nothing - and a malformed value never blocks payment`() {
-        assertFalse(holdLapsed(null, 0))
-        assertFalse(holdLapsed("not-a-time", Long.MAX_VALUE))
     }
 }

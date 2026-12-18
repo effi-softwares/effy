@@ -48,8 +48,8 @@ async function customer(opts: { orderedAt?: Date[]; yes?: boolean } = {}): Promi
 
 async function order(customerId: string, at: Date): Promise<string> {
   return (await pool.query<{ id: string }>(
-    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, placed_at, created_at, delivery_type, delivery_type_reason)
-     VALUES ($1, 'EFY-AU' || lpad($3::text, 5, '0'), 9, 11, '{}'::jsonb, 'paid', $2, $2, 'effy', 'in_coverage') RETURNING id::text AS id`,
+    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, placed_at, created_at, delivery_type, delivery_date, delivery_choice)
+     VALUES ($1, 'EFY-AU' || lpad($3::text, 5, '0'), 9, 11, '{}'::jsonb, 'paid', $2, $2, 'effy', current_date + 1, 'next') RETURNING id::text AS id`,
     [customerId, at, ++n],
   )).rows[0]!.id;
 }

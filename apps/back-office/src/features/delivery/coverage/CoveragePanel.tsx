@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useSearch } from "@tanstack/react-router"
 import { MapPin, Plus } from "lucide-react"
 
-import type { CoverageGroupDTO, CoveragePostcodeDTO } from "@effy/shared-types"
+import type { CoveragePostcodeDTO } from "@effy/shared-types"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,15 +15,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectValue,
-  Tabs,
-  TabsContent,
-  TabsCount,
-  TabsList,
-  TabsTrigger,
 } from "@effy/design-system/ui"
 import {
   DataTable,
@@ -35,77 +26,39 @@ import {
   useListState,
   type EffyColumnDef,
 } from "@effy/web-kit/data-table"
-import { ActionBarButton, ActionBarSelectTrigger } from "@effy/web-kit/action-bar"
 import { PageHeader, StatusWord } from "@effy/web-kit/patterns"
 
-import { coverageError, isNoDriverCovers, NO_DRIVER_GROUP, NO_DRIVER_UNGROUPED } from "../errorText"
-import { COVERAGE_KEY, usePatchCoveragePostcodes, useRemoveCoveragePostcode } from "../queries"
+import { coverageError } from "../errorText"
+import { COVERAGE_KEY, useRemoveCoveragePostcode } from "../queries"
 import { listCoverage } from "../repo"
 
 import { AddPlacesDialog } from "./AddPlacesDialog"
 import { DistanceDialog } from "./DistanceDialog"
-import { GroupsPanel } from "./GroupsPanel"
 import { coverageList } from "./list"
 import { PostcodeChecker } from "./PostcodeChecker"
 
 export function CoveragePanel({ canManage }: { canManage: boolean }) {
   const state = useListState(coverageList, useSearch({ strict: false }))
   const filters = state.view.filters
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [addOpen, setAddOpen] = useState(false)
   const [distanceOf, setDistanceOf] = useState<CoveragePostcodeDTO | null>(null)
   const [removing, setRemoving] = useState<CoveragePostcodeDTO | null>(null)
-  const [moveTo, setMoveTo] = useState("")
-  const [confirmMove, setConfirmMove] = useState<string | null | undefined>(undefined)
-  const [todayTo, setTodayTo] = useState<"" | "offer" | "stop">("")
   const [note, setNote] = useState<string | null>(null)
 
   const input = { key: COVERAGE_KEY, list: coverageList, view: state.view, fetch: listCoverage }
   const coverage = useQuery(listQueryOptions(input))
-  const patch = usePatchCoveragePostcodes()
   const remove = useRemoveCoveragePostcode()
 
   const first = coverage.data
-  const groups: CoverageGroupDTO[] = useMemo(() => first?.groups ?? [], [first])
-  const groupName = useMemo(() => new Map(groups.map((g) => [g.id, g.name])), [groups])
-  // A selection is of what is listed: a new search or filter starts it again (103 FR-019).
+  // A note is about what is listed: a new search or filter clears it.
   const filterKey = JSON.stringify([state.view.q, filters])
-  useEffect(() => setSelected(new Set()), [filterKey])
-
-  async function move(target: string | null, confirmNoDrivers = false) {
-    setNote(null)
-    try {
-      await patch.mutateAsync({
-        postcodes: [...selected],
-        groupId: target,
-        ...(confirmNoDrivers ? { confirmNoDrivers: true } : {}),
-      })
-      setSelected(new Set())
-      setMoveTo("")
-      setConfirmMove(undefined)
-    } catch (err) {
-      if (isNoDriverCovers(err) && !confirmNoDrivers) setConfirmMove(target)
-      else setNote(coverageError(err))
-    }
-  }
-
-  async function setToday(offered: boolean) {
-    setNote(null)
-    try {
-      await patch.mutateAsync({ postcodes: [...selected], todayOffered: offered })
-      setSelected(new Set())
-      setTodayTo("")
-    } catch (err) {
-      setNote(coverageError(err))
-    }
-  }
+  useEffect(() => setNote(null), [filterKey])
 
   async function confirmRemove() {
     if (!removing) return
     setNote(null)
     try {
       await remove.mutateAsync(removing.postcode)
-      setSelected((s) => new Set([...s].filter((p) => p !== removing.postcode)))
     } catch (err) {
       setNote(coverageError(err))
     } finally {
@@ -115,15 +68,15 @@ export function CoveragePanel({ canManage }: { canManage: boolean }) {
 
   const distanceFacet = filters.review ? "review" : (filters.source ?? null)
   const columns = useMemo(
-    () => coverageColumns(groupName, canManage ? { onDistance: setDistanceOf, onRemove: setRemoving } : null),
-    [groupName, canManage],
+    () => coverageColumns(canManage ? { onDistance: setDistanceOf, onRemove: setRemoving } : null),
+    [canManage],
   )
 
   return (
     <>
       <PageHeader
         title="Where Effy delivers"
-        description="The postcodes Effy's own drivers deliver to, organised into optional groups."
+        description="The postcodes Effy's own drivers deliver to, each with its distance from the pricing point. Anywhere else is courier delivery while it is on."
         actions={
           canManage ? (
             <Button data-tour="delivery.add" onClick={() => setAddOpen(true)}>
@@ -134,33 +87,14 @@ export function CoveragePanel({ canManage }: { canManage: boolean }) {
         }
       />
 
-      <Tabs defaultValue="postcodes">
-        <div className="ef-tabsbar">
-          <div className="ef-tabsbar__list">
-            <TabsList data-tour="delivery.groups" aria-label="Coverage sections">
-              <TabsTrigger value="postcodes">
-                Postcodes
-                {first ? <TabsCount>{first.counts.listed}</TabsCount> : null}
-              </TabsTrigger>
-              <TabsTrigger value="groups">
-                Groups
-                <TabsCount>{groups.length}</TabsCount>
-              </TabsTrigger>
-            </TabsList>
-          </div>
-          {first ? (
-            <p className="mt-0.5 block text-sm text-muted-foreground" data-testid="coverage-counts">
-              {first.counts.listed} postcode{first.counts.listed === 1 ? "" : "s"} listed
-              {first.counts.manualDistance > 0
-                ? ` · ${first.counts.manualDistance} with a distance entered by hand`
-                : ""}
-              {first.counts.needsReview > 0 ? ` · ${first.counts.needsReview} to review` : ""}
-              {first.counts.todayNotOffered > 0 ? ` · ${first.counts.todayNotOffered} not offered delivery today` : ""}
-            </p>
-          ) : null}
-        </div>
+      {first ? (
+        <p className="mb-3 text-sm text-muted-foreground" data-testid="coverage-counts">
+          {first.counts.listed} postcode{first.counts.listed === 1 ? "" : "s"} listed
+          {first.counts.manualDistance > 0 ? ` · ${first.counts.manualDistance} with a distance entered by hand` : ""}
+          {first.counts.needsReview > 0 ? ` · ${first.counts.needsReview} to review` : ""}
+        </p>
+      ) : null}
 
-        <TabsContent value="postcodes" className="ef-tabpanel">
           <DataTable
             app="back-office"
             label="Postcodes Effy delivers to"
@@ -170,55 +104,6 @@ export function CoveragePanel({ canManage }: { canManage: boolean }) {
             query={coverage}
             queryInput={input}
             rowId={(r) => r.postcode}
-            selection={
-              canManage
-                ? {
-                  selected,
-                  onChange: setSelected,
-                  label: (r) => r.postcode,
-                  barLabel: "Selected postcodes",
-                  busy: patch.isPending,
-                  actions: (
-                    <>
-                      <Select value={moveTo} onValueChange={setMoveTo}>
-                        <ActionBarSelectTrigger aria-label="Move to group">
-                          <SelectValue placeholder="Move to group…" />
-                        </ActionBarSelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">No group</SelectItem>
-                          {groups.map((g) => (
-                            <SelectItem key={g.id} value={g.id}>
-                              {g.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <ActionBarButton
-                        disabled={!moveTo || patch.isPending}
-                        onClick={() => void move(moveTo === "none" ? null : moveTo)}
-                      >
-                        Move
-                      </ActionBarButton>
-                      <Select value={todayTo} onValueChange={(next) => setTodayTo(next as "" | "offer" | "stop")}>
-                        <ActionBarSelectTrigger aria-label="Delivery today">
-                          <SelectValue placeholder="Delivery today…" />
-                        </ActionBarSelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="offer">Offer</SelectItem>
-                          <SelectItem value="stop">Don't offer</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <ActionBarButton
-                        disabled={!todayTo || patch.isPending}
-                        onClick={() => void setToday(todayTo === "offer")}
-                      >
-                        Apply
-                      </ActionBarButton>
-                    </>
-                  ),
-                }
-                : undefined
-            }
             empty={{ icon: MapPin, title: "No postcodes yet", description: "Effy delivers nowhere until a place is added." }}
             above={
               note ? (
@@ -229,13 +114,6 @@ export function CoveragePanel({ canManage }: { canManage: boolean }) {
             }
             toolbar={
               <>
-                <Facet
-                  label="Group"
-                  anyLabel="All groups"
-                  value={filters.group ?? null}
-                  onChange={(v) => state.setFilter("group", v ?? undefined)}
-                  options={[{ value: "none", label: "No group" }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
-                />
                 <Facet
                   label="Distance"
                   value={distanceFacet}
@@ -258,15 +136,6 @@ export function CoveragePanel({ canManage }: { canManage: boolean }) {
                     { value: "50" as const, label: "50 km" },
                   ]}
                 />
-                <Facet
-                  label="Delivery today"
-                  value={filters.today ?? null}
-                  onChange={(v) => state.setFilter("today", v ?? undefined)}
-                  options={[
-                    { value: "offered" as const, label: "Offered" },
-                    { value: "not_offered" as const, label: "Not offered" },
-                  ]}
-                />
                 {isFiltered(state.view) ? <ResetFilters onReset={state.reset} /> : null}
                 <SearchBox label="Find in the list" placeholder="Place or postcode" value={state.draftQ} onChange={state.setQ} />
               </>
@@ -275,16 +144,8 @@ export function CoveragePanel({ canManage }: { canManage: boolean }) {
 
 
           <PostcodeChecker />
-        </TabsContent>
 
-        <TabsContent value="groups" className="ef-tabpanel">
-          <div className="settings">
-            {first ? <GroupsPanel groups={groups} ungrouped={first.ungrouped} canManage={canManage} /> : null}
-          </div>
-        </TabsContent>
-      </Tabs>
-
-      <AddPlacesDialog open={addOpen} onOpenChange={setAddOpen} groups={groups} />
+      <AddPlacesDialog open={addOpen} onOpenChange={setAddOpen} />
       {distanceOf ? <DistanceDialog postcode={distanceOf} onClose={() => setDistanceOf(null)} /> : null}
 
       <AlertDialog
@@ -308,32 +169,13 @@ export function CoveragePanel({ canManage }: { canManage: boolean }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog
-        open={confirmMove !== undefined}
-        onOpenChange={(o) => {
-          if (!o) setConfirmMove(undefined)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>No driver can deliver there</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirmMove === null ? NO_DRIVER_UNGROUPED : NO_DRIVER_GROUP}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void move(confirmMove ?? null, true)}>Move anyway</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   )
 }
 
 type RowActions = { onDistance: (r: CoveragePostcodeDTO) => void; onRemove: (r: CoveragePostcodeDTO) => void }
 
-function coverageColumns(groupName: ReadonlyMap<string, string>, actions: RowActions | null): EffyColumnDef<CoveragePostcodeDTO>[] {
+function coverageColumns(actions: RowActions | null): EffyColumnDef<CoveragePostcodeDTO>[] {
   return [
     {
       id: "postcode",
@@ -362,16 +204,8 @@ function coverageColumns(groupName: ReadonlyMap<string, string>, actions: RowAct
       meta: { label: "Places", priority: 2, phone: "hide" },
     },
     {
-      id: "group",
-      header: "Group",
-      cell: ({ row }) => (
-        <span className="text-muted-foreground">{row.original.groupId ? (groupName.get(row.original.groupId) ?? "-") : "No group"}</span>
-      ),
-      meta: { label: "Group" },
-    },
-    {
       id: "distance",
-      header: "Distance from hub",
+      header: "Distance",
       cell: ({ row }) => {
         const r = row.original
         return (
@@ -382,14 +216,7 @@ function coverageColumns(groupName: ReadonlyMap<string, string>, actions: RowAct
           </span>
         )
       },
-      meta: { label: "Distance from hub", sortKey: "distance", phone: "trail" },
-    },
-    {
-      id: "today",
-      header: "Delivery today",
-      cell: ({ row }) =>
-        row.original.todayOffered ? <span className="text-sm text-muted-foreground">Offered</span> : <StatusWord tone="muted">Not offered</StatusWord>,
-      meta: { label: "Delivery today" },
+      meta: { label: "Distance", sortKey: "distance", phone: "trail" },
     },
     ...(actions
       ? [

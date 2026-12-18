@@ -34,7 +34,6 @@ export const POINTS_REASON_LABELS: Readonly<Record<string, string>> = {
   correction: "Correction",
   other: "Other",
   credited_in_error: "Credited in error",
-  courier_override_compensation: "Courier delivery compensation",
   spent: "Spent on an order",
   returned: "Returned by a refund",
   expired: "Expired",

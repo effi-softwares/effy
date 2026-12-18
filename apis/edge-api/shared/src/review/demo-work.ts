@@ -1,16 +1,14 @@
-// Demo work for store review drivers (129 research R10), and the demo shops and their small catalogue. The ONE writer of
-// `review = 'demo_work'` orders and of `review_demo_set`. Amendment B: everything is per review set - a demo set is three
-// orders at the driver's OWN set's hidden demo shop (one chilled, one in two bags), to that set's fictional recipients,
-// owned by that set's review customer (an order needs a customer), never shown or told to that customer. Nothing here
-// reads or writes the other set's shop, customer or work. Its collection round is committed through the planner's own round writer
-// (passed in as `commit`); its delivery round once every parcel has been picked up. `round_opens_at` stays the one
-// derivation: the upkeep keeps an open demo round's due time ahead, so it is open at any hour and never late.
+// The review sets' demo shops and their small catalogue, a review customer's prepared history, and the end of the demo sets
+// (129). Amendment B: everything is per review set; nothing here reads or writes the other set's shop, customer or work.
+// 133: demo WORK for review drivers was committed through the hub-and-spoke planner, which spec A removed; spec C rebuilds
+// it on routes (C-24). Until then no demo set is built - open ones are only ended.
 import { randomBytes, randomUUID } from "node:crypto";
 
 import {
   customerSlot,
   DEMO_SUBURB,
   isReviewSet,
+  melbourneDate,
   OPERATING_TZ,
   REVIEW_DEMO_IDLE_HOURS,
   REVIEW_POINTS_TARGET,
@@ -19,37 +17,9 @@ import {
 } from "@effy/shared-types";
 
 import { insertProduct } from "../catalog/authoring";
-import { recordDeliveryType } from "../delivery/delivery-type";
 import { createFirstParcels } from "../labels/parcels";
 import { credit, hold as holdPoints, spendHeld, usable } from "../points/ledger";
 import type { Queryable } from "../lib/db";
-
-/** The fields of a planner package a committed round needs (fleet's `PlannablePackage`). */
-export interface DemoPackage {
-  packageId: string;
-  orderNumber: string;
-  shopId: string;
-  shopName: string;
-  address: string;
-  orderId: string | null;
-  recipientName: string | null;
-  deliveredBy: "effy" | "courier";
-  zoneId: string | null;
-  zoneName: string | null;
-  readySince: string;
-  weightGrams: number;
-  itemCount: number;
-  requiresChilled: boolean;
-  requiresFrozen: boolean;
-  windowStart: Date | null;
-  windowEnd: Date | null;
-}
-
-/** The planner's round writer, as fleet adapts it: one round for one driver; returns the round id. */
-export type CommitDemoRound = (
-  tx: Queryable,
-  round: { kind: "collection" | "delivery"; driverId: string; deadlineAt: Date; windowStartAt: Date | null; packages: DemoPackage[] },
-) => Promise<string | null>;
 
 const DEMO_ACTOR = "review-upkeep";
 
@@ -208,14 +178,14 @@ async function writeDemoOrder(
   tx: Queryable,
   o: {
     customerId: string;
-    kind: "demo_work" | "history";
+    kind: "history";
     place: DemoPlace;
     recipient: { name: string; line1: string; note: string | null };
     lines: { item: DemoItem; quantity: number }[];
     placedAt: Date;
     packageStatus: "ready_for_pickup" | "collected" | "delivered";
-    windowStart: Date;
-    windowEnd: Date;
+    /** The order's delivery day (yyyy-mm-dd, Effy's clock). */
+    deliveryDate: string;
     /** Paid wholly in points, spent through the ledger (a history order that is then cancelled). */
     paidWithPoints?: boolean;
   },
@@ -234,12 +204,12 @@ async function writeDemoOrder(
   const ins = await tx.query<{ id: string }>(
     `INSERT INTO public."order"
          (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_address,
-          placed_at, delivery_fee_amount, delivery_handover, delivery_note, delivery_type, delivery_type_reason,
-          delivery_promise, review, created_at)
-     VALUES ($1, $2, 'paid', 'AUD', $3::numeric, $3::numeric, $4::jsonb, $5, 0, $6, $7, 'effy', 'in_coverage', 'day', $8, $5)
+          placed_at, delivery_fee_amount, delivery_handover, delivery_note, delivery_type, delivery_date, delivery_choice,
+          review, created_at)
+     VALUES ($1, $2, 'paid', 'AUD', $3::numeric, $3::numeric, $4::jsonb, $5, 0, $6, $7, 'effy', $9::date, 'next', $8, $5)
      RETURNING id::text AS id`,
     [o.customerId, number, money(subtotal), JSON.stringify(address), o.placedAt,
-      o.recipient.note ? "leave_at_door" : null, o.recipient.note, o.kind],
+      o.recipient.note ? "leave_at_door" : null, o.recipient.note, o.kind, o.deliveryDate],
   );
   const orderId = ins.rows[0]!.id;
   for (const l of o.lines) {
@@ -252,21 +222,13 @@ async function writeDemoOrder(
       [orderId, l.item.productId, o.place.shopId, l.item.name, l.item.price, l.quantity, money(line), l.item.storage, l.item.variantId],
     );
   }
-  await recordDeliveryType(tx, { orderId, actor: { kind: "checkout" } });
   const items = o.lines.reduce((s, l) => s + l.quantity, 0);
   const pkg = await tx.query<{ id: string }>(
     `INSERT INTO public.shop_fulfillment
-         (order_id, shop_id, status, item_count, subtotal_amount, shop_subtotal_amount, delivery_method, created_at, state_changed_at)
-     VALUES ($1, $2, $3, $4, $5::numeric, $5::numeric, 'same_day', $6, $6)
+         (order_id, shop_id, status, item_count, subtotal_amount, shop_subtotal_amount, created_at, state_changed_at)
+     VALUES ($1, $2, $3, $4, $5::numeric, $5::numeric, $6, $6)
      RETURNING id::text AS id`,
     [orderId, o.place.shopId, o.packageStatus, items, money(subtotal), o.placedAt],
-  );
-  const placedDay = `(($1::timestamptz) AT TIME ZONE '${OPERATING_TZ}')::date`;
-  await tx.query(
-    // The day only: a window is a place in a window's room (a slot), which demo work never takes.
-    `INSERT INTO public.order_package_delivery (order_id, shop_id, method, promised_from, promised_to)
-     VALUES ($2, $3, 'same_day', ${placedDay}, ${placedDay})`,
-    [o.placedAt, orderId, o.place.shopId],
   );
   await createFirstParcels(tx, { orderId });
   if (o.paidWithPoints) {
@@ -293,216 +255,9 @@ async function writeDemoOrder(
   };
 }
 
-function asPackage(m: MadeOrder, place: DemoPlace, windowStart: Date, windowEnd: Date, now: Date): DemoPackage {
-  return {
-    packageId: m.packageId,
-    orderNumber: m.orderNumber,
-    shopId: place.shopId,
-    shopName: place.shopName,
-    address: m.address,
-    orderId: m.orderId,
-    recipientName: m.recipient,
-    deliveredBy: "effy",
-    zoneId: null,
-    zoneName: null,
-    readySince: now.toISOString(),
-    weightGrams: m.grams,
-    itemCount: m.items,
-    requiresChilled: m.chilled,
-    requiresFrozen: false,
-    windowStart,
-    windowEnd,
-  };
-}
-
-async function leadMinutes(q: Queryable): Promise<number> {
-  const r = await q.query<{ lead: number }>(`SELECT COALESCE((SELECT planning_lead_min FROM public.delivery_settings WHERE id = 1), 45) AS lead`);
-  return Number(r.rows[0]?.lead ?? 45);
-}
-
-/** The end of today on Effy's clock. */
-async function endOfToday(q: Queryable): Promise<Date> {
-  const r = await q.query<{ at: Date }>(
-    `SELECT ((((now() AT TIME ZONE '${OPERATING_TZ}')::date + 1)::timestamp AT TIME ZONE '${OPERATING_TZ}') - interval '1 millisecond') AS at`,
-  );
-  return r.rows[0]!.at;
-}
-
-/** The review set a marked driver belongs to, or null. */
-async function setOfDriver(q: Queryable, driverId: string): Promise<ReviewSet | null> {
-  const s = (await q.query<{ set_key: string }>(`SELECT set_key FROM public.review_account WHERE driver_id = $1`, [driverId])).rows[0]?.set_key;
-  return isReviewSet(s) ? s : null;
-}
-
 /** A set's marked review customer, or null. Its demo orders are under this customer's name. */
 export async function reviewCustomerOf(q: Queryable, set: ReviewSet): Promise<string | null> {
   return (await q.query<{ id: string }>(`SELECT customer_id::text AS id FROM public.review_account WHERE slot = $1`, [customerSlot(set)])).rows[0]?.id ?? null;
-}
-
-export type DemoBuildOutcome =
-  | { built: true; setId: string }
-  | { built: false; reason: "not_a_review_driver" | "no_demo_place" | "no_review_customer" | "already_open" | "not_committed" };
-
-/** A fresh demo set for one review driver: three orders and their collection round, open now. */
-export async function buildDemoSet(tx: Queryable, driverId: string, now: Date, commit: CommitDemoRound): Promise<DemoBuildOutcome> {
-  const open = await tx.query(`SELECT 1 FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL FOR UPDATE`, [driverId]);
-  if ((open.rowCount ?? 0) > 0) return { built: false, reason: "already_open" };
-  const set = await setOfDriver(tx, driverId);
-  if (!set) return { built: false, reason: "not_a_review_driver" };
-  const place = await demoPlace(tx, set);
-  if (!place) return { built: false, reason: "no_demo_place" };
-  const owner = await reviewCustomerOf(tx, set);
-  if (!owner) return { built: false, reason: "no_review_customer" };
-  const recipients = REVIEW_SETS[set].recipients;
-
-  const items = await ensureDemoCatalogue(tx, place.shopId);
-  const [milk, cheese, bread, bananas, pasta, tomatoes] = items as [DemoItem, DemoItem, DemoItem, DemoItem, DemoItem, DemoItem, ...DemoItem[]];
-  const windowEnd = await endOfToday(tx);
-  const orders: MadeOrder[] = [];
-  const baskets = [
-    [{ item: milk, quantity: 1 }, { item: cheese, quantity: 1 }],
-    [{ item: pasta, quantity: 3 }, { item: tomatoes, quantity: 4 }, { item: bread, quantity: 1 }],
-    [{ item: bananas, quantity: 1 }],
-  ];
-  for (let i = 0; i < recipients.length; i++) {
-    orders.push(
-      await writeDemoOrder(tx, {
-        customerId: owner,
-        kind: "demo_work",
-        place,
-        recipient: recipients[i]!,
-        lines: baskets[i]!,
-        placedAt: now,
-        packageStatus: "ready_for_pickup",
-        windowStart: now,
-        windowEnd,
-      }),
-    );
-  }
-  // The second order travels in two bags (096): bag 2 beside the first, so every step accounts for both.
-  // review-exempt: a demo package's own bags, written with it; no shop ever packs a demo order.
-  await tx.query(
-    `INSERT INTO public.package_parcel (shop_fulfillment_id, parcel_code, seq, zone, declared)
-     VALUES ($1, public.new_parcel_code(), 2, 'ambient', true)`,
-    [orders[1]!.packageId],
-  );
-  await tx.query(`UPDATE public.package_parcel SET declared = true WHERE shop_fulfillment_id = $1`, [orders[1]!.packageId]);
-
-  const lead = await leadMinutes(tx);
-  const deadline = new Date(now.getTime() + lead * 60_000);
-  const roundId = await commit(tx, {
-    kind: "collection",
-    driverId,
-    deadlineAt: deadline,
-    windowStartAt: null,
-    packages: orders.map((m) => asPackage(m, place, now, windowEnd, now)),
-  });
-  if (!roundId) return { built: false, reason: "not_committed" };
-  const made = await tx.query<{ id: string }>(
-    `INSERT INTO public.review_demo_set (driver_id, collection_round_id) VALUES ($1, $2) RETURNING id::text AS id`,
-    [driverId, roundId],
-  );
-  return { built: true, setId: made.rows[0]!.id };
-}
-
-interface OpenSet {
-  id: string;
-  driver_id: string;
-  set_key: ReviewSet;
-  collection_round_id: string | null;
-  delivery_round_id: string | null;
-}
-
-/** Open demo sets of the drivers in `sets` (the review sets whose access is on). */
-async function openSets(q: Queryable, sets: readonly ReviewSet[]): Promise<OpenSet[]> {
-  return (
-    await q.query<OpenSet>(
-      `SELECT s.id::text AS id, s.driver_id::text AS driver_id, ra.set_key, s.collection_round_id::text AS collection_round_id,
-              s.delivery_round_id::text AS delivery_round_id
-         FROM public.review_demo_set s
-         JOIN public.review_account ra ON ra.driver_id = s.driver_id
-        WHERE s.ended_at IS NULL AND ra.set_key = ANY($1::text[])
-        ORDER BY s.created_at
-          FOR UPDATE OF s`,
-      [sets],
-    )
-  ).rows;
-}
-
-/**
- * Once every package of a set's collection has been picked up, its delivery round: the same driver (the collector
- * delivers, 093), open now, to the end of the day. The sequence gates make them check in and load first.
- */
-export async function advanceDemoSets(tx: Queryable, sets: readonly ReviewSet[], now: Date, commit: CommitDemoRound): Promise<number> {
-  let made = 0;
-  for (const s of await openSets(tx, sets)) {
-    if (s.delivery_round_id || !s.collection_round_id) continue;
-    const place = await demoPlace(tx, s.set_key);
-    if (!place) continue;
-    const r = await tx.query<{ total: number; picked: number }>(
-      `SELECT count(*)::int AS total, count(*) FILTER (WHERE rp.state = 'picked_up')::int AS picked
-         FROM public.round_package rp JOIN public.round_stop rs ON rs.id = rp.stop_id
-        WHERE rs.round_id = $1 AND rs.kind = 'shop_pickup'`,
-      [s.collection_round_id],
-    );
-    const { total, picked } = r.rows[0]!;
-    if (total === 0 || picked < total) continue;
-    const pkgs = await tx.query<{ package_id: string; order_id: string; order_number: string; recipient: string; address: string; grams: number; items: number; chilled: boolean }>(
-      `SELECT sf.id::text AS package_id, o.id::text AS order_id, o.order_number,
-              o.delivery_address->>'recipientName' AS recipient,
-              concat_ws(', ', o.delivery_address->>'line1', o.delivery_address->>'city') AS address,
-              COALESCE(SUM(oi.quantity * v.weight_grams), 0)::int AS grams, COALESCE(SUM(oi.quantity), 0)::int AS items,
-              COALESCE(bool_or(oi.storage_class = 'chilled'), false) AS chilled
-         FROM public.round_package rp
-         JOIN public.round_stop rs ON rs.id = rp.stop_id
-         JOIN public.shop_fulfillment sf ON sf.id = rp.shop_fulfillment_id
-         JOIN public."order" o ON o.id = sf.order_id
-         LEFT JOIN public.order_item oi ON oi.order_id = o.id
-         LEFT JOIN public.product_variant v ON v.id = oi.variant_id
-        WHERE rs.round_id = $1 AND rp.state = 'picked_up'
-        GROUP BY sf.id, o.id
-        ORDER BY o.order_number`,
-      [s.collection_round_id],
-    );
-    const windowEnd = await endOfToday(tx);
-    const roundId = await commit(tx, {
-      kind: "delivery",
-      driverId: s.driver_id,
-      deadlineAt: new Date(now.getTime() + 2 * 3_600_000),
-      windowStartAt: now,
-      packages: pkgs.rows.map((p) => ({
-        packageId: p.package_id, orderNumber: p.order_number, shopId: place.shopId, shopName: place.shopName, address: p.address,
-        orderId: p.order_id, recipientName: p.recipient, deliveredBy: "effy" as const, zoneId: null, zoneName: null,
-        readySince: now.toISOString(), weightGrams: p.grams, itemCount: p.items, requiresChilled: p.chilled, requiresFrozen: false,
-        windowStart: now, windowEnd,
-      })),
-    });
-    if (!roundId) continue;
-    await tx.query(`UPDATE public.review_demo_set SET delivery_round_id = $2, last_touched_at = now() WHERE id = $1`, [s.id, roundId]);
-    made += 1;
-  }
-  return made;
-}
-
-/** Keeps every open demo round of the sets in `sets` open and never late (research R10). Returns how many rounds moved. */
-export async function keepDemoOpen(tx: Queryable, sets: readonly ReviewSet[], now: Date): Promise<number> {
-  const lead = await leadMinutes(tx);
-  const r = await tx.query(
-    `UPDATE public.driver_round dr
-        SET deadline_at = GREATEST(dr.deadline_at,
-                                   CASE WHEN dr.kind = 'collection' THEN $1::timestamptz + make_interval(mins => $2)
-                                        ELSE $1::timestamptz + interval '2 hours' END)
-       FROM public.review_demo_set s
-       JOIN public.review_account ra ON ra.driver_id = s.driver_id
-      WHERE s.ended_at IS NULL
-        AND ra.set_key = ANY($3::text[])
-        AND dr.id IN (s.collection_round_id, s.delivery_round_id)
-        AND dr.status IN ('planned', 'in_progress')
-        AND dr.deadline_at < CASE WHEN dr.kind = 'collection' THEN $1::timestamptz + make_interval(mins => $2) - interval '1 minute'
-                                  ELSE $1::timestamptz + interval '2 hours' - interval '1 minute' END`,
-    [now, lead, sets],
-  );
-  return r.rowCount ?? 0;
 }
 
 /** Cancels a set's unfinished rounds and frees its packages, and ends the set. */
@@ -570,20 +325,6 @@ export async function endDoneDemoSets(tx: Queryable): Promise<number> {
   );
   for (const d of due.rows) await endDemoSet(tx, d.id, d.why);
   return due.rows.length;
-}
-
-/** Marked review drivers of the sets in `sets` without an open demo set. */
-export async function driversWithoutDemoWork(q: Queryable, sets: readonly ReviewSet[]): Promise<string[]> {
-  return (
-    await q.query<{ id: string }>(
-      `SELECT ra.driver_id::text AS id FROM public.review_account ra
-        WHERE ra.driver_id IS NOT NULL
-          AND ra.set_key = ANY($1::text[])
-          AND NOT EXISTS (SELECT 1 FROM public.review_demo_set s WHERE s.driver_id = ra.driver_id AND s.ended_at IS NULL)
-        ORDER BY ra.slot`,
-      [sets],
-    )
-  ).rows.map((r) => r.id);
 }
 
 // ── A review customer's points and prepared history (US6, research R12, R13) ─────────────────────────────────────
@@ -668,7 +409,7 @@ export async function ensureHistory(tx: Queryable, customerId: string, now: Date
     await writeDemoOrder(tx, {
       customerId, kind: "history", place, recipient, placedAt: at, packageStatus: "delivered",
       lines: [{ item: milk!, quantity: 1 }, { item: bread!, quantity: 1 }, { item: eggs!, quantity: 1 }],
-      windowStart: at, windowEnd: new Date(at.getTime() + 4 * 3_600_000),
+      deliveryDate: melbourneDate(at),
     });
     made += 1;
   }
@@ -677,7 +418,7 @@ export async function ensureHistory(tx: Queryable, customerId: string, now: Date
     await writeDemoOrder(tx, {
       customerId, kind: "history", place, recipient, placedAt: at, packageStatus: "collected",
       lines: [{ item: pasta!, quantity: 2 }, { item: tomatoes!, quantity: 2 }, { item: cheese!, quantity: 1 }],
-      windowStart: new Date(now.getTime() + 3 * 3_600_000), windowEnd: new Date(now.getTime() + 7 * 3_600_000),
+      deliveryDate: melbourneDate(now),
     });
     made += 1;
   }
@@ -686,7 +427,7 @@ export async function ensureHistory(tx: Queryable, customerId: string, now: Date
     const o = await writeDemoOrder(tx, {
       customerId, kind: "history", place, recipient, placedAt: at, packageStatus: "ready_for_pickup",
       lines: [{ item: coffee!, quantity: 1 }, { item: bananas!, quantity: 1 }],
-      windowStart: at, windowEnd: new Date(at.getTime() + 4 * 3_600_000), paidWithPoints: true,
+      deliveryDate: melbourneDate(at), paidWithPoints: true,
     });
     toCancel.push(o.orderId);
     made += 1;

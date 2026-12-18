@@ -33,15 +33,15 @@ function alarmedMetrics(): { metric: string; dimensions: Record<string, string> 
 describe("the commerce alarms watch what the code emits", () => {
   const alarms = alarmedMetrics();
 
-  it("found the alarms - twelve conditions over thirteen series", () => {
+  it("found the alarms - ten conditions over eleven series", () => {
     expect(alarms.map((a) => a.metric).sort()).toEqual([
-      "DeliveryQuoteFailures", "DisputesOpened", "EffyWindowsNoneDefined", "PointsHoldShortfall", "PointsInvariantViolations", "RefundOutcomes", "RefundSubmitFailures",
-      "RefundSubmitFailures", "RefundsStuck", "SlotBookings", "StockBlocked",
+      "DeliveryQuoteFailures", "DisputesOpened", "NoDeliveryDay", "PointsHoldShortfall", "PointsInvariantViolations", "RefundOutcomes", "RefundSubmitFailures",
+      "RefundSubmitFailures", "RefundsStuck",
       "TaxInvoiceRequestedWhileDisabled",
       "WebhookFailures",
     ]);
-    // Eleven in the map plus the two-series one.
-    expect((tf.match(/^ {4}[a-z-]+ = \{$/gm) ?? []).length + (tf.match(/resource "aws_cloudwatch_metric_alarm" "commerce_refund_submit_failures"/g) ?? []).length).toBe(12);
+    // Nine in the map plus the two-series one.
+    expect((tf.match(/^ {4}[a-z-]+ = \{$/gm) ?? []).length + (tf.match(/resource "aws_cloudwatch_metric_alarm" "commerce_refund_submit_failures"/g) ?? []).length).toBe(10);
   });
 
   it.each(alarms)("$metric $dimensions is emitted", ({ metric, dimensions }) => {

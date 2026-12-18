@@ -12,7 +12,7 @@ const repo = vi.hoisted(() => ({
   replacePlan: vi.fn(),
   activatePlan: vi.fn(),
   simulateFee: vi.fn(),
-  listSlots: vi.fn(),
+  getSettings: vi.fn(),
 }))
 vi.mock("../repo", async () => ({ ...(await vi.importActual<object>("../repo")), ...repo }))
 
@@ -34,8 +34,7 @@ const plan = (over: Partial<FeePlanDTO> = {}): FeePlanDTO => ({
   freeOverAmount: null,
   smallOrderUnderAmount: null,
   smallOrderFeeAmount: null,
-  todayPremiumAmount: "3.00",
-  slotPremiums: [],
+  maxParcelGrams: null,
   roundingStepAmount: "0.50",
   floorAmount: "4.00",
   capAmount: "60.00",
@@ -75,7 +74,11 @@ function renderPanel(canManage = true) {
 beforeEach(() => {
   vi.clearAllMocks()
   repo.listPlans.mockImplementation(async (kind: string) => (kind === "effy" ? [plan(), draft] : []))
-  repo.listSlots.mockResolvedValue([])
+  repo.getSettings.mockResolvedValue({
+    cutoffTime: "11:00", dailyOrderLimit: 80, daysAhead: 7, attemptsLimit: 2, closedWeekdays: [7], closedDates: [],
+    courierOffered: true, courierEstimate: "usually 3-5 business days", pricingPoint: { latitude: "-37.813600", longitude: "144.963100" },
+    costModel: { driverPerHour: "36.00", vanPerHour: "12.00", dropsPerHour: "6.00" }, costPerDrop: "8.00", vehicleCheckRequired: false,
+  })
 })
 
 describe("Pricing - fee plans (077)", () => {
@@ -175,17 +178,22 @@ describe("Pricing - fee plans (077)", () => {
         { label: "Distance", detail: "3.4 km - the band up to 10 km", amount: "6.00" },
         { label: "Total", detail: "what the customer pays for delivery", amount: "0.00" },
       ],
+      parcels: null,
+      costPerDrop: "8.00",
+      margin: "-8.00",
       note: null,
     })
     renderPanel(false)
-    await user.type(await screen.findByLabelText("Postcode"), "3121")
+    await user.type(await screen.findByLabelText("Postcode or km"), "3121")
     await user.click(screen.getByRole("button", { name: "Work it out" }))
     expect(await screen.findByText("Free delivery")).toBeInTheDocument()
     expect(screen.getByText("−$6.00")).toBeInTheDocument()
     expect(screen.getByText("3.4 km - the band up to 10 km")).toBeInTheDocument()
     expect(repo.simulateFee).toHaveBeenCalledWith(
-      expect.objectContaining({ postcode: "3121", grams: 1000, basketAmount: "50.00", planId: null }),
+      expect.objectContaining({ kind: "effy", postcode: "3121", grams: 1000, basketAmount: "50.00", planId: null }),
     )
+    // Beside the fee: what the drop costs Effy.
+    expect(screen.getByText("Fee less the cost")).toBeInTheDocument()
   })
 })
 
@@ -198,7 +206,7 @@ describe("gapText - every gap has a sentence", () => {
       ["distance_not_monotonic", { lowerKm: 10, lowerAmount: 3, upperKm: null, upperAmount: 1 }],
       ["weight_not_monotonic", { lowerGrams: 5000, lowerAmount: 2, upperGrams: 9000, upperAmount: 1 }],
       ["floor_is_zero", {}],
-      ["premium_on_disabled_slot", { slotId: "s", start: "20:00", end: "21:00" }],
+      ["courier_top_band_below_parcel", { topGrams: 10000, maxParcelGrams: 22000 }],
     ] as [PlanGapCode, PlanGapDTO["detail"]][]
   ).map(([code, detail]) => ({ code, blocking: true, detail }))
 
@@ -231,16 +239,12 @@ describe("toInput - what is sent", () => {
     expect(out.weightBands).toEqual([{ upperGrams: 2500, addAmount: "1.00" }])
   })
 
-  it("a courier table sends no distance, window or small-order values", () => {
+  it("a courier plan sends no distance or small-order values, and its heaviest parcel in grams", () => {
     const d = emptyDraft("courier")
     d.smallOrderUnderAmount = "20.00"
-    d.slotPremiums = { s: "2.00" }
+    d.maxParcelKg = "22"
     const out = toInput("courier", d)
-    expect(out).toMatchObject({
-      distanceBands: [],
-      slotPremiums: [],
-      smallOrderUnderAmount: null,
-      todayPremiumAmount: "0.00",
-    })
+    expect(out).toMatchObject({ distanceBands: [], smallOrderUnderAmount: null, maxParcelGrams: 22000 })
+    expect(toInput("effy", emptyDraft("effy")).maxParcelGrams).toBeNull()
   })
 })

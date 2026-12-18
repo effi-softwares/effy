@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { findBack, markDue, monthPrefixes, orphanLabels, readLedger, type Db } from "./reapply-erasures.core";
+import { findBack, markDue, monthPrefixes, readLedger, type Db } from "./reapply-erasures.core";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -52,8 +52,4 @@ describe("122: erasing again after a restored backup", () => {
     expect(calls.at(-1)).toBe("ROLLBACK");
   });
 
-  it("a label something still points at is never an orphan", async () => {
-    const { db } = dbAnswering([{ rows: [{ label_key: "courier-label/a" }] }]);
-    expect(await orphanLabels(db, ["courier-label/a", "courier-label/b"])).toEqual(["courier-label/b"]);
-  });
 });

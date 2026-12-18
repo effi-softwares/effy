@@ -360,35 +360,8 @@ export interface DispatchWindowsResponse {
 
 // The back-office Overview (2026-11-05)
 
-/** One of today's collection runs. `late`: its time has passed and a collection round for it is not finished. */
-export interface OverviewRunDTO {
-  at: string;
-  state: "done" | "late" | "next" | "later";
-  /** Collection rounds planned for it. */
-  rounds: WireInt;
-}
 
-/** A shop with packages not yet ready for the next run. */
-export interface OverviewShopBehindDTO {
-  shopId: string;
-  name: string;
-  /** Still being prepared (not yet "Ready"). */
-  notReady: WireInt;
-  /** Every package the next run is expected to collect from it. */
-  of: WireInt;
-}
 
-/** `GET /fleet/v1/overview`: today's collection runs and the shops behind for the next one. */
-export interface FleetOverviewDTO {
-  /** Today's runs in time order; empty when no run is set up. */
-  runs: OverviewRunDTO[];
-  /** The next run after now (today or tomorrow); null with no runs. */
-  nextRunAt: string | null;
-  /** For `nextRunAt`, the shops still preparing, most first. */
-  shopsBehind: OverviewShopBehindDTO[];
-  /** What the next run is expected to collect, from how many shops. */
-  nextRun: { shops: WireInt; packages: WireInt };
-}
 
 /** Pilot fix 27: GET /fleet/v1/reports/driver-hours - duty time per driver per day, on Effy's clock. */
 export interface DriverHoursReportDTO {

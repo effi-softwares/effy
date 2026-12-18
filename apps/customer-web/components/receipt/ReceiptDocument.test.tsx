@@ -57,14 +57,13 @@ function order(over: Partial<OrderDTO> = {}): OrderDTO {
     promoCode: null,
     promotions: [],
     deliveryDiscountAmount: "0.00",
-    delivery: { type: "effy", courierEstimate: null, promise: "window" },
+    delivery: { type: "effy", date: "2026-12-18", courierEstimate: null },
     grandTotalAmount: "30.60",
     currency: "AUD",
     paymentStatus: "succeeded",
     fulfillments: [],
     stage: "confirmed",
     paymentMethod: null,
-    arrivalEstimates: [],
     // A delivered order is long past cancellable; the receipt never renders the control anyway.
     cancellable: false,
     ...over,
@@ -146,20 +145,19 @@ describe("ReceiptDocument - 077 delivery lines", () => {
     render(
       <ReceiptDocument
         order={order({
-          deliveryFeeAmount: "12.00",
+          deliveryFeeAmount: "9.00",
           deliveryFee: {
-            lines: [{ kind: "delivery", amount: "6.00" }, { kind: "window_surcharge", amount: "3.00" }, { kind: "small_order", amount: "3.00" }],
-            totalAmount: "12.00",
+            lines: [{ kind: "delivery", amount: "6.00" }, { kind: "small_order", amount: "3.00" }],
+            totalAmount: "9.00",
           },
-          grandTotalAmount: "34.60",
+          grandTotalAmount: "31.60",
           discountAmount: "0.00",
         })}
       />,
     )
-    expect(screen.getByText("Window surcharge")).toBeInTheDocument()
     expect(screen.getByText("Small-order fee")).toBeInTheDocument()
     const total = money(screen.getByText("Total paid").nextElementSibling!.textContent!)
-    expect(22.6 + 6 + 3 + 3).toBeCloseTo(total, 2)
+    expect(22.6 + 6 + 3).toBeCloseTo(total, 2)
   })
 
   it("a free delivery is shown as what was waived - not omitted as if nothing were known", () => {

@@ -20,7 +20,6 @@ import {
   MessageSquareQuote,
   Package,
   ReceiptText,
-  Route,
   Search,
   ShieldAlert,
   Store,
@@ -60,10 +59,8 @@ import {
 } from "@effy/web-kit/patterns"
 
 import { initialsOf } from "@/components/shell/identity"
-import { AssignmentActions } from "@/features/assign/AssignmentActions"
 import { sessionQuery } from "@/features/auth/queries"
 import { OrderCustomerPoints } from "@/features/customers/components/OrderCustomerPoints"
-import { canDispatch } from "@/features/dispatch/access"
 import { api } from "@/lib/api"
 import { moment } from "@/lib/format"
 
@@ -71,23 +68,21 @@ import { canRecordOrderProgress } from "./access"
 import { CustomerOrderPreview } from "./components/CustomerOrderPreview"
 import { DeliveryInstructions } from "./components/DeliveryInstructions"
 import { ChangeDeliveryDetailsDialog } from "./components/ChangeDeliveryDetailsDialog"
-import { DeliveryTypeSection, type DeliveryMove } from "./components/DeliveryTypeSection"
+import { DeliveryTypeSection } from "./components/DeliveryTypeSection"
 import { FeeBreakdown } from "./components/FeeBreakdown"
 import { OrderItemsSection, refundableOf } from "./components/OrderItemsSection"
 import { PackageRows } from "./components/PackageRows"
 import { RefundsSection } from "./components/RefundsSection"
-import { orderActionError } from "./errorText"
 import { ORDERS_LIST_KEY, ordersList } from "./list"
 import {
   aud,
   CUSTOMER_STAGES,
   deliveryTypeText,
+  deliveryWhenText,
   isPaid,
-  nextActionFor,
-  promiseTextFor,
   type OrderDetail,
 } from "./model"
-import { orderDetailQuery, ordersKeys, useRecordArrival, useRecordHandoff } from "./queries"
+import { orderDetailQuery, ordersKeys } from "./queries"
 import { fetchOrderPage } from "./repo"
 import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
@@ -100,7 +95,6 @@ const SECTIONS = [
   { id: "payment", icon: CreditCard, title: "Payment & refunds" },
 ] as const
 
-const newChangeId = () => crypto.randomUUID()
 const goTo = (id: string) => document.getElementById(id)?.scrollIntoView?.({ block: "start" })
 
 export function OrderDetailScreen({
@@ -141,12 +135,8 @@ function OrderPage({
   const { data: session } = useQuery(sessionQuery)
   const roles = session?.status === "signed-in" ? session.identity.roles : []
   const canRecord = canRecordOrderProgress(roles)
-  const mayAssign = canDispatch(roles)
-
-  const handoff = useRecordHandoff(order.id)
-  const arrival = useRecordArrival(order.id)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [moving, setMoving] = useState<DeliveryMove | null>(null)
+  // 133: any staff role may change an Effy order's day; the server says when it may (`canChangeDay`).
+  const [changingDay, setChangingDay] = useState(false)
   // Pilot fix 25: correcting the address, phone and instructions.
   const [correcting, setCorrecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
@@ -179,11 +169,10 @@ function OrderPage({
   useHotkey("ArrowLeft", () => nb.prev && open(nb.prev), { ignoreInputs: true })
   useHotkey("ArrowRight", () => nb.next && open(nb.next), { ignoreInputs: true })
 
-  const busy = handoff.isPending || arrival.isPending
   const views = order.packages.map((p) => p.statusView).filter((v): v is PackageStatusView => !!v)
   const status = leastAdvanced(views)
   const request = order.refundRequest?.status === "open" ? order.refundRequest : null
-  const movable = canRecord && order.status === "paid" && order.deliveryType !== null
+  const canChangeDay = order.canChangeDay && order.deliveryDate !== null
   const units = order.items.reduce((n, i) => n + i.quantity, 0)
   // 113: an erased customer has no page, no address and no points to show - only "Deleted customer".
   const customerId = order.customerId
@@ -191,24 +180,8 @@ function OrderPage({
   // A failed attempt is not a step on the track: its words are its own (pilot fix 16).
   const stage = CUSTOMER_STAGES.find((s) => s.stage === order.stage) ?? (order.stage === "attempt_failed" ? { stage: order.stage, ...ORDER_STAGE_WORDS.attempt_failed } : undefined)
   const problems = order.packages.filter((p) => p.statusView?.status === "problem")
-  const late = order.packages.filter((p) => p.late && p.statusView?.status !== "problem")
-  const toHand = order.packages.find((p) => nextActionFor(p) !== "none")
   const packed = order.packages.filter((p) => p.statusView && p.statusView.status !== "preparing").length
 
-  const onHandoff = (fulfillmentId: string, reference: string, carrierName: string) => {
-    setActionError(null)
-    handoff.mutate(
-      { fulfillmentId, body: { reference, carrierName, changeId: newChangeId() } },
-      { onError: (e) => setActionError(orderActionError(e, "handoff")) },
-    )
-  }
-  const onArrival = (fulfillmentId: string) => {
-    setActionError(null)
-    arrival.mutate(
-      { fulfillmentId, body: { changeId: newChangeId() } },
-      { onError: (e) => setActionError(orderActionError(e, "arrival")) },
-    )
-  }
   // Refund: from ticked lines, from the customer's request, or from scratch — the one refund form, filled in.
   const refund = (lines: Record<string, number> = {}) => {
     setSeed((s) => ({ lines, version: (s?.version ?? 0) + 1 }))
@@ -217,7 +190,6 @@ function OrderPage({
   }
 
   const notices: BannerStackItem[] = [
-    ...(actionError ? [{ key: "error", tone: "problem" as const, icon: CircleAlert, title: actionError }] : []),
     // 130: the card payment is disputed - every role sees it, so nobody promises a refund the bank is deciding.
     ...disputeNotices(order.disputes, order.currency, canRecord),
     ...problems.map((p) => ({
@@ -256,17 +228,9 @@ function OrderPage({
           },
         ]
       : []),
-    ...late.map((p) => ({
-      key: `late:${p.fulfillmentId}`,
-      tone: "problem" as const,
-      icon: CalendarClock,
-      title: `${p.shopName}’s package is late`,
-      children: <p>{p.dueOut ? "It is past its courier pickup." : "It may miss the day it was promised."}</p>,
-    })),
   ]
 
-  const first = order.packages[0]
-  const promise = order.deliveryType === "courier" ? order.courierEstimate : first ? promiseTextFor(first) : null
+  const promise = deliveryWhenText(order)
 
   return (
     <RecordPage
@@ -456,18 +420,9 @@ function OrderPage({
                 canRecord && isPaid(order)
                   ? { label: "Issue a refund…", icon: ReceiptText, onSelect: () => refund() }
                   : null,
-                movable && order.deliveryType === "effy"
-                  ? { label: "Change day or time…", icon: CalendarClock, onSelect: () => setMoving("retime") }
-                  : null,
+                canChangeDay ? { label: "Change day…", icon: CalendarClock, onSelect: () => setChangingDay(true) } : null,
                 canRecord && isPaid(order) && order.stage !== "on_the_way" && order.stage !== "delivered"
                   ? { label: "Correct address…", icon: MapPin, onSelect: () => setCorrecting(true) }
-                  : null,
-                movable
-                  ? {
-                      label: order.deliveryType === "effy" ? "Send by courier…" : "Deliver by Effy…",
-                      icon: order.deliveryType === "effy" ? Truck : Route,
-                      onSelect: () => setMoving(order.deliveryType === "effy" ? "courier" : "effy"),
-                    }
                   : null,
               ]}
             />
@@ -547,33 +502,7 @@ function OrderPage({
         title="Packages"
         description="Each shop packs its share, and it moves on its own until it reaches the customer. The customer only ever sees one order."
       >
-        <PackageRows
-          highlight={highlight}
-          orderId={order.id}
-          courierCollection={order.courierCollection}
-          packages={order.packages}
-          canRecord={canRecord}
-          busy={busy}
-          onHandoff={onHandoff}
-          onArrival={onArrival}
-          renderActions={
-            mayAssign
-              ? (pkg, stg, assignment) => (
-                  <AssignmentActions
-                    packageId={pkg.fulfillmentId}
-                    stage={stg}
-                    assignment={assignment}
-                    title={`${order.orderNumber} · ${pkg.shopName} · ${stg === "collection" ? "collection" : "delivery"}`}
-                  />
-                )
-              : undefined
-          }
-        />
-        {!canRecord ? (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Recording a handover or an arrival needs a manager or administrator.
-          </p>
-        ) : null}
+        <PackageRows highlight={highlight} packages={order.packages} />
       </RecordSection>
 
       <RecordSection
@@ -608,24 +537,18 @@ function OrderPage({
         id="delivery"
         icon={Truck}
         title="Delivery"
-        description="Who delivers, what the customer was sold, and how the fee was priced — once for the whole order."
+        description="The delivery day, who delivers, and how the fee was priced — once for the whole order."
         actions={
-          movable && order.deliveryType === "effy" ? (
-            <Button variant="outline" onClick={() => setMoving("retime")}>
+          canChangeDay ? (
+            <Button data-tour="order.change-day" variant="outline" onClick={() => setChangingDay(true)}>
               <CalendarClock aria-hidden="true" />
-              Change day or time…
+              Change day…
             </Button>
           ) : null
         }
       >
         <div className="grid gap-12 lg:grid-cols-2">
-          <DeliveryTypeSection
-            order={order}
-            canChangeCollection={canRecord}
-            canMove={canRecord}
-            moving={moving}
-            onMovingChange={setMoving}
-          >
+          <DeliveryTypeSection order={order} changingDay={changingDay} onChangingDayChange={setChangingDay}>
             <AddressBlock title="Delivering to" address={order.deliveryAddress} />
             {correcting ? (
               <ChangeDeliveryDetailsDialog
@@ -689,26 +612,12 @@ function OrderPage({
                     onClick: () => refund(Object.fromEntries(request.items.map((i) => [i.orderItemId, i.quantity]))),
                   },
                 ]
-              : toHand && canRecord
-                ? [
-                    {
-                      label: nextActionFor(toHand) === "handoff" ? "Record hand-over" : "Record arrival",
-                      icon: Truck,
-                      primary: true,
-                      onClick: () => goTo(`package-${toHand.fulfillmentId}`),
-                    },
-                  ]
-                : [
-                    ...(movable &&
-                    order.deliveryType === "effy" &&
-                    order.stage !== "on_the_way" &&
-                    order.stage !== "delivered"
-                      ? [{ label: "Change day or time…", icon: CalendarClock, onClick: () => setMoving("retime") }]
-                      : []),
-                    ...(canRecord && isPaid(order)
-                      ? [{ label: "Issue a refund…", icon: ReceiptText, onClick: () => refund() }]
-                      : []),
-                  ]
+              : [
+                  ...(canChangeDay ? [{ label: "Change day…", icon: CalendarClock, onClick: () => setChangingDay(true) }] : []),
+                  ...(canRecord && isPaid(order)
+                    ? [{ label: "Issue a refund…", icon: ReceiptText, onClick: () => refund() }]
+                    : []),
+                ]
         }
       />
       <SelectedLinesBar
@@ -721,7 +630,7 @@ function OrderPage({
         app="back-office"
         log="bo-order"
         title="Order activity"
-        description={`${order.orderNumber} — packing, hand-overs, delivery, courier and refunds, in one log.`}
+        description={`${order.orderNumber} — packing, hand-overs, delivery day changes and refunds, in one log.`}
         api={api}
         path={`/orders/v1/orders/${order.id}/activity`}
         queryKey={ordersKeys.detail(order.id)}

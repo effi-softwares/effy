@@ -49,8 +49,8 @@ describe.skipIf(!RUN)("refund reads - against real PostgreSQL and the real migra
       `INSERT INTO public.shop (id, code, name) VALUES ($1,'S1','Shop One')`, [SHOP]);
     await pool.query(
       `INSERT INTO public."order" (id, customer_id, order_number, status, item_subtotal_amount,
-         delivery_fee_amount, grand_total_amount, delivery_address, delivery_type, delivery_type_reason)
-       VALUES ($1,$2,'EFY-R1','paid',30,0,30,'{}'::jsonb, 'effy', 'in_coverage')`, [ORDER, CUST]);
+         delivery_fee_amount, grand_total_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1,$2,'EFY-R1','paid',30,0,30,'{}'::jsonb, 'effy', current_date + 1, 'next')`, [ORDER, CUST]);
     await pool.query(
       `INSERT INTO public.payment (order_id, stripe_payment_intent_id, amount, status)
        VALUES ($1,'pi_r1',30,'succeeded')`, [ORDER]);

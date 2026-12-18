@@ -59,9 +59,7 @@ d("pilot fix 25 - correcting a paid order's delivery details", () => {
     pool = new Pool({ connectionString: container.getConnectionUri() });
     holder.pool = pool;
     await pool.query(migrationSql());
-    await pool.query(`
-      INSERT INTO public.delivery_zone (id, code, name, status, updated_by) VALUES ('00000000-0000-0000-0000-0000000000e1', 'DD-Z1', 'Zone', 'active', 'test');
-      INSERT INTO public.delivery_zone_postcode (zone_id, postcode, distance_km, distance_source, added_by) VALUES ('00000000-0000-0000-0000-0000000000e1', '3121', 3.40, 'manual', 'test');`);
+    await pool.query(`INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by) VALUES ('3121', 3.40, 'manual', 'test')`);
   }, 300_000);
 
   afterAll(async () => {
@@ -77,13 +75,13 @@ d("pilot fix 25 - correcting a paid order's delivery details", () => {
     n += 1;
     const c = (await pool.query<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ($1, $2) RETURNING id`, [`dd-${n}`, `dd${n}@example.com`])).rows[0]!;
     const o = (await pool.query<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_type_reason, courier_estimate)
-       VALUES ($1, $2, $3, 10, 10, $4::jsonb, now(), $5, 'in_coverage', CASE WHEN $5 = 'courier' THEN '2 to 4 business days' END) RETURNING id`,
+      `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice, courier_estimate)
+       VALUES ($1, $2, $3, 10, 10, $4::jsonb, now(), $5::text, CASE WHEN $5::text = 'effy' THEN current_date + 1 END, CASE WHEN $5::text = 'effy' THEN 'next' END, CASE WHEN $5::text = 'courier' THEN '2 to 4 business days' END) RETURNING id`,
       [c.id, `EFY-DD${n}`, status, JSON.stringify({ ...ADDRESS, line1: "41 Lydiard St", country: "AU" }), type],
     )).rows[0]!;
     const s = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ($1, 'Shop') RETURNING id`, [`DD${n}`])).rows[0]!;
     const f = (await pool.query<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status, delivery_method) VALUES ($1, $2, 1, 10, 'collected', 'same_day') RETURNING id`,
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 10, 'collected') RETURNING id`,
       [o.id, s.id],
     )).rows[0]!;
     return { orderId: o.id, sfId: f.id };
@@ -104,7 +102,7 @@ d("pilot fix 25 - correcting a paid order's delivery details", () => {
     expect(entry?.detail).toBe("41 Lydiard St, Richmond → 14 Lydiard St, Richmond - Customer rang: wrong street number");
   });
 
-  it("refuses an order not paid, and one already out for delivery or with the courier - nothing changes", async () => {
+  it("refuses an order not paid, and one already out for delivery - nothing changes", async () => {
     const unpaid = await anOrder("pending_payment");
     expect(await refusal(changeDeliveryDetails(unpaid.orderId, body(), "s"))).toBe("not_paid");
 
@@ -115,9 +113,6 @@ d("pilot fix 25 - correcting a paid order's delivery details", () => {
     await pool.query(`INSERT INTO public.round_stop (round_id, kind, order_id, status) VALUES ($1, 'customer_drop', $2, 'out_for_delivery')`, [r.id, out.orderId]);
     expect(await refusal(changeDeliveryDetails(out.orderId, body(), "s"))).toBe("out_for_delivery");
 
-    const handed = await anOrder("paid", "courier");
-    await pool.query(`INSERT INTO public.carrier_handoff (shop_fulfillment_id, carrier_name, recorded_by_sub) VALUES ($1, 'Courier', 'staff')`, [handed.sfId]);
-    expect(await refusal(changeDeliveryDetails(handed.orderId, body(), "s"))).toBe("out_for_delivery");
     expect((await pool.query(`SELECT count(*)::int AS n FROM public.order_delivery_details_change`)).rows[0].n).toBe(0);
   });
 

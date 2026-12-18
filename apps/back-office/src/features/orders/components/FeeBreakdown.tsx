@@ -3,6 +3,7 @@ import { DELIVERY_FEE_LINE_LABEL, type DeliveryFeeBreakdownDTO } from "@effy/sha
 const dollars = (cents: number) => `AUD ${cents < 0 ? "−" : ""}${(Math.abs(cents) / 100).toFixed(2)}`
 const signed = (amount: string) => (amount.startsWith("-") ? `AUD −${amount.slice(1)}` : `AUD ${amount}`)
 const kg = (grams: number) => `${Number((grams / 1000).toFixed(3))} kg`
+const band = (upper: number | null) => (upper === null ? "the heaviest band" : `the band up to ${kg(upper)}`)
 
 export function FeeBreakdown({ breakdown }: { breakdown: DeliveryFeeBreakdownDTO }) {
   const { inputs, parts } = breakdown
@@ -14,20 +15,15 @@ export function FeeBreakdown({ breakdown }: { breakdown: DeliveryFeeBreakdownDTO
       `${inputs.km} km - ${parts.distanceBandUpperKm === null ? "the last band, with no upper limit" : `the band up to ${parts.distanceBandUpperKm} km`}`,
       dollars(parts.distanceCents),
     ])
+    rows.push(["Weight", `${kg(inputs.grams)} - ${band(parts.weightBandUpperGrams)}`, dollars(parts.weightCents)])
   } else {
-    rows.push(["Courier, per order", "the flat amount", dollars(parts.baseCents)])
+    // A courier fee is priced per parcel: one parcel per warehouse share, split evenly when it is over the plan's limit.
+    // Each part as the engine stored it - never re-added here (fee.guard.test.ts).
+    for (const [i, p] of (parts.parcels ?? []).entries()) {
+      rows.push([`Parcel ${i + 1}`, "the amount per parcel", dollars(p.baseCents)])
+      rows.push([`Parcel ${i + 1} weight`, `${kg(p.grams)} - ${band(p.weightBandUpperGrams)}`, dollars(p.weightCents)])
+    }
   }
-  rows.push([
-    "Weight",
-    `${kg(inputs.grams)} - ${parts.weightBandUpperGrams === null ? "the heaviest band" : `the band up to ${kg(parts.weightBandUpperGrams)}`}`,
-    dollars(parts.weightCents),
-  ])
-  if (parts.premiumCents > 0)
-    rows.push([
-      "Window surcharge",
-      inputs.windowIsToday ? "a window today" : "the chosen window",
-      dollars(parts.premiumCents),
-    ])
   if (parts.roundedCents !== parts.rawCents)
     rows.push(["Rounded up", `from ${dollars(parts.rawCents)}`, dollars(parts.roundedCents)])
   if (parts.clamp) rows.push([parts.clamp === "floor" ? "Minimum fee" : "Maximum fee", "applied", ""])

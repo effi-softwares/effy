@@ -20,7 +20,7 @@ import {
   type ActivityTone,
 } from "@effy/shared-types";
 
-import { OPERATING_TZ } from "./collection-deadline";
+import { OPERATING_TZ } from "./operating-time";
 import { query } from "./db";
 import { json, type RequestScope } from "./http";
 import {

@@ -21,8 +21,6 @@ export const REASON_ORDER_CANCELLED = "order_cancelled";
 export const REASON_GOODWILL = "goodwill";
 
 /** A courier override's compensation: its own kind, keyed per move. Recorded only by the delivery override, never offered to operators. */
-export const KIND_DELIVERY = "delivery";
-export const REASON_COURIER_OVERRIDE = "courier_override";
 
 /** Reasons an operator may choose. The provider is told only one thing. */
 export const OPERATOR_REASONS: ReadonlySet<string> = new Set([

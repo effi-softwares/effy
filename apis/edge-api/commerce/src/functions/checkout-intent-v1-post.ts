@@ -1,14 +1,14 @@
-// Computes the charge, writes the pending order, holds the delivery place and the stock (114) and creates the payment
+// Computes the charge, writes the pending order into its delivery day (under the day's lock) and creates the payment
 // intent. Safe to repeat. The request carries no amount or billing details: both come from the order. It carries the
-// lines the client showed: a basket that changed is refused (409 stock_changed), never charged unseen.
+// lines and the delivery the client showed: a basket that changed is refused (409 item_unavailable), a day that moved
+// 409 delivery_day_changed / day_full - never charged unseen.
 import { json, validationFailed } from "@effy/edge-shared";
-import { announceStockChange } from "@effy/edge-shared/stock";
 import { normaliseDeliveryInstructions } from "@effy/shared-types";
 
 import { DeliveryChoiceError } from "../checkout/delivery-choice";
 import { quoteForCheckout } from "../checkout/quote";
-import { checkoutError, deliveryChoiceRefused, deliveryFeeChanged, promotionsChanged, stockChanged } from "../checkout/respond";
-import { DeliveryFeeChangedError, PromotionsChangedRefusal, StockChangedError } from "../checkout/service";
+import { checkoutError, deliveryChoiceRefused, deliveryFeeChanged, itemUnavailable, promotionsChanged } from "../checkout/respond";
+import { DeliveryFeeChangedError, ItemUnavailableError, PromotionsChangedRefusal } from "../checkout/service";
 import { isUuid } from "../lib/ids";
 import { customerRoute, jsonBody, stringField } from "../lib/route";
 import { cartService, checkoutService, quoteDeps } from "../lib/wiring";
@@ -68,28 +68,24 @@ export const handler = customerRoute(async ({ event, scope, customer }) => {
     return validationFailed(scope, "shownLines must list each line shown once, as a size id and a whole quantity of at least 1");
   }
 
-  const rawWindow: unknown = body.deliveryWindow;
-  let deliveryWindow: { slotId: string; date: string } | null = null;
-  if (rawWindow !== undefined && rawWindow !== null) {
-    const w = rawWindow as { slotId?: unknown; date?: unknown };
-    if (typeof rawWindow !== "object" || typeof w.slotId !== "string" || !isUuid(w.slotId) || typeof w.date !== "string" || !ISO_DATE.test(w.date)) {
-      return validationFailed(scope, "deliveryWindow must be a window id and a date like 2026-10-09");
-    }
-    deliveryWindow = { slotId: w.slotId, date: w.date };
-  }
-
-  // Sent instead of a window. A day with no time is a `deliveryWindow`.
-  const rawPromise: unknown = body.deliveryPromise;
-  if (rawPromise !== undefined && rawPromise !== null && rawPromise !== "asap") {
-    return validationFailed(scope, "deliveryPromise must be asap");
-  }
-  const deliveryPromise = rawPromise === "asap" ? "asap" as const : null;
-
   const rawType: unknown = body.deliveryType;
-  if (rawType !== undefined && rawType !== null && rawType !== "effy" && rawType !== "courier") {
-    return validationFailed(scope, "deliveryType must be effy or courier");
+  if (rawType !== "effy" && rawType !== "courier") return validationFailed(scope, "deliveryType must be effy or courier");
+  const deliveryType = rawType;
+
+  // Effy: the day shown and how it was chosen. Courier: the acceptance. A missing or stale value is a 409 with a fresh
+  // quote (the service decides), never a 400: the customer is shown the current answer.
+  const rawDate: unknown = body.deliveryDate;
+  if (rawDate !== undefined && rawDate !== null && (typeof rawDate !== "string" || !ISO_DATE.test(rawDate))) {
+    return validationFailed(scope, "deliveryDate must be a date like 2026-12-19");
   }
-  const deliveryType = rawType === "effy" || rawType === "courier" ? rawType : null;
+  const rawChoice: unknown = body.deliveryChoice;
+  if (rawChoice !== undefined && rawChoice !== null && rawChoice !== "next" && rawChoice !== "chosen") {
+    return validationFailed(scope, "deliveryChoice must be next or chosen");
+  }
+  const rawAccepted: unknown = body.courierAccepted;
+  if (rawAccepted !== undefined && rawAccepted !== null && typeof rawAccepted !== "boolean") {
+    return validationFailed(scope, "courierAccepted must be true or false");
+  }
 
   // The refusal never echoes the value: a note can hold a gate code, and validation errors are logged.
   const instructions = normaliseDeliveryInstructions(body.deliveryInstructions);
@@ -99,27 +95,25 @@ export const handler = customerRoute(async ({ event, scope, customer }) => {
     ]);
   }
 
-  // 114: the shops whose held stock moved, told after the hold's transaction committed (also on a refusal).
-  const stockShops = new Set<string>();
   try {
     const result = await checkoutService.createIntent(
       customer.id,
       {
-        addressId, billingAddressId, deliveryWindow, deliveryType, deliveryPromise,
+        addressId, billingAddressId, deliveryType,
+        deliveryDate: typeof rawDate === "string" ? rawDate : null,
+        deliveryChoice: rawChoice === "next" || rawChoice === "chosen" ? rawChoice : null,
+        courierAccepted: rawAccepted === true,
         deliveryInstructions: instructions.value, wantsProviderMethodList: wantsList === true, pointsToUse,
         shownDeliveryAmount, expectedDiscount, shownLines,
       },
       new Date(),
-      { stockChanged: (ids) => ids.forEach((id) => stockShops.add(id)) },
     );
-    await announceStockChange([...stockShops]);
     return json(200, result, scope);
   } catch (err) {
-    await announceStockChange([...stockShops]);
-    if (err instanceof StockChangedError) {
+    if (err instanceof ItemUnavailableError) {
       // The current cart, re-read: it flags each changed line in its existing words.
       const cart = await cartService.get(customer.id).catch(() => null);
-      return stockChanged(scope, cart);
+      return itemUnavailable(scope, cart);
     }
     if (err instanceof PromotionsChangedRefusal) {
       // The current cart, so the shopper sees the new total before paying.

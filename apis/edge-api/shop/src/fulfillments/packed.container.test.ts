@@ -70,15 +70,15 @@ describe.skipIf(!RUN)("pilot fix 13 - one 'packed' message per order", () => {
   async function order(shops: string[]): Promise<{ orderId: string; parts: string[] }> {
     n += 1;
     const o = await pool.query<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_type_reason)
-       VALUES ($1, $2, 'paid', 10, 10, '{}'::jsonb, now(), 'effy', 'in_coverage') RETURNING id`,
+      `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, $2, 'paid', 10, 10, '{}'::jsonb, now(), 'effy', current_date + 1, 'next') RETURNING id`,
       [CUST, `EFY-K${String(n).padStart(4, "0")}`],
     );
     const parts: string[] = [];
     for (const shop of shops) {
       const f = await pool.query<{ id: string }>(
-        `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount, delivery_method)
-         VALUES ($1, $2, 'picking', 1, 5, 'same_day') RETURNING id`,
+        `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount)
+         VALUES ($1, $2, 'picking', 1, 5) RETURNING id`,
         [o.rows[0]!.id, shop],
       );
       parts.push(f.rows[0]!.id);

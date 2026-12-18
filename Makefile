@@ -165,7 +165,7 @@ reset-dev-data: ## OPERATOR: delete all dev data but back-office staff, shops, s
 	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) \
 		bash scripts/reset-dev-data.sh $(if $(DRY_RUN),--dry-run,)
 
-seed-delivery: ## OPERATOR: seed the Melbourne delivery setup - hub, postcodes, windows, runs, fee plans (ENV=dev only) - docs/runbooks/melbourne-delivery-setup.md
+seed-delivery: ## OPERATOR: seed the Melbourne delivery setup - day settings, pricing point, postcode list, fee plans, closed dates (ENV=dev only) - docs/runbooks/melbourne-delivery-setup.md
 	@test "$(ENV)" = "dev" || { echo "seed-delivery: refusing ENV=$(ENV) - dev only"; exit 1; }
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
 		psql "$$DSN" -v ON_ERROR_STOP=1 -q -f db/seeds/047_delivery_dev.sql
@@ -329,7 +329,7 @@ reapply-erasures: ## OPERATOR: after restoring a database backup, erase again ev
 	EFFY_ENV=$(ENV) DB_DSN="$$DSN" AWS_REGION=$(AWS_REGION) AWS_PROFILE=$(AWS_PROFILE) \
 		pnpm --filter @effy/edge-ops exec tsx src/reapply-erasures.ts reapply --env $(ENV) --since $(SINCE) $(if $(APPLY),--apply,)
 
-purge-old-labels: ## OPERATOR: once - delete stored courier label files nothing points at any more, every version (ENV=dev [APPLY=1]) - specs/122
+purge-old-labels: ## OPERATOR: once - delete every stored courier label file (133 removed labels), every version (ENV=dev [APPLY=1]) - specs/122
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
 	EFFY_ENV=$(ENV) DB_DSN="$$DSN" AWS_REGION=$(AWS_REGION) AWS_PROFILE=$(AWS_PROFILE) \
 		pnpm --filter @effy/edge-ops exec tsx src/reapply-erasures.ts labels --env $(ENV) $(if $(APPLY),--apply,)

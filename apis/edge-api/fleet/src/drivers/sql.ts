@@ -14,16 +14,6 @@ export const BLOCKED_REASONS = `(
   ARRAY_REMOVE(ARRAY[
     CASE WHEN d.status = 'suspended'  THEN 'suspended'  END,
     CASE WHEN d.status = 'offboarded' THEN 'offboarded' END,
-    -- A driver cleared for NOTHING is blocked; the remedy is a clearance.
-    -- ⚠ Disabled zones are excluded, so a driver whose only clearances name zones the platform has
-    -- stopped serving is correctly reported as cleared for nothing.
-    CASE WHEN NOT EXISTS (
-           SELECT 1
-             FROM public.driver_zone_capability bc
-             LEFT JOIN public.delivery_zone bz ON bz.id = bc.zone_id
-            WHERE bc.driver_id = d.id
-              AND (bc.zone_id IS NULL OR bz.status = 'active')
-         ) THEN 'no_capabilities' END,
     CASE WHEN d.licence_expires_on IS NOT NULL
           AND d.licence_expires_on < (now() AT TIME ZONE '${OPERATING_TZ}')::date
          THEN 'licence_expired' END,
@@ -72,8 +62,6 @@ export const READY_TO_DELIVER = `
   SELECT sf.id
     FROM public.shop_fulfillment sf
     JOIN public."order" o ON o.id = sf.order_id
-    LEFT JOIN public.order_package_delivery opd
-      ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
    WHERE sf.status = 'collected'
      AND o.delivery_type = 'effy'
      AND ${realPackageSql("sf.shop_id")}`;

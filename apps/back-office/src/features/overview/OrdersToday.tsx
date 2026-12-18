@@ -101,11 +101,7 @@ function Loaded({
   const prevOrders = Number(t.lastWeek.orders)
   const prevSales = Number(t.lastWeek.sales)
   const prevAvg = prevOrders > 0 ? prevSales / prevOrders : null
-  const on = t.onTime
-  const rate = Number(on.delivered) ? Math.round((Number(on.onTime) / Number(on.delivered)) * 100) : null
-  const rate7 = Number(on.last7.delivered)
-    ? Math.round((Number(on.last7.onTime) / Number(on.last7.delivered)) * 100)
-    : null
+  const refunded = Number(t.refunded.orders)
   const day = { placedFrom: t.date, placedTo: t.date }
   // "vs last Thu"
   const short = `vs ${last.slice(0, 8)}`
@@ -143,13 +139,11 @@ function Loaded({
           }
         />
         <Figure
-          label="Delivered on time"
-          value={rate === null ? "-" : `${rate}%`}
+          label="Refunded today"
+          value={refunded ? money(t.refunded.amount, t.refunded.currency) : "-"}
           delta={
             <span className="text-[12.5px] whitespace-nowrap text-muted-foreground">
-              {rate === null
-                ? "Nothing delivered yet"
-                : `${on.onTime} of ${on.delivered}${rate7 !== null ? ` · 7-day ${rate7}%` : ""}`}
+              {refunded ? `${refunded} ${refunded === 1 ? "order" : "orders"}` : "Nothing refunded"}
             </span>
           }
         />

@@ -1,86 +1,14 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
-import { formatArrival } from "@effy/shared-types";
 import { describe, expect, it } from "vitest";
 
-import type { ReceiptArrivalRow } from "./repository";
-import { arrivalText, deliveryLinesVars, deliveryVars } from "./sender";
-
-/** The email words arrivals exactly as the confirmation page, using the shared fixture. */
-interface Case {
-  name: string;
-  now: string;
-  input: { promisedFrom: string | null; promisedTo: string | null; windowStart: string | null; windowEnd: string | null };
-  expect: string;
-}
-
-const fixture = JSON.parse(
-  readFileSync(
-    fileURLToPath(new URL("../../../../../packages/shared-types/src/delivery-window.fixtures.json", import.meta.url)),
-    "utf8",
-  ),
-) as { arrival: Case[] };
-
-function row(c: Case["input"], method = "same_day"): ReceiptArrivalRow {
-  return {
-    method,
-    promised_from: c.promisedFrom,
-    promised_to: c.promisedTo,
-    window_start: c.windowStart ? new Date(c.windowStart) : null,
-    window_end: c.windowEnd ? new Date(c.windowEnd) : null,
-  };
-}
-
-function asInEmail(pageText: string): string {
-  if (pageText === "We'll confirm your delivery date") return "a date we'll confirm";
-  return /^(Today|Tomorrow)/.test(pageText) ? pageText.charAt(0).toLowerCase() + pageText.slice(1) : pageText;
-}
-
-describe("arrivalText - one wording with the page", () => {
-  it("has cases to run", () => {
-    expect(fixture.arrival.length).toBeGreaterThan(10);
-  });
-
-  for (const c of fixture.arrival) {
-    it(c.name, () => {
-      const now = new Date(c.now);
-      expect(arrivalText([row(c.input)], now).estimate).toBe(asInEmail(c.expect));
-      expect(asInEmail(formatArrival(c.input, now))).toBe(arrivalText([row(c.input)], now).estimate);
-    });
-  }
-});
-
-describe("arrivalText - one window per order", () => {
-  const now = new Date("2026-10-08T09:00:00+11:00");
-  const sameDay: Case["input"] = {
-    promisedFrom: "2026-10-08", promisedTo: "2026-10-08",
-    windowStart: "2026-10-08T17:00:00+11:00", windowEnd: "2026-10-08T19:00:00+11:00",
-  };
-
-  it("an order from three suppliers is ONE delivery, named by its method - no count of shops", () => {
-    expect(arrivalText([row(sameDay), row(sameDay), row(sameDay)], now)).toEqual({ estimate: "today, 5 pm – 7 pm", method: "Same-day" });
-    const later: Case["input"] = {
-      promisedFrom: "2026-10-13", promisedTo: "2026-10-13",
-      windowStart: "2026-10-13T16:00:00+11:00", windowEnd: "2026-10-13T18:00:00+11:00",
-    };
-    expect(arrivalText([row(later, "standard"), row(later, "standard")], now)).toEqual({ estimate: "Tue 13 Oct, 4 pm – 6 pm", method: "Standard" });
-  });
-
-  it("with no promise it says the date will be confirmed, and names no method", () => {
-    const none: Case["input"] = { promisedFrom: null, promisedTo: null, windowStart: null, windowEnd: null };
-    expect(arrivalText([row(none, "standard")], now)).toEqual({ estimate: "a date we'll confirm", method: "Standard" });
-    expect(arrivalText([], now)).toEqual({ estimate: "a date we'll confirm", method: "" });
-  });
-});
+import { deliveryLinesVars, deliveryVars } from "./sender";
 
 describe("077 - deliveryLinesVars", () => {
   it("labels each line in the checkout's words and formats the amount, the saving negative", () => {
     expect(
-      deliveryLinesVars([{ kind: "delivery", amount: "6.00" }, { kind: "window_surcharge", amount: "2.00" }, { kind: "free_delivery", amount: "-8.00" }], "AUD"),
+      deliveryLinesVars([{ kind: "delivery", amount: "8.00" }, { kind: "small_order", amount: "5.00" }, { kind: "free_delivery", amount: "-8.00" }], "AUD"),
     ).toEqual([
-      { label: "Delivery", amount: "$6.00" },
-      { label: "Window surcharge", amount: "$2.00" },
+      { label: "Delivery", amount: "$8.00" },
+      { label: "Small-order fee", amount: "$5.00" },
       { label: "Free delivery", amount: "-$8.00" },
     ]);
   });
@@ -96,56 +24,18 @@ describe("077 - deliveryLinesVars", () => {
   });
 });
 
-describe("deliveryVars - 079: who delivers decides what the receipt says", () => {
-  const now = new Date("2026-10-08T09:00:00+11:00");
-  const window = {
-    method: "same_day", promised_from: "2026-10-08", promised_to: "2026-10-08",
-    window_start: new Date("2026-10-08T17:00:00+11:00"), window_end: new Date("2026-10-08T19:00:00+11:00"),
-  };
-  // A courier order's packages hold "standard", no day, no window: routing.
-  const routed = { method: "standard", promised_from: null, promised_to: null, window_start: null, window_end: null };
 
-  it("a courier order: the estimate it was SOLD, said as an estimate in the two shared sentences", () => {
-    const v = deliveryVars({ delivery_type: "courier", courier_estimate: "2–4 business days" }, [routed, routed], now);
-    expect(v).toEqual({
-      arrival: "2–4 business days",
-      arrivalNote: "Delivered by a courier partner. Usually arrives in 2–4 business days - an estimate, not a guaranteed date.",
-      preheader: "Usually arrives in 2–4 business days - an estimate, not a guaranteed date.",
-    });
-    expect(Object.values(v).join(" ")).not.toMatch(/standard|same-day|confirm|today|tomorrow|multiple/i);
+describe("deliveryVars - 133: an Effy order by its day, a courier order by its estimate", () => {
+  const now = new Date("2026-12-17T09:00:00+11:00");
+
+  it("an Effy order: the day in the one list's words", () => {
+    expect(deliveryVars({ delivery_type: "effy", delivery_date: "2026-12-17" }, now)).toEqual({ arrival: "Arrives today", preheader: "Arrives today." });
+    expect(deliveryVars({ delivery_type: "effy", delivery_date: "2026-12-22" }, now).arrival).toBe("Arrives Tue 22 Dec");
   });
 
-  it("an Effy order: its window, as the order page says it", () => {
-    expect(deliveryVars({ delivery_type: "effy", courier_estimate: null }, [window, window], now)).toEqual({
-      arrival: "Today, 5\u00a0pm – 7\u00a0pm", preheader: "Arriving today, 5 pm – 7 pm.",
-    });
-  });
-
-  it("with no promise it says the date will be confirmed", () => {
-    expect(deliveryVars({}, [routed], now)).toEqual({ arrival: "A date we'll confirm", preheader: "Arriving a date we'll confirm." });
-  });
-});
-
-describe("deliveryVars - 085: what was sold, not what the packages carry", () => {
-  const now = new Date("2026-10-08T09:00:00+11:00");
-  // The Any-time window: an untimed order's packages carry its hours.
-  const anyTime = (date: string) => ({
-    method: "standard", promised_from: date, promised_to: date,
-    window_start: new Date(`${date}T12:00:00+11:00`), window_end: new Date(`${date}T21:00:00+11:00`),
-  });
-
-  it("a day with no time: the day, 'any time during the day', and no hours", () => {
-    const v = deliveryVars({ delivery_type: "effy", delivery_promise: "day" }, [anyTime("2026-10-10"), anyTime("2026-10-10")], now);
-    expect(v).toEqual({ arrival: "Sat 10 Oct", arrivalNote: "Any time during the day", preheader: "Arriving Sat 10 Oct, any time during the day." });
-    expect(Object.values(v).join(" ")).not.toMatch(/\b(am|pm)\b/);
-  });
-
-  it("⚠ as soon as possible: the estimate, said as one - never the day it was planned for", () => {
-    const v = deliveryVars({ delivery_type: "effy", delivery_promise: "asap", asap_estimate: "usually within 2–3 days" }, [anyTime("2026-10-08")], now);
-    expect(v).toEqual({
-      arrival: "As soon as possible", arrivalNote: "Usually within 2–3 days.",
-      preheader: "As soon as possible - usually within 2–3 days.",
-    });
-    expect(Object.values(v).join(" ")).not.toMatch(/today|\b(am|pm)\b|Oct/);
+  it("a courier order: the estimate it was SOLD, said as an estimate - never a day", () => {
+    const v = deliveryVars({ delivery_type: "courier", courier_estimate: "usually 3-5 business days" }, now);
+    expect(v).toEqual({ arrival: "Courier delivery - usually 3-5 business days", preheader: "Courier delivery - usually 3-5 business days." });
+    expect(v.arrival).not.toMatch(/today|tomorrow|Mon|Tue|Wed|Thu|Fri|Sat|Sun/);
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 
-import { useLocation, useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 
 import { playCue } from "@effy/design-system/toast"
 import { toast } from "@effy/design-system/ui"
@@ -21,12 +21,9 @@ export function lookupLink(found: AdminLookupDTO) {
 
 export function ScanBox() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const off = pathname.startsWith("/hub")
   const busy = useRef(false)
 
   useEffect(() => {
-    if (off) return
     const onKey = createWedge({
       accept: (t) => TOKEN.test(t),
       onScan: async (raw) => {
@@ -56,7 +53,7 @@ export function ScanBox() {
     }
     window.addEventListener("keydown", handler)
     return () => window.removeEventListener("keydown", handler)
-  }, [off, navigate])
+  }, [navigate])
 
   return null
 }

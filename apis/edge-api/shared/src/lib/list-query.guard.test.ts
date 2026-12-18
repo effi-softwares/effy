@@ -36,8 +36,6 @@ const LIST_ROUTES = [
   "/admin/v1/feedback",
   "/admin/v1/deliverability",
   "/admin/v1/delivery/coverage",
-  "/orders/v1/handovers",
-  "/fleet/v1/exceptions",
   "/shop/v1/orders",
   "/shop/v1/products",
   "/shop/v1/availability",
@@ -52,9 +50,7 @@ export const PENDING_ORDER_BY: Readonly<Record<string, string>> = {
 };
 
 /** Fixed caps of 200+ rows that are NOT console lists (research R14), and the console caps still to remove. */
-export const ALLOWED_LIMITS: Readonly<Record<string, string>> = {
-  "driver/src/work/delivery.ts": "driver app work, not a console list (R14)",
-};
+export const ALLOWED_LIMITS: Readonly<Record<string, string>> = {};
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];

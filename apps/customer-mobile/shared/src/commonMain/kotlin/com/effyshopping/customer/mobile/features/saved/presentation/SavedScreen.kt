@@ -516,7 +516,7 @@ private fun SavedRow(
                 // words carry the meaning.
                 val note = when (item.verdict) {
                     SavedVerdict.PURCHASABLE -> null
-                    SavedVerdict.TEMPORARILY_UNAVAILABLE -> "Out of stock right now"
+                    SavedVerdict.TEMPORARILY_UNAVAILABLE -> "Unavailable right now"
                     SavedVerdict.NO_LONGER_SOLD -> "No longer sold"
                 }
                 if (note != null) EffyInlineError(note)
@@ -611,7 +611,7 @@ private fun bulkSummary(outcome: SavedAddToCartOutcome): String {
 private fun skipReason(reason: String): String = when (reason) {
     "cart_full" -> "your cart is full"
     "not_found" -> "no longer available"
-    "temporarily_unavailable" -> "out of stock right now"
+    "temporarily_unavailable" -> "unavailable right now"
     "no_longer_sold" -> "no longer sold"
     // Several sizes and none remembered.
     "choose_variant" -> "choose a size on its page"

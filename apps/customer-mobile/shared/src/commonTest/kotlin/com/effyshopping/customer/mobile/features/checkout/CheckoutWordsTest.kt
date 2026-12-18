@@ -7,12 +7,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** 114 - the app says the cart changed in the website's words. */
+/** 133 - the app says a line went off sale in the website's words. */
 class CheckoutWordsTest {
     private val fixture = Json.parseToJsonElement(CHECKOUT_WORDS_FIXTURE).jsonObject
 
     @Test
-    fun `the stock changed sentence is the shared one`() {
-        assertEquals(fixture.getValue("stockChanged").jsonPrimitive.content, CheckoutWords.STOCK_CHANGED)
+    fun `the item unavailable sentence is the shared one`() {
+        assertEquals(fixture.getValue("itemUnavailable").jsonPrimitive.content, CheckoutWords.ITEM_UNAVAILABLE)
     }
 }

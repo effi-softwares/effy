@@ -20,7 +20,7 @@ import { useNow } from "@/features/today/useNow"
 
 import { BulkActions } from "./components/BulkActions"
 import { OrderFiltersSheet } from "./components/OrderFiltersSheet"
-import { OrderQueue, QueueDescription } from "./components/OrderQueue"
+import { OrderQueue, QUEUE_HELP } from "./components/OrderQueue"
 import { OrderSearchBox } from "./components/OrderSearchBox"
 import { OrderTable } from "./components/OrderTable"
 import { ListPage, useListState } from "@effy/web-kit/data-table"
@@ -51,7 +51,9 @@ export function OrderListScreen({
 }) {
   const query = useQuery(orderListQuery(search))
   const { data } = query
-  const state = useListState(shopOrdersList, search as Record<string, unknown>, (next) => onSearchChange(validateOrdersSearch(next)))
+  const state = useListState(shopOrdersList, search as Record<string, unknown>, (next) =>
+    onSearchChange(validateOrdersSearch(next)),
+  )
   // A selection is of what is listed: it survives paging and sorting, and starts again when the filters change (103).
   const { page: _p, size: _s, sort: _o, dir: _d, ...listed } = toListQuery(search) as Record<string, unknown>
   const searchKey = JSON.stringify(listed)
@@ -118,9 +120,7 @@ export function OrderListScreen({
       <PageHeader
         title="Orders"
         description={
-          view === "queue"
-            ? <QueueDescription now={now} />
-            : "Every order containing your shop's items, with where each one is up to."
+          view === "queue" ? QUEUE_HELP : "Every order containing your shop's items, with where each one is up to."
         }
         actions={
           <>
@@ -196,61 +196,74 @@ export function OrderListScreen({
             selected={selected}
             onSelect={setSelected}
             actions={
-              <BulkActions rows={rows.filter((r) => selected.has(r.id))} selected={selected} onClear={() => setSelected(new Set())} onExport={downloadOrdersCsv} />
+              <BulkActions
+                rows={rows.filter((r) => selected.has(r.id))}
+                selected={selected}
+                onClear={() => setSelected(new Set())}
+                onExport={downloadOrdersCsv}
+              />
             }
             toolbar={
               <>
                 <ViewSelect
-              tour="orders.status"
-              label="Order status"
-              value={tab}
-              onChange={(t) => update({ tab: t })}
-              options={SHOP_ORDER_TABS.map((t) => ({
-                value: t,
-                label: TAB_LABEL[t],
-                count: data?.counts[t],
-                attention: t === "new",
-              }))}
-            />
-            <OrderSearchBox value={search.q ?? ""} onChange={(q) => update({ q })} />
-            <Facet
-              tour="orders.filters"
-              label="Placed"
-              className="max-lg:hidden"
-              anyLabel={RANGE_LABEL.any}
-              value={search.range ?? null}
-              options={SHOP_ORDER_RANGES.filter((r) => r !== "any").map((r) => ({ value: r, label: RANGE_LABEL[r] }))}
-              onChange={(range) => update({ range: range ?? undefined })}
-            />
-            <Facet
-              label="Goes with"
-              className="max-lg:hidden"
-              anyLabel={DELIVERED_BY_FILTER_LABEL.any}
-              value={search.deliveredBy ?? null}
-              options={SHOP_ORDER_DELIVERED_BY.filter((d) => d !== "any").map((d) => ({
-                value: d,
-                label: DELIVERED_BY_FILTER_LABEL[d],
-              }))}
-              onChange={(deliveredBy) => update({ deliveredBy: deliveredBy ?? undefined })}
-            />
-            <Facet
-              label="Payment"
-              className="max-lg:hidden"
-              value={search.payment ?? null}
-              options={SHOP_ORDER_PAYMENT_STATES.map((p) => ({ value: p, label: PAYMENT_LABEL[p] }))}
-              onChange={(payment) => update({ payment: payment ?? undefined })}
-            />
-            <Button variant="outline" className="lg:hidden" data-tour="orders.filters-button" onClick={() => setFiltersOpen(true)}>
-              <SlidersHorizontal aria-hidden="true" />
-              Filters
-              {filterCount > 0 ? <TabsCount tone="primary">{filterCount}</TabsCount> : null}
-            </Button>
-            {dirty ? (
-              <Button variant="ghost" onClick={clearAll}>
-                Clear filters
-                <X aria-hidden="true" />
-              </Button>
-            ) : null}
+                  tour="orders.status"
+                  label="Order status"
+                  value={tab}
+                  onChange={(t) => update({ tab: t })}
+                  options={SHOP_ORDER_TABS.map((t) => ({
+                    value: t,
+                    label: TAB_LABEL[t],
+                    count: data?.counts[t],
+                    attention: t === "new",
+                  }))}
+                />
+                <OrderSearchBox value={search.q ?? ""} onChange={(q) => update({ q })} />
+                <Facet
+                  tour="orders.filters"
+                  label="Placed"
+                  className="max-lg:hidden"
+                  anyLabel={RANGE_LABEL.any}
+                  value={search.range ?? null}
+                  options={SHOP_ORDER_RANGES.filter((r) => r !== "any").map((r) => ({
+                    value: r,
+                    label: RANGE_LABEL[r],
+                  }))}
+                  onChange={(range) => update({ range: range ?? undefined })}
+                />
+                <Facet
+                  label="Goes with"
+                  className="max-lg:hidden"
+                  anyLabel={DELIVERED_BY_FILTER_LABEL.any}
+                  value={search.deliveredBy ?? null}
+                  options={SHOP_ORDER_DELIVERED_BY.filter((d) => d !== "any").map((d) => ({
+                    value: d,
+                    label: DELIVERED_BY_FILTER_LABEL[d],
+                  }))}
+                  onChange={(deliveredBy) => update({ deliveredBy: deliveredBy ?? undefined })}
+                />
+                <Facet
+                  label="Payment"
+                  className="max-lg:hidden"
+                  value={search.payment ?? null}
+                  options={SHOP_ORDER_PAYMENT_STATES.map((p) => ({ value: p, label: PAYMENT_LABEL[p] }))}
+                  onChange={(payment) => update({ payment: payment ?? undefined })}
+                />
+                <Button
+                  variant="outline"
+                  className="lg:hidden"
+                  data-tour="orders.filters-button"
+                  onClick={() => setFiltersOpen(true)}
+                >
+                  <SlidersHorizontal aria-hidden="true" />
+                  Filters
+                  {filterCount > 0 ? <TabsCount tone="primary">{filterCount}</TabsCount> : null}
+                </Button>
+                {dirty ? (
+                  <Button variant="ghost" onClick={clearAll}>
+                    Clear filters
+                    <X aria-hidden="true" />
+                  </Button>
+                ) : null}
               </>
             }
           />

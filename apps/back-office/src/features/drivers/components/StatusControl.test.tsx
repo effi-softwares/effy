@@ -24,8 +24,6 @@ const DRIVER: AdminDriverProfile = {
   name: "Sam Rivers",
   workEmail: "sam@effyshopping.com",
   contactPhone: null,
-  capabilities: [],
-  hub: "Effy Hub",
   vehicle: { type: null, plate: null },
   credentials: {
     licenceReference: null,

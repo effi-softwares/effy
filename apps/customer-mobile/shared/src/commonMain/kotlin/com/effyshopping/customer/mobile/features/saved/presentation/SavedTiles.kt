@@ -110,7 +110,7 @@ class SavedTiles internal constructor(
  *
  * Goes in [com.effyshopping.customer.mobile.core.presentation.EffyProductCard]'s `imageOverlay` slot,
  * which puts it above the "Unavailable" scrim on purpose: a shopper must still be able to un-save
- * something that went out of stock, or it is stranded in their list.
+ * something that became unavailable, or it is stranded in their list.
  */
 @Composable
 fun BoxScope.TileSaveControl(product: ProductCard, tiles: SavedTiles) {

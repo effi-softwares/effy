@@ -48,8 +48,8 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
 
   beforeEach(async () => {
     await pool.query(`
-      TRUNCATE public.package_arrival, public.carrier_handoff, public.fulfillment_event,
-               public.order_package_delivery, public.order_item,
+      TRUNCATE public.package_arrival, public.fulfillment_event,
+               public.order_item,
                public.shop_fulfillment, public.payment, public."order", public.customer,
                public.shop RESTART IDENTITY CASCADE`);
   });
@@ -61,10 +61,10 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
     );
     const o = await pool.query<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, status, placed_at, delivery_address, item_subtotal_amount,
-                                   grand_total_amount, delivery_type, delivery_type_reason, delivery_promise, courier_estimate)
+                                   grand_total_amount, delivery_type, delivery_date, delivery_choice, courier_estimate)
        VALUES ($1, 'EFY-' || substr(md5(random()::text), 1, 6), 'paid', now(), '{}', 10, 10, $2::text,
-               CASE WHEN $2::text = 'effy' THEN 'in_coverage' ELSE 'out_of_coverage' END,
-               CASE WHEN $2::text = 'effy' THEN 'day' END,
+               CASE WHEN $2::text = 'effy' THEN current_date + 1 END,
+               CASE WHEN $2::text = 'effy' THEN 'next' END,
                CASE WHEN $2::text = 'courier' THEN '2–4 business days' END) RETURNING id`,
       [c.rows[0]!.id, type],
     );
@@ -74,10 +74,6 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
     const f = await pool.query<{ id: string }>(
       `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount)
        VALUES ($1, $2, 'collected', 1, 10) RETURNING id`,
-      [o.rows[0]!.id, s.rows[0]!.id],
-    );
-    await pool.query(
-      `INSERT INTO public.order_package_delivery (order_id, shop_id, method) VALUES ($1, $2, 'standard')`,
       [o.rows[0]!.id, s.rows[0]!.id],
     );
     return { orderId: o.rows[0]!.id, fulfillmentId: f.rows[0]!.id };
@@ -92,11 +88,6 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       [fulfillmentId],
     );
     await pool.query(
-      `INSERT INTO public.carrier_handoff (shop_fulfillment_id, carrier_name, recorded_by_sub, handed_over_at)
-       VALUES ($1, 'Australia Post', 'staff-1', now() - interval '2 hours')`,
-      [fulfillmentId],
-    );
-    await pool.query(
       `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub, arrived_at)
        VALUES ($1, 'staff_recorded', 'staff-1', now() - interval '1 hour')`,
       [fulfillmentId],
@@ -104,11 +95,10 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
 
     const rows = (await activityEntries(pool, orderActivitySource(orderId))).reverse();
 
-    expect(rows.map((r) => r.kind)).toEqual(["packing", "courier", "delivery"]);
+    expect(rows.map((r) => r.kind)).toEqual(["packing", "delivery"]);
     expect(rows.map((r) => Date.parse(r.at))).toEqual([...rows.map((r) => Date.parse(r.at))].sort((a, b) => a - b));
-    expect(rows[1]!.title).toBe("Handed to Australia Post");
     // A sign-in subject is never shown: a staff record that is gone is said as such.
-    expect(rows[2]!.actor).toBe("Former staff");
+    expect(rows[1]!.actor).toBe("Former staff");
   });
 
   /** The journey's times come from the records that already say so; a reopened package keeps its latest "ready". */
@@ -122,11 +112,6 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       [fulfillmentId],
     );
     await pool.query(
-      `INSERT INTO public.carrier_handoff (shop_fulfillment_id, carrier_name, recorded_by_sub, handed_over_at)
-       VALUES ($1, 'Australia Post', 'staff-1', now() - interval '2 hours')`,
-      [fulfillmentId],
-    );
-    await pool.query(
       `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub, arrived_at)
        VALUES ($1, 'staff_recorded', 'staff-1', now() - interval '1 hour')`,
       [fulfillmentId],
@@ -134,7 +119,7 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
 
     const [row] = await milestones([fulfillmentId]);
     const steps = toMilestones(row);
-    expect(steps.map((m) => m.status)).toEqual(["preparing", "ready", "with_carrier", "delivered"]);
+    expect(steps.map((m) => m.status)).toEqual(["preparing", "ready", "delivered"]);
     const at = Object.fromEntries(steps.map((m) => [m.status, Date.parse(m.at)]));
     expect(Date.now() - at.ready!).toBeGreaterThan(3.9 * 3_600_000);
     expect(Date.now() - at.ready!).toBeLessThan(4.1 * 3_600_000);
@@ -152,22 +137,7 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
     expect(await paidOrderCount(c.rows[0]!.customer_id)).toBe(1);
   });
 
-  /** The history entry reads the same with or without a consignment number. */
-  it("summarises a handover with no carrier the same way, with no hint of missing data", async () => {
-    const { orderId, fulfillmentId } = await seed();
-    await pool.query(
-      `INSERT INTO public.carrier_handoff (shop_fulfillment_id, recorded_by_sub) VALUES ($1, 'staff-1')`,
-      [fulfillmentId],
-    );
-
-    const rows = await activityEntries(pool, orderActivitySource(orderId));
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.title).toBe("Handed to carrier");
-    expect(rows[0]!.detail).toBeNull();
-    for (const hint of ["null", "undefined", "-", "unknown", "missing", "n/a"]) {
-      expect(rows[0]!.title.toLowerCase()).not.toContain(hint);
-    }
-  });
+;
 
   /** Every arrival is attributable, whichever route it came by. */
   it("distinguishes a driver arrival from a back-office one", async () => {
@@ -193,66 +163,27 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
     expect(staffPkg!.arrival_by).toBe("staff-9");
   });
 
-  describe("the list's `awaiting` filter", () => {
-    it("finds a collected courier package with no handover", async () => {
-      await seed("courier");
-      const rows = await list(req({ view: "handover" }));
-      expect(rows).toHaveLength(1);
-      expect(rows[0]!.awaiting_handover).toBe(1);
-    });
-
-    it("does NOT list an Effy package as awaiting handover: Effy delivers it", async () => {
-      await seed("effy");
-      expect(await list(req({ view: "handover" }))).toHaveLength(0);
-      const [row] = await list(req({}));
-      expect(row!.awaiting_handover).toBe(0);
-    });
-
-    it("moves an order from `handover` to `arrival` once handed over", async () => {
-      const { fulfillmentId } = await seed("courier");
-      await pool.query(
-        `INSERT INTO public.carrier_handoff (shop_fulfillment_id, recorded_by_sub) VALUES ($1, 's')`,
-        [fulfillmentId],
-      );
-
-      expect(await list(req({ view: "handover" }))).toHaveLength(0);
+  describe("the list's views", () => {
+    it("`arrival` lists an order with a package not yet delivered, and drops it once every package has arrived", async () => {
+      const { fulfillmentId } = await seed("effy");
       expect(await list(req({ view: "arrival" }))).toHaveLength(1);
-    });
-
-    it("drops a fully arrived order out of both queues", async () => {
-      const { fulfillmentId } = await seed("courier");
       await pool.query(
-        `INSERT INTO public.carrier_handoff (shop_fulfillment_id, recorded_by_sub) VALUES ($1, 's')`,
+        `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub) VALUES ($1, 'staff_recorded', 's')`,
         [fulfillmentId],
       );
-      await pool.query(
-        `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub)
-         VALUES ($1, 'staff_recorded', 's')`,
-        [fulfillmentId],
-      );
-
-      expect(await list(req({ view: "handover" }))).toHaveLength(0);
       expect(await list(req({ view: "arrival" }))).toHaveLength(0);
-      const all = await list(req({}));
-      expect(all[0]!.awaiting_arrival).toBe(0);
+      expect((await list(req({})))[0]!.awaiting_arrival).toBe(0);
     });
 
     // Each view's count is exactly the rows its view lists.
     it("counts every view with the list's own filters", async () => {
-      const { fulfillmentId } = await seed("courier");
       await seed("courier");
-      await pool.query(
-        `INSERT INTO public.carrier_handoff (shop_fulfillment_id, recorded_by_sub) VALUES ($1, 's')`,
-        [fulfillmentId],
-      );
+      await seed("effy");
       const counts = await viewCounts({});
       expect(Number(counts.total)).toBe((await list(req({}))).length);
-      expect(Number(counts.handover)).toBe((await list(req({ view: "handover" }))).length);
       expect(Number(counts.arrival)).toBe((await list(req({ view: "arrival" }))).length);
-      expect(Number(counts.needs_driver)).toBe((await list(req({ view: "driver" }))).length);
       expect(Number(counts.refund_decision)).toBe((await list(req({ view: "refund" }))).length);
-      expect(Number(counts.courier_problem)).toBe((await list(req({ view: "courier" }))).length);
-      expect(Number(counts.handover)).toBe(1);
+      expect(Object.keys(counts).sort()).toEqual(["arrival", "refund_decision", "total"]);
     });
   });
 
@@ -268,11 +199,11 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       for (let i = 0; i < n; i++) {
         await pool.query(
           `INSERT INTO public."order" (customer_id, order_number, status, created_at, placed_at, delivery_address,
-                                       item_subtotal_amount, grand_total_amount, delivery_type, delivery_type_reason, delivery_promise)
+                                       item_subtotal_amount, grand_total_amount, delivery_type, delivery_date, delivery_choice)
            VALUES ($1, $2, 'paid',
                    now() - ($3 || ' hours')::interval,
                    -- ⚠ placed_at is LATER than created_at, as it always is in production.
-                   now() - ($3 || ' hours')::interval + interval '20 minutes', '{}', 10, 10, 'effy', 'in_coverage', 'day')`,
+                   now() - ($3 || ' hours')::interval + interval '20 minutes', '{}', 10, 10, 'effy', current_date + 1, 'next')`,
           [c.rows[0]!.id, `EFY-P${i}`, String(n - i)],
         );
       }
@@ -307,8 +238,8 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       for (let i = 0; i < 30; i++) {
         await pool.query(
           `INSERT INTO public."order" (customer_id, order_number, status, created_at, placed_at, delivery_address,
-                                       item_subtotal_amount, grand_total_amount, delivery_type, delivery_type_reason, delivery_promise)
-           VALUES ($1, $2, 'paid', '2026-10-01T10:00:00.123456Z', '2026-10-01T10:05:00Z', '{}', 10, 10, 'effy', 'in_coverage', 'day')`,
+                                       item_subtotal_amount, grand_total_amount, delivery_type, delivery_date, delivery_choice)
+           VALUES ($1, $2, 'paid', '2026-10-01T10:00:00.123456Z', '2026-10-01T10:05:00Z', '{}', 10, 10, 'effy', current_date + 1, 'next')`,
           [c.rows[0]!.id, `EFY-T${i}`],
         );
       }
@@ -326,8 +257,8 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       const c = await pool.query<{ id: string }>(`SELECT id FROM public.customer LIMIT 1`);
       for (let i = 0; i < 5; i++) {
         await pool.query(
-          `INSERT INTO public."order" (customer_id, order_number, status, delivery_address, item_subtotal_amount, grand_total_amount, delivery_type, delivery_type_reason, delivery_promise)
-           VALUES ($1, $2, 'paid', '{}', 10, 10, 'effy', 'in_coverage', 'day')`,
+          `INSERT INTO public."order" (customer_id, order_number, status, delivery_address, item_subtotal_amount, grand_total_amount, delivery_type, delivery_date, delivery_choice)
+           VALUES ($1, $2, 'paid', '{}', 10, 10, 'effy', current_date + 1, 'next')`,
           [c.rows[0]!.id, `EFY-NEW${i}`],
         );
       }

@@ -2,7 +2,7 @@ import type { APIGatewayProxyStructuredResultV2, Context } from "aws-lambda";
 
 import { announceCollectionShops } from "@effy/edge-shared/live";
 
-import { announceDuty } from "../work/announce";
+import { announce } from "@effy/edge-shared/live";
 import type { AuthedEvent } from "@effy/edge-shared";
 import { json, problem, ProblemType, unavailable } from "@effy/edge-shared";
 import type { DutyRequest } from "@effy/shared-types";
@@ -35,7 +35,7 @@ export const handler = async (
       // The confirmation after seeing what they hold; without it the call refuses and names the packages.
       body.acknowledgeHeldPackages === true,
     );
-    await announceDuty();
+    await announce([{ scope: "ops", kind: "dispatch" }]);
     // The shops on this driver's collection rounds: "on the way" follows duty (099).
     await announceCollectionShops([guard.driver.id]);
     return json(200, result, guard.scope);

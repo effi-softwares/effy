@@ -2,30 +2,9 @@ import { useState } from "react"
 
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import {
-  BadgeCheck,
-  Car,
-  IdCard,
-  Inbox,
-  Mail,
-  Pencil,
-  Send,
-  ShieldCheck,
-  Truck,
-  UserRound,
-  Warehouse,
-} from "lucide-react"
+import { Car, IdCard, Inbox, Mail, Pencil, Send, Truck } from "lucide-react"
 
-import {
-  Avatar,
-  AvatarFallback,
-  Button,
-  Tabs,
-  TabsContent,
-  TabsCount,
-  TabsList,
-  TabsTrigger,
-} from "@effy/design-system/ui"
+import { Avatar, AvatarFallback, Button } from "@effy/design-system/ui"
 import { ActivityButton, ActivityLogDrawer, useActivityLog } from "@effy/web-kit/activity-log"
 import { ErrorState, useHeaderDetail } from "@effy/web-kit/console"
 import { ERASED_WORD, type AdminDriverProfile } from "@effy/shared-types"
@@ -51,7 +30,6 @@ import { receivedPath } from "@/features/messages/repo"
 import { useSessionRoles } from "@/features/auth/useSessionRoles"
 import { api } from "@/lib/api"
 
-import { CapabilityEditor } from "./components/CapabilityEditor"
 import { DriverDataPanel } from "./components/DriverDataPanel"
 import { DriverPinPanel } from "./components/DriverPinPanel"
 import { ProfileEditForm } from "./components/ProfileEditForm"
@@ -122,12 +100,6 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
               <Mail aria-hidden="true" />
               {d.workEmail}
             </span>
-            {d.hub ? (
-              <span>
-                <Warehouse aria-hidden="true" />
-                Hub · {d.hub}
-              </span>
-            ) : null}
             {d.vehicle.plate ? (
               <span>
                 <Truck aria-hidden="true" />
@@ -188,24 +160,7 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
 
       <div className="ef-detail">
         <div className="ef-detail__main">
-          <Tabs defaultValue="profile">
-            <div className="ef-tabsbar">
-              <div className="ef-tabsbar__list">
-                <TabsList data-tour="driver.sections" aria-label="Driver sections">
-                  <TabsTrigger value="profile">
-                    <UserRound aria-hidden="true" />
-                    Profile
-                  </TabsTrigger>
-                  <TabsTrigger value="clearances">
-                    <ShieldCheck aria-hidden="true" />
-                    Clearances
-                    <TabsCount>{d.capabilities.length}</TabsCount>
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-            </div>
-
-            <TabsContent value="profile" className="ef-tabpanel">
+          <div className="ef-tabpanel">
               <Panel title="Identity and contact" icon={<IdCard aria-hidden="true" />}>
                 <DetailRows
                   rows={[
@@ -235,7 +190,6 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
               <Panel tour="driver.licence" title="Work assignment" icon={<Car aria-hidden="true" />}>
                 <DetailRows
                   rows={[
-                    { label: "Hub", value: d.hub ?? dash },
                     {
                       label: "Vehicle",
                       value: d.vehicle.type ? (
@@ -279,19 +233,7 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
                   ]}
                 />
               </Panel>
-            </TabsContent>
-
-            <TabsContent value="clearances" className="ef-tabpanel">
-              <Panel
-                tour="driver.clearances"
-                title="Cleared for"
-                icon={<BadgeCheck aria-hidden="true" />}
-                description="Each clearance is one kind of work in one area, or everywhere."
-              >
-                <CapabilityEditor driverId={driverId} />
-              </Panel>
-            </TabsContent>
-          </Tabs>
+          </div>
         </div>
 
         <aside className="ef-detail__aside">
@@ -382,16 +324,6 @@ function DriverSkeleton() {
       }
       meta={3}
       actions={2}
-      tabs={[
-        <>
-          <UserRound aria-hidden="true" />
-          Profile
-        </>,
-        <>
-          <ShieldCheck aria-hidden="true" />
-          Clearances
-        </>,
-      ]}
       main={
         <>
           <PanelSkeleton title="Identity and contact" icon={<IdCard aria-hidden="true" />}>
@@ -399,7 +331,7 @@ function DriverSkeleton() {
           </PanelSkeleton>
           <PanelSkeleton title="Work assignment" icon={<Car aria-hidden="true" />}>
             <DetailRowsSkeleton
-              labels={["Hub", "Vehicle", "Registration plate", "Licence", "Licence class", "Licence expires"]}
+              labels={["Vehicle", "Registration plate", "Licence", "Licence class", "Licence expires"]}
             />
           </PanelSkeleton>
         </>

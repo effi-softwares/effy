@@ -78,7 +78,7 @@ export const SHOP_TOURS = defineTours([
   // T - Today
   {
     key: "today",
-    version: 2,
+    version: 3,
     title: "Today",
     path: "/",
     steps: [
@@ -95,17 +95,12 @@ export const SHOP_TOURS = defineTours([
       {
         target: "today.next",
         title: "Needs you",
-        text: "Your work, most urgent first: what the next driver needs, then what costs sales, then what can wait. Each count opens its list.",
-      },
-      {
-        target: "today.collection",
-        title: "Today's Effy drivers",
-        text: "Every Effy collection run today on one clock. Each bar runs from its first order to the time the driver comes, split by how far each order is.",
+        text: "Your work, most urgent first: what to pack first, then what costs sales, then what can wait. Each count opens its list.",
       },
       {
         target: "today.picking",
         title: "Being picked now",
-        text: "Who is picking which order, and for which driver.",
+        text: "Who is picking which order, and who takes it.",
       },
       {
         target: "today.flow",
@@ -142,7 +137,7 @@ export const SHOP_TOURS = defineTours([
   // OQ - Orders · Queue
   {
     key: "orders-queue",
-    version: 1,
+    version: 2,
     title: "Orders · Queue",
     path: "/orders",
     steps: [
@@ -150,11 +145,6 @@ export const SHOP_TOURS = defineTours([
         target: "orders.view-switch",
         title: "Two ways to see orders",
         text: "Queue is the packing bench, with orders in lanes. Table lists every order, with search and filters.",
-      },
-      {
-        target: "orders.collection",
-        title: "Ready by collection time",
-        text: "When the next driver collects. Orders in the queue should be ready before then.",
       },
       {
         target: "orders.lane-new",
@@ -224,7 +214,7 @@ export const SHOP_TOURS = defineTours([
   // OD - An order
   {
     key: "order",
-    version: 1,
+    version: 2,
     title: "An order",
     needsRecord: "order",
     steps: [
@@ -260,13 +250,7 @@ export const SHOP_TOURS = defineTours([
       {
         target: "order.where",
         title: "Who takes it",
-        text: "Whether an Effy driver or a courier takes this order, and when it's collected.",
-      },
-      {
-        target: "order.courier-pickup",
-        title: "Courier pickup",
-        text: "A courier collects this one from your shop. Mark it ready before they arrive.",
-        shownWhen: "Courier collects from the shop",
+        text: "Whether an Effy driver or a courier takes this order.",
       },
       {
         target: "order.money",

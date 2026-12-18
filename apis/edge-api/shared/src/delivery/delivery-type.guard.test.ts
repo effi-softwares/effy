@@ -1,80 +1,53 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
 /**
- * `order_delivery_type_change` has one writer (`recordDeliveryType`), which alone changes a placed
- * order's type; who takes a package is `order.delivery_type`, never re-derived from a method or window.
+ * 133 (R8): WHO DELIVERS AN ORDER IS `order.delivery_type`, read directly. It is written when the order is sold (the
+ * intent's one statement) and by the store-review history that creates whole orders; nothing re-derives it from the day,
+ * the estimate, a postcode or a package.
  */
 const here = dirname(fileURLToPath(import.meta.url));
-const services = resolve(here, "../../..");
-const rel = (file: string) => relative(services, file);
-const SKIP = new Set(["node_modules", "build", "dist", ".serverless", "generated"]);
+const edgeRoot = resolve(here, "..", "..", "..");
 
-function files(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    if (SKIP.has(name)) continue;
-    const path = resolve(dir, name);
-    if (statSync(path).isDirectory()) files(path, out);
-    else if (name.endsWith(".ts") && !/\.(test|spec)\.ts$/.test(name)) out.push(path);
-  }
-  return out;
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    if (name === "node_modules" || name === "dist" || name.startsWith(".")) return [];
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) return sourceFiles(p);
+    return p.endsWith(".ts") && !p.endsWith(".test.ts") ? [p] : [];
+  });
 }
-const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*(\/\/|--).*$/gm, "").replace(/\s--\s.*$/gm, "");
 
-const sources = files(services).map((f) => ({ file: rel(f), src: stripComments(readFileSync(f, "utf8")) }));
-const naming = (needle: string | RegExp) =>
-  sources.filter((s) => (typeof needle === "string" ? s.src.includes(needle) : needle.test(s.src))).map((s) => s.file).sort();
+const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*(\/\/|\*|--).*$/gm, "");
+const files = sourceFiles(edgeRoot).map((f) => ({ file: relative(edgeRoot, f), body: strip(readFileSync(f, "utf8")) }));
 
-describe("079 - the order's delivery type", () => {
-  it("scans the services", () => {
-    expect(sources.length).toBeGreaterThan(300);
+describe("133 - who delivers is the order's own fact", () => {
+  it("scanned the whole backend", () => {
+    expect(files.length).toBeGreaterThan(400);
   });
 
-  it("the history table is named by its one writer and its one reader (the order's activity, 104)", () => {
-    expect(naming("order_delivery_type_change")).toEqual([
-      "orders/src/activity/order.ts",
-      "shared/src/delivery/delivery-type.ts",
-    ]);
+  it("is written by the intent and by the review history only", () => {
+    const writers = files
+      .filter(({ body }) =>
+        /UPDATE public\."order"[\s\S]{0,300}?SET[^;`]*\bdelivery_type\s*=/.test(body) ||
+        /INSERT INTO public\."order"\s*\([^)]*\bdelivery_type\b/.test(body))
+      .map(({ file }) => file)
+      .sort();
+    expect(writers).toEqual(["commerce/src/checkout/store.ts", "shared/src/review/demo-work.ts"]);
   });
 
-  it("and only the writer writes it", () => {
-    expect(naming(/(INSERT INTO|UPDATE|DELETE FROM)\s+public\.order_delivery_type_change/)).toEqual(["shared/src/delivery/delivery-type.ts"]);
+  it("is never inferred from the day or the estimate being set", () => {
+    const inferring = files
+      .filter(({ body }) => /\b(delivery_date|courier_estimate)\s+IS\s+(NOT\s+)?NULL\b[^`]{0,80}\b(effy|courier)\b/i.test(body) ||
+        /\b(deliveryDate|courierEstimate)\s*(===|!==)\s*null\s*\?\s*["'](effy|courier)["']/.test(body))
+      .map(({ file }) => file);
+    expect(inferring).toEqual([]);
   });
 
-  it("an order's delivery type is SET in two places: the pending order at checkout, and the one writer", () => {
-    expect(naming(/\bdelivery_type\s*=\s*\$/)).toEqual([
-      "commerce/src/checkout/store.ts",
-      "orders/src/orders/repository.ts",
-      "shared/src/delivery/delivery-type.ts",
-    ]);
-  });
-});
-
-describe("085 - what an order was sold has two writers", () => {
-  it("delivery_promise is SET by checkout (the pending order) and by the staff moves - nothing else", () => {
-    expect(naming(/\bdelivery_promise\s*=\s*\$/)).toEqual([
-      "commerce/src/checkout/store.ts",
-      "shared/src/delivery/override.ts",
-    ]);
-  });
-});
-
-describe("079 - who takes a package is decided in the database", () => {
-  it("nothing in the orders or shop services decides it from the window", () => {
-    const where = sources
-      .filter((s) => /^(orders|shop)\/src\//.test(s.file))
-      .filter((s) => /slot_id\s+IS\s+(NOT\s+)?NULL/i.test(s.src))
-      .map((s) => s.file);
-    expect(where).toEqual([]);
-  });
-});
-
-describe("079 - whether a courier order can be placed is part of the coverage answer", () => {
-  it("the courier functions are asked from the two places that own the question", () => {
-    expect(naming("courier_reaches_postcode(")).toEqual(["shared/src/delivery/coverage.ts"]);
-    expect(naming("courier_delivery_state(")).toEqual(["admin/src/delivery/coverage.repository.ts"]);
+  it("no package carries a delivery method any more", () => {
+    expect(files.filter(({ body }) => /\bdelivery_method\b/.test(body)).map(({ file }) => file)).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@
  * When a credited lot stops counting. Credited 8 Oct 2026 for 12 months: usable through 8 Oct 2027,
  * stops at 00:00 Melbourne on 9 Oct. A month-end credit lands on the target month's last day.
  */
-import { instantAtLocalTime, localDateParts } from "../lib/collection-deadline";
+import { instantAtLocalTime, localDateParts } from "../lib/operating-time";
 
 /** The Melbourne calendar date a lot is last usable, as yyyy-mm-dd. */
 export function lastUsableDate(creditedAt: Date, expiryMonths: number): string {

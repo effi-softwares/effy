@@ -97,7 +97,6 @@ import type {
 import type { OptionDTO, OptionValueDTO, StorefrontVariantDTO, VariantState } from "./variants";
 import type { UnitBasis, UnitPriceDTO } from "./unit-price";
 import type {
-  DeliveryMethod,
   AustralianState,
   DeliveryQuoteDTO,
   DeliveryChoiceRefusalDTO,
@@ -176,7 +175,6 @@ export type {
   SavedListRenameRequest,
   SavedListEntryRequest,
   SavedListRefusal,
-  DeliveryMethod,
   AustralianState,
   DeliveryQuoteDTO,
 };
@@ -258,9 +256,9 @@ export interface CustomerCommerceContract {
   savedListRenameRequest: SavedListRenameRequest;
   savedListEntryRequest: SavedListEntryRequest;
   savedListRefusal: SavedListRefusal;
-  // Delivery. DeliveryMethod and AustralianState are reached transitively.
+  // Delivery. AustralianState is reached transitively.
   deliveryQuote: DeliveryQuoteDTO;
-  // The windows are reached through the quote; the refusal body from nothing, so it is named here.
+  // The days are reached through the quote; the refusal body from nothing, so it is named here.
   deliveryChoiceRefusal: DeliveryChoiceRefusalDTO;
   // Payment. PaymentMethodDTO and ListPaymentMethodsResponse are reached from nothing else; BillingDetails
   // is named anyway so a refactor of the intent response cannot drop it.

@@ -7,9 +7,6 @@
 import type { CheckoutPointsDTO } from "./checkout";
 import type { DeliveryFeeDTO } from "./delivery-fee";
 
-/** The customer's words for when an Effy order arrives: `same_day` (a window today) or `standard` (a later day). No price of its own. */
-export type DeliveryMethod = "same_day" | "standard";
-
 /**
  * Who delivers to an address:
  *  effy the postcode is on Effy's list; Effy's drivers deliver
@@ -36,126 +33,77 @@ export const COVERAGE_REFUSAL_SENTENCE = "Sorry, we can't deliver to this addres
 export type AustralianState = "ACT" | "NSW" | "NT" | "QLD" | "SA" | "TAS" | "VIC" | "WA";
 
 /**
- * The delivery quote shown at checkout, captured server-side so the order is honoured at it (the client
- * never sends a fee). A serviced address answers `effyWindows` or `courier`. No package list.
+ * The delivery quote shown at checkout, captured server-side so the order is honoured at it (the client never sends a
+ * fee). A serviced address answers exactly one of `effy` or `courier`; `none` carries `refusal`. No package, warehouse
+ * or parcel count anywhere.
  */
 export interface DeliveryQuoteDTO {
   postcode: string;
   serviced: boolean;
-  /** Who delivers to this address. `none` means not serviced; `courier` only when a courier order can be placed. */
-  coverage?: CoverageKind;
-  /** ISO datetime with the Australia/Melbourne offset; "" when not serviced. */
+  /** Who delivers to this address. `courier` only when a courier order can be placed now. */
+  coverage: CoverageKind;
+  /** ISO datetime with Effy's offset; "" when not serviced. */
   expiresAt: string;
   /** The customer's spendable points, when they have any. */
   points?: CheckoutPointsDTO;
   /** How much more the basket needs for free delivery; null when there is no such amount or it is reached. */
   freeDeliveryRemainingAmount?: string | null;
-  /** Present exactly when `coverage` is `"effy"`: today's windows ("Same-day delivery") and later days' ("Standard delivery"). The choice goes back as `deliveryWindow`. */
-  effyWindows?: EffyWindowsDTO | null;
+  /** Exactly when `coverage` is `"effy"`: the next delivery day, the days the customer may choose, the one fee. */
+  effy?: EffyDaysDTO | null;
+  /** Exactly when `coverage` is `"courier"`: the estimate and one fee line; the customer must accept it. */
+  courier?: CourierQuoteDTO | null;
   /**
-   * Present exactly when `coverage` is `"courier"`: nothing to choose; show "Courier delivery", the
-   * estimate and the fee, and send `deliveryType: "courier"`. No distance, company or supplier count.
+   * Exactly when `coverage` is `"none"`: `address_not_covered` (say `COVERAGE_REFUSAL_SENTENCE`) or `no_delivery_day`
+   * (say `DELIVERY_DAY_WORDS.noDeliveryDay`).
    */
-  courier?: CourierQuoteDTO;
+  refusal?: DeliveryRefusal | null;
+}
+
+/** Why nothing can be delivered: nobody delivers there, or no delivery day is open (133). */
+export type DeliveryRefusal = "address_not_covered" | "no_delivery_day";
+
+/** 133: Effy delivers. The day is said through `arrivesLine`; the fee is the same for every day. */
+export interface EffyDaysDTO {
+  /** yyyy-mm-dd on Effy's clock: the day the rule gives (before the cut-off today, else the next open day). */
+  nextDay: string;
+  /** Set only while `nextDay` is today: the cut-off instant, for "Order within 1 h 20 m for today". */
+  cutoffAt: string | null;
+  /** Open, not-full days from `nextDay` to today + the days-ahead setting, ascending; always contains `nextDay`. */
+  choosableDays: string[];
+  /** The order's delivery charge, whichever day is chosen. */
+  fee: DeliveryFeeDTO;
 }
 
 /** What a customer is told and charged when a courier delivers the order. */
 export interface CourierQuoteDTO {
-  /** The courier's usual timeframe in the business's words ("2–4 business days"); always printed through `courierLines`. */
+  /** The business's words, e.g. "usually 3-5 business days"; always printed through `courierSentence`. */
   estimate: string;
-  /** The courier fee for the whole order: lines and a total. */
-  fee: DeliveryFeeDTO;
-  /**
-   * `out_of_coverage`: Effy does not deliver there. `no_window`: it does, but no window is available
-   * and the business sends it by courier; the client says there are no windows first.
-   */
-  reason: CourierQuoteReason;
-}
-
-/** Why a courier delivers this order. Named, so the generated Kotlin enum is too. */
-export type CourierQuoteReason = "out_of_coverage" | "no_window";
-
-/** The only place these words are written; the app's `DeliveryWindowWords.kt` mirrors them (tested). "Standard delivery" means Effy, a later day. */
-export const DELIVERY_WINDOW_WORDS = {
-  sectionSameDay: "Same-day delivery",
-  sectionStandard: "Standard delivery",
-  todayClosed: "No windows left today.",
-  todayNotDeliveryDay: "We don't deliver today.",
-  dayFull: "Every window on this day is taken.",
-  noWindows: "There are no delivery windows available in the next few days. Please try again later.",
-  cutoffPrefix: "Order by",
-  // Standard delivery without a time.
-  anyTimeDay: "Any time during the day",
-  timeOptionOpen: "Need a specific time?",
-  timeOptionHint: "Optional. Pick a window and we'll deliver in it.",
-  /** The day has no room left for an order without a time, but a window on it does. */
-  timeRequired: "Choose a time for this day.",
-  asapTitle: "Standard",
-  asapHint: "We'll deliver as soon as we can.",
-  /** Followed by the business's estimate: always an estimate, never a day. */
-  asapEstimatePrefix: "As soon as possible -",
-} as const;
-
-/** Why a day has no window to choose. A later day is only ever "full". */
-export type EffyDayClosedReason = "not_delivery_day" | "closed" | "full";
-
-/** One window on one day. No capacity or remaining count: a full window is absent. */
-export interface EffyWindowDTO {
-  /** Opaque. Sent back with `date` as `deliveryWindow` on the intent request. */
-  slotId: string;
-  /** yyyy-mm-dd (Melbourne). */
-  date: string;
-  /** ISO datetimes with the Australia/Melbourne offset. */
-  startAt: string;
-  endAt: string;
-  /** After this the window can no longer be chosen. */
-  cutoffAt: string;
-  /** What this window adds over the plain later-day fee; "0.00" when nothing. */
-  surchargeAmount: string;
-  /** The order's delivery charge with this window chosen. */
+  /** One `courier` line (and `free_delivery` when its plan makes it free). */
   fee: DeliveryFeeDTO;
 }
 
-/** One day on offer: today (`same_day`) or a later delivery day (`standard`). */
-export interface EffyDayDTO {
-  date: string;
-  section: DeliveryMethod;
-  /** Open windows only, earliest first. */
-  windows: EffyWindowDTO[];
-  /** Why `windows` is empty; null when it is not. */
-  closedReason: EffyDayClosedReason | null;
-  /** This day sold with no time, sent back as `deliveryWindow`; the order is promised the day. Always null for today, never in `windows`. */
-  anyTime?: EffyWindowDTO | null;
-}
-
-export interface EffyWindowsDTO {
-  /** Today first, then the next delivery days. Never empty. */
-  days: EffyDayDTO[];
-  /** Set when no window is open on any day: `no_windows` (closed or taken) or `none_defined` (none switched on). */
-  unavailable: "no_windows" | "none_defined" | null;
-  /** "As soon as possible", when some day can take an untimed order. Carries no day; chosen with `deliveryPromise: "asap"`. */
-  asap?: EffyAsapDTO | null;
-}
-
-export interface EffyAsapDTO {
-  /** The business's words, e.g. "usually within 2–3 days". Print it only as an estimate. */
-  estimate: string;
-  /** Never carries a window or a delivery-today surcharge. */
-  fee: DeliveryFeeDTO;
-}
+/** How the customer chose an Effy day: kept the next day, or picked a later one. */
+export type DeliveryChoice = "next" | "chosen";
 
 /**
- * Why an intent was refused over the delivery choice: the `code` of a 409, with a fresh `quote`. A
- * refusal never substitutes a window or a day; the customer chooses again.
+ * Why an intent was refused over delivery: the `code` of a 409, with a fresh `quote`. Nothing is written and no money
+ * moves; the customer sees the current answer and confirms again.
  */
 export type DeliveryChoiceRefusalCode =
-  | "slot_required" | "slot_unavailable" | "date_unavailable" | "no_windows_available"
-  /** The type the client showed is not the one that applies (or none was sent for a courier order). */
-  | "delivery_type_changed";
+  /** A kept day is no longer the next day, or a chosen day is closed or out of range. */
+  | "delivery_day_changed"
+  /** The day reached its order limit. */
+  | "day_full"
+  /** Who delivers is not what the client showed. */
+  | "delivery_type_changed"
+  /** A courier order was not accepted. */
+  | "courier_not_accepted"
+  /** No delivery day is open. */
+  | "no_delivery_day";
 
-/** The body of a delivery-choice refusal. */
+/** The body of a delivery refusal. */
 export interface DeliveryChoiceRefusalDTO {
   code: DeliveryChoiceRefusalCode;
-  /** The options as they stand now. Absent on `slot_required` when no slot was sent. */
+  /** The options as they stand now. */
   quote?: DeliveryQuoteDTO | null;
 }

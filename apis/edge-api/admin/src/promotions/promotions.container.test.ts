@@ -104,8 +104,8 @@ d("094 - back-office promotions", () => {
     const p = await svc.createPromotion({ name: "Used", kind: "cart", trigger: "automatic", valueType: "amount", amountOff: "5.00", publish: true }, SUB);
     const cust = (await pool.query<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('u1', 'u1@example.test') RETURNING id::text AS id`)).rows[0]!.id;
     const order = (await pool.query<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_type_reason)
-       VALUES ($1, 'EFY-U1', 'paid', 'AUD', 40, 35, 0, '{}'::jsonb, 'effy', 'in_coverage') RETURNING id::text AS id`, [cust],
+      `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, 'EFY-U1', 'paid', 'AUD', 40, 35, 0, '{}'::jsonb, 'effy', current_date + 1, 'next') RETURNING id::text AS id`, [cust],
     )).rows[0]!.id;
     await pool.query(`INSERT INTO public.promotion_use (promotion_id, customer_id, order_id, goods_amount, status, confirmed_at) VALUES ($1, $2, $3, 5, 'confirmed', now())`, [p.id, cust, order]);
 

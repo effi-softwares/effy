@@ -75,7 +75,6 @@ describe("fleet deployment contract - serverless.yml declares what the service n
     }
   });
 
-  // The dispatch routes must exist.
   // The file must parse as YAML (CloudFormation tags accepted as opaque).
   it("is valid YAML that parses into functions (063)", async () => {
     const { parse } = await import("yaml");
@@ -85,28 +84,6 @@ describe("fleet deployment contract - serverless.yml declares what the service n
       Object.keys(doc.functions ?? {}).length,
       "no functions parsed - the document is valid YAML but not a serverless service",
     ).toBeGreaterThan(5);
-  });
-
-  it("declares every dispatch route the console calls (063)", () => {
-    for (const path of [
-      "/fleet/v1/dispatch/day",
-      "/fleet/v1/dispatch/rounds/{id}",
-      "/fleet/v1/dispatch/rounds/{id}/reassign",
-      "/fleet/v1/dispatch/rounds/{id}/unassign",
-      "/fleet/v1/dispatch/rounds/{id}/reorder",
-      "/fleet/v1/dispatch/packages/{packageId}/drivers",
-      "/fleet/v1/dispatch/packages/{packageId}/assign",
-      "/fleet/v1/dispatch/packages/{packageId}/unassign",
-    ]) {
-      expect(yaml, `${path} is called by the console but not declared`).toContain(`path: ${path}`);
-    }
-  });
-
-  it("declares the wave planner as a scheduled function, not a route (063)", () => {
-    const planner = allFunctions().find((f) => f.name === "planWavesScheduled");
-    expect(planner, "the wave planner must exist - nothing assigns work without it").toBeDefined();
-    expect(planner!.block).toContain("schedule:");
-    expect(planner!.block).not.toContain("httpApi:");
   });
 
   it("attaches to the STAFF HTTP API (075) and creates no API, stage, CORS or authorizer of its own", () => {
@@ -126,13 +103,8 @@ describe("fleet deployment contract - serverless.yml declares what the service n
   });
 
   /** No grant on the old `driver-proof/` prefix. */
-  it("holds no S3 grant but reading proof photos (pilot fix 26) - never the old prefix, never a write", () => {
-    expect(yaml).not.toContain("driver-proof");
-    expect(yaml).not.toMatch(/s3:(PutObject|DeleteObject|ListBucket)/);
-    // The one grant: read a failed drop's door photo under `proof/`, for a signed link on Exceptions.
-    const reads = [...yaml.matchAll(/Action: s3:GetObject\s*\n\s*Resource: (\S+)/g)].map((m) => m[1]);
-    expect(reads).toEqual(["arn:aws:s3:::effy-${sls:stage}-product-media/proof/*"]);
-    expect(yaml.match(/s3:GetObject/g) ?? []).toHaveLength(1);
+  it("holds no S3 grant at all", () => {
+    expect(yaml).not.toMatch(/s3:/);
   });
 
   it("sets versionFunctions:false from the start, not after hitting the CFN ceiling", () => {

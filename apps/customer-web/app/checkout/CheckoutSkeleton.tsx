@@ -10,6 +10,8 @@ const card = "rounded-lg border bg-card p-5 shadow-xs sm:p-6"
 
 /** Step 2 before the quote answers - Effy or courier is not known yet, so its title is a bone too. */
 export function DeliveryStepSkeleton() {
+  // 133: the delivery step's own shape - who delivers, the day line and its countdown, the fee row - with bones for
+  // the words the quote will give.
   return (
     <div className={card}>
       <Loading label="Working out delivery">
@@ -18,12 +20,14 @@ export function DeliveryStepSkeleton() {
             <span aria-hidden="true">2. </span>
             <Bone kind="heading" className="w-40" />
           </h2>
-          <Bone className="mt-2 w-64 max-w-full" />
-          <div className="mt-5 grid gap-2 sm:grid-cols-2">
-            {[0, 1, 2, 3].map((i) => (
-              <Bone key={i} kind="control" className="h-14" />
-            ))}
+          <div className="mt-4 flex flex-col gap-2 rounded-md bg-muted p-4">
+            <Bone kind="title" className="w-48" />
+            <Bone kind="small" className="w-56 max-w-full" />
           </div>
+          <p className="mt-4 flex items-center justify-between border-t pt-4 text-sm">
+            <span className="text-muted-foreground">Delivery fee</span>
+            <Bone className="w-14" />
+          </p>
         </section>
       </Loading>
     </div>

@@ -15,14 +15,14 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("emitMetric", () => {
   it("writes one EMF line with the namespace, metric and dimension set", () => {
-    const rec = capture(() => emitMetric("Effy/Commerce", "SlotBookings", 1, { outcome: "held" }));
+    const rec = capture(() => emitMetric("Effy/Commerce", "OrdersPlaced", 1, { outcome: "held" }));
     const aws = rec._aws as { Timestamp: number; CloudWatchMetrics: Array<Record<string, unknown>> };
     expect(typeof aws.Timestamp).toBe("number");
     expect(aws.CloudWatchMetrics).toEqual([
-      { Namespace: "Effy/Commerce", Dimensions: [["outcome"]], Metrics: [{ Name: "SlotBookings", Unit: "Count" }] },
+      { Namespace: "Effy/Commerce", Dimensions: [["outcome"]], Metrics: [{ Name: "OrdersPlaced", Unit: "Count" }] },
     ]);
     expect(rec.outcome).toBe("held");
-    expect(rec.SlotBookings).toBe(1);
+    expect(rec.OrdersPlaced).toBe(1);
   });
 
   it("defaults to a count of one with no dimensions", () => {

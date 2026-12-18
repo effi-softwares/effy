@@ -64,7 +64,8 @@ DSN="$(bash "$ROOT/infra/scripts/db-dsn.sh" "$ENV")" || {
 #
 # `preflight` checks this list against the database before anything is deleted: a foreign key into a purged
 # table from a table not named here stops the run (dry run included), naming the tables. `to_regclass` skips
-# tables an environment lacks. S3 is not touched (the bucket is shared with the live catalogue), so a
+# tables an environment lacks. The window/courier tables 133 drops stay listed: 133's rollout purges BEFORE its
+# migration, while they still exist (spec D's sweep removes the names). S3 is not touched (the bucket is shared with the live catalogue), so a
 # purged `delivery_proof` row leaves its image under `proof/`.
 read -r -d '' TARGETS <<'LIST' || true
 package_handover|
@@ -107,6 +108,7 @@ order_package_delivery|
 order_delivery_type_change|
 order_courier_collection_change|
 delivery_slot_booking|
+order_delivery_day_change|
 points_hold|
 payment|
 stock_movement|order_id IS NOT NULL

@@ -4,8 +4,7 @@ import { proposedRefundsForShop } from "@effy/edge-shared";
 
 import { instantAtLocalTime, localDateParts } from "@effy/edge-shared";
 
-import type { TodayRun } from "../collection/rule";
-import { readCatalogCounts, readLate, readPackageCounts, readPickupsToday, readPicking, readSelling } from "./board";
+import { readCatalogCounts, readLate, readPackageCounts, readPicking, readSelling } from "./board";
 import { readBacklog, readClock, readRhythm, readStockAttention, readTodayEvents, readYesterday } from "./repository";
 import { usualHours } from "./rhythm";
 import type { AttentionItem, AttentionView, ProposedRefund, TodayAhead, TodaySnapshot } from "./types";
@@ -23,29 +22,23 @@ const PROPOSAL_FETCH = 21;
 /** Today writes nothing, so it attributes nothing; it reuses the fulfilment gate's Actor. */
 export type { Actor } from "../fulfillments/service";
 import type { Actor } from "../fulfillments/service";
-import type { ShopNextCollectionDTO } from "@effy/shared-types";
 
 export interface TodayDeps {
   /** Whether this operator may refund. Injected, and the filter happens here on the server. */
   canRefund: (sub: string) => Promise<boolean>;
   /**
-   * The next Effy collection run (099, `collection/service.ts`), and whether to read today's events. The Today route
-   * asks for both; the attention evaluator, which only counts what needs a person, does not.
+   * Whether to read today's events and the board. The Today route asks for both; the attention evaluator, which only
+   * counts what needs a person, does not.
    */
-  nextCollection?: (shopId: string, now: Date) => Promise<ShopNextCollectionDTO | null>;
   events?: boolean;
-  /** Today's runs still to come (`collection/service.ts`). The Today route only, as above. */
-  runsAhead?: (shopId: string, now: Date) => Promise<{ runAt: Date; orders: number }[]>;
-  /** Every run today and the run each package goes on (`collection/service.ts`): turns on the board's reads too. */
-  runsToday?: (shopId: string, now: Date) => Promise<{ runs: TodayRun[]; packageRuns: Map<string, Date | null> }>;
+  board?: boolean;
 }
 
 /** How many rows of the day ahead the timeline carries. */
 export const AHEAD_LIMIT = 5;
 
-/** What is still to come today: the runs, and the usual hours that have not passed. */
+/** What is still to come today: the usual hours that have not passed. */
 export function buildAhead(
-  runs: readonly { runAt: Date; orders: number }[],
   rhythm: { hours: { hour: number; orders: number }[]; days: number },
   now: Date,
 ): TodayAhead[] {
@@ -53,7 +46,6 @@ export function buildAhead(
   const usual = usualHours(rhythm.hours, rhythm.days);
   const at = (hour: number) => instantAtLocalTime(year, month, day, hour, 0);
   const items: TodayAhead[] = [
-    ...runs.map((r) => ({ kind: "run" as const, at: r.runAt, orders: r.orders })),
     ...(usual.startHour === undefined ? [] : [{ kind: "orders_start" as const, at: at(usual.startHour) }]),
     ...(usual.busiestHour === undefined ? [] : [{ kind: "busiest" as const, at: at(usual.busiestHour) }]),
   ];
@@ -68,8 +60,8 @@ export async function readToday(actor: Actor, deps: TodayDeps): Promise<TodaySna
 
   // Independent reads issued together: each RDS hop is ~135 ms.
   const now = new Date();
-  const board = deps.runsToday !== undefined;
-  const [clock, backlog, stock, proposals, events, nextCollection, runs, rhythm, yesterday, today, pickups, packages, picking, late, selling, catalog] = await Promise.all([
+  const board = deps.board === true;
+  const [clock, backlog, stock, proposals, events, rhythm, yesterday, packages, picking, late, selling, catalog] = await Promise.all([
     readClock(actor.shopId),
     readBacklog(actor.shopId),
     readStockAttention(actor.shopId, STOCK_FETCH),
@@ -77,12 +69,8 @@ export async function readToday(actor: Actor, deps: TodayDeps): Promise<TodaySna
       ? proposedRefundsForShop(actor.shopId, PROPOSAL_FETCH)
       : Promise.resolve([] as Awaited<ReturnType<typeof proposedRefundsForShop>>),
     deps.events ? readTodayEvents(actor.shopId) : Promise.resolve([]),
-    deps.nextCollection ? deps.nextCollection(actor.shopId, now) : Promise.resolve(null),
-    deps.runsAhead ? deps.runsAhead(actor.shopId, now) : Promise.resolve([]),
     deps.events ? readRhythm(actor.shopId) : Promise.resolve({ hours: [], days: 0 }),
     deps.events ? readYesterday(actor.shopId) : Promise.resolve(null),
-    deps.runsToday ? deps.runsToday(actor.shopId, now) : Promise.resolve({ runs: [], packageRuns: new Map<string, Date | null>() }),
-    board ? readPickupsToday(actor.shopId) : Promise.resolve([]),
     // The nine words come from the one status rule; if it cannot be read the rest of Today still shows.
     board ? readPackageCounts(actor.shopId).catch(() => null) : Promise.resolve(null),
     board ? readPicking(actor.shopId) : Promise.resolve([]),
@@ -115,14 +103,11 @@ export async function readToday(actor: Actor, deps: TodayDeps): Promise<TodaySna
     stock,
     proposals: [...byOrder.values()],
     events,
-    ahead: buildAhead(runs, rhythm, now),
+    ahead: buildAhead(rhythm, now),
     yesterday,
-    nextCollection,
-    runs: today.runs,
-    pickups,
     packages,
-    picking: picking.map((p) => ({ ...p, runAt: today.packageRuns.get(p.fulfillmentId) ?? null })),
-    late: late.map((l) => ({ ...l, nextRunAt: today.packageRuns.get(l.fulfillmentId) ?? null })),
+    picking,
+    late,
     selling,
     catalog,
   };

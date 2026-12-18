@@ -1,4 +1,4 @@
-// 122: erasing people again after a database backup is restored, and (once) the label files 113 left behind. Pure of AWS:
+// 122: erasing people again after a database backup is restored. Pure of AWS:
 // the ports are in reapply-erasures.ts. Runbook: docs/runbooks/restore-a-backup.md.
 import { parseLedgerEntry, type ErasureLedgerEntry } from "@effy/edge-shared";
 
@@ -82,11 +82,4 @@ export async function markDue(db: Db, customerIds: readonly string[]): Promise<v
     await db.query("ROLLBACK");
     throw err;
   }
-}
-
-/** 113's label "deletes" left every older version: stored label keys no consignment points at any more. */
-export async function orphanLabels(db: Db, storedKeys: readonly string[]): Promise<string[]> {
-  const r = await db.query<{ label_key: string }>(`SELECT label_key FROM public.courier_consignment WHERE label_key = ANY($1::text[])`, [storedKeys]);
-  const used = new Set(r.rows.map((x) => x.label_key));
-  return storedKeys.filter((k) => !used.has(k));
 }

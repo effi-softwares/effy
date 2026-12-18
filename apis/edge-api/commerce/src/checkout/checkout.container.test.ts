@@ -2,12 +2,13 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 import { transactorFor, type Transactor } from "@effy/edge-shared";
 import { insertTestProduct, migrationSql } from "@effy/edge-shared/testing";
 import { loadCartPolicy } from "@effy/edge-shared/cart-policy";
-import { bookConsignment, effyDays, handOver, melbourneDate, slotLoad } from "@effy/edge-shared/delivery";
+import { loadDayInputs, nextDeliveryDay } from "@effy/edge-shared/delivery";
 import {
   finalizeFailed, finalizeSucceeded, WebhookSignatureError,
   type IntentStatus, type PaymentGateway, type PaymentIntent, type WebhookEvent,
 } from "@effy/edge-shared/payments";
 import { credit, debit, usable } from "@effy/edge-shared/points";
+import { addDays, melbourneDate } from "@effy/shared-types";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createRefundRepository } from "@effy/edge-shared/payments";
@@ -20,27 +21,23 @@ import { createOrdersRepository } from "../orders/repository";
 import { createOrdersService, OrderNotFoundError as ReceiptNotFoundError } from "../orders/service";
 import { createWebhookHandler } from "../webhook/handler";
 import { runUnpaidOrders } from "../housekeeping/job";
-import { abandonOrder } from "@effy/edge-shared/payments";
 import { DeliveryChoiceError } from "./delivery-choice";
 import { defaultQuoter, quoteForCheckout, type PromoSource } from "./quote";
 import {
-  createCheckoutService, DeliveryFeeChangedError, EmptyCartError, NotServiceableError, OrderNotFoundError, PhoneRequiredError, PointsExceedTotalError, PromotionsChangedRefusal,
-  StockChangedError, type CheckoutService, type IntentInput,
+  createCheckoutService, DeliveryFeeChangedError, EmptyCartError, ItemUnavailableError, NotServiceableError, OrderNotFoundError,
+  PhoneRequiredError, PointsExceedTotalError, PromotionsChangedRefusal, type CheckoutService, type IntentInput,
 } from "./service";
-import { createCheckoutStore, SlotUnavailableError, type CheckoutStore } from "./store";
+import { createCheckoutStore, type CheckoutStore } from "./store";
 
 /**
  * Checkout, payment finalisation and the provider webhook against the real schema.
  *
- * These cannot be unit tests. "Exactly once" is a row lock on the order; slot capacity is a row
- * lock on the slot; the stock floor is one statement; and "an event is recorded only if it was
- * handled" is a property of a transaction. A fake store proves none of them. The payment provider
- * is the one thing faked - it is behind a port for exactly this.
+ * These cannot be unit tests. "Exactly once" is a row lock on the order; a day's limit is an advisory lock per day; and
+ * "an event is recorded only if it was handled" is a property of a transaction. A fake store proves none of them. The
+ * payment provider is the one thing faked - it is behind a port for exactly this.
  *
- * Why the real clock. The slot load compares `held_until` with the database's now, so a frozen
- * clock in the test would hold places the database already considers lapsed. The fixture is built
- * to be open at any time of day: one collection run at 23:57 with no buffer and no turnaround, and
- * a slot starting at 23:58.
+ * Why the real clock. The day rule reads Effy's clock; the fixture is open at any time of day: the cut-off is 23:59 and
+ * no weekday is closed, so the next delivery day is today (tomorrow in the last minute of the day).
  */
 const RUN = process.env.CONTAINER_TESTS === "1";
 const d = RUN ? describe : describe.skip;
@@ -50,7 +47,6 @@ const scope = { log };
 
 /** Unique across the whole run: the payment table outlives one test's gateway. */
 let intentSeq = 0;
-
 /** The provider, in memory. Intents are keyed on the idempotency key, as the real one keys them. */
 function fakeGateway() {
   const byKey = new Map<string, PaymentIntent & { amount: number }>();
@@ -101,7 +97,6 @@ function fakeGateway() {
     sign: (evt: WebhookEvent) => { events.set(evt.id, evt); return evt.id; },
   };
 }
-
 let container: StartedPostgreSqlContainer;
 let pool: Pool;
 let transact: Transactor;
@@ -109,20 +104,21 @@ let store: CheckoutStore;
 let gateway: ReturnType<typeof fakeGateway>;
 let svc: CheckoutService;
 let shopId: string;
-let slotId: string;
 const product: Record<string, string> = {};
 /** The ids every test product is filed under. */
 const catalogIds = async () => ({
   primaryCategoryId: (await one<{ id: string }>(`SELECT id::text AS id FROM public.category WHERE key='chk-cat'`)).id,
 });
 const PLAN = "00000000-0000-0000-0000-0000000000d1";
+const COURIER_PLAN = "00000000-0000-0000-0000-0000000000c1";
+const LIMIT = 1000;
 let seq = 0;
 
 const one = async <T>(sql: string, args: unknown[] = []) => (await pool.query(sql, args)).rows[0] as T;
 const count = async (sql: string, args: unknown[] = []) => Number((await one<{ n: string }>(`SELECT count(*) AS n FROM (${sql}) q`, args)).n);
 
-/** A fresh shopper with an address in the served zone and a cart. */
-async function shopper(cart: Record<string, number>) {
+/** A fresh shopper with an address in Effy's area (or at `postcode`) and a cart. */
+async function shopper(cart: Record<string, number>, postcode = "3121") {
   const tag = `chk-${++seq}`;
   const { id: customerId } = await one<{ id: string }>(
     `INSERT INTO public.customer (cognito_sub, email, given_name, family_name) VALUES ($1, $2, 'Test', 'Shopper') RETURNING id::text AS id`,
@@ -130,8 +126,8 @@ async function shopper(cart: Record<string, number>) {
   );
   const { id: addressId } = await one<{ id: string }>(
     `INSERT INTO public.customer_address (customer_id, recipient_name, phone, line1, city, region, postal_code)
-     VALUES ($1, 'Recipient Name', '0412 345 678', '1 Test St', 'Richmond', 'VIC', '3121') RETURNING id::text AS id`,
-    [customerId],
+     VALUES ($1, 'Recipient Name', '0412 345 678', '1 Test St', 'Richmond', 'VIC', $2) RETURNING id::text AS id`,
+    [customerId, postcode],
   );
   const { id: cartId } = await one<{ id: string }>(`INSERT INTO public.cart (customer_id) VALUES ($1) RETURNING id::text AS id`, [customerId]);
   for (const [name, qty] of Object.entries(cart)) {
@@ -145,19 +141,23 @@ async function shopper(cart: Record<string, number>) {
   return { customerId, addressId, cartId, sub: tag };
 }
 
+/** F1's next delivery day for the test warehouse, now. */
+const nextDay = async (shops: string[] = [shopId]) => nextDeliveryDay(new Date(), await loadDayInputs(pool, shops, new Date()));
+
 /**
- * 114: "the lines the client showed". A test that does not say otherwise shows exactly what the server would sell it
- * now (as a correct client does); `withShownLines` fills them in. The 114 tests pass their own.
+ * What the client showed. A test that does not say otherwise shows exactly what the server would sell it now (as a
+ * correct client does): the payable lines, and for Effy the next day kept. `withShown` fills them in.
  */
 const SHOWN_AS_SERVED: IntentInput["shownLines"] = Object.freeze([]);
-function withShownLines(base: CheckoutService): CheckoutService {
+const NEXT_DAY = "next-day";
+function withShown(base: CheckoutService): CheckoutService {
   return {
     ...base,
-    async createIntent(customerId, i, now, observe) {
-      const shownLines = i.shownLines === SHOWN_AS_SERVED
-        ? (await store.cartLines(customerId)).map((l) => ({ variantId: l.variantId, quantity: l.quantity }))
-        : i.shownLines;
-      return base.createIntent(customerId, { ...i, shownLines }, now, observe);
+    async createIntent(customerId, i, now) {
+      const lines = await store.cartLines(customerId);
+      const shownLines = i.shownLines === SHOWN_AS_SERVED ? lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })) : i.shownLines;
+      const deliveryDate = i.deliveryDate === NEXT_DAY ? await nextDay([...new Set(lines.map((l) => l.shopId)), shopId]) : i.deliveryDate;
+      return base.createIntent(customerId, { ...i, shownLines, deliveryDate }, now);
     },
   };
 }
@@ -165,10 +165,11 @@ function withShownLines(base: CheckoutService): CheckoutService {
 const input = (addressId: string, over: Partial<IntentInput> = {}): IntentInput => ({
   shownLines: SHOWN_AS_SERVED,
   addressId, billingAddressId: "",
-  // Every Effy order has a window. The default is a later day: the plain fee, no today premium.
-  deliveryWindow: { slotId, date: effyDays(new Date(), 3, [], new Set(), true)[1]!.date },
+  deliveryType: "effy", deliveryDate: NEXT_DAY, deliveryChoice: "next",
   deliveryInstructions: { handover: null, note: null }, wantsProviderMethodList: false, pointsToUse: 0, shownDeliveryAmount: "", ...over,
 });
+const courierInput = (addressId: string, over: Partial<IntentInput> = {}): IntentInput =>
+  input(addressId, { deliveryType: "courier", deliveryDate: null, deliveryChoice: null, courierAccepted: true, ...over });
 
 /** Give a shopper points, as back-office would. */
 const givePoints = (customerId: string, points: number) =>
@@ -181,23 +182,28 @@ const orderRow = (orderId: string) =>
             delivery_handover AS handover, delivery_note AS note FROM public."order" WHERE id = $1`,
     [orderId],
   );
-const variantOf = async (name: string) => (await one<{ id: string }>(`SELECT id::text AS id FROM public.product_variant WHERE product_id = $1`, [product[name]])).id;
+const soldAs = (orderId: string) =>
+  one<{ type: string | null; date: string | null; choice: string | null; estimate: string | null }>(
+    `SELECT delivery_type AS type, delivery_date::text AS date, delivery_choice AS choice, courier_estimate AS estimate FROM public."order" WHERE id = $1`,
+    [orderId],
+  );
 const stockOf = async (name: string) => (await one<{ n: number }>(`SELECT stock_on_hand AS n FROM public.product_variant WHERE product_id = $1`, [product[name]])).n;
 const pay = (orderId: string) => transact((tx) => finalizeSucceeded(tx, orderId));
-const bookedToday = async () => (await slotLoad(pool, melbourneDate(new Date()))).get(slotId) ?? 0;
+const refusal = async (p: Promise<unknown>) => {
+  const err = await p.then(() => null, (e: unknown) => e);
+  expect(err).toBeInstanceOf(DeliveryChoiceError);
+  return (err as DeliveryChoiceError).code;
+};
 
-d("070 - checkout, finalisation and the webhook against the real schema", () => {
+d("070 / 133 - checkout, finalisation and the webhook against the real schema", () => {
   beforeAll(async () => {
     container = await new PostgreSqlContainer("postgres:16-alpine").start();
-    pool = new Pool({ connectionString: container.getConnectionUri(), max: 12 });
+    pool = new Pool({ connectionString: container.getConnectionUri(), max: 24 });
     await pool.query(migrationSql());
     transact = transactorFor(pool);
 
-    await pool.query(`TRUNCATE public.delivery_slot, public.delivery_collection_run CASCADE`);
     await pool.query(`DELETE FROM public.delivery_fee_plan`);
     shopId = (await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('CHK', 'Checkout shop') RETURNING id::text AS id`)).id;
-    await pool.query(`INSERT INTO public.shop_staff (shop_id, cognito_sub, email, role, status)
-                      VALUES ($1, 'chk-staff', 'staff@example.test', 'shop_manager', 'active')`, [shopId]).catch(() => undefined);
     await pool.query(`INSERT INTO public.category (key, name) VALUES ('chk-cat', 'Checkout category')`);
     for (const [name, price, shopPrice, tracked, onHand] of [
       ["Milk", "4.50", "4.00", false, null],
@@ -208,39 +214,38 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     }
 
     await pool.query(`
-      INSERT INTO public.delivery_zone (id, code, name, status, updated_by) VALUES
-        ('00000000-0000-0000-0000-0000000000e1', 'C-Z1', 'Checkout zone', 'active', 'test');
-      INSERT INTO public.delivery_zone_postcode (zone_id, postcode, distance_km, distance_source, added_by) VALUES ('00000000-0000-0000-0000-0000000000e1', '3121', 3.40, 'manual', 'test');
-      -- $6.00 anywhere, any weight; a delivery today is $5.00 dearer.
-      INSERT INTO public.delivery_fee_plan (id, name, is_active, today_premium_amount, rounding_step, floor_amount, cap_amount, created_by)
-        VALUES ('${PLAN}', 'Checkout plan', true, 5.00, 0.50, 4.00, 40.00, 'test');
+      INSERT INTO public.locality (name, state, postcode, latitude, longitude, address_count) VALUES
+        ('RICHMOND', 'VIC', '3121', -37.8230, 144.9980, 9000), ('HOBART', 'TAS', '7000', -42.8820, 147.3270, 6000)
+        ON CONFLICT DO NOTHING;
+      INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by) VALUES ('3121', 3.40, 'manual', 'test');
+      -- $6.00 anywhere, any weight, whatever day.
+      INSERT INTO public.delivery_fee_plan (id, name, kind, is_active, rounding_step, floor_amount, cap_amount, created_by)
+        VALUES ('${PLAN}', 'Checkout plan', 'effy', true, 0.50, 4.00, 40.00, 'test');
       INSERT INTO public.delivery_distance_band (plan_id, upper_km, add_amount) VALUES ('${PLAN}', NULL, 6.00);
-      INSERT INTO public.delivery_weight_band (plan_id, upper_grams, add_amount) VALUES ('00000000-0000-0000-0000-0000000000d1', 100000, 0.00);
-      INSERT INTO public.delivery_settings (id, hub_latitude, hub_longitude, sameday_prep_buffer_min, sameday_hub_turnaround_min, updated_by)
-        VALUES (1, -37.81, 144.96, 0, 0, 'test')
-        ON CONFLICT (id) DO UPDATE SET sameday_prep_buffer_min = 0, sameday_hub_turnaround_min = 0;
-      INSERT INTO public.delivery_collection_run (run_time, label, status, updated_by) VALUES ('23:57', 'Late run', 'active', 'test');
+      INSERT INTO public.delivery_weight_band (plan_id, upper_grams, add_amount) VALUES ('${PLAN}', 100000, 0.00);
+      -- Courier: $11.50 a parcel up to 5 kg, $15.50 up to 22 kg; parcels of at most 22 kg.
+      INSERT INTO public.delivery_fee_plan (id, name, kind, is_active, base_amount, rounding_step, floor_amount, cap_amount, max_parcel_grams, created_by)
+        VALUES ('${COURIER_PLAN}', 'Courier plan', 'courier', true, 11.50, 0.50, 11.50, 150.00, 22000, 'test');
+      INSERT INTO public.delivery_weight_band (plan_id, upper_grams, add_amount) VALUES ('${COURIER_PLAN}', 5000, 0.00), ('${COURIER_PLAN}', 22000, 4.00);
+      INSERT INTO public.delivery_settings (id, pricing_latitude, pricing_longitude, updated_by) VALUES (1, -37.81, 144.96, 'test')
+        ON CONFLICT (id) DO NOTHING;
+      UPDATE public.delivery_settings SET cutoff_time = '23:59', closed_weekdays = '{}', daily_order_limit = ${LIMIT}, days_ahead = 7,
+             courier_offered = true, courier_estimate = 'usually 3-5 business days' WHERE id = 1;
     `);
-    slotId = (
-      await one<{ id: string }>(
-        `INSERT INTO public.delivery_slot (start_time, end_time, cutoff_time, capacity, updated_by)
-         VALUES ('23:58', '23:59', '23:58', 3, 'test') RETURNING id::text AS id`,
-      )
-    ).id;
 
     store = createCheckoutStore(pool, transact);
   }, 180_000);
 
   beforeEach(async () => {
     gateway = fakeGateway();
-    svc = withShownLines(createCheckoutService({
+    svc = withShown(createCheckoutService({
       store, gateway: gateway.gw, policy: () => loadCartPolicy(pool), promos: async () => NO_PROMOTIONS,
       quoter: defaultQuoter(pool), publishableKey: "pk_test_x", transact,
     }));
-    await pool.query(`DELETE FROM public.delivery_slot_booking`);
-    // 114: earlier tests' unpaid orders would otherwise still hold Scarce and Last.
-    await pool.query(`DELETE FROM public.stock_hold`);
-    await pool.query(`UPDATE public.delivery_slot SET capacity = 3, status = 'active' WHERE id = $1`, [slotId]);
+    await pool.query(`UPDATE public.delivery_settings SET daily_order_limit = ${LIMIT}, closed_weekdays = '{}', days_ahead = 7, courier_offered = true WHERE id = 1`);
+    await pool.query(`DELETE FROM public.delivery_closed_date`);
+    await pool.query(`UPDATE public.shop SET paused_at = NULL, paused_until = NULL`);
+    await pool.query(`DELETE FROM public.shop_closed_day`);
     await pool.query(`UPDATE public.product_variant SET stock_on_hand = 2 WHERE product_id = $1`, [product.Scarce]);
     await pool.query(`UPDATE public.product_variant SET stock_on_hand = 1 WHERE product_id = $1`, [product.Last]);
   });
@@ -267,11 +272,12 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
       name: "Recipient Name", email: `${s.sub}@example.test`,
       address: { line1: "1 Test St", line2: "", city: "Richmond", state: "VIC", postalCode: "3121", country: "AU" },
     });
-    // Omitted, not null, for a web checkout with no same-day package.
+    // Omitted, not null, for a web checkout.
     expect(r).not.toHaveProperty("customerSessionSecret");
     expect(r).not.toHaveProperty("customerId");
-    // Every Effy order holds a place in its window from the intent call.
-    expect(r.slotHeldUntil).toMatch(/[+-]\d\d:\d\d$/);
+    // What was sold: Effy, on the next delivery day, kept.
+    expect(r.delivery).toEqual({ type: "effy", date: await nextDay(), courierEstimate: null });
+    expect(await soldAs(r.orderId)).toEqual({ type: "effy", date: await nextDay(), choice: "next", estimate: null });
   });
 
   it("a repeated intent for the same basket resolves to the same order and the same payment intent", async () => {
@@ -312,10 +318,10 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     expect(gateway.created()).toBe(0);
   });
 
-  it("charges only what the shop can supply, and keeps both the customer's price and the shop's", async () => {
+  it("133: charges the whole basket whatever the shelf holds, and keeps both the customer's price and the warehouse's", async () => {
     const s = await shopper({ Scarce: 5, Milk: 1 });
     const r = await svc.createIntent(s.customerId, input(s.addressId), new Date());
-    expect((await orderRow(r.orderId)).items).toBe("8.50"); // 2 × 2.00 + 4.50, not 5 × 2.00
+    expect((await orderRow(r.orderId)).items).toBe("14.50"); // 5 × 2.00 + 4.50: the warehouse buys the 3 it lacks
     const milk = await one<{ unit: string; shop: string; cls: string; sold: boolean; label: string | null }>(
       `SELECT oi.unit_price_amount::text AS unit, oi.shop_unit_price_amount::text AS shop, oi.storage_class AS cls,
               -- 098 - the line names the variant it sold, with its label and codes as they were.
@@ -366,7 +372,7 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     const { orderId } = await svc.createIntent(s.customerId, input(s.addressId), new Date());
 
     const first = await pay(orderId);
-    expect(first).toMatchObject({ applied: true, stockShortfall: false, slotConfirmed: true });
+    expect(first).toMatchObject({ applied: true, toBuy: false, dayMoved: false, deliveryType: "effy" });
     // Who is told: the fulfilling shop(s) and the customer's token subject, read from the
     // rows this transaction wrote. A redelivery names nobody.
     expect(first.shopIds).toHaveLength(1);
@@ -386,13 +392,12 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     expect(await count(`SELECT 1 FROM public.cart_item WHERE cart_id = $1`, [s.cartId])).toBe(0);
     expect((await one<{ s: string }>(`SELECT status AS s FROM public.payment WHERE order_id = $1`, [orderId])).s).toBe("succeeded");
 
-    const sf = await one<{ items: number; cust: string; shop: string; method: string }>(
-      `SELECT item_count AS items, subtotal_amount::text AS cust, shop_subtotal_amount::text AS shop,
-              delivery_method AS method FROM public.shop_fulfillment WHERE order_id = $1`,
+    const sf = await one<{ items: number; cust: string; shop: string }>(
+      `SELECT item_count AS items, subtotal_amount::text AS cust, shop_subtotal_amount::text AS shop FROM public.shop_fulfillment WHERE order_id = $1`,
       [orderId],
     );
-    // No fee on a shop's portion - the column is gone: delivery is priced once, on the order.
-    expect(sf).toEqual({ items: 3, cust: "11.00", shop: "10.00", method: "standard" });
+    // No fee on a warehouse's portion: delivery is priced once, on the order.
+    expect(sf).toEqual({ items: 3, cust: "11.00", shop: "10.00" });
     expect((await orderRow(orderId)).fee).toBe("6.00");
   });
 
@@ -405,196 +410,231 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     expect(await count(`SELECT 1 FROM public.shop_fulfillment WHERE order_id = $1`, [orderId])).toBe(1);
   });
 
-  it("114 US1: two shoppers for the last unit - the first to press Pay holds it; the second is refused before any intent", async () => {
-    const a = await shopper({ Last: 1 });
-    const b = await shopper({ Last: 1 });
-    const oa = await svc.createIntent(a.customerId, input(a.addressId), new Date());
-    expect(await count(`SELECT 1 FROM public.stock_hold WHERE order_id = $1`, [oa.orderId])).toBe(1);
-    // B's checkout still shows the unit (it read before A pressed Pay), but it is no longer there to sell.
-    const intentsBefore = gateway.created();
-    await expect(
-      svc.createIntent(b.customerId, input(b.addressId, { shownLines: [{ variantId: await variantOf("Last"), quantity: 1 }] }), new Date()),
-    ).rejects.toBeInstanceOf(StockChangedError);
-    expect(gateway.created()).toBe(intentsBefore);
-    expect(await count(`SELECT 1 FROM public.stock_hold h JOIN public."order" o ON o.id = h.order_id WHERE o.customer_id = $1`, [b.customerId])).toBe(0);
+  // 133: stock never blocks a sale
 
-    const out = await pay(oa.orderId);
-    expect(out).toMatchObject({ applied: true, stockShortfall: false, stockHoldLate: false });
-    expect(await stockOf("Last")).toBe(0);
-    expect(await count(`SELECT 1 FROM public.stock_hold WHERE order_id = $1`, [oa.orderId])).toBe(0);
-  });
-
-  it("114 SC-002: a payment that outran its hold takes nothing another shopper holds in time, and its oversell is flagged", async () => {
-    const a = await shopper({ Last: 1 });
-    const b = await shopper({ Last: 1 });
-    const oa = await svc.createIntent(a.customerId, input(a.addressId), new Date());
-    // A's hold runs out; B presses Pay and holds the unit.
-    await pool.query(`UPDATE public.stock_hold SET held_until = now() - interval '1 second' WHERE order_id = $1`, [oa.orderId]);
-    const ob = await svc.createIntent(b.customerId, input(b.addressId), new Date());
-
-    // A's bank finally says yes: late, short by the unit B holds, and the shelf keeps it for B.
-    const lateA = await pay(oa.orderId);
-    expect(lateA).toMatchObject({ applied: true, stockHoldLate: true, stockShortfall: true });
-    expect(await stockOf("Last")).toBe(1);
-    // B paid within the hold: complete.
-    const inTimeB = await pay(ob.orderId);
-    expect(inTimeB).toMatchObject({ applied: true, stockHoldLate: false, stockShortfall: false });
-    expect(await stockOf("Last")).toBe(0);
-    expect(
-      (await pool.query<{ u: number }>(
-        `SELECT fi.unavailable_quantity AS u FROM public.fulfillment_item fi
-           JOIN public.shop_fulfillment sf ON sf.id = fi.shop_fulfillment_id WHERE sf.order_id = ANY($1::uuid[])`,
-        [[oa.orderId, ob.orderId]],
-      )).rows.map((r) => r.u),
-    ).toEqual([1]);
-  });
-
-  it("two payments racing for the last unit (holds both lapsed) never drive the count negative, and the oversell is flagged", async () => {
-    const a = await shopper({ Last: 1 });
-    const b = await shopper({ Last: 1 });
-    const oa = await svc.createIntent(a.customerId, input(a.addressId), new Date());
-    await pool.query(`DELETE FROM public.stock_hold WHERE order_id = $1`, [oa.orderId]);
-    const ob = await svc.createIntent(b.customerId, input(b.addressId), new Date());
-    await pool.query(`DELETE FROM public.stock_hold WHERE order_id = $1`, [ob.orderId]);
-
-    const outs = await Promise.all([pay(oa.orderId), pay(ob.orderId)]);
-    expect(outs.every((o) => o.applied)).toBe(true);
-    expect(await stockOf("Last")).toBe(0);
-    expect(outs.filter((o) => o.stockShortfall)).toHaveLength(1);
-  });
-
-  it("114 US2: shown lines that differ are refused before anything is written; an earlier attempt's holds go", async () => {
-    const s = await shopper({ Scarce: 2 });
-    const first = await svc.createIntent(s.customerId, input(s.addressId), new Date());
-    expect(await count(`SELECT 1 FROM public.stock_hold WHERE order_id = $1`, [first.orderId])).toBe(1);
-    const intents = gateway.created();
-    // The client shows 3 (a stale screen): refused, no intent, and the earlier hold is released.
-    await expect(
-      svc.createIntent(s.customerId, input(s.addressId, { shownLines: [{ variantId: await variantOf("Scarce"), quantity: 3 }] }), new Date()),
-    ).rejects.toBeInstanceOf(StockChangedError);
-    expect(gateway.created()).toBe(intents);
-    expect(await count(`SELECT 1 FROM public.stock_hold WHERE order_id = $1`, [first.orderId])).toBe(0);
-    // Showing what can be sold (a capped line shown as capped) pays as shown.
-    const again = await svc.createIntent(s.customerId, input(s.addressId, { shownLines: [{ variantId: await variantOf("Scarce"), quantity: 2 }] }), new Date());
-    expect(again.orderId).toBe(first.orderId);
-    expect(await count(`SELECT 1 FROM public.stock_hold WHERE order_id = $1`, [again.orderId])).toBe(1);
-  });
-
-  it("114 G4: an error after the hold (the provider down) leaves no stock held", async () => {
-    const s = await shopper({ Scarce: 1 });
-    const original = gateway.gw.createPaymentIntent;
-    gateway.gw.createPaymentIntent = async () => { throw new Error("provider unreachable"); };
-    try {
-      await expect(svc.createIntent(s.customerId, input(s.addressId), new Date())).rejects.toThrow("provider unreachable");
-    } finally {
-      gateway.gw.createPaymentIntent = original;
-    }
-    expect(await count(`SELECT 1 FROM public.stock_hold h JOIN public."order" o ON o.id = h.order_id WHERE o.customer_id = $1`, [s.customerId])).toBe(0);
-  });
-
-  it("114 G4: a refusal before the hold (points the shopper does not have) holds no stock", async () => {
-    const s = await shopper({ Scarce: 1 });
-    // No balance: the points hold refuses, after the order is written and before the stock is held.
-    await expect(svc.createIntent(s.customerId, input(s.addressId, { pointsToUse: 50 }), new Date())).rejects.toThrow();
-    expect(await count(`SELECT 1 FROM public.stock_hold h JOIN public."order" o ON o.id = h.order_id WHERE o.customer_id = $1`, [s.customerId])).toBe(0);
-  });
-
-  it("114 US3: a declined card keeps the holds for a retry; closing the order as unpaid releases them at once", async () => {
-    const s = await shopper({ Scarce: 1 });
+  it("133: more than the shelf is sold, the shelf never goes below zero, and what is to buy is recorded per line", async () => {
+    const s = await shopper({ Scarce: 5, Milk: 1 });
     const r = await svc.createIntent(s.customerId, input(s.addressId), new Date());
-    const intent = (await one<{ id: string }>(`SELECT stripe_payment_intent_id AS id FROM public.payment WHERE order_id = $1`, [r.orderId])).id;
-    // A decline leaves the intent payable (113): the hold stands.
-    gateway.settle(intent, "requires_payment");
-    expect(await count(`SELECT 1 FROM public.stock_hold WHERE order_id = $1`, [r.orderId])).toBe(1);
-    const closed = await abandonOrder({ gateway: gateway.gw, transact, q: pool }, r.orderId);
-    expect(closed.result).toBe("abandoned");
-    expect(await count(`SELECT 1 FROM public.stock_hold WHERE order_id = $1`, [r.orderId])).toBe(0);
-  });
-
-  // Same-day places
-
-  const sameDay = (addressId: string, over: Partial<IntentInput> = {}) =>
-    input(addressId, { deliveryWindow: { slotId, date: melbourneDate(new Date()) }, ...over });
-
-  it("a same-day intent holds a place before any payment intent exists, and payment confirms it", async () => {
-    const s = await shopper({ Milk: 1 });
-    const r = await svc.createIntent(s.customerId, sameDay(s.addressId), new Date());
-    expect(r.slotHeldUntil).toMatch(/[+-]\d\d:\d\d$/); // Melbourne offset, not Z
-    expect(await bookedToday()).toBe(1);
-
-    // Refreshing the payment step moves the order's own place; it never takes a second.
-    await svc.createIntent(s.customerId, sameDay(s.addressId), new Date());
-    expect(await bookedToday()).toBe(1);
-
     const out = await pay(r.orderId);
-    expect(out).toMatchObject({ slotConfirmed: true, slotOverCapacity: false });
-    expect(await one(`SELECT state, over_capacity FROM public.delivery_slot_booking WHERE order_id = $1`, [r.orderId]))
-      .toEqual({ state: "confirmed", over_capacity: false });
+    expect(out).toMatchObject({ applied: true, toBuy: true });
+    expect(await stockOf("Scarce")).toBe(0);
+    const lines = await pool.query<{ name: string; to_buy: number | null }>(
+      `SELECT product_name AS name, to_buy_quantity AS to_buy FROM public.order_item WHERE order_id = $1 ORDER BY product_name`, [r.orderId]);
+    // Untracked Milk is never "to buy": the shelf is not counted.
+    expect(lines.rows).toEqual([{ name: "Milk", to_buy: null }, { name: "Scarce", to_buy: 3 }]);
   });
 
-  it("twenty shoppers at once never exceed a slot's capacity, and the refused are refused before the provider is called", async () => {
-    const shoppers = await Promise.all(Array.from({ length: 20 }, () => shopper({ Milk: 1 })));
-    const results = await Promise.allSettled(shoppers.map((s) => svc.createIntent(s.customerId, sameDay(s.addressId), new Date())));
+  it("133: two shoppers for the last unit both pay; the second's unit is to buy", async () => {
+    const a = await shopper({ Last: 1 });
+    const b = await shopper({ Last: 1 });
+    const ra = await svc.createIntent(a.customerId, input(a.addressId), new Date());
+    const rb = await svc.createIntent(b.customerId, input(b.addressId), new Date());
+    const [oa, ob] = await Promise.all([pay(ra.orderId), pay(rb.orderId)]);
+    expect([oa.toBuy, ob.toBuy].sort()).toEqual([false, true]);
+    expect(await stockOf("Last")).toBe(0);
+  });
 
-    const held = results.filter((r) => r.status === "fulfilled");
-    const refused = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-    expect(held).toHaveLength(3);
-    expect(refused).toHaveLength(17);
-    for (const r of refused) {
-      expect(r.reason).toBeInstanceOf(DeliveryChoiceError);
-      expect((r.reason as DeliveryChoiceError).code).toBe("slot_unavailable");
+  it("133: lines that differ from what can be sold are refused before anything is written - a paused warehouse, a size made unavailable", async () => {
+    const s = await shopper({ Milk: 2 });
+    const shown = (await store.cartLines(s.customerId)).map((l) => ({ variantId: l.variantId, quantity: l.quantity }));
+    await pool.query(`UPDATE public.shop SET paused_at = now() - interval '1 minute' WHERE id = $1`, [shopId]);
+    try {
+      await expect(svc.createIntent(s.customerId, input(s.addressId, { shownLines: shown }), new Date())).rejects.toBeInstanceOf(ItemUnavailableError);
+    } finally {
+      await pool.query(`UPDATE public.shop SET paused_at = NULL WHERE id = $1`, [shopId]);
     }
-    expect(await bookedToday()).toBe(3);
-    expect(gateway.created()).toBe(3); // nothing to pay for a place that was not held
+    await pool.query(`INSERT INTO public.shop_closed_day (shop_id, day, created_by, created_by_kind) VALUES ($1, $2::date, 'test', 'effy')`, [shopId, melbourneDate(new Date())]);
+    await expect(svc.createIntent(s.customerId, input(s.addressId, { shownLines: shown }), new Date())).rejects.toBeInstanceOf(ItemUnavailableError);
+    await pool.query(`DELETE FROM public.shop_closed_day`);
+    // A stale screen asking for a different quantity is refused too; the current one is sold.
+    await expect(svc.createIntent(s.customerId, input(s.addressId, { shownLines: [{ variantId: shown[0]!.variantId, quantity: 3 }] }), new Date()))
+      .rejects.toBeInstanceOf(ItemUnavailableError);
+    expect(await count(`SELECT 1 FROM public."order" WHERE customer_id = $1`, [s.customerId])).toBe(0);
+    expect(gateway.created()).toBe(0);
+    await expect(svc.createIntent(s.customerId, input(s.addressId, { shownLines: shown }), new Date())).resolves.toMatchObject({ grandTotalAmount: "15.00" });
   });
 
-  it("⚠ a slot with NO limit holds a place for everyone, and a late payer into it is never over capacity", async () => {
-    await pool.query(`UPDATE public.delivery_slot SET capacity = NULL WHERE id = $1`, [slotId]);
+  // 133: the delivery day
+
+  it("133: the quote offers the next day, the choosable days to days ahead, and one fee whatever day", async () => {
+    const s = await shopper({ Milk: 2 });
+    const q = await quoteForCheckout({ store, quoter: defaultQuoter(pool), promos: async () => NO_PROMOTIONS }, s.customerId, s.addressId, new Date());
+    const next = (await nextDay())!;
+    expect(q.coverage).toBe("effy");
+    expect(q.effy!.nextDay).toBe(next);
+    expect(q.effy!.choosableDays[0]).toBe(next);
+    expect(q.effy!.choosableDays.at(-1)).toBe(addDays(melbourneDate(new Date()), 7));
+    expect(q.effy!.fee).toEqual({ lines: [{ kind: "delivery", amount: "6.00" }], totalAmount: "6.00" });
+    // The cut-off is sent only while the next day is today.
+    expect(q.effy!.cutoffAt === null).toBe(next !== melbourneDate(new Date()));
+    expect(JSON.stringify(q)).not.toMatch(/limit|load|shop/i);
+  });
+
+  it("133: a chosen later day is sold at the same fee; a closed or out-of-range day is refused, nothing written", async () => {
+    const next = (await nextDay())!;
+    const later = addDays(next, 3);
+    const s = await shopper({ Milk: 2 });
+    const r = await svc.createIntent(s.customerId, input(s.addressId, { deliveryDate: later, deliveryChoice: "chosen" }), new Date());
+    expect(await soldAs(r.orderId)).toMatchObject({ date: later, choice: "chosen" });
+    expect((await orderRow(r.orderId)).fee).toBe("6.00");
+
+    await pool.query(`INSERT INTO public.delivery_closed_date (day, note, created_by) VALUES ($1::date, 'Stocktake', 'test')`, [addDays(next, 4)]);
+    const t = await shopper({ Milk: 1 });
+    expect(await refusal(svc.createIntent(t.customerId, input(t.addressId, { deliveryDate: addDays(next, 4), deliveryChoice: "chosen" }), new Date()))).toBe("delivery_day_changed");
+    expect(await refusal(svc.createIntent(t.customerId, input(t.addressId, { deliveryDate: addDays(melbourneDate(new Date()), 30), deliveryChoice: "chosen" }), new Date()))).toBe("delivery_day_changed");
+    // A kept day that is no longer the next day (the cut-off passed while the button was on screen).
+    expect(await refusal(svc.createIntent(t.customerId, input(t.addressId, { deliveryDate: addDays(next, -1), deliveryChoice: "next" }), new Date()))).toBe("delivery_day_changed");
+    expect(await count(`SELECT 1 FROM public."order" WHERE customer_id = $1`, [t.customerId])).toBe(0);
+    expect(gateway.created()).toBe(1);
+  });
+
+  it("133: closed weekdays, closed dates and a warehouse's closed day all skip a day for the next-day rule", async () => {
+    const today = melbourneDate(new Date());
+    const next = (await nextDay())!;
+    await pool.query(`INSERT INTO public.delivery_closed_date (day, note, created_by) VALUES ($1::date, NULL, 'test')`, [next]);
+    expect(await nextDay()).toBe(addDays(next, 1));
+    await pool.query(`INSERT INTO public.shop_closed_day (shop_id, day, created_by, created_by_kind) VALUES ($1, $2::date, 'test', 'effy')`, [shopId, addDays(next, 1)]);
+    expect(await nextDay()).toBe(addDays(next, 2));
+    const weekday = ((new Date(`${addDays(next, 2)}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+    await pool.query(`UPDATE public.delivery_settings SET closed_weekdays = ARRAY[$1]::smallint[] WHERE id = 1`, [weekday]);
+    expect(await nextDay()).toBe(addDays(next, 3));
+    expect(today <= next).toBe(true);
+  });
+
+  it("133: twenty shoppers for a day with three places - exactly three are sold, the rest refused before the provider is called", async () => {
+    await pool.query(`UPDATE public.delivery_settings SET daily_order_limit = 3 WHERE id = 1`);
+    // The limit counts every Effy order on the day: earlier tests' orders are moved off it first.
+    const next = (await nextDay())!;
+    await pool.query(`UPDATE public."order" SET delivery_date = delivery_date + 90 WHERE delivery_date = $1::date`, [next]);
     const shoppers = await Promise.all(Array.from({ length: 20 }, () => shopper({ Milk: 1 })));
-    const results = await Promise.allSettled(shoppers.map((s) => svc.createIntent(s.customerId, sameDay(s.addressId), new Date())));
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(20);
-    expect(await bookedToday()).toBe(20);
-
-    const late = await shopper({ Milk: 1 });
-    const r = await svc.createIntent(late.customerId, sameDay(late.addressId), new Date());
-    await pool.query(`UPDATE public.delivery_slot_booking SET held_until = now() - interval '1 minute' WHERE order_id = $1`, [r.orderId]);
-    expect(await pay(r.orderId)).toMatchObject({ slotConfirmed: true, slotOverCapacity: false });
+    const before = gateway.created();
+    const results = await Promise.allSettled(shoppers.map((s) => svc.createIntent(s.customerId, input(s.addressId, { deliveryDate: next }), new Date())));
+    const won = results.filter((r) => r.status === "fulfilled");
+    expect(won).toHaveLength(3);
+    for (const r of results.filter((x): x is PromiseRejectedResult => x.status === "rejected")) {
+      expect(r.reason).toBeInstanceOf(DeliveryChoiceError);
+      // Either refused under the lock, or - for a request that read the day after it filled - told the day moved.
+      expect(["day_full", "delivery_day_changed"]).toContain((r.reason as DeliveryChoiceError).code);
+    }
+    expect(gateway.created() - before).toBe(3);
+    expect(await count(`SELECT 1 FROM public."order" WHERE delivery_date = $1::date AND status = 'pending_payment'`, [next])).toBe(3);
+    // The day is full now: the next day moves on.
+    expect(await nextDay()).not.toBe(next);
   });
 
-  it("a refused hold writes nothing and leaves the order's previous capture intact", async () => {
+  it("133 SC-002: fifty intents for ten places, twenty times over - exactly ten each time, never more", async () => {
+    await pool.query(`UPDATE public.delivery_settings SET daily_order_limit = 10 WHERE id = 1`);
+    for (let run = 0; run < 20; run++) {
+      // Each run on a fresh day: the day chosen is the next day, emptied first.
+      const next = (await nextDay())!;
+      await pool.query(`UPDATE public."order" SET delivery_date = delivery_date + 365 WHERE delivery_date = $1::date`, [next]);
+      const shoppers = await Promise.all(Array.from({ length: 50 }, () => shopper({ Milk: 1 })));
+      const results = await Promise.allSettled(
+        shoppers.map((s) => svc.createIntent(s.customerId, input(s.addressId, { deliveryDate: next, deliveryChoice: "chosen" }), new Date())),
+      );
+      expect(results.filter((r) => r.status === "fulfilled"), `run ${run}`).toHaveLength(10);
+      for (const r of results) if (r.status === "rejected") expect((r.reason as DeliveryChoiceError).code).toBe("day_full");
+      expect(await count(`SELECT 1 FROM public."order" WHERE delivery_date = $1::date AND status = 'pending_payment'`, [next])).toBe(10);
+    }
+  }, 300_000);
+
+  it("133: a pending order's own place is not counted against it - repeating the intent at the limit still works", async () => {
+    await pool.query(`UPDATE public.delivery_settings SET daily_order_limit = 1 WHERE id = 1`);
+    const next = (await nextDay())!;
+    await pool.query(`UPDATE public."order" SET delivery_date = delivery_date + 90 WHERE delivery_date = $1::date`, [next]);
     const s = await shopper({ Milk: 1 });
-    const r = await svc.createIntent(s.customerId, input(s.addressId), new Date()); // standard
-    await pool.query(`UPDATE public.delivery_slot SET status = 'disabled' WHERE id = $1`, [slotId]);
-
-    const now = new Date();
-    await expect(
-      store.captureDelivery(r.orderId, [{
-        shopId, method: "same_day", promisedDay: melbourneDate(now), slotId,
-        windowStart: now, windowEnd: new Date(now.getTime() + 60_000),
-      }], { slotId, date: melbourneDate(now), now }, null),
-    ).rejects.toBeInstanceOf(SlotUnavailableError);
-
-    expect(await one(`SELECT method FROM public.order_package_delivery WHERE order_id = $1`, [r.orderId])).toEqual({ method: "standard" });
-    expect(await bookedToday()).toBe(0);
+    const a = await svc.createIntent(s.customerId, input(s.addressId, { deliveryDate: next }), new Date());
+    const b = await svc.createIntent(s.customerId, input(s.addressId, { deliveryDate: next, deliveryChoice: "chosen" }), new Date());
+    expect(b.orderId).toBe(a.orderId);
+    // A failed order no longer counts: the day opens again.
+    await transact((tx) => finalizeFailed(tx, a.orderId));
+    expect(await nextDay()).toBe(next);
   });
 
-  it("a late payer into a slot that has since filled is honoured and flagged, never refused after paying", async () => {
-    await pool.query(`UPDATE public.delivery_slot SET capacity = 1 WHERE id = $1`, [slotId]);
-    const late = await shopper({ Milk: 1 });
-    const r = await svc.createIntent(late.customerId, sameDay(late.addressId), new Date());
-    await pool.query(`UPDATE public.delivery_slot_booking SET held_until = now() - interval '1 minute' WHERE order_id = $1`, [r.orderId]);
-    expect(await bookedToday()).toBe(0); // a lapsed hold stops counting
-
-    const other = await shopper({ Milk: 1 });
-    await svc.createIntent(other.customerId, sameDay(other.addressId), new Date()); // takes the place
-
+  it("133 R3: a payment that lands after its day has passed moves to the next delivery day, and the customer is told", async () => {
+    const s = await shopper({ Milk: 1 });
+    const r = await svc.createIntent(s.customerId, input(s.addressId), new Date());
+    const yesterday = addDays(melbourneDate(new Date()), -1);
+    await pool.query(`UPDATE public."order" SET delivery_date = $2::date WHERE id = $1`, [r.orderId, yesterday]);
     const out = await pay(r.orderId);
-    expect(out).toMatchObject({ slotConfirmed: true, slotOverCapacity: true });
-    expect(await one(`SELECT state, over_capacity FROM public.delivery_slot_booking WHERE order_id = $1`, [r.orderId]))
-      .toEqual({ state: "confirmed", over_capacity: true });
+    expect(out).toMatchObject({ applied: true, dayMoved: true });
+    expect((await soldAs(r.orderId)).date).toBe(await nextDay());
+    expect(await one(`SELECT from_date::text AS f, actor_kind AS a FROM public.order_delivery_day_change WHERE order_id = $1`, [r.orderId]))
+      .toEqual({ f: yesterday, a: "checkout" });
+    expect(await count(`SELECT 1 FROM public.notification n JOIN public.order_delivery_day_change c ON c.id::text = n.entity_id WHERE n.type = 'order_delivery_changed' AND c.order_id = $1`, [r.orderId])).toBe(1);
   });
 
-  // The shopper's return
+  it("133: a paid order keeps its day whatever is changed afterwards - a closed date added, the limit lowered", async () => {
+    const s = await shopper({ Milk: 1 });
+    const r = await svc.createIntent(s.customerId, input(s.addressId), new Date());
+    await pay(r.orderId);
+    const was = (await soldAs(r.orderId)).date!;
+    await pool.query(`INSERT INTO public.delivery_closed_date (day, note, created_by) VALUES ($1::date, NULL, 'test')`, [was]);
+    await pool.query(`UPDATE public.delivery_settings SET daily_order_limit = 1 WHERE id = 1`);
+    expect((await soldAs(r.orderId)).date).toBe(was);
+  });
+
+  // 133: courier delivery
+
+  it("133: outside Effy's list a courier reaches it - the estimate, one courier line priced per parcel, nothing to choose", async () => {
+    const s = await shopper({ Milk: 2 }, "7000");
+    const q = await quoteForCheckout({ store, quoter: defaultQuoter(pool), promos: async () => NO_PROMOTIONS }, s.customerId, s.addressId, new Date());
+    expect(q.coverage).toBe("courier");
+    expect(q.courier).toEqual({ estimate: "usually 3-5 business days", fee: { lines: [{ kind: "courier", amount: "11.50" }], totalAmount: "11.50" } });
+    expect(q).not.toHaveProperty("effy");
+
+    const r = await svc.createIntent(s.customerId, courierInput(s.addressId), new Date());
+    expect(r.delivery).toEqual({ type: "courier", date: null, courierEstimate: "usually 3-5 business days" });
+    expect(await soldAs(r.orderId)).toEqual({ type: "courier", date: null, choice: null, estimate: "usually 3-5 business days" });
+    expect((await orderRow(r.orderId)).fee).toBe("11.50");
+  });
+
+  it("133: courier orders are not counted toward the daily limit", async () => {
+    await pool.query(`UPDATE public.delivery_settings SET daily_order_limit = 1 WHERE id = 1`);
+    const shoppers = await Promise.all(Array.from({ length: 3 }, () => shopper({ Milk: 1 }, "7000")));
+    for (const s of shoppers) await expect(svc.createIntent(s.customerId, courierInput(s.addressId), new Date())).resolves.toBeTruthy();
+  });
+
+  it("133: a courier order must be accepted; the type the client showed must be the type that applies - refused both ways, nothing written", async () => {
+    const c = await shopper({ Milk: 1 }, "7000");
+    expect(await refusal(svc.createIntent(c.customerId, courierInput(c.addressId, { courierAccepted: false }), new Date()))).toBe("courier_not_accepted");
+    expect(await refusal(svc.createIntent(c.customerId, input(c.addressId), new Date()))).toBe("delivery_type_changed");
+    const e = await shopper({ Milk: 1 });
+    expect(await refusal(svc.createIntent(e.customerId, courierInput(e.addressId), new Date()))).toBe("delivery_type_changed");
+    expect(await count(`SELECT 1 FROM public."order" WHERE customer_id = ANY($1::uuid[])`, [[c.customerId, e.customerId]])).toBe(0);
+    expect(gateway.created()).toBe(0);
+  });
+
+  it("133: courier off, or no courier plan in force: the address is refused the one way", async () => {
+    await pool.query(`UPDATE public.delivery_settings SET courier_offered = false WHERE id = 1`);
+    const s = await shopper({ Milk: 1 }, "7000");
+    await expect(svc.createIntent(s.customerId, courierInput(s.addressId), new Date())).rejects.toBeInstanceOf(NotServiceableError);
+    await pool.query(`UPDATE public.delivery_settings SET courier_offered = true WHERE id = 1`);
+    await pool.query(`UPDATE public.delivery_fee_plan SET is_active = false WHERE id = $1`, [COURIER_PLAN]);
+    try {
+      await expect(svc.createIntent(s.customerId, courierInput(s.addressId), new Date())).rejects.toBeInstanceOf(NotServiceableError);
+    } finally {
+      await pool.query(`UPDATE public.delivery_fee_plan SET is_active = true WHERE id = $1`, [COURIER_PLAN]);
+    }
+  });
+
+  it("133: settings that leave no open day refuse with no_delivery_day, nothing written", async () => {
+    await pool.query(`UPDATE public.delivery_settings SET closed_weekdays = '{1,2,3,4,5,6}' WHERE id = 1`);
+    await pool.query(`UPDATE public.shop SET paused_at = now() + interval '1 minute', paused_until = NULL WHERE id = $1`, [shopId]);
+    try {
+      const s = await shopper({ Milk: 1 });
+      // A pause starting later than now leaves the product on sale today, and closes every later day.
+      const q = await quoteForCheckout({ store, quoter: defaultQuoter(pool), promos: async () => NO_PROMOTIONS }, s.customerId, s.addressId, new Date());
+      if (q.serviced) return; // Sunday before the cut-off: today is still open - nothing to prove on this run.
+      expect(q.refusal).toBe("no_delivery_day");
+      expect(await refusal(svc.createIntent(s.customerId, input(s.addressId, { deliveryDate: melbourneDate(new Date()) }), new Date()))).toBe("no_delivery_day");
+      expect(await count(`SELECT 1 FROM public."order" WHERE customer_id = $1`, [s.customerId])).toBe(0);
+    } finally {
+      await pool.query(`UPDATE public.shop SET paused_at = NULL WHERE id = $1`, [shopId]);
+    }
+  });
+
+  // Confirmation
 
   it("confirm settles a succeeded payment, is safe to repeat, and records how it was paid", async () => {
     const s = await shopper({ Milk: 1 });
@@ -627,7 +667,7 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     const s = await shopper({ Milk: 2 });
     const stranger = await shopper({});
     await pool.query(`INSERT INTO public.product_media (product_id, storage_key, is_primary) VALUES ($1, 'milk.jpg', true) ON CONFLICT DO NOTHING`, [product.Milk]);
-    const r = await svc.createIntent(s.customerId, sameDay(s.addressId, { deliveryInstructions: { handover: null, note: "Gate 4" } }), new Date());
+    const r = await svc.createIntent(s.customerId, input(s.addressId, { deliveryInstructions: { handover: null, note: "Gate 4" } }), new Date());
     gateway.settle((await one<{ i: string }>(`SELECT stripe_payment_intent_id AS i FROM public.payment WHERE order_id = $1`, [r.orderId])).i, "succeeded");
     await svc.confirm(scope, s.customerId, r.orderId);
 
@@ -642,9 +682,7 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     expect(o.items[0]).toMatchObject({ productName: "Milk", unitPriceAmount: "4.50", quantity: 2, lineSubtotalAmount: "9.00", imageUrl: "https://img/milk.jpg" });
     expect(o.items[0]!.orderItemId).toMatch(/^[0-9a-f-]{36}$/);
     expect((o.deliveryAddress as { postalCode: string }).postalCode).toBe("3121");
-    expect(o.arrivalEstimates).toHaveLength(1);
-    expect(o.arrivalEstimates[0]).toMatchObject({ method: "same_day", promisedFrom: melbourneDate(new Date()) });
-    expect(o.arrivalEstimates[0]!.windowStart).toMatch(/T23:58:00[+-]\d\d:\d\d$/);
+    expect(o.delivery).toEqual({ type: "effy", date: await nextDay(), courierEstimate: null });
     expect(o).not.toHaveProperty("refunds");
     expect(o).not.toHaveProperty("billingAddress");
     expect(JSON.stringify(o)).not.toContain(shopId);
@@ -926,8 +964,8 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     // Another order for the same customer (as a second device would hold).
     const other = (
       await one<{ id: string }>(
-        `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_type_reason)
-         VALUES ($1, 'EFY-OTHER1', 'pending_payment', 'AUD', 10, 10, 0, '{}'::jsonb, 'effy', 'in_coverage') RETURNING id::text AS id`,
+        `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+         VALUES ($1, 'EFY-OTHER1', 'pending_payment', 'AUD', 10, 10, 0, '{}'::jsonb, 'effy', current_date + 1, 'next') RETURNING id::text AS id`,
         [s.customerId],
       )
     ).id;
@@ -984,30 +1022,27 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     } finally {
       await pool.query(
         `UPDATE public.delivery_fee_plan SET free_over_amount = NULL, small_order_under_amount = NULL, small_order_fee_amount = NULL,
-                today_premium_amount = 5.00, base_amount = 0 WHERE id = '${PLAN}'`,
+                base_amount = 0 WHERE id = '${PLAN}'`,
       );
     }
   }
 
   it("077 - the order keeps how its fee was built, and the intent hands back the lines", async () => {
     const s = await shopper({ Milk: 2 });
-    const r = await svc.createIntent(s.customerId, sameDay(s.addressId), new Date());
-    expect(r.deliveryFee).toEqual({
-      lines: [{ kind: "delivery", amount: "6.00" }, { kind: "window_surcharge", amount: "5.00" }], totalAmount: "11.00",
-    });
-    expect(r.grandTotalAmount).toBe("20.00");
+    const r = await svc.createIntent(s.customerId, input(s.addressId), new Date());
+    expect(r.deliveryFee).toEqual({ lines: [{ kind: "delivery", amount: "6.00" }], totalAmount: "6.00" });
+    expect(r.grandTotalAmount).toBe("15.00");
 
     const o = await feeOf(r.orderId);
-    expect(o.fee).toBe("11.00");
+    expect(o.fee).toBe("6.00");
     expect(o.lines).toEqual(r.deliveryFee!.lines);
     expect(o.breakdown).toMatchObject({
-      v: 1, kind: "effy", plan: { id: PLAN, name: "Checkout plan" },
-      inputs: { km: 3.4, grams: 1000, basketCents: 900, slotId, windowIsToday: true },
-      parts: { baseCents: 0, distanceCents: 600, distanceBandUpperKm: null, premiumCents: 500, rawCents: 1100, deliveryCents: 1100, totalCents: 1100, freeApplied: false },
+      v: 2, kind: "effy", plan: { id: PLAN, name: "Checkout plan" },
+      inputs: { km: 3.4, grams: 1000, basketCents: 900 },
+      parts: { baseCents: 0, distanceCents: 600, distanceBandUpperKm: null, rawCents: 600, deliveryCents: 600, totalCents: 600, freeApplied: false },
     });
-    // A package says when it arrives, never what it costs: it has no fee column at all.
-    expect(await one(`SELECT method FROM public.order_package_delivery WHERE order_id = $1`, [r.orderId])).toEqual({ method: "same_day" });
-    expect(await count(`SELECT 1 FROM information_schema.columns WHERE table_name IN ('order_package_delivery', 'shop_fulfillment') AND column_name = 'delivery_fee_amount'`)).toBe(0);
+    // A warehouse's portion never carries a fee: it has no fee column at all.
+    expect(await count(`SELECT 1 FROM information_schema.columns WHERE table_name = 'shop_fulfillment' AND column_name = 'delivery_fee_amount'`)).toBe(0);
   });
 
   it("077 - a basket from three shops pays ONE fee, the same as from one (P3)", async () => {
@@ -1022,7 +1057,6 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     expect((await feeOf(r3.orderId)).fee).toBe("6.00");
     expect((await feeOf(r1.orderId)).fee).toBe("6.00");
     expect(r3.grandTotalAmount).toBe(r1.grandTotalAmount);
-    expect(await count(`SELECT 1 FROM public.order_package_delivery WHERE order_id = $1`, [r3.orderId])).toBe(3);
   });
 
   it("077 - basket value: free delivery at the amount, a small-order fee under the other, to the cent", async () => {
@@ -1032,8 +1066,6 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     await priced("P8000", "80.00");
     await priced("P8500", "85.00");
 
-    // Many orders in one test: no limit on the window, so none is refused for room.
-    await pool.query(`UPDATE public.delivery_slot SET capacity = NULL WHERE id = $1`, [slotId]);
     await withPlan(`free_over_amount = 80.00, small_order_under_amount = 20.00, small_order_fee_amount = 3.00`, async () => {
       const place = async (name: string, over: Partial<IntentInput> = {}, service: CheckoutService = svc) => {
         const s = await shopper({ [name]: 1 });
@@ -1053,12 +1085,10 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
       const near = await place("P7999");
       expect(near.o.fee).toBe("6.00");
       expect((await quoteFor(await shopper({ P7999: 1 }))).freeDeliveryRemainingAmount).toBe("0.01");
-      // Exactly at it: free - window surcharge and all - and the customer is told what was waived.
-      const free = await place("P8000", { deliveryWindow: { slotId, date: melbourneDate(new Date()) } });
+      // Exactly at it: free, and the customer is told what was waived.
+      const free = await place("P8000");
       expect(free.o.fee).toBe("0.00");
-      expect(free.o.lines).toEqual([
-        { kind: "delivery", amount: "6.00" }, { kind: "window_surcharge", amount: "5.00" }, { kind: "free_delivery", amount: "-11.00" },
-      ]);
+      expect(free.o.lines).toEqual([{ kind: "delivery", amount: "6.00" }, { kind: "free_delivery", amount: "-6.00" }]);
       expect(free.r.grandTotalAmount).toBe("80.00");
       expect((await quoteFor(await shopper({ P8000: 1 }))).freeDeliveryRemainingAmount).toBeNull();
 
@@ -1066,7 +1096,7 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
       const tenOff: PromoSource = async () => flatPricing(1000);
       const discounted = await shopper({ P8500: 1 });
       const q = await quoteFor(discounted, tenOff);
-      expect(q.effyWindows!.days[1]!.windows[0]!.fee).toEqual({ lines: [{ kind: "delivery", amount: "6.00" }], totalAmount: "6.00" });
+      expect(q.effy!.fee).toEqual({ lines: [{ kind: "delivery", amount: "6.00" }], totalAmount: "6.00" });
       expect(q.freeDeliveryRemainingAmount).toBe("5.00");
 
       // Points do not count: an $80 basket half-paid with points is still an $80 basket.
@@ -1086,35 +1116,33 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     expect(await count(`SELECT 1 FROM public."order" WHERE customer_id = $1`, [fresh.customerId])).toBe(0);
     expect(gateway.created()).toBe(0);
 
-    // A shopper mid-checkout, with a place and points held at the price they were shown.
+    // A shopper mid-checkout, with points held at the price they were shown.
     const s = await shopper({ Milk: 2 });
     await givePoints(s.customerId, 300);
-    const shown = sameDay(s.addressId, { pointsToUse: 300, shownDeliveryAmount: "11.00" });
+    const shown = input(s.addressId, { pointsToUse: 300, shownDeliveryAmount: "6.00" });
     const r = await svc.createIntent(s.customerId, shown, new Date());
-    expect(r.deliveryFee!.totalAmount).toBe("11.00");
+    expect(r.deliveryFee!.totalAmount).toBe("6.00");
 
     const snapshot = async () => ({
       order: await one(`SELECT row_to_json(o)::text AS j FROM public."order" o WHERE id = $1`, [r.orderId]),
-      packages: (await pool.query(`SELECT row_to_json(p)::text AS j FROM public.order_package_delivery p WHERE order_id = $1`, [r.orderId])).rows,
-      booking: await one(`SELECT row_to_json(b)::text AS j FROM public.delivery_slot_booking b WHERE order_id = $1`, [r.orderId]),
       hold: await one(`SELECT row_to_json(h)::text AS j FROM public.points_hold h WHERE order_id = $1`, [r.orderId]),
       payment: await one(`SELECT row_to_json(p)::text AS j FROM public.payment p WHERE order_id = $1`, [r.orderId]),
     });
     const was = await snapshot();
     const intents = gateway.created();
 
-    // The business makes today dearer while the pay button is on screen.
-    await withPlan(`today_premium_amount = 7.00`, async () => {
+    // The business raises the base while the pay button is on screen.
+    await withPlan(`base_amount = 2.00`, async () => {
       const err = await svc.createIntent(s.customerId, shown, new Date()).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(DeliveryFeeChangedError);
-      expect(err).toMatchObject({ shownCents: 1100, nowCents: 1300 });
+      expect(err).toMatchObject({ shownCents: 600, nowCents: 800 });
       expect(await snapshot()).toEqual(was);
       expect(gateway.created()).toBe(intents);
 
       // Shown the new total, the shopper pays it.
-      const again = await svc.createIntent(s.customerId, { ...shown, shownDeliveryAmount: "13.00" }, new Date());
+      const again = await svc.createIntent(s.customerId, { ...shown, shownDeliveryAmount: "8.00" }, new Date());
       expect(again.orderId).toBe(r.orderId);
-      expect(again.deliveryFee!.totalAmount).toBe("13.00");
+      expect(again.deliveryFee!.totalAmount).toBe("8.00");
     });
 
     // A client built before 077 says nothing about what it shows, and is priced without the check.
@@ -1125,7 +1153,7 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
   it("077 - a placed order's fee never moves: a new plan, a corrected distance, a postcode removed (P14)", async () => {
     const orders = createOrdersService({ repo: createOrdersRepository(pool), imageAddress: async () => null });
     const s = await shopper({ Milk: 2 });
-    const r = await svc.createIntent(s.customerId, sameDay(s.addressId), new Date());
+    const r = await svc.createIntent(s.customerId, input(s.addressId), new Date());
     await pay(r.orderId);
 
     const view = async () => {
@@ -1137,8 +1165,8 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     };
     const was = await view();
     expect(was.customer).toEqual({
-      deliveryFeeAmount: "11.00", grandTotalAmount: "20.00",
-      deliveryFee: { lines: [{ kind: "delivery", amount: "6.00" }, { kind: "window_surcharge", amount: "5.00" }], totalAmount: "11.00" },
+      deliveryFeeAmount: "6.00", grandTotalAmount: "15.00",
+      deliveryFee: { lines: [{ kind: "delivery", amount: "6.00" }], totalAmount: "6.00" },
     });
     // What the customer is sent is the lines and nothing else of how the fee was built.
     expect(JSON.stringify(await orders.get(scope, s.customerId, r.orderId))).not.toMatch(/"km"|"plan"|"grams"|"basketCents"|"parts"|"inputs"/);
@@ -1147,8 +1175,8 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     try {
       // A dearer plan goes live, through the one function that makes a plan live.
       await pool.query(`
-        INSERT INTO public.delivery_fee_plan (id, name, base_amount, today_premium_amount, rounding_step, floor_amount, cap_amount, created_by)
-          VALUES ('${DEAR}', 'Dearer plan', 20.00, 9.00, 0.50, 4.00, 90.00, 'test');
+        INSERT INTO public.delivery_fee_plan (id, name, kind, base_amount, rounding_step, floor_amount, cap_amount, created_by)
+          VALUES ('${DEAR}', 'Dearer plan', 'effy', 20.00, 0.50, 4.00, 90.00, 'test');
         INSERT INTO public.delivery_distance_band (plan_id, upper_km, add_amount) VALUES ('${DEAR}', NULL, 10.00);
         INSERT INTO public.delivery_weight_band (plan_id, upper_grams, add_amount) VALUES ('${DEAR}', 100000, 0.00);
         SELECT public.delivery_plan_activate('${DEAR}', 'test', false);`);
@@ -1164,741 +1192,13 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
       expect(await view()).toEqual(was);
     } finally {
       await pool.query(`
-        INSERT INTO public.delivery_zone_postcode (zone_id, postcode, distance_km, distance_source, added_by)
-          VALUES ('00000000-0000-0000-0000-0000000000e1', '3121', 3.40, 'manual', 'test')
+        INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by)
+          VALUES ('3121', 3.40, 'manual', 'test')
           ON CONFLICT (postcode) DO UPDATE SET distance_km = 3.40;
         UPDATE public.delivery_fee_plan SET is_active = false WHERE id = '${DEAR}';
         UPDATE public.delivery_fee_plan SET is_active = true WHERE id = '${PLAN}';`);
     }
   });
-  // Effy delivery windows: today and the next delivery days
-  //
-  // `modelOn` only puts the calendar settings back after a test that changed them: since 083 there
-  // is no switch to turn on - this is the one checkout.
-
-  const quoteOf = (s: { customerId: string; addressId: string }) =>
-    quoteForCheckout({ store, quoter: defaultQuoter(pool), promos: noPromo }, s.customerId, s.addressId, new Date());
-  /** Today, then the next three days - the fixture has no non-delivery days. */
-  const offered = () => effyDays(new Date(), 3, [], new Set(), true).map((d) => d.date);
-  const windowOn = (addressId: string, date: string, over: Partial<IntentInput> = {}) =>
-    input(addressId, { deliveryWindow: { slotId, date }, ...over });
-  const bookedOn = async (date: string) => (await slotLoad(pool, date)).get(slotId) ?? 0;
-  const packagesOf = (orderId: string) =>
-    pool.query<{ method: string; day: string; slot: string | null; start: Date | null }>(
-      `SELECT method, promised_to::text AS day, slot_id::text AS slot, window_start AS start
-         FROM public.order_package_delivery WHERE order_id = $1 ORDER BY shop_id`, [orderId],
-    ).then((r) => r.rows);
-  async function modelOn<T>(fn: () => Promise<T>): Promise<T> {
-    try {
-      return await fn();
-    } finally {
-      await pool.query(`UPDATE public.delivery_settings SET effy_lookahead_days = 3, standard_no_delivery_weekdays = '{}' WHERE id = 1`);
-      await pool.query(`DELETE FROM public.delivery_non_delivery_date`);
-      await pool.query(`DELETE FROM public.delivery_slot_premium`);
-      await pool.query(`UPDATE public.delivery_fee_plan SET free_over_amount = NULL WHERE id = $1`, [PLAN]);
-    }
-  }
-  const refusal = async (p: Promise<unknown>) => {
-    const err = await p.then(() => null, (e: unknown) => e);
-    expect(err).toBeInstanceOf(DeliveryChoiceError);
-    return (err as DeliveryChoiceError).code;
-  };
-
-  it("078 - with the switch on the customer is offered today and the next three delivery days (P10)", async () => {
-    await modelOn(async () => {
-      const s = await shopper({ Milk: 2 });
-      const q = await quoteOf(s);
-      const days = offered();
-      expect(q.effyWindows!.unavailable).toBeNull();
-      expect(q.effyWindows!.days.map((d) => [d.date, d.section, d.windows.length, d.closedReason])).toEqual([
-        [days[0], "same_day", 1, null], [days[1], "standard", 1, null], [days[2], "standard", 1, null], [days[3], "standard", 1, null],
-      ]);
-      const w = q.effyWindows!.days[2]!.windows[0]!;
-      // Exactly these fields: no capacity, no count, nothing per package.
-      expect(Object.keys(w).sort()).toEqual(["cutoffAt", "date", "endAt", "fee", "slotId", "startAt", "surchargeAmount"]);
-      expect(w.startAt.slice(0, 16)).toBe(`${days[2]}T23:58`);
-      expect(w.cutoffAt.slice(0, 16)).toBe(`${days[2]}T23:58`);
-      // And nothing else: no package list, no separate same-day or standard picker.
-      expect(Object.keys(q).sort()).toEqual(["coverage", "effyWindows", "expiresAt", "freeDeliveryRemainingAmount", "postcode", "serviced"]);
-    });
-  });
-
-  it("078 - a later-day window: every package is 'standard' WITH the window, and the place is held on that day (P10)", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      const s = await shopper({ Milk: 2 });
-      const r = await svc.createIntent(s.customerId, windowOn(s.addressId, days[2]!), new Date());
-      expect(r.slotHeldUntil).toMatch(/[+-]\d\d:\d\d$/);
-      const pk = await packagesOf(r.orderId);
-      expect(pk).toHaveLength(1);
-      expect(pk[0]).toMatchObject({ method: "standard", day: days[2], slot: slotId });
-      expect(melbourneDate(pk[0]!.start!)).toBe(days[2]);
-      expect(await one(`SELECT state, delivery_date::text AS day FROM public.delivery_slot_booking WHERE order_id = $1`, [r.orderId]))
-        .toEqual({ state: "held", day: days[2] });
-      expect([await bookedOn(days[0]!), await bookedOn(days[2]!), await bookedOn(days[3]!)]).toEqual([0, 1, 0]);
-      // No "today" premium on a later day: the plain $6.00.
-      expect((await feeOf(r.orderId)).fee).toBe("6.00");
-      expect(await pay(r.orderId)).toMatchObject({ slotConfirmed: true, slotOverCapacity: false });
-
-      // Today's window is "same_day", and dearer by the plan's today premium.
-      const t = await shopper({ Milk: 2 });
-      const rt = await svc.createIntent(t.customerId, windowOn(t.addressId, days[0]!), new Date());
-      expect((await packagesOf(rt.orderId))[0]).toMatchObject({ method: "same_day", day: days[0], slot: slotId });
-      expect((await feeOf(rt.orderId)).fee).toBe("11.00");
-    });
-  });
-
-  it("078 - ONE window for the order: a basket from three shops never splits, and holds one place (P10)", async () => {
-    const [b, c] = [await otherShop("CHK-W1"), await otherShop("CHK-W2")];
-    await priced("WinA", "5.00");
-    await priced("WinB", "5.00", b);
-    await priced("WinC", "5.00", c);
-    await modelOn(async () => {
-      const days = offered();
-      const s = await shopper({ WinA: 1, WinB: 1, WinC: 1 });
-      const q = await quoteOf(s);
-      expect(q.effyWindows!.days[0]!.windows).toHaveLength(1);
-      const r = await svc.createIntent(s.customerId, windowOn(s.addressId, days[0]!), new Date());
-      const pk = await packagesOf(r.orderId);
-      expect(pk.map((p) => [p.method, p.day, p.slot])).toEqual(Array(3).fill(["same_day", days[0], slotId]));
-      expect(await bookedOn(days[0]!)).toBe(1);
-      expect((await feeOf(r.orderId)).fee).toBe("11.00");
-    });
-  });
-
-  it("078 - no window, a day not on offer, a window that is gone: each refused, nothing substituted (P11)", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      const s = await shopper({ Milk: 1 });
-      // No window sent - which is all a client built for the old checkout can do: its slot and day
-      // fields are no longer read, so it is refused here and never sold the old way.
-      expect(await refusal(svc.createIntent(s.customerId, input(s.addressId, { deliveryWindow: null }), new Date()))).toBe("slot_required");
-      const oldClient = { ...input(s.addressId, { deliveryWindow: null }), deliveryMethod: "same_day", sameDaySlotId: slotId, standardDate: days[1] } as IntentInput;
-      expect(await refusal(svc.createIntent(s.customerId, oldClient, new Date()))).toBe("slot_required");
-      expect(await ordersOf(s.customerId)).toBe(0);
-      // Beyond the look-ahead, and a day that has gone.
-      const beyond = effyDays(new Date(), 4, [], new Set(), true)[4]!.date;
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, beyond), new Date()))).toBe("date_unavailable");
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, "2026-01-01"), new Date()))).toBe("date_unavailable");
-      // A window id that is not on offer that day.
-      expect(await refusal(svc.createIntent(s.customerId, input(s.addressId, { deliveryWindow: { slotId: PLAN, date: days[1]! } }), new Date())))
-        .toBe("slot_unavailable");
-      expect(gateway.created()).toBe(0);
-      expect(await count(`SELECT 1 FROM public.delivery_slot_booking`)).toBe(0);
-    });
-  });
-
-  it("078 - a full window on one day says nothing about the next, and the last place has one winner (P6, P7)", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      const shoppers = await Promise.all(Array.from({ length: 12 }, () => shopper({ Milk: 1 })));
-      const results = await Promise.allSettled(shoppers.map((s) => svc.createIntent(s.customerId, windowOn(s.addressId, days[2]!), new Date())));
-      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3); // capacity 3
-      for (const r of results.filter((x) => x.status === "rejected") as PromiseRejectedResult[]) {
-        expect((r.reason as DeliveryChoiceError).code).toBe("slot_unavailable");
-      }
-      expect(gateway.created()).toBe(3);
-      expect([await bookedOn(days[1]!), await bookedOn(days[2]!), await bookedOn(days[3]!)]).toEqual([0, 3, 0]);
-
-      const next = await shopper({ Milk: 1 });
-      const q = await quoteOf(next);
-      expect(q.effyWindows!.days.map((d) => [d.windows.length, d.closedReason])).toEqual([[1, null], [1, null], [0, "full"], [1, null]]);
-      // …and one of the three, looking again, is not told their own day is full by their own hold.
-      const holder = shoppers[results.findIndex((r) => r.status === "fulfilled")]!;
-      expect((await quoteOf(holder)).effyWindows!.days[2]!.windows).toHaveLength(1);
-    });
-  });
-
-  it("078 - a window that fills between the quote and the pay button is refused before anything is charged", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      await pool.query(`UPDATE public.delivery_slot SET capacity = 1 WHERE id = $1`, [slotId]);
-      const s = await shopper({ Milk: 1 });
-      expect((await quoteOf(s)).effyWindows!.days[1]!.windows).toHaveLength(1);
-      const other = await shopper({ Milk: 1 });
-      await svc.createIntent(other.customerId, windowOn(other.addressId, days[1]!), new Date());
-      const before = gateway.created();
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, days[1]!), new Date()))).toBe("slot_unavailable");
-      expect(gateway.created()).toBe(before);
-      expect(await bookedOn(days[1]!)).toBe(1);
-    });
-  });
-
-  it("078 - a late payer into a later-day window that has since filled keeps it and is flagged (P8)", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      await pool.query(`UPDATE public.delivery_slot SET capacity = 1 WHERE id = $1`, [slotId]);
-      const late = await shopper({ Milk: 1 });
-      const r = await svc.createIntent(late.customerId, windowOn(late.addressId, days[3]!), new Date());
-      await pool.query(`UPDATE public.delivery_slot_booking SET held_until = now() - interval '1 minute' WHERE order_id = $1`, [r.orderId]);
-      expect(await bookedOn(days[3]!)).toBe(0);
-      const other = await shopper({ Milk: 1 });
-      await svc.createIntent(other.customerId, windowOn(other.addressId, days[3]!), new Date());
-
-      expect(await pay(r.orderId)).toMatchObject({ slotConfirmed: true, slotOverCapacity: true });
-      expect(await one(`SELECT state, over_capacity, delivery_date::text AS day FROM public.delivery_slot_booking WHERE order_id = $1`, [r.orderId]))
-        .toEqual({ state: "confirmed", over_capacity: true, day: days[3] });
-      expect((await packagesOf(r.orderId))[0]).toMatchObject({ method: "standard", day: days[3], slot: slotId });
-    });
-  });
-
-  it("078 - non-delivery days are skipped and do not count; a today Effy does not deliver says so", async () => {
-    await modelOn(async () => {
-      const plain = offered();
-      // Tomorrow is a public holiday: it vanishes and a fourth day takes its place.
-      await pool.query(`INSERT INTO public.delivery_non_delivery_date (day, label, created_by) VALUES ($1::date, 'Holiday', 'test')`, [plain[1]]);
-      const s = await shopper({ Milk: 1 });
-      let q = await quoteOf(s);
-      const want = effyDays(new Date(), 3, [], new Set([plain[1]!]), true).map((d) => d.date);
-      expect(q.effyWindows!.days.map((d) => d.date)).toEqual(want);
-      expect(want).not.toContain(plain[1]);
-      expect(want).toHaveLength(4);
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, plain[1]!), new Date()))).toBe("date_unavailable");
-
-      // Today's weekday is excluded: today is still listed, with the reason and nothing to choose.
-      const iso = ((new Date(`${plain[0]}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
-      await pool.query(`UPDATE public.delivery_settings SET standard_no_delivery_weekdays = ARRAY[$1]::smallint[] WHERE id = 1`, [iso]);
-      q = await quoteOf(s);
-      expect(q.effyWindows!.days[0]).toMatchObject({ date: plain[0], section: "same_day", windows: [], closedReason: "not_delivery_day" });
-      expect(q.effyWindows!.days.slice(1).every((d) => d.windows.length === 1)).toBe(true);
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, plain[0]!), new Date()))).toBe("date_unavailable");
-
-      // The look-ahead is the business's to set.
-      await pool.query(`UPDATE public.delivery_settings SET standard_no_delivery_weekdays = '{}', effy_lookahead_days = 1 WHERE id = 1`);
-      expect((await quoteOf(s)).effyWindows!.days).toHaveLength(2);
-    });
-  });
-
-  it("078 - each window shows what it adds: the today premium only today, free delivery nothing, and the charge is the one shown (P12)", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      await pool.query(`INSERT INTO public.delivery_slot_premium (plan_id, slot_id, add_amount) VALUES ($1, $2, 2.00)`, [PLAN, slotId]);
-      const s = await shopper({ Milk: 2 });
-      let q = await quoteOf(s);
-      const shown = q.effyWindows!.days.map((d) => [d.windows[0]!.surchargeAmount, d.windows[0]!.fee.totalAmount]);
-      expect(shown).toEqual([["7.00", "13.00"], ["2.00", "8.00"], ["2.00", "8.00"], ["2.00", "8.00"]]);
-
-      // The charge is the window's on its day - and a client showing another amount is stopped first.
-      await expect(svc.createIntent(s.customerId, windowOn(s.addressId, days[1]!, { shownDeliveryAmount: "13.00" }), new Date()))
-        .rejects.toBeInstanceOf(DeliveryFeeChangedError);
-      const r = await svc.createIntent(s.customerId, windowOn(s.addressId, days[1]!, { shownDeliveryAmount: "8.00" }), new Date());
-      expect((await feeOf(r.orderId)).fee).toBe("8.00");
-      expect(r.deliveryFee!.lines).toEqual([{ kind: "delivery", amount: "6.00" }, { kind: "window_surcharge", amount: "2.00" }]);
-
-      // Over the free-delivery amount, no window costs anything - today's included.
-      await pool.query(`UPDATE public.delivery_fee_plan SET free_over_amount = 5.00 WHERE id = $1`, [PLAN]);
-      q = await quoteOf(s);
-      expect(q.effyWindows!.days.map((d) => [d.windows[0]!.surchargeAmount, d.windows[0]!.fee.totalAmount])).toEqual(Array(4).fill(["0.00", "0.00"]));
-    });
-  });
-
-  it("078 - nothing to choose: 'no_windows' when every day is taken, 'none_defined' when none is switched on (P11)", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      const s = await shopper({ Milk: 1 });
-      // One place a day, and somebody has each of them. Today's is simply filled the same way.
-      await pool.query(`UPDATE public.delivery_slot SET capacity = 1 WHERE id = $1`, [slotId]);
-      for (const day of days) {
-        const o = await shopper({ Milk: 1 });
-        await svc.createIntent(o.customerId, windowOn(o.addressId, day), new Date());
-      }
-      let q = await quoteOf(s);
-      expect(q.effyWindows!.unavailable).toBe("no_windows");
-      expect(q.effyWindows!.days.every((d) => d.windows.length === 0 && d.closedReason === "full")).toBe(true);
-      expect(q).not.toHaveProperty("courier");
-      const before = gateway.created();
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, days[1]!), new Date()))).toBe("no_windows_available");
-      expect(gateway.created()).toBe(before);
-
-      await pool.query(`UPDATE public.delivery_slot SET status = 'disabled' WHERE id = $1`, [slotId]);
-      q = await quoteOf(s);
-      expect(q.effyWindows!.unavailable).toBe("none_defined");
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, days[1]!), new Date()))).toBe("no_windows_available");
-    });
-  });
-
-  it("078 - the window a customer bought is the window they keep, whatever is changed afterwards (P13)", async () => {
-    const orders = createOrdersService({ repo: createOrdersRepository(pool), imageAddress: async () => null });
-    await modelOn(async () => {
-      const days = offered();
-      const s = await shopper({ Milk: 2 });
-      const r = await svc.createIntent(s.customerId, windowOn(s.addressId, days[2]!), new Date());
-      await pay(r.orderId);
-      const sold = (await orders.get(scope, s.customerId, r.orderId)).arrivalEstimates;
-      expect(sold).toHaveLength(1);
-      expect(sold[0]).toMatchObject({ method: "standard", promisedFrom: days[2], promisedTo: days[2] });
-      expect(sold[0]!.windowStart!.slice(0, 16)).toBe(`${days[2]}T23:58`);
-
-      try {
-        await pool.query(`UPDATE public.delivery_slot SET start_time = '20:00', end_time = '21:00', cutoff_time = '19:00', capacity = 1, status = 'disabled' WHERE id = $1`, [slotId]);
-        await pool.query(`INSERT INTO public.delivery_non_delivery_date (day, label, created_by) VALUES ($1::date, 'Closed', 'test')`, [days[2]]);
-        expect((await orders.get(scope, s.customerId, r.orderId)).arrivalEstimates).toEqual(sold);
-        expect(await one(`SELECT state FROM public.delivery_slot_booking WHERE order_id = $1`, [r.orderId])).toEqual({ state: "confirmed" });
-      } finally {
-        await pool.query(`UPDATE public.delivery_slot SET start_time = '23:58', end_time = '23:59', cutoff_time = '23:58' WHERE id = $1`, [slotId]);
-      }
-    });
-  });
-
-  // Delivered by Effy, or by a courier
-  //
-  // Courier delivery is armed inside each test (a fee table, an estimate, the switch) and always
-  // put back, and so is the delivery model: every test above this line is the proof that neither
-  // changes anything while it is off.
-
-  const COURIER_PLAN = "00000000-0000-0000-0000-0000000000c9";
-  const ESTIMATE = "2–4 business days";
-  const COURIER_SERVICE = "00000000-0000-0000-0000-0000000000cb";
-  /** $9.00 flat; a basket over 5 kg is $4.50 dearer. No distance, no window. */
-  async function courierArmed<T>(fn: () => Promise<T>): Promise<T> {
-    await pool.query(`
-      INSERT INTO public.locality (name, state, postcode) VALUES ('HOBART', 'TAS', '7000'), ('LAUNCESTON', 'TAS', '7250'), ('RICHMOND', 'VIC', '3121')
-        ON CONFLICT DO NOTHING;
-      INSERT INTO public.delivery_fee_plan (id, kind, name, is_active, base_amount, rounding_step, floor_amount, cap_amount, created_by)
-        VALUES ('${COURIER_PLAN}', 'courier', 'Courier table', true, 9.00, 0.50, 0.00, 90.00, 'test');
-      INSERT INTO public.delivery_weight_band (plan_id, upper_grams, add_amount) VALUES ('${COURIER_PLAN}', 5000, 0.00), ('${COURIER_PLAN}', 100000, 4.50);
-      UPDATE public.delivery_settings SET courier_offered = true WHERE id = 1;
-      -- 080 - the timeframe a courier customer is told is the DEFAULT courier service's.
-      INSERT INTO public.courier_service (id, courier_name, service_name, estimate_text, max_business_days, pickup_weekdays, pickup_cutoff, is_default, updated_by)
-        VALUES ('${COURIER_SERVICE}', 'Test Courier', 'Parcel', '${ESTIMATE}', 4, '{1,2,3,4,5}', '14:00', true, 'test');`)
-    try {
-      return await fn();
-    } finally {
-      await pool.query(`
-        DELETE FROM public.courier_excluded_postcode;
-        UPDATE public.delivery_settings SET courier_offered = false, courier_when_no_windows = false,
-                                            courier_collection_default = 'hub' WHERE id = 1;
-        UPDATE public."order" SET courier_service_id = NULL WHERE courier_service_id = '${COURIER_SERVICE}';
-        DELETE FROM public.courier_service WHERE id = '${COURIER_SERVICE}';
-        UPDATE public."order" SET delivery_fee_breakdown = NULL WHERE delivery_fee_breakdown ->> 'planId' = '${COURIER_PLAN}';
-        DELETE FROM public.delivery_fee_plan WHERE id = '${COURIER_PLAN}';`);
-    }
-  }
-  /** Another of the shopper's addresses - by default one Effy does not deliver to. */
-  const addressAt = async (customerId: string, postcode = "7000") =>
-    (
-      await one<{ id: string }>(
-        `INSERT INTO public.customer_address (customer_id, recipient_name, phone, line1, city, region, postal_code)
-         VALUES ($1, 'Recipient Name', '0412 345 678', '9 Far St', 'Hobart', 'TAS', $2) RETURNING id::text AS id`,
-        [customerId, postcode],
-      )
-    ).id;
-  const soldAs = (orderId: string) =>
-    one<{ type: string | null; reason: string | null; estimate: string | null }>(
-      `SELECT delivery_type AS type, delivery_type_reason AS reason, courier_estimate AS estimate FROM public."order" WHERE id = $1`, [orderId],
-    );
-  const typeHistory = (orderId: string) =>
-    pool
-      .query(`SELECT from_type, to_type, reason, actor_kind FROM public.order_delivery_type_change WHERE order_id = $1 ORDER BY created_at`, [orderId])
-      .then((r) => r.rows);
-  const ordersOf = (customerId: string) => count(`SELECT 1 FROM public."order" WHERE customer_id = $1`, [customerId]);
-  const courier = (addressId: string, over: Partial<IntentInput> = {}) => input(addressId, { deliveryType: "courier", ...over });
-
-  // Delivery today, postcode by postcode
-
-  /** 3121 with delivery today switched off for the length of `fn`; 3141 listed beside it, left on. */
-  async function todayOffAt3121<T>(fn: () => Promise<T>): Promise<T> {
-    await pool.query(`INSERT INTO public.delivery_zone_postcode (zone_id, postcode, distance_km, distance_source, added_by)
-                      VALUES (NULL, '3141', 3.80, 'manual', 'test') ON CONFLICT (postcode) DO NOTHING`);
-    await pool.query(`UPDATE public.delivery_zone_postcode SET today_offered = false WHERE postcode = '3121'`);
-    try {
-      return await modelOn(fn);
-    } finally {
-      await pool.query(`UPDATE public.delivery_zone_postcode SET today_offered = true WHERE postcode = '3121'`);
-      await pool.query(`DELETE FROM public.delivery_zone_postcode WHERE postcode = '3141'`);
-    }
-  }
-  const movedTo3141 = (addressId: string) => pool.query(`UPDATE public.customer_address SET postal_code = '3141' WHERE id = $1`, [addressId]);
-
-  it("097 - today not offered: no Same-day day at all, the later days and their fees unchanged; a postcode left on keeps today", async () => {
-    const s = await shopper({ Milk: 2 });
-    const before = await modelOn(() => quoteOf(s));
-    await todayOffAt3121(async () => {
-      const days = offered();
-      const q = await quoteOf(s);
-      // Absent, not listed as closed: a closed today would show the customer a Same-day section saying so.
-      expect(q.effyWindows!.days.some((d) => d.section === "same_day")).toBe(false);
-      expect(q.effyWindows!.days).toEqual(before.effyWindows!.days.filter((d) => d.section === "standard"));
-      expect(q.effyWindows!.days.map((d) => d.date)).toEqual(days.slice(1));
-
-      // Another listed postcode, at the same moment, is offered today exactly as before.
-      const t = await shopper({ Milk: 2 });
-      await movedTo3141(t.addressId);
-      const other = await quoteOf(t);
-      expect(other.effyWindows!.days[0]).toMatchObject({ date: days[0], section: "same_day" });
-      expect(other.effyWindows!.days[0]!.windows).toHaveLength(1);
-    });
-  });
-
-  it("097 - a choice of today made before the switch-off is refused at the intent, nothing written; a later day is sold", async () => {
-    await todayOffAt3121(async () => {
-      const days = offered();
-      const s = await shopper({ Milk: 1 });
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, days[0]!), new Date()))).toBe("date_unavailable");
-      expect(await ordersOf(s.customerId)).toBe(0);
-      expect(gateway.created()).toBe(0);
-      expect(await count(`SELECT 1 FROM public.delivery_slot_booking`)).toBe(0);
-
-      const r = await svc.createIntent(s.customerId, windowOn(s.addressId, days[1]!), new Date());
-      expect((await packagesOf(r.orderId))[0]).toMatchObject({ method: "standard", day: days[1], slot: slotId });
-      // No "Delivery today" premium can reach an address that is never sold today.
-      expect((await feeOf(r.orderId)).fee).toBe("6.00");
-    });
-  });
-
-  it("097 - 'as soon as possible' lands on the first later day, never today", async () => {
-    const anyTime = (
-      await one<{ id: string }>(
-        `INSERT INTO public.delivery_slot (start_time, end_time, cutoff_time, capacity, status, any_time, updated_by)
-         VALUES ('23:58', '23:59:30', '23:58', NULL, 'active', true, 'test') RETURNING id::text AS id`,
-      )
-    ).id;
-    try {
-      await todayOffAt3121(async () => {
-        const days = offered();
-        const s = await shopper({ Milk: 1 });
-        const q = await quoteOf(s);
-        expect(q.effyWindows!.asap).not.toBeNull();
-        const r = await svc.createIntent(s.customerId, input(s.addressId, { deliveryWindow: null, deliveryPromise: "asap" }), new Date());
-        expect((await packagesOf(r.orderId))[0]).toMatchObject({ method: "standard", day: days[1], slot: anyTime });
-
-        // The same moment at a postcode that offers today: Asap is today.
-        const t = await shopper({ Milk: 1 });
-        await movedTo3141(t.addressId);
-        const rt = await svc.createIntent(t.customerId, input(t.addressId, { deliveryWindow: null, deliveryPromise: "asap" }), new Date());
-        expect((await packagesOf(rt.orderId))[0]).toMatchObject({ day: days[0], slot: anyTime });
-      });
-    } finally {
-      await pool.query(`DELETE FROM public.delivery_slot_booking WHERE slot_id = $1`, [anyTime]);
-      await pool.query(`DELETE FROM public.order_package_delivery WHERE slot_id = $1`, [anyTime]);
-      await pool.query(`DELETE FROM public.delivery_slot WHERE id = $1`, [anyTime]);
-    }
-  });
-
-  it("097 - a place already held today, and an order already paid for today, keep today after the switch-off", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      const held = await shopper({ Milk: 1 });
-      const h = await svc.createIntent(held.customerId, windowOn(held.addressId, days[0]!), new Date());
-      const paid = await shopper({ Milk: 1 });
-      const p = await svc.createIntent(paid.customerId, windowOn(paid.addressId, days[0]!), new Date());
-      await pay(p.orderId);
-
-      await todayOffAt3121(async () => {
-        // The held place is paid for after the switch-off: confirmed, in today's window, at today's fee.
-        expect(await pay(h.orderId)).toMatchObject({ slotConfirmed: true });
-        for (const orderId of [h.orderId, p.orderId]) {
-          expect(await one(`SELECT state, delivery_date::text AS day FROM public.delivery_slot_booking WHERE order_id = $1`, [orderId]))
-            .toEqual({ state: "confirmed", day: days[0] });
-          expect((await packagesOf(orderId))[0]).toMatchObject({ method: "same_day", day: days[0], slot: slotId });
-          expect((await feeOf(orderId)).fee).toBe("11.00");
-        }
-      });
-    });
-  });
-
-  it("079 P4 - outside Effy's area, a courier reaches it: the estimate, the courier fee, and nothing to choose", async () => {
-    await modelOn(() => courierArmed(async () => {
-      const s = await shopper({ Milk: 2 });
-      const far = { customerId: s.customerId, addressId: await addressAt(s.customerId) };
-      const q = await quoteOf(far);
-      // Exactly these keys: no window, no day, no package, no Effy fee.
-      expect(Object.keys(q).sort()).toEqual([
-        "courier", "coverage", "expiresAt", "freeDeliveryRemainingAmount", "postcode", "serviced",
-      ]);
-      expect(q).toMatchObject({ serviced: true, coverage: "courier", freeDeliveryRemainingAmount: null });
-      expect(q.courier).toEqual({
-        estimate: ESTIMATE, reason: "out_of_coverage",
-        fee: { lines: [{ kind: "delivery", amount: "9.00" }], totalAmount: "9.00" },
-      });
-      // What a customer is sent says nothing of how it was built, who the courier is, or how many shops.
-      expect(JSON.stringify(q)).not.toMatch(/"km"|"plan|"grams"|shop|pkg-|carrier/i);
-
-      // The whole basket's weight, once: 12 × 500 g crosses the 5 kg band.
-      const heavy = await shopper({ Milk: 12 });
-      expect((await quoteOf({ customerId: heavy.customerId, addressId: await addressAt(heavy.customerId) })).courier!.fee.totalAmount).toBe("13.50");
-
-      // Effy's free delivery does not make a courier order free: it has its own amount.
-      await pool.query(`UPDATE public.delivery_fee_plan SET free_over_amount = 5.00 WHERE id = $1`, [PLAN]);
-      expect((await quoteOf(s)).effyWindows!.days[1]!.windows[0]!.fee.totalAmount).toBe("0.00");
-      expect((await quoteOf(far)).courier!.fee.totalAmount).toBe("9.00");
-      await pool.query(`UPDATE public.delivery_fee_plan SET free_over_amount = 20.00 WHERE id = '${COURIER_PLAN}'`);
-      expect(await quoteOf(far)).toMatchObject({ freeDeliveryRemainingAmount: "11.00", courier: { fee: { totalAmount: "9.00" } } });
-      await pool.query(`UPDATE public.delivery_fee_plan SET free_over_amount = 9.00 WHERE id = '${COURIER_PLAN}'`);
-      expect(await quoteOf(far)).toMatchObject({ freeDeliveryRemainingAmount: null, courier: { fee: { totalAmount: "0.00" } } });
-    }));
-  });
-
-  it("079 P5 - a courier order: one type, the estimate as sold, every package a carrier's, and no place in any window", async () => {
-    const b = await otherShop("CHK-C1");
-    await priced("CouA", "5.00");
-    await priced("CouB", "5.00", b);
-    await modelOn(() => courierArmed(async () => {
-      const s = await shopper({ CouA: 1, CouB: 1 });
-      const far = await addressAt(s.customerId);
-      const r = await svc.createIntent(s.customerId, courier(far, { shownDeliveryAmount: "9.00" }), new Date());
-
-      expect(r).toMatchObject({ deliveryType: "courier", grandTotalAmount: "19.00", deliveryFee: { totalAmount: "9.00" } });
-      expect(r.slotHeldUntil ?? null).toBeNull();
-      expect(await soldAs(r.orderId)).toEqual({ type: "courier", reason: "out_of_coverage", estimate: ESTIMATE });
-      // 080 P9 - the service whose timeframe they were told, and the platform's default way to the courier.
-      expect(await one(`SELECT courier_service_id::text AS service, courier_collection AS mode FROM public."order" WHERE id = $1`, [r.orderId]))
-        .toEqual({ service: COURIER_SERVICE, mode: "hub" });
-      await pool.query(`UPDATE public.delivery_settings SET courier_collection_default = 'supplier' WHERE id = 1`);
-      const s2 = await shopper({ CouA: 1 });
-      const r2 = await svc.createIntent(s2.customerId, courier(await addressAt(s2.customerId)), new Date());
-      expect((await one<{ mode: string }>(`SELECT courier_collection AS mode FROM public."order" WHERE id = $1`, [r2.orderId])).mode).toBe("supplier");
-      // Two suppliers, one delivery type and one fee; each package is the shape the hub hands to a carrier.
-      expect(await packagesOf(r.orderId)).toEqual(Array(2).fill({ method: "standard", day: null, slot: null, start: null }));
-      expect(await count(`SELECT 1 FROM public.delivery_slot_booking WHERE order_id = $1`, [r.orderId])).toBe(0);
-      const fee = await feeOf(r.orderId);
-      expect(fee).toMatchObject({ fee: "9.00", lines: [{ kind: "delivery", amount: "9.00" }], breakdown: { kind: "courier" } });
-
-      // Unpaid: no history. Paid: the first entry, once, however often the payment is finalised.
-      expect(await typeHistory(r.orderId)).toEqual([]);
-      expect(await pay(r.orderId)).toMatchObject({ applied: true, deliveryType: "courier", slotConfirmed: false });
-      expect(await pay(r.orderId)).toMatchObject({ applied: false });
-      expect(await typeHistory(r.orderId)).toEqual([{ from_type: null, to_type: "courier", reason: "out_of_coverage", actor_kind: "checkout" }]);
-      expect((await pool.query(`SELECT delivery_method FROM public.shop_fulfillment WHERE order_id = $1`, [r.orderId])).rows)
-        .toEqual(Array(2).fill({ delivery_method: "standard" }));
-
-      // The total the client shows must be the one charged, here as everywhere.
-      const t = await shopper({ CouA: 1 });
-      await expect(svc.createIntent(t.customerId, courier(await addressAt(t.customerId), { shownDeliveryAmount: "6.00" }), new Date()))
-        .rejects.toBeInstanceOf(DeliveryFeeChangedError);
-    }));
-  });
-
-  it("079 - an Effy order is recorded as one too: in coverage, no estimate, and its history starts at payment", async () => {
-    await modelOn(async () => {
-      const days = offered();
-      for (const said of [undefined, "effy"] as const) {
-        const s = await shopper({ Milk: 2 });
-        const r = await svc.createIntent(s.customerId, windowOn(s.addressId, days[2]!, said ? { deliveryType: said } : {}), new Date());
-        expect(r.deliveryType).toBe("effy");
-        expect(await soldAs(r.orderId)).toEqual({ type: "effy", reason: "in_coverage", estimate: null });
-        expect(await pay(r.orderId)).toMatchObject({ deliveryType: "effy", slotConfirmed: true });
-        expect(await typeHistory(r.orderId)).toEqual([{ from_type: null, to_type: "effy", reason: "in_coverage", actor_kind: "checkout" }]);
-      }
-    });
-  });
-
-  it("079 P6 - the type the client showed must be the type that applies: refused both ways, and nothing is written", async () => {
-    await modelOn(() => courierArmed(async () => {
-      const s = await shopper({ Milk: 2 });
-      const far = await addressAt(s.customerId);
-      const before = gateway.created();
-
-      // A courier order must be asked for by name: a client built before 079 cannot draw one, so cannot buy one.
-      expect(await refusal(svc.createIntent(s.customerId, input(far), new Date()))).toBe("delivery_type_changed");
-      expect(await refusal(svc.createIntent(s.customerId, input(far, { deliveryType: "effy" }), new Date()))).toBe("delivery_type_changed");
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(far, offered()[1]!), new Date()))).toBe("delivery_type_changed");
-      // …and "Courier delivery" on the screen for an address Effy delivers to is refused the same way.
-      expect(await refusal(svc.createIntent(s.customerId, courier(s.addressId), new Date()))).toBe("delivery_type_changed");
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, offered()[1]!, { deliveryType: "courier" }), new Date())))
-        .toBe("delivery_type_changed");
-
-      expect(await ordersOf(s.customerId)).toBe(0);
-      expect(await count(`SELECT 1 FROM public.delivery_slot_booking`)).toBe(0);
-      expect(gateway.created()).toBe(before);
-    }));
-  });
-
-  it("079 P7 - changing address re-decides everything: the window, the place held for it, the fee and the type", async () => {
-    await modelOn(() => courierArmed(async () => {
-      const days = offered();
-      const s = await shopper({ Milk: 2 });
-      const far = await addressAt(s.customerId);
-
-      // Address A - Effy, a window on a later day: a place is held.
-      const a = await svc.createIntent(s.customerId, windowOn(s.addressId, days[2]!), new Date());
-      expect(await soldAs(a.orderId)).toMatchObject({ type: "effy" });
-      expect(await count(`SELECT 1 FROM public.delivery_slot_booking WHERE order_id = $1`, [a.orderId])).toBe(1);
-      expect(await bookedOn(days[2]!)).toBe(1);
-
-      // Address B - a courier. The same pending order: the place is given up, the rows replaced.
-      const bq = await svc.createIntent(s.customerId, courier(far), new Date());
-      expect(bq.orderId).toBe(a.orderId);
-      expect(await soldAs(bq.orderId)).toEqual({ type: "courier", reason: "out_of_coverage", estimate: ESTIMATE });
-      expect(await packagesOf(bq.orderId)).toEqual([{ method: "standard", day: null, slot: null, start: null }]);
-      expect(await count(`SELECT 1 FROM public.delivery_slot_booking WHERE order_id = $1`, [bq.orderId])).toBe(0);
-      expect(await bookedOn(days[2]!)).toBe(0);
-      expect((await feeOf(bq.orderId)).fee).toBe("9.00");
-      expect((await orderRow(bq.orderId)).grand).toBe("18.00");
-
-      // Back to A: nothing of the courier order is left - and the window must be chosen again.
-      expect(await refusal(svc.createIntent(s.customerId, input(s.addressId, { deliveryWindow: null }), new Date()))).toBe("slot_required");
-      const again = await svc.createIntent(s.customerId, windowOn(s.addressId, days[1]!), new Date());
-      expect(await soldAs(again.orderId)).toEqual({ type: "effy", reason: "in_coverage", estimate: null });
-      expect((await packagesOf(again.orderId))[0]).toMatchObject({ method: "standard", day: days[1], slot: slotId });
-      expect((await feeOf(again.orderId)).fee).toBe("6.00");
-      // Never paid along the way: no history was started by any of the three attempts.
-      expect(await typeHistory(again.orderId)).toEqual([]);
-    }));
-  });
-
-  it("079 - an address nobody reaches is refused the one way, whatever the reason behind it", async () => {
-    await modelOn(() => courierArmed(async () => {
-      const s = await shopper({ Milk: 2 });
-      const far = await addressAt(s.customerId);
-      const unknown = await addressAt(s.customerId, "0999");
-      const refusedAt = async (addressId: string) => {
-        expect(await quoteOf({ customerId: s.customerId, addressId })).toMatchObject({ serviced: false, coverage: "none" });
-        await expect(svc.createIntent(s.customerId, courier(addressId), new Date())).rejects.toBeInstanceOf(NotServiceableError);
-        await expect(svc.createIntent(s.customerId, input(addressId), new Date())).rejects.toBeInstanceOf(NotServiceableError);
-      };
-      await refusedAt(unknown); // a postcode the country's place data does not know
-
-      await pool.query(`INSERT INTO public.courier_excluded_postcode (postcode, reason, added_by) VALUES ('7000', 'No chilled courier service', 'test')`);
-      await refusedAt(far);
-      await pool.query(`DELETE FROM public.courier_excluded_postcode`);
-
-      await pool.query(`UPDATE public.courier_service SET is_default = false WHERE id = '${COURIER_SERVICE}'`);
-      await refusedAt(far); // on, and no courier service to tell the customer a timeframe from
-      await pool.query(`UPDATE public.courier_service SET is_default = true WHERE id = '${COURIER_SERVICE}'`);
-
-      await pool.query(`UPDATE public.delivery_fee_plan SET is_active = false WHERE id = '${COURIER_PLAN}'`);
-      await refusedAt(far); // on, and no price
-      await pool.query(`UPDATE public.delivery_fee_plan SET is_active = true WHERE id = '${COURIER_PLAN}'`);
-
-      await pool.query(`UPDATE public.delivery_settings SET courier_offered = false WHERE id = 1`);
-      await refusedAt(far);
-      expect(await ordersOf(s.customerId)).toBe(0);
-    }));
-  });
-
-  it("079 P9 - the customer's order says who delivers it, and a courier order keeps the estimate it was sold", async () => {
-    const orders = createOrdersService({ repo: createOrdersRepository(pool), imageAddress: async () => null });
-    await modelOn(() => courierArmed(async () => {
-      const s = await shopper({ Milk: 2 });
-      const far = await addressAt(s.customerId);
-      const r = await svc.createIntent(s.customerId, courier(far), new Date());
-      await pay(r.orderId);
-      // The business changes the service's timeframe afterwards.
-      await pool.query(`UPDATE public.courier_service SET estimate_text = '5–7 business days' WHERE id = '${COURIER_SERVICE}'`);
-
-      const o = await orders.get(scope, s.customerId, r.orderId);
-      expect(o.delivery).toEqual({ type: "courier", courierEstimate: ESTIMATE });
-      // No arrival at all - not "standard", which is only how the package is routed.
-      expect(o.arrivalEstimates).toEqual([]);
-      // A customer is told who delivers, never why.
-      expect(JSON.stringify(o)).not.toMatch(/out_of_coverage|in_coverage|no_window|reason/);
-      expect((await orders.list(s.customerId)).map((x) => x.delivery)).toEqual([{ type: "courier", courierEstimate: ESTIMATE }]);
-
-      const e = await shopper({ Milk: 2 });
-      const re = await svc.createIntent(e.customerId, windowOn(e.addressId, offered()[2]!), new Date());
-      await pay(re.orderId);
-      const eo = await orders.get(scope, e.customerId, re.orderId);
-      expect(eo.delivery).toEqual({ type: "effy", courierEstimate: null, promise: "window" });
-      expect(eo.arrivalEstimates).toHaveLength(1);
-      expect(eo.arrivalEstimates[0]).toMatchObject({ method: "standard", promisedTo: offered()[2] });
-    }));
-  });
-
-  it("⚠ 080 P11 - a customer follows a courier order by ONE link, or is told tracking comes by email; never a count", async () => {
-    const orders = createOrdersService({ repo: createOrdersRepository(pool), imageAddress: async () => null });
-    await modelOn(() => courierArmed(async () => {
-      const staff = { kind: "staff" as const, sub: "sub-staff" };
-      const sendOff = async (packageId: string, trackingUrl: string | null) => {
-        await pool.query(`UPDATE public.shop_fulfillment SET status = 'collected' WHERE id = $1`, [packageId]);
-        await transact(async (tx) => {
-          await bookConsignment(tx, { packageId, serviceId: COURIER_SERVICE, trackingUrl, actor: staff, now: new Date() });
-          await handOver(tx, { packageId, actor: staff });
-        });
-      };
-      const packagesOf = async (orderId: string) =>
-        (await pool.query<{ id: string }>(`SELECT id::text AS id FROM public.shop_fulfillment WHERE order_id = $1 ORDER BY created_at`, [orderId])).rows.map((r) => r.id);
-
-      // One parcel.
-      const s = await shopper({ Milk: 2 });
-      const r = await svc.createIntent(s.customerId, courier(await addressAt(s.customerId)), new Date());
-      await pay(r.orderId);
-      const [only] = await packagesOf(r.orderId);
-      // Booked is not yet anything to follow.
-      await transact((tx) => bookConsignment(tx, { packageId: only!, serviceId: COURIER_SERVICE, trackingUrl: "https://track.example.test/A1", actor: staff, now: new Date() }));
-      expect((await orders.get(scope, s.customerId, r.orderId)).delivery).toEqual({ type: "courier", courierEstimate: ESTIMATE });
-      await pool.query(`UPDATE public.shop_fulfillment SET status = 'collected' WHERE id = $1`, [only]);
-      await transact((tx) => handOver(tx, { packageId: only!, actor: staff }));
-      expect((await orders.get(scope, s.customerId, r.orderId)).delivery).toEqual({
-        type: "courier", courierEstimate: ESTIMATE, tracking: { kind: "link", url: "https://track.example.test/A1", courierName: "Test Courier" },
-      });
-
-      // Two parcels (a second supplier): "by email" as soon as one has gone - and never a number.
-      const t = await shopper({ Milk: 1 });
-      const rt = await svc.createIntent(t.customerId, courier(await addressAt(t.customerId)), new Date());
-      await pay(rt.orderId);
-      const second = await otherShop("P11B");
-      await pool.query(
-        `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount, delivery_method)
-         VALUES ($1, $2, 'ready_for_pickup', 1, 1, 'standard')`,
-        [rt.orderId, second],
-      );
-      const [first] = await packagesOf(rt.orderId);
-      expect((await orders.get(scope, t.customerId, rt.orderId)).delivery).not.toHaveProperty("tracking");
-      await sendOff(first!, "https://track.example.test/B1");
-      const two = await orders.get(scope, t.customerId, rt.orderId);
-      expect(two.delivery).toEqual({ type: "courier", courierEstimate: ESTIMATE, tracking: { kind: "email" } });
-      expect(JSON.stringify(two)).not.toMatch(/track\.example|B1|consignment/);
-
-      // A single parcel with no link: nothing to follow, and nothing invented.
-      const u = await shopper({ Milk: 1 });
-      const ru = await svc.createIntent(u.customerId, courier(await addressAt(u.customerId)), new Date());
-      await pay(ru.orderId);
-      await sendOff((await packagesOf(ru.orderId))[0]!, null);
-      expect((await orders.get(scope, u.customerId, ru.orderId)).delivery).not.toHaveProperty("tracking");
-
-      // Clean up what courierArmed's teardown cannot (the service is referenced).
-      await pool.query(`DELETE FROM public.courier_consignment WHERE courier_service_id = '${COURIER_SERVICE}'`);
-    }));
-  });
-
-  it("079 P10 - no window left: courier instead ONLY if the business allows it, a courier reaches it, and no window is open", async () => {
-    await modelOn(() => courierArmed(async () => {
-      const days = offered();
-      const s = await shopper({ Milk: 1 });
-      // A window is open: never a courier, whatever the setting - the customer does not choose between them.
-      await pool.query(`UPDATE public.delivery_settings SET courier_when_no_windows = true WHERE id = 1`);
-      expect(await quoteOf(s)).toMatchObject({ coverage: "effy" });
-      expect(await quoteOf(s)).not.toHaveProperty("courier");
-      expect(await refusal(svc.createIntent(s.customerId, courier(s.addressId), new Date()))).toBe("delivery_type_changed");
-      await pool.query(`UPDATE public.delivery_settings SET courier_when_no_windows = false WHERE id = 1`);
-
-      // One place a day, and somebody has each of them.
-      await pool.query(`UPDATE public.delivery_slot SET capacity = 1 WHERE id = $1`, [slotId]);
-      for (const day of days) {
-        const o = await shopper({ Milk: 1 });
-        await svc.createIntent(o.customerId, windowOn(o.addressId, day), new Date());
-      }
-
-      // Not allowed (the default): 078's plain answer, and no payment.
-      let q = await quoteOf(s);
-      expect(q.effyWindows!.unavailable).toBe("no_windows");
-      expect(q).not.toHaveProperty("courier");
-      expect(await refusal(svc.createIntent(s.customerId, courier(s.addressId), new Date()))).toBe("delivery_type_changed");
-
-      // Allowed: the order goes by courier, and says why.
-      await pool.query(`UPDATE public.delivery_settings SET courier_when_no_windows = true WHERE id = 1`);
-      q = await quoteOf(s);
-      expect(q).toMatchObject({ coverage: "courier", courier: { estimate: ESTIMATE, reason: "no_window", fee: { totalAmount: "9.00" } } });
-      expect(q).not.toHaveProperty("effyWindows");
-      // The customer has to be shown it first: a window sent blind is not a courier order.
-      expect(await refusal(svc.createIntent(s.customerId, windowOn(s.addressId, days[1]!), new Date()))).toBe("delivery_type_changed");
-      const r = await svc.createIntent(s.customerId, courier(s.addressId), new Date());
-      expect(await soldAs(r.orderId)).toEqual({ type: "courier", reason: "no_window", estimate: ESTIMATE });
-      expect(await count(`SELECT 1 FROM public.delivery_slot_booking WHERE order_id = $1`, [r.orderId])).toBe(0);
-      await pay(r.orderId);
-      expect(await typeHistory(r.orderId)).toEqual([{ from_type: null, to_type: "courier", reason: "no_window", actor_kind: "checkout" }]);
-
-      // Allowed, but no courier goes to this postcode: back to the plain answer.
-      const t = await shopper({ Milk: 1 });
-      await pool.query(`INSERT INTO public.courier_excluded_postcode (postcode, reason, added_by) VALUES ('3121', 'No chilled courier service', 'test')`);
-      q = await quoteOf(t);
-      expect(q).toMatchObject({ coverage: "effy", effyWindows: { unavailable: "no_windows" } });
-      expect(q).not.toHaveProperty("courier");
-      expect(await refusal(svc.createIntent(t.customerId, windowOn(t.addressId, days[1]!), new Date()))).toBe("no_windows_available");
-    }));
-  });
-
   it("094 - the cart's promotions are the charge's: lines, records, a held use confirmed by payment, a paid-share refund, and a changed promotion refused", async () => {
     const cartSvc = createCartService({ repo: createCartRepository(pool, transact), policy: () => loadCartPolicy(pool), imageAddress: async () => null, promotions: promotionPort(pool) });
     const promos: PromoSource = async (i) =>
@@ -1907,7 +1207,7 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
         lines: i.lines.map((l) => ({ variantId: l.variantId, productId: l.productId, unitCents: l.unitCents, quantity: l.quantity })),
         deliveryType: i.deliveryType, deliveryFeeCents: i.deliveryFeeCents, now: i.now, excludeOrderId: i.excludeOrderId ?? null,
       });
-    const real = withShownLines(createCheckoutService({ store, gateway: gateway.gw, policy: () => loadCartPolicy(pool), promos, quoter: defaultQuoter(pool), publishableKey: "pk_test_x", transact }));
+    const real = withShown(createCheckoutService({ store, gateway: gateway.gw, policy: () => loadCartPolicy(pool), promos, quoter: defaultQuoter(pool), publishableKey: "pk_test_x", transact }));
     const code = `TENPC${++seq}`;
     const promo = await one<{ id: string }>(
       `INSERT INTO public.promotion (name, kind, trigger, value_type, percent_off, applies_to, published_at, headline, created_by)
@@ -1946,7 +1246,8 @@ d("070 - checkout, finalisation and the webhook against the real schema", () => 
     // A promotion that ends between the cart and the pay button is refused, nothing charged.
     const t = await shopper({ Milk: 3 });
     const tCart = await cartSvc.applyPromo(t.customerId, code);
-    await pool.query(`UPDATE public.promotion SET ended_at = now() WHERE id = $1`, [promo.id]);
+    await pool.query(`UPDATE public.promotion SET ended_at = now() - interval '1 second' WHERE id = $1`, [promo.id]);
     await expect(real.createIntent(t.customerId, input(t.addressId, { expectedDiscount: tCart.discountAmount }), new Date())).rejects.toBeInstanceOf(PromotionsChangedRefusal);
   });
 });
+

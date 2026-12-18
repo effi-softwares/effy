@@ -53,6 +53,7 @@ function intent(over: Partial<CreateCheckoutIntentResponse> = {}): CreateCheckou
     publishableKey: "pk_test",
     grandTotalAmount: "14.60",
     currency: "AUD",
+    delivery: { type: "effy", date: "2026-12-18", courierEstimate: null },
     ...over,
   }
 }

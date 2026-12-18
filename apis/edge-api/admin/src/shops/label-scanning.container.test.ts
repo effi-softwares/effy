@@ -38,8 +38,8 @@ d("091 - label scanning per shop", () => {
     const one = async <T>(sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows[0] as T;
     const cust = await one<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('c1', 'c1@effyshopping.com') RETURNING id`);
     const order = await one<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_type_reason)
-       VALUES ($1, 'EFY-S1', 10, 12, '{}'::jsonb, 'paid', 'effy', 'in_coverage') RETURNING id`, [cust.id]);
+      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, 'EFY-S1', 10, 12, '{}'::jsonb, 'paid', 'effy', current_date + 1, 'next') RETURNING id`, [cust.id]);
     const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('LS1', 'Labels') RETURNING id`);
     const other = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('LS2', 'Other') RETURNING id`);
     const pkg = await one<{ id: string }>(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount) VALUES ($1, $2, 1, 10) RETURNING id`, [order.id, shop.id]);

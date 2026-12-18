@@ -101,7 +101,7 @@ export function PackageFlow() {
               return c ? <span>· {c} cancelled</span> : null
             })()}
             {count("problem") > 0 ? (
-              <Link to="/exceptions" className="link">
+              <Link to="/orders" className="link">
                 · See the problems
               </Link>
             ) : null}

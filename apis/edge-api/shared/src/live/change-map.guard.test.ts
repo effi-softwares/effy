@@ -91,7 +91,7 @@ const SILENT: Record<string, string> = {
   "driver/driver-notifications-v1-seen-post": "the caller's own inbox (110); announces kind inbox through makeInboxHandlers, not in this file",
   "driver/driver-notifications-v1-read-all-post": "the caller's own inbox (110); announces kind inbox through makeInboxHandlers, not in this file",
   "driver/driver-notifications-v1-id-patch": "the caller's own inbox (110); announces kind inbox through makeInboxHandlers, not in this file",
-  "driver/driver-drop-proof-presign-v1-post": "issues an upload URL; changes nothing until the proof is submitted",
+  "driver/driver-avatar-v1-put": "the driver's own picture; their app shows the response, and no other screen draws it live",
 
   // fleet
   "fleet/vehicle-create-v1-post": "vehicle register — no screen in FR-029",

@@ -5,7 +5,6 @@ import type { Queryable } from "@effy/edge-shared"
 import {
   ABANDON_LIMITS,
   HOUSEKEEPING_JOBS,
-  STOCK_HOLD_LIMITS,
   type HousekeepingAttention,
   type HousekeepingDTO,
   type HousekeepingJob,
@@ -57,8 +56,8 @@ export async function readHousekeeping(db: Queryable, now: Date, mayEdit: boolea
       `SELECT DISTINCT ON (job) job, started_at, finished_at, outcome, counts, problem
          FROM public.housekeeping_run ORDER BY job, started_at DESC`,
     ),
-    db.query<{ abandon_after_min: number; stock_hold_min: number; updated_at: Date }>(
-      `SELECT abandon_after_min, stock_hold_min, updated_at FROM public.housekeeping_settings WHERE id = 1`,
+    db.query<{ abandon_after_min: number; updated_at: Date }>(
+      `SELECT abandon_after_min, updated_at FROM public.housekeeping_settings WHERE id = 1`,
     ),
   ])
   const byJob = new Map(runs.rows.map((r) => [r.job, r]))
@@ -66,7 +65,6 @@ export async function readHousekeeping(db: Queryable, now: Date, mayEdit: boolea
   if (!s) throw new Error("housekeeping_settings has no row")
   return {
     abandonAfterMinutes: s.abandon_after_min,
-    stockHoldMinutes: s.stock_hold_min,
     version: new Date(s.updated_at).toISOString(),
     mayEdit,
     jobs: HOUSEKEEPING_JOBS.map((j) => {
@@ -97,20 +95,15 @@ function minutesWithin(value: unknown, limits: { min: number; max: number }, wha
   return value
 }
 
-/** At least one of the two settings, and the version the page read. */
+/** The abandon time and the version the page read. */
 export function parseHousekeepingSettings(body: Record<string, unknown> | null): HousekeepingSettingsUpdate {
   if (!body) throw new HousekeepingSettingsInvalid("a settings object is required")
-  const unknown = Object.keys(body).find((k) => k !== "abandonAfterMinutes" && k !== "stockHoldMinutes" && k !== "version")
+  const unknown = Object.keys(body).find((k) => k !== "abandonAfterMinutes" && k !== "version")
   if (unknown) throw new HousekeepingSettingsInvalid(`${unknown} is not a clean-up setting`)
-  if (body.abandonAfterMinutes === undefined && body.stockHoldMinutes === undefined) {
-    throw new HousekeepingSettingsInvalid("send the abandon time, the stock hold time, or both")
-  }
-  const update: HousekeepingSettingsUpdate = { version: "" }
-  if (body.abandonAfterMinutes !== undefined) update.abandonAfterMinutes = minutesWithin(body.abandonAfterMinutes, ABANDON_LIMITS, "the abandon time", "abandonAfterMinutes")
-  if (body.stockHoldMinutes !== undefined) update.stockHoldMinutes = minutesWithin(body.stockHoldMinutes, STOCK_HOLD_LIMITS, "the stock hold time", "stockHoldMinutes")
+  if (body.abandonAfterMinutes === undefined) throw new HousekeepingSettingsInvalid("send the abandon time")
+  const abandonAfterMinutes = minutesWithin(body.abandonAfterMinutes, ABANDON_LIMITS, "the abandon time", "abandonAfterMinutes")
   if (typeof body.version !== "string" || body.version === "") throw new HousekeepingSettingsInvalid("version is required")
-  update.version = body.version
-  return update
+  return { abandonAfterMinutes, version: body.version }
 }
 
 /** One transaction: the version checked under the row lock, the values, one change row per field that moved. Returns whether anything changed. */
@@ -122,24 +115,21 @@ export async function updateHousekeepingSettings(
 ): Promise<boolean> {
   if (!isAdmin) throw new HousekeepingForbidden("only an administrator can change the clean-up settings")
   const before = (
-    await tx.query<{ abandon_after_min: number; stock_hold_min: number; updated_at: Date }>(
-      `SELECT abandon_after_min, stock_hold_min, updated_at FROM public.housekeeping_settings WHERE id = 1 FOR UPDATE`,
+    await tx.query<{ abandon_after_min: number; updated_at: Date }>(
+      `SELECT abandon_after_min, updated_at FROM public.housekeeping_settings WHERE id = 1 FOR UPDATE`,
     )
   ).rows[0]!
   if (new Date(before.updated_at).toISOString() !== update.version) throw new HousekeepingSettingsChanged()
-  const changes: { field: "abandonAfterMinutes" | "stockHoldMinutes"; from: number; to: number }[] = []
-  if (update.abandonAfterMinutes !== undefined && update.abandonAfterMinutes !== before.abandon_after_min) {
+  const changes: { field: "abandonAfterMinutes"; from: number; to: number }[] = []
+  if (update.abandonAfterMinutes !== before.abandon_after_min) {
     changes.push({ field: "abandonAfterMinutes", from: before.abandon_after_min, to: update.abandonAfterMinutes })
-  }
-  if (update.stockHoldMinutes !== undefined && update.stockHoldMinutes !== before.stock_hold_min) {
-    changes.push({ field: "stockHoldMinutes", from: before.stock_hold_min, to: update.stockHoldMinutes })
   }
   if (changes.length === 0) return false
   await tx.query(
     `UPDATE public.housekeeping_settings
-        SET abandon_after_min = $1, stock_hold_min = $2, updated_by = $3, updated_at = now()
+        SET abandon_after_min = $1, updated_by = $2, updated_at = now()
       WHERE id = 1`,
-    [update.abandonAfterMinutes ?? before.abandon_after_min, update.stockHoldMinutes ?? before.stock_hold_min, actorSub],
+    [update.abandonAfterMinutes, actorSub],
   )
   for (const c of changes) {
     await tx.query(

@@ -80,12 +80,11 @@ export interface ReceiptOrderRow {
   delivery_fee_amount: string | null;
   /** Only the `lines` key: the rest is pricing, never mailed. */
   delivery_fee_lines: { kind: string; amount: string }[];
-  /** As sold; never the reason. */
+  /** As sold. */
   delivery_type: "effy" | "courier";
   courier_estimate?: string | null;
-  /** Null for a courier order. */
-  delivery_promise?: "window" | "day" | "asap" | null;
-  asap_estimate?: string | null;
+  /** An Effy order's day (yyyy-mm-dd); null for a courier order. */
+  delivery_date?: string | null;
   grand_total_amount: string;
   delivery_address: Record<string, unknown> | null;
   billing_address: Record<string, unknown> | null;
@@ -107,20 +106,10 @@ export interface ReceiptItemRow {
   line_subtotal_amount: string;
 }
 
-export interface ReceiptArrivalRow {
-  method: string;
-  promised_from: string | null;
-  promised_to: string | null;
-  /** The window the customer was sold. */
-  window_start: Date | null;
-  window_end: Date | null;
-}
-
 /** Null when unreadable (the drain skips it). Every figure is the order's own snapshot. */
 export async function loadReceipt(orderId: string): Promise<{
   order: ReceiptOrderRow;
   items: ReceiptItemRow[];
-  arrivals: ReceiptArrivalRow[];
 } | null> {
   const orderRes = await query<ReceiptOrderRow>(
     `SELECT o.order_number, o.placed_at::text AS placed_at, o.currency,
@@ -131,7 +120,7 @@ export async function loadReceipt(orderId: string): Promise<{
             (SELECT array_agg(COALESCE(op.headline, op.name) ORDER BY op.name) FROM public.order_promotion op WHERE op.order_id = o.id) AS promotion_names,
             o.delivery_fee_amount::text  AS delivery_fee_amount,
             o.delivery_fee_breakdown -> 'lines' AS delivery_fee_lines,
-            o.delivery_type, o.courier_estimate, o.delivery_promise, o.asap_estimate,
+            o.delivery_type, o.courier_estimate, o.delivery_date::text AS delivery_date,
             o.grand_total_amount::text   AS grand_total_amount,
             o.delivery_address, o.billing_address,
             p.method_type, p.method_brand, p.method_last4,
@@ -154,17 +143,7 @@ export async function loadReceipt(orderId: string): Promise<{
     [orderId],
   );
 
-  // No `shop_id`: ordered by the promise, so nothing reveals internal grouping.
-  const arrivalsRes = await query<ReceiptArrivalRow>(
-    `SELECT method, promised_from::text AS promised_from, promised_to::text AS promised_to,
-            window_start, window_end
-       FROM public.order_package_delivery
-      WHERE order_id = $1
-      ORDER BY promised_from ASC NULLS LAST, window_start ASC NULLS LAST, promised_to ASC NULLS LAST, method ASC`,
-    [orderId],
-  );
-
-  return { order, items: itemsRes.rows, arrivals: arrivalsRes.rows };
+  return { order, items: itemsRes.rows };
 }
 
 export function receiptRepositoryDeps(

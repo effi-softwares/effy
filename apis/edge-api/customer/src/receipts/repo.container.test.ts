@@ -47,13 +47,13 @@ describe.runIf(RUN)("enqueueResend against real PostgreSQL (052 US4)", () => {
       `INSERT INTO public.customer (cognito_sub, email) VALUES ($1, $2) RETURNING id`,
       [OTHER_SUB, "stranger@example.com"],
     )
-    await pool.query(`INSERT INTO public."order" (id, customer_id, status, order_number, delivery_address, item_subtotal_amount, grand_total_amount, delivery_type, delivery_type_reason, courier_estimate)
-       VALUES ($1, $2, 'paid', 'EFY-' || substr(md5(random()::text), 1, 8), '{}', 10, 10, 'courier', 'out_of_coverage', '2–4 business days')`, [
+    await pool.query(`INSERT INTO public."order" (id, customer_id, status, order_number, delivery_address, item_subtotal_amount, grand_total_amount, delivery_type, delivery_date, delivery_choice, courier_estimate)
+       VALUES ($1, $2, 'paid', 'EFY-' || substr(md5(random()::text), 1, 8), '{}', 10, 10, 'courier', NULL, NULL, '2–4 business days')`, [
       ORDER,
       owner.rows[0].id,
     ])
-    await pool.query(`INSERT INTO public."order" (id, customer_id, status, order_number, delivery_address, item_subtotal_amount, grand_total_amount, delivery_type, delivery_type_reason, courier_estimate)
-       VALUES ($1, $2, 'paid', 'EFY-' || substr(md5(random()::text), 1, 8), '{}', 10, 10, 'courier', 'out_of_coverage', '2–4 business days')`, [
+    await pool.query(`INSERT INTO public."order" (id, customer_id, status, order_number, delivery_address, item_subtotal_amount, grand_total_amount, delivery_type, delivery_date, delivery_choice, courier_estimate)
+       VALUES ($1, $2, 'paid', 'EFY-' || substr(md5(random()::text), 1, 8), '{}', 10, 10, 'courier', NULL, NULL, '2–4 business days')`, [
       OTHER_ORDER,
       stranger.rows[0].id,
     ])

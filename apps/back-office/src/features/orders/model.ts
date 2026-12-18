@@ -2,12 +2,11 @@ import {
   DELIVERY_TYPE_WORDS,
   ORDER_STAGE_TRACK,
   ORDER_STAGE_WORDS,
+  courierSentence,
   formatDeliveryDay,
-  formatDeliveryWindow,
   type AdminOrderDeliveryFilter,
-  type DeliveryPromise,
+  type DeliveryChoice,
   type DeliveryType,
-  type DeliveryTypeReason,
   type AdminOrderDetailDTO,
   type AdminOrderPackageDTO,
   type AdminOrderSummaryDTO,
@@ -24,13 +23,7 @@ export interface OrderListParams {
   q?: string
   status?: string
   deliveryType?: AdminOrderDeliveryFilter
-  promise?: DeliveryPromise
-}
-
-export const PROMISE_LABEL: Record<DeliveryPromise, string> = {
-  window: "A time",
-  day: "Day only (any time)",
-  asap: "As soon as possible",
+  deliveryDay?: string
 }
 
 export function deliveryTypeText(type: DeliveryType): string {
@@ -42,17 +35,16 @@ export const DELIVERY_FILTER_LABEL: Record<AdminOrderDeliveryFilter, string> = {
   courier: DELIVERY_TYPE_WORDS.courier,
 }
 
-export const DELIVERY_REASON_LABEL: Record<DeliveryTypeReason, string> = {
-  in_coverage: "The address is in Effy's delivery area",
-  out_of_coverage: "The address is outside Effy's delivery area",
-  no_window: "No Effy delivery window was available",
-  staff_change: "Changed by staff",
+/** How the customer came to the day: kept the next delivery day, or chose a later one (133). */
+export const DELIVERY_CHOICE_LABEL: Record<DeliveryChoice, string> = {
+  next: "The next delivery day",
+  chosen: "A later day the customer chose",
 }
 
-export function packageDeliveryText(pkg: Pick<OrderPackage, "deliveredBy" | "deliveryMethod">): string {
-  if (pkg.deliveredBy === "courier") return DELIVERY_TYPE_WORDS.courier
-  const word = pkg.deliveryMethod === "same_day" ? "Same-day" : pkg.deliveryMethod === "standard" ? "Standard" : null
-  return word ? `${DELIVERY_TYPE_WORDS.effy} · ${word}` : DELIVERY_TYPE_WORDS.effy
+/** When the order arrives, in staff words: "Fri 19 Dec" for an Effy order, the estimate for a courier order. */
+export function deliveryWhenText(order: Pick<OrderDetail | OrderSummary, "deliveryType" | "deliveryDate"> & { courierEstimate?: string | null }): string | null {
+  if (order.deliveryType === "courier") return order.courierEstimate ? courierSentence(order.courierEstimate) : null
+  return order.deliveryDate ? formatDeliveryDay(order.deliveryDate) : null
 }
 
 /** The customer's word, as their order page says it (pilot fix 16: one set of words, in shared-types). */
@@ -60,46 +52,10 @@ export const STAGE_LABEL: Record<string, string> = Object.fromEntries(
   Object.entries(ORDER_STAGE_WORDS).map(([stage, w]) => [stage, w.label]),
 )
 
-type PackageAction = "handoff" | "arrival" | "none"
-
 export { formatDeliveryDay } from "@effy/shared-types"
-
-export function promiseTextFor(pkg: OrderPackage): string | null {
-  if (!pkg.promisedDate) return null
-  const day = formatDeliveryDay(pkg.promisedDate)
-  return pkg.window ? `${day}, ${formatDeliveryWindow(pkg.window)}` : day
-}
-
-type PromiseFlag = "at_risk" | "late" | "on_time" | "over_capacity"
-
-export function promiseFlagsFor(pkg: OrderPackage): PromiseFlag[] {
-  const flags: PromiseFlag[] = []
-  if (pkg.atRisk) flags.push("at_risk")
-  if (pkg.onTime === false) flags.push("late")
-  if (pkg.onTime === true) flags.push("on_time")
-  if (pkg.overCapacity) flags.push("over_capacity")
-  return flags
-}
-
-export const PROMISE_FLAG_LABEL: Record<PromiseFlag, string> = {
-  at_risk: "At risk of missing its day",
-  late: "Arrived late",
-  on_time: "Arrived on time",
-  over_capacity: "Slot over capacity",
-}
-
-export function nextActionFor(pkg: OrderPackage): PackageAction {
-  if (pkg.arrival) return "none"
-  if (pkg.status !== "collected") return "none"
-  if (pkg.deliveredBy === "effy") return "none"
-  return pkg.handoff ? "arrival" : "handoff"
-}
 
 export const AWAITING_LABEL: Record<OrderAwaiting, string> = {
   refund_decision: "Needs a refund decision",
-  // A courier lost, damaged or returned a parcel, or could not deliver it.
-  courier_problem: "Courier problem",
-  handover: "Needs handover",
   arrival: "Awaiting arrival",
 }
 
@@ -119,14 +75,10 @@ export const CUSTOMER_STAGES: readonly { stage: OrderDetail["stage"]; label: str
 
 type JourneyStatus = PackageMilestoneDTO["status"]
 
-/** The steps a package goes through, in order: an Effy driver's, a courier's via the hub, or one the courier collects from the shop. */
-export function journeySteps(
-  pkg: Pick<OrderPackage, "deliveredBy">,
-  courierCollection: "hub" | "supplier" | null,
-): JourneyStatus[] {
+/** The steps a package goes through, in order: an Effy driver's, or a courier's (collected from the shop). */
+export function journeySteps(pkg: Pick<OrderPackage, "deliveredBy">): JourneyStatus[] {
   if (pkg.deliveredBy === "effy") return ["preparing", "ready", "with_driver", "at_hub", "out_for_delivery", "delivered"]
-  if (courierCollection === "supplier") return ["preparing", "ready", "with_carrier", "delivered"]
-  return ["preparing", "ready", "with_driver", "at_hub", "with_carrier", "delivered"]
+  return ["preparing", "ready", "with_carrier", "delivered"]
 }
 
 export interface JourneyStep {
@@ -144,9 +96,8 @@ export interface JourneyStep {
  */
 export function journeyOf(
   pkg: Pick<OrderPackage, "deliveredBy" | "statusView" | "milestones">,
-  courierCollection: "hub" | "supplier" | null,
 ): JourneyStep[] {
-  const steps = journeySteps(pkg, courierCollection)
+  const steps = journeySteps(pkg)
   const at = new Map(pkg.milestones.map((m) => [m.status, m.at]))
   const status = pkg.statusView?.status ?? null
   const reached = steps.reduce((last, s, i) => (at.has(s) ? i : last), 0)

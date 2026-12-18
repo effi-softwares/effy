@@ -1,4 +1,4 @@
-# Back-office order work: lookup, refunds, cancellation, handovers, arrivals, couriers, customers and
+# Back-office order work: lookup, refunds, cancellation, the delivery day, hand-overs, customers and
 # points. Staff gateway, back-office JWT authorizer.
 service: effy-edge-orders
 frameworkVersion: "3"
@@ -42,7 +42,7 @@ provider:
     DB_SECRET_ARN: ${ssm:/effy/${sls:stage}/db/master_secret_arn}
     # The Stripe secret key's ARN only; no webhook is verified here.
     STRIPE_SECRET_KEY_ARN: ${ssm:/effy/${sls:stage}/stripe/secret_key_arn}
-    # Courier labels: uploaded under courier-label/, read through presigned URLs only.
+    # Delivery proof is read through presigned URLs only.
     S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
   iam:
     role:
@@ -50,11 +50,6 @@ provider:
         - Effect: Allow
           Action: appsync:EventPublish
           Resource: ${ssm:/effy/${sls:stage}/live/api_arn}/channelNamespace/*
-        - Effect: Allow
-          Action:
-            - s3:PutObject
-            - s3:GetObject
-          Resource: arn:aws:s3:::effy-${sls:stage}-product-media/courier-label/*
         # Pilot fix 23: back-office reads a delivery's photo or signature (signed links only; never written here).
         - Effect: Allow
           Action: s3:GetObject
@@ -239,95 +234,6 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  handoversListV1:
-    handler: src/functions/handovers-v1-get.handler
-    description: Standard packages due to be handed to the carrier, by due day (069 US7). Read = any active staff incl. csa.
-    events:
-      - httpApi:
-          method: GET
-          path: /orders/v1/handovers
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  fulfillmentHandoffV1:
-    handler: src/functions/fulfillment-handoff-v1-post.handler
-    description: Record a standard package's handover to an outside carrier (053 US2, FR-002). Write = admin/manager only.
-    events:
-      - httpApi:
-          method: POST
-          path: /orders/v1/fulfillments/{fulfillmentId}/handoff
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  fulfillmentConsignmentV1:
-    handler: src/functions/fulfillment-consignment-v1-put.handler
-    description: Book or edit a courier consignment (080). Write = admin/manager.
-    events:
-      - httpApi:
-          method: PUT
-          path: /orders/v1/fulfillments/{fulfillmentId}/consignment
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  fulfillmentConsignmentEventsV1:
-    handler: src/functions/fulfillment-consignment-events-v1-post.handler
-    description: Record a courier consignment step (080). Write = admin/manager.
-    events:
-      - httpApi:
-          method: POST
-          path: /orders/v1/fulfillments/{fulfillmentId}/consignment/events
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  fulfillmentConsignmentLabelV1:
-    handler: src/functions/fulfillment-consignment-label-v1-post.handler
-    description: Presigned upload for a courier label (080). Write = admin/manager.
-    events:
-      - httpApi:
-          method: POST
-          path: /orders/v1/fulfillments/{fulfillmentId}/consignment/label
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  orderDeliveryMovePreviewV1:
-    handler: src/functions/order-delivery-move-v1-get.handler
-    description: What moving an order between Effy and courier delivery would do, and whether it may (081). Read = any active staff.
-    events:
-      - httpApi:
-          method: GET
-          path: /orders/v1/orders/{orderId}/delivery-move
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  orderDeliveryMoveV1:
-    handler: src/functions/order-delivery-move-v1-post.handler
-    description: Move an order to courier delivery with the compensation staff chose, or back to Effy, in one transaction; a refund is submitted after (081). Write = admin/manager.
-    timeout: 25
-    events:
-      - httpApi:
-          method: POST
-          path: /orders/v1/orders/{orderId}/delivery-move
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  orderDeliveryWindowV1:
-    handler: src/functions/order-delivery-window-v1-post.handler
-    description: Give an Effy order another window or day - or a day with no time - under checkout's window rule; no money moves (085). Write = admin/manager.
-    events:
-      - httpApi:
-          method: POST
-          path: /orders/v1/orders/{orderId}/delivery-window
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
   reportsMoneyV1:
     handler: src/functions/reports-money-v1-get.handler
     description: Money exports as CSV - sales by day, refunds, the points ledger, what each shop is owed (pilot fix 28). Admin/manager.
@@ -384,29 +290,27 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  orderCourierCollectionV1:
-    handler: src/functions/order-courier-collection-v1-put.handler
-    description: Change how a courier order reaches the courier (080). Write = admin/manager.
-    events:
-      - httpApi:
-          method: PUT
-          path: /orders/v1/orders/{orderId}/courier-collection
-          authorizer:
-            type: jwt
-            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
-
-  fulfillmentArrivalV1:
-    handler: src/functions/fulfillment-arrival-v1-post.handler
-    description: Record that a handed-over package arrived; completes the order when it is the last one (053 US2, FR-004). Write = admin/manager only.
+  orderDeliveryDayV1:
+    handler: src/functions/order-delivery-day-v1-post.handler
+    description: Change a paid Effy order's delivery day (133); open days only, the daily limit not binding staff, the customer told. Write = admin/manager/csa.
     events:
       - httpApi:
           method: POST
-          path: /orders/v1/fulfillments/{fulfillmentId}/arrival
+          path: /orders/v1/orders/{orderId}/delivery-day
           authorizer:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  # Customers and points: routes into @effy/edge-shared/points.
+  orderDeliveryDayOptionsV1:
+    handler: src/functions/order-delivery-day-options-v1-get.handler
+    description: The days staff may move an order to, a month at a time (133). Read = admin/manager/csa.
+    events:
+      - httpApi:
+          method: GET
+          path: /orders/v1/orders/{orderId}/delivery-day/options
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
   customersV1:
     handler: src/functions/customers-v1-get.handler
@@ -586,8 +490,3 @@ functions:
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
   # Late courier parcels by place
-  courierLateSweep:
-    handler: src/functions/courier-late-sweep.handler
-    description: Counts courier parcels late at the hub, at a supplier, or with the courier (080) - emits CourierParcelsLate {where}.
-    events:
-      - schedule: rate(30 minutes)

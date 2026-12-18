@@ -16,9 +16,6 @@ export async function announceDispatch(driverIds: ReadonlyArray<string | null | 
   await announce(changes);
 }
 
-/** Slot load or the delivery calendar changed. */
-export const announceSlots = (): Promise<void> => announce([{ scope: "ops", kind: "slots" }]);
-
 /**
  * The shops on these drivers' open collection rounds — their "Next collection" changed: a driver was
  * given or relieved of the run, or went on or off duty (099). Told `orders`, which re-reads Today and

@@ -20,13 +20,11 @@ export * from "./validate";
 export * from "./lib/refund-proposals";
 export * from "./lib/margin";
 export * from "./lib/low-stock";
-export * from "./lib/driver-coverage";
 export * from "./lib/round-ordering";
-export * from "./lib/collection-deadline";
+export * from "./lib/operating-time";
 // Shared with the Terraform lifecycle rule that archives proof.
 export * from "./lib/proof-prefix";
 export * from "./lib/custody";
-export * from "./lib/driver-eligibility";
 export * from "./lib/driver-duty";
 export * from "./lib/money";
 export * from "./lib/availability";

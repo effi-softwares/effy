@@ -8,8 +8,8 @@ export interface PlanDraft {
   freeOverAmount: string
   smallOrderUnderAmount: string
   smallOrderFeeAmount: string
-  todayPremiumAmount: string
-  slotPremiums: Record<string, string>
+  /** Courier only: the heaviest parcel, in kg. */
+  maxParcelKg: string
   roundingStepAmount: string
   floorAmount: string
   capAmount: string
@@ -24,8 +24,7 @@ export function emptyDraft(kind: FeePlanKind): PlanDraft {
     freeOverAmount: "",
     smallOrderUnderAmount: "",
     smallOrderFeeAmount: "",
-    todayPremiumAmount: "0.00",
-    slotPremiums: {},
+    maxParcelKg: kind === "courier" ? "22" : "",
     roundingStepAmount: "0.50",
     floorAmount: "",
     capAmount: "",
@@ -44,8 +43,7 @@ export function draftFrom(p: FeePlanDTO, copy: boolean): PlanDraft {
     freeOverAmount: p.freeOverAmount ?? "",
     smallOrderUnderAmount: p.smallOrderUnderAmount ?? "",
     smallOrderFeeAmount: p.smallOrderFeeAmount ?? "",
-    todayPremiumAmount: p.todayPremiumAmount,
-    slotPremiums: Object.fromEntries(p.slotPremiums.map((s) => [s.slotId, s.addAmount])),
+    maxParcelKg: p.maxParcelGrams === null ? "" : String(p.maxParcelGrams / 1000),
     roundingStepAmount: p.roundingStepAmount,
     floorAmount: p.floorAmount,
     capAmount: p.capAmount,
@@ -70,13 +68,7 @@ export function toInput(kind: FeePlanKind, d: PlanDraft): FeePlanInput {
     freeOverAmount: blankToNull(d.freeOverAmount),
     smallOrderUnderAmount: kind === "effy" ? blankToNull(d.smallOrderUnderAmount) : null,
     smallOrderFeeAmount: kind === "effy" ? blankToNull(d.smallOrderFeeAmount) : null,
-    todayPremiumAmount: kind === "effy" ? d.todayPremiumAmount.trim() || "0.00" : "0.00",
-    slotPremiums:
-      kind === "effy"
-        ? Object.entries(d.slotPremiums)
-            .filter(([, v]) => v.trim() !== "" && Number(v) > 0)
-            .map(([slotId, addAmount]) => ({ slotId, addAmount: addAmount.trim() }))
-        : [],
+    maxParcelGrams: kind === "courier" && d.maxParcelKg.trim() !== "" ? Math.round(Number(d.maxParcelKg) * 1000) : null,
     roundingStepAmount: d.roundingStepAmount.trim(),
     floorAmount: d.floorAmount.trim(),
     capAmount: d.capAmount.trim(),

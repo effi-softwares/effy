@@ -2,28 +2,25 @@ import type { LiveKind } from "@effy/shared-types"
 import type { QueryKey } from "@tanstack/react-query"
 
 const ORDERS: QueryKey = ["orders"]
-const DISPATCH: QueryKey = ["dispatch"]
 const DRIVERS: QueryKey = ["drivers"]
-const EXCEPTIONS: QueryKey = ["exceptions"]
-const SLOTS: QueryKey = ["back-office", "delivery", "slots"]
 const COVERAGE: QueryKey = ["back-office", "delivery", "coverage"]
 const PRICING: QueryKey = ["back-office", "delivery", "plans"]
+const DELIVERY_SETTINGS: QueryKey = ["back-office", "delivery", "settings"]
 const REVIEW: QueryKey = ["product-review"]
 const CUSTOMERS: QueryKey = ["customers"]
 const TAXONOMY: QueryKey = ["taxonomy"]
 const PRODUCTS: QueryKey = ["products"]
 const SHOP_STOCK: QueryKey = ["admin", "shop-stock"]
-// The Overview's runs and shops behind: a run changes on `dispatch`, a shop readying a package on `orders`.
-const OVERVIEW_RUNS: QueryKey = ["dispatch", "overview"]
 
 export const LIVE_ROUTES: Partial<Record<LiveKind, readonly QueryKey[]>> = {
-  orders: [ORDERS, OVERVIEW_RUNS],
-  dispatch: [DISPATCH, DRIVERS, EXCEPTIONS],
-  slots: [SLOTS],
+  orders: [ORDERS],
+  // A driver went on or off duty, or their vehicle changed.
+  dispatch: [DRIVERS],
   review: [REVIEW],
   points: [CUSTOMERS, ORDERS],
   coverage: [COVERAGE],
-  pricing: [PRICING],
+  // A fee plan or the delivery settings changed (133: the settings page announces `pricing`).
+  pricing: [PRICING, DELIVERY_SETTINGS],
   // The category tree, a form or the attribute library changed (101).
   taxonomy: [TAXONOMY],
   // A hold, a release, an Effy-created product or an import's progress (102); a change also leaves review.

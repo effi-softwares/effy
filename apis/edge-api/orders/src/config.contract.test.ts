@@ -35,12 +35,12 @@ function blockFor(fn: string): string {
 const AUTHED = [
   "ordersListV1",
   "orderDetailV1",
-  "fulfillmentHandoffV1",
-  "fulfillmentArrivalV1",
   "refundProposalDismissV1",
   "orderRefundV1",
   "orderCancelV1",
   "refundRequestDeclineV1",
+  "orderDeliveryDayV1",
+  "orderDeliveryDayOptionsV1",
 ] as const;
 
 const PUBLIC = ["healthz", "readyz"] as const;

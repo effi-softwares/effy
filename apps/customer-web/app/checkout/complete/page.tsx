@@ -8,7 +8,7 @@ import type { OrderDTO } from "@effy/shared-types"
 
 import { OffersAsk } from "@/components/notifications/OffersAsk"
 import { OrderAddresses } from "@/components/OrderAddresses"
-import { ArrivalPanel, ArrivalPanelSkeleton } from "@/components/receipt/ArrivalPanel"
+import { DeliveryDayPanel, DeliveryDayPanelSkeleton } from "@/components/receipt/DeliveryDayPanel"
 import { DocumentStatusNote } from "@/components/receipt/DocumentStatusNote"
 import { ReceiptDocument, ReceiptDocumentSkeleton } from "@/components/receipt/ReceiptDocument"
 import { ResendReceipt } from "@/components/receipt/ResendReceipt"
@@ -172,7 +172,7 @@ async function Receipt({ searchParams }: { searchParams: Promise<ReturnParams> }
         </div>
 
         <div className="flex flex-col gap-5">
-          <ArrivalPanel stage={dto.stage} arrivals={dto.arrivalEstimates ?? []} delivery={dto.delivery} />
+          <DeliveryDayPanel stage={dto.stage} delivery={dto.delivery} />
 
           {/* 111 - asked once ever, after an order, never at sign-up or first visit. */}
           {askForOffers ? <OffersAsk /> : null}
@@ -229,7 +229,7 @@ function ReceiptSkeleton() {
           </section>
         </div>
         <div className="flex flex-col gap-5">
-          <ArrivalPanelSkeleton />
+          <DeliveryDayPanelSkeleton />
           <div className="flex flex-col gap-3">
             <Bone kind="control" className="h-12" />
             <Bone kind="control" className="h-12" />

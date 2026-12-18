@@ -41,8 +41,8 @@ Ask, in order:
 
 | New capability | Service | Gateway | Why |
 |---|---|---|---|
-| A back-office screen to edit courier settings | `admin` (delivery configuration) | staff | staff credential; `admin` owns delivery configuration |
-| A customer route listing their delivery windows | `commerce` (checkout) | shared | customer credential; checkout owns slot rules |
+| A back-office screen to edit the delivery-day settings | `admin` (delivery configuration) | staff | staff credential; `admin` owns delivery configuration |
+| A customer route listing the days they may choose | `commerce` (checkout) | shared | customer credential; checkout sells the day |
 | "Mark a product unavailable", used by shops for their own shop and by staff for any shop | `inventory` - shop route in `serverless.yml`, staff route in `serverless.staff.yml` | shared **and** staff | two audiences, one stock rule: two stacks, one source |
 
 ## When a gateway nears its ceiling
@@ -163,16 +163,23 @@ See the numbers: `make gateway-usage ENV=<env>` (deployed) · `pnpm --filter @ef
 > with nine routes under `/fleet/v1/review-access…` for Settings › Review access, and the five-minute `reviewUpkeep`
 > (demo work, review orders cancelled after 24 h, the daily top-up). Staff 233 → **242/300**. The one writer is
 > `@effy/edge-shared/review`; the stack may write 035's OTP table (the review grants the auth triggers read).
+>
+> **133 - delivery days and checkout.** The window, slot, hub, collection-run, planner, dispatch, courier-service,
+> consignment, hand-over and driver-work routes were deleted outright (contracts/removed-routes.md in
+> `specs/133-delivery-days-checkout`): `admin` 54 → 44, `fleet` 54 → 25, `orders` 45 → 37, `driver` 38 → 23, `shop`
+> 61 → 60. New: `POST`/`DELETE /admin/v1/delivery/closed-dates[/{day}]` (admin) and
+> `POST /orders/v1/orders/{orderId}/delivery-day` + `GET …/delivery-day/options` (orders). Staff **202/300 (68%)**,
+> shared **186/300 (62%)**, catalogue 45/300. The checkout routes kept their paths and changed their bodies.
 | `driver` | shared | driver | driver app |
 | `admin` | **staff** | back-office | staff, shops, delivery configuration |
 | `admin-promotions` (same source as `admin`, 095) | **staff** | back-office | promotions, display groups, skins and pictures (`/admin/v1/promotions…`, `/admin/v1/promotion-groups…`, `/admin/v1/promotion-skins…`) - split out at CloudFormation's 500-resource limit |
 | `admin-messages` (same source as `admin`, 112) | **staff** | back-office | back-office messages to customers, drivers and shops (`/admin/v1/messages…`) |
 | `admin-team` (same source as `admin`, 119) | **staff** | back-office | the back-office team: Settings › Team and access (`/admin/v1/staff…`, `PATCH /admin/v1/me`); the one writer of the team is `@effy/edge-shared/team` |
 | `catalog` | **catalogue** (124) | back-office | the catalogue taxonomy (categories, attribute library, attachments, `/catalog/v1/taxonomy/…`), extra placements, product review and margin (101 moved the taxonomy here from `admin`); every shop's products, holds, Effy-created products and imports (`/catalog/v1/products…`, `/catalog/v1/imports…`, 102) |
-| `fleet` | **staff** | back-office | drivers, wave planning, delivery slots and days |
+| `fleet` | **staff** | back-office | drivers, vehicles, duty, vehicle checks (133 removed planning, dispatch, the hub, slots and days; spec C brings the driver engine) |
 | `fleet-phones` (same source as `fleet`, 124) | **staff** | back-office | Fleet › Phones: registered shared phones, registration codes, sign-ins on a phone, a driver's PIN unlock/clear (`/fleet/v1/phones…`, `/fleet/v1/drivers/{id}/pin/…`); the hourly close of sign-ins past 03:00. The one writer is `@effy/edge-shared/phones` |
 | `fleet-review` (same source as `fleet`, 129) | **staff** | back-office | Settings › Review access: the switch with an end date, the four review accounts, review drivers' codes, code sign-ins, review orders (`/fleet/v1/review-access…`); the five-minute review upkeep. The one writer is `@effy/edge-shared/review` |
-| `orders` | **staff** | back-office | order console, handovers, arrivals, refunds, cancellation; the clean-ups page (113) |
+| `orders` | **staff** | back-office | order console, refunds, cancellation, a paid order's delivery day (133); the clean-ups page (113) |
 | `notifications` | shared | none (workers) | push and receipt drains; the back-office message sender (112); old phone registrations removed by the purge (113) |
 | `auth` | none | none (Cognito triggers) | one-time-code issuance; the driver pool's PIN ticket (124) |
 | `live` | none | none (invoked by the live channel) - all four audiences, by necessity | the live-update channel's authorizer (071). No route. Each audience's own service carries its `GET /…/v1/live` |

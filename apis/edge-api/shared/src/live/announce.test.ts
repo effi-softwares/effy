@@ -68,7 +68,7 @@ describe("announce", () => {
   it("retries once, then resolves", async () => {
     const fetchMock = vi.fn().mockRejectedValueOnce(new Error("reset")).mockResolvedValueOnce(ok());
     await expect(
-      announce([{ scope: "ops", kind: "slots" }], { fetch: fetchMock, now: MID_EPOCH, env: ENV }),
+      announce([{ scope: "ops", kind: "pricing" }], { fetch: fetchMock, now: MID_EPOCH, env: ENV }),
     ).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link, useSearch } from "@tanstack/react-router"
-import { Package, Route, Truck, UserX } from "lucide-react"
+import { useSearch } from "@tanstack/react-router"
+import { Package } from "lucide-react"
 
-import { Badge, Button } from "@effy/design-system/ui"
 import {
   ADMIN_ORDER_DELIVERY_FILTERS,
-  ADMIN_ORDER_PROMISE_FILTERS,
+  addDays,
+  formatDeliveryDay,
+  melbourneDate,
   type AdminOrderViewCountsDTO,
 } from "@effy/shared-types"
 import { PackageStatusPill } from "@effy/web-kit/console"
@@ -35,27 +36,30 @@ import {
   ordersList,
   type OrderListView,
 } from "./list"
-import { AWAITING_LABEL, DELIVERY_FILTER_LABEL, deliveryTypeText, PROMISE_LABEL, STAGE_LABEL, type OrderSummary } from "./model"
+import { AWAITING_LABEL, DELIVERY_FILTER_LABEL, deliveryTypeText, STAGE_LABEL, type OrderSummary } from "./model"
 import { fetchOrderPage, fetchOrderViews } from "./repo"
 import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
 const VIEW_LABEL: Record<OrderListView, string> = {
   all: "All orders",
-  driver: "Needs a driver",
-  handover: AWAITING_LABEL.handover,
   arrival: AWAITING_LABEL.arrival,
   refund: AWAITING_LABEL.refund_decision,
-  courier: AWAITING_LABEL.courier_problem,
 }
 
 /** Which count answers which view. */
 const VIEW_COUNT: Record<OrderListView, keyof AdminOrderViewCountsDTO> = {
   all: "all",
-  driver: "needsDriver",
-  handover: "handover",
   arrival: "arrival",
   refund: "refundDecision",
-  courier: "courierProblem",
+}
+
+/** The delivery-day filter's choices: a few days back (late orders) to two weeks ahead, on Effy's clock. */
+function deliveryDayOptions(now = new Date()) {
+  const today = melbourneDate(now)
+  return Array.from({ length: 18 }, (_, i) => addDays(today, i - 3)).map((day) => ({
+    value: day,
+    label: day === today ? `Today · ${formatDeliveryDay(day)}` : formatDeliveryDay(day),
+  }))
 }
 
 const columns: EffyColumnDef<OrderSummary>[] = [
@@ -92,8 +96,8 @@ const columns: EffyColumnDef<OrderSummary>[] = [
       return (
         <>
           <span>{deliveryTypeText(o.deliveryType)}</span>
-          {o.promise && o.promise !== "window" ? (
-            <span className="mt-0.5 block text-sm text-muted-foreground">{PROMISE_LABEL[o.promise]}</span>
+          {o.deliveryDate ? (
+            <span className="mt-0.5 block text-sm text-muted-foreground tabular-nums">{formatDeliveryDay(o.deliveryDate)}</span>
           ) : null}
         </>
       )
@@ -105,12 +109,6 @@ const columns: EffyColumnDef<OrderSummary>[] = [
     header: "Status",
     cell: ({ row }) => (row.original.statusView ? <PackageStatusPill view={row.original.statusView} showDetail={false} icons /> : "-"),
     meta: { label: "Status", phone: "badge" },
-  },
-  {
-    id: "driver",
-    header: "Driver",
-    cell: ({ row }) => <DriverCell order={row.original} />,
-    meta: { label: "Driver", priority: 2, phone: "meta" },
   },
   {
     id: "next",
@@ -149,23 +147,7 @@ export function OrdersListScreen() {
       header={
         <PageHeader
           title="Orders"
-          description="Every paid order with its current status, delivery details and who is handling it."
-          actions={
-            <>
-              <Button variant="outline" asChild>
-                <Link data-tour="orders.desks" to="/orders/assignments">
-                  <Route aria-hidden="true" />
-                  Dispatch
-                </Link>
-              </Button>
-              <Button variant="outline" asChild>
-                <Link to="/orders/handover">
-                  <Truck aria-hidden="true" />
-                  Courier parcels
-                </Link>
-              </Button>
-            </>
-          }
+          description="Every paid order with its current status, its delivery day and who delivers it."
         />
       }
     >
@@ -201,14 +183,14 @@ export function OrdersListScreen() {
             <Facet
               label="Delivery"
               value={f.deliveryType ?? null}
-              onChange={(v) => state.setFilters({ deliveryType: v ?? undefined, promise: v === "effy" ? f.promise : undefined })}
+              onChange={(v) => state.setFilters({ deliveryType: v ?? undefined, deliveryDay: v === "effy" ? f.deliveryDay : undefined })}
               options={ADMIN_ORDER_DELIVERY_FILTERS.map((d) => ({ value: d, label: DELIVERY_FILTER_LABEL[d] }))}
             />
             <Facet tour="orders.filters"
-              label="Sold as"
-              value={f.promise ?? null}
-              onChange={(v) => state.setFilters({ promise: v ?? undefined, deliveryType: v ? "effy" : f.deliveryType })}
-              options={ADMIN_ORDER_PROMISE_FILTERS.map((p) => ({ value: p, label: PROMISE_LABEL[p] }))}
+              label="Delivery day"
+              value={f.deliveryDay ?? null}
+              onChange={(v) => state.setFilters({ deliveryDay: v ?? undefined, deliveryType: v ? "effy" : f.deliveryType })}
+              options={deliveryDayOptions()}
             />
             <Facet
               label="Shop"
@@ -228,25 +210,5 @@ export function OrdersListScreen() {
         }
       />
     </ListPage>
-  )
-}
-
-function DriverCell({ order }: { order: OrderSummary }) {
-  const { collect, deliver } = order.drivers
-  const names = [collect.join(", "), deliver.join(", ")].filter((s) => s !== "")
-  return (
-    <span className="flex flex-col items-start gap-1">
-      {names.length > 0 ? (
-        <span className="whitespace-nowrap">{names.join(" → ")}</span>
-      ) : !order.needsDriver ? (
-        <span className="text-muted-foreground">-</span>
-      ) : null}
-      {order.needsDriver ? (
-        <Badge variant="outline">
-          <UserX aria-hidden="true" />
-          Needs a driver
-        </Badge>
-      ) : null}
-    </span>
   )
 }

@@ -45,10 +45,9 @@ import com.effyshopping.customer.mobile.core.presentation.EffySuccessTick
 import com.effyshopping.customer.mobile.core.presentation.EffyStatusKind
 import com.effyshopping.customer.mobile.core.presentation.EffyStatusPill
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderDelivery
-import com.effyshopping.customer.mobile.features.checkout.domain.OrderTracking
 import androidx.compose.ui.platform.LocalUriHandler
 import com.effyshopping.mobile.kit.live.LiveKind
-import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryWindowText
+import com.effyshopping.customer.mobile.core.time.EffyClock
 import com.effyshopping.customer.mobile.core.platform.melbourneOffsetSeconds
 import com.effyshopping.customer.mobile.features.saved.domain.ToggleOutcome
 import com.effyshopping.customer.mobile.features.saved.presentation.ListChooserSheet
@@ -104,7 +103,6 @@ import com.effyshopping.customer.mobile.core.presentation.EffyAppBar
 import com.effyshopping.mobile.kit.ui.EffyPullToRefresh
 import com.effyshopping.customer.mobile.core.presentation.money
 import com.effyshopping.customer.mobile.features.checkout.domain.GetReceipt
-import com.effyshopping.customer.mobile.features.checkout.domain.ArrivalEstimate
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStage
 import com.effyshopping.customer.mobile.features.checkout.domain.OrderStageWords
 import com.effyshopping.customer.mobile.features.checkout.domain.PaymentMethodSummary
@@ -363,7 +361,7 @@ private fun ReceiptBody(
 
     // The document: every line must add up - items − discount + delivery = total = what was charged.
     Section("Payment", trailing = { if (receipt.paid) EffyStatusPill("Paid", EffyStatusKind.Done) }) {
-        DeliveryWindowText.formatStamp(receipt.placedAt)?.let {
+        EffyClock.formatStamp(receipt.placedAt)?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PaymentLines(receipt)
@@ -445,14 +443,9 @@ private fun OrderDetailBody(container: AppContainer, receipt: Receipt, onProduct
         if (delivery.type == DeliveryType.COURIER && delivery.courierEstimate != null) {
             ArrivalSection(receipt)
         } else {
-            val arrival = receipt.arrivalEstimates.firstOrNull()
-            Text(arrivalLabel(arrival), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-            Text(
-                listOfNotNull("Same-day".takeIf { arrival?.method == "same_day" }, DeliveryTypeWords.EFFY).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            MovedNote(delivery)
+            // 133: the day it arrives, on Effy's clock - "Arrives tomorrow".
+            Text(arrivalLabel(delivery), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            Text(DeliveryTypeWords.EFFY, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         OrderTracker(receipt.stage, Modifier.padding(top = EffySpacing.md))
         Text(
@@ -764,70 +757,15 @@ private fun OrderTracker(stage: OrderStage, modifier: Modifier = Modifier) {
  */
 
 /**
- * When the order arrives, and how far along it is.
- *
- * Dates, never times. The platform has no delivery time window; an earlier draft of
- * this design showed a "5–8 pm" slot, which is a promise the business has not made.
+ * When the order arrives (133): who delivers, then the day - "Arrives Fri 19 Dec" - or, for a courier, the estimate it was
+ * sold, always said as an estimate. In `deliverySummary`'s words, pinned to the website's. Never a time.
  */
 @Composable
 private fun ArrivalSection(receipt: Receipt) {
-    // A courier delivers: no window and no day to state. Who delivers, and the estimate the
-    // order was sold, in the words the website prints. Never the arrival estimates - a courier
-    // order has none, and "We'll confirm your delivery date" would be a promise nobody made.
-    val delivery = receipt.delivery
-    if (delivery.type == DeliveryType.COURIER && delivery.courierEstimate != null) {
-        val (partner, estimate) = DeliveryTypeWords.courierLines(delivery.courierEstimate)
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                DeliveryTypeWords.COURIER,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(partner, style = MaterialTheme.typography.titleMedium)
-            Text(estimate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // 080 Q8 - one consignment: its tracking link; several: each parcel's tracking by email.
-            // Never a count.
-            when (val t = delivery.tracking) {
-                is OrderTracking.Link -> {
-                    val uriHandler = LocalUriHandler.current
-                    EffyTextLink(trackingLinkLabel(t), onClick = { uriHandler.openUri(t.url) })
-                }
-                OrderTracking.ByEmail -> Text(DeliveryTypeWords.TRACKING_BY_EMAIL, style = MaterialTheme.typography.bodyMedium)
-                null -> Unit
-            }
-            MovedNote(delivery)
-        }
-        return
-    }
-    val arrival = receipt.arrivalEstimates.firstOrNull()
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f, fill = false)) {
-            Text(
-                DeliveryTypeWords.EFFY,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(arrivalLabel(arrival), style = MaterialTheme.typography.titleMedium)
-            MovedNote(delivery)
-        }
-        if (arrival != null && arrival.method == "same_day") {
-            EffyStatusPill("Same-day", kind = EffyStatusKind.InProgress)
-        }
-    }
-}
-
-/**
- * Effy moved the order to courier delivery (or back): what changed, and what the customer
- * received, in the one wording (`DeliveryTypeWords.movedLines`, pinned to the website's). Never why.
- */
-@Composable
-private fun MovedNote(delivery: OrderDelivery?) {
-    for (line in DeliveryTypeWords.movedLines(delivery?.moved)) {
-        Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = EffySpacing.xs))
+    val summary = deliverySummary(receipt.delivery, nowMillis())
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(summary.heading, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        summary.lines.firstOrNull()?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
     }
 }
 
@@ -880,18 +818,12 @@ private fun paymentLabel(m: PaymentMethodSummary): String {
     return ReceiptText.cardLabel(nice, m.last4)
 }
 
-/** The arrival, in [DeliveryWindowText]'s words; with no promise it says so rather than inventing a date. */
+/** When it arrives, in the day words: "Arrives tomorrow", or the courier estimate; "" with neither on record. */
+internal fun arrivalLabel(delivery: OrderDelivery, nowEpochMillis: Long = nowMillis()): String =
+    deliverySummary(delivery, nowEpochMillis).lines.firstOrNull().orEmpty()
+
 @OptIn(kotlin.time.ExperimentalTime::class)
-internal fun arrivalLabel(a: ArrivalEstimate?): String {
-    if (a == null) return DeliveryWindowText.UNCONFIRMED
-    return DeliveryWindowText.formatArrival(
-        promisedFrom = a.promisedFrom,
-        promisedTo = a.promisedTo,
-        windowStart = a.windowStart,
-        windowEnd = a.windowEnd,
-        nowEpochMillis = kotlin.time.Clock.System.now().toEpochMilliseconds(),
-    )
-}
+private fun nowMillis(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
 
 /** The receipt before it reads, in its own shape: the headline, the Delivery and Payment sections with their fixed words, values as bones. */
 @Composable
@@ -1232,10 +1164,6 @@ private sealed interface RequestUiState {
     data class Error(val text: String) : RequestUiState
 }
 
-/** "Track your parcel with Test Courier" - the website's words, with the courier's name when given. */
-internal fun trackingLinkLabel(t: OrderTracking.Link): String =
-    if (t.courierName.isBlank()) DeliveryTypeWords.TRACK_PARCEL else "${DeliveryTypeWords.TRACK_PARCEL} with ${t.courierName}"
-
 /**
  * The receipt's own sentences, as pure functions.
  *
@@ -1250,7 +1178,7 @@ internal object ReceiptText {
     /** "Placed Wed 2 Dec 2026, 4:21 pm · 11 items" - the date is left out when unknown, never printed as it came. */
     fun placedLine(placedAt: String, itemCount: Int, offsetAt: (Long) -> Int = ::melbourneOffsetSeconds): String {
         val items = "$itemCount item${if (itemCount == 1) "" else "s"}"
-        return DeliveryWindowText.formatStamp(placedAt, offsetAt)?.let { "Placed $it · $items" } ?: items
+        return EffyClock.formatStamp(placedAt, offsetAt)?.let { "Placed $it · $items" } ?: items
     }
 
     fun discountLabel(promoCode: String?): String = promoCode?.let { "Discount ($it)" } ?: "Discount"

@@ -37,8 +37,8 @@ d("096 US6 - the hand-over report", () => {
     const shop = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('RPT', 'Report Shop') RETURNING id`);
     const cust = await one<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('c1', 'c1@effyshopping.com') RETURNING id`);
     const order = await one<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_type_reason)
-       VALUES ($1, 'EFY-RPT001', 10, 12, '{}'::jsonb, 'paid', 'effy', 'in_coverage') RETURNING id`, [cust.id]);
+      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, 'EFY-RPT001', 10, 12, '{}'::jsonb, 'paid', 'effy', current_date + 1, 'next') RETURNING id`, [cust.id]);
     const pkg = await one<{ id: string }>(
       `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount) VALUES ($1, $2, 1, 10) RETURNING id`, [order.id, shop.id]);
     await createFirstParcels(pool, { packageIds: [pkg.id] });

@@ -6,7 +6,7 @@ import type { PackageFacts } from "./status";
 /** Pilot fix 16: the customer's word from where each package really is. */
 const pkg = (p: Partial<PackageFacts>): PackageFacts => ({
   shopStatus: "picking", collectionState: null, collectionDriver: null, checkedInAtHub: false, deliveryState: null,
-  deliveryStopStatus: null, deliveryDriver: null, failedReason: null, handedToCarrier: false, arrived: false, courierProblem: null,
+  deliveryStopStatus: null, deliveryDriver: null, failedReason: null, arrived: false,
   bagsHeld: 0, ...p,
 });
 
@@ -18,11 +18,8 @@ describe("customerStageOf - one package", () => {
     ["with the driver to the hub", { shopStatus: "collected", collectionState: "picked_up" }, "scheduled"],
     ["waiting at the hub - it used to say On the way", { shopStatus: "collected", checkedInAtHub: true }, "scheduled"],
     ["on the van", { shopStatus: "collected", checkedInAtHub: true, deliveryState: "assigned", deliveryStopStatus: "out_for_delivery" }, "on_the_way"],
-    ["with the courier", { shopStatus: "collected", handedToCarrier: true }, "on_the_way"],
     ["a failed attempt - it used to say On the way", { shopStatus: "collected", failedReason: "nobody_home", deliveryState: "failed" }, "attempt_failed"],
     ["back at the hub after a failed attempt", { shopStatus: "collected", failedReason: "nobody_home", deliveryState: "returned" }, "attempt_failed"],
-    ["the courier could not deliver", { shopStatus: "collected", handedToCarrier: true, courierProblem: "failed" }, "attempt_failed"],
-    ["the courier lost it (staff act; no guess)", { shopStatus: "collected", handedToCarrier: true, courierProblem: "lost" }, "on_the_way"],
     ["delivered", { shopStatus: "delivered" }, "delivered"],
     ["arrived, recorded by staff", { shopStatus: "collected", arrived: true }, "delivered"],
     ["the shop could not supply it", { shopStatus: "unfulfillable" }, null],

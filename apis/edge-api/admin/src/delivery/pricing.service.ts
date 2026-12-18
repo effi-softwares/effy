@@ -1,8 +1,8 @@
 // Never adds up a fee itself: the simulator calls checkout's engine with a plan loaded by id, so its answer equals the charge.
 import { formatCents, LIMIT_REACHED, parseCents, pooled, SET_FULL_SENTENCE } from "@effy/edge-shared";
 import {
-  courierFee, courierValues, coverageForPostcode, feeDTO, feeLines, loadActivePlan, loadPlan, normalizePostcode,
-  priceEffyOrder, type FeeBreakdown, type Plan, type PricedFee,
+  coverageForPostcode, feeDTO, loadActivePlan, loadPlan, normalizePostcode, parcelCents, priceCourierOrder, priceEffyOrder,
+  type FeeBreakdown, type Plan, type PricedFee,
 } from "@effy/edge-shared/delivery";
 import { announce } from "@effy/edge-shared/live";
 import type {
@@ -10,6 +10,7 @@ import type {
 } from "@effy/shared-types";
 
 import * as repo from "./pricing.repository";
+import { getSettings } from "./service";
 import { PricingError } from "./pricing.repository";
 
 export { PricingError };
@@ -64,7 +65,6 @@ export function normalise(body: unknown): FeePlanInput {
   const floor = f.cents("floorAmount", b.floorAmount);
   const cap = f.cents("capAmount", b.capAmount, { positive: true });
   const base = f.cents("baseAmount", b.baseAmount ?? "0.00");
-  const today = kind === "courier" ? 0 : f.cents("todayPremiumAmount", b.todayPremiumAmount ?? "0.00");
   const freeOver = f.optionalCents("freeOverAmount", b.freeOverAmount);
   const smallUnder = f.optionalCents("smallOrderUnderAmount", b.smallOrderUnderAmount);
   const smallFee = f.optionalCents("smallOrderFeeAmount", b.smallOrderFeeAmount);
@@ -74,7 +74,6 @@ export function normalise(body: unknown): FeePlanInput {
   };
   onStep("floorAmount", floor, "the minimum fee");
   onStep("capAmount", cap, "the maximum fee");
-  onStep("todayPremiumAmount", today, "the surcharge for today");
   onStep("smallOrderFeeAmount", smallFee, "the small-order fee");
   if (floor !== null && cap !== null && cap < floor) f.add("capAmount", "the maximum fee must be at least the minimum");
   if ((smallUnder === null) !== (smallFee === null)) {
@@ -86,11 +85,16 @@ export function normalise(body: unknown): FeePlanInput {
 
   const distanceIn = Array.isArray(b.distanceBands) ? b.distanceBands : [];
   const weightIn = Array.isArray(b.weightBands) ? b.weightBands : [];
-  const premiumsIn = Array.isArray(b.slotPremiums) ? b.slotPremiums : [];
+  // 133: a courier plan prices each parcel, up to its maximum weight; an Effy plan has no parcels.
+  let maxParcelGrams: number | null = null;
   if (kind === "courier") {
-    if (distanceIn.length > 0) f.add("distanceBands", "a courier table is not priced by distance");
-    if (premiumsIn.length > 0) f.add("slotPremiums", "a courier table has no delivery windows");
-    if (smallUnder !== null) f.add("smallOrderUnderAmount", "a courier table has no small-order fee");
+    if (distanceIn.length > 0) f.add("distanceBands", "a courier plan is not priced by distance");
+    if (smallUnder !== null) f.add("smallOrderUnderAmount", "a courier plan has no small-order fee");
+    const g = Number(b.maxParcelGrams);
+    if (!Number.isSafeInteger(g) || g < 1 || g > 100000) f.add("maxParcelGrams", "the heaviest parcel, in grams - a whole number from 1 to 100000");
+    else maxParcelGrams = g;
+  } else if (b.maxParcelGrams !== undefined && b.maxParcelGrams !== null && b.maxParcelGrams !== "") {
+    f.add("maxParcelGrams", "an Effy plan prices the whole order, not parcels");
   }
 
   const distanceBands = distanceIn.map((raw, i) => {
@@ -113,16 +117,6 @@ export function normalise(body: unknown): FeePlanInput {
   });
   if (new Set(weightBands.map((w) => w.upperGrams)).size < weightBands.length) f.add("weightBands", "two bands end at the same weight");
 
-  const slotPremiums = premiumsIn.map((raw, i) => {
-    const p = (raw ?? {}) as Record<string, unknown>;
-    const slotId = typeof p.slotId === "string" && UUID.test(p.slotId) ? p.slotId : "";
-    if (!slotId) f.add(`slotPremiums.${i}.slotId`, "choose a delivery window");
-    const add = f.cents(`slotPremiums.${i}.addAmount`, p.addAmount, { positive: true });
-    onStep(`slotPremiums.${i}.addAmount`, add, "a window surcharge");
-    return { slotId, addAmount: add === null ? "0.00" : formatCents(add) };
-  });
-  if (new Set(slotPremiums.map((p) => p.slotId)).size < slotPremiums.length) f.add("slotPremiums", "a window can have one surcharge");
-
   if (f.errors.length > 0) throw new PricingError(422, "invalid_plan", "check the highlighted values", { fields: f.errors });
   return {
     kind: kind!, name,
@@ -130,7 +124,7 @@ export function normalise(body: unknown): FeePlanInput {
     freeOverAmount: freeOver === null ? null : formatCents(freeOver),
     smallOrderUnderAmount: smallUnder === null ? null : formatCents(smallUnder),
     smallOrderFeeAmount: smallFee === null ? null : formatCents(smallFee),
-    todayPremiumAmount: formatCents(today!), slotPremiums,
+    maxParcelGrams,
     roundingStepAmount: formatCents(step!), floorAmount: formatCents(floor!), capAmount: formatCents(cap!),
   };
 }
@@ -146,26 +140,12 @@ function idOf(v: unknown): string {
   return v;
 }
 
-async function checkSlots(input: FeePlanInput): Promise<void> {
-  if (input.slotPremiums.length === 0) return;
-  const [known, anyTime] = await Promise.all([repo.slotIds(), repo.anyTimeSlotIds()]);
-  const fields = input.slotPremiums.flatMap((p, i) => {
-    const message = !known.has(p.slotId)
-      ? "that delivery window no longer exists"
-      // An order with no time pays the plain fee.
-      : anyTime.has(p.slotId) ? "the Any time window takes no surcharge" : null;
-    return message ? [{ field: `slotPremiums.${i}.slotId`, message }] : [];
-  });
-  if (fields.length > 0) throw new PricingError(422, "invalid_plan", "check the highlighted values", { fields });
-}
-
 export async function listPlans(kind: unknown): Promise<{ items: FeePlanDTO[] }> {
   return { items: await repo.listPlans(kindOf(kind)) };
 }
 
 export async function createPlan(body: unknown, sub: string): Promise<FeePlanDTO> {
   const input = normalise(body);
-  await checkSlots(input);
   if (await repo.isFull()) throw new PricingError(409, LIMIT_REACHED, SET_FULL_SENTENCE);
   const id = await repo.savePlan(null, input, sub);
   await changed();
@@ -175,7 +155,6 @@ export async function createPlan(body: unknown, sub: string): Promise<FeePlanDTO
 export async function replaceDraft(planId: unknown, body: unknown, sub: string): Promise<FeePlanDTO> {
   const id = idOf(planId);
   const input = normalise(body);
-  await checkSlots(input);
   await repo.savePlan(id, input, sub);
   await changed();
   return (await repo.readPlan(id))!;
@@ -202,15 +181,21 @@ export function stepsOf(b: FeeBreakdown, plan: Plan): FeeSimulationStepDTO[] {
       detail: `${km(b.km ?? 0)} - ${b.distanceBandUpperKm === null ? "the last band, with no upper limit" : `the band up to ${km(b.distanceBandUpperKm)}`}`,
       amount: amount(b.distanceCents),
     });
+    steps.push({
+      label: "Weight",
+      detail: `${kg(b.grams)} - ${b.weightBandUpperGrams === null ? "the heaviest band, which also prices everything above it" : `the band up to ${kg(b.weightBandUpperGrams)}`}`,
+      amount: amount(b.weightCents),
+    });
   } else {
-    steps.push({ label: "Courier, per order", detail: "the flat amount for any courier delivery", amount: amount(b.baseCents) });
+    // 133: one step per parcel; staff see the parcels, a customer never does.
+    (b.parcels ?? []).forEach((p, i) => {
+      steps.push({
+        label: `Parcel ${i + 1} (warehouse ${p.share + 1})`,
+        detail: `${kg(p.grams)} - ${amount(p.baseCents)} plus ${p.weightBandUpperGrams === null ? "the heaviest band" : `the band up to ${kg(p.weightBandUpperGrams)}`}`,
+        amount: amount(parcelCents(p)),
+      });
+    });
   }
-  steps.push({
-    label: "Weight",
-    detail: `${kg(b.grams)} - ${b.weightBandUpperGrams === null ? "the heaviest band, which also prices everything above it" : `the band up to ${kg(b.weightBandUpperGrams)}`}`,
-    amount: amount(b.weightCents),
-  });
-  if (b.premiumCents > 0) steps.push({ label: "Window surcharge", detail: "what the chosen window adds", amount: amount(b.premiumCents) });
   if (b.roundedCents !== b.rawCents) {
     steps.push({ label: "Rounded up", detail: `${amount(b.rawCents)} up to the next ${amount(plan.stepCents)}`, amount: amount(b.roundedCents) });
   }
@@ -230,60 +215,70 @@ function stateOf(plan: Plan): "draft" | "active" | "retired" {
   return plan.isActive ? "active" : plan.activatedAt ? "retired" : "draft";
 }
 
-/** Read-only: loads, prices, writes and announces nothing. */
+const intGrams = (v: unknown): number | null => {
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * Read-only: loads, prices, writes and announces nothing. Effy: a listed postcode (its distance) or a typed distance,
+ * the whole order's weight. Courier: one weight per warehouse. Beside an Effy fee, the cost model's cost per drop (F5).
+ */
 export async function simulate(body: unknown): Promise<FeeSimulationDTO> {
   const r = (body ?? {}) as Partial<FeeSimulationRequest>;
-  const postcode = typeof r.postcode === "string" ? normalizePostcode(r.postcode) : null;
-  if (!postcode) throw new PricingError(400, "invalid_postcode", "a postcode is exactly four digits");
-  const grams = Number(r.grams);
-  if (!Number.isSafeInteger(grams) || grams <= 0) throw new PricingError(400, "invalid_request", "weight is a whole number of grams above 0");
+  const kind: FeePlanKind = r.kind === "courier" ? "courier" : "effy";
   if (typeof r.basketAmount !== "string" || !AMOUNT.test(r.basketAmount)) throw new PricingError(400, "invalid_request", "basket value is an amount like 54.00");
   const basketCents = parseCents(r.basketAmount);
-  const slotId = typeof r.slotId === "string" && r.slotId !== "" ? r.slotId : null;
-  const windowIsToday = r.windowIsToday === true;
-
-  const coverage = await coverageForPostcode(pooled, postcode);
-  if (coverage.reason === "unknown_postcode") throw new PricingError(422, "unknown_postcode", "not a known postcode");
-  const kind: FeePlanKind | null = r.forceKind === "courier" ? "courier" : coverage.kind === "effy" ? "effy" : coverage.kind === "courier" ? "courier" : null;
-
-  if (kind === null) {
-    return { coverage: coverage.kind, plan: null, fee: null, steps: [], note: `Effy does not deliver to ${postcode}, and no courier does either.` };
-  }
 
   let plan: Plan;
   if (r.planId) {
     const found = await loadPlan(pooled, idOf(r.planId));
     if (!found) throw new PricingError(404, "plan_not_found", "that fee plan does not exist");
-    if (found.kind !== kind) {
-      throw new PricingError(422, "plan_kind_mismatch", kind === "effy"
-        ? `${postcode} is delivered by Effy, and that is a courier table`
-        : `${postcode} would go by courier, and that is an Effy plan`);
-    }
+    if (found.kind !== kind) throw new PricingError(422, "plan_kind_mismatch", kind === "effy" ? "that is a courier plan" : "that is an Effy plan");
     plan = found;
   } else {
     plan = await loadActivePlan(pooled, kind).catch(() => {
-      throw new PricingError(404, "plan_not_found", kind === "courier" ? "no courier table is in force" : "no fee plan is in force");
+      throw new PricingError(404, "plan_not_found", kind === "courier" ? "no courier plan is in force" : "no Effy plan is in force");
     });
   }
 
   let fee: PricedFee;
+  let coverage: FeeSimulationDTO["coverage"] = null;
+  let note: string | null = null;
   if (kind === "effy") {
-    if (coverage.distanceKm === null) throw new PricingError(422, "unknown_postcode", `${postcode} is not on Effy's list`);
-    fee = priceEffyOrder(plan, postcode, coverage.distanceKm, grams, basketCents, slotId, windowIsToday);
+    const grams = intGrams(r.grams);
+    if (grams === null) throw new PricingError(400, "invalid_request", "weight is a whole number of grams above 0");
+    let km: number;
+    const postcode = typeof r.postcode === "string" && r.postcode.trim() !== "" ? normalizePostcode(r.postcode) : null;
+    if (postcode) {
+      const c = await coverageForPostcode(pooled, postcode);
+      coverage = c.kind;
+      if (c.kind !== "effy" || c.distanceKm === null) throw new PricingError(422, "unknown_postcode", `${postcode} is not on Effy's list`);
+      km = c.distanceKm;
+    } else {
+      km = Number(r.km);
+      if (!(Number.isFinite(km) && km >= 0 && km <= MAX_KM)) throw new PricingError(400, "invalid_request", "give a listed postcode, or a distance in km");
+    }
+    fee = priceEffyOrder(plan, postcode ?? "simulated", km, grams, basketCents);
   } else {
-    const breakdown = courierFee({ grams, basketCents, plan: courierValues(plan) });
-    fee = { planId: plan.id, planName: plan.name, slotId: null, windowIsToday: false, breakdown, lines: feeLines(breakdown), totalCents: breakdown.totalCents };
+    const shares = Array.isArray(r.warehouseGrams) ? r.warehouseGrams.map(intGrams) : [];
+    if (shares.length === 0 || shares.some((g) => g === null)) {
+      throw new PricingError(400, "invalid_request", "give each warehouse's weight, in whole grams above 0");
+    }
+    fee = priceCourierOrder(plan, "simulated", shares as number[], basketCents);
+    note = "A customer sees one Courier delivery line and never the number of parcels.";
   }
 
-  const note =
-    kind === "courier" && coverage.kind === "effy" ? `${postcode} is delivered by Effy; this is what a courier would cost.`
-      : kind === "courier" ? `Effy does not deliver to ${postcode}; a courier does.`
-        : null;
+  const settings = await getSettings();
+  const cost = kind === "effy" ? parseCents(settings.costPerDrop) : null;
   return {
-    coverage: coverage.kind,
+    coverage,
     plan: { id: plan.id, name: plan.name, kind: plan.kind, state: stateOf(plan) },
     fee: feeDTO(fee),
     steps: stepsOf(fee.breakdown, plan),
+    parcels: fee.breakdown.parcels ? fee.breakdown.parcels.length : null,
+    costPerDrop: cost === null ? null : formatCents(cost),
+    margin: cost === null ? null : `${fee.totalCents - cost < 0 ? "-" : ""}${formatCents(Math.abs(fee.totalCents - cost))}`,
     note,
   };
 }

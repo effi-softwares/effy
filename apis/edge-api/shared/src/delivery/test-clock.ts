@@ -1,5 +1,5 @@
 // Test helpers only: build and read Melbourne wall-clock instants.
-import { instantAtLocalTime, OPERATING_TZ } from "../lib/collection-deadline";
+import { instantAtLocalTime, OPERATING_TZ } from "../lib/operating-time";
 
 /** h:m on 24 Aug 2026 in Melbourne, the shared fixture day. */
 export const at = (hour: number, minute: number): Date => instantAtLocalTime(2026, 8, 24, hour, minute);

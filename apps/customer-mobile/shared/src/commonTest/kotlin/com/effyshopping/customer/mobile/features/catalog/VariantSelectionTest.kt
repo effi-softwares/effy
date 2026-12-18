@@ -19,7 +19,7 @@ class VariantSelectionTest {
     private fun v(id: String, a: String, b: String, available: Boolean = true) =
         Variant(id, a to b, id, "1.00", null, null, available, null)
 
-    // G White, 500 g Brown (sold out), 1 kg White. No 1 kg Brown.
+    // G White, 500 g Brown (unavailable), 1 kg White. No 1 kg Brown.
     private val variants = listOf(v("5w", "s5", "tw"), v("5b", "s5", "tb", available = false), v("1w", "s1", "tw"))
 
     @Test
@@ -31,9 +31,9 @@ class VariantSelectionTest {
 
     @Test
     fun aSoldOutCombinationIsMarkedNotHidden() {
-        assertEquals(ValueState.SoldOut, VariantSelection.valueState(variants, "s5" to "tw", 1, "tb"))
+        assertEquals(ValueState.Unavailable, VariantSelection.valueState(variants, "s5" to "tw", 1, "tb"))
         assertEquals(ValueState.Available, VariantSelection.valueState(variants, "s5" to "tw", 0, "s1"))
-        assertEquals(ValueState.SoldOut, VariantSelection.valueState(variants, "s1" to "tw", 1, "tb"))
+        assertEquals(ValueState.Unavailable, VariantSelection.valueState(variants, "s1" to "tw", 1, "tb"))
     }
 
     @Test
@@ -48,7 +48,7 @@ class VariantSelectionTest {
         val rows = VariantSelection.rows(options, variants, variants[0])
         assertEquals(listOf("Size", "Type"), rows.map { it.option.name })
         assertEquals(
-            listOf(SelectorValue("tw", "White", ValueState.Available, true), SelectorValue("tb", "Brown", ValueState.SoldOut, false)),
+            listOf(SelectorValue("tw", "White", ValueState.Available, true), SelectorValue("tb", "Brown", ValueState.Unavailable, false)),
             rows[1].values,
         )
     }

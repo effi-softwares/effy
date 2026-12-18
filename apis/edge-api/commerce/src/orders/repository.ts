@@ -1,6 +1,6 @@
 // Every read is scoped to the owner at the first statement; nothing here selects a shop.
 import { orderStages, pooled, renditionWidthsSql, type Queryable } from "@effy/edge-shared";
-import type { DeliveryPromise, OrderStage } from "@effy/shared-types";
+import type { OrderStage } from "@effy/shared-types";
 import { notDemoWorkSql } from "@effy/edge-shared/review";
 
 export interface SummaryRow {
@@ -12,15 +12,13 @@ export interface SummaryRow {
   grand_total_amount: string;
   currency: string;
   delivery_type: "effy" | "courier";
+  /** Effy: the delivery day (yyyy-mm-dd). */
+  delivery_date?: string | null;
   courier_estimate?: string | null;
-  /** Null for a courier order. */
-  delivery_promise?: DeliveryPromise | null;
-  asap_estimate?: string | null;
   /** Input to the stage word; never sent to a client. */
   portion_statuses?: string[] | null;
   /** The first four lines' pictures, keys and widths from one subquery so they cannot mispair. */
   image_refs?: { key: string | null; widths: number[] | null }[] | null;
-  arrivals?: ArrivalRow[] | null;
   delivered_at?: string | null;
   refunds?: Pick<RefundRow, "amount" | "status" | "settled_at">[] | null;
 }
@@ -48,23 +46,10 @@ export interface OrderRow {
   points_used?: number;
   points_value_amount?: string;
   card_paid_amount?: string | null;
-  /** Never the reason: a customer is told who delivers, not why. */
   delivery_type: "effy" | "courier";
+  /** Effy: the delivery day (yyyy-mm-dd). */
+  delivery_date?: string | null;
   courier_estimate?: string | null;
-  /** Null for a courier order. */
-  delivery_promise?: DeliveryPromise | null;
-  asap_estimate?: string | null;
-  /** Tracking: a link and courier only when exactly one parcel has gone. Never per parcel. */
-  parcel_count?: number;
-  consignments_out?: number;
-  only_tracking_url?: string | null;
-  only_courier_name?: string | null;
-  /** The latest staff move, without its reason, fee or difference. */
-  moved_to?: "effy" | "courier" | null;
-  moved_at?: string | null;
-  moved_compensation?: string | null;
-  moved_amount_cents?: number | null;
-  moved_points?: number | null;
 }
 
 export interface ItemRow {
@@ -97,14 +82,6 @@ export interface ShortfallRow {
   quantity: number;
 }
 
-export interface ArrivalRow {
-  method: string;
-  promised_from: string | null;
-  promised_to: string | null;
-  window_start: Date | null;
-  window_end: Date | null;
-}
-
 export interface MethodRow {
   method_type: string | null;
   method_brand: string | null;
@@ -126,7 +103,6 @@ export interface OrdersRepository {
   items(orderId: string): Promise<ItemRow[]>;
   fulfillments(orderId: string): Promise<FulfillmentRow[]>;
   shortfalls(orderId: string): Promise<ShortfallRow[]>;
-  arrivals(orderId: string): Promise<ArrivalRow[]>;
   paymentMethod(orderId: string): Promise<MethodRow | null>;
   refunds(orderId: string): Promise<RefundRow[]>;
   /** Pilot fix 24: the door photos of this order's drops, newest last; keys only (signed by the service). */
@@ -160,8 +136,7 @@ SELECT o.id::text AS id, o.order_number AS order_number, o.status AS status,
        to_char(o.placed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS placed_at,
        COALESCE((SELECT SUM(quantity) FROM public.order_item WHERE order_id = o.id), 0)::int AS item_count,
        o.grand_total_amount::text AS grand_total_amount, o.currency AS currency,
-       o.delivery_type AS delivery_type, o.courier_estimate AS courier_estimate,
-       o.delivery_promise AS delivery_promise, o.asap_estimate AS asap_estimate,
+       o.delivery_type AS delivery_type, o.delivery_date::text AS delivery_date, o.courier_estimate AS courier_estimate,
        -- The order list's pictures, stage and status line. ⚠ Each is the SAME read the receipt
        -- makes (same tables, same order), gathered per order; nothing here selects a shop.
        ARRAY(SELECT sf.status FROM public.shop_fulfillment sf WHERE sf.order_id = o.id) AS portion_statuses,
@@ -172,11 +147,6 @@ SELECT o.id::text AS id, o.order_number AS order_number, o.status AS status,
                  WHERE oi.order_id = o.id
                  ORDER BY oi.created_at ASC
                  LIMIT 4) x) AS image_refs,
-       (SELECT json_agg(json_build_object(
-                   'method', d.method, 'promised_from', d.promised_from::text, 'promised_to', d.promised_to::text,
-                   'window_start', d.window_start, 'window_end', d.window_end)
-                 ORDER BY d.promised_from ASC NULLS LAST, d.window_start ASC NULLS LAST, d.promised_to ASC NULLS LAST, d.method ASC)
-          FROM public.order_package_delivery d WHERE d.order_id = o.id) AS arrivals,
        (SELECT max(pa.arrived_at)
           FROM public.package_arrival pa
           JOIN public.shop_fulfillment sf ON sf.id = pa.shop_fulfillment_id
@@ -215,33 +185,8 @@ SELECT o.id::text AS id, o.order_number AS order_number, o.status AS status,
        (SELECT status FROM public.payment WHERE order_id = o.id) AS payment_status,
        o.points_used AS points_used, o.points_value_amount::text AS points_value_amount,
        (SELECT amount::text FROM public.payment WHERE order_id = o.id) AS card_paid_amount,
-       o.delivery_type AS delivery_type, o.courier_estimate AS courier_estimate,
-       o.delivery_promise AS delivery_promise, o.asap_estimate AS asap_estimate,
-       -- The parcels still on their way to the customer (a withdrawn or unsupplied portion is not one).
-       (SELECT count(*) FROM public.shop_fulfillment sf
-         WHERE sf.order_id = o.id AND sf.status NOT IN ('withdrawn', 'unfulfillable'))::int AS parcel_count,
-       out.n AS consignments_out,
-       CASE WHEN out.n = 1 THEN out.url END AS only_tracking_url,
-       CASE WHEN out.n = 1 THEN out.courier END AS only_courier_name,
-       mv.to_type AS moved_to, mv.created_at::text AS moved_at, mv.compensation AS moved_compensation,
-       mv.amount_cents AS moved_amount_cents, mv.points AS moved_points
+       o.delivery_type AS delivery_type, o.delivery_date::text AS delivery_date, o.courier_estimate AS courier_estimate
 FROM public."order" o
--- ⚠ A consignment counts once the parcel is WITH the courier: a booking is not yet something to track.
-CROSS JOIN LATERAL (
-  SELECT count(*)::int AS n, max(cc.tracking_url) AS url, max(cs.courier_name) AS courier
-    FROM public.courier_consignment cc
-    JOIN public.shop_fulfillment sf ON sf.id = cc.shop_fulfillment_id
-    JOIN public.courier_service cs ON cs.id = cc.courier_service_id
-   WHERE sf.order_id = o.id AND cc.state NOT IN ('booked', 'cancelled')
-) out
--- The latest move by back-office. ⚠ Only these five columns: never the reason, the fee or the difference.
-LEFT JOIN LATERAL (
-  SELECT x.to_type, x.created_at, x.compensation, x.amount_cents, x.points
-    FROM public.delivery_override x
-   WHERE x.order_id = o.id
-   ORDER BY x.created_at DESC, x.id DESC
-   LIMIT 1
-) mv ON true
 WHERE o.id = $1 AND o.customer_id = $2 AND ${notDemoWorkSql("o")}
   AND (o.placed_at IS NOT NULL OR o.status = 'pending_payment')`,
             [orderId, customerId],
@@ -304,21 +249,6 @@ SELECT shop_fulfillment_id, product_name, quantity FROM (
   WHERE sf.order_id = $1 AND sf.status = 'unfulfillable'
 ) s
 ORDER BY product_name ASC`,
-        [orderId],
-      ),
-
-    // Ordered by the promise, not the shop, so the output says nothing about grouping.
-    arrivals: (orderId) =>
-      rows<ArrivalRow>(
-        `
-SELECT method AS method,
-       promised_from::text AS promised_from,
-       promised_to::text   AS promised_to,
-       window_start        AS window_start,
-       window_end          AS window_end
-FROM public.order_package_delivery
-WHERE order_id = $1
-ORDER BY promised_from ASC NULLS LAST, window_start ASC NULLS LAST, promised_to ASC NULLS LAST, method ASC`,
         [orderId],
       ),
 

@@ -9,7 +9,7 @@ import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLine
 object DeliveryFeeWords {
     fun label(kind: DeliveryFeeLineKind): String = when (kind) {
         DeliveryFeeLineKind.Delivery -> "Delivery"
-        DeliveryFeeLineKind.WindowSurcharge -> "Window surcharge"
+        DeliveryFeeLineKind.Courier -> "Courier delivery"
         DeliveryFeeLineKind.SmallOrder -> "Small-order fee"
         DeliveryFeeLineKind.FreeDelivery -> "Free delivery"
     }

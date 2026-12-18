@@ -1,11 +1,8 @@
 package com.effyshopping.customer.mobile.features.checkout
 
-import com.effyshopping.customer.mobile.commerce.contract.ArrivalEstimateDTO
 import com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeDTO
 import com.effyshopping.customer.mobile.commerce.contract.DeliveryType as DtoDeliveryType
 import com.effyshopping.customer.mobile.commerce.contract.OrderDeliveryDTO
-import com.effyshopping.customer.mobile.commerce.contract.PromiseEnum
-import com.effyshopping.customer.mobile.commerce.contract.Method as DtoMethod
 import com.effyshopping.customer.mobile.commerce.contract.OrderAddressDTO
 import com.effyshopping.customer.mobile.commerce.contract.OrderStage as DtoOrderStage
 import com.effyshopping.customer.mobile.commerce.contract.PaymentMethodSummaryDTO
@@ -41,7 +38,6 @@ class CheckoutMappersTest {
         billing: OrderAddressDTO?,
         deliveryFee: String = "0.00",
         method: PaymentMethodSummaryDTO? = null,
-        arrivals: List<ArrivalEstimateDTO> = emptyList(),
         stage: DtoOrderStage = DtoOrderStage.Confirmed,
         cancellable: Boolean = false,
         refunds: List<CustomerRefundDTO>? = null,
@@ -62,10 +58,9 @@ class CheckoutMappersTest {
         status = OrderStatus.Paid,
         // 052
         stage = stage,
-        arrivalEstimates = arrivals,
         deliveryFeeAmount = deliveryFee,
         deliveryFee = DeliveryFeeDTO(lines = emptyList(), totalAmount = deliveryFee),
-        delivery = OrderDeliveryDTO(type = DtoDeliveryType.Effy, promise = PromiseEnum.Window),
+        delivery = OrderDeliveryDTO(type = DtoDeliveryType.Effy, date = "2026-08-26"),
         discountAmount = "0.00",
         deliveryDiscountAmount = "0.00",
         promotions = emptyList(),
@@ -155,29 +150,13 @@ class CheckoutMappersTest {
         assertEquals("card", m.type)
     }
 
-    /**
-     * FR-007 / research R4: the arrival is a date range. Nothing mapped here may carry a time - the
-     * platform has no delivery window and must not appear to promise one.
-     */
+    /** 133: the order's day reaches the receipt as a date, never a time; no shop reference. */
     @Test
-    fun arrivalEstimatesMapAsDatesAndCarryNoShopReference() {
-        val receipt = order(
-            billing = null,
-            arrivals = listOf(
-                ArrivalEstimateDTO(
-                    method = DtoMethod.SameDay,
-                    promisedFrom = "2026-08-26",
-                    promisedTo = "2026-08-26",
-                ),
-            ),
-        ).toReceipt()
-
-        assertEquals(1, receipt.arrivalEstimates.size)
-        val a = receipt.arrivalEstimates.first()
-        assertEquals("same_day", a.method)
-        assertEquals("2026-08-26", a.promisedFrom)
-        // A date, never a time.
-        assertFalse(a.promisedFrom!!.contains(":"))
+    fun theDeliveryDayMapsAsADate() {
+        val receipt = order(billing = null).toReceipt()
+        assertEquals("2026-08-26", receipt.delivery.date)
+        assertFalse(receipt.delivery.date!!.contains(":"))
+        assertNull(receipt.delivery.courierEstimate)
     }
 
     /** The unit price has been on the wire since 019; this screen never rendered it until 052. */
@@ -313,7 +292,7 @@ class CheckoutMappersTest {
                         amount = "6.00", kind = com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineKind.Delivery,
                     ),
                     com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineDTO(
-                        amount = "3.00", kind = com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineKind.WindowSurcharge,
+                        amount = "3.00", kind = com.effyshopping.customer.mobile.commerce.contract.DeliveryFeeLineKind.SmallOrder,
                     ),
                 ),
                 totalAmount = "9.00",
@@ -324,7 +303,7 @@ class CheckoutMappersTest {
         assertEquals(
             listOf(
                 com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLineKind.Delivery to "6.00",
-                com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLineKind.WindowSurcharge to "3.00",
+                com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeLineKind.SmallOrder to "3.00",
             ),
             fee.lines.map { it.kind to it.amount },
         )

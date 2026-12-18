@@ -34,13 +34,6 @@ data class CheckoutIntent(
      * postcode or name), derived by the server from the confirmed address.
      */
     val billingDetails: CheckoutBillingDetails? = null,
-    /**
-     * Until when the order's same-day place is held (ISO instant), or null when nothing is
-     * same-day. Once this has passed the place may have gone to someone else, and the payment
-     * screen must not confirm: the intent call is the last moment the server can refuse before the
-     * shopper is charged.
-     */
-    val slotHeldUntil: String? = null,
     /** The points this order uses, and what is left for the card. */
     val pointsUsed: Long = 0,
     val pointsAmount: String? = null,
@@ -118,20 +111,6 @@ data class PaymentMethodSummary(
 )
 
 /**
- * When one package is expected, as shown at checkout. [promisedFrom]/[promisedTo] are the delivery day
- * (yyyy-mm-dd); [windowStart]/[windowEnd] the window sold, as ISO instants (null for a day with no time,
- * "as soon as possible" or courier). A time is shown only from a window present; nothing is derived. Say it
- * through [DeliveryWindowText.formatArrival]. No shop reference.
- */
-data class ArrivalEstimate(
-    val method: String,
-    val promisedFrom: String?,
-    val promisedTo: String?,
-    val windowStart: String? = null,
-    val windowEnd: String? = null,
-)
-
-/**
  * The receipt. [recipientName] + [addressLine] are the shipping snapshot (always shown in full);
  * [billingRecipientName] + [billingAddressLine] the billing snapshot: both null means "same as shipping"
  * (said in words, not a repeated address).
@@ -149,8 +128,8 @@ data class Receipt(
     /** The delivery fee, so the receipt's lines add up. Null/"0.00" when there is none. */
     val deliveryFeeAmount: String? = null,
     /**
-     * The same charge as the lines the shopper was sold (delivery, window surcharge, small-order
-     * fee, free delivery). Stored with the order and never re-priced. Null on an order placed before
+     * The same charge as the lines the shopper was sold (delivery or courier, small-order fee,
+     * free delivery). Stored with the order and never re-priced. Null on an order placed before
      * 077, which shows the single [deliveryFeeAmount] row instead.
      */
     val deliveryFee: DeliveryFee? = null,
@@ -172,10 +151,7 @@ data class Receipt(
     val deliveryInstructions: DeliveryInstructions? = null,
     val grandTotalAmount: String,
     val currency: String,
-    /**
-     * Who delivers the order, and a courier's timeframe as it was sold. For a courier order
-     * [arrivalEstimates] is empty: say it through `deliverySummary`, never from a package's own method.
-     */
+    /** Who delivers the order, and its day (Effy) or the estimate it was sold (courier). Say it through `deliverySummary`. */
     val delivery: OrderDelivery,
     /** When the order was placed, pre-formatted by the mapper. Empty when unknown. */
     val placedAt: String = "",
@@ -185,8 +161,6 @@ data class Receipt(
     val deliveryPhotos: List<DeliveryPhoto> = emptyList(),
     /** Null when never captured: a pre-052 order, or a failed post-commit capture. */
     val paymentMethod: PaymentMethodSummary? = null,
-    /** One entry per package. More than one means the order arrives in more than one delivery. */
-    val arrivalEstimates: List<ArrivalEstimate> = emptyList(),
     /**
      * May the shopper still cancel this themselves?
      *
@@ -254,22 +228,17 @@ data class PlaceOrder(
      */
     val deliveryInstructions: DeliveryInstructions? = null,
     /**
-     * The one window chosen for the order when Effy delivers; null for a courier order, which
-     * has nothing to choose. Never substituted: a window that has gone is a [DeliveryChoiceRefused].
+     * Who delivers the order, as this screen is showing it ([DeliveryQuote.deliveryType]); a mismatch with what applies
+     * now is [DeliveryChoiceRefusal.DeliveryTypeChanged].
      */
-    val deliveryWindow: ChosenWindow? = null,
+    val deliveryType: DeliveryType,
     /**
-     * "as soon as possible": sent instead of [deliveryWindow]. The server puts the order on the
-     * earliest day it can; the shopper is told the estimate, never the day.
+     * 133, Effy: the day shown and whether it was kept or chosen. A kept day that is no longer the next one, or a chosen
+     * day no longer offered, is [DeliveryChoiceRefusal.DeliveryDayChanged]; a day that filled is [DeliveryChoiceRefusal.DayFull].
      */
-    val asap: Boolean = false,
-    /**
-     * Who delivers the order, as this screen is showing it ([DeliveryQuote.deliveryType]). A
-     * courier order is refused without it, and so is one that says "courier" for an address Effy now
-     * delivers to ([DeliveryChoiceRefusal.DeliveryTypeChanged]) - nobody pays a courier fee for a
-     * screen that showed Effy's windows.
-     */
-    val deliveryType: DeliveryType? = null,
+    val deliveryDay: ChosenDay? = null,
+    /** 133, courier: the shopper accepted courier delivery ([DeliveryChoiceRefusal.CourierNotAccepted] without it). */
+    val courierAccepted: Boolean = false,
     /** Whole points to pay with; 0 for none. The server re-decides the split and refuses rather than changes it. */
     val pointsToUse: Long = 0,
     /**
@@ -278,8 +247,8 @@ data class PlaceOrder(
      */
     val shownDeliveryAmount: String? = null,
     /**
-     * 114: the payable lines this screen shows ([shownLinesOf]). If the server cannot sell and hold exactly these
-     * now (another shopper took stock), it refuses ([StockChanged]) and nothing is held or charged.
+     * The payable lines this screen shows ([shownLinesOf]). A size marked unavailable since, or its shop not selling
+     * today, is [ItemUnavailable]: nothing is charged (133: never the shelf count).
      */
     val shownLines: List<ShownLine>,
 )
@@ -292,7 +261,7 @@ fun shownLinesOf(lines: List<com.effyshopping.customer.mobile.features.cart.doma
     lines.filter { it.available && it.quantity > 0 }.map { ShownLine(it.variantId, it.quantity) }
 
 /** One line of what delivery costs. Only [DeliveryFeeLineKind.FreeDelivery] is negative. */
-enum class DeliveryFeeLineKind { Delivery, WindowSurcharge, SmallOrder, FreeDelivery }
+enum class DeliveryFeeLineKind { Delivery, Courier, SmallOrder, FreeDelivery }
 
 data class DeliveryFeeLine(val kind: DeliveryFeeLineKind, val amount: String)
 
@@ -319,10 +288,10 @@ class DeliveryFeeChanged(val quote: DeliveryQuote?) : Exception("delivery fee ch
 class PromotionsChanged : Exception("promotions changed")
 
 /**
- * 114: the cart changed between the screen and the pay button (another shopper took stock, or a line went off
- * sale). Nothing was held or charged; the cart is re-read and says which line changed.
+ * 133: a line went off sale between the screen and the pay button (a size marked unavailable, or its shop paused or
+ * closed today). Nothing was charged; the cart is re-read and says which line changed.
  */
-class StockChanged : Exception("stock changed")
+class ItemUnavailable : Exception("item unavailable")
 
 /** The delivery address has no phone a driver can call (`phone_required`). Nothing was written or charged. */
 class PhoneRequired : Exception("phone required")
@@ -345,116 +314,64 @@ enum class PointsRefusal { BalanceChanged, ExceedTotal, CardRemainderTooSmall, P
 /** A points refusal, with the most points the server would accept when it said. */
 class PointsRefused(val reason: PointsRefusal, val maxPoints: Long?) : Exception("points refused: $reason")
 
-/** The one window chosen for an order: a slot ON A DAY (yyyy-mm-dd, Melbourne). */
-data class ChosenWindow(val slotId: String, val date: String)
-
-/**
- * One window a shopper may choose, on one day. No capacity and no "full": a window that is
- * taken is simply not here. [fee] is the order's delivery charge with it chosen; [surchargeAmount]
- * what it adds over a plain later day ("0.00" when nothing).
- */
-data class EffyWindow(
-    val slotId: String,
-    val date: String,
-    val startAt: String,
-    val endAt: String,
-    /** After this it can no longer be chosen. */
-    val cutoffAt: String,
-    val surchargeAmount: String,
-    val fee: DeliveryFee,
-)
-
-/** Why a day has nothing to choose. A later day is only ever [Full]. */
-enum class EffyDayClosed { NotDeliveryDay, Closed, Full }
-
-/** One day on offer: today (under "Same-day delivery") or a following delivery day ("Standard delivery"). */
-data class EffyDay(
-    val date: String,
-    val today: Boolean,
-    val windows: List<EffyWindow>,
-    val closedReason: EffyDayClosed?,
-    /**
-     * This day sold with no time (the business's "Any time" window). Chosen like any window; the
-     * order is then promised the day. Always null for today.
-     */
-    val anyTime: EffyWindow? = null,
-)
-
-/** "as soon as possible": the business's estimate and the one fee. No day. */
-data class EffyAsap(val estimate: String, val fee: DeliveryFee)
-
-/** Why no day has a window. The shopper reads one sentence for both. */
-enum class WindowsUnavailable { NoWindows, NoneDefined }
-
-/** The Effy windows for the whole order, as the quote offers them. */
-data class EffyWindows(val days: List<EffyDay>, val unavailable: WindowsUnavailable?, val asap: EffyAsap? = null) {
-    /**
-     * The chosen window as it is offered now - a timed one, or the day's Any time one; null when
-     * nothing is chosen or it is no longer offered.
-     */
-    fun find(chosen: ChosenWindow?): EffyWindow? =
-        chosen?.let { c ->
-            val day = days.firstOrNull { it.date == c.date }
-            day?.anyTime?.takeIf { it.slotId == c.slotId } ?: day?.windows?.firstOrNull { it.slotId == c.slotId }
-        }
-
-    /** Whether [chosen] is a day's Any time window: the order is then promised the day. */
-    fun isAnyTime(chosen: ChosenWindow?): Boolean =
-        chosen != null && days.firstOrNull { it.date == chosen.date }?.anyTime?.slotId == chosen.slotId
-
-    /** 0 for today, 1 for the first later day… -1 when the date is not offered. */
-    fun dayOffset(date: String): Int = days.indexOfFirst { it.date == date }
-}
-
 /** Who delivers an order. One per order, whatever number of suppliers fill it. */
 enum class DeliveryType { EFFY, COURIER }
 
-/** What an Effy order was sold: a time, a day with no time, or "as soon as possible". */
-enum class DeliveryPromise { WINDOW, DAY, ASAP }
+/** 133: how the shopper came to the day - kept the next delivery day, or chose a later one. */
+enum class DeliveryChoice { NEXT, CHOSEN }
+
+/** The order's delivery day (yyyy-mm-dd, Effy's clock) and how it was chosen. */
+data class ChosenDay(val date: String, val choice: DeliveryChoice)
 
 /**
- * What a courier order is told and charged. There is nothing to choose: no window, no day.
- *
- * [estimate] is the business's text ("2–4 business days") and is an estimate: it is only ever
- * printed through `courierLines` (DeliveryTypeWords.kt), which says so.
- *
- * [noWindowLeft]: the address IS one Effy delivers to, but no window is left and the business sends
- * such an order by courier - the shopper is told there are no windows first, then offered this.
+ * 133: Effy delivers. [nextDay] is the day the rule gives (before the cut-off today, else the next open day);
+ * [cutoffAt] is set only while that is today, for the countdown; [choosableDays] are the open, not-full days the
+ * shopper may choose instead, ascending, always containing [nextDay]; [fee] is the same whichever day.
  */
-data class CourierDelivery(val estimate: String, val fee: DeliveryFee, val noWindowLeft: Boolean)
+data class EffyDays(
+    val nextDay: String,
+    val cutoffAt: String?,
+    val choosableDays: List<String>,
+    val fee: DeliveryFee,
+) {
+    /** The next day, kept. */
+    val next: ChosenDay get() = ChosenDay(nextDay, DeliveryChoice.NEXT)
 
-/** Who delivers a placed order, and a courier's timeframe as it was sold. */
+    /** Choosing a day: the next day reads as kept, any other as chosen - the rule customer-web's `chooseDay` writes. */
+    fun choose(date: String): ChosenDay = ChosenDay(date, if (date == nextDay) DeliveryChoice.NEXT else DeliveryChoice.CHOSEN)
+
+    /**
+     * Carry the shopper's day across a new quote: a later day they chose stays while it is still choosable; otherwise
+     * the order is for the next day. The same rule as customer-web's `carryDay`.
+     */
+    fun carry(prev: ChosenDay?): ChosenDay =
+        if (prev?.choice == DeliveryChoice.CHOSEN && prev.date != nextDay && prev.date in choosableDays) prev else next
+
+    /** Days after the next day (0 = kept), for analytics; -1 when not offered. */
+    fun daysAfterNext(date: String): Int {
+        val i = choosableDays.indexOf(date)
+        return if (i < 0) -1 else i - choosableDays.indexOf(nextDay)
+    }
+}
+
+/** What a courier order is told and charged: the business's estimate (said only through `courierSentence`) and one fee. */
+data class CourierDelivery(val estimate: String, val fee: DeliveryFee)
+
+/** Who delivers a placed order: its day (Effy) or the estimate it was sold (courier). */
 data class OrderDelivery(
     val type: DeliveryType,
+    /** Effy: the delivery day (yyyy-mm-dd); null for a courier order. */
+    val date: String?,
     val courierEstimate: String?,
-    /** What an Effy order was sold; null for courier and orders from before 085 (a window). */
-    val promise: DeliveryPromise? = null,
-    /** The estimate an "as soon as possible" order was sold with. */
-    val asapEstimate: String? = null,
-    val tracking: OrderTracking? = null,
-    /** The latest move by back-office, and what the customer received; null when never moved. */
-    val moved: OrderDeliveryMove? = null,
 )
 
-/** Back-office moved the order to [to]; [compensation] is null when nothing was given. */
-data class OrderDeliveryMove(val to: DeliveryType, val compensation: CustomerCompensation?)
-
-/** What a customer received for a move to courier. [amount] is a wire amount ("2.50"). */
-sealed interface CustomerCompensation {
-    data class Points(val amount: String, val points: Int) : CustomerCompensation
-    data class Refund(val amount: String) : CustomerCompensation
-}
-
-/** How a customer follows a courier order: one link, or "sent by email" for several parcels. */
-sealed interface OrderTracking {
-    data class Link(val url: String, val courierName: String) : OrderTracking
-    data object ByEmail : OrderTracking
-}
+/** Why nobody can deliver: the address is not covered, or no delivery day is open (133). */
+enum class DeliveryRefusal { AddressNotCovered, NoDeliveryDay }
 
 /**
  * The delivery quote for a chosen address, shown before payment. When [serviced] is false nobody
- * delivers there. A serviced address answers exactly one of two things: [effyWindows] - the
- * windows to choose from - or [courier].
+ * delivers there ([refusal] says why). A serviced address answers exactly one of two things: [effy] - the next day and
+ * the days to choose from - or [courier].
  *
  * One fee for the order, and nothing here says how the order splits across suppliers.
  */
@@ -464,10 +381,12 @@ data class DeliveryQuote(
     val points: CheckoutPoints? = null,
     /** How much more the basket needs for free delivery; null when unset or reached. */
     val freeDeliveryRemainingAmount: String? = null,
-    /** Set exactly when Effy delivers: today and the next delivery days, and the windows open on each. */
-    val effyWindows: EffyWindows? = null,
-    /** Set exactly when a courier delivers the order; then there is nothing to choose. */
+    /** Set exactly when Effy delivers. */
+    val effy: EffyDays? = null,
+    /** Set exactly when a courier delivers the order; the shopper accepts it. */
     val courier: CourierDelivery? = null,
+    /** Set when nobody can deliver. */
+    val refusal: DeliveryRefusal? = null,
 ) {
     /**
      * Who delivers the order this quote is for. The quote says, and the same value is sent
@@ -477,43 +396,40 @@ data class DeliveryQuote(
         get() = when {
             !serviced -> null
             courier != null -> DeliveryType.COURIER
-            effyWindows != null -> DeliveryType.EFFY
+            effy != null -> DeliveryType.EFFY
             else -> null
         }
 
-    /**
-     * The delivery charge for what is chosen: the courier's fee, or the chosen window's. Null
-     * until a window is chosen - nothing to show yet.
-     * The same rule as customer-web's `chosenFee`; the server re-prices and refuses a mismatch.
-     */
-    fun feeFor(window: ChosenWindow?, asap: Boolean = false): DeliveryFee? {
-        if (!serviced) return null
-        // A courier delivers: One fee, already decided, whatever else is (not) chosen.
-        if (courier != null) return courier.fee
-        // "as soon as possible" has one fee whatever day it lands on.
-        if (asap) return effyWindows?.asap?.fee
-        return effyWindows?.find(window)?.fee
-    }
+    /** The order's one delivery charge: Effy's (the same whichever day) or the courier's. */
+    val fee: DeliveryFee?
+        get() = if (!serviced) null else courier?.fee ?: effy?.fee
 
     companion object {
-        val Unserviced = DeliveryQuote(serviced = false)
+        val Unserviced = DeliveryQuote(serviced = false, refusal = DeliveryRefusal.AddressNotCovered)
     }
 }
 
-/** Why the server refused a checkout over the delivery choice. */
+/** Why the server refused a checkout over delivery (133). Nothing was written or charged. */
 enum class DeliveryChoiceRefusal {
-    SlotRequired, SlotUnavailable, DateUnavailable, NoWindowsAvailable,
+    /** A kept day is no longer the next day, or a chosen day is no longer offered. */
+    DeliveryDayChanged,
 
-    /** Who delivers is not what the screen showed. Nothing was written or charged. */
+    /** The day reached its order limit. */
+    DayFull,
+
+    /** Who delivers is not what the screen showed. */
     DeliveryTypeChanged,
+
+    /** A courier order was not accepted. */
+    CourierNotAccepted,
+
+    /** No delivery day is open. */
+    NoDeliveryDay,
 }
 
 /**
- * The checkout was refused because the window the shopper chose cannot be honoured.
- * Nothing has been charged and no payment exists. [quote] is what is on offer now, when the server
- * sent it.
- *
- * A refusal never substitutes a window or a day. The shopper chooses again.
+ * The checkout was refused over delivery. Nothing has been charged and no payment exists. [quote] is what is on offer
+ * now, when the server sent it; the shopper confirms again.
  */
 class DeliveryChoiceRefused(
     val reason: DeliveryChoiceRefusal,
@@ -524,7 +440,7 @@ interface CheckoutRepository {
     /** Create/locate the pending order + PaymentIntent for the chosen address. */
     suspend fun createIntent(order: PlaceOrder): CheckoutIntent
     suspend fun confirm(orderId: String): Boolean
-    /** Quote delivery (serviceability + fee + same-day availability) for a chosen address. */
+    /** Quote delivery (who delivers, the delivery day or estimate, the fee) for a chosen address. */
     suspend fun quote(addressId: String): DeliveryQuote
 }
 
@@ -568,8 +484,6 @@ data class OrderSummary(
     val placedAt: String? = null,
     /** Where it is, server-derived (never recomputed here); null when the list did not say. */
     val stage: OrderStage? = null,
-    /** The arrival it was sold, said through the same wording twins as the receipt. */
-    val arrivals: List<ArrivalEstimate> = emptyList(),
     /** When the whole order had arrived (ISO); only once delivered. */
     val deliveredAt: String? = null,
     /** Up to a handful of item pictures; a null entry is an item with no picture. */

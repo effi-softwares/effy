@@ -45,7 +45,6 @@ import {
 import { createRefundRepository, createRefundService, finalizeSucceeded, type PaymentGateway } from "@effy/edge-shared/payments";
 import { hold as holdPoints } from "@effy/edge-shared/points";
 
-import { GATHER_COLLECTION } from "../planner/sql";
 import { demoPass } from "./parts";
 
 const RUN = process.env.CONTAINER_TESTS === "1";
@@ -80,7 +79,6 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
   let driverId: string;
   let googleCustomerId: string;
   let googleDriverId: string;
-  let realDriverId: string;
   const shopOf = async (set: "apple" | "google") => (await q(`SELECT id::text AS id FROM public.shop WHERE review_set = $1`, [set])).rows[0].id as string;
   const addCustomer = async (slot: ReviewSlot) => {
     const a = reviewAccount(slot)!;
@@ -100,7 +98,7 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
     holder.pool = new Pool({ connectionString: container.getConnectionUri() });
     await holder.pool.query(migrationSql());
     // The seed's two rows (db/seeds/129_review_demo.sql).
-    await q(LISTED_POSTCODE_FIXTURE_SQL, [null, DEMO_POSTCODE]);
+    await q(LISTED_POSTCODE_FIXTURE_SQL, [DEMO_POSTCODE]);
     await q(`UPDATE public.delivery_zone_postcode SET review_only = true WHERE postcode = $1`, [DEMO_POSTCODE]);
     await tx(async (c) => {
       await ensureReviewShop(c, "apple");
@@ -110,10 +108,6 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
     driverId = await addDriver("apple-driver-1");
     googleCustomerId = await addCustomer("google-customer");
     googleDriverId = await addDriver("google-driver-1");
-    // A real driver cleared everywhere and on duty: must never see demo work.
-    realDriverId = (await q(`INSERT INTO public.driver (cognito_sub, name, work_email, status) VALUES ('real-sub', 'Real', 'real@example.test', 'active') RETURNING id::text AS id`)).rows[0].id;
-    await q(`INSERT INTO public.driver_duty_session (driver_id) VALUES ($1)`, [realDriverId]);
-    await q(`INSERT INTO public.driver_zone_capability (driver_id, function, zone_id) VALUES ($1, 'collection', NULL), ($1, 'delivery', NULL)`, [realDriverId]);
     await tx(async (c) => {
       for (const slot of ["apple-customer", "apple-driver-1", "google-customer", "google-driver-1"] as const) await mark(c, slot, "admin-sub");
       const ends = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
@@ -141,103 +135,21 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
     expect((await q(`SELECT kind FROM public.coverage_for_postcode($1, true)`, [DEMO_POSTCODE])).rows[0].kind).toBe("effy");
   });
 
-  it("builds demo work: three orders at the set's own demo shop, a chilled one, one in two bags, a collection round open now", async () => {
-    expect(await demoPass(new Date())).toBeGreaterThan(0);
-    const appleShop = await shopOf("apple");
-    const set = (await q(`SELECT * FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL`, [driverId])).rows[0];
-    expect(set).toBeTruthy();
-    const round = (await q(
-      `SELECT dr.driver_id::text AS driver, dr.kind, public.round_opens_at(dr.kind, dr.deadline_at, dr.window_start_at) <= now() AS open
-         FROM public.driver_round dr WHERE dr.id = $1`, [set.collection_round_id])).rows[0];
-    expect(round).toMatchObject({ driver: driverId, kind: "collection", open: true });
-    const pkgs = (await q(
-      `SELECT sf.id, o.review, o.customer_id::text AS customer, sf.shop_id::text AS shop,
-              (SELECT count(*) FROM public.package_parcel p WHERE p.shop_fulfillment_id = sf.id AND p.voided_at IS NULL)::int AS bags,
-              EXISTS (SELECT 1 FROM public.order_item oi WHERE oi.order_id = o.id AND oi.storage_class = 'chilled') AS chilled
-         FROM public.round_package rp JOIN public.round_stop rs ON rs.id = rp.stop_id
-         JOIN public.shop_fulfillment sf ON sf.id = rp.shop_fulfillment_id JOIN public."order" o ON o.id = sf.order_id
-        WHERE rs.round_id = $1`, [set.collection_round_id])).rows;
-    expect(pkgs).toHaveLength(3);
-    expect(pkgs.every((p) => p.review === "demo_work" && p.customer === customerId && p.shop === appleShop)).toBe(true);
-    expect(pkgs.some((p) => p.chilled)).toBe(true);
-    expect(pkgs.some((p) => p.bags === 2)).toBe(true);
-    // No slot booking, no receipt: no window's room taken, nothing sent to the customer.
-    expect((await q(`SELECT count(*)::int AS n FROM public.delivery_slot_booking`)).rows[0].n).toBe(0);
-    expect((await q(`SELECT count(*)::int AS n FROM public.receipt_dispatch`)).rows[0].n).toBe(0);
+  it("133: the demo pass builds no driver work (the driver engine is spec C); it only ends finished sets", async () => {
+    expect(await demoPass()).toBe(0);
+    expect((await q(`SELECT count(*)::int AS n FROM public.driver_round`)).rows[0].n).toBe(0);
+    expect((await q(`SELECT count(*)::int AS n FROM public.review_demo_set WHERE ended_at IS NULL`)).rows[0].n).toBe(0);
   });
 
-  it("never mixes the two sets: the other set's driver works at its own shop, for its own customer, to its own people", async () => {
-    const googleShop = await shopOf("google");
-    const rows = (await q(
-      `SELECT ra.set_key, sf.shop_id::text AS shop, o.customer_id::text AS customer, o.delivery_address->>'recipientName' AS recipient
-         FROM public.review_demo_set s
-         JOIN public.review_account ra ON ra.driver_id = s.driver_id
-         JOIN public.round_stop rs ON rs.round_id = s.collection_round_id
-         JOIN public.round_package rp ON rp.stop_id = rs.id
-         JOIN public.shop_fulfillment sf ON sf.id = rp.shop_fulfillment_id
-         JOIN public."order" o ON o.id = sf.order_id
-        WHERE s.ended_at IS NULL`)).rows;
-    const google = rows.filter((r) => r.set_key === "google");
-    expect(google).toHaveLength(3);
-    expect(google.every((r) => r.shop === googleShop && r.customer === googleCustomerId)).toBe(true);
-    expect(google.map((r) => r.recipient).sort()).toEqual(REVIEW_SETS.google.recipients.map((r) => r.name).sort());
-    const apple = rows.filter((r) => r.set_key === "apple");
-    expect(apple.every((r) => r.shop !== googleShop && r.customer === customerId)).toBe(true);
-    expect(apple.map((r) => r.recipient).sort()).toEqual(REVIEW_SETS.apple.recipients.map((r) => r.name).sort());
-    // Each driver's round is theirs alone.
-    expect((await q(`SELECT DISTINCT driver_id::text AS d FROM public.driver_round WHERE status IN ('planned', 'in_progress') ORDER BY 1`)).rows.map((r) => r.d).sort())
-      .toEqual([driverId, googleDriverId].sort());
-  });
-
-  it("one set switched off makes nothing new for it, and leaves the other set alone", async () => {
+  it("the two sets never meet: each its own demo shop and accounts; one switched off leaves the other on", async () => {
+    expect(await shopOf("apple")).not.toBe(await shopOf("google"));
+    const ids = async (set: string) => (await q(
+      `SELECT coalesce(driver_id, customer_id)::text AS id FROM public.review_account WHERE slot LIKE $1 || '-%' ORDER BY 1`, [set])).rows.map((r) => r.id);
+    expect(await ids("apple")).toEqual([customerId, driverId].sort());
+    expect(await ids("google")).toEqual([googleCustomerId, googleDriverId].sort());
     await tx((c) => setAccessOff(c, "google", "admin-sub"));
-    const open = (await q(`SELECT id::text AS id FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL`, [googleDriverId])).rows[0];
-    await q(`UPDATE public.driver_round SET status = 'cancelled' WHERE id = (SELECT collection_round_id FROM public.review_demo_set WHERE id = $1)`, [open.id]);
-    await q(`UPDATE public.review_demo_set SET ended_at = now(), end_reason = 'reset' WHERE id = $1`, [open.id]);
-    await demoPass(new Date());
-    expect((await q(`SELECT count(*)::int AS n FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL`, [googleDriverId])).rows[0].n).toBe(0);
-    expect((await q(`SELECT count(*)::int AS n FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL`, [driverId])).rows[0].n).toBe(1);
-  });
-
-  it("keeps demo work from every real reader: planning, the review customer's own orders", async () => {
-    const gathered = (await q(GATHER_COLLECTION, [null])).rows.map((r) => r.package_id);
-    const demo = (await q(`SELECT sf.id FROM public.shop_fulfillment sf JOIN public.shop s ON s.id = sf.shop_id WHERE s.is_demo`)).rows.map((r) => r.id);
-    expect(gathered.filter((id) => demo.includes(id))).toEqual([]);
-    const realOnes = (await q(`SELECT count(*)::int AS n FROM public."order" o WHERE ${realOrderSql("o")}`)).rows[0].n;
-    expect(realOnes).toBe(0);
-    const shownToCustomer = (await q(`SELECT count(*)::int AS n FROM public."order" o WHERE o.customer_id = $1 AND ${notDemoWorkSql("o")}`, [customerId])).rows[0].n;
-    expect(shownToCustomer).toBe(0);
-    const realPackages = (await q(`SELECT count(*)::int AS n FROM public.shop_fulfillment sf WHERE ${realPackageSql("sf.shop_id")}`)).rows[0].n;
-    expect(realPackages).toBe(0);
-    expect((await q(`SELECT count(*)::int AS n FROM public.driver_round WHERE driver_id = $1`, [realDriverId])).rows[0].n).toBe(0);
-  });
-
-  it("once every parcel is picked up, the same driver gets the delivery round, open now", async () => {
-    const set = (await q(`SELECT * FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL`, [driverId])).rows[0];
-    await q(`UPDATE public.round_package rp SET state = 'picked_up' FROM public.round_stop rs
-              WHERE rs.id = rp.stop_id AND rs.round_id = $1 AND rs.kind = 'shop_pickup'`, [set.collection_round_id]);
-    await demoPass(new Date());
-    const after = (await q(`SELECT * FROM public.review_demo_set WHERE id = $1`, [set.id])).rows[0];
-    expect(after.delivery_round_id).toBeTruthy();
-    const round = (await q(
-      `SELECT dr.driver_id::text AS driver, public.round_opens_at(dr.kind, dr.deadline_at, dr.window_start_at) <= now() AS open,
-              (SELECT count(*)::int FROM public.round_stop rs WHERE rs.round_id = dr.id AND rs.kind = 'customer_drop') AS drops
-         FROM public.driver_round dr WHERE dr.id = $1`, [after.delivery_round_id])).rows[0];
-    expect(round).toEqual({ driver: driverId, open: true, drops: 3 });
-  });
-
-  it("keeps a demo round's due time ahead, and replaces an idle set", async () => {
-    const set = (await q(`SELECT * FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL`, [driverId])).rows[0];
-    await q(`UPDATE public.driver_round SET deadline_at = now() - interval '1 hour' WHERE id = $1`, [set.delivery_round_id]);
-    await demoPass(new Date());
-    expect((await q(`SELECT deadline_at > now() AS ahead FROM public.driver_round WHERE id = $1`, [set.delivery_round_id])).rows[0].ahead).toBe(true);
-    await q(`UPDATE public.driver_round SET updated_at = now() - interval '13 hours' WHERE id IN ($1, $2)`, [set.collection_round_id, set.delivery_round_id]);
-    await q(`UPDATE public.review_demo_set SET last_touched_at = now() - interval '13 hours', created_at = now() - interval '13 hours' WHERE id = $1`, [set.id]);
-    await demoPass(new Date());
-    const old = (await q(`SELECT end_reason FROM public.review_demo_set WHERE id = $1`, [set.id])).rows[0];
-    expect(old.end_reason).toBe("idle");
-    expect((await q(`SELECT status FROM public.driver_round WHERE id = $1`, [set.delivery_round_id])).rows[0].status).toBe("cancelled");
-    expect((await q(`SELECT count(*)::int AS n FROM public.review_demo_set WHERE driver_id = $1 AND ended_at IS NULL`, [driverId])).rows[0].n).toBe(1);
+    const on = async (set: string) => (await q(`SELECT public.review_access_on($1) AS on`, [set])).rows[0].on;
+    expect([await on("apple"), await on("google")]).toEqual([true, false]);
   });
 
   it("tops up points, saves the demo address, and prepares the three orders the customer can see", async () => {
@@ -261,14 +173,18 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
     // Done twice, nothing doubles.
     const again = await tx((c) => ensureHistory(c, customerId, new Date()));
     expect(again.made).toBe(0);
+    // Prepared history is never a real order, and never counts toward a delivery day.
+    expect((await q(`SELECT count(*)::int AS n FROM public."order" o WHERE ${realOrderSql("o")}`)).rows[0].n).toBe(0);
+    expect((await q(`SELECT count(*)::int AS n FROM public."order" o WHERE o.customer_id = $1 AND ${notDemoWorkSql("o")}`, [customerId])).rows[0].n).toBe(3);
+    expect((await q(`SELECT count(*)::int AS n FROM public.shop_fulfillment sf WHERE ${realPackageSql("sf.shop_id")}`)).rows[0].n).toBe(0);
   });
 
   it("a review order finalizes with no package, spends its points, and is cancelled with them returned", async () => {
     const orderId = (await q(
       `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address,
-                                   delivery_type, delivery_type_reason, delivery_promise, points_used, points_cents_per_point,
+                                   delivery_type, delivery_date, delivery_choice, points_used, points_cents_per_point,
                                    points_value_amount, review)
-       VALUES ($1, 'EFY-RVW001', 'pending_payment', 12, 12, '{}'::jsonb, 'effy', 'in_coverage', 'day', 1200, 1, 12, 'order')
+       VALUES ($1, 'EFY-RVW001', 'pending_payment', 12, 12, '{}'::jsonb, 'effy', current_date + 1, 'next', 1200, 1, 12, 'order')
        RETURNING id::text AS id`, [customerId])).rows[0].id;
     const before = Number((await q(`SELECT public.points_usable($1, now()) AS n`, [customerId])).rows[0].n);
     await tx(async (c) => {

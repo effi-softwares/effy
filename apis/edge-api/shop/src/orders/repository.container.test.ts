@@ -31,8 +31,6 @@ vi.mock("@effy/edge-shared", async () => {
 
 vi.mock("@effy/edge-shared/live", () => ({ announce: vi.fn(), announceMoves: vi.fn(), announceOrder: vi.fn() }));
 
-import { bookConsignment } from "@effy/edge-shared/delivery";
-
 import { addNote, applyPicks, listOrders, readOrder, replaceTags } from "./repository";
 import { parseOrderListQuery } from "./service";
 import { orderActivitySource } from "../activity/sources";
@@ -40,10 +38,6 @@ import type { Actor } from "../fulfillments/service";
 import { toListDTO, toOrderDTO } from "./handler-support";
 import { readPickLists } from "../pick-lists/repository";
 import { readTodayEvents } from "../today/repository";
-import { listQueue, readDetail } from "../fulfillments/repository";
-import { courierHandover } from "../fulfillments/service";
-import { createFirstParcels } from "@effy/edge-shared/labels";
-import { toQueueDTO } from "../fulfillments/handler-support";
 
 const RUN = process.env.CONTAINER_TESTS === "1";
 
@@ -95,7 +89,6 @@ describe.skipIf(!RUN)("shop order console - against real PostgreSQL and the real
     total?: number;
     status?: string;
     placedMinutesAgo?: number;
-    method?: "same_day" | "standard";
     lines?: { name: string; price: number; qty: number }[];
   }): Promise<{ fulfillmentId: string; orderId: string; itemIds: string[] }> {
     const shop = opts.shop ?? SHOP;
@@ -104,8 +97,8 @@ describe.skipIf(!RUN)("shop order console - against real PostgreSQL and the real
     const total = opts.total ?? subtotal;
     const o = await pool.query<{ id: string }>(
       `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount,
-         delivery_fee_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_type_reason)
-       VALUES ($1,$2,'paid',$3,$4,$5,$6::jsonb, now() - make_interval(mins => $7), 'effy', 'in_coverage')
+         delivery_fee_amount, grand_total_amount, delivery_address, placed_at, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1,$2,'paid',$3,$4,$5,$6::jsonb, now() - make_interval(mins => $7), 'effy', current_date + 1, 'next')
        RETURNING id`,
       [CUST, opts.number, subtotal, total - subtotal, total,
         JSON.stringify({ recipientName: opts.recipient, line1: "1 St", city: "Melbourne", postalCode: "3000", country: "AU" }),
@@ -133,9 +126,9 @@ SELECT id FROM p`,
       itemIds.push(oi.rows[0]!.id);
     }
     const f = await pool.query<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount, delivery_method)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-      [orderId, shop, opts.status ?? "received", lines.reduce((c, l) => c + l.qty, 0), subtotal, opts.method ?? "standard"],
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [orderId, shop, opts.status ?? "received", lines.reduce((c, l) => c + l.qty, 0), subtotal],
     );
     return { fulfillmentId: f.rows[0]!.id, orderId, itemIds };
   }
@@ -425,33 +418,23 @@ SELECT id FROM p`,
 
   // Who takes the package away.
 
-  /** Every kind of package, in this shop; `window` gives its captured delivery row a slot the shop never reads. */
+  /** Every kind of order, in this shop: Effy today, Effy on a later day, courier. */
   async function threeKinds() {
-    const slot = (
-      await pool.query<{ id: string }>(
-        // One window, reused: a window's times are unique.
-        `INSERT INTO public.delivery_slot (start_time, end_time, cutoff_time, capacity, updated_by)
-         VALUES ('16:00', '18:00', '14:00', 9, 'test')
-         ON CONFLICT (start_time, end_time) DO UPDATE SET updated_by = 'test' RETURNING id`,
-      )
-    ).rows[0]!.id;
-    const make = async (number: string, type: "effy" | "courier", method: "same_day" | "standard", window: boolean) => {
-      const o = await order({ number, recipient: number, method });
+    const make = async (number: string, type: "effy" | "courier", daysAhead: number) => {
+      const o = await order({ number, recipient: number });
       await pool.query(
-        `INSERT INTO public.order_package_delivery (order_id, shop_id, method, promised_from, promised_to, slot_id, window_start, window_end)
-         VALUES ($1, $2, $3, CURRENT_DATE, CURRENT_DATE, $4, $5, $6)`,
-        [o.orderId, SHOP, method, window ? slot : null, window ? new Date("2026-10-08T05:00:00Z") : null, window ? new Date("2026-10-08T07:00:00Z") : null],
-      );
-      await pool.query(
-        `UPDATE public."order" SET delivery_type = $2, delivery_type_reason = $3, courier_estimate = $4 WHERE id = $1`,
-        [o.orderId, type, type === "effy" ? "in_coverage" : "out_of_coverage", type === "courier" ? "2–4 business days" : null],
+        `UPDATE public."order" SET delivery_type = $2,
+                delivery_date = CASE WHEN $2 = 'effy' THEN current_date + $3::int END,
+                delivery_choice = CASE WHEN $2 = 'effy' THEN 'chosen' END,
+                courier_estimate = CASE WHEN $2 = 'courier' THEN 'usually 3-5 business days' END WHERE id = $1`,
+        [o.orderId, type, daysAhead],
       );
       return o;
     };
     return {
-      "EFY-K1 Effy today": await make("EFY-K1", "effy", "same_day", true),
-      "EFY-K2 Effy later day": await make("EFY-K2", "effy", "standard", true),
-      "EFY-K3 courier": await make("EFY-K3", "courier", "standard", false),
+      "EFY-K1 Effy today": await make("EFY-K1", "effy", 0),
+      "EFY-K2 Effy later day": await make("EFY-K2", "effy", 3),
+      "EFY-K3 courier": await make("EFY-K3", "courier", 0),
     };
   }
   const EXPECTED = { "EFY-K1": "effy_driver", "EFY-K2": "effy_driver", "EFY-K3": "courier" };
@@ -479,7 +462,7 @@ SELECT id FROM p`,
     expect((await listOrders(SHOP, parseOrderListQuery({ deliveredBy: "courier" }))).counts.all).toBe(1);
   });
 
-  it("079 - ⚠ what the shop is sent says who takes it and NOTHING else about delivery: no window, day, estimate or fee", async () => {
+  it("079 / 133 - ⚠ what the shop is sent says who takes it and NOTHING else about delivery: no estimate, choice or fee", async () => {
     const made = await threeKinds();
     const list = await listOrders(SHOP, parseOrderListQuery({}));
     const wire = [
@@ -490,132 +473,9 @@ SELECT id FROM p`,
     ];
     const text = JSON.stringify(wire);
     expect(text).toMatch(/"deliveredBy":"courier"/);
-    // The window, estimate, reason and slot exist in the database; none may reach the shop.
-    expect(text).not.toMatch(/2026-10-08T0[57]|window|slot|promised|business days|estimate|in_coverage|out_of_coverage|deliveryFee|delivery_fee/i);
+    // The estimate and the choice exist in the database; none may reach the shop.
+    expect(text).not.toMatch(/window|slot|promised|business days|estimate|chosen|deliveryChoice|deliveryFee|delivery_fee/i);
   });
 
-  // Pickup from the supplier.
 
-  /** One courier order filled by both shops, each parcel collected from its shop. */
-  async function supplierPickupOrder() {
-    await pool.query(`TRUNCATE public.courier_service CASCADE`);
-    const svc = (
-      await pool.query<{ id: string }>(
-        `INSERT INTO public.courier_service (courier_name, service_name, estimate_text, max_business_days,
-                                             pickup_weekdays, pickup_cutoff, collects_from_supplier, status, is_default, updated_by)
-         VALUES ('Test Courier', 'Parcel', '2–4 business days', 5, '{1,2,3,4,5}', '14:00', true, 'active', true, 'test')
-         RETURNING id::text AS id`,
-      )
-    ).rows[0]!.id;
-    const mine = await order({ number: "EFY-P1", recipient: "Pat", status: "ready_for_pickup" });
-    const theirs = await pool.query<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount, delivery_method)
-       VALUES ($1, $2, 'ready_for_pickup', 1, 5, 'standard') RETURNING id`,
-      [mine.orderId, OTHER_SHOP],
-    );
-    await pool.query(
-      `UPDATE public."order" SET delivery_type = 'courier', delivery_type_reason = 'out_of_coverage',
-              courier_estimate = '2–4 business days', courier_service_id = $2, courier_collection = 'supplier'
-        WHERE id = $1`,
-      [mine.orderId, svc],
-    );
-    return { svc, mine: mine.fulfillmentId, theirs: theirs.rows[0]!.id, orderId: mine.orderId };
-  }
-  const SHOP_ACTOR = { sub: "sub-staff", shopId: SHOP, staffId: STAFF };
-
-  it("⚠ 080 P4 - each supplier sees its OWN courier pickup, and hands over only its own once booked", async () => {
-    const o = await supplierPickupOrder();
-
-    // Not booked yet: the shop is told a courier will collect, nothing more.
-    const before = (await listOrders(SHOP, parseOrderListQuery({}))).items.find((r) => r.id === o.mine)!;
-    expect(before.courierPickup).toMatchObject({ state: "arranging", courierName: "Test Courier", serviceName: "Parcel", pickupDate: null });
-    await expect(courierHandover(SHOP_ACTOR, o.mine, null)).rejects.toMatchObject({ kind: "conflict" });
-    // Another shop's parcel is indistinguishable from a missing one.
-    await expect(courierHandover(SHOP_ACTOR, o.theirs, null)).rejects.toMatchObject({ kind: "not_found" });
-
-    const now = new Date();
-    const day = new Date(now.getTime() + 2 * 86_400_000).toISOString().slice(0, 10);
-    await withTx((tx) => bookConsignment(tx, {
-      packageId: o.mine, serviceId: o.svc, reference: "REF-MINE", trackingUrl: "https://track.example.test/REF-MINE",
-      labelKey: `courier-label/${o.mine}/label.pdf`, pickup: { date: day, from: "13:00", to: "15:00" },
-      actor: { kind: "staff", sub: "staff-1" }, now,
-    }));
-    await withTx((tx) => bookConsignment(tx, {
-      packageId: o.theirs, serviceId: o.svc, reference: "REF-THEIRS", trackingUrl: "https://track.example.test/REF-THEIRS",
-      pickup: { date: day, from: "09:00", to: "11:00" }, actor: { kind: "staff", sub: "staff-1" }, now,
-    }));
-
-    const booked = await readOrder(o.mine, SHOP);
-    expect(booked.courierPickup).toEqual({
-      state: "booked", pickupDate: day, pickupFrom: "13:00", pickupTo: "15:00", courierName: "Test Courier",
-      serviceName: "Parcel", reference: "REF-MINE", labelUrl: `https://signed.example/courier-label/${o.mine}/label.pdf`,
-    });
-    // The same on the fulfilment queue.
-    expect((await listQueue(SHOP, "completed")).find((r) => r.id === o.mine)?.promise.courierPickup?.pickupFrom).toBe("13:00");
-
-    // The parcel's bags (bag 1 is made at payment, which this fixture skips).
-    await createFirstParcels(pool, { packageIds: [o.mine] });
-    const after = await courierHandover(SHOP_ACTOR, o.mine, null);
-    expect(after.status).toBe("collected");
-    expect(after.promise.courierPickup?.state).toBe("handed_over");
-    // A repeat is the same answer, not an error.
-    expect((await courierHandover(SHOP_ACTOR, o.mine, null)).status).toBe("collected");
-
-    // With the carrier, never At hub.
-    const view = (await readOrder(o.mine, SHOP)).statusView;
-    expect(view.status).toBe("with_carrier");
-    const facts = await pool.query(
-      `SELECT (SELECT count(*) FROM public.carrier_handoff WHERE shop_fulfillment_id = $1)::int AS handoffs,
-              (SELECT count(*) FROM public.round_package WHERE shop_fulfillment_id = $1)::int AS driver_work,
-              (SELECT state FROM public.courier_consignment WHERE shop_fulfillment_id = $1) AS state`,
-      [o.mine],
-    );
-    expect(facts.rows[0]).toEqual({ handoffs: 1, driver_work: 0, state: "handed_over" });
-    // One hand-over row per bag, by shop staff, by hand; the repeat added none.
-    const bags = await pool.query(
-      `SELECT step, actor_kind, shop_staff_id, handover_method, parcel_id IS NOT NULL AS per_bag
-         FROM public.package_handover WHERE shop_fulfillment_id = $1`,
-      [o.mine],
-    );
-    expect(bags.rows).toEqual([{ step: "courier_handover", actor_kind: "shop_staff", shop_staff_id: STAFF, handover_method: "manual", per_bag: true }]);
-    // The other shop's parcel is untouched.
-    expect((await readOrder(o.theirs, OTHER_SHOP)).courierPickup?.state).toBe("booked");
-  });
-
-  it("⚠ 080 P12 - what a shop is sent about a courier pickup: never the fee, the estimate, a tracking link or the other parcel", async () => {
-    const o = await supplierPickupOrder();
-    const now = new Date();
-    for (const [id, ref] of [[o.mine, "REF-MINE"], [o.theirs, "REF-THEIRS"]] as const) {
-      await withTx((tx) => bookConsignment(tx, {
-        packageId: id, serviceId: o.svc, reference: ref, trackingUrl: `https://track.example.test/${ref}`,
-        actor: { kind: "staff", sub: "staff-1" }, now,
-      }));
-    }
-    await pool.query(`UPDATE public."order" SET delivery_fee_amount = 12.34 WHERE id = $1`, [o.orderId]);
-    const wire = JSON.stringify([
-      toListDTO(await listOrders(SHOP, parseOrderListQuery({}))),
-      toOrderDTO(await readOrder(o.mine, SHOP)),
-      await readTodayEvents(SHOP),
-      (await readPickLists(SHOP)).lists,
-      toQueueDTO(await listQueue(SHOP, "completed")),
-      await readDetail(o.mine, SHOP, STAFF),
-    ]);
-    expect(wire).toContain("REF-MINE");
-    expect(wire).not.toMatch(/REF-THEIRS|track\.example|trackingUrl|business days|estimate|12\.34|deliveryFee|Shop Two/i);
-  });
-
-  async function withTx<T>(fn: (tx: import("pg").PoolClient) => Promise<T>): Promise<T> {
-    const c = await pool.connect();
-    try {
-      await c.query("BEGIN");
-      const out = await fn(c);
-      await c.query("COMMIT");
-      return out;
-    } catch (e) {
-      await c.query("ROLLBACK");
-      throw e;
-    } finally {
-      c.release();
-    }
-  }
 });

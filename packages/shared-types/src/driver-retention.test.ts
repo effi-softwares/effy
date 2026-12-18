@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, addYears, DRIVER_PERSONAL_DAYS, DRIVER_RETENTION_SENTENCE, DRIVER_WORK_YEARS } from "./driver-retention";
+import { addDays } from "./delivery-day";
+import { addYears, DRIVER_PERSONAL_DAYS, DRIVER_RETENTION_SENTENCE, DRIVER_WORK_YEARS } from "./driver-retention";
 
 describe("131 driver retention", () => {
   it("states the operator's periods", () => {

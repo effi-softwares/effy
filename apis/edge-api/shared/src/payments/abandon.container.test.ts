@@ -61,17 +61,6 @@ async function checkout(opts: { intent?: boolean } = {}): Promise<Seeded> {
      VALUES ($1, $2, $3, 5, 'held', now() + interval '10 minutes')`,
     [promotionId, customerId, orderId],
   );
-  const slot = (
-    await one<{ id: string }>(
-      `INSERT INTO public.delivery_slot (start_time, end_time, cutoff_time, capacity, updated_by) VALUES ('10:00', '12:00', '09:00', 5, 'test')
-       ON CONFLICT (start_time, end_time) DO UPDATE SET capacity = 5 RETURNING id::text AS id`,
-    )
-  ).id;
-  await pool.query(
-    `INSERT INTO public.delivery_slot_booking (slot_id, delivery_date, order_id, state, held_until, window_start, window_end)
-     VALUES ($1, current_date + 1, $2, 'held', now() + interval '10 minutes', now() + interval '1 day', now() + interval '1 day 2 hours')`,
-    [slot, orderId],
-  );
   return { customerId, orderId };
 }
 
@@ -90,13 +79,12 @@ function gateway(answer: IntentStatus | Error) {
 }
 
 const state = async (orderId: string) =>
-  one<{ order: string; payment: string | null; points: string; use: string; reason: string | null; booking: string }>(
+  one<{ order: string; payment: string | null; points: string; use: string; reason: string | null }>(
     `SELECT o.status AS order,
             (SELECT status FROM public.payment WHERE order_id = o.id) AS payment,
             (SELECT state FROM public.points_hold WHERE order_id = o.id) AS points,
             (SELECT status FROM public.promotion_use WHERE order_id = o.id) AS use,
-            (SELECT release_reason FROM public.promotion_use WHERE order_id = o.id) AS reason,
-            (SELECT state FROM public.delivery_slot_booking WHERE order_id = o.id) AS booking
+            (SELECT release_reason FROM public.promotion_use WHERE order_id = o.id) AS reason
        FROM public."order" o WHERE o.id = $1`,
     [orderId],
   );
@@ -114,7 +102,7 @@ d("113 - abandoning an unpaid order", () => {
     await container?.stop();
   });
 
-  it("cancels the payment first, then frees the points, the code and the delivery place", async () => {
+  it("cancels the payment first, then frees the points and the code (and so its place in its day)", async () => {
     const s = await checkout();
     const { gw, calls } = gateway("canceled");
     const r = await abandonOrder({ gateway: gw, transact, q: pool }, s.orderId);
@@ -122,7 +110,7 @@ d("113 - abandoning an unpaid order", () => {
     expect(r.outcome).toMatchObject({ applied: true, customerSub: expect.stringMatching(/^ab-/), pointsReleased: true });
     expect(calls).toEqual([expect.stringMatching(/^pi_ab-/)]);
     expect(await state(s.orderId)).toEqual({
-      order: "abandoned", payment: "canceled", points: "released", use: "released", reason: "expired", booking: "released",
+      order: "abandoned", payment: "canceled", points: "released", use: "released", reason: "expired",
     });
   });
 
@@ -145,7 +133,7 @@ d("113 - abandoning an unpaid order", () => {
     for (const answer of ["requires_action", "requires_payment"] as const) {
       const s = await checkout();
       expect((await abandonOrder({ gateway: gateway(answer).gw, transact, q: pool }, s.orderId)).result).toBe("in_progress");
-      expect(await state(s.orderId)).toMatchObject({ order: "pending_payment", points: "held", use: "held", booking: "held" });
+      expect(await state(s.orderId)).toMatchObject({ order: "pending_payment", points: "held", use: "held" });
     }
   });
 

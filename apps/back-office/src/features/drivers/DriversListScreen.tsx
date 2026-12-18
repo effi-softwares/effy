@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useSearch } from "@tanstack/react-router"
+import { useSearch } from "@tanstack/react-router"
 import { CircleAlert, UserX } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@effy/design-system/ui"
 import type { AdminDriverListItem } from "@effy/shared-types"
 import {
   DataTable,
-  Facet,
   ListPage,
   listQueryOptions,
   SearchBox,
@@ -21,15 +20,12 @@ import { useSessionRoles } from "@/features/auth/useSessionRoles"
 
 import { CreateDriverDialog } from "./components/CreateDriverDialog"
 import { DutyPanel } from "./components/DutyPanel"
-import { ReadinessPanel } from "./components/ReadinessPanel"
 import { canManageDrivers } from "./access"
 import { BLOCKED_LABEL, DRIVER_LIST_VIEWS, driversList, STATUS_LABEL, type DriverListView } from "./model"
-import { readinessQuery, zonesQuery } from "./queries"
 import { fetchDriverPage, fetchDriverViews } from "./repo"
 import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 
-/** `readiness` is not a slice of the register but its own panel, chosen from the same select. */
-type View = DriverListView | "readiness"
+type View = DriverListView
 
 const VIEW_LABEL: Record<View, string> = {
   employed: "All employed",
@@ -37,7 +33,6 @@ const VIEW_LABEL: Record<View, string> = {
   suspended: "Suspended",
   offboarded: "Offboarded",
   everyone: "Everyone, incl. leavers",
-  readiness: "Readiness",
 }
 
 const KEY = ["drivers"] as const
@@ -84,26 +79,14 @@ const columns: EffyColumnDef<AdminDriverListItem>[] = [
     meta: { label: "Work email", priority: 2 },
   },
   {
-    id: "cleared",
-    header: "Cleared for",
-    cell: ({ row }) => {
-      const c = row.original.capabilitySummary
-      if (c.total === 0) return <span className="font-medium">Nothing yet</span>
-      const what = c.functions.length === 2 ? "Collect + deliver" : c.functions[0] === "collection" ? "Collect" : "Deliver"
-      const where = c.coversEveryZone ? "every zone" : `${c.total} grant${c.total === 1 ? "" : "s"}`
-      return (
-        <>
-          {what} <span className="text-muted-foreground">· {where}</span>
-        </>
-      )
-    },
-    meta: { label: "Cleared for" },
-  },
-  {
     id: "duty",
     header: "Duty",
     cell: ({ row }) =>
-      row.original.dutyState === "on_duty" ? <DotWord tone="busy">On duty</DotWord> : <DotWord tone="off">Off duty</DotWord>,
+      row.original.dutyState === "on_duty" ? (
+        <DotWord tone="busy">On duty</DotWord>
+      ) : (
+        <DotWord tone="off">Off duty</DotWord>
+      ),
     meta: { label: "Duty", phone: "trail" },
   },
   {
@@ -111,7 +94,11 @@ const columns: EffyColumnDef<AdminDriverListItem>[] = [
     header: "Employment",
     cell: ({ row }) => {
       const s = row.original.status
-      return <StatusWord tone={s === "active" ? "done" : s === "suspended" ? "problem" : "quiet"}>{STATUS_LABEL[s]}</StatusWord>
+      return (
+        <StatusWord tone={s === "active" ? "done" : s === "suspended" ? "problem" : "quiet"}>
+          {STATUS_LABEL[s]}
+        </StatusWord>
+      )
     },
     meta: { label: "Employment", priority: 2, phone: "badge" },
   },
@@ -120,35 +107,22 @@ const columns: EffyColumnDef<AdminDriverListItem>[] = [
 export function DriversListScreen() {
   const canManage = canManageDrivers(useSessionRoles())
   const search = useSearch({ strict: false }) as Record<string, unknown>
-  const navigate = useNavigate()
-  const readiness = search.panel === "readiness"
   const state = useListState(driversList, search)
   const input = { key: KEY, list: driversList, view: state.view, fetch: fetchDriverPage }
-  const query = useQuery({ ...listQueryOptions(input), enabled: !readiness })
-  useTourPage("drivers", { status: readiness ? "ready" : tourStatus(query) })
-  const views = useQuery({
-    ...viewsQueryOptions({ key: KEY, list: driversList, view: state.view, except: ["view"], fetch: fetchDriverViews }),
-    enabled: !readiness,
-  })
-  const zones = useQuery(zonesQuery())
-  const blocked = useQuery(readinessQuery()).data?.blocked.length
-  const view: View = readiness ? "readiness" : (state.view.filters.view ?? "employed")
+  const query = useQuery(listQueryOptions(input))
+  useTourPage("drivers", { status: tourStatus(query) })
+  const views = useQuery(
+    viewsQueryOptions({ key: KEY, list: driversList, view: state.view, except: ["view"], fetch: fetchDriverViews }),
+  )
+  const view: View = state.view.filters.view ?? "employed"
 
   const viewSelect = (
-    <ViewSelect tour="drivers.views"
+    <ViewSelect
+      tour="drivers.views"
       label="Driver views"
       value={view}
-      onChange={(v) => {
-        if (v === "readiness") return void navigate({ to: ".", search: { panel: "readiness" } as never })
-        if (readiness) return void navigate({ to: ".", search: (v === "employed" ? {} : { view: v }) as never })
-        state.setFilter("view", v === "employed" ? undefined : v)
-      }}
-      options={([...DRIVER_LIST_VIEWS, "readiness"] as const).map((v) => ({
-        value: v,
-        label: VIEW_LABEL[v],
-        count: v === "readiness" ? blocked || undefined : views.data?.views[v],
-        attention: v === "readiness",
-      }))}
+      onChange={(v) => state.setFilter("view", v === "employed" ? undefined : v)}
+      options={DRIVER_LIST_VIEWS.map((v) => ({ value: v, label: VIEW_LABEL[v], count: views.data?.views[v] }))}
     />
   )
 
@@ -158,45 +132,41 @@ export function DriversListScreen() {
         <>
           <PageHeader
             title="Drivers"
-            description="Effy's drivers, whether they are cleared to work, and any incidents on the road."
+            description="Effy's drivers, whether they can be given work, and who is on duty now."
             actions={canManage ? <CreateDriverDialog /> : undefined}
           />
           <DutyPanel />
         </>
       }
     >
-      {readiness ? (
-        <>
-          <div className="flex flex-wrap items-center gap-2">{viewSelect}</div>
-          <ReadinessPanel />
-        </>
-      ) : (
-        <DataTable
-          app="back-office"
-          label="Drivers"
-          list={driversList}
-          state={state}
-          columns={columns}
-          query={query}
-          queryInput={input}
-          viewFilters={["view"]}
-          rowHref={(d) => ({ to: "/drivers/$driverId", params: { driverId: d.id } })}
-          empty={{ icon: UserX, title: "No drivers yet", description: "Add the first one to give them a sign-in for the driver app." }}
-          toolbar={
-            <>
-              {viewSelect}
-              <Facet
-                label="Zone"
-                anyLabel="Any zone"
-                value={state.view.filters.zoneId ?? null}
-                onChange={(v) => state.setFilter("zoneId", v ?? undefined)}
-                options={(zones.data ?? []).map((z) => ({ value: z.id, label: z.name }))}
-              />
-              <SearchBox tour="drivers.search" label="Search drivers" placeholder="Search by name or work email…" value={state.draftQ} onChange={state.setQ} />
-            </>
-          }
-        />
-      )}
+      <DataTable
+        app="back-office"
+        label="Drivers"
+        list={driversList}
+        state={state}
+        columns={columns}
+        query={query}
+        queryInput={input}
+        viewFilters={["view"]}
+        rowHref={(d) => ({ to: "/drivers/$driverId", params: { driverId: d.id } })}
+        empty={{
+          icon: UserX,
+          title: "No drivers yet",
+          description: "Add the first one to give them a sign-in for the driver app.",
+        }}
+        toolbar={
+          <>
+            {viewSelect}
+            <SearchBox
+              tour="drivers.search"
+              label="Search drivers"
+              placeholder="Search by name or work email…"
+              value={state.draftQ}
+              onChange={state.setQ}
+            />
+          </>
+        }
+      />
     </ListPage>
   )
 }

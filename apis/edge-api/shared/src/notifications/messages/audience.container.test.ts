@@ -20,8 +20,6 @@ let container: StartedPostgreSqlContainer;
 let pool: Pool;
 let transact: Transactor;
 let n = 0;
-const ZONE = "aaaaaaaa-0000-4000-8000-000000000001";
-const OTHER_ZONE = "aaaaaaaa-0000-4000-8000-000000000002";
 
 const one = async <T>(sql: string, values: unknown[] = []) => (await pool.query(sql, values)).rows[0] as T;
 
@@ -44,8 +42,8 @@ async function customer(opts: { postcode?: string; status?: string; closing?: bo
 
 async function paidOrder(customerId: string, daysAgo: number): Promise<void> {
   await pool.query(
-    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, placed_at, delivery_type, delivery_type_reason)
-     VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 8), 10, 12, '{}'::jsonb, 'paid', now() - make_interval(days => $2), 'effy', 'in_coverage')`,
+    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, placed_at, delivery_type, delivery_date, delivery_choice)
+     VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 8), 10, 12, '{}'::jsonb, 'paid', now() - make_interval(days => $2), 'effy', current_date + 1, 'next')`,
     [customerId, daysAgo],
   );
 }
@@ -104,12 +102,8 @@ d("message audiences (112 R4)", () => {
     pool = new Pool({ connectionString: container.getConnectionUri() });
     await pool.query(migrationSql());
     transact = transactorFor(pool);
-    await pool.query(
-      `INSERT INTO public.delivery_zone (id, code, name, updated_by) VALUES ($1, 'T-A', 'Group A', 'test'), ($2, 'T-B', 'Group B', 'test')`,
-      [ZONE, OTHER_ZONE],
-    );
-    await pool.query(LISTED_POSTCODE_FIXTURE_SQL, [ZONE, "3101"]);
-    await pool.query(LISTED_POSTCODE_FIXTURE_SQL, [OTHER_ZONE, "3205"]);
+    await pool.query(LISTED_POSTCODE_FIXTURE_SQL, ["3101"]);
+    await pool.query(LISTED_POSTCODE_FIXTURE_SQL, ["3205"]);
   }, 120_000);
 
   afterAll(async () => {
@@ -126,16 +120,15 @@ d("message audiences (112 R4)", () => {
       expect(among(subs, [ok, barred, closing])).toEqual([ok.sub]);
     });
 
-    it("chosen people, postcodes and coverage groups", async () => {
+    it("chosen people and postcodes", async () => {
       const a = await customer({ postcode: "3101" });
       const b = await customer({ postcode: "3205" });
       const c = await customer();
       const mine = [a, b, c];
       expect(among(await everyone("customer", { people: [a.id, c.id] }), mine)).toEqual(subsOf([a, c]));
       expect(among(await everyone("customer", { postcodes: ["3205"] }), mine)).toEqual([b.sub]);
-      expect(among(await everyone("customer", { groups: [ZONE] }), mine)).toEqual([a.sub]);
-      // AND: in group A and chosen as b → nobody.
-      expect(among(await everyone("customer", { groups: [ZONE], people: [b.id] }), mine)).toEqual([]);
+      // AND: at 3101 and chosen as b → nobody.
+      expect(among(await everyone("customer", { postcodes: ["3101"], people: [b.id] }), mine)).toEqual([]);
     });
 
     it("ordered in the last N days, never ordered", async () => {
@@ -183,7 +176,7 @@ d("message audiences (112 R4)", () => {
   });
 
   describe("drivers", () => {
-    it("everyone active; on duty; work today by kind; clearance; chosen", async () => {
+    it("everyone active; on duty; work today by kind; chosen", async () => {
       const onDuty = await driver();
       const collector = await driver();
       const deliverer = await driver();
@@ -194,8 +187,6 @@ d("message audiences (112 R4)", () => {
       await roundToday(collector.id, "collection");
       await roundToday(deliverer.id, "delivery");
       await roundToday(onDuty.id, "delivery", "completed"); // done: not "work today"
-      await pool.query(`INSERT INTO public.driver_zone_capability (driver_id, function, zone_id) VALUES ($1, 'delivery', $2)`, [cleared.id, ZONE]);
-      await pool.query(`INSERT INTO public.driver_zone_capability (driver_id, function, zone_id) VALUES ($1, 'delivery', NULL)`, [everywhere.id]);
       const mine = [onDuty, collector, deliverer, cleared, everywhere, suspended];
 
       expect(among(await everyone("driver", {}), mine)).toEqual(subsOf([onDuty, collector, deliverer, cleared, everywhere]));
@@ -203,9 +194,6 @@ d("message audiences (112 R4)", () => {
       expect(among(await everyone("driver", { workToday: true }), mine)).toEqual(subsOf([collector, deliverer]));
       expect(among(await everyone("driver", { collectionToday: true }), mine)).toEqual([collector.sub]);
       expect(among(await everyone("driver", { deliveryToday: true }), mine)).toEqual([deliverer.sub]);
-      expect(among(await everyone("driver", { clearance: { function: "delivery", zoneId: ZONE } }), mine)).toEqual(subsOf([cleared, everywhere]));
-      expect(among(await everyone("driver", { clearance: { function: "delivery", zoneId: null } }), mine)).toEqual([everywhere.sub]);
-      expect(among(await everyone("driver", { clearance: { function: "collection", zoneId: ZONE } }), mine)).toEqual([]);
       expect(among(await everyone("driver", { people: [suspended.id, cleared.id] }), mine)).toEqual([cleared.sub]);
     });
   });
@@ -245,7 +233,8 @@ d("message audiences (112 R4)", () => {
     expect(() => parseAudience("customer", { orderedWithinDays: 0 })).toThrow(AudienceInvalid);
     expect(() => parseAudience("customer", { neverOrdered: true, orderedWithinDays: 5 })).toThrow(AudienceInvalid);
     expect(() => parseAudience("driver", { onDuty: false })).toThrow(AudienceInvalid);
-    expect(() => parseAudience("driver", { clearance: { function: "flying", zoneId: null } })).toThrow(AudienceInvalid);
+    expect(() => parseAudience("driver", { clearance: { function: "delivery", zoneId: null } })).toThrow(AudienceInvalid);
+    expect(() => parseAudience("customer", { groups: [] })).toThrow(AudienceInvalid);
     expect(() => parseAudience("shop", { managersOnly: true, people: [] })).toThrow(AudienceInvalid);
     expect(parseAudience("shop", { managersOnly: true })).toEqual({ managersOnly: true });
     expect(parseAudience("customer", {})).toEqual({});

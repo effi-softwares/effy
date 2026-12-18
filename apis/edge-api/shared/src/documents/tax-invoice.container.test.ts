@@ -31,8 +31,8 @@ async function paidOrder(opts: { lineGst?: (string | null)[]; unit?: string; num
   const soapLine = Number(unit) - 0.5;
   const total = (9 + soapLine + 9.9).toFixed(2);
   const order = await one<{ id: string }>(
-    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, discount_amount, delivery_fee_amount, grand_total_amount, delivery_address, status, placed_at, delivery_type, delivery_type_reason)
-     VALUES ($1, $2, $3, 0.50, 9.90, $4, '{}'::jsonb, 'paid', now(), 'effy', 'in_coverage') RETURNING id`,
+    `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, discount_amount, delivery_fee_amount, grand_total_amount, delivery_address, status, placed_at, delivery_type, delivery_date, delivery_choice)
+     VALUES ($1, $2, $3, 0.50, 9.90, $4, '{}'::jsonb, 'paid', now(), 'effy', current_date + 1, 'next') RETURNING id`,
     [customerId, opts.number ?? `EFY-T${Math.random().toString(36).slice(2, 7).toUpperCase()}`, (9 + Number(unit)).toFixed(2), total]);
   const milkLine = await one<{ id: string }>(
     `INSERT INTO public.order_item (order_id, product_id, variant_id, shop_id, product_name, unit_price_amount, quantity, line_subtotal_amount, gst_status, shop_unit_price_amount, shop_line_subtotal_amount)

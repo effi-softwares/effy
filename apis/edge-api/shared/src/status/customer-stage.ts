@@ -24,15 +24,11 @@ const IN_TRANSIT = new Set(["out_for_delivery", "en_route", "arrived"]);
 
 /**
  * One package, in the customer's words. Null for a package that is not coming (it is left out of the order's word).
- * A courier's delivery failure is a failed attempt too; a lost or damaged courier parcel stays "On the way" until staff
- * act (the customer is contacted, not told a guess).
  */
 export function customerStageOf(f: PackageFacts): OrderStage | null {
   if (NOT_COMING.includes(f.shopStatus)) return null;
   if (f.shopStatus === "delivered" || f.arrived) return "delivered";
   if (f.failedReason !== null) return "attempt_failed";
-  if (f.courierProblem === "failed") return "attempt_failed";
-  if (f.handedToCarrier) return "on_the_way";
   if (f.deliveryState === "assigned" && f.deliveryStopStatus !== null && IN_TRANSIT.has(f.deliveryStopStatus)) return "on_the_way";
   // Left the shop: with a driver to the hub, or at the hub waiting for its delivery time.
   if (f.checkedInAtHub || f.collectionState === "picked_up" || f.shopStatus === "collected") return "scheduled";

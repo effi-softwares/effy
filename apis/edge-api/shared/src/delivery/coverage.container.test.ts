@@ -3,23 +3,23 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { migrationSql } from "../testing/migrations";
-import { courierReachesPostcode, coverageForPostcode } from "./coverage";
+import { coverageForPostcode } from "./coverage";
 import { quote } from "./quote";
 
 /** The one deciding function against real data: every answer with its reason, and the quote agreeing with it. */
 const RUN = process.env.CONTAINER_TESTS === "1";
 const d = RUN ? describe : describe.skip;
 
-const Z_INNER = "00000000-0000-0000-0000-0000000000e1";
 const PLAN = "00000000-0000-0000-0000-0000000000d1";
 
 async function seed(pool: Pool): Promise<void> {
   await pool.query(`DELETE FROM public.delivery_fee_plan`);
   await pool.query(`
-    INSERT INTO public.delivery_settings (id, hub_latitude, hub_longitude, updated_by)
+    INSERT INTO public.delivery_settings (id, pricing_latitude, pricing_longitude, updated_by)
       VALUES (1, -37.8136, 144.9631, 'test')
-      ON CONFLICT (id) DO UPDATE SET hub_latitude = EXCLUDED.hub_latitude, hub_longitude = EXCLUDED.hub_longitude;
-    INSERT INTO public.delivery_zone (id, code, name, updated_by) VALUES ('${Z_INNER}', 'T-IN', 'Inner East', 'test');
+      ON CONFLICT (id) DO UPDATE SET pricing_latitude = EXCLUDED.pricing_latitude, pricing_longitude = EXCLUDED.pricing_longitude;
+    -- Open every day, before any cut-off: the quote answers Effy whenever the test runs.
+    UPDATE public.delivery_settings SET closed_weekdays = '{}', cutoff_time = '23:59', courier_offered = false WHERE id = 1;
     INSERT INTO public.locality (name, state, postcode, latitude, longitude, address_count) VALUES
       ('RICHMOND',   'VIC', '3121', -37.8230, 144.9980, 9000),
       ('BURNLEY',    'VIC', '3121', -37.8280, 145.0080, 400),
@@ -28,10 +28,10 @@ async function seed(pool: Pool): Promise<void> {
       ('GEELONG',    'VIC', '3220', -38.1490, 144.3610, 7000),
       ('BOX ONLY',   'VIC', '3900', NULL, NULL, 0),
       ('HOBART',     'TAS', '7000', -42.8820, 147.3270, 6000);
-    INSERT INTO public.delivery_zone_postcode (zone_id, postcode, distance_km, distance_source, added_by) VALUES
-      ('${Z_INNER}', '3121', public.coverage_computed_distance_km('3121'), 'computed', 'test'),
-      (NULL, '3141', public.coverage_computed_distance_km('3141'), 'computed', 'test'),
-      (NULL, '3900', 18.50, 'manual', 'test');
+    INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by) VALUES
+      ('3121', public.coverage_computed_distance_km('3121'), 'computed', 'test'),
+      ('3141', public.coverage_computed_distance_km('3141'), 'computed', 'test'),
+      ('3900', 18.50, 'manual', 'test');
     INSERT INTO public.delivery_fee_plan (id, name, rounding_step, floor_amount, cap_amount, created_by)
       VALUES ('${PLAN}', 'Test plan', 0.50, 4.00, 60.00, 'test');
     INSERT INTO public.delivery_distance_band (plan_id, upper_km, add_amount) VALUES
@@ -65,7 +65,7 @@ d("076 - who delivers to a postcode", () => {
     const fee = async (postcode: string) => {
       const res = await quote(pool, null, postcode, [{ shopId, grams: 1500 }], new Date(), 5000);
       if (!res.serviced || res.coverage !== "effy") throw new Error(`${postcode} not serviced`);
-      return res.baseFee.totalCents;
+      return res.fee.totalCents;
     };
     expect(await fee("3121")).toBe(600);
     expect(await fee("3900")).toBe(900);
@@ -83,94 +83,56 @@ d("076 - who delivers to a postcode", () => {
     const settings = (sql: string) => pool.query(`UPDATE public.delivery_settings SET ${sql} WHERE id = 1`);
     const at = (postcode: string) => coverageForPostcode(pool, postcode);
 
-    expect(await at("3121")).toMatchObject({ kind: "effy", reason: "listed", groupId: Z_INNER, groupName: "Inner East" });
+    expect(await at("3121")).toMatchObject({ kind: "effy", reason: "listed" });
     expect((await at("3121")).distanceKm).toBeGreaterThan(3);
-    expect(await at("9999")).toEqual({ kind: "none", reason: "unknown_postcode", distanceKm: null, groupId: null, groupName: null, todayOffered: true });
+    expect(await at("9999")).toEqual({ kind: "none", reason: "unknown_postcode", distanceKm: null });
     expect(await at("7000")).toMatchObject({ kind: "none", reason: "courier_off" });
 
     await settings(`courier_offered = true`);
     try {
-      // On, with no price and no estimate: nothing could sell it.
+      // On, with no courier plan in force: nothing could price it.
       expect(await at("7000")).toMatchObject({ kind: "none", reason: "courier_not_ready" });
-      // A courier cannot be booked to a place the data does not know.
+      // A courier cannot be sent to a place the data does not know.
       expect(await at("9999")).toMatchObject({ kind: "none", reason: "unknown_postcode" });
 
-      // A default courier service, but no fee table yet.
       await pool.query(`
-        INSERT INTO public.courier_service (id, courier_name, service_name, estimate_text, max_business_days, pickup_weekdays, pickup_cutoff, is_default, updated_by)
-          VALUES ('00000000-0000-0000-0000-0000000000ca', 'Test Courier', 'Parcel', '2–4 business days', 4, '{1,2,3,4,5}', '14:00', true, 'test')`);
-      expect(await at("7000"), "a service and no fee table").toMatchObject({ kind: "none", reason: "courier_not_ready" });
-      await pool.query(`
-        INSERT INTO public.delivery_fee_plan (id, kind, name, is_active, base_amount, rounding_step, floor_amount, cap_amount, created_by)
-          VALUES ('${COURIER_PLAN}', 'courier', 'Courier table', true, 9.00, 0.50, 0.00, 90.00, 'test');
-        INSERT INTO public.delivery_weight_band (plan_id, upper_grams, add_amount) VALUES ('${COURIER_PLAN}', 100000, 0.00);`);
-      // A fee table and no default service: not ready.
-      await pool.query(`UPDATE public.courier_service SET is_default = false`);
-      expect(await at("7000"), "a fee table and no default service").toMatchObject({ kind: "none", reason: "courier_not_ready" });
-      await pool.query(`UPDATE public.courier_service SET is_default = true`);
-
-      // On and ready is offered.
-      expect(await at("7000")).toMatchObject({ kind: "courier", reason: "courier_offered", distanceKm: null, groupId: null });
+        INSERT INTO public.delivery_fee_plan (id, kind, name, is_active, base_amount, rounding_step, floor_amount, cap_amount, max_parcel_grams, created_by)
+          VALUES ('${COURIER_PLAN}', 'courier', 'Courier table', true, 11.50, 0.50, 11.50, 150.00, 22000, 'test');
+        INSERT INTO public.delivery_weight_band (plan_id, upper_grams, add_amount) VALUES ('${COURIER_PLAN}', 22000, 0.00);`);
+      // On and a plan in force: offered.
+      expect(await at("7000")).toMatchObject({ kind: "courier", reason: "courier_offered", distanceKm: null });
       expect(await at("9999")).toMatchObject({ kind: "none", reason: "unknown_postcode" });
-      // The same question of the function the no-window fallback uses.
-      expect(await courierReachesPostcode(pool, "7000")).toBe(true);
-      // Effy's own postcode: Effy delivers, and a courier could be booked: two questions.
+      // Effy's own postcode is Effy's, whatever courier can reach.
       expect(await at("3121")).toMatchObject({ kind: "effy", reason: "listed" });
-      expect(await courierReachesPostcode(pool, "3121")).toBe(true);
-
-      await pool.query(`INSERT INTO public.courier_excluded_postcode (postcode, reason, added_by) VALUES ('7000', 'No chilled courier service', 'test'), ('3121', 'irrelevant', 'test')`);
-      expect(await at("7000")).toMatchObject({ kind: "none", reason: "courier_excluded" });
-      // Listed and excluded from couriers: still Effy; the exclusion only removes the courier fallback.
-      expect(await at("3121")).toMatchObject({ kind: "effy", reason: "listed" });
-      expect(await courierReachesPostcode(pool, "3121")).toBe(false);
 
       // Switched off: every courier answer goes.
       await settings(`courier_offered = false`);
-      await pool.query(`DELETE FROM public.courier_excluded_postcode`);
       expect(await at("7000")).toMatchObject({ kind: "none", reason: "courier_off" });
     } finally {
-      await pool.query(`DELETE FROM public.courier_excluded_postcode`);
       await pool.query(`DELETE FROM public.delivery_fee_plan WHERE id = '${COURIER_PLAN}'`);
-      await pool.query(`DELETE FROM public.courier_service`);
       await settings(`courier_offered = false`);
     }
   });
 
-  it("the answer says whether today is offered: the listed row's own setting, true where not listed", async () => {
-    expect((await coverageForPostcode(pool, "3121")).todayOffered).toBe(true);
-    await pool.query(`UPDATE public.delivery_zone_postcode SET today_offered = false WHERE postcode = '3121'`);
+  it("129 - the review-only postcode is Effy's for a review customer only", async () => {
+    await pool.query(`INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by, review_only)
+                      VALUES ('3550', 5, 'manual', 'test', true)`);
     try {
-      expect(await coverageForPostcode(pool, "3121")).toMatchObject({ kind: "effy", reason: "listed", todayOffered: false });
-      expect((await coverageForPostcode(pool, "9999")).todayOffered).toBe(true);
+      expect(await coverageForPostcode(pool, "3550")).toMatchObject({ kind: "none", reason: "unknown_postcode" });
+      expect(await coverageForPostcode(pool, "3550", { review: true })).toMatchObject({ kind: "effy", reason: "listed" });
     } finally {
-      await pool.query(`UPDATE public.delivery_zone_postcode SET today_offered = true WHERE postcode = '3121'`);
+      await pool.query(`DELETE FROM public.delivery_zone_postcode WHERE postcode = '3550'`);
     }
   });
 
-  it("a postcode listed with no group quotes a fee from its distance", async () => {
+  it("a newly listed postcode quotes a fee from its distance", async () => {
     await pool.query(
-      `INSERT INTO public.delivery_zone_postcode (zone_id, postcode, distance_km, distance_source, added_by)
-       VALUES (NULL, '3220', public.coverage_computed_distance_km('3220'), 'computed', 'test')`,
+      `INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by)
+       VALUES ('3220', public.coverage_computed_distance_km('3220'), 'computed', 'test')`,
     );
     const res = await quote(pool, null, "3220", [{ shopId, grams: 1500 }], new Date(), 5000);
     if (!res.serviced || res.coverage !== "effy") throw new Error("expected serviced");
-    expect(res.coverage).toBe("effy");
-    expect(res.zoneId).toBeNull();
-    expect(res.baseFee.totalCents).toBe(1500);
-  });
-
-  it("a group names its postcodes", async () => {
-    const group = (
-      await pool.query<{ id: string }>(`INSERT INTO public.delivery_zone (code, name, updated_by) VALUES ('T-NEW', 'New group', 'test') RETURNING id::text AS id`)
-    ).rows[0]!.id;
-    await pool.query(`UPDATE public.delivery_zone_postcode SET zone_id = $1 WHERE postcode = '3220'`, [group]);
-    expect(await coverageForPostcode(pool, "3220")).toMatchObject({ kind: "effy", groupId: group, groupName: "New group" });
-  });
-
-  it("deleting a group's row does not delete its postcodes", async () => {
-    const group = (await pool.query<{ id: string }>(`SELECT id::text AS id FROM public.delivery_zone WHERE code = 'T-NEW'`)).rows[0]!.id;
-    await pool.query(`DELETE FROM public.delivery_zone WHERE id = $1`, [group]);
-    expect(await coverageForPostcode(pool, "3220")).toMatchObject({ kind: "effy", reason: "listed", groupId: null });
+    expect(res.fee.totalCents).toBe(1500);
   });
 
   it("nothing about a shop changes any answer", async () => {

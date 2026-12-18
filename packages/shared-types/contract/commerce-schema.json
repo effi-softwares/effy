@@ -125,54 +125,6 @@
       ],
       "type": "object"
     },
-    "ArrivalEstimateDTO": {
-      "additionalProperties": false,
-      "description": "When one package is expected to arrive, as shown at checkout. Not `DeliveryPromiseDTO` (shop-order.ts), which is the shop's ready-by and must never reach a customer.\n\n`promisedFrom`/`promisedTo` are the delivery day (yyyy-mm-dd), equal for a sold window or day; null means the date will be confirmed (never invent one). `windowStart`/`windowEnd` are the window sold, null for an untimed day. Render through `formatArrival`.",
-      "properties": {
-        "method": {
-          "description": "The method the customer chose for this package.",
-          "enum": [
-            "same_day",
-            "scheduled",
-            "standard"
-          ],
-          "type": "string"
-        },
-        "promisedFrom": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "promisedTo": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "windowEnd": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "windowStart": {
-          "description": "ISO datetimes with the Australia/Melbourne offset, or null.",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "method",
-        "promisedFrom",
-        "promisedTo",
-        "windowStart",
-        "windowEnd"
-      ],
-      "type": "object"
-    },
     "BannerTarget": {
       "anyOf": [
         {
@@ -936,32 +888,19 @@
       "description": "What a customer is told and charged when a courier delivers the order.",
       "properties": {
         "estimate": {
-          "description": "The courier's usual timeframe in the business's words (\"2–4 business days\"); always printed through `courierLines`.",
+          "description": "The business's words, e.g. \"usually 3-5 business days\"; always printed through `courierSentence`.",
           "type": "string"
         },
         "fee": {
           "$ref": "#/definitions/DeliveryFeeDTO",
-          "description": "The courier fee for the whole order: lines and a total."
-        },
-        "reason": {
-          "$ref": "#/definitions/CourierQuoteReason",
-          "description": "`out_of_coverage`: Effy does not deliver there. `no_window`: it does, but no window is available and the business sends it by courier; the client says there are no windows first."
+          "description": "One `courier` line (and `free_delivery` when its plan makes it free)."
         }
       },
       "required": [
         "estimate",
-        "fee",
-        "reason"
+        "fee"
       ],
       "type": "object"
-    },
-    "CourierQuoteReason": {
-      "description": "Why a courier delivers this order. Named, so the generated Kotlin enum is too.",
-      "enum": [
-        "out_of_coverage",
-        "no_window"
-      ],
-      "type": "string"
     },
     "CoverageKind": {
       "description": "Who delivers to an address:  effy the postcode is on Effy's list; Effy's drivers deliver  courier not on the list, and courier delivery is offered there  none neither reaches it Decided only by `public.coverage_for_postcode`, when asked, never stored against an address. A customer contract carries this value and nothing about why.",
@@ -1053,6 +992,28 @@
             "null"
           ]
         },
+        "courierAccepted": {
+          "description": "133, courier: the customer accepted courier delivery. Without it a courier order is 409 `courier_not_accepted`.",
+          "type": "boolean"
+        },
+        "deliveryChoice": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DeliveryChoice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "133, Effy: `next` when the customer kept the offered day, `chosen` when they picked a later one."
+        },
+        "deliveryDate": {
+          "description": "133, Effy: the day the client showed (yyyy-mm-dd, Effy's clock). A kept day that is no longer the next day, or a chosen day no longer choosable, is 409 `delivery_day_changed`; a day at its limit is 409 `day_full`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "deliveryInstructions": {
           "anyOf": [
             {
@@ -1064,42 +1025,13 @@
           ],
           "description": "What the customer tells the driver for this order, or null. Normalised by the server with the client's own rule (`normaliseDeliveryInstructions`); refused with a field error, never truncated. The server stores what this request carries and never reads the address's saved default."
         },
-        "deliveryPromise": {
-          "const": "asap",
-          "description": "\"As soon as possible\", sent instead of `deliveryWindow` when the quote carried `effyWindows.asap`; both or neither is `slot_required`. A day with no time is `deliveryWindow` naming its `anyTime`.",
-          "type": "string"
-        },
         "deliveryType": {
-          "description": "The delivery type the client is showing; required for a courier order. A mismatch with what applies now (or a courier quote answered without it) is 409 `delivery_type_changed` with a fresh quote.",
+          "description": "The delivery type the client is showing. A mismatch with what applies now is 409 `delivery_type_changed` with a fresh quote.",
           "enum": [
             "effy",
             "courier"
           ],
           "type": "string"
-        },
-        "deliveryWindow": {
-          "anyOf": [
-            {
-              "additionalProperties": false,
-              "properties": {
-                "date": {
-                  "type": "string"
-                },
-                "slotId": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotId",
-                "date"
-              ],
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The window chosen, one for the whole order. Required when the quote carried `effyWindows` (else `slot_required`). The server holds a place when it accepts it (`slotHeldUntil`)."
         },
         "expectedDiscount": {
           "description": "The promotions total (goods + delivery) the client is showing. A different server total is 409 `promotions_changed` with the current cart, nothing written.",
@@ -1120,7 +1052,7 @@
           ]
         },
         "shownLines": {
-          "description": "114: the payable lines the checkout displayed (the cart's quantities, already capped where stock is short). The server compares them, as a set, with what it can sell and hold now; any difference is 409 `stock_changed` with nothing charged. Required: a client that skipped it could be charged for a basket it never showed.",
+          "description": "The payable lines the checkout displayed. The server compares them, as a set, with what can be sold now; any difference (a size marked unavailable, its warehouse paused or closed today) is 409 `item_unavailable` with nothing charged. Never the shelf count (133). Required: a client that skipped it could be charged for a basket it never showed.",
           "items": {
             "$ref": "#/definitions/ShownLine"
           },
@@ -1133,6 +1065,7 @@
       },
       "required": [
         "addressId",
+        "deliveryType",
         "shownLines"
       ],
       "type": "object"
@@ -1175,6 +1108,10 @@
             "null"
           ]
         },
+        "delivery": {
+          "$ref": "#/definitions/OrderDeliveryDTO",
+          "description": "What was sold: who delivers, the day (Effy) or the estimate (courier)."
+        },
         "deliveryDiscountAmount": {
           "description": "What delivery promotions took off the fee; absent or \"0.00\" when none.",
           "type": "string"
@@ -1182,14 +1119,6 @@
         "deliveryFee": {
           "$ref": "#/definitions/DeliveryFeeDTO",
           "description": "The delivery charge inside `grandTotalAmount`, as lines."
-        },
-        "deliveryType": {
-          "description": "The delivery type the order was written with.",
-          "enum": [
-            "effy",
-            "courier"
-          ],
-          "type": "string"
         },
         "grandTotalAmount": {
           "type": "string"
@@ -1217,13 +1146,6 @@
         },
         "publishableKey": {
           "type": "string"
-        },
-        "slotHeldUntil": {
-          "description": "Until when the window place is held. Once passed, call intent again before confirming payment: it is the last moment the server can say the place has gone.",
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
       "required": [
@@ -1232,7 +1154,8 @@
         "clientSecret",
         "publishableKey",
         "grandTotalAmount",
-        "currency"
+        "currency",
+        "delivery"
       ],
       "type": "object"
     },
@@ -1268,49 +1191,6 @@
         "message"
       ],
       "type": "object"
-    },
-    "CustomerCompensationDTO": {
-      "anyOf": [
-        {
-          "additionalProperties": false,
-          "properties": {
-            "amount": {
-              "type": "string"
-            },
-            "kind": {
-              "const": "points",
-              "type": "string"
-            },
-            "points": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "kind",
-            "amount",
-            "points"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "amount": {
-              "type": "string"
-            },
-            "kind": {
-              "const": "refund",
-              "type": "string"
-            }
-          },
-          "required": [
-            "kind",
-            "amount"
-          ],
-          "type": "object"
-        }
-      ],
-      "description": "What a customer received when their order was moved to courier; null when nothing was given."
     },
     "CustomerRefundDTO": {
       "additionalProperties": false,
@@ -1353,20 +1233,28 @@
       ],
       "type": "string"
     },
-    "DeliveryChoiceRefusalCode": {
-      "description": "Why an intent was refused over the delivery choice: the `code` of a 409, with a fresh `quote`. A refusal never substitutes a window or a day; the customer chooses again.",
+    "DeliveryChoice": {
+      "description": "How the customer chose an Effy day: kept the next day, or picked a later one.",
       "enum": [
-        "slot_required",
-        "slot_unavailable",
-        "date_unavailable",
-        "no_windows_available",
-        "delivery_type_changed"
+        "next",
+        "chosen"
+      ],
+      "type": "string"
+    },
+    "DeliveryChoiceRefusalCode": {
+      "description": "Why an intent was refused over delivery: the `code` of a 409, with a fresh `quote`. Nothing is written and no money moves; the customer sees the current answer and confirms again.",
+      "enum": [
+        "delivery_day_changed",
+        "day_full",
+        "delivery_type_changed",
+        "courier_not_accepted",
+        "no_delivery_day"
       ],
       "type": "string"
     },
     "DeliveryChoiceRefusalDTO": {
       "additionalProperties": false,
-      "description": "The body of a delivery-choice refusal.",
+      "description": "The body of a delivery refusal.",
       "properties": {
         "code": {
           "$ref": "#/definitions/DeliveryChoiceRefusalCode"
@@ -1380,7 +1268,7 @@
               "type": "null"
             }
           ],
-          "description": "The options as they stand now. Absent on `slot_required` when no slot was sent."
+          "description": "The options as they stand now."
         }
       },
       "required": [
@@ -1430,10 +1318,10 @@
       "type": "object"
     },
     "DeliveryFeeLineKind": {
-      "description": "One line of what a customer is charged for delivery:  delivery the fee for distance and weight, before any window surcharge  window_surcharge what the chosen window adds  small_order the extra fee under the small-order amount  free_delivery the saving at the free-delivery amount (negative)",
+      "description": "One line of what a customer is charged for delivery:  delivery the Effy fee for distance and weight  courier the courier fee for the whole order (one line, never a parcel count)  small_order the extra fee under the small-order amount  free_delivery the saving at the free-delivery amount (negative)",
       "enum": [
         "delivery",
-        "window_surcharge",
+        "courier",
         "small_order",
         "free_delivery"
       ],
@@ -1465,14 +1353,6 @@
         "note"
       ],
       "type": "object"
-    },
-    "DeliveryMethod": {
-      "description": "The customer's words for when an Effy order arrives: `same_day` (a window today) or `standard` (a later day). No price of its own.",
-      "enum": [
-        "same_day",
-        "standard"
-      ],
-      "type": "string"
     },
     "DeliveryNoteDTO": {
       "additionalProperties": false,
@@ -1559,40 +1439,38 @@
       ],
       "type": "object"
     },
-    "DeliveryPromise": {
-      "description": "What an Effy order was sold: a time on a day, a day with no time, or \"as soon as possible\".",
-      "enum": [
-        "window",
-        "day",
-        "asap"
-      ],
-      "type": "string"
-    },
     "DeliveryQuoteDTO": {
       "additionalProperties": false,
-      "description": "The delivery quote shown at checkout, captured server-side so the order is honoured at it (the client never sends a fee). A serviced address answers `effyWindows` or `courier`. No package list.",
+      "description": "The delivery quote shown at checkout, captured server-side so the order is honoured at it (the client never sends a fee). A serviced address answers exactly one of `effy` or `courier`; `none` carries `refusal`. No package, warehouse or parcel count anywhere.",
       "properties": {
         "courier": {
-          "$ref": "#/definitions/CourierQuoteDTO",
-          "description": "Present exactly when `coverage` is `\"courier\"`: nothing to choose; show \"Courier delivery\", the estimate and the fee, and send `deliveryType: \"courier\"`. No distance, company or supplier count."
-        },
-        "coverage": {
-          "$ref": "#/definitions/CoverageKind",
-          "description": "Who delivers to this address. `none` means not serviced; `courier` only when a courier order can be placed."
-        },
-        "effyWindows": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EffyWindowsDTO"
+              "$ref": "#/definitions/CourierQuoteDTO"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Present exactly when `coverage` is `\"effy\"`: today's windows (\"Same-day delivery\") and later days' (\"Standard delivery\"). The choice goes back as `deliveryWindow`."
+          "description": "Exactly when `coverage` is `\"courier\"`: the estimate and one fee line; the customer must accept it."
+        },
+        "coverage": {
+          "$ref": "#/definitions/CoverageKind",
+          "description": "Who delivers to this address. `courier` only when a courier order can be placed now."
+        },
+        "effy": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EffyDaysDTO"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Exactly when `coverage` is `\"effy\"`: the next delivery day, the days the customer may choose, the one fee."
         },
         "expiresAt": {
-          "description": "ISO datetime with the Australia/Melbourne offset; \"\" when not serviced.",
+          "description": "ISO datetime with Effy's offset; \"\" when not serviced.",
           "type": "string"
         },
         "freeDeliveryRemainingAmount": {
@@ -1609,6 +1487,17 @@
         "postcode": {
           "type": "string"
         },
+        "refusal": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DeliveryRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Exactly when `coverage` is `\"none\"`: `address_not_covered` (say `COVERAGE_REFUSAL_SENTENCE`) or `no_delivery_day` (say `DELIVERY_DAY_WORDS.noDeliveryDay`)."
+        },
         "serviced": {
           "type": "boolean"
         }
@@ -1616,173 +1505,59 @@
       "required": [
         "postcode",
         "serviced",
+        "coverage",
         "expiresAt"
       ],
       "type": "object"
     },
+    "DeliveryRefusal": {
+      "description": "Why nothing can be delivered: nobody delivers there, or no delivery day is open (133).",
+      "enum": [
+        "address_not_covered",
+        "no_delivery_day"
+      ],
+      "type": "string"
+    },
     "DeliveryType": {
-      "description": "Who delivers an order. One per order, whatever number of suppliers fill it.",
+      "description": "Who delivers an order. One per order, whatever number of warehouses fill it.",
       "enum": [
         "effy",
         "courier"
       ],
       "type": "string"
     },
-    "EffyAsapDTO": {
+    "EffyDaysDTO": {
       "additionalProperties": false,
+      "description": "133: Effy delivers. The day is said through `arrivesLine`; the fee is the same for every day.",
       "properties": {
-        "estimate": {
-          "description": "The business's words, e.g. \"usually within 2–3 days\". Print it only as an estimate.",
-          "type": "string"
-        },
-        "fee": {
-          "$ref": "#/definitions/DeliveryFeeDTO",
-          "description": "Never carries a window or a delivery-today surcharge."
-        }
-      },
-      "required": [
-        "estimate",
-        "fee"
-      ],
-      "type": "object"
-    },
-    "EffyDayClosedReason": {
-      "description": "Why a day has no window to choose. A later day is only ever \"full\".",
-      "enum": [
-        "not_delivery_day",
-        "closed",
-        "full"
-      ],
-      "type": "string"
-    },
-    "EffyDayDTO": {
-      "additionalProperties": false,
-      "description": "One day on offer: today (`same_day`) or a later delivery day (`standard`).",
-      "properties": {
-        "anyTime": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/EffyWindowDTO"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "This day sold with no time, sent back as `deliveryWindow`; the order is promised the day. Always null for today, never in `windows`."
-        },
-        "closedReason": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/EffyDayClosedReason"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why `windows` is empty; null when it is not."
-        },
-        "date": {
-          "type": "string"
-        },
-        "section": {
-          "$ref": "#/definitions/DeliveryMethod"
-        },
-        "windows": {
-          "description": "Open windows only, earliest first.",
+        "choosableDays": {
+          "description": "Open, not-full days from `nextDay` to today + the days-ahead setting, ascending; always contains `nextDay`.",
           "items": {
-            "$ref": "#/definitions/EffyWindowDTO"
+            "type": "string"
           },
           "type": "array"
-        }
-      },
-      "required": [
-        "date",
-        "section",
-        "windows",
-        "closedReason"
-      ],
-      "type": "object"
-    },
-    "EffyWindowDTO": {
-      "additionalProperties": false,
-      "description": "One window on one day. No capacity or remaining count: a full window is absent.",
-      "properties": {
+        },
         "cutoffAt": {
-          "description": "After this the window can no longer be chosen.",
-          "type": "string"
-        },
-        "date": {
-          "description": "yyyy-mm-dd (Melbourne).",
-          "type": "string"
-        },
-        "endAt": {
-          "type": "string"
-        },
-        "fee": {
-          "$ref": "#/definitions/DeliveryFeeDTO",
-          "description": "The order's delivery charge with this window chosen."
-        },
-        "slotId": {
-          "description": "Opaque. Sent back with `date` as `deliveryWindow` on the intent request.",
-          "type": "string"
-        },
-        "startAt": {
-          "description": "ISO datetimes with the Australia/Melbourne offset.",
-          "type": "string"
-        },
-        "surchargeAmount": {
-          "description": "What this window adds over the plain later-day fee; \"0.00\" when nothing.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "slotId",
-        "date",
-        "startAt",
-        "endAt",
-        "cutoffAt",
-        "surchargeAmount",
-        "fee"
-      ],
-      "type": "object"
-    },
-    "EffyWindowsDTO": {
-      "additionalProperties": false,
-      "properties": {
-        "asap": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/EffyAsapDTO"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "\"As soon as possible\", when some day can take an untimed order. Carries no day; chosen with `deliveryPromise: \"asap\"`."
-        },
-        "days": {
-          "description": "Today first, then the next delivery days. Never empty.",
-          "items": {
-            "$ref": "#/definitions/EffyDayDTO"
-          },
-          "type": "array"
-        },
-        "unavailable": {
-          "description": "Set when no window is open on any day: `no_windows` (closed or taken) or `none_defined` (none switched on).",
-          "enum": [
-            "no_windows",
-            "none_defined",
-            null
-          ],
+          "description": "Set only while `nextDay` is today: the cut-off instant, for \"Order within 1 h 20 m for today\".",
           "type": [
             "string",
             "null"
           ]
+        },
+        "fee": {
+          "$ref": "#/definitions/DeliveryFeeDTO",
+          "description": "The order's delivery charge, whichever day is chosen."
+        },
+        "nextDay": {
+          "description": "yyyy-mm-dd on Effy's clock: the day the rule gives (before the cut-off today, else the next open day).",
+          "type": "string"
         }
       },
       "required": [
-        "days",
-        "unavailable"
+        "nextDay",
+        "cutoffAt",
+        "choosableDays",
+        "fee"
       ],
       "type": "object"
     },
@@ -2323,13 +2098,6 @@
           "description": "What the shopper is out of pocket after refunds. Not a correction to `grandTotalAmount`, which is what was charged: a receipt must reconcile against a bank statement.",
           "type": "string"
         },
-        "arrivalEstimates": {
-          "description": "When the order is expected to arrive. Carries no shop reference. Empty for a courier order, which has no window or day: read `delivery` and print `deliverySummary`.",
-          "items": {
-            "$ref": "#/definitions/ArrivalEstimateDTO"
-          },
-          "type": "array"
-        },
         "billingAddress": {
           "anyOf": [
             {
@@ -2350,7 +2118,7 @@
         },
         "delivery": {
           "$ref": "#/definitions/OrderDeliveryDTO",
-          "description": "Who delivers the order, and for a courier the estimate sold; printed through `deliverySummary`."
+          "description": "Who delivers the order: its day (Effy) or the estimate sold (courier); printed through `deliverySummary`."
         },
         "deliveryAddress": {
           "$ref": "#/definitions/OrderAddressDTO",
@@ -2494,7 +2262,6 @@
         "fulfillments",
         "stage",
         "cancellable",
-        "arrivalEstimates",
         "delivery"
       ],
       "type": "object"
@@ -2503,63 +2270,19 @@
       "additionalProperties": false,
       "description": "An order's delivery, as a customer contract carries it.",
       "properties": {
-        "asapEstimate": {
-          "description": "Present exactly when `promise` is `asap`.",
-          "type": "string"
-        },
         "courierEstimate": {
-          "description": "The courier's usual timeframe as it was sold (\"2–4 business days\"); null for an Effy order.",
+          "description": "Courier: the estimate as it was sold (\"usually 3-5 business days\"). Null for an Effy order.",
           "type": [
             "string",
             "null"
           ]
         },
-        "moved": {
-          "$ref": "#/definitions/OrderDeliveryMoveDTO",
-          "description": "Present only after back-office moved the order to the other type: the latest move and what the customer received. Never the reason, the courier fee, the difference or Effy's cost."
-        },
-        "promise": {
-          "$ref": "#/definitions/DeliveryPromise",
-          "description": "Absent on a courier order. `day`: the arrival has the day and no hours. `asap`: no arrival, only `asapEstimate`."
-        },
-        "tracking": {
-          "anyOf": [
-            {
-              "additionalProperties": false,
-              "properties": {
-                "courierName": {
-                  "type": "string"
-                },
-                "kind": {
-                  "const": "link",
-                  "type": "string"
-                },
-                "url": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "kind",
-                "url",
-                "courierName"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "kind": {
-                  "const": "email",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "kind"
-              ],
-              "type": "object"
-            }
-          ],
-          "description": "How the customer follows a courier order: `link` (one consignment with a tracking link) or `email` (several, each tracking emailed). Absent otherwise. Never a count or anything per parcel."
+        "date": {
+          "description": "Effy: the delivery day (yyyy-mm-dd, Effy's clock). Null for a courier order.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "type": {
           "$ref": "#/definitions/DeliveryType"
@@ -2567,35 +2290,8 @@
       },
       "required": [
         "type",
+        "date",
         "courierEstimate"
-      ],
-      "type": "object"
-    },
-    "OrderDeliveryMoveDTO": {
-      "additionalProperties": false,
-      "description": "The latest move of an order's delivery type by back-office, as the customer reads it.",
-      "properties": {
-        "at": {
-          "type": "string"
-        },
-        "compensation": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/CustomerCompensationDTO"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "to": {
-          "$ref": "#/definitions/DeliveryType"
-        }
-      },
-      "required": [
-        "to",
-        "at",
-        "compensation"
       ],
       "type": "object"
     },
@@ -2807,13 +2503,6 @@
       "additionalProperties": false,
       "description": "A row in the order history (GET /v1/orders).",
       "properties": {
-        "arrivalEstimates": {
-          "description": "The promise the order was sold, as on the receipt. Absent for a courier order.",
-          "items": {
-            "$ref": "#/definitions/ArrivalEstimateDTO"
-          },
-          "type": "array"
-        },
         "currency": {
           "type": "string"
         },
@@ -3789,7 +3478,7 @@
       "type": "object"
     },
     "SavedVerdict": {
-      "description": "Whether the shopper can buy a saved item now, each value implying a next action:  purchasable → buy now  temporarily_unavailable → sold, not in stock: wait  no_longer_sold → withdrawn: give up",
+      "description": "Whether the shopper can buy a saved item now, each value implying a next action:  purchasable → buy now  temporarily_unavailable → sold, but marked unavailable or its shop is not selling now (133: never the shelf count): wait  no_longer_sold → withdrawn: give up",
       "enum": [
         "purchasable",
         "temporarily_unavailable",

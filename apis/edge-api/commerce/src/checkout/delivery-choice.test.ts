@@ -1,47 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { windowKey, type PricedFee, type QuoteResult } from "@effy/edge-shared/delivery";
+import type { CourierQuote, DayInputs, EffyQuote, PricedFee } from "@effy/edge-shared/delivery";
 
-import { DeliveryChoiceError, resolveAsap, resolveCourier, resolveEffyChoice, resolveEffyWindow } from "./delivery-choice";
+import { DeliveryChoiceError, resolveDeliveryDay, type DeliveryChoiceInput } from "./delivery-choice";
 
-/** Today is Thu 8 Oct, plus two later days; `evening` is timed, `anytime` is the Any-time window (12–9 pm). */
-type EffyQuote = Extract<QuoteResult, { coverage: "effy" }>;
-type Day = EffyQuote["effyWindows"]["days"][number];
+/** Thu 17 Dec after the cut-off: the next day is Fri 18; Sat 19 is full; Sun 20 is closed; Mon 21 open; days ahead to Wed 23. */
+const fee = (totalCents: number): PricedFee =>
+  ({ planId: "plan", planName: "Plan", breakdown: { totalCents } as PricedFee["breakdown"], lines: [], totalCents });
 
-const NOW = new Date("2026-10-08T07:00:00+11:00");
-const at = (date: string, hour: number) => new Date(`${date}T${String(hour).padStart(2, "0")}:00:00+11:00`);
-const open = (id: string, date: string, start: number, end: number) => ({ id, date, start: at(date, start), end: at(date, end), cutoff: at(date, start - 2) });
-const fee = (totalCents: number, slotId: string | null = null, windowIsToday = false): PricedFee =>
-  ({ planId: "plan", planName: "Plan", slotId, windowIsToday, breakdown: { totalCents } as PricedFee["breakdown"], lines: [], totalCents });
+const inputs: DayInputs = {
+  settings: { cutoffHour: 11, cutoffMinute: 0, dailyOrderLimit: 80, daysAhead: 6, closedWeekdays: new Set([7]) },
+  closedDates: new Set(),
+  warehouses: [],
+  load: new Map([["2026-12-19", 80]]),
+};
 
-const TODAY = "2026-10-08";
-const FRI = "2026-10-09";
-const SAT = "2026-10-10";
-const BASE = fee(600);
+const effy: EffyQuote = {
+  serviced: true, coverage: "effy", shopIds: ["w1"], nextDay: "2026-12-18", cutoffAt: null,
+  choosableDays: ["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"],
+  fee: fee(900), freeDeliveryRemainingCents: null, dayInputs: inputs,
+};
 
-function day(date: string, over: Partial<Day> = {}): Day {
-  return {
-    date, isToday: date === TODAY, nonDelivery: false,
-    windows: [open("evening", date, 18, 20)], closedReason: null, anyTime: open("anytime", date, 12, 21),
-    ...over,
-  };
-}
+const courier: CourierQuote = {
+  serviced: true, coverage: "courier", fee: fee(1150), estimate: "usually 3-5 business days", freeDeliveryRemainingCents: null,
+};
 
-function quote(days: Day[], asap: EffyQuote["effyWindows"]["asap"] = { estimate: "usually within 2–3 days", fee: BASE }): EffyQuote {
-  const fees = new Map<string, PricedFee>();
-  for (const d of days) {
-    for (const w of d.windows) fees.set(windowKey(w.id, d.date), fee(d.isToday ? 1100 : 800, w.id, d.isToday));
-    if (d.anyTime) fees.set(windowKey(d.anyTime.id, d.date), BASE);
-  }
-  return {
-    serviced: true, coverage: "effy", zoneId: null, shopIds: ["shop-a", "shop-b"], baseFee: BASE, freeDeliveryRemainingCents: null,
-    effyWindows: { days, fees, unavailable: null, asap },
-  };
-}
-
-const refusal = (fn: () => unknown): string => {
+const refusal = (q: EffyQuote | CourierQuote, input: DeliveryChoiceInput): string => {
   try {
-    fn();
+    resolveDeliveryDay(q, input);
   } catch (err) {
     if (err instanceof DeliveryChoiceError) return err.code;
     throw err;
@@ -49,115 +35,62 @@ const refusal = (fn: () => unknown): string => {
   return "accepted";
 };
 
-describe("a window - unchanged by 085", () => {
-  const q = quote([day(TODAY), day(FRI), day(SAT)]);
-
-  it("a timed window on a later day is promised the window", () => {
-    const r = resolveEffyWindow(q, { slotId: "evening", date: FRI }, NOW);
-    expect(r.promise).toBe("window");
-    expect(r.asapEstimate).toBeNull();
-    expect(r.fee.totalCents).toBe(800);
-    expect(r.hold).toEqual({ slotId: "evening", date: FRI, now: NOW });
-    expect(r.packages).toEqual(["shop-a", "shop-b"].map((shopId) => ({
-      shopId, method: "standard", promisedDay: FRI, slotId: "evening", windowStart: at(FRI, 18), windowEnd: at(FRI, 20),
-    })));
+describe("resolveDeliveryDay - an Effy day", () => {
+  it("kept: the next day is sold as `next`, with the one fee", () => {
+    expect(resolveDeliveryDay(effy, { deliveryType: "effy", deliveryDate: "2026-12-18", deliveryChoice: "next" })).toEqual({
+      type: "effy", date: "2026-12-18", choice: "next", fee: effy.fee, courierEstimate: null,
+    });
   });
 
-  it("a window today is same-day", () => {
-    const r = resolveEffyWindow(q, { slotId: "evening", date: TODAY }, NOW);
-    expect(r.promise).toBe("window");
-    expect(r.packages.every((p) => p.method === "same_day")).toBe(true);
-    expect(r.fee.totalCents).toBe(1100);
+  it("chosen: a later choosable day is sold as `chosen`, at the same fee", () => {
+    const r = resolveDeliveryDay(effy, { deliveryType: "effy", deliveryDate: "2026-12-22", deliveryChoice: "chosen" });
+    expect(r).toMatchObject({ date: "2026-12-22", choice: "chosen" });
+    expect(r.fee.totalCents).toBe(900);
   });
 
-  it("no window, a window that has gone and a day that has gone are each refused - never replaced", () => {
-    expect(refusal(() => resolveEffyWindow(q, null, NOW))).toBe("slot_required");
-    expect(refusal(() => resolveEffyWindow(q, { slotId: "morning", date: FRI }, NOW))).toBe("slot_unavailable");
-    expect(refusal(() => resolveEffyWindow(q, { slotId: "evening", date: "2026-10-20" }, NOW))).toBe("date_unavailable");
-  });
-});
-
-describe("085 - a day with no time", () => {
-  const q = quote([day(TODAY), day(FRI), day(SAT, { anyTime: null })]);
-
-  it("is the day's Any-time window: bound, held and stored like any window, and promised the DAY", () => {
-    const r = resolveEffyWindow(q, { slotId: "anytime", date: FRI }, NOW);
-    expect(r.promise).toBe("day");
-    expect(r.asapEstimate).toBeNull();
-    expect(r.hold).toEqual({ slotId: "anytime", date: FRI, now: NOW });
-    expect(r.packages).toEqual(["shop-a", "shop-b"].map((shopId) => ({
-      shopId, method: "standard", promisedDay: FRI, slotId: "anytime", windowStart: at(FRI, 12), windowEnd: at(FRI, 21),
-    })));
+  it("the next day may also be chosen by picking it", () => {
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "2026-12-18", deliveryChoice: "chosen" })).toBe("accepted");
   });
 
-  it("pays the plain fee - nothing for a window", () => {
-    expect(resolveEffyWindow(q, { slotId: "anytime", date: FRI }, NOW).fee).toBe(BASE);
+  it("kept, but the next day moved (the cut-off passed, or the day filled): delivery_day_changed", () => {
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "2026-12-17", deliveryChoice: "next" })).toBe("delivery_day_changed");
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "2026-12-21", deliveryChoice: "next" })).toBe("delivery_day_changed");
   });
 
-  it("⚠ cannot be chosen for TODAY, even though today's Any-time window is open", () => {
-    expect(q.effyWindows.days[0]!.anyTime).not.toBeNull();
-    expect(refusal(() => resolveEffyWindow(q, { slotId: "anytime", date: TODAY }, NOW))).toBe("slot_unavailable");
+  it("chosen, but full: day_full", () => {
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "2026-12-19", deliveryChoice: "chosen" })).toBe("day_full");
   });
 
-  it("a day with no untimed room left is refused, and its windows are still sold", () => {
-    expect(refusal(() => resolveEffyWindow(q, { slotId: "anytime", date: SAT }, NOW))).toBe("slot_unavailable");
-    expect(resolveEffyWindow(q, { slotId: "evening", date: SAT }, NOW).promise).toBe("window");
+  it("chosen, but closed, before the next day or past days ahead: delivery_day_changed", () => {
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "2026-12-20", deliveryChoice: "chosen" })).toBe("delivery_day_changed");
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "2026-12-17", deliveryChoice: "chosen" })).toBe("delivery_day_changed");
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "2026-12-29", deliveryChoice: "chosen" })).toBe("delivery_day_changed");
+  });
+
+  it("no day or no choice sent is a stale screen, never a guess", () => {
+    expect(refusal(effy, { deliveryType: "effy" })).toBe("delivery_day_changed");
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "2026-12-18" })).toBe("delivery_day_changed");
+    expect(refusal(effy, { deliveryType: "effy", deliveryDate: "19/12/2026", deliveryChoice: "next" })).toBe("delivery_day_changed");
+  });
+
+  it("a client showing courier for an Effy address: delivery_type_changed", () => {
+    expect(refusal(effy, { deliveryType: "courier", courierAccepted: true })).toBe("delivery_type_changed");
   });
 });
 
-describe("085 - as soon as possible", () => {
-  it("lands on the FIRST day that can take an order with no time - today, when today can", () => {
-    const r = resolveAsap(quote([day(TODAY), day(FRI), day(SAT)]), NOW);
-    expect(r.promise).toBe("asap");
-    expect(r.asapEstimate).toBe("usually within 2–3 days");
-    expect(r.hold).toEqual({ slotId: "anytime", date: TODAY, now: NOW });
-    expect(r.packages.every((p) => p.method === "same_day" && p.promisedDay === TODAY && p.slotId === "anytime")).toBe(true);
+describe("resolveDeliveryDay - courier", () => {
+  it("accepted: no day, the estimate as sold, one fee", () => {
+    expect(resolveDeliveryDay(courier, { deliveryType: "courier", courierAccepted: true })).toEqual({
+      type: "courier", date: null, choice: null, fee: courier.fee, courierEstimate: "usually 3-5 business days",
+    });
   });
 
-  it("⚠ pays the plain fee even when it lands today - never the delivery-today premium", () => {
-    const q = quote([day(TODAY), day(FRI)]);
-    expect(resolveAsap(q, NOW).fee).toBe(BASE);
-    expect(q.effyWindows.fees.get(windowKey("evening", TODAY))!.totalCents).toBeGreaterThan(BASE.totalCents);
+  it("not accepted: courier_not_accepted", () => {
+    expect(refusal(courier, { deliveryType: "courier" })).toBe("courier_not_accepted");
+    expect(refusal(courier, { deliveryType: "courier", courierAccepted: false })).toBe("courier_not_accepted");
   });
 
-  it("skips a day that cannot take one, and is then an ordinary later-day delivery", () => {
-    const r = resolveAsap(quote([day(TODAY, { anyTime: null }), day(FRI, { anyTime: null }), day(SAT)]), NOW);
-    expect(r.hold.date).toBe(SAT);
-    expect(r.packages.every((p) => p.method === "standard")).toBe(true);
-  });
-
-  it("is refused when no day can take one, or the business offers none - never turned into a window", () => {
-    expect(refusal(() => resolveAsap(quote([day(TODAY, { anyTime: null }), day(FRI, { anyTime: null })]), NOW))).toBe("slot_unavailable");
-    expect(refusal(() => resolveAsap(quote([day(TODAY), day(FRI)], null), NOW))).toBe("slot_unavailable");
-  });
-});
-
-describe("085 - what an intent may send", () => {
-  const q = quote([day(TODAY), day(FRI)]);
-  const window = { slotId: "evening", date: FRI };
-
-  it("a window alone, or as soon as possible alone", () => {
-    expect(resolveEffyChoice(q, window, false, NOW).promise).toBe("window");
-    expect(resolveEffyChoice(q, { slotId: "anytime", date: FRI }, false, NOW).promise).toBe("day");
-    expect(resolveEffyChoice(q, null, true, NOW).promise).toBe("asap");
-  });
-
-  it("both, or neither, is no choice", () => {
-    expect(refusal(() => resolveEffyChoice(q, window, true, NOW))).toBe("slot_required");
-    expect(refusal(() => resolveEffyChoice(q, null, false, NOW))).toBe("slot_required");
-  });
-
-  it("with nothing to choose on any day, every choice says so", () => {
-    const none: EffyQuote = { ...q, effyWindows: { ...q.effyWindows, unavailable: "no_windows" } };
-    expect(refusal(() => resolveEffyChoice(none, window, false, NOW))).toBe("no_windows_available");
-  });
-});
-
-describe("a courier order was sold none of these", () => {
-  it("has no promise", () => {
-    const r = resolveCourier({ fee: BASE } as Parameters<typeof resolveCourier>[0], [{ shopId: "shop-a", grams: 100 }]);
-    expect(r.promise).toBeNull();
-    expect(r.asapEstimate).toBeNull();
-    expect(r.hold).toBeNull();
+  it("a client showing Effy days for a courier address: delivery_type_changed", () => {
+    expect(refusal(courier, { deliveryType: "effy", deliveryDate: "2026-12-18", deliveryChoice: "next" })).toBe("delivery_type_changed");
   });
 });

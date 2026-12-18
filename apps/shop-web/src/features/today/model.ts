@@ -1,13 +1,5 @@
-import {
-  DELIVERED_BY_WORDS,
-  type ShopOrderRowDTO,
-  type ShopTodayAheadDTO,
-  type ShopTodayDTO,
-  type ShopTodayEventDTO,
-  type ShopTodayRunDTO,
-} from "@effy/shared-types"
+import { DELIVERED_BY_WORDS, type ShopOrderRowDTO, type ShopTodayDTO, type ShopTodayEventDTO } from "@effy/shared-types"
 
-import { courierPickupLine } from "@/features/fulfillment/courierPickup"
 import { formatMoney } from "@/features/fulfillment/orderConsole"
 
 // ---- words for time -------------------------------------------------------------------------------------------------
@@ -33,12 +25,22 @@ export function relativeTime(fromIso: string, now: number): string {
 
 /** "Monday 2 November", on the shop's clock. */
 export function todayDate(nowIso: string, timezone: string): string {
-  return new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: timezone }).format(new Date(nowIso))
+  return new Intl.DateTimeFormat("en-AU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: timezone,
+  }).format(new Date(nowIso))
 }
 
 /** Hours since the shop's midnight, with minutes as a fraction: where an instant sits on the day line. */
 export function hoursOf(iso: string | number, timezone: string): number {
-  const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone }).formatToParts(new Date(iso))
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: timezone,
+  }).formatToParts(new Date(iso))
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
   return get("hour") + get("minute") / 60
 }
@@ -66,52 +68,6 @@ export function untilWords(minutes: number): string {
 export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
 
 export const minutesUntil = (iso: string, now: number) => (new Date(iso).getTime() - now) / 60_000
-
-// ---- runs -----------------------------------------------------------------------------------------------------------
-
-export const runTotal = (r: ShopTodayRunDTO) => r.collected + r.ready + r.picking + r.waiting
-/** Ready or already gone with the driver. */
-export const runPacked = (r: ShopTodayRunDTO) => r.collected + r.ready
-
-/** The first run still to come today. */
-export function nextRun(t: ShopTodayDTO, now: number): ShopTodayRunDTO | null {
-  return t.runs.find((r) => new Date(r.runAt).getTime() > now && r.driver !== "collected") ?? null
-}
-
-export type RunStateWord = "Missed" | "Collected" | "No orders yet" | "Ready" | "Packing" | "Coming up"
-
-/** One word for where a run stands, and its tone. */
-export function runState(r: ShopTodayRunDTO, next: ShopTodayRunDTO | null, now: number): { word: RunStateWord; tone: "bad" | "good" | "info" | "warn" | "quiet" } {
-  const past = r.driver === "collected" || new Date(r.runAt).getTime() <= now
-  if (past && r.missed > 0) return { word: "Missed", tone: "bad" }
-  if (past) return { word: "Collected", tone: "good" }
-  const total = runTotal(r)
-  if (total === 0) return { word: "No orders yet", tone: "quiet" }
-  if (runPacked(r) === total) return { word: "Ready", tone: "info" }
-  if (r === next) return { word: "Packing", tone: "warn" }
-  return { word: "Coming up", tone: "quiet" }
-}
-
-/** Where the run's driver is, in a shop's words. Never a name or a place. */
-export function driverWords(r: ShopTodayRunDTO, next: ShopTodayRunDTO | null, timezone: string): string {
-  if (r.missed > 0 && r.driver === "collected") return `Left without ${r.missed}`
-  if (r.driver === "collected") return r.collectedAt ? `Collected ${clock(r.collectedAt, timezone)}` : "Collected"
-  if (r.driver === "on_the_way") return "On the way"
-  if (r.driver === "assigned") return "Driver assigned"
-  return r === next ? "Not left yet" : "Later today"
-}
-
-/** The day line's span: from the earliest order or 6 am to the last run, on whole hours; ticks every three. */
-export function dayAxis(t: ShopTodayDTO, now: number): { from: number; to: number; ticks: number[] } {
-  const tz = t.timezone
-  const starts = t.runs.flatMap((r) => (r.firstPaidAt ? [hoursOf(r.firstPaidAt, tz)] : []))
-  const ends = [...t.runs.map((r) => hoursOf(r.runAt, tz)), ...t.courierPickups.flatMap((p) => (p.from ? [hoursOf(p.from, tz)] : []))]
-  const from = Math.max(0, Math.min(6, Math.floor(hoursOf(now, tz)), ...starts.map(Math.floor)))
-  const to = Math.min(24, Math.max(from + 6, 21, ...ends.map((h) => Math.ceil(h + 0.5))))
-  const ticks: number[] = []
-  for (let h = from + ((3 - (from % 3)) % 3); h <= to; h += 3) ticks.push(h)
-  return { from, to, ticks }
-}
 
 // ---- the sentence ---------------------------------------------------------------------------------------------------
 
@@ -144,7 +100,10 @@ function extras(t: ShopTodayDTO): BriefPart[] {
   }
   if (t.refunds.length > 0) {
     parts.push([
-      { text: t.refunds.length === 1 ? "a refund" : `${t.refunds.length} refunds`, to: `/orders/${t.refunds[0]!.fulfillmentId}` },
+      {
+        text: t.refunds.length === 1 ? "a refund" : `${t.refunds.length} refunds`,
+        to: `/orders/${t.refunds[0]!.fulfillmentId}`,
+      },
       { text: t.refunds.length === 1 ? " is waiting for your approval" : " are waiting for your approval" },
     ])
   }
@@ -157,59 +116,30 @@ function extras(t: ShopTodayDTO): BriefPart[] {
 /** One sentence about the day: what matters most right now, said plainly. */
 export function briefOf(t: ShopTodayDTO, now: number): Brief {
   const tz = t.timezone
-  const next = nextRun(t, now)
   const tail = extras(t)
   const pick = t.backlog.awaitingPick.orders
 
   if (t.late.length > 0) {
-    const missed = t.late[0]!.missedRunAt
-    const goesOn = t.late[0]!.nextRunAt
     return {
       tone: "bad",
       label: t.late.length === 1 ? "An order missed its driver" : "Orders missed a driver",
       stopped: true,
       lead: [
         { text: plural(t.late.length, "order"), to: "/orders?attention=at_risk" },
-        { text: ` missed the ${clock(missed, tz)} Effy driver.` },
+        { text: ` missed the ${clock(t.late[0]!.missedRunAt, tz)} Effy driver.` },
       ],
-      rest: [
-        {
-          text: goesOn
-            ? `${t.late.length === 1 ? "It goes" : "They go"} with the ${clock(goesOn, tz)} driver if ${t.late.length === 1 ? "it’s" : "they’re"} ready by then. Finish ${t.late.length === 1 ? "it" : "these"} first. `
-            : "No driver is left today; Effy collects them on the first run tomorrow. ",
-        },
-        ...tail,
-      ],
+      rest: [{ text: `Finish ${t.late.length === 1 ? "it" : "these"} first. ` }, ...tail],
     }
   }
 
   const usualStart = t.ahead.find((a) => a.kind === "orders_start")
-  const first = t.runs[0]
-  if (usualStart && first && new Date(first.runAt).getTime() > now && new Date(usualStart.at).getTime() > now) {
+  if (pick === 0 && usualStart && new Date(usualStart.at).getTime() > now) {
     return {
       tone: "quiet",
       label: "Before the day starts",
       stopped: false,
       lead: [{ text: "A quiet start." }],
-      rest: [
-        ...(pick > 0 ? [{ text: plural(pick, "order"), to: "/orders?tab=new" }, { text: " to pick. " }] : []),
-        { text: `The first Effy driver comes at ${clock(first.runAt, tz)}, and orders usually pick up from ${clock(usualStart.at, tz)}. ` },
-        ...tail,
-      ],
-    }
-  }
-
-  if (next && next.picking + next.waiting > 0) {
-    const left = next.picking + next.waiting
-    return {
-      tone: "warn",
-      label: `${untilWords(minutesUntil(next.runAt, now))} to the next driver`,
-      stopped: false,
-      lead: [
-        { text: plural(left, "order"), to: "/orders?tab=new" },
-        { text: ` still to pack for the ${clock(next.runAt, tz)} Effy driver.` },
-      ],
-      rest: [{ text: `${next.ready} of ${runTotal(next)} ${runTotal(next) === 1 ? "is" : "are"} ready. ` }, ...tail],
+      rest: [{ text: `Orders usually pick up from ${clock(usualStart.at, tz)}. ` }, ...tail],
     }
   }
 
@@ -219,7 +149,7 @@ export function briefOf(t: ShopTodayDTO, now: number): Brief {
       label: "Orders to pick",
       stopped: false,
       lead: [{ text: plural(pick, "order"), to: "/orders?tab=new" }, { text: " waiting to be picked." }],
-      rest: [{ text: next ? `The next Effy driver comes at ${clock(next.runAt, tz)}. ` : "No more Effy drivers today. " }, ...tail],
+      rest: tail,
     }
   }
 
@@ -228,16 +158,7 @@ export function briefOf(t: ShopTodayDTO, now: number): Brief {
     label: "On track",
     stopped: false,
     lead: [{ text: "Everything is packed." }],
-    rest: [
-      {
-        text: next
-          ? runTotal(next) > 0
-            ? `The ${clock(next.runAt, tz)} Effy driver collects ${plural(runTotal(next), "order")}. `
-            : `The next Effy driver comes at ${clock(next.runAt, tz)}. `
-          : "No more Effy drivers today. ",
-      },
-      ...(tail.length ? tail : [{ text: "Nothing else needs you right now." }]),
-    ],
+    rest: tail.length ? tail : [{ text: "Nothing else needs you right now." }],
   }
 }
 
@@ -251,34 +172,28 @@ export interface ComingItem {
   to: string
 }
 
-/** The next three things on the clock: drivers, courier pickups, and the usual busiest hour. */
+/** The next things on the clock: when orders usually start, and the usual busiest hour. */
 export function comingUp(t: ShopTodayDTO, now: number): ComingItem[] {
-  const tz = t.timezone
   const items: ComingItem[] = []
-  for (const r of t.runs) {
-    if (new Date(r.runAt).getTime() <= now || r.driver === "collected") continue
-    const total = runTotal(r)
+  const start = t.ahead.find((a) => a.kind === "orders_start")
+  if (start && new Date(start.at).getTime() > now) {
     items.push({
-      key: `run-${r.runAt}`,
-      title: `${clock(r.runAt, tz)} Effy driver`,
-      detail: total ? `${runPacked(r)} of ${total} ready` : "No orders on this run yet",
-      at: r.runAt,
-      to: "/orders?tab=new",
-    })
-  }
-  for (const p of t.courierPickups) {
-    if (!p.from || new Date(p.from).getTime() <= now || p.handedOver >= p.parcels) continue
-    items.push({
-      key: `pickup-${p.from}-${p.courierName ?? ""}`,
-      title: "Courier pickup",
-      detail: `${p.courierName ?? "The courier"} collects ${plural(p.parcels - p.handedOver, "parcel")}`,
-      at: p.from,
-      to: "/orders?deliveredBy=courier",
+      key: "start",
+      title: "Orders usually start coming in",
+      detail: "From the last few weeks",
+      at: start.at,
+      to: "/insights/sales",
     })
   }
   const busiest = t.ahead.find((a) => a.kind === "busiest")
   if (busiest && new Date(busiest.at).getTime() > now) {
-    items.push({ key: "busiest", title: "Usually your busiest hour", detail: "From the last few weeks", at: busiest.at, to: "/insights/sales" })
+    items.push({
+      key: "busiest",
+      title: "Usually your busiest hour",
+      detail: "From the last few weeks",
+      at: busiest.at,
+      to: "/insights/sales",
+    })
   }
   return items.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()).slice(0, 3)
 }
@@ -287,7 +202,7 @@ export function comingUp(t: ShopTodayDTO, now: number): ComingItem[] {
 
 export type Tier = "stop" | "soon" | "later"
 export const TIER_WORDS: Record<Tier, string> = {
-  stop: "Before the next driver",
+  stop: "Do these first",
   soon: "Costing you sales",
   later: "When you have time",
 }
@@ -301,7 +216,7 @@ export interface NeedItem {
 }
 
 export interface NeedRow {
-  id: "late" | "pick" | "handover" | "oos" | "refund" | "low" | "details" | "sentBack" | "review"
+  id: "late" | "pick" | "oos" | "refund" | "low" | "details" | "sentBack" | "review"
   tier: Tier
   n: number
   title: string
@@ -314,15 +229,9 @@ export interface NeedRow {
   quiet?: boolean
 }
 
-/** "6 items · for the 2:30 pm driver · waited 41 m": one order waiting to be picked. */
-export function pickDetail(o: ShopOrderRowDTO, timezone: string, now: number): string {
-  const items = plural(o.itemCount, "item")
-  const who = o.courierPickup
-    ? courierPickupLine(o.courierPickup)
-    : o.collection
-      ? `for the ${clock(o.collection.runAt, timezone)} driver`
-      : DELIVERED_BY_WORDS[o.deliveredBy]
-  return `${items} · ${who} · waited ${formatAge(o.placedAt, now)}`
+/** "6 items · Effy driver · waited 41 m": one order waiting to be picked. */
+export function pickDetail(o: ShopOrderRowDTO, now: number): string {
+  return `${plural(o.itemCount, "item")} · ${DELIVERED_BY_WORDS[o.deliveredBy]} · waited ${formatAge(o.placedAt, now)}`
 }
 
 const STAGE_WORDS = { waiting: "not started", picking: "being picked", ready: "ready now" } as const
@@ -330,9 +239,7 @@ const STAGE_WORDS = { waiting: "not started", picking: "being picked", ready: "r
 /** Everything that needs someone, in three tiers. `waiting` is the queue's oldest-first list of orders to pick. */
 export function needsRows(t: ShopTodayDTO, waiting: readonly ShopOrderRowDTO[] | undefined, now: number): NeedRow[] {
   const tz = t.timezone
-  const next = nextRun(t, now)
   const pick = t.backlog.awaitingPick
-  const handover = t.courierPickups.filter((p) => p.parcels > p.handedOver)
   const out = t.outOfStock.length + t.outOfStockMore
   const low = Math.max(0, t.backlog.lowStock.skus - t.backlog.lowStock.outOfStock)
   return [
@@ -341,7 +248,7 @@ export function needsRows(t: ShopTodayDTO, waiting: readonly ShopOrderRowDTO[] |
       tier: "stop",
       n: t.late.length,
       title: t.late.length === 1 ? "Order missed its driver" : "Orders missed their driver",
-      desc: "Pack these first: they go with the next driver",
+      desc: "Pack these first",
       age: t.late[0] ? `Missed the ${clock(t.late[0].missedRunAt, tz)} driver` : null,
       old: true,
       to: "/orders?attention=at_risk",
@@ -358,28 +265,18 @@ export function needsRows(t: ShopTodayDTO, waiting: readonly ShopOrderRowDTO[] |
       n: pick.orders,
       title: "Orders to pick",
       desc: `${plural(pick.units, "unit")} · oldest first`,
-      age: next ? `Next driver ${clock(next.runAt, tz)}` : pick.oldestPaidAt ? `Oldest waited ${formatAge(pick.oldestPaidAt, now)}` : null,
+      age: pick.oldestPaidAt ? `Oldest waited ${formatAge(pick.oldestPaidAt, now)}` : null,
       old: false,
       to: "/orders?tab=new",
       items: (waiting ?? []).slice(0, 5).map((o) => ({
         key: o.id,
         primary: o.orderNumber,
-        secondary: pickDetail(o, tz, now),
-        action: o.status === "pending" ? { label: "Open order", to: `/orders/${o.id}` } : { label: "Start picking", to: `/orders/${o.id}`, pick: o.id },
+        secondary: pickDetail(o, now),
+        action:
+          o.status === "pending"
+            ? { label: "Open order", to: `/orders/${o.id}` }
+            : { label: "Start picking", to: `/orders/${o.id}`, pick: o.id },
       })),
-    },
-    {
-      id: "handover",
-      tier: "stop",
-      n: handover.reduce((n, p) => n + p.parcels - p.handedOver, 0),
-      title: "Courier parcels to hand over",
-      desc: handover[0]
-        ? `${handover[0].courierName ?? "The courier"} collects${handover[0].from ? ` at ${clock(handover[0].from, tz)}` : " today"}`
-        : "Parcels a courier collects from you today",
-      age: null,
-      old: false,
-      to: "/orders?deliveredBy=courier",
-      items: [],
     },
     {
       id: "oos",
@@ -413,7 +310,17 @@ export function needsRows(t: ShopTodayDTO, waiting: readonly ShopOrderRowDTO[] |
         action: { label: "Review", to: `/orders/${r.fulfillmentId}` },
       })),
     },
-    { id: "low", tier: "later", n: low, title: "Running low", desc: "Below the alert level you set", age: null, old: false, to: "/catalog/availability?filter=low_stock", items: [] },
+    {
+      id: "low",
+      tier: "later",
+      n: low,
+      title: "Running low",
+      desc: "Below the alert level you set",
+      age: null,
+      old: false,
+      to: "/catalog/availability?filter=low_stock",
+      items: [],
+    },
     {
       id: "details",
       tier: "later",
@@ -487,20 +394,5 @@ export function eventWords(e: ShopTodayEventDTO): { code: string | null; words: 
       return { code: null, words: `${e.name} sold out`, note: null }
     case "restocked":
       return { code: null, words: `${e.name} is back in stock`, note: null }
-  }
-}
-
-/** What is still to come, in words. A usual time always says "usually": it is a pattern, not a promise. */
-export function aheadWords(a: ShopTodayAheadDTO): { words: string; note: string | null } {
-  switch (a.kind) {
-    case "run":
-      return {
-        words: DELIVERED_BY_WORDS.effy_driver,
-        note: a.orders === 0 ? "No orders on this run yet" : `${plural(a.orders, "order")} so far`,
-      }
-    case "orders_start":
-      return { words: "Orders usually start coming in", note: null }
-    case "busiest":
-      return { words: "Usually your busiest hour", note: null }
   }
 }

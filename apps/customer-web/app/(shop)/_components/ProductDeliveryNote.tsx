@@ -40,9 +40,9 @@ export async function ProductDeliveryNote() {
           : "Delivered by Effy, or by courier where we can't reach"
   const body =
     address?.coverage === "effy"
-      ? "Choose a delivery window at checkout."
+      ? "See your delivery day at checkout, or choose a later one."
       : address?.coverage === "courier"
-        ? DELIVERY_TYPE_WORDS.courierPartner
+        ? "You'll see the courier's estimate at checkout."
         : address?.coverage === "none"
           ? "Choose another address at checkout."
           : "Who delivers depends on your address - you'll see it at checkout."

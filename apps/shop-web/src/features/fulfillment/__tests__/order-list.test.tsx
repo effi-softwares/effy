@@ -33,7 +33,6 @@ vi.mock("../repo", () => ({
 import { OrderListScreen } from "../OrderListScreen"
 import { toListQuery, validateOrdersSearch, type OrdersSearch } from "../orderConsole"
 import { orderListQuery } from "../queries"
-import { todayQuery } from "@/features/today/queries"
 
 const table = () => within(screen.getByRole("table"))
 const findInTable = async (text: string) => {
@@ -58,14 +57,24 @@ afterEach(() => {
 })
 
 describe("the queue", () => {
-  const onTheWay = orderRow({ id: "a", orderNumber: "EFY-WAY", status: "collected", statusView: { status: "at_hub", word: "At hub", detail: null, driverName: null } })
+  const onTheWay = orderRow({
+    id: "a",
+    orderNumber: "EFY-WAY",
+    status: "collected",
+    statusView: { status: "at_hub", word: "At hub", detail: null, driverName: null },
+  })
   const failed = orderRow({
     id: "b",
     orderNumber: "EFY-BAD",
     status: "collected",
     statusView: { status: "problem", word: "Problem", detail: "Delivery attempt failed", driverName: null },
   })
-  const arrived = orderRow({ id: "c", orderNumber: "EFY-DONE", status: "delivered", statusView: { status: "delivered", word: "Delivered", detail: null, driverName: null } })
+  const arrived = orderRow({
+    id: "c",
+    orderNumber: "EFY-DONE",
+    status: "delivered",
+    statusView: { status: "delivered", word: "Delivered", detail: null, driverName: null },
+  })
 
   function byList(left: ReturnType<typeof orderRow>[], lane: ReturnType<typeof orderRow>[] = []) {
     listOrders.mockImplementation(async (q: { leftShop?: boolean; tab?: string }) =>
@@ -77,7 +86,11 @@ describe("the queue", () => {
     byList([])
     wrap({ view: undefined })
     const lanes = await screen.findByRole("list", { name: "Order queue" })
-    expect(within(lanes).getAllByRole("listitem").map((l) => l.getAttribute("aria-label"))).toEqual(["Awaiting pick", "Picking", "Ready"])
+    expect(
+      within(lanes)
+        .getAllByRole("listitem")
+        .map((l) => l.getAttribute("aria-label")),
+    ).toEqual(["Awaiting pick", "Picking", "Ready"])
     expect(screen.queryByText("Collected today")).not.toBeInTheDocument()
   })
 
@@ -105,7 +118,9 @@ describe("the queue", () => {
     const { onSearchChange } = wrap({ view: undefined, left: "open" })
     const column = await screen.findByRole("complementary", { name: "Left the shop" })
     await within(column).findByText("EFY-WAY")
-    const heads = within(column).getAllByRole("button", { expanded: true }).map((b) => b.textContent)
+    const heads = within(column)
+      .getAllByRole("button", { expanded: true })
+      .map((b) => b.textContent)
     expect(heads).toEqual(["Problem1", "At hub1"])
     expect(within(column).getByText("Delivery attempt failed")).toBeInTheDocument()
     expect(within(column).queryByText("EFY-DONE")).not.toBeInTheDocument()
@@ -115,25 +130,9 @@ describe("the queue", () => {
     expect(onSearchChange).toHaveBeenLastCalledWith({})
   })
 
-  it("says the next collection under the title, and what the page is for when none is planned", async () => {
+  it("says what the page is for under the title", async () => {
     byList([])
-    const render2 = (today: unknown) => {
-      const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-      qc.setQueryData(todayQuery.queryKey, today as never)
-      return render(
-        <QueryClientProvider client={qc}>
-          <OrderListScreen search={{}} onSearchChange={vi.fn()} />
-        </QueryClientProvider>,
-      )
-    }
-    const next = { runAt: "2026-11-02T02:00:00Z", dayOffset: 0, driver: "none", opensAt: null, driverOnDuty: false, due: { ready: 2, picking: 3 } }
-    const { unmount } = render2({ timezone: "Australia/Melbourne", nextCollection: next })
-    const line = await screen.findByRole("status")
-    expect(line).toHaveTextContent("Next collection 1:00 pm · 2 ready, 3 still picking · No driver given the run yet")
-    expect(screen.queryByText(/scan a bag label/)).not.toBeInTheDocument()
-    unmount()
-
-    render2({ timezone: "Australia/Melbourne", nextCollection: null })
+    wrap({ view: undefined })
     expect(await screen.findByText(/scan a bag label/)).toBeInTheDocument()
   })
 

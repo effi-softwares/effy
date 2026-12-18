@@ -52,8 +52,8 @@ describe.skipIf(!RUN)("findBlockingOrders - against real PostgreSQL", () => {
     fulfillmentStatus: string | null = "picking",
   ): Promise<string> {
     const o = await pool.query<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, status, created_at, delivery_address, item_subtotal_amount, grand_total_amount, delivery_type, delivery_type_reason, courier_estimate)
-       VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 8), $2, now() - ($3 || ' days')::interval, '{}', 10, 10, 'courier', 'out_of_coverage', '2–4 business days')
+      `INSERT INTO public."order" (customer_id, order_number, status, created_at, delivery_address, item_subtotal_amount, grand_total_amount, delivery_type, delivery_date, delivery_choice, courier_estimate)
+       VALUES ($1, 'EFY-' || substr(gen_random_uuid()::text, 1, 8), $2, now() - ($3 || ' days')::interval, '{}', 10, 10, 'courier', NULL, NULL, '2–4 business days')
        RETURNING id`,
       [customerId, status, String(daysAgo)],
     )

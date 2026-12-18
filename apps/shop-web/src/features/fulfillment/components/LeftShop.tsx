@@ -12,7 +12,6 @@ import { Bone, boneWidth, Loading, ResponsiveSheet } from "@effy/web-kit/pattern
 
 import { cn } from "@/lib/utils"
 
-import { timeOf } from "../collection"
 import { deliveredByText, formatPlacedShort, type OrderRow, type OrdersSearch } from "../orderConsole"
 import { orderListQuery } from "../queries"
 
@@ -112,7 +111,9 @@ export function LeftShopColumn({
         >
           <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
           {list.data ? <TabsCount>{list.data.total}</TabsCount> : null}
-          {problems > 0 ? <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-destructive-fill" /> : null}
+          {problems > 0 ? (
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-destructive-fill" />
+          ) : null}
           <span className="text-sm font-semibold whitespace-nowrap [writing-mode:vertical-rl]">{TITLE}</span>
         </button>
       )}
@@ -207,7 +208,9 @@ function Stage({ status, rows }: { status: PackageStatus; rows: readonly OrderRo
 
 /** A time today, in the words the run times use; a date before that. */
 function movedWhen(iso: string): string {
-  return new Date(iso).toDateString() === new Date().toDateString() ? timeOf(iso) : formatPlacedShort(iso)
+  return new Date(iso).toDateString() === new Date().toDateString()
+    ? new Date(iso).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" })
+    : formatPlacedShort(iso)
 }
 
 function LeftTicket({ row }: { row: OrderRow }) {
@@ -228,7 +231,9 @@ function LeftTicket({ row }: { row: OrderRow }) {
       <span className="ticket__meta">
         {row.itemCount} {row.itemCount === 1 ? "item" : "items"} · {deliveredByText(row.deliveredBy)}
       </span>
-      {view.status === "problem" && view.detail ? <span className="text-sm text-destructive">{view.detail}</span> : null}
+      {view.status === "problem" && view.detail ? (
+        <span className="text-sm text-destructive">{view.detail}</span>
+      ) : null}
     </Link>
   )
 }

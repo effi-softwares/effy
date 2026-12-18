@@ -47,8 +47,8 @@ SELECT id FROM p`, [shopId, name])).id;
     const b = await one<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('SFB', 'Shop B') RETURNING id`);
     const me = await one<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('sf', 'sf@effyshopping.com') RETURNING id`);
     const order = await one<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, placed_at, delivery_type, delivery_type_reason)
-       VALUES ($1, 'EFY-SF0001', 9, 11, '{}'::jsonb, 'paid', now(), 'effy', 'in_coverage') RETURNING id`, [me.id]);
+      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, placed_at, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, 'EFY-SF0001', 9, 11, '{}'::jsonb, 'paid', now(), 'effy', current_date + 1, 'next') RETURNING id`, [me.id]);
 
     const milk = await line(order.id, a.id, await product(a.id, "Milk"), "Milk", 3);
     await line(order.id, b.id, await product(b.id, "Bread"), "Bread", 2);

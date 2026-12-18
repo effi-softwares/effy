@@ -28,75 +28,74 @@ const FORBIDDEN = [
 ];
 
 /** A priced fee as the quote carries it, with a breakdown that does know the distance and the plan. */
-function pricedFee(totalCents: number, withoutPremiumCents = totalCents) {
-  const lines = [{ kind: "delivery", cents: withoutPremiumCents }];
-  if (totalCents > withoutPremiumCents) lines.push({ kind: "window_surcharge", cents: totalCents - withoutPremiumCents });
+function pricedFee(totalCents: number) {
   return {
-    planId: "plan-secret", planName: "Secret plan", slotId: null, windowIsToday: totalCents > withoutPremiumCents,
+    planId: "plan-secret", planName: "Secret plan",
     breakdown: { kind: "effy", km: 12.34, grams: 6200, basketCents: 5400, baseCents: 300, distanceCents: 300, distanceBandUpperKm: 20 },
-    lines, totalCents,
+    lines: [{ kind: "delivery", cents: totalCents }], totalCents,
   };
 }
 
-describe("the customer's delivery wire carries no capacity and no shop", () => {
+describe("the customer's delivery wire carries no day load, no warehouse and no fee inputs", () => {
   const SHOP = "99999999-9999-4999-8999-999999999999";
-  const now = new Date("2026-08-24T00:00:00Z");
-  const window = {
-    id: "33333333-3333-4333-8333-333333333333", date: "2026-08-24",
-    start: new Date("2026-08-24T07:00:00Z"), end: new Date("2026-08-24T09:00:00Z"), cutoff: new Date("2026-08-24T04:00:00Z"),
-  };
+  // Thu 17 Dec 2026, 9:00 on Effy's clock: before the cut-off, so today is the next day and the cut-off is sent.
+  const now = new Date("2026-12-16T22:00:00Z");
   const quote = {
     serviced: true,
     coverage: "effy",
-    zoneId: "77777777-7777-4777-8777-777777777777",
     shopIds: [SHOP],
-    baseFee: pricedFee(600),
+    nextDay: "2026-12-17",
+    cutoffAt: new Date("2026-12-17T00:00:00Z"),
+    choosableDays: ["2026-12-17", "2026-12-18", "2026-12-21"],
+    fee: pricedFee(900),
     freeDeliveryRemainingCents: 2600,
-    effyWindows: {
-      days: [
-        { date: "2026-08-24", isToday: true, nonDelivery: false, windows: [window], closedReason: null },
-        { date: "2026-08-25", isToday: false, nonDelivery: false, windows: [], closedReason: "full" },
-      ],
-      fees: new Map([["33333333-3333-4333-8333-333333333333|2026-08-24", pricedFee(1100, 600)]]),
-      unavailable: null,
-    },
+    dayInputs: { settings: { dailyOrderLimit: 80 }, load: new Map([["2026-12-19", 80]]), closedDates: new Set(), warehouses: [] },
   } as unknown as QuoteResult;
 
   const wire = JSON.stringify(toQuoteDTO("3121", quote, now));
   const refusal = String(deliveryChoiceRefused(
-    { requestId: "r", instance: "/commerce/v1/checkout/intent" } as never, new DeliveryChoiceError("slot_unavailable"), JSON.parse(wire),
+    { requestId: "r", instance: "/commerce/v1/checkout/intent" } as never, new DeliveryChoiceError("day_full"), JSON.parse(wire),
   ).body);
 
   it.each([["the quote", wire], ["a delivery-choice refusal", refusal]])("%s", (_what, body) => {
-    expect(body.length).toBeGreaterThan(200);
+    expect(body.length).toBeGreaterThan(150);
     for (const bad of FORBIDDEN) expect(body.toLowerCase(), `must not disclose "${bad}"`).not.toContain(`"${bad}`);
     expect(body).not.toContain(SHOP);
+    expect(body).not.toMatch(/limit|dailyOrder|shopIds|dayInputs/);
   });
 
-  it("there is no package list at all, the group is not sent, and a fee is a string", () => {
+  it("the next day, the choosable days, the cut-off while today, and one fee as strings", () => {
     const dto = JSON.parse(wire);
-    // How the order splits across suppliers is not on the wire in any form.
-    expect(Object.keys(dto).sort()).toEqual(["coverage", "effyWindows", "expiresAt", "freeDeliveryRemainingAmount", "postcode", "serviced"]);
-    expect(wire).not.toContain("77777777");
-    const w = dto.effyWindows.days[0].windows[0];
-    expect(w.surchargeAmount).toBe("5.00");
-    expect(w.fee).toEqual({ lines: [{ kind: "delivery", amount: "6.00" }, { kind: "window_surcharge", amount: "5.00" }], totalAmount: "11.00" });
+    expect(Object.keys(dto).sort()).toEqual(["coverage", "effy", "expiresAt", "freeDeliveryRemainingAmount", "postcode", "serviced"]);
+    expect(dto.effy).toEqual({
+      nextDay: "2026-12-17",
+      cutoffAt: "2026-12-17T11:00:00+11:00", // Effy's offset, not Z
+      choosableDays: ["2026-12-17", "2026-12-18", "2026-12-21"],
+      fee: { lines: [{ kind: "delivery", amount: "9.00" }], totalAmount: "9.00" },
+    });
     expect(dto.freeDeliveryRemainingAmount).toBe("26.00");
-    expect(w.startAt).toBe("2026-08-24T17:00:00+10:00"); // Melbourne offset, not Z
-    // A full day is said to be full, never how full; a day without untimed room is not sold untimed.
-    expect(dto.effyWindows.days[1]).toEqual({ date: "2026-08-25", section: "standard", windows: [], closedReason: "full", anyTime: null });
-    expect(dto.effyWindows.asap).toBeNull();
   });
 
-  it("an unserviced quote says so and nothing else", () => {
-    expect(toQuoteDTO("9999", { serviced: false, coverage: "none" }, now)).toEqual({ postcode: "9999", serviced: false, coverage: "none", expiresAt: "" });
+  it("an unserviced quote says why in one word and nothing else", () => {
+    expect(toQuoteDTO("9999", { serviced: false, coverage: "none", refusal: "address_not_covered" }, now))
+      .toEqual({ postcode: "9999", serviced: false, coverage: "none", expiresAt: "", refusal: "address_not_covered" });
+    expect(toQuoteDTO("3121", { serviced: false, coverage: "none", refusal: "no_delivery_day" }, now).refusal).toBe("no_delivery_day");
   });
 
-  it("the refusal is a 409 conflict carrying the code and the fresh quote", () => {
+  it("a courier quote is the estimate and one courier line", () => {
+    const c = toQuoteDTO("7000", {
+      serviced: true, coverage: "courier", estimate: "usually 3-5 business days", freeDeliveryRemainingCents: null,
+      fee: { planId: "p", planName: "P", breakdown: {} as never, lines: [{ kind: "courier", cents: 1150 }], totalCents: 1150 },
+    } as QuoteResult, now);
+    expect(c.courier).toEqual({ estimate: "usually 3-5 business days", fee: { lines: [{ kind: "courier", amount: "11.50" }], totalAmount: "11.50" } });
+    expect(c).not.toHaveProperty("effy");
+  });
+
+  it("the refusal is a 409 conflict carrying the code, the sentence and the fresh quote", () => {
     const body = JSON.parse(refusal);
-    expect(body).toMatchObject({ status: 409, code: "slot_unavailable", title: "Conflict" });
+    expect(body).toMatchObject({ status: 409, code: "day_full", title: "Conflict", detail: "That day is now full. Please choose another day." });
     expect(body.type).toMatch(/conflict$/);
-    expect(body.quote.effyWindows.days[0].windows).toHaveLength(1);
+    expect(body.quote.effy.choosableDays).toHaveLength(3);
   });
 });
 

@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { transactorFor, type Transactor } from "../../lib/db";
+import { dayLoadSql } from "../../delivery/days";
 import { migrationSql } from "../../testing/migrations";
 import { finalizeSucceeded } from "../finalize";
 import { RefusedError, type CreateRefundInput, type PaymentGateway, type Refund, type WebhookEvent } from "../gateway";
@@ -73,8 +74,8 @@ async function paidOrder() {
   const customerId = (await one<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ($1, $2) RETURNING id::text AS id`, [tag, `${tag}@example.test`])).id;
   const orderId = (
     await one<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_type_reason)
-       VALUES ($1, $2, 'pending_payment', 'AUD', 20.00, 26.00, 6.00, '{}'::jsonb, 'effy', 'in_coverage') RETURNING id::text AS id`,
+      `INSERT INTO public."order" (customer_id, order_number, status, currency, item_subtotal_amount, grand_total_amount, delivery_fee_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, $2, 'pending_payment', 'AUD', 20.00, 26.00, 6.00, '{}'::jsonb, 'effy', current_date + 1, 'next') RETURNING id::text AS id`,
       [customerId, `EFY-${tag}`],
     )
   ).id;
@@ -452,21 +453,14 @@ SELECT id::text AS id FROM p`,
     expect((await refunds(o.orderId)).reduce((s, r) => s + Number(r.amount), 0)).toBe(26);
   });
 
-  it("cancelling gives the same-day place back", async () => {
+  it("133: a cancelled order no longer counts toward its delivery day", async () => {
     const o = await paidOrder();
-    const slot = (
-      await one<{ id: string }>(
-        `INSERT INTO public.delivery_slot (start_time, end_time, cutoff_time, capacity, updated_by) VALUES ('10:00', '12:00', '09:00', 5, 'test')
-         ON CONFLICT (start_time, end_time) DO UPDATE SET capacity = 5 RETURNING id::text AS id`,
-      )
-    ).id;
-    await pool.query(
-      `INSERT INTO public.delivery_slot_booking (slot_id, delivery_date, order_id, state, window_start, window_end)
-       VALUES ($1, current_date, $2, 'confirmed', now(), now() + interval '2 hours')`,
-      [slot, o.orderId],
-    );
+    const day = (await one<{ d: string }>(`SELECT delivery_date::text AS d FROM public."order" WHERE id = $1`, [o.orderId])).d;
+    const load = async () => Number((await one<{ n: string }>(
+      `SELECT count(*) AS n FROM public."order" o WHERE o.id = $1 AND o.delivery_date = $2::date AND ${dayLoadSql("o")}`, [o.orderId, day])).n);
+    expect(await load()).toBe(1);
     await svc.cancel(asCustomer(o));
-    expect(await one(`SELECT state FROM public.delivery_slot_booking WHERE order_id = $1`, [o.orderId])).toEqual({ state: "released" });
+    expect(await load()).toBe(0);
   });
 
   it("a shopper can ask once per order; it moves no money; a refund answers it", async () => {
@@ -499,54 +493,42 @@ SELECT id::text AS id FROM p`,
 
   // Orders paid with points.
 
-  it("081 - a refund recorded in a transaction that rolls back leaves nothing", async () => {
+  it("a refund recorded in a transaction that rolls back leaves nothing", async () => {
     const o = await paidOrder();
     await expect(transact(async (tx) => {
       await recordRefundIn(tx, {
-        orderId: o.orderId, kind: "delivery", amountCents: 600, currency: "AUD", reason: "courier_override", note: null,
-        idempotencyKey: `courier_override:rolled-back-${o.orderId}`, actorKind: "back_office", actorSub: "staff-1", lines: [],
+        orderId: o.orderId, kind: "goodwill", amountCents: 600, currency: "AUD", reason: "goodwill", note: "Sorry for the wait",
+        idempotencyKey: `recorded:rolled-back-${o.orderId}`, actorKind: "back_office", actorSub: "staff-1", lines: [],
       });
       throw new Error("the move failed after the refund was recorded");
     })).rejects.toThrow("the move failed");
     expect(await refunds(o.orderId)).toEqual([]);
   });
 
-  it("081 - a recorded refund is submitted after commit, once however often it is asked", async () => {
+  it("a recorded refund is submitted after commit, once however often it is asked", async () => {
     const o = await paidOrder();
     const rec = await transact((tx) => recordRefundIn(tx, {
-      orderId: o.orderId, kind: "delivery", amountCents: 600, currency: "AUD", reason: "courier_override", note: null,
-      idempotencyKey: `courier_override:${o.orderId}`, actorKind: "back_office", actorSub: "staff-1", lines: [],
+      orderId: o.orderId, kind: "goodwill", amountCents: 600, currency: "AUD", reason: "goodwill", note: "Sorry for the wait",
+      idempotencyKey: `recorded:${o.orderId}`, actorKind: "back_office", actorSub: "staff-1", lines: [],
     }));
     expect(rec.issued).toBe(true);
-    expect((await refunds(o.orderId))[0]).toMatchObject({ kind: "delivery", status: "submitting" });
+    expect((await refunds(o.orderId))[0]).toMatchObject({ kind: "goodwill", status: "submitting" });
 
     expect(await svc.submitRecorded(rec.refundId)).toEqual({ status: "submitted" });
     expect(await svc.submitRecorded(rec.refundId)).toEqual({ status: "submitted" });
     expect(provider.calls).toHaveLength(1);
-    expect(provider.calls[0]).toMatchObject({ amountCents: 600, idempotencyKey: `courier_override:${o.orderId}` });
+    expect(provider.calls[0]).toMatchObject({ amountCents: 600, idempotencyKey: `recorded:${o.orderId}` });
   });
 
-  it("081 - a refused recorded refund is reported, not thrown", async () => {
+  it("a refused recorded refund is reported, not thrown", async () => {
     const o = await paidOrder();
     const rec = await transact((tx) => recordRefundIn(tx, {
-      orderId: o.orderId, kind: "delivery", amountCents: 250, currency: "AUD", reason: "courier_override", note: null,
-      idempotencyKey: `courier_override:refused-${o.orderId}`, actorKind: "back_office", actorSub: "staff-1", lines: [],
+      orderId: o.orderId, kind: "goodwill", amountCents: 250, currency: "AUD", reason: "goodwill", note: "Sorry for the wait",
+      idempotencyKey: `recorded:refused-${o.orderId}`, actorKind: "back_office", actorSub: "staff-1", lines: [],
     }));
     provider.set("refuse");
     expect(await svc.submitRecorded(rec.refundId)).toEqual({ status: "refused" });
     expect((await refunds(o.orderId))[0]).toMatchObject({ status: "refused" });
-  });
-
-  it("081 - a delivery refund must carry its own reason, and only it may", async () => {
-    const o = await paidOrder();
-    await expect(pool.query(
-      `INSERT INTO public.refund (order_id, kind, amount, reason, idempotency_key, actor_kind, actor_sub) VALUES ($1, 'delivery', 1, 'goodwill', 'x-081-a', 'back_office', 's')`,
-      [o.orderId],
-    )).rejects.toThrow(/refund_delivery_reason_ck|refund_goodwill_reason_ck/);
-    await expect(pool.query(
-      `INSERT INTO public.refund (order_id, kind, amount, reason, note, idempotency_key, actor_kind, actor_sub) VALUES ($1, 'goodwill', 1, 'courier_override', 'n', 'x-081-b', 'back_office', 's')`,
-      [o.orderId],
-    )).rejects.toThrow(/refund_delivery_reason_ck|refund_goodwill_reason_ck/);
   });
 
   it("074 - a mixed order's refund is split in proportion; only the card part reaches the provider; points come back on submission (P10)", async () => {

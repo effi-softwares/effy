@@ -4,9 +4,17 @@ import { useQuery } from "@tanstack/react-query"
 import { useSearch } from "@tanstack/react-router"
 import { ArrowDown, CircleAlert, CircleSlash, ImageOff, ToggleRight } from "lucide-react"
 
-import { heldStockWords, type AvailabilityFilter, type ShopAvailabilityDTO, type ShopAvailabilityRowDTO } from "@effy/shared-types"
+import { type AvailabilityFilter, type ShopAvailabilityDTO, type ShopAvailabilityRowDTO } from "@effy/shared-types"
 import { Badge, Label, Switch, toast } from "@effy/design-system/ui"
-import { DataTable, ListPage, listQueryOptions, SearchBox, useListState, ViewSelect, type EffyColumnDef } from "@effy/web-kit/data-table"
+import {
+  DataTable,
+  ListPage,
+  listQueryOptions,
+  SearchBox,
+  useListState,
+  ViewSelect,
+  type EffyColumnDef,
+} from "@effy/web-kit/data-table"
 import { PageHeader } from "@effy/web-kit/patterns"
 
 import { track } from "@/lib/telemetry"
@@ -39,27 +47,27 @@ const columns: EffyColumnDef<ShopAvailabilityRowDTO>[] = [
         )}
         <span className="min-w-0">
           <span className="block max-w-[36ch] truncate">{row.original.productName}</span>
-          {row.original.brand ? <span className="block text-sm font-normal text-muted-foreground">{row.original.brand}</span> : null}
+          {row.original.brand ? (
+            <span className="block text-sm font-normal text-muted-foreground">{row.original.brand}</span>
+          ) : null}
         </span>
       </span>
     ),
     meta: { label: "Product", identifying: true, phone: "primary", sortKey: "name" },
   },
-  { id: "size", header: "Size", cell: ({ row }) => row.original.label ?? <span className="text-muted-foreground">One size</span>, meta: { label: "Size" } },
+  {
+    id: "size",
+    header: "Size",
+    cell: ({ row }) => row.original.label ?? <span className="text-muted-foreground">One size</span>,
+    meta: { label: "Size" },
+  },
   {
     id: "stock",
     header: "In stock",
     cell: ({ row }) => {
       const s = row.original.stock
       if (!s.tracked) return <span className="text-muted-foreground">Not counted</span>
-      // 114: what shoppers' checkouts hold, under the shelf count the shop entered.
-      const held = heldStockWords(s.held, s.leftToSell)
-      return (
-        <>
-          {s.onHand ?? 0}
-          {held ? <span className="mt-0.5 block whitespace-nowrap text-xs text-muted-foreground">{held}</span> : null}
-        </>
-      )
+      return s.onHand ?? 0
     },
     meta: { label: "In stock", align: "numeric", sortKey: "stock" },
   },
@@ -69,7 +77,11 @@ const columns: EffyColumnDef<ShopAvailabilityRowDTO>[] = [
     cell: ({ row }) => (
       <span className="flex flex-col items-start gap-1 whitespace-normal">
         <StockWord row={row.original} />
-        {row.original.lastOnSale ? <span className="text-xs text-muted-foreground">Last size on sale - make the product unavailable instead</span> : null}
+        {row.original.lastOnSale ? (
+          <span className="text-xs text-muted-foreground">
+            Last size on sale - make the product unavailable instead
+          </span>
+        ) : null}
       </span>
     ),
     meta: { label: "Status", phone: "badge" },
@@ -80,7 +92,12 @@ const columns: EffyColumnDef<ShopAvailabilityRowDTO>[] = [
     cell: ({ row }) => <span className="font-mono text-muted-foreground">{row.original.sku ?? "-"}</span>,
     meta: { label: "Your code", priority: 2 },
   },
-  { id: "sale", header: "On sale", cell: ({ row }) => <SaleSwitch row={row.original} />, meta: { label: "On sale", phone: "trail" } },
+  {
+    id: "sale",
+    header: "On sale",
+    cell: ({ row }) => <SaleSwitch row={row.original} />,
+    meta: { label: "On sale", phone: "trail" },
+  },
 ]
 
 export function AvailabilityScreen() {
@@ -113,7 +130,11 @@ export function AvailabilityScreen() {
         queryInput={input}
         viewFilters={["filter"]}
         rowId={(r) => r.variantId}
-        rowHref={(r) => ({ to: "/catalog/$productId", params: { productId: r.productId }, search: { size: r.variantId } })}
+        rowHref={(r) => ({
+          to: "/catalog/$productId",
+          params: { productId: r.productId },
+          search: { size: r.variantId },
+        })}
         empty={{
           icon: ToggleRight,
           title: filter === "needs_look" ? "Nothing needs a look" : "No sizes here",
@@ -129,9 +150,20 @@ export function AvailabilityScreen() {
               label="Show"
               value={filter}
               onChange={(v) => state.setFilter("filter", v === "needs_look" ? undefined : v)}
-              options={VIEWS.map((v) => ({ value: v.key, label: v.label, count: query.data?.counts[v.count], attention: v.key === "out_of_stock" }))}
+              options={VIEWS.map((v) => ({
+                value: v.key,
+                label: v.label,
+                count: query.data?.counts[v.count],
+                attention: v.key === "out_of_stock",
+              }))}
             />
-            <SearchBox tour="availability.search" label="Search sizes" placeholder="Product, size or barcode…" value={state.draftQ} onChange={state.setQ} />
+            <SearchBox
+              tour="availability.search"
+              label="Search sizes"
+              placeholder="Product, size or barcode…"
+              value={state.draftQ}
+              onChange={state.setQ}
+            />
           </>
         }
       />

@@ -10,6 +10,7 @@ import { ErrorState } from "@effy/web-kit/console"
 
 import { plansQuery } from "../queries"
 import { ActivateDialog } from "./ActivateDialog"
+import { FeeSettings } from "./FeeSettings"
 import { FeeSimulator } from "./FeeSimulator"
 import { PlanEditor } from "./PlanEditor"
 
@@ -116,20 +117,20 @@ export function PricingPanel({ canManage }: { canManage: boolean }) {
           </Tabs>
           {canManage ? (
             <Button onClick={() => setEditing({ plan: null, copy: false })}>
-              <Plus /> New {kind === "courier" ? "courier table" : "plan"}
+              <Plus /> New {kind === "courier" ? "courier plan" : "plan"}
             </Button>
           ) : null}
         </div>
         <p className="text-sm text-muted-foreground">
           {kind === "effy"
-            ? "One delivery fee per order, from the distance band, the weight band, the basket's value and the chosen window. Exactly one plan is in force; a plan goes live only when it can price every distance and every weight. Orders already placed keep the fee they were sold."
-            : "A flat amount per order plus the weight band. Nothing is charged from it until customers can place courier orders, but courier delivery cannot be switched on without one in force."}
+            ? "One delivery fee per order, from the distance band, the weight band and the basket's value - the same whatever day is chosen. Exactly one plan is in force; a plan goes live only when it can price every distance and every weight. Orders already placed keep the fee they were sold."
+            : "Priced per parcel: each shop's items travel as their own parcels, split at the heaviest parcel, each an amount plus its weight band. A customer sees one Courier delivery line. Courier delivery needs one plan in force."}
         </p>
         {plans.isError ? (
           <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />
         ) : plans.isPending ? (
           <StaticTable
-            label={kind === "courier" ? "Courier tables" : "Fee plans"}
+            label={kind === "courier" ? "Courier plans" : "Fee plans"}
             columns={columns}
             rows={[]}
             getRowId={(p) => p.id}
@@ -138,15 +139,15 @@ export function PricingPanel({ canManage }: { canManage: boolean }) {
           />
         ) : (
           <>
-            {kind === "courier" && !active ? <p className="text-sm">No courier table is active.</p> : null}
+            {kind === "courier" && !active ? <p className="text-sm">No courier plan is active.</p> : null}
             {/* Every plan of the kind (capped at 500, 103 FR-024): sorted in the browser, newest active first. */}
             <StaticTable
-              label={kind === "courier" ? "Courier tables" : "Fee plans"}
+              label={kind === "courier" ? "Courier plans" : "Fee plans"}
               columns={columns}
               rows={plans.data}
               getRowId={(p) => p.id}
               initialSort={{ id: "state" }}
-              empty={kind === "courier" ? "No courier tables yet." : "No fee plans yet."}
+              empty={kind === "courier" ? "No courier plans yet." : "No fee plans yet."}
             />
             {plans.data.length >= CAPPED_SET_LIMIT ? (
               <p className="text-sm text-muted-foreground">{listFullSentence(CAPPED_SET_LIMIT)}</p>
@@ -158,6 +159,10 @@ export function PricingPanel({ canManage }: { canManage: boolean }) {
       <section data-tour="pricing.simulator" className="space-y-3 border-t pt-6">
         <h2 className="text-base font-semibold">Try a plan</h2>
         <FeeSimulator plans={plans.data ?? []} kind={kind} />
+      </section>
+
+      <section className="space-y-3 border-t pt-6">
+        <FeeSettings canManage={canManage} />
       </section>
 
       {editing ? (

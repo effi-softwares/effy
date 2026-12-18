@@ -1,14 +1,15 @@
+// 133: Coverage is one flat list of postcodes with their distances from the pricing point - add, import, remove, set a
+// distance by hand, and check a postcode with the same answer checkout gives. No groups, no per-postcode switches.
 import { offsetListPage, parseListQuery, pooled } from "@effy/edge-shared";
 import { coverageForPostcode, normalizePostcode } from "@effy/edge-shared/delivery";
 import { announce } from "@effy/edge-shared/live";
 import type {
-  AddCoveragePostcodesRequest, AddCoveragePostcodesResult, AustralianState, CourierBlocker, CourierReachDTO, CoverageCheckDTO,
+  AddCoveragePostcodesRequest, AddCoveragePostcodesResult, AustralianState, CoverageCheckDTO,
   CoverageCheckResultDTO, CoverageListDTO, CoveragePlaceSearchDTO, PatchCoveragePostcodesRequest,
 } from "@effy/shared-types";
 
 import { COVERAGE_LIST_SPEC } from "./coverage.list";
 import * as repo from "./coverage.repository";
-import { activePlanId } from "./pricing.repository";
 
 /** `code` becomes the problem's type. */
 export class CoverageError extends Error {
@@ -26,7 +27,8 @@ export class CoverageError extends Error {
 const SEARCH_LIMIT = 20;
 /** Catches a distance typed in metres. */
 const MAX_KM = 5000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** An import of a long list goes in one request. */
+const MAX_ADD = 500;
 
 /** After commit; never throws. */
 const changed = (): Promise<void> => announce([{ scope: "ops", kind: "coverage" }]);
@@ -37,75 +39,19 @@ function postcodeOf(input: unknown): string {
   return pc;
 }
 
-/** 0 to 5000 km, two decimals. */
-function kmOf(input: unknown): string {
-  const n = typeof input === "string" && input.trim() !== "" ? Number(input) : typeof input === "number" ? input : NaN;
-  if (!Number.isFinite(n) || n < 0 || n > MAX_KM) {
-    throw new CoverageError(422, "distance_out_of_range", `a distance is between 0 and ${MAX_KM} km`, { maxKm: MAX_KM });
-  }
-  return n.toFixed(2);
+/** 0 to 5000 km, two decimals; null when it is not one. */
+function kmOrNull(input: unknown): string | null {
+  const n = typeof input === "string" && input.trim() !== "" ? Number(input) : typeof input === "number" ? input : Number.NaN;
+  return Number.isFinite(n) && n >= 0 && n <= MAX_KM ? n.toFixed(2) : null;
 }
 
-/** Anything but true or false is malformed. */
-function todayOfferedOf(input: unknown): boolean {
-  if (typeof input !== "boolean") throw new CoverageError(400, "invalid_request", "todayOffered is true or false");
-  return input;
-}
-
-function nameOf(input: unknown): string {
-  const name = typeof input === "string" ? input.trim().replace(/\s+/g, " ") : "";
-  if (name.length < 2 || name.length > 60) throw new CoverageError(400, "invalid_name", "a group name is 2 to 60 characters");
-  return name;
-}
-
-async function groupOf(input: unknown): Promise<string | null> {
-  if (input === null || input === undefined) return null;
-  if (typeof input !== "string" || !UUID.test(input) || !(await repo.groupById(input))) {
-    throw new CoverageError(404, "group_not_found", "that group no longer exists");
-  }
-  return input;
-}
-
-/** Leaving postcodes where no cleared driver reaches is allowed only with an explicit confirmation. */
-async function requireDrivers(groupId: string | null, confirmed: boolean | undefined): Promise<void> {
-  if (confirmed === true) return;
-  const n = await repo.driversFor(groupId);
-  if (n === 0) {
-    throw new CoverageError(409, "no_driver_covers", groupId
-      ? "no driver is cleared to deliver to that group"
-      : "no driver is cleared to deliver everywhere, and these postcodes would be in no group", { driverCount: 0 });
-  }
-}
-
-/** The postcode list as a console list (103), with the groups, totals and courier state the screen shows beside it. */
+/** The postcode list as a console list (103), with its totals. */
 export async function list(qs: Readonly<Record<string, string | undefined>> | null | undefined): Promise<CoverageListDTO> {
   const req = parseListQuery(qs, COVERAGE_LIST_SPEC);
-  const [page, groups, totals, courier, courierPlan, exclusions] = await Promise.all([
-    repo.listPostcodes(req),
-    repo.listGroups(),
-    repo.totals(),
-    repo.courierSettings(),
-    activePlanId("courier"),
-    repo.listExclusions(),
-  ]);
-  // Reported whether courier is on or off, so the screen can say what to do first.
-  const blockedBy: CourierBlocker[] = [
-    ...(courierPlan === null ? ["no_fee_table" as const] : []),
-    ...(courier.defaultService === null ? ["no_service" as const] : []),
-  ];
+  const [page, totals] = await Promise.all([repo.listPostcodes(req), repo.totals()]);
   return {
     ...offsetListPage(page.rows.map((r) => ({ ...r, state: r.state as AustralianState | null })), req, page),
-    groups,
-    ungrouped: { postcodeCount: totals.ungrouped, driverCount: totals.ungroupedDrivers },
-    courier: {
-      offered: courier.offered,
-      whenNoWindows: courier.whenNoWindows,
-      collectionDefault: courier.collectionDefault,
-      defaultService: courier.defaultService,
-      blockedBy,
-      exclusions,
-    },
-    counts: { listed: totals.listed, manualDistance: totals.manualDistance, needsReview: totals.needsReview, todayNotOffered: totals.todayNotOffered },
+    counts: totals,
   };
 }
 
@@ -128,11 +74,8 @@ async function checkOne(postcode: string): Promise<CoverageCheckDTO> {
     state: place.state as AustralianState | null,
     coverage: coverage.kind,
     reason: coverage.reason,
-    groupName: coverage.groupName,
     distanceKm: coverage.distanceKm === null ? null : coverage.distanceKm.toFixed(2),
     distanceSource: listed?.distanceSource ?? null,
-    exclusionReason: coverage.reason === "courier_excluded" ? await repo.exclusionReason(postcode) : null,
-    todayOffered: coverage.kind === "effy" ? coverage.todayOffered : null,
   };
 }
 
@@ -145,45 +88,47 @@ export async function check(q: string): Promise<CoverageCheckResultDTO> {
   return { matches: await Promise.all(postcodes.map(checkOne)) };
 }
 
+/**
+ * Adds or imports postcodes. Never all-or-nothing for an import: what can be listed is listed, and every postcode that
+ * cannot - malformed, unknown to the place data, or with no distance worked out and none entered - is reported.
+ */
 export async function addPostcodes(body: AddCoveragePostcodesRequest, sub: string): Promise<AddCoveragePostcodesResult> {
-  if (!Array.isArray(body?.postcodes) || body.postcodes.length === 0 || body.postcodes.length > 50) {
-    throw new CoverageError(400, "invalid_request", "name between 1 and 50 postcodes to add");
+  if (!Array.isArray(body?.postcodes) || body.postcodes.length === 0 || body.postcodes.length > MAX_ADD) {
+    throw new CoverageError(400, "invalid_request", `name between 1 and ${MAX_ADD} postcodes to add`);
   }
+  const refused: AddCoveragePostcodesResult["refused"] = [];
   const wanted = new Map<string, string | null>();
   for (const item of body.postcodes) {
+    const raw = typeof item?.postcode === "string" ? item.postcode : "";
+    const pc = normalizePostcode(raw);
+    if (!pc) {
+      refused.push({ postcode: raw.trim(), why: "malformed" });
+      continue;
+    }
     const manual = item?.manualDistanceKm;
-    wanted.set(postcodeOf(item?.postcode), manual === null || manual === undefined || manual === "" ? null : kmOf(manual));
+    const km = manual === null || manual === undefined || manual === "" ? null : kmOrNull(manual);
+    if (manual !== null && manual !== undefined && manual !== "" && km === null) {
+      throw new CoverageError(422, "distance_out_of_range", `a distance is between 0 and ${MAX_KM} km`, { maxKm: MAX_KM });
+    }
+    wanted.set(pc, km);
   }
-  const groupId = await groupOf(body.groupId);
-  const todayOffered = body.todayOffered === undefined ? true : todayOfferedOf(body.todayOffered);
 
   const facts = await repo.postcodeFacts([...wanted.keys()]);
-  const unknown = [...wanted.keys()].filter((p) => !facts.get(p)?.known);
-  if (unknown.length > 0) {
-    throw new CoverageError(422, "unknown_postcode", "not a known postcode", { postcodes: unknown });
-  }
-
   const alreadyListed: string[] = [];
   const toAdd: repo.NewPostcode[] = [];
-  const needDistance: string[] = [];
   for (const [postcode, manualKm] of wanted) {
-    const f = facts.get(postcode)!;
-    if (f.listed) alreadyListed.push(postcode);
+    const f = facts.get(postcode);
+    if (!f?.known) refused.push({ postcode, why: "malformed" });
+    else if (f.listed) alreadyListed.push(postcode);
     // A person's distance wins, then the platform's; otherwise it cannot be listed.
     else if (manualKm !== null) toAdd.push({ postcode, distanceKm: manualKm, source: "manual" });
     else if (f.computedKm !== null) toAdd.push({ postcode, distanceKm: f.computedKm, source: "computed" });
-    else needDistance.push(postcode);
+    else refused.push({ postcode, why: "no_distance" });
   }
-  if (needDistance.length > 0) {
-    throw new CoverageError(422, "distance_required", "no place in this postcode has a known location - enter its distance from the hub", { postcodes: needDistance });
-  }
-  if (toAdd.length === 0) return { added: [], alreadyListed };
-
-  await requireDrivers(groupId, body.confirmNoDrivers);
-  const added = await repo.addPostcodes(toAdd, groupId, todayOffered, sub);
+  const added = toAdd.length === 0 ? [] : await repo.addPostcodes(toAdd, sub);
   if (added.length > 0) await changed();
   // Listed by someone else meanwhile: "already listed", not an error.
-  return { added, alreadyListed: [...alreadyListed, ...toAdd.map((t) => t.postcode).filter((p) => !added.includes(p))] };
+  return { added, alreadyListed: [...alreadyListed, ...toAdd.map((t) => t.postcode).filter((p) => !added.includes(p))], refused };
 }
 
 export async function removePostcode(postcode: string, sub: string): Promise<void> {
@@ -191,109 +136,24 @@ export async function removePostcode(postcode: string, sub: string): Promise<voi
   await changed();
 }
 
+/** Sets one postcode's distance by hand, or back to the computed one. */
 export async function patchPostcodes(body: PatchCoveragePostcodesRequest, sub: string): Promise<void> {
-  if (!Array.isArray(body?.postcodes) || body.postcodes.length === 0 || body.postcodes.length > 500) {
-    throw new CoverageError(400, "invalid_request", "name the postcodes to change");
+  if (!Array.isArray(body?.postcodes) || body.postcodes.length !== 1 || !body.distance) {
+    throw new CoverageError(400, "invalid_request", "a distance is set for one postcode at a time");
   }
-  const postcodes = [...new Set(body.postcodes.map(postcodeOf))];
-  const movesGroup = "groupId" in body;
-  const setsToday = body.todayOffered !== undefined;
-  if (!movesGroup && !body.distance && !setsToday) throw new CoverageError(400, "invalid_request", "nothing to change");
-
-  if (body.distance) {
-    if (postcodes.length !== 1) throw new CoverageError(400, "invalid_request", "a distance is set for one postcode at a time");
-    const change: repo.DistanceChange = body.distance.source === "manual" ? { source: "manual", km: kmOf(body.distance.km) } : { source: "computed" };
-    const res = await repo.setDistance(postcodes[0]!, change, sub);
-    if (res === "not_listed") throw new CoverageError(404, "not_listed", "that postcode is not on the list");
-    if (res === "not_computable") {
-      throw new CoverageError(409, "distance_not_computable", "no place in this postcode has a known location, so its distance cannot be worked out");
-    }
+  const postcode = postcodeOf(body.postcodes[0]);
+  let change: repo.DistanceChange;
+  if (body.distance.source === "manual") {
+    const km = kmOrNull(body.distance.km);
+    if (km === null) throw new CoverageError(422, "distance_out_of_range", `a distance is between 0 and ${MAX_KM} km`, { maxKm: MAX_KM });
+    change = { source: "manual", km };
+  } else {
+    change = { source: "computed" };
   }
-  if (setsToday) {
-    // All or nothing.
-    const res = await repo.setTodayOffered(postcodes, todayOfferedOf(body.todayOffered), sub);
-    if (res === "not_listed") throw new CoverageError(404, "not_listed", "a postcode named is not on the list");
+  const res = await repo.setDistance(postcode, change, sub);
+  if (res === "not_listed") throw new CoverageError(404, "not_listed", "that postcode is not on the list");
+  if (res === "not_computable") {
+    throw new CoverageError(409, "distance_not_computable", "no place in this postcode has a known location, so its distance cannot be worked out");
   }
-  if (movesGroup) {
-    const groupId = await groupOf(body.groupId);
-    await requireDrivers(groupId, body.confirmNoDrivers);
-    await repo.assignGroup(postcodes, groupId, sub);
-  }
-  await changed();
-}
-
-export async function createGroup(body: { name?: unknown }, sub: string): Promise<{ id: string }> {
-  const name = nameOf(body?.name);
-  if (await repo.groupNameTaken(name, null)) throw new CoverageError(409, "group_name_taken", "there is already a group with that name");
-  const id = await repo.createGroup(name, sub);
-  await changed();
-  return { id };
-}
-
-export async function renameGroup(id: string, body: { name?: unknown }, sub: string): Promise<void> {
-  const groupId = await groupOf(id);
-  if (!groupId) throw new CoverageError(404, "group_not_found", "that group no longer exists");
-  const name = nameOf(body?.name);
-  if (await repo.groupNameTaken(name, groupId)) throw new CoverageError(409, "group_name_taken", "there is already a group with that name");
-  await repo.renameGroup(groupId, name, sub);
-  await changed();
-}
-
-/** Its postcodes stay listed, ungrouped, so they need a driver cleared everywhere. */
-export async function removeGroup(id: string, confirmNoDrivers: boolean, sub: string): Promise<{ ungrouped: number }> {
-  const groupId = await groupOf(id);
-  if (!groupId) throw new CoverageError(404, "group_not_found", "that group no longer exists");
-  await requireDrivers(null, confirmNoDrivers);
-  const ungrouped = await repo.removeGroup(groupId, sub);
-  await changed();
-  return { ungrouped };
-}
-
-const COURIER_REFUSALS: Record<repo.CourierRefusal, string> = {
-  courier_plan_missing: "make a courier fee table active before switching courier delivery on",
-  courier_service_missing: "add a courier service and make it the default before switching courier delivery on",
-};
-
-/** On or off, the no-window fallback, and how new courier orders reach the courier. On needs a price and a default service. */
-export async function setCourier(
-  body: { offered?: unknown; whenNoWindows?: unknown; collectionDefault?: unknown },
-  sub: string,
-): Promise<Pick<CourierReachDTO, "offered" | "whenNoWindows" | "collectionDefault">> {
-  const change: repo.CourierChange = {};
-  if (body?.offered !== undefined) {
-    if (typeof body.offered !== "boolean") throw new CoverageError(400, "invalid_request", "offered must be true or false");
-    change.offered = body.offered;
-  }
-  if (body?.whenNoWindows !== undefined) {
-    if (typeof body.whenNoWindows !== "boolean") throw new CoverageError(400, "invalid_request", "whenNoWindows must be true or false");
-    change.whenNoWindows = body.whenNoWindows;
-  }
-  if (body?.collectionDefault !== undefined) {
-    if (body.collectionDefault !== "hub" && body.collectionDefault !== "supplier") {
-      throw new CoverageError(400, "invalid_request", "collectionDefault must be hub or supplier");
-    }
-    change.collectionDefault = body.collectionDefault;
-  }
-  if (Object.keys(change).length === 0) throw new CoverageError(400, "invalid_request", "nothing to change");
-
-  const result = await repo.changeCourier(change, sub);
-  if ("refused" in result) throw new CoverageError(409, result.refused, COURIER_REFUSALS[result.refused]);
-  await changed();
-  return result.settings;
-}
-
-export async function addExclusion(body: { postcode?: unknown; reason?: unknown }, sub: string): Promise<void> {
-  const postcode = postcodeOf(body?.postcode);
-  const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
-  if (reason.length < 3 || reason.length > 200) throw new CoverageError(422, "reason_required", "say why, in 3 to 200 characters");
-  if (!(await repo.postcodeFacts([postcode])).get(postcode)?.known) {
-    throw new CoverageError(422, "unknown_postcode", "not a known postcode", { postcodes: [postcode] });
-  }
-  if (!(await repo.addExclusion(postcode, reason, sub))) throw new CoverageError(409, "already_excluded", "that postcode is already excluded");
-  await changed();
-}
-
-export async function removeExclusion(postcode: string, sub: string): Promise<void> {
-  if (!(await repo.removeExclusion(postcodeOf(postcode), sub))) throw new CoverageError(404, "not_excluded", "that postcode is not excluded");
   await changed();
 }

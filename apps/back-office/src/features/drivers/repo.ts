@@ -5,7 +5,6 @@ import type {
   AdminDriverStatusRequest,
   AdminDriverUpdateRequest,
   DutyResponseAdmin,
-  FleetReadinessResponse,
 } from "@effy/shared-types"
 
 import { api } from "@/lib/api"
@@ -59,18 +58,6 @@ export async function getDuty(): Promise<DutyResponseAdmin> {
 
 export async function endDutySession(sessionId: string): Promise<unknown> {
   return api.post(`/fleet/v1/duty/${sessionId}/end`)
-}
-
-export async function getReadiness(): Promise<FleetReadinessResponse> {
-  return api.get<FleetReadinessResponse>("/fleet/v1/readiness")
-}
-
-export async function listZones(): Promise<{ id: string; name: string }[]> {
-  const res = await api.get<{ items?: { id: string; name: string }[] } | { id: string; name: string }[]>(
-    "/admin/v1/delivery/zones",
-  )
-  if (Array.isArray(res)) return res
-  return res.items ?? []
 }
 
 /** 131: an administrator erases a departed driver's personal details now. `confirm` is the driver's name, typed. */

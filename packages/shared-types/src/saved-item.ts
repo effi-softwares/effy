@@ -10,7 +10,7 @@ import type { UnitPriceDTO } from "./unit-price";
 /**
  * Whether the shopper can buy a saved item now, each value implying a next action:
  *  purchasable → buy now
- *  temporarily_unavailable → sold, not in stock: wait
+ *  temporarily_unavailable → sold, but marked unavailable or its shop is not selling now (133: never the shelf count): wait
  *  no_longer_sold → withdrawn: give up
  */
 export type SavedVerdict =

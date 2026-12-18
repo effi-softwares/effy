@@ -19,11 +19,15 @@ const kotlin = readFileSync(
   resolve(__dirname, "../../../customer-mobile/shared/src/commonTest/kotlin/com/effyshopping/customer/mobile/features/checkout/DeliveryWireContractTest.kt"),
   "utf8",
 )
-const quote = JSON.parse(/const val DELIVERY_QUOTE_WIRE =\s*"""([^]*?)"""/.exec(kotlin)![1]!) as DeliveryQuoteDTO
+const wire = (name: string) =>
+  JSON.parse(new RegExp(`const val ${name} =\\s*"""([^]*?)"""`).exec(kotlin)![1]!) as DeliveryQuoteDTO
+const quote = wire("DELIVERY_QUOTE_WIRE")
+const courierQuote = wire("DELIVERY_QUOTE_COURIER_WIRE")
 
 /** What the app shows, as `DeliveryFeeParityTest.kt` writes it. */
 export const EXPECTED = {
-  window: ["Delivery: $6.00", "Window surcharge: $5.00"],
+  effy: ["Delivery: $6.00"],
+  courier: ["Courier delivery: $23.00"],
 }
 
 function shown(fee: NonNullable<ReturnType<typeof chosenFee>>): string[] {
@@ -34,13 +38,12 @@ function shown(fee: NonNullable<ReturnType<typeof chosenFee>>): string[] {
   })
 }
 
-const windowOf = (dayIndex: number) => {
-  const w = quote.effyWindows!.days[dayIndex]!.windows[0]!
-  return { slotId: w.slotId, date: w.date }
-}
-
 describe("P25 - the same lines on the web as in the app", () => {
-  it("the window today, with what it adds", () => {
-    expect(shown(chosenFee(quote, windowOf(0))!)).toEqual(EXPECTED.window)
+  it("Effy's one fee, whichever day (133: no surcharge)", () => {
+    expect(shown(chosenFee(quote)!)).toEqual(EXPECTED.effy)
+  })
+
+  it("a courier order's one line", () => {
+    expect(shown(chosenFee(courierQuote)!)).toEqual(EXPECTED.courier)
   })
 })

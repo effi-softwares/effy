@@ -14,12 +14,11 @@ export type DriverView = (typeof DRIVER_VIEWS)[number];
 
 export interface DriverListFilters {
   view: DriverView;
-  zoneId: string;
 }
 
 export const DRIVER_LIST_SPEC: ListSpec<keyof typeof DRIVER_LIST.sorts, DriverListFilters> = {
   ...DRIVER_LIST,
-  filters: { view: listFilter.oneOf(DRIVER_VIEWS), zoneId: listFilter.uuid },
+  filters: { view: listFilter.oneOf(DRIVER_VIEWS) },
 };
 
 export type DriverListRequest = ListRequest<keyof typeof DRIVER_LIST.sorts, DriverListFilters>;

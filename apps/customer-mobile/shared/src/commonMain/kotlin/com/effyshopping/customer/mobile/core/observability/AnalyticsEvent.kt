@@ -59,60 +59,26 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
             mapOf("handover" to handover, "hasNote" to hasNote.toString(), "fromSavedDefault" to fromSavedDefault.toString()),
         )
 
+    // 133: the delivery day. Whether the shopper kept the next delivery day or chose a later one, and how many days
+    // after the next one - never the date or a postcode (FR-036). The same names and props as customer-web's. Declared,
+    // not emitted, like the rest of this app's commerce taxonomy.
+    /** `choice`: `next` | `chosen`. Sent at Pay. */
+    class CheckoutDeliveryDayChosen(choice: String, daysAhead: Int) :
+        AnalyticsEvent("checkout_delivery_day_chosen", mapOf("choice" to choice, "daysAhead" to daysAhead.toString()))
+
     /**
-     * A same-day slot or a standard day was chosen, or the choice was refused at the payment
-     * step. The same three names and props as customer-web's.
-     *
-     * Counts and offsets, never a time or an address. "The third of four slots, six hours ahead"
-     * says which slots people want; a slot's clock time joined to a session would say when a
-     * household is home. `position` is 1-based among the options shown.
-     * Declared, not emitted - like the rest of this app's commerce taxonomy, nothing fires them yet.
+     * Why checkout refused, by its code: `delivery_day_changed` | `day_full` | `delivery_type_changed` |
+     * `courier_not_accepted` | `no_delivery_day` | `item_unavailable` | `delivery_fee_changed` | `promotions_changed` |
+     * `address_not_covered`.
      */
-    class CheckoutDeliverySlotSelected(slotsOffered: Int, position: Int, hoursAhead: Int) :
-        AnalyticsEvent(
-            "checkout_delivery_slot_selected",
-            mapOf("slotsOffered" to slotsOffered.toString(), "position" to position.toString(), "hoursAhead" to hoursAhead.toString()),
-        )
+    class CheckoutRefused(reason: String) : AnalyticsEvent("checkout_refused", mapOf("reason" to reason))
 
-    class CheckoutDeliveryDateSelected(daysAhead: Int, wasDefault: Boolean) :
-        AnalyticsEvent(
-            "checkout_delivery_date_selected",
-            mapOf("daysAhead" to daysAhead.toString(), "wasDefault" to wasDefault.toString()),
-        )
+    /** Who delivers: the type and nothing else. `type`: `effy` | `courier`. */
+    class CheckoutDeliveryTypeShown(type: String) : AnalyticsEvent("checkout_delivery_type_shown", mapOf("type" to type))
 
-    /** `reason`: `slot_unavailable` | `date_unavailable` | `slot_required` | `no_windows_available`. */
-    class CheckoutDeliveryChoiceRefused(reason: String) :
-        AnalyticsEvent("checkout_delivery_choice_refused", mapOf("reason" to reason))
-
-    // Delivery windows (the new delivery model). Which section and how many days ahead - never
-    // the window's id or its clock time, for the same reason as the slot event above. The same names
-    // and props as customer-web's. Declared, not emitted, like the rest of this app's commerce taxonomy.
-    /** `section`: `same_day` | `standard`. `dayOffset`: 0 for today. */
-    class CheckoutWindowSelected(section: String, dayOffset: Int) :
-        AnalyticsEvent("checkout_window_selected", mapOf("section" to section, "day_offset" to dayOffset.toString()))
-
-    /** `reason`: `no_windows` | `none_defined`. */
-    class CheckoutWindowsUnavailable(reason: String) :
-        AnalyticsEvent("checkout_windows_unavailable", mapOf("reason" to reason))
-
-    // Who delivers. The type and why, and nothing else - never a postcode, an address or the
-    // estimate. The same names and props as customer-web's. Declared, not emitted, like the rest of
-    // this app's commerce taxonomy.
-    /** `type`: `effy` | `courier`. `reason`: `in_coverage` | `out_of_coverage` | `no_window`. */
-    class CheckoutDeliveryTypeShown(type: String, reason: String) :
-        AnalyticsEvent("checkout_delivery_type_shown", mapOf("type" to type, "reason" to reason))
-
-    /** The server refused a payment because who delivers was not what the screen showed. */
-    data object CheckoutDeliveryTypeChanged : AnalyticsEvent("checkout_delivery_type_changed", emptyMap())
-
-    // The delivery fee. Three booleans, never an amount: a fee joined to a session says how
-    // far from the hub someone lives. The same names and props as customer-web's. Declared, not
-    // emitted, like the rest of this app's commerce taxonomy.
-    class DeliveryFeeViewed(free: Boolean, smallOrder: Boolean, surcharge: Boolean) :
-        AnalyticsEvent("delivery_fee_viewed", mapOf("free" to free.toString(), "small_order" to smallOrder.toString(), "surcharge" to surcharge.toString()))
-    data object CheckoutDeliveryFeeChanged : AnalyticsEvent("checkout_delivery_fee_changed")
-    // 114: the cart changed while paying (stock another shopper took); nothing was charged. As customer-web's.
-    data object CheckoutStockChanged : AnalyticsEvent("checkout_stock_changed")
+    /** The delivery fee: two booleans, never an amount (a fee joined to a session says how far away someone lives). */
+    class DeliveryFeeViewed(free: Boolean, smallOrder: Boolean) :
+        AnalyticsEvent("delivery_fee_viewed", mapOf("free" to free.toString(), "small_order" to smallOrder.toString()))
 
     // Points. No amounts, no balance: a balance is account data, not behaviour. The same names
     // and props as customer-web's.

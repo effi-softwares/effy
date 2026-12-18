@@ -2,17 +2,17 @@
 
 /**
  * One line of what a customer is charged for delivery:
- *  delivery the fee for distance and weight, before any window surcharge
- *  window_surcharge what the chosen window adds
+ *  delivery the Effy fee for distance and weight
+ *  courier the courier fee for the whole order (one line, never a parcel count)
  *  small_order the extra fee under the small-order amount
  *  free_delivery the saving at the free-delivery amount (negative)
  */
-export type DeliveryFeeLineKind = "delivery" | "window_surcharge" | "small_order" | "free_delivery";
+export type DeliveryFeeLineKind = "delivery" | "courier" | "small_order" | "free_delivery";
 
 /** The only place these words are written: every customer surface renders them; the app mirrors them in `DeliveryFeeWords.kt` (tested). */
 export const DELIVERY_FEE_LINE_LABEL = {
   delivery: "Delivery",
-  window_surcharge: "Window surcharge",
+  courier: "Courier delivery",
   small_order: "Small-order fee",
   free_delivery: "Free delivery",
 } as const satisfies Record<DeliveryFeeLineKind, string>;

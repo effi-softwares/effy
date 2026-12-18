@@ -35,7 +35,7 @@ fun VariantChips(rows: List<SelectorRow>, onPick: (slot: Int, valueId: String) -
                         EffyChip(
                             label = v.value,
                             selected = v.selected,
-                            unavailable = v.state == ValueState.SoldOut,
+                            unavailable = v.state == ValueState.Unavailable,
                             onClick = { onPick(row.slot, v.id) },
                         )
                     }

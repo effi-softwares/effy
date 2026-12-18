@@ -93,13 +93,9 @@ describe("P11 - a customer is told who delivers, never why", () => {
 describe("P12 - coverage is decided in one place", () => {
   /** Files that may name the list's table, each for a reason other than deciding coverage: */
   const MAY_READ_THE_LIST: Record<string, string> = {
-    "apis/edge-api/admin/src/delivery/coverage.repository.ts": "maintains the list (add, remove, group, distance)",
-    "apis/edge-api/admin/src/delivery/repository.ts": "recalculates distances when the hub moves",
+    "apis/edge-api/admin/src/delivery/coverage.repository.ts": "maintains the list (add, import, remove, distance)",
+    "apis/edge-api/admin/src/delivery/repository.ts": "recalculates worked-out distances when the pricing point moves",
     "apis/edge-api/shared/src/testing/migrations.ts": "TEST SUPPORT only - the fixture statement that lists a postcode for services forbidden to name its distance column",
-    "apis/edge-api/fleet/src/planner/sql.ts": "which GROUP a delivery belongs to, for driver clearances (082: a clearance is a function and a group, or everywhere)",
-    "apis/edge-api/fleet/src/dispatch/sql.ts": "which GROUP a delivery belongs to, for the dispatch board",
-    "apis/edge-api/fleet/src/dispatch/windows.ts": "which GROUP a parcel's address is in, on dispatch's day view (082) - a name to read, never a coverage decision",
-    "apis/edge-api/shared/src/notifications/messages/audience.ts": "which customers have an address in a chosen GROUP, for a back-office message's audience (112 R4) - never a coverage decision",
     "apis/edge-api/fleet/src/review/repository.ts": "whether a review customer has a saved address at the demo postcode, for Review access's readiness (129) - never a coverage decision",
     "apis/edge-api/shared/src/review/demo-work.ts": "which postcode is the demo one, to address demo work and a review customer's demo address (129) - never a coverage decision",
   };

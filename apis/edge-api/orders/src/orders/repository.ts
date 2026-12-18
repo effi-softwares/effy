@@ -1,5 +1,4 @@
 import { ERASED_CUSTOMER_WORD, OPERATING_TZ } from "@effy/shared-types";
-import { COURIER_COLLECTION_SQL } from "@effy/edge-shared/delivery";
 import type { DeliveryFeeBreakdownDTO, HandoverPreference, OrderAwaiting } from "@effy/shared-types";
 
 import {
@@ -18,36 +17,6 @@ import { realOrderSql } from "@effy/edge-shared/review";
 
 import { ORDER_LIST, type OrderListRequest, type OrderListView } from "./list";
 
-import { DELIVERY_DUE_SQL } from "./assignments";
-
-/**
- * What decides when courier package `sf` of order `o` is due out: its collection mode, hub check-in
- * and its service's pickup days. Turned into a moment by `nextCourierPickup`, never in SQL.
- */
-const COURIER_FACTS = `
-            ${COURIER_COLLECTION_SQL("o")} AS courier_collection,
-            (SELECT hc.checked_in_at FROM public.round_package rp
-               JOIN public.round_stop rs ON rs.id = rp.stop_id
-               JOIN public.driver_round dr ON dr.id = rs.round_id AND dr.kind = 'collection'
-               JOIN public.hub_checkin hc ON hc.round_id = dr.id
-              WHERE rp.shop_fulfillment_id = sf.id AND rp.state = 'picked_up'
-              ORDER BY hc.checked_in_at DESC LIMIT 1) AS checked_in_at,
-            cs.pickup_weekdays::int[] AS service_weekdays,
-            to_char(cs.pickup_cutoff, 'HH24:MI') AS service_cutoff`;
-
-/**
- * An open courier problem on package `sf`: the live consignment's latest step is failed, lost,
- * damaged or returned and unresolved; the same states the status word reads as Problem. Late is not a problem.
- */
-const OPEN_COURIER_PROBLEM = `EXISTS (
-  SELECT 1 FROM public.courier_consignment cp
-   WHERE cp.shop_fulfillment_id = sf.id AND cp.state IN ('failed', 'lost', 'damaged', 'returned'))`;
-
-/** The live consignment's service, else the order's. Join after `o`. */
-const COURIER_SERVICE_JOIN = `
-  LEFT JOIN public.courier_consignment cc ON cc.shop_fulfillment_id = sf.id AND cc.state <> 'cancelled'
-  LEFT JOIN public.courier_service cs ON cs.id = COALESCE(cc.courier_service_id, o.courier_service_id)`;
-
 export interface OrderSummaryRow {
   id: string;
   order_number: string;
@@ -58,17 +27,15 @@ export interface OrderSummaryRow {
   customer_email: string;
   item_count: number;
   package_count: number;
-  awaiting_handover: number;
   awaiting_arrival: number;
-  courier_problems: number;
   grand_total_amount: string;
   currency: string;
   statuses: string[];
   /** Every package's id, for one more query on where each is. */
   package_ids: string[];
   delivery_type: "effy" | "courier";
-  /** Null for a courier order. */
-  delivery_promise?: "window" | "day" | "asap" | null;
+  /** An Effy order's delivery day (yyyy-mm-dd); null for a courier order. */
+  delivery_date: string | null;
 }
 
 /** The filters the list and its view counts share (everything but the view and the paging). */
@@ -76,14 +43,15 @@ export interface ListParams {
   q?: string;
   status?: string;
   deliveryType?: "effy" | "courier";
-  promise?: "window" | "day" | "asap";
+  /** 133: Effy orders for one delivery day (yyyy-mm-dd). */
+  deliveryDay?: string;
   shopId?: string;
   placedFrom?: string;
   placedTo?: string;
 }
 
 /**
- * `awaiting` is derived from the absence of handoff or arrival rows, never stored. Keyset paging, so
+ * `awaiting` is derived from the absence of arrival rows, never stored. Keyset paging, so
  * orders arriving while paging cause no repeats. The non-view filters are shared with `viewCounts`.
  */
 function baseWhere(params: ListParams): { where: string[]; args: unknown[] } {
@@ -110,9 +78,9 @@ function baseWhere(params: ListParams): { where: string[]; args: unknown[] } {
     args.push(params.deliveryType);
     where.push(`o.delivery_type = $${args.length}`);
   }
-  if (params.promise) {
-    args.push(params.promise);
-    where.push(`o.delivery_type = 'effy' AND COALESCE(o.delivery_promise, 'window') = $${args.length}`);
+  if (params.deliveryDay) {
+    args.push(params.deliveryDay);
+    where.push(`o.delivery_type = 'effy' AND o.delivery_date = $${args.length}::date`);
   }
   if (params.shopId) {
     // An order is in a shop's list when one of its packages is that shop's.
@@ -124,41 +92,13 @@ function baseWhere(params: ListParams): { where: string[]; args: unknown[] } {
   return { where, args };
 }
 
-/**
- * "Needs a driver": ready at a shop with no collection driver, or an Effy parcel at the hub whose
- * round has opened with no delivery driver (`DELIVERY_DUE_SQL`, shared with the assignment read).
- */
-const NEEDS_DRIVER_SQL = `EXISTS (
-      SELECT 1 FROM public.shop_fulfillment sf
-        LEFT JOIN public.order_package_delivery opd ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
-       WHERE sf.order_id = o.id
-         AND NOT EXISTS (SELECT 1 FROM public.round_package rp
-                          WHERE rp.shop_fulfillment_id = sf.id AND rp.state = 'assigned')
-         AND (sf.status = 'ready_for_pickup'
-              OR (sf.status = 'collected' AND ${DELIVERY_DUE_SQL}
-                  AND EXISTS (SELECT 1 FROM public.round_package crp
-                                JOIN public.round_stop crs ON crs.id = crp.stop_id
-                                JOIN public.hub_checkin hc ON hc.round_id = crs.round_id
-                               WHERE crp.shop_fulfillment_id = sf.id AND crp.state = 'picked_up')))
-    )`;
-
 /** Expressed against the projection's own counts, so filter and badge agree. */
 const AWAITING_SQL: Record<OrderAwaiting, string> = {
-  handover: `EXISTS (
-      SELECT 1 FROM public.shop_fulfillment sf
-        LEFT JOIN public.carrier_handoff h ON h.shop_fulfillment_id = sf.id
-       WHERE sf.order_id = o.id
-         AND sf.status = 'collected'
-         -- Only a courier's package is handed over; Effy delivers its own.
-         AND o.delivery_type = 'courier'
-         AND h.id IS NULL
-    )`,
   // A portion the shop said it cannot supply.
   refund_decision: `EXISTS (
       SELECT 1 FROM public.shop_fulfillment sf
        WHERE sf.order_id = o.id AND sf.status = 'unfulfillable'
     )`,
-  courier_problem: `EXISTS (SELECT 1 FROM public.shop_fulfillment sf WHERE sf.order_id = o.id AND ${OPEN_COURIER_PROBLEM})`,
   arrival: `EXISTS (
       SELECT 1 FROM public.shop_fulfillment sf
         LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
@@ -169,22 +109,16 @@ const AWAITING_SQL: Record<OrderAwaiting, string> = {
 /** Each view counted under the other filters, with the list's own fragments. */
 export interface ViewCountsRow {
   total: string;
-  needs_driver: string;
-  handover: string;
   arrival: string;
   refund_decision: string;
-  courier_problem: string;
 }
 
 export async function viewCounts(params: ListParams): Promise<ViewCountsRow> {
   const { where, args } = baseWhere(params);
   const res = await query<ViewCountsRow>(
     `SELECT count(*)::text AS total,
-            count(*) FILTER (WHERE ${NEEDS_DRIVER_SQL})::text AS needs_driver,
-            count(*) FILTER (WHERE ${AWAITING_SQL.handover})::text AS handover,
             count(*) FILTER (WHERE ${AWAITING_SQL.arrival})::text AS arrival,
-            count(*) FILTER (WHERE ${AWAITING_SQL.refund_decision})::text AS refund_decision,
-            count(*) FILTER (WHERE ${AWAITING_SQL.courier_problem})::text AS courier_problem
+            count(*) FILTER (WHERE ${AWAITING_SQL.refund_decision})::text AS refund_decision
        FROM public."order" o
        JOIN public.customer c ON c.id = o.customer_id
       WHERE ${where.join("\n        AND ")}`,
@@ -196,16 +130,10 @@ export async function viewCounts(params: ListParams): Promise<ViewCountsRow> {
 /** What a view adds to the shared filters. */
 function viewWhere(view: OrderListView | undefined): string | null {
   switch (view) {
-    case "driver":
-      return NEEDS_DRIVER_SQL;
-    case "handover":
-      return AWAITING_SQL.handover;
     case "arrival":
       return AWAITING_SQL.arrival;
     case "refund":
       return AWAITING_SQL.refund_decision;
-    case "courier":
-      return AWAITING_SQL.courier_problem;
     default:
       return null;
   }
@@ -214,7 +142,7 @@ function viewWhere(view: OrderListView | undefined): string | null {
 /** The shared filters of a list request (the view and paging are the list's own). */
 export function baseOf(req: OrderListRequest): ListParams {
   const f = req.filters;
-  return { q: req.q ?? undefined, status: f.status, deliveryType: f.deliveryType, promise: f.promise, shopId: f.shopId, placedFrom: f.placedFrom, placedTo: f.placedTo };
+  return { q: req.q ?? undefined, status: f.status, deliveryType: f.deliveryType, deliveryDay: f.deliveryDay, shopId: f.shopId, placedFrom: f.placedFrom, placedTo: f.placedTo };
 }
 
 /** How many orders the list holds under its filters and view, counted to the cap ("10,000+"). */
@@ -249,32 +177,21 @@ export async function list(req: OrderListRequest): Promise<(OrderSummaryRow & { 
             o.grand_total_amount::text,
             o.currency,
             o.delivery_type,
-            o.delivery_promise,
+            o.delivery_date::text AS delivery_date,
             ${keysetColumns(ORDER_LIST, req)},
             COALESCE((SELECT SUM(oi.quantity)::int FROM public.order_item oi WHERE oi.order_id = o.id), 0) AS item_count,
             COALESCE(p.package_count, 0)     AS package_count,
-            COALESCE(p.awaiting_handover, 0) AS awaiting_handover,
             COALESCE(p.awaiting_arrival, 0)  AS awaiting_arrival,
-            COALESCE(p.courier_problems, 0)  AS courier_problems,
             COALESCE(p.statuses, ARRAY[]::text[]) AS statuses,
             COALESCE(p.package_ids, ARRAY[]::text[]) AS package_ids
        FROM public."order" o
        JOIN public.customer c ON c.id = o.customer_id
   LEFT JOIN LATERAL (
             SELECT count(*)::int AS package_count,
-                   count(*) FILTER (
-                     WHERE sf.status = 'collected'
-                       -- The same term as the filter above, so badge and filter agree.
-                       AND o.delivery_type = 'courier'
-                       AND h.id IS NULL
-                   )::int AS awaiting_handover,
                    count(*) FILTER (WHERE pa.id IS NULL)::int AS awaiting_arrival,
-                   -- The same term as the filter above.
-                   count(*) FILTER (WHERE ${OPEN_COURIER_PROBLEM})::int AS courier_problems,
                    array_agg(sf.status ORDER BY sf.status) AS statuses,
                    array_agg(sf.id::text ORDER BY sf.id) AS package_ids
               FROM public.shop_fulfillment sf
-         LEFT JOIN public.carrier_handoff h  ON h.shop_fulfillment_id = sf.id
          LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
              WHERE sf.order_id = o.id
             ) p ON TRUE
@@ -313,11 +230,13 @@ export interface OrderDetailRow {
   delivery_handover: HandoverPreference | null;
   delivery_note: string | null;
   delivery_type: "effy" | "courier";
-  delivery_type_reason: "in_coverage" | "out_of_coverage" | "no_window" | "staff_change";
   courier_estimate: string | null;
-  courier_collection: "hub" | "supplier" | null;
-  delivery_promise?: "window" | "day" | "asap" | null;
-  asap_estimate?: string | null;
+  delivery_date: string | null;
+  delivery_choice: "next" | "chosen" | null;
+  /** Some package of the order is on a driver's round (133: staff may then no longer change the day). */
+  with_driver: boolean;
+  /** Every package has arrived. */
+  delivered: boolean;
   payment_status: string | null;
   method_type: string | null;
   method_brand: string | null;
@@ -350,15 +269,21 @@ export async function findOrder(orderId: string): Promise<OrderDetailRow | null>
             o.billing_address,
             o.delivery_handover,
             o.delivery_note,
-            o.delivery_type, o.delivery_type_reason, o.courier_estimate, o.courier_collection,
-            o.delivery_promise, o.asap_estimate,
+            o.delivery_type, o.courier_estimate, o.delivery_date::text AS delivery_date, o.delivery_choice,
+            EXISTS (SELECT 1 FROM public.round_package rp JOIN public.shop_fulfillment wf ON wf.id = rp.shop_fulfillment_id
+                     WHERE wf.order_id = o.id) AS with_driver,
+            (EXISTS (SELECT 1 FROM public.shop_fulfillment df WHERE df.order_id = o.id)
+             AND NOT EXISTS (SELECT 1 FROM public.shop_fulfillment df
+                              WHERE df.order_id = o.id
+                                AND df.status NOT IN ('withdrawn', 'unfulfillable')
+                                AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = df.id))) AS delivered,
             pay.status AS payment_status,
             pay.method_type, pay.method_brand, pay.method_last4,
             o.points_used, o.points_value_amount::text AS points_value_amount, pay.amount::text AS card_paid_amount
        FROM public."order" o
        JOIN public.customer c ON c.id = o.customer_id
   LEFT JOIN public.payment pay ON pay.order_id = o.id
-      -- 129: a review order is not found here, so no order tool (refund, move, re-time, cancel) can act on it.
+      -- 129: a review order is not found here, so no order tool (refund, change day, cancel) can act on it.
       WHERE o.id = $1 AND ${realOrderSql("o")}`,
     [orderId],
   );
@@ -411,17 +336,7 @@ export interface PackageRow {
   status: string;
   item_count: number;
   subtotal_amount: string;
-  method: string | null;
   delivered_by: "effy" | "courier";
-  /** The order was sold as a courier delivery: no promised day, no window. */
-  courier_order: boolean;
-  /** null while unpaid. */
-  placed_date: string | null;
-  handoff_reference: string | null;
-  handoff_carrier: string | null;
-  handoff_at: Date | null;
-  handoff_by: string | null;
-  handoff_note: string | null;
   arrival_at: Date | null;
   arrival_source: string | null;
   arrival_by: string | null;
@@ -432,53 +347,21 @@ export interface PackageRow {
   proof_at: Date | null;
   proof_driver: string | null;
   proof_note: string | null;
-  // Melbourne dates computed by Postgres; nothing downstream rebuilds one.
-  promised_date: string | null;
-  window_start: Date | null;
-  window_end: Date | null;
-  over_capacity: boolean;
-  today: string;
-  handoff_date: string | null;
-  arrival_date: string | null;
-  /** null unless a courier delivers. */
-  courier_collection: "hub" | "supplier" | null;
-  /** null when not checked in (or never going there). */
-  checked_in_at: Date | null;
-  /** The booked service, else the order's. */
-  service_weekdays: number[] | null;
-  service_cutoff: string | null;
 }
 
-const MEL_DATE = (expr: string) => `(${expr} AT TIME ZONE '${OPERATING_TZ}')::date::text`;
 
 export async function packages(orderId: string): Promise<PackageRow[]> {
   const res = await query<PackageRow>(
     `SELECT sf.id AS fulfillment_id, sf.package_code, sf.shop_id, s.name AS shop_name, sf.status,
-            sf.item_count, sf.subtotal_amount::text, opd.method,
+            sf.item_count, sf.subtotal_amount::text,
             o.delivery_type AS delivered_by,
-            (o.delivery_type = 'courier') IS TRUE AS courier_order,
-            ${MEL_DATE("o.placed_at")} AS placed_date,
-            h.reference AS handoff_reference, h.carrier_name AS handoff_carrier,
-            h.handed_over_at AS handoff_at, h.recorded_by_sub AS handoff_by, h.note AS handoff_note,
             pa.arrived_at AS arrival_at, pa.source AS arrival_source,
             pa.recorded_by_sub AS arrival_by, pa.note AS arrival_note,
             pf.method AS proof_method, pf.media_key AS proof_media_key, pf.captured_at AS proof_at,
-            pf.driver_name AS proof_driver, pf.note AS proof_note,
-            opd.promised_to::text AS promised_date,
-            opd.window_start, opd.window_end,
-            -- ⚠ The booking belongs to the ORDER; only its windowed packages are in the slot.
-            COALESCE(opd.window_start IS NOT NULL AND b.over_capacity, false) AS over_capacity,
-            ${MEL_DATE("now()")} AS today,
-            ${MEL_DATE("h.handed_over_at")} AS handoff_date,
-            ${MEL_DATE("pa.arrived_at")} AS arrival_date,
-            ${COURIER_FACTS}
+            pf.driver_name AS proof_driver, pf.note AS proof_note
        FROM public.shop_fulfillment sf
        JOIN public."order" o ON o.id = sf.order_id
        JOIN public.shop s ON s.id = sf.shop_id
-  LEFT JOIN public.order_package_delivery opd
-         ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
-  LEFT JOIN public.delivery_slot_booking b ON b.order_id = sf.order_id
-  LEFT JOIN public.carrier_handoff h  ON h.shop_fulfillment_id = sf.id
   LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
   LEFT JOIN LATERAL (
          SELECT dp.method, dp.media_key, dp.captured_at, dp.note, d.name AS driver_name
@@ -488,7 +371,6 @@ export async function packages(orderId: string): Promise<PackageRow[]> {
       LEFT JOIN public.driver d ON d.id = dp.captured_by_driver_id
           WHERE rp.shop_fulfillment_id = sf.id
           ORDER BY dp.captured_at DESC LIMIT 1) pf ON true
-  ${COURIER_SERVICE_JOIN}
       WHERE sf.order_id = $1
    ORDER BY s.name`,
     [orderId],
@@ -503,7 +385,6 @@ export interface MilestoneRow {
   collected_at: Date | null;
   checked_in_at: Date | null;
   loaded_at: Date | null;
-  carrier_at: Date | null;
   arrived_at: Date | null;
 }
 
@@ -523,11 +404,9 @@ export async function milestones(packageIds: string[]): Promise<MilestoneRow[]> 
             ${step("= 'collect'")} AS collected_at,
             ${step("= 'checkin'")} AS checked_in_at,
             ${step("= 'load'")} AS loaded_at,
-            COALESCE(${step("IN ('courier_handover', 'shop_pickup')")}, ch.handed_over_at) AS carrier_at,
             pa.arrived_at
        FROM public.shop_fulfillment sf
        JOIN public."order" o ON o.id = sf.order_id
-  LEFT JOIN public.carrier_handoff ch ON ch.shop_fulfillment_id = sf.id
   LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
       WHERE sf.id = ANY($1::uuid[])`,
     [packageIds],
@@ -542,68 +421,6 @@ export async function paidOrderCount(customerId: string): Promise<number> {
     [customerId],
   );
   return res.rows[0]?.n ?? 0;
-}
-
-export interface CourierParcelRow {
-  fulfillment_id: string;
-  order_id: string;
-  order_number: string;
-  /** Null for a courier order: it was told an estimate, not a day. */
-  promised_date: string | null;
-  today: string;
-  at_hub: boolean;
-  courier_order: boolean;
-  courier_collection: "hub" | "supplier";
-  checked_in_at: Date | null;
-  placed_at: Date | null;
-  service_label: string | null;
-  service_weekdays: number[] | null;
-  service_cutoff: string | null;
-  max_business_days: number | null;
-  consignment_state: string | null;
-  pickup_date: string | null;
-  pickup_from: string | null;
-  pickup_to: string | null;
-  handed_over_at: Date | null;
-}
-
-/**
- * Every unfinished courier parcel of an order sold as courier delivery - no cap (103): the set is bounded by
- * what is in flight, and the service decides each one's stage and due time (`nextCourierPickup`), then pages.
- */
-export async function courierParcels(): Promise<CourierParcelRow[]> {
-  const res = await query<CourierParcelRow>(
-    `SELECT sf.id AS fulfillment_id,
-            o.id AS order_id,
-            o.order_number,
-            opd.promised_to::text AS promised_date,
-            ${MEL_DATE("now()")} AS today,
-            (sf.status = 'collected') AS at_hub,
-            (o.delivery_type = 'courier') IS TRUE AS courier_order,
-            ${COURIER_FACTS},
-            o.placed_at,
-            cs.courier_name || ' · ' || cs.service_name AS service_label,
-            cs.max_business_days,
-            cc.state AS consignment_state,
-            cc.pickup_date::text AS pickup_date,
-            to_char(cc.pickup_from, 'HH24:MI') AS pickup_from,
-            to_char(cc.pickup_to, 'HH24:MI') AS pickup_to,
-            h.handed_over_at
-       FROM public.shop_fulfillment sf
-       JOIN public."order" o ON o.id = sf.order_id
-       JOIN public.order_package_delivery opd
-         ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
-  LEFT JOIN public.carrier_handoff h ON h.shop_fulfillment_id = sf.id
-  LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
-  ${COURIER_SERVICE_JOIN}
-      WHERE o.status = 'paid'
-        AND ${realOrderSql("o")}
-        AND o.delivery_type = 'courier'
-        AND pa.id IS NULL
-        AND sf.status NOT IN ('withdrawn', 'unfulfillable', 'delivered')
-      ORDER BY o.order_number, sf.id`,
-  );
-  return res.rows;
 }
 
 export interface ParcelRow {
@@ -728,53 +545,19 @@ export async function todayHours(): Promise<HourRow[]> {
   return res.rows;
 }
 
-export interface OnTimeRow {
-  delivered: string;
-  on_time: string;
-  delivered_7: string;
-  on_time_7: string;
-}
-
 /**
- * Effy packages delivered against the window sold - `judgePromise`'s rule (arrived by the window's end).
- * Today, and the seven days before it.
- */
-export async function onTime(): Promise<OnTimeRow> {
-  const res = await query<OnTimeRow>(
-    `WITH a AS (
-       SELECT DISTINCT ON (pa.shop_fulfillment_id) pa.shop_fulfillment_id, pa.arrived_at
-         FROM public.package_arrival pa
-        WHERE pa.arrived_at >= ${at(`${DAY0} - interval '7 days'`)}
-        ORDER BY pa.shop_fulfillment_id, pa.arrived_at
-     )
-     SELECT count(*) FILTER (WHERE a.arrived_at >= ${at(DAY0)})::text AS delivered,
-            count(*) FILTER (WHERE a.arrived_at >= ${at(DAY0)} AND a.arrived_at <= opd.window_end)::text AS on_time,
-            count(*) FILTER (WHERE a.arrived_at < ${at(DAY0)})::text AS delivered_7,
-            count(*) FILTER (WHERE a.arrived_at < ${at(DAY0)} AND a.arrived_at <= opd.window_end)::text AS on_time_7
-       FROM a
-       JOIN public.shop_fulfillment sf ON sf.id = a.shop_fulfillment_id
-       JOIN public."order" o ON o.id = sf.order_id AND o.delivery_type = 'effy'
-       JOIN public.order_package_delivery opd ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
-      WHERE opd.window_end IS NOT NULL AND ${realOrderSql("o")}`,
-  );
-  return res.rows[0]!;
-}
-
-/**
- * The packages on today's board: Effy packages sold a window today, and courier packages still on their way
- * (or delivered today). Their words come from \`packageStatuses\`, never from here.
+ * The packages on today's board: Effy packages for today's delivery day, and courier packages still on their way
+ * (or delivered today). Their words come from `packageStatuses`, never from here.
  */
 export async function boardPackages(): Promise<{ id: string; delivered_by: "effy" | "courier" }[]> {
   const res = await query<{ id: string; delivered_by: "effy" | "courier" }>(
     `SELECT sf.id::text AS id, o.delivery_type AS delivered_by
        FROM public.shop_fulfillment sf
        JOIN public."order" o ON o.id = sf.order_id
-       LEFT JOIN public.order_package_delivery opd ON opd.order_id = sf.order_id AND opd.shop_id = sf.shop_id
       WHERE o.status IN ('paid', 'canceled')
         AND ${realOrderSql("o")}
         AND (
-          (o.delivery_type = 'effy'
-            AND opd.window_start >= ${at(DAY0)} AND opd.window_start < ${at(`${DAY0} + interval '1 day'`)})
+          (o.delivery_type = 'effy' AND o.delivery_date = (${DAY0})::date)
           OR (o.delivery_type = 'courier'
             AND (EXISTS (SELECT 1 FROM public.package_arrival pa
                           WHERE pa.shop_fulfillment_id = sf.id AND pa.arrived_at >= ${at(DAY0)})

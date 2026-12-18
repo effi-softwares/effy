@@ -44,11 +44,11 @@ export function DistanceDialog({ postcode, onClose }: { postcode: CoveragePostco
           <DialogDescription>
             {postcode.places.slice(0, 3).join(", ")} - currently {postcode.distanceKm} km,{" "}
             {postcode.distanceSource === "manual" ? "entered by hand" : "worked out from its location"}.
-            {postcode.needsReview ? " The hub has moved since it was entered - check it is still right." : ""}
+            {postcode.needsReview ? " The pricing point has moved since it was entered - check it is still right." : ""}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <Label htmlFor="distance-km">Distance from the hub (km, straight line)</Label>
+          <Label htmlFor="distance-km">Distance from the pricing point (km, straight line)</Label>
           <Input
             id="distance-km"
             className="w-32"

@@ -9,7 +9,6 @@ export const LIVE_KINDS = [
   "attention",
   "work",
   "dispatch",
-  "slots",
   "review",
   // A customer's points balance changed (their own channel, and back-office's).
   "points",

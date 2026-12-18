@@ -1,5 +1,5 @@
 // make reapply-erasures ENV=<env> SINCE=<YYYY-MM-DD> [APPLY=1]   after restoring a database backup
-// make purge-old-labels ENV=<env> [APPLY=1]                      once: label files 113 left behind
+// make purge-old-labels ENV=<env> [APPLY=1]                      once: every courier label file (133 removed labels)
 //
 // 122. Run by the operator from a workstation; dry run unless --apply. Prints internal ids only.
 // Uses the AWS command line rather than an SDK (as publish-app-updates.ts). Runbook: docs/runbooks/restore-a-backup.md.
@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 import { parseFlags, runTool, withDatabase } from "./db";
-import { findBack, markDue, orphanLabels, readLedger, type Db } from "./reapply-erasures.core";
+import { findBack, markDue, readLedger, type Db } from "./reapply-erasures.core";
 
 const run = promisify(execFile);
 const log = (line: string) => console.log(line);
@@ -63,16 +63,13 @@ runTool("reapply-erasures", async () => {
   if (command === "labels") {
     const bucket = await ssm(`/effy/${env}/media/bucket`);
     const versions = await listVersions(bucket, "courier-label/");
-    const keys = [...new Set(versions.map((v) => v.Key))];
-    await withDatabase(async (client) => {
-      const orphans = new Set(await orphanLabels(client as unknown as Db, keys));
-      const doomed = versions.filter((v) => orphans.has(v.Key));
-      log(`purge-old-labels: ${keys.length} label files stored, ${orphans.size} that nothing points at (${doomed.length} versions)`);
-      if (doomed.length === 0) return;
-      if (!apply) return log("dry run - nothing deleted. Run again with APPLY=1");
-      for (const v of doomed) await aws(["s3api", "delete-object", "--bucket", bucket, "--key", v.Key, "--version-id", v.VersionId]);
-      log("deleted");
-    });
+    // 133: courier labels and consignments are gone, so nothing points at any stored label any more.
+    const keys = new Set(versions.map((v) => v.Key));
+    log(`purge-old-labels: ${keys.size} label files stored, all unused since 133 (${versions.length} versions)`);
+    if (versions.length === 0) return;
+    if (!apply) return log("dry run - nothing deleted. Run again with APPLY=1");
+    for (const v of versions) await aws(["s3api", "delete-object", "--bucket", bucket, "--key", v.Key, "--version-id", v.VersionId]);
+    log("deleted");
     return;
   }
   throw new Error("usage: reapply-erasures.ts reapply --env <env> --since <YYYY-MM-DD> [--apply] | labels --env <env> [--apply]");

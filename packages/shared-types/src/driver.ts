@@ -755,9 +755,7 @@ export type DriverBlockedReason =
   | "offboarded"
   | "licence_expired"
   | "no_vehicle"
-  | "vehicle_non_compliant"
-  /** Cleared for nothing: the remedy is to grant a clearance. */
-  | "no_capabilities";
+  | "vehicle_non_compliant";
 
 /** Whether the platform record and the sign-in account agree. `record_only` / `identity_only` mean
  *  provisioning half-succeeded, which the profile must show. */
@@ -772,8 +770,6 @@ export interface AdminDriverListItem {
   id: string;
   name: string;
   workEmail: string;
-  /** Breadth of clearance: a summary, never the full set. */
-  capabilitySummary: DriverCapabilitySummary;
   dutyState: DriverDutyState;
   status: DriverEmploymentStatus;
   /** Empty when the driver can receive work; causes are shown inline. */
@@ -807,7 +803,6 @@ export interface AdminDriverProfile {
   name: string;
   workEmail: string;
   contactPhone: string | null;
-  hub: string | null;
   vehicle: DriverVehicle;
   credentials: AdminDriverCredentials;
   emergencyContact: AdminDriverEmergencyContact;
@@ -818,8 +813,6 @@ export interface AdminDriverProfile {
   notes: string | null;
   dutyState: DriverDutyState;
   blockedReasons: DriverBlockedReason[];
-  /** Everything this driver is cleared for. */
-  capabilities: DriverCapability[];
   accountState: DriverAccountState;
   /** Their PIN for Effy phones - never the PIN (124). */
   pin: DriverPinState;
@@ -901,60 +894,6 @@ export interface DutyResponseAdmin {
 }
 
 // A driver's change log (`admin.audit_log`) is an activity log (104): `ActivityEntryDTO` from `/fleet/v1/drivers/{id}/audit`.
-
-// Clearances and coverage. Back-office only (not in the driver contract); a driver sees only the
-// derived `DriverMeDTO.zone` line.
-
-/** A grant is (function, area): who delivers a parcel is decided by the order, not by the driver's clearance. */
-export type CapabilityFunction = "collection" | "delivery";
-
-/**
- * One grant: this driver may do this kind of work in this place. `zoneId: null` means every zone,
- * including zones created later.
- */
-export interface DriverCapability {
-  id: string;
-  function: CapabilityFunction;
-  /** null = every zone. */
-  zoneId: string | null;
-  /** null for an every-zone grant; the console renders that label from `zoneId === null`. */
-  zoneName: string | null;
-  grantedAt: string;
-}
-
-export interface DriverCapabilityListResponse {
-  items: DriverCapability[];
-}
-
-/** `zoneId` is required and may be `null` (everywhere), so "everywhere" is never "forgot to choose". */
-export interface GrantCapabilityRequest {
-  function: CapabilityFunction;
-  zoneId: string | null;
-}
-
-/** Breadth of clearance for the register: a summary, so a paged list carries no unbounded array. */
-export interface DriverCapabilitySummary {
-  total: WireInt;
-  coversEveryZone: boolean;
-  functions: CapabilityFunction[];
-}
-
-/** Why a zone cannot be served: an administrative gap or a rostering problem, which have different remedies. */
-export type CoverageGapReason = "no_driver_cleared" | "all_cleared_unavailable";
-
-export interface CoverageGap {
-  zoneId: string;
-  zoneName: string;
-  function: CapabilityFunction;
-  reason: CoverageGapReason;
-  /** 0: grant somebody a clearance. More than 0: the people who have it cannot work today (see readiness). */
-  clearedDriverCount: WireInt;
-}
-
-/** A list of problems, not a matrix: a covered (area, function) emits no row. */
-export interface CoverageResponse {
-  gaps: CoverageGap[];
-}
 
 // Vehicles. Back-office only (a driver sees the vehicle they hold through `DriverVehicle`). No money and
 // no coordinates.

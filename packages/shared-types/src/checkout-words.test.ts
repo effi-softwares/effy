@@ -4,15 +4,14 @@ import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
-import { STOCK_CHANGED_MESSAGE } from "./checkout"
-import { heldStockWords } from "./inventory"
+import { ITEM_UNAVAILABLE_MESSAGE } from "./checkout"
 
 const here = dirname(fileURLToPath(import.meta.url))
-const fixtures = JSON.parse(readFileSync(resolve(here, "checkout-words.fixtures.json"), "utf8")) as { stockChanged: string }
+const fixtures = JSON.parse(readFileSync(resolve(here, "checkout-words.fixtures.json"), "utf8")) as { itemUnavailable: string }
 
-describe("checkout words (114)", () => {
+describe("checkout words (114, 133)", () => {
   it("the fixture is the constant", () => {
-    expect(STOCK_CHANGED_MESSAGE).toBe(fixtures.stockChanged)
+    expect(ITEM_UNAVAILABLE_MESSAGE).toBe(fixtures.itemUnavailable)
   })
 
   it("the customer app embeds the same fixture, and says the same words", () => {
@@ -21,14 +20,6 @@ describe("checkout words (114)", () => {
     expect(JSON.parse(kt.slice(kt.indexOf('"""') + 3, kt.lastIndexOf('"""')))).toEqual(fixtures)
     const words = readFileSync(resolve(app, "commonMain/kotlin/com/effyshopping/customer/mobile/features/checkout/presentation/CheckoutWords.kt"), "utf8")
     const value = (name: string) => new RegExp(`const val ${name}\\s*=\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(words)?.[1]
-    expect({ stockChanged: value("STOCK_CHANGED") }).toEqual(fixtures)
-  })
-})
-
-describe("held stock words (114)", () => {
-  it("says nothing when nothing is held, and the two numbers when something is", () => {
-    expect(heldStockWords(null, null)).toBeNull()
-    expect(heldStockWords(0, 5)).toBeNull()
-    expect(heldStockWords(2, 3)).toBe("2 in checkouts · 3 left to sell")
+    expect({ itemUnavailable: value("ITEM_UNAVAILABLE") }).toEqual(fixtures)
   })
 })

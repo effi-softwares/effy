@@ -21,7 +21,7 @@ function repoWith(over: Partial<OrdersRepository> = {}): OrdersRepository {
       delivery_address: { recipientName: "A Customer", line1: "1 Test St", postalCode: "3121" }, billing_address: null,
       delivery_handover: null, delivery_note: null,
       item_subtotal_amount: "20.00", discount_amount: "0.00", promo_code: null, delivery_discount_amount: "0.00", promotions: null, delivery_fee_amount: "6.00",
-      delivery_fee_lines: [{ kind: "delivery", amount: "6.00" }], delivery_type: "effy", delivery_promise: "window",
+      delivery_fee_lines: [{ kind: "delivery", amount: "6.00" }], delivery_type: "effy", delivery_date: "2026-10-06",
       grand_total_amount: "26.00", currency: "AUD", payment_status: "succeeded",
     }),
     items: async () => [
@@ -29,7 +29,6 @@ function repoWith(over: Partial<OrdersRepository> = {}): OrdersRepository {
     ],
     fulfillments: async () => [{ id: "f1", status: "pending", item_count: 2, subtotal_amount: "20.00" }],
     shortfalls: async () => [],
-    arrivals: async () => [],
     paymentMethod: async () => null,
     refunds: async () => [],
     deliveryPhotos: async () => [],
@@ -54,33 +53,14 @@ describe("the receipt", () => {
   it("carries exactly the contract's keys for an ordinary order - and none of the optional ones", async () => {
     const o = await read();
     expect(Object.keys(o).sort()).toEqual([
-      "arrivalEstimates", "cancellable", "currency", "delivery", "deliveryAddress", "deliveryDiscountAmount", "deliveryFee", "deliveryFeeAmount", "deliveryInstructions", "discountAmount",
+      "cancellable", "currency", "delivery", "deliveryAddress", "deliveryDiscountAmount", "deliveryFee", "deliveryFeeAmount", "deliveryInstructions", "discountAmount",
       "fulfillments", "grandTotalAmount", "id", "itemSubtotalAmount", "items", "orderNumber", "paymentMethod", "paymentStatus",
       "placedAt", "promoCode", "promotions", "stage", "status",
     ]);
     // Present and null / empty, so a client has no undefined branch.
     expect(o.deliveryInstructions).toBeNull();
     expect(o.paymentMethod).toBeNull();
-    expect(o.arrivalEstimates).toEqual([]);
-  });
-
-  it("081 P11 - a moved order says where to, when and what the customer got; never why, the fee or the difference", async () => {
-    const base = await repoWith().get("cust", ORDER);
-    const moved = (over: Record<string, unknown>) => read({ get: async () => ({ ...base!, delivery_type: "courier", courier_estimate: "2–4 business days", ...over }) });
-
-    const points = await moved({ moved_to: "courier", moved_at: "2026-10-09 03:00:00+00", moved_compensation: "points_difference", moved_amount_cents: 250, moved_points: 250 });
-    expect(points.delivery?.moved).toEqual({ to: "courier", at: "2026-10-09T03:00:00.000Z", compensation: { kind: "points", amount: "2.50", points: 250 } });
-    const said = JSON.stringify(points);
-    expect(said).not.toMatch(/reason|courierFee|difference|paid_delivery|staff/i);
-
-    const refund = await moved({ moved_to: "courier", moved_at: "2026-10-09 03:00:00+00", moved_compensation: "refund_difference", moved_amount_cents: 250, moved_points: null });
-    expect(refund.delivery?.moved?.compensation).toEqual({ kind: "refund", amount: "2.50" });
-
-    const nothing = await moved({ moved_to: "courier", moved_at: "2026-10-09 03:00:00+00", moved_compensation: "none", moved_amount_cents: 0, moved_points: null });
-    expect(nothing.delivery?.moved?.compensation).toBeNull();
-
-    // Never moved: no key at all.
-    expect((await moved({})).delivery).not.toHaveProperty("moved");
+    expect(o.delivery).toEqual({ type: "effy", date: "2026-10-06", courierEstimate: null });
   });
 
   it("billing is absent when it is the same as shipping, and returned when it diverges", async () => {
@@ -137,35 +117,21 @@ describe("the receipt", () => {
     expect(o.paymentMethod).toEqual({ type: "card", brand: "visa", last4: "4242" });
   });
 
-  it("a same-day window carries the Melbourne offset; a standard day stays a date", async () => {
-    const o = await read({
-      arrivals: async () => [
-        { method: "same_day", promised_from: "2026-10-05", promised_to: "2026-10-05", window_start: new Date("2026-10-05T03:00:00Z"), window_end: new Date("2026-10-05T05:00:00Z") },
-        { method: "standard", promised_from: "2026-10-08", promised_to: "2026-10-08", window_start: null, window_end: null },
-      ],
-    });
-    expect(o.arrivalEstimates).toEqual([
-      { method: "same_day", promisedFrom: "2026-10-05", promisedTo: "2026-10-05", windowStart: "2026-10-05T14:00:00+11:00", windowEnd: "2026-10-05T16:00:00+11:00" },
-      { method: "standard", promisedFrom: "2026-10-08", promisedTo: "2026-10-08", windowStart: null, windowEnd: null },
-    ]);
-  });
-
   it("a supporting read that fails still returns the order", async () => {
     const down = async () => { throw new Error("read failed"); };
-    const o = await read({ refunds: down, arrivals: down, paymentMethod: down });
+    const o = await read({ refunds: down, paymentMethod: down });
     expect(o.orderNumber).toBe("EFY-ABC123");
     expect(o).not.toHaveProperty("refunds");
-    expect(o.arrivalEstimates).toEqual([]);
     expect(o.paymentMethod).toBeNull();
   });
 
   it("the history is a plain list of summaries", async () => {
     const svc = createOrdersService({
-      repo: repoWith({ list: async () => [{ id: ORDER, order_number: "EFY-ABC123", status: "paid", placed_at: null, item_count: 3, grand_total_amount: "26.00", currency: "AUD", delivery_type: "effy", delivery_promise: "window" }] }),
+      repo: repoWith({ list: async () => [{ id: ORDER, order_number: "EFY-ABC123", status: "paid", placed_at: null, item_count: 3, grand_total_amount: "26.00", currency: "AUD", delivery_type: "effy", delivery_date: "2026-10-06" }] }),
     });
     expect(await svc.list("cust")).toEqual([
       // A paid order always has its word (pilot fix 16: read for every paid order on the page at once).
-      { id: ORDER, orderNumber: "EFY-ABC123", status: "paid", placedAt: null, itemCount: 3, grandTotalAmount: "26.00", currency: "AUD", delivery: { type: "effy", courierEstimate: null, promise: "window" }, stage: "confirmed" },
+      { id: ORDER, orderNumber: "EFY-ABC123", status: "paid", placedAt: null, itemCount: 3, grandTotalAmount: "26.00", currency: "AUD", delivery: { type: "effy", date: "2026-10-06", courierEstimate: null }, stage: "confirmed" },
     ]);
   });
 });
@@ -187,7 +153,7 @@ describe("pilot fix 24 - the delivery photo", () => {
 });
 
 describe("what the order list says beside the totals (084)", () => {
-  const base = { id: ORDER, order_number: "EFY-ABC123", placed_at: null, item_count: 3, grand_total_amount: "26.00", currency: "AUD", delivery_type: "effy" as const, delivery_promise: "window" as const };
+  const base = { id: ORDER, order_number: "EFY-ABC123", placed_at: null, item_count: 3, grand_total_amount: "26.00", currency: "AUD", delivery_type: "effy" as const, delivery_date: "2026-10-06" };
   const imageAddress = async (k: string | null) => (k ? `https://img/${k}` : null);
   const list = async (row: Record<string, unknown> & { portion_statuses?: string[] }) =>
     (await createOrdersService({
@@ -207,21 +173,6 @@ describe("what the order list says beside the totals (084)", () => {
   it("an unpaid or cancelled order has no stage at all", async () => {
     expect(await list({ status: "canceled", portion_statuses: [] })).not.toHaveProperty("stage");
     expect(await list({ status: "pending_payment", portion_statuses: [] })).not.toHaveProperty("stage");
-  });
-
-  it("carries the promise it was sold once, however many packages share it", async () => {
-    const window = { method: "same_day", promised_from: null, promised_to: null, window_start: "2026-10-12T05:00:00Z", window_end: "2026-10-12T07:00:00Z" };
-    const o = await list({ status: "paid", delivery_type: "effy", portion_statuses: ["received", "received"], arrivals: [window, window] });
-    expect(o.arrivalEstimates).toHaveLength(1);
-  });
-
-  it("⚠ a courier order carries no arrival promise - its estimate is the delivery's own", async () => {
-    const o = await list({
-      status: "paid", delivery_type: "courier", courier_estimate: "2 to 4 business days", portion_statuses: ["received"],
-      arrivals: [{ method: "standard", promised_from: null, promised_to: null, window_start: null, window_end: null }]
-    });
-    expect(o).not.toHaveProperty("arrivalEstimates");
-    expect(o.delivery?.courierEstimate).toBe("2 to 4 business days");
   });
 
   it("says when it arrived only once all of it has", async () => {
@@ -293,33 +244,16 @@ describe("what happened to the shopper's money", () => {
   });
 });
 
-describe("085 - the customer is told what was SOLD, not what the packages carry", () => {
-  // The Any-time window: an untimed order's packages carry its hours, 12 pm – 9 pm.
-  const pkg = (date: string) => ({
-    method: date === "2026-10-08" ? "same_day" : "standard", promised_from: date, promised_to: date,
-    window_start: new Date(`${date}T12:00:00+11:00`), window_end: new Date(`${date}T21:00:00+11:00`),
-  });
-  const effy = (over: Record<string, unknown>, arrival = pkg("2026-10-10")) => read({
-    get: async () => ({ ...(await repoWith().get("cust", ORDER))!, delivery_type: "effy", ...over }),
-    arrivals: async () => [arrival, arrival] as never,
+describe("133 - the customer is told what was sold: the day, or the courier's estimate", () => {
+  const order = (over: Record<string, unknown>) => read({ get: async () => ({ ...(await repoWith().get("cust", ORDER))!, ...over }) });
+
+  it("an Effy order: its day, no estimate", async () => {
+    expect((await order({ delivery_type: "effy", delivery_date: "2026-12-19" })).delivery).toEqual({ type: "effy", date: "2026-12-19", courierEstimate: null });
   });
 
-  it("a day with no time: the day, and no hours", async () => {
-    const o = await effy({ delivery_promise: "day" });
-    expect(o.delivery).toEqual({ type: "effy", courierEstimate: null, promise: "day" });
-    expect(o.arrivalEstimates).toEqual([{ method: "standard", promisedFrom: "2026-10-10", promisedTo: "2026-10-10", windowStart: null, windowEnd: null }]);
-  });
-
-  it("⚠ as soon as possible: the estimate, and no day at all - even when it was planned for today", async () => {
-    const o = await effy({ delivery_promise: "asap", asap_estimate: "usually within 2–3 days" }, pkg("2026-10-08"));
-    expect(o.delivery).toEqual({ type: "effy", courierEstimate: null, promise: "asap", asapEstimate: "usually within 2–3 days" });
-    expect(o.arrivalEstimates).toEqual([]);
-    expect(JSON.stringify(o)).not.toContain("2026-10-08T");
-  });
-
-  it("a courier order carries no promise", async () => {
-    const o = await effy({ delivery_type: "courier", courier_estimate: "2–4 business days", delivery_promise: null });
-    expect(o.delivery).not.toHaveProperty("promise");
-    expect(o.arrivalEstimates).toEqual([]);
+  it("a courier order: its estimate as sold, no day", async () => {
+    const o = await order({ delivery_type: "courier", delivery_date: null, courier_estimate: "usually 3-5 business days" });
+    expect(o.delivery).toEqual({ type: "courier", date: null, courierEstimate: "usually 3-5 business days" });
+    expect(JSON.stringify(o)).not.toMatch(/arrival|promise|window|parcel/i);
   });
 });

@@ -10,7 +10,7 @@ export function verdictNote(verdict: SavedVerdict): string {
     case "purchasable":
       return "Available now"
     case "temporarily_unavailable":
-      return "Out of stock right now"
+      return "Unavailable right now"
     case "no_longer_sold":
       return "No longer sold"
   }

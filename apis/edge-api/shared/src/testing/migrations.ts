@@ -22,13 +22,10 @@ export function migrationSql(): string {
     .join("\n\n");
 }
 
-/**
- * Lists a postcode on Effy's coverage list (`$1` group or null, `$2` postcode) at an arbitrary 5 km,
- * so fixtures in services forbidden to mention distance (the planner's no-location guard) can list one.
- */
+/** Lists a postcode (`$1`) on Effy's coverage list at an arbitrary 5 km, for fixtures that must not mention distance. */
 export const LISTED_POSTCODE_FIXTURE_SQL = `
-  INSERT INTO public.delivery_zone_postcode (zone_id, postcode, distance_km, distance_source, added_by)
-  VALUES ($1, $2, 5, 'manual', 'test')`;
+  INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by)
+  VALUES ($1, 5, 'manual', 'test')`;
 
 function findMigrationsDir(): string {
   let cur = __dirname;

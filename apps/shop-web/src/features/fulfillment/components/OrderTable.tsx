@@ -8,8 +8,6 @@ import { DataTable, type EffyColumnDef } from "@effy/web-kit/data-table"
 
 import { cn } from "@/lib/utils"
 
-import { runTime } from "../collection"
-import { courierPickupLine } from "../courierPickup"
 import {
   deliveredByText,
   formatMoney,
@@ -33,7 +31,9 @@ function columnsFor(now: number): EffyColumnDef<OrderRow>[] {
       cell: ({ row }) => (
         <>
           <span className="font-mono">{row.original.orderNumber}</span>
-          <span className="mt-0.5 block max-w-[22ch] truncate font-normal text-muted-foreground">{row.original.itemsSummary}</span>
+          <span className="mt-0.5 block max-w-[22ch] truncate font-normal text-muted-foreground">
+            {row.original.itemsSummary}
+          </span>
         </>
       ),
       meta: { label: "Order", identifying: true, phone: "primary", sortKey: "number" },
@@ -70,31 +70,26 @@ function columnsFor(now: number): EffyColumnDef<OrderRow>[] {
       header: "Goes with",
       cell: ({ row }) => {
         const o = row.original
-        return (
-          <>
-            {deliveredByText(o.deliveredBy)}
-            {o.courierPickup ? (
-              <span className="mt-0.5 block text-muted-foreground" data-testid="row-courier-pickup">
-                {courierPickupLine(o.courierPickup)}
-              </span>
-            ) : o.collection ? (
-              <span className="mt-0.5 block text-muted-foreground">{runTime(o.collection)} run</span>
-            ) : null}
-          </>
-        )
+        return deliveredByText(o.deliveredBy)
       },
       meta: { label: "Goes with", priority: 2 },
     },
     {
       id: "payment",
       header: "Payment",
-      cell: ({ row }) => <span className={cn("whitespace-nowrap", paymentTextClass(row.original.payment))}>{PAYMENT_LABEL[row.original.payment]}</span>,
+      cell: ({ row }) => (
+        <span className={cn("whitespace-nowrap", paymentTextClass(row.original.payment))}>
+          {PAYMENT_LABEL[row.original.payment]}
+        </span>
+      ),
       meta: { label: "Payment", priority: 2, phone: "hide" },
     },
     {
       id: "total",
       header: "Total",
-      cell: ({ row }) => <span className="font-semibold">{formatMoney(row.original.total, row.original.currency)}</span>,
+      cell: ({ row }) => (
+        <span className="font-semibold">{formatMoney(row.original.total, row.original.currency)}</span>
+      ),
       meta: { label: "Total", align: "numeric", sortKey: "total", phone: "trail" },
     },
   ]
@@ -133,16 +128,24 @@ export function OrderTable({
       columns={columnsFor(now)}
       query={query}
       viewFilters={["tab"]}
-      rowHref={(o) => ({ to: "/orders/$fulfillmentId", params: { fulfillmentId: o.id }, search: search as Record<string, unknown> })}
+      rowHref={(o) => ({
+        to: "/orders/$fulfillmentId",
+        params: { fulfillmentId: o.id },
+        search: search as Record<string, unknown>,
+      })}
       rowClassName={(o) => {
         const tone = orderRowTone(o, now)
-        return cn(!selected.has(o.id) && tone === "recent" && "is-recent", !selected.has(o.id) && tone === "unopened" && "is-unopened")
+        return cn(
+          !selected.has(o.id) && tone === "recent" && "is-recent",
+          !selected.has(o.id) && tone === "unopened" && "is-unopened",
+        )
       }}
       selection={{ selected, onChange: onSelect, label: (o) => o.orderNumber, actions, barLabel: "Selected orders" }}
       empty={{
         icon: Inbox,
         title: "No orders yet",
-        description: "Orders appear here the moment a customer pays for something your shop supplies. This list updates by itself.",
+        description:
+          "Orders appear here the moment a customer pays for something your shop supplies. This list updates by itself.",
       }}
       toolbar={toolbar}
     />

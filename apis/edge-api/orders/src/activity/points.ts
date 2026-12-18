@@ -17,7 +17,6 @@ const FLOW_WORDS: Record<string, string> = {
   refund: "Refund",
   points_expiry: "Expiry",
   account_closure: "Account closure",
-  courier_override: "Courier override",
 };
 
 const FLOW_SQL = Object.entries(FLOW_WORDS)

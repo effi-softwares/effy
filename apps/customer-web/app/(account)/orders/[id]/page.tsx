@@ -11,7 +11,7 @@ import { RefundBlock } from "./RefundBlock"
 import { RequestRefund } from "./RequestRefund"
 
 import { OrderAddresses } from "@/components/OrderAddresses"
-import { ArrivalPanel, ArrivalPanelSkeleton } from "@/components/receipt/ArrivalPanel"
+import { DeliveryDayPanel, DeliveryDayPanelSkeleton } from "@/components/receipt/DeliveryDayPanel"
 import { DocumentStatusNote } from "@/components/receipt/DocumentStatusNote"
 import { OrderDocuments } from "@/components/receipt/OrderDocuments"
 import { ReceiptDocument, ReceiptDocumentSkeleton } from "@/components/receipt/ReceiptDocument"
@@ -120,7 +120,7 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
           {/* The stage is the server's, as-is. Only a paid order has one. */}
-          {paid && <ArrivalPanel stage={dto.stage} arrivals={dto.arrivalEstimates ?? []} delivery={dto.delivery} />}
+          {paid && <DeliveryDayPanel stage={dto.stage} delivery={dto.delivery} />}
 
           {shortfalls.length > 0 ? <Unavailable shortfalls={shortfalls} /> : null}
 
@@ -219,7 +219,7 @@ function OrderSkeleton() {
         </div>
         <div className="grid items-start gap-6 lg:grid-cols-3">
           <div className="min-w-0 space-y-6 lg:col-span-2">
-            <ArrivalPanelSkeleton />
+            <DeliveryDayPanelSkeleton />
             <ReceiptDocumentSkeleton />
           </div>
           <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 shadow-xs">

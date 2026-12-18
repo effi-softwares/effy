@@ -66,8 +66,8 @@ d("096 US7 - the delivery note", () => {
     const eggs = await product(c, "Free-range eggs 12 pack");
     const cust = await one<{ id: string }>(`INSERT INTO public.customer (cognito_sub, email) VALUES ('c1', 'c1@effyshopping.com') RETURNING id`);
     const order = await one<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, placed_at, delivery_type, delivery_type_reason)
-       VALUES ($1, 'EFY-DN0001', 30, 32, '{}'::jsonb, 'paid', now() - interval '1 day', 'effy', 'in_coverage') RETURNING id`, [cust.id]);
+      `INSERT INTO public."order" (customer_id, order_number, item_subtotal_amount, grand_total_amount, delivery_address, status, placed_at, delivery_type, delivery_date, delivery_choice)
+       VALUES ($1, 'EFY-DN0001', 30, 32, '{}'::jsonb, 'paid', now() - interval '1 day', 'effy', current_date + 1, 'next') RETURNING id`, [cust.id]);
     const line = async (productId: string, shopId: string, name: string, qty: number) => (await one<{ id: string }>(
       `INSERT INTO public.order_item (order_id, product_id, variant_id, shop_id, product_name, unit_price_amount, quantity, line_subtotal_amount, shop_unit_price_amount, shop_line_subtotal_amount)
        VALUES ($1, $2, (SELECT v.id FROM public.product_variant v WHERE v.product_id = ($2)::uuid ORDER BY v.position LIMIT 1), $3, $4, 4.50, $5::int, 4.50 * $6::numeric, 4.50, 4.50 * $6::numeric) RETURNING id`, [order.id, productId, shopId, name, qty, qty])).id;

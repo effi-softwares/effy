@@ -21,17 +21,17 @@ export function feeDTO(fee: PricedFee): DeliveryFeeDTO {
 export function storedBreakdown(fee: PricedFee): DeliveryFeeBreakdownDTO {
   const b = fee.breakdown;
   return {
-    v: 1,
+    v: 2,
     kind: b.kind,
     plan: { id: fee.planId, name: fee.planName },
-    inputs: { km: b.km, grams: b.grams, basketCents: b.basketCents, slotId: fee.slotId, windowIsToday: fee.windowIsToday },
+    inputs: { km: b.km, grams: b.grams, basketCents: b.basketCents },
     parts: {
       baseCents: b.baseCents,
       distanceCents: b.distanceCents,
       distanceBandUpperKm: b.distanceBandUpperKm,
       weightCents: b.weightCents,
       weightBandUpperGrams: b.weightBandUpperGrams,
-      premiumCents: b.premiumCents,
+      parcels: b.parcels,
       rawCents: b.rawCents,
       roundedCents: b.roundedCents,
       clamp: b.clamp,

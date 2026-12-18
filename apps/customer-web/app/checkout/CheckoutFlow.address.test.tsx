@@ -67,14 +67,14 @@ beforeEach(() => {
         return jsonRes(addr({ id: "new1", recipientName: "New Person", isDefault: false }))
       }
       if (u.endsWith("/api/checkout/quote")) {
-        // Serviced, $5 delivery. A courier quote on purpose: one fee and nothing to choose, so
-        // these tests go straight to paying - they are not about picking a delivery window.
+        // Serviced, $5 delivery. An Effy quote with the next day already chosen, so these tests go
+        // straight to paying - they are not about the delivery day.
         return jsonRes({
           postcode: "3000",
           serviced: true,
-          coverage: "courier",
+          coverage: "effy",
           expiresAt: "2026-08-22T12:00:00+10:00",
-          courier: { estimate: "2–4 business days", reason: "out_of_coverage", fee: { lines: [{ kind: "delivery", amount: "5.00" }], totalAmount: "5.00" } },
+          effy: { nextDay: "2099-01-02", cutoffAt: null, choosableDays: ["2099-01-02"], fee: { lines: [{ kind: "delivery", amount: "5.00" }], totalAmount: "5.00" } },
         })
       }
       if (u.endsWith("/api/checkout/intent")) {
@@ -128,7 +128,7 @@ describe("CheckoutFlow shipping (US1/US2)", () => {
 
     expect(screen.getByText(ADDRESS_PHONE_WORDS.needed)).toBeInTheDocument()
     // The quote comes back serviced, and pay still waits for the phone.
-    await waitFor(() => expect(screen.getByText(/2–4 business days/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId("delivery-day-step")).toBeInTheDocument())
     expect(screen.getByRole("button", { name: /continue to payment/i })).toBeDisabled()
 
     await user.click(screen.getByRole("button", { name: ADDRESS_PHONE_WORDS.add }))

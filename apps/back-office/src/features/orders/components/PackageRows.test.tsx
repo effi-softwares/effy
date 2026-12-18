@@ -6,8 +6,6 @@ import { PackageRows } from "./PackageRows"
 
 const pkg: OrderPackage = {
   statusView: null,
-  collect: null,
-  deliver: null,
   fulfillmentId: "f1",
   packageCode: "7K3Q9M",
   shopId: "s1",
@@ -16,87 +14,21 @@ const pkg: OrderPackage = {
   itemCount: 2,
   subtotalAmount: "20.00",
   deliveredBy: "effy",
-  consignment: null,
-  dueOut: null,
-  late: false,
-  deliveryMethod: "same_day",
-  handoff: null,
   arrival: null,
-  promisedDate: null,
-  window: null,
-  overCapacity: false,
-  handoverDueOn: null,
-  atRisk: false,
-  onTime: null,
   milestones: [],
 }
 
 describe("PackageRows - 089", () => {
-  it("shows each package's code, as printed on its label", () => {
+  it("shows each package's code, as printed on its label, and who takes it in the shop's words", () => {
     render(
       <PackageRows
-        orderId="o1"
         packages={[pkg]}
-        canRecord={false}
-        busy={false}
-        onHandoff={() => {}}
-        onArrival={() => {}}
       />,
     )
     expect(screen.getByLabelText("Package code")).toHaveTextContent("7K3Q9M")
-  })
-})
-
-describe("PackageRows - where the goods are", () => {
-  const taken = {
-    assignmentId: "a1",
-    driver: { id: "d1", name: "Sam Rivera" },
-    opensAt: null,
-    dueAt: null,
-    roundId: "r1",
-    how: null,
-    unassignedReason: null,
-    movable: false,
-  }
-  const at = (status: "with_driver" | "at_hub" | "out_for_delivery" | "delivered", deliver: typeof taken | null) =>
-    render(
-      <PackageRows
-        orderId="o1"
-        packages={[
-          {
-            ...pkg,
-            statusView: { status, word: status, detail: null, driverName: null },
-            collect: taken,
-            deliver,
-          },
-        ]}
-        canRecord={false}
-        busy={false}
-        onHandoff={() => {}}
-        onArrival={() => {}}
-      />,
-    )
-
-  it("says the collecting driver has it while it is with them", () => {
-    at("with_driver", null)
-    expect(screen.getByText("In their van")).toBeInTheDocument()
-  })
-
-  it("does not say so once it is checked in at the hub, though the collection cannot be moved", () => {
-    at("at_hub", null)
-    expect(screen.queryByText("In their van")).toBeNull()
-  })
-
-  it("says so once, on the delivering driver, while it is out for delivery", () => {
-    at("out_for_delivery", taken)
-    expect(screen.getAllByText("In their van")).toHaveLength(1)
-    expect(screen.getByText("Delivers")).toBeInTheDocument()
-    expect(screen.getByText("In their van").closest(".rounded-lg")).toHaveTextContent("Delivers")
-  })
-
-  it("does not say so once it is delivered", () => {
-    at("delivered", taken)
-    expect(screen.queryByText("In their van")).toBeNull()
+    expect(screen.getByText(/Effy driver/)).toBeInTheDocument()
+    // 133: no hand-over, arrival or assignment controls.
+    expect(screen.queryByRole("button")).toBeNull()
   })
 })
 
@@ -140,12 +72,7 @@ describe("PackageRows - 096 bags", () => {
   it("lists each bag with its label and where it is; a removed bag is struck through", () => {
     render(
       <PackageRows
-        orderId="o1"
         packages={[bags]}
-        canRecord={false}
-        busy={false}
-        onHandoff={() => {}}
-        onArrival={() => {}}
       />,
     )
     const table = screen.getByRole("list", { name: "Bags" })
@@ -160,12 +87,7 @@ describe("PackageRows - 096 bags", () => {
   it("highlights the bag a scan opened the order for", () => {
     render(
       <PackageRows
-        orderId="o1"
         packages={[bags]}
-        canRecord={false}
-        busy={false}
-        onHandoff={() => {}}
-        onArrival={() => {}}
         highlight={{ parcelId: "b2" }}
       />,
     )
@@ -178,12 +100,7 @@ describe("PackageRows - pilot fix 23, the delivery proof", () => {
   const show = (proof: NonNullable<OrderPackage["arrival"]>["proof"]) =>
     render(
       <PackageRows
-        orderId="o1"
         packages={[{ ...pkg, status: "delivered", arrival: { arrivedAt: "2026-11-30T05:12:00Z", source: "driver_proof", recordedBySub: null, note: null, proof } }]}
-        canRecord={false}
-        busy={false}
-        onHandoff={() => {}}
-        onArrival={() => {}}
       />,
     )
 

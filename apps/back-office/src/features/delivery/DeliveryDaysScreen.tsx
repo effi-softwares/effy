@@ -2,8 +2,8 @@ import { useState } from "react"
 
 import { useQuery } from "@tanstack/react-query"
 
-import type { DeliveryDaysDTO } from "@effy/shared-types"
-import { Button, DateField, Input, Label, Toggle, toast } from "@effy/design-system/ui"
+import { formatDeliveryDay, type DeliverySettingsDTO } from "@effy/shared-types"
+import { Button, DateField, Input, Label, Switch, Toggle, toast } from "@effy/design-system/ui"
 import { ErrorState } from "@effy/web-kit/console"
 import {
   Bone,
@@ -23,9 +23,9 @@ import { useSessionRoles } from "@/features/auth/useSessionRoles"
 import { allWhole, toWhole, UnitInput } from "@/features/settings/fields"
 
 import { canManageDelivery } from "./access"
-import { deliveryMutationError, fieldErrors, HUB_NOT_SET } from "./errorText"
-import { daysInput } from "./days-input"
-import { deliveryDaysQuery, useAddNonDeliveryDate, usePutDeliveryDays, useRemoveNonDeliveryDate } from "./queries"
+import { settingsInput } from "./days-input"
+import { deliveryMutationError, fieldErrors } from "./errorText"
+import { settingsQuery, useAddClosedDate, usePutSettings, useRemoveClosedDate } from "./queries"
 
 export const WEEKDAYS = [
   [1, "Mon"],
@@ -40,55 +40,60 @@ export const WEEKDAYS = [
 const HEAD = (
   <PageHeader
     title="Delivery days"
-    description="Which days customers can choose for delivery by Effy, what an “as soon as possible” order is told, and the dates Effy is closed."
+    description="When an order is delivered: the daily cut-off, how many orders a day can take, how far ahead a customer can choose, and the days Effy is closed."
   />
 )
 
 const SECTION = {
-  days: {
-    title: "Days customers can choose",
+  day: {
+    title: "The delivery day",
     description:
-      "A customer picks a window today, or on one of the delivery days after it. Days with no delivery are skipped and don't count.",
-  },
-  asap: {
-    title: "As soon as possible",
-    description: "Standard delivery with no day chosen. Customers are told this estimate - never a promised day.",
-  },
-  hold: {
-    title: "Holding a place",
-    description: "A window has room for a set number of deliveries. A customer's place is kept while they pay.",
+      "An order paid before the cut-off is delivered today; after it, on the next delivery day. A customer can choose a later day instead.",
   },
   closed: {
-    title: "Dates with no delivery",
+    title: "Closed days",
     description:
-      "Public holidays and other days Effy is closed. Closing a date saves at once; orders already promised that day are not changed.",
+      "Days with no delivery. Closing a date saves at once; paid orders already on it keep their day until someone changes them.",
+  },
+  drivers: {
+    title: "Drivers",
+    description: "How many times a driver tries an address, and the daily vehicle check.",
   },
 } as const
 
-/** Settings › Delivery › Delivery days: the calendar a customer chooses from. */
+/** Settings › Delivery › Delivery days. */
 export function DeliveryDaysScreen() {
   const canManage = canManageDelivery(useSessionRoles())
-  const days = useQuery(deliveryDaysQuery())
-  useTourPage("delivery-days", { status: tourStatus(days) })
+  const settings = useQuery(settingsQuery())
+  useTourPage("delivery-days", { status: tourStatus(settings) })
 
-  if (days.isError) return <ErrorState error={days.error} onRetry={() => void days.refetch()} />
+  if (settings.isError) return <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
   return (
     <>
       {HEAD}
-      {days.isPending ? <DaysSkeleton /> : <DaysForm value={days.data} canManage={canManage} />}
+      {settings.isPending ? <DaysSkeleton /> : <DaysForm value={settings.data} canManage={canManage} />}
     </>
   )
 }
 
-type Draft = { lookahead: string; closed: number[]; asap: string; hold: string }
+type Draft = {
+  cutoff: string
+  limit: string
+  ahead: string
+  attempts: string
+  closed: number[]
+  vehicleCheck: boolean
+}
 
-function DaysForm({ value, canManage }: { value: DeliveryDaysDTO; canManage: boolean }) {
-  const save = usePutDeliveryDays()
+function DaysForm({ value, canManage }: { value: DeliverySettingsDTO; canManage: boolean }) {
+  const save = usePutSettings()
   const form = useSettingsDraft<Draft>({
-    lookahead: String(value.effyLookaheadDays),
-    closed: value.noDeliveryWeekdays,
-    asap: value.asapEstimate ?? "",
-    hold: String(value.slotHoldMin),
+    cutoff: value.cutoffTime,
+    limit: String(value.dailyOrderLimit),
+    ahead: String(value.daysAhead),
+    attempts: String(value.attemptsLimit),
+    closed: value.closedWeekdays,
+    vehicleCheck: value.vehicleCheckRequired,
   })
   const d = form.value!
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -106,50 +111,83 @@ function DaysForm({ value, canManage }: { value: DeliveryDaysDTO; canManage: boo
     setError(null)
     try {
       await save.mutateAsync({
-        ...daysInput(value),
-        effyLookaheadDays: toWhole(d.lookahead),
-        noDeliveryWeekdays: d.closed,
-        asapEstimate: d.asap.trim(),
-        slotHoldMin: toWhole(d.hold),
+        ...settingsInput(value),
+        cutoffTime: d.cutoff,
+        dailyOrderLimit: toWhole(d.limit),
+        daysAhead: toWhole(d.ahead),
+        attemptsLimit: toWhole(d.attempts),
+        closedWeekdays: d.closed,
+        vehicleCheckRequired: d.vehicleCheck,
       })
       form.discard()
       toast.success("Saved. The next checkout uses these.")
     } catch (err) {
       const named = fieldErrors(err)
       setErrors(named)
-      if (Object.keys(named).length === 0) setError(deliveryMutationError(err, HUB_NOT_SET))
+      if (Object.keys(named).length === 0) setError(deliveryMutationError(err))
     }
   }
 
-  const ready = allWhole(d.lookahead, d.hold) && d.asap.trim() !== "" && d.closed.length < 7
+  const ready = allWhole(d.limit, d.ahead, d.attempts) && /^\d{2}:\d{2}$/.test(d.cutoff) && d.closed.length < 7
 
   return (
     <SettingsPage>
       {canManage ? null : (
         <SettingsReadOnly>Only an administrator or manager can change delivery days.</SettingsReadOnly>
       )}
-      <SettingsSection tour="days.days" {...SECTION.days}>
+      <SettingsSection tour="days.day" {...SECTION.day}>
         <SettingsList>
           <SettingsRow
-            htmlFor="days-lookahead"
-            label="Delivery days offered after today"
-            hint="Between 1 and 14."
-            error={errors.effyLookaheadDays}
+            htmlFor="days-cutoff"
+            label="Daily cut-off"
+            hint="On Effy's clock. Paid before it: delivered today."
+            error={errors.cutoffTime}
+          >
+            <Input
+              id="days-cutoff"
+              type="time"
+              className="w-32"
+              value={d.cutoff}
+              disabled={!canManage}
+              aria-invalid={errors.cutoffTime ? true : undefined}
+              onChange={(e) => form.set("cutoff", e.target.value)}
+            />
+          </SettingsRow>
+          <SettingsRow
+            htmlFor="days-limit"
+            label="Orders a day"
+            hint="A day at this many Effy orders is full; checkout moves on to the next day. Courier orders don't count."
+            error={errors.dailyOrderLimit}
           >
             <UnitInput
-              id="days-lookahead"
-              unit="days"
-              value={d.lookahead}
+              id="days-limit"
+              unit="orders"
+              value={d.limit}
               disabled={!canManage}
-              invalid={Boolean(errors.effyLookaheadDays)}
-              onChange={(e) => form.set("lookahead", e.target.value)}
+              invalid={Boolean(errors.dailyOrderLimit)}
+              onChange={(e) => form.set("limit", e.target.value)}
+            />
+          </SettingsRow>
+          <SettingsRow
+            htmlFor="days-ahead"
+            label="Customers can choose up to"
+            hint="Days after today. 0 offers only the next delivery day."
+            error={errors.daysAhead}
+          >
+            <UnitInput
+              id="days-ahead"
+              unit="days ahead"
+              value={d.ahead}
+              disabled={!canManage}
+              invalid={Boolean(errors.daysAhead)}
+              onChange={(e) => form.set("ahead", e.target.value)}
             />
           </SettingsRow>
           <SettingsRow
             tour="days.weekdays"
             label="No delivery on"
             hint="Every week. At least one day must have delivery."
-            error={errors.noDeliveryWeekdays}
+            error={errors.closedWeekdays}
           >
             <div role="group" aria-label="No delivery on" className="flex flex-wrap gap-1.5">
               {WEEKDAYS.map(([day, name]) => (
@@ -170,49 +208,39 @@ function DaysForm({ value, canManage }: { value: DeliveryDaysDTO; canManage: boo
         </SettingsList>
       </SettingsSection>
 
-      <SettingsSection tour="days.asap" {...SECTION.asap}>
-        <SettingsList>
-          <SettingsRow
-            htmlFor="days-asap"
-            label="What customers are told"
-            hint="Shown under “Standard” at checkout, and as “As soon as possible - …” on the order and receipt."
-            error={errors.asapEstimate}
-          >
-            <Input
-              id="days-asap"
-              className="w-72 max-sm:w-full"
-              maxLength={80}
-              placeholder="usually within 2–3 days"
-              value={d.asap}
-              disabled={!canManage}
-              aria-invalid={errors.asapEstimate ? true : undefined}
-              onChange={(e) => form.set("asap", e.target.value)}
-            />
-          </SettingsRow>
-        </SettingsList>
-      </SettingsSection>
+      <ClosedDates value={value} canManage={canManage} />
 
-      <SettingsSection tour="days.hold" {...SECTION.hold}>
+      <SettingsSection tour="days.drivers" {...SECTION.drivers}>
         <SettingsList>
           <SettingsRow
-            htmlFor="days-hold"
-            label="Hold a place in a window for"
-            hint="From when the customer continues to payment. An unpaid place is offered to others after this."
-            error={errors.slotHoldMin}
+            htmlFor="days-attempts"
+            label="Delivery attempts"
+            hint="Tries at an address before the order is marked could not deliver."
+            error={errors.attemptsLimit}
           >
             <UnitInput
-              id="days-hold"
-              unit="min"
-              value={d.hold}
+              id="days-attempts"
+              unit="attempts"
+              value={d.attempts}
               disabled={!canManage}
-              invalid={Boolean(errors.slotHoldMin)}
-              onChange={(e) => form.set("hold", e.target.value)}
+              invalid={Boolean(errors.attemptsLimit)}
+              onChange={(e) => form.set("attempts", e.target.value)}
+            />
+          </SettingsRow>
+          <SettingsRow
+            htmlFor="days-vehicle-check"
+            label="Vehicle check"
+            hint="Drivers check their vehicle once a day before they are given work."
+          >
+            <Switch
+              id="days-vehicle-check"
+              checked={d.vehicleCheck}
+              disabled={!canManage}
+              onCheckedChange={(on) => form.set("vehicleCheck", on)}
             />
           </SettingsRow>
         </SettingsList>
       </SettingsSection>
-
-      <ClosedDates value={value} canManage={canManage} />
 
       {canManage ? (
         <SettingsSaveBar
@@ -232,11 +260,11 @@ function DaysForm({ value, canManage }: { value: DeliveryDaysDTO; canManage: boo
   )
 }
 
-function ClosedDates({ value, canManage }: { value: DeliveryDaysDTO; canManage: boolean }) {
-  const add = useAddNonDeliveryDate()
-  const remove = useRemoveNonDeliveryDate()
+function ClosedDates({ value, canManage }: { value: DeliverySettingsDTO; canManage: boolean }) {
+  const add = useAddClosedDate()
+  const remove = useRemoveClosedDate()
   const [day, setDay] = useState("")
-  const [label, setLabel] = useState("")
+  const [note, setNote] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -245,13 +273,13 @@ function ClosedDates({ value, canManage }: { value: DeliveryDaysDTO; canManage: 
     setError(null)
     setNotice(null)
     try {
-      const added = await add.mutateAsync({ day, label: label.trim() || null })
+      const added = await add.mutateAsync({ day, note: note.trim() || null })
       setDay("")
-      setLabel("")
-      if (added.affectedOrders > 0) {
+      setNote("")
+      if (added.paidOrders > 0) {
         setNotice(
-          `${added.affectedOrders} placed ${added.affectedOrders === 1 ? "order is" : "orders are"} already promised ${added.day}. ` +
-            "They have not been changed.",
+          `${added.paidOrders} paid ${added.paidOrders === 1 ? "order is" : "orders are"} already on ${formatDeliveryDay(added.day)}. ` +
+            "They keep that day; change each one from its order page.",
         )
       }
     } catch (err) {
@@ -262,20 +290,20 @@ function ClosedDates({ value, canManage }: { value: DeliveryDaysDTO; canManage: 
   return (
     <SettingsSection tour="days.closed" {...SECTION.closed}>
       <SettingsList>
-        {value.dates.length === 0 ? (
+        {value.closedDates.length === 0 ? (
           <SettingsRow label="No dates are closed" hint="Every delivery day ahead is open." />
         ) : (
-          value.dates.map((d) => (
+          value.closedDates.map((c) => (
             <SettingsRow
-              key={d.day}
-              label={<span className="font-mono tabular-nums">{d.day}</span>}
+              key={c.day}
+              label={<span className="tabular-nums">{formatDeliveryDay(c.day)}</span>}
               hint={
                 <>
-                  {d.label ?? "No reason given"}
-                  {d.affectedOrders > 0 ? (
+                  {c.note ?? "No note"}
+                  {c.paidOrders > 0 ? (
                     <span className="text-warning">
                       {" "}
-                      · {d.affectedOrders} placed {d.affectedOrders === 1 ? "order" : "orders"}
+                      · {c.paidOrders} paid {c.paidOrders === 1 ? "order" : "orders"}
                     </span>
                   ) : null}
                 </>
@@ -286,7 +314,7 @@ function ClosedDates({ value, canManage }: { value: DeliveryDaysDTO; canManage: 
                   variant="outline"
                   size="sm"
                   disabled={remove.isPending}
-                  onClick={() => void remove.mutateAsync(d.day)}
+                  onClick={() => void remove.mutateAsync(c.day)}
                 >
                   Reopen
                 </Button>
@@ -303,12 +331,13 @@ function ClosedDates({ value, canManage }: { value: DeliveryDaysDTO; canManage: 
             <DateField id="closed-day" className="w-44" value={day} onChange={(v) => setDay(v)} />
           </div>
           <div className="grid min-w-48 flex-1 gap-2">
-            <Label htmlFor="closed-label">Reason (optional)</Label>
+            <Label htmlFor="closed-note">Note (optional)</Label>
             <Input
-              id="closed-label"
+              id="closed-note"
               placeholder="Public holiday"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
+              maxLength={200}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
             />
           </div>
           <Button type="submit" variant="outline" disabled={add.isPending || !day}>
@@ -339,20 +368,22 @@ function DaysSkeleton() {
   return (
     <Loading label="Loading delivery days">
       <SettingsPage>
-        <SettingsSection {...SECTION.days}>
+        <SettingsSection {...SECTION.day}>
           <SettingsList>
-            {row("Delivery days offered after today")}
+            {row("Daily cut-off")}
+            {row("Orders a day")}
+            {row("Customers can choose up to")}
             {row("No delivery on")}
           </SettingsList>
         </SettingsSection>
-        <SettingsSection {...SECTION.asap}>
-          <SettingsList>{row("What customers are told")}</SettingsList>
-        </SettingsSection>
-        <SettingsSection {...SECTION.hold}>
-          <SettingsList>{row("Hold a place in a window for")}</SettingsList>
-        </SettingsSection>
         <SettingsSection {...SECTION.closed}>
           <SettingsList>{row("Closed dates")}</SettingsList>
+        </SettingsSection>
+        <SettingsSection {...SECTION.drivers}>
+          <SettingsList>
+            {row("Delivery attempts")}
+            {row("Vehicle check")}
+          </SettingsList>
         </SettingsSection>
       </SettingsPage>
     </Loading>

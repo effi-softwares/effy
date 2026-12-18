@@ -1,13 +1,15 @@
 /**
  * The one delivery fee engine: pure, and the only place fee parts are added up (`fee.guard.test.ts`).
- * Checkout prices with `effyFee`; the back-office simulator calls the same function with a plan
- * loaded by id. One fee per order, in integer cents:
+ * Checkout prices with `effyFee` / `courierFee`; the back-office simulator calls the same functions with a plan
+ * loaded by id. One fee per order, in integer cents. There is no surcharge of any kind (133): the day never enters.
  *
- *  premium = what the chosen window adds (today's premium + the window's own)
- *  raw = base + distance band + weight band + premium
- *  delivery = clamp( roundUpToStep(raw), floor, cap )
- *  basket ≥ free-over → delivery = 0 (the surcharge is waived too)
- *  basket < small-under → + small-order fee (outside the rounding and the cap)
+ *  Effy (F2):    raw = base + distance band + weight band (the whole order)
+ *                delivery = clamp( roundUpToStep(raw), floor, cap )
+ *                basket ≥ free-over → delivery = 0
+ *                basket < small-under → + small-order fee (outside the rounding and the cap)
+ *  Courier (F3): each warehouse's items travel as ceil(grams ÷ max parcel) parcels of equal weight;
+ *                raw = Σ (base + weight band(parcel)); delivery = clamp( roundUpToStep(raw), floor, cap );
+ *                free only at the courier plan's own free-over amount. Said as ONE line; no parcel count shown.
  *
  * Round up, never down. Floor and cap are multiples of the step, so every result is.
  */
@@ -45,12 +47,25 @@ export interface EffyPlanValues extends Rounding {
   smallOrderFeeCents: number;
 }
 
-/** A flat amount per order plus weight; no distance. */
+/** Per parcel: a flat amount plus the parcel's weight band; no distance. */
 export interface CourierPlanValues extends Rounding {
   baseCents: number;
   weightBands: readonly WeightBand[];
-  /** The courier table's own free-delivery amount; Effy's never applies to a courier order. */
+  /** The heaviest a parcel may be; a warehouse's share above it is split evenly into more parcels. */
+  maxParcelGrams: number;
+  /** The courier plan's own free-delivery amount; Effy's never applies to a courier order. */
   freeOverCents: number | null;
+}
+
+/** One courier parcel as priced. */
+export interface ParcelPrice {
+  /** Which warehouse share it belongs to (its index in the input), never a warehouse's identity. */
+  share: number;
+  grams: number;
+  baseCents: number;
+  weightCents: number;
+  /** null = above the heaviest band (the heaviest band applies). */
+  weightBandUpperGrams: number | null;
 }
 
 /** No open-ended band; activation refuses such a plan. */
@@ -82,16 +97,15 @@ export interface FeeBreakdown {
   distanceBandUpperKm: number | null;
   weightCents: number;
   weightBandUpperGrams: number | null;
-  premiumCents: number;
-  /** base + distance + weight + premium. */
+  /** Courier only: every parcel priced (base and weight above are their sums). null for Effy. */
+  parcels: ParcelPrice[] | null;
+  /** base + distance + weight. */
   rawCents: number;
   roundedCents: number;
   /** Which limit moved the rounded amount, if either did. */
   clamp: "floor" | "cap" | null;
   /** After rounding and limits, before the free-delivery rule. */
   clampedCents: number;
-  /** The same without the window premium: the "Delivery" line. */
-  clampedWithoutPremiumCents: number;
   freeApplied: boolean;
   /** `clampedCents`, or 0 when free. */
   deliveryCents: number;
@@ -100,7 +114,7 @@ export interface FeeBreakdown {
   totalCents: number;
 }
 
-export type FeeLineKind = "delivery" | "window_surcharge" | "small_order" | "free_delivery";
+export type FeeLineKind = "delivery" | "courier" | "small_order" | "free_delivery";
 
 /** `cents` is negative only for `free_delivery`. */
 export interface FeeLine {
@@ -153,8 +167,6 @@ export interface EffyFeeInput {
   grams: number;
   /** `basketValueCents(...)`. */
   basketCents: number;
-  /** 0 when no window is chosen. */
-  premiumCents: number;
   plan: EffyPlanValues;
 }
 
@@ -163,8 +175,7 @@ export function effyFee(input: EffyFeeInput): FeeBreakdown {
   const distance = distanceBandFor(input.km, plan.distanceBands);
   const weight = weightBandFor(input.grams, plan.weightBands);
 
-  const withoutPremium = plan.baseCents + distance.addCents + weight.addCents;
-  const rawCents = withoutPremium + input.premiumCents;
+  const rawCents = plan.baseCents + distance.addCents + weight.addCents;
   const settled = settle(rawCents, plan);
 
   const freeApplied = plan.freeOverCents !== null && input.basketCents >= plan.freeOverCents;
@@ -182,12 +193,11 @@ export function effyFee(input: EffyFeeInput): FeeBreakdown {
     distanceBandUpperKm: distance.upperKm,
     weightCents: weight.addCents,
     weightBandUpperGrams: weight.open ? null : weight.upperGrams,
-    premiumCents: input.premiumCents,
+    parcels: null,
     rawCents,
     roundedCents: settled.rounded,
     clamp: settled.clamp,
     clampedCents: settled.clamped,
-    clampedWithoutPremiumCents: settle(withoutPremium, plan).clamped,
     freeApplied,
     deliveryCents,
     smallOrderCents,
@@ -195,17 +205,46 @@ export function effyFee(input: EffyFeeInput): FeeBreakdown {
   };
 }
 
+/**
+ * A warehouse share's parcels: ceil(grams ÷ max) of them (at least one), the weight shared evenly in whole grams (the
+ * remainder one gram at a time to the first parcels), so the parts always add up to the share.
+ */
+export function splitParcels(grams: number, maxParcelGrams: number): number[] {
+  const g = Math.max(0, Math.round(grams));
+  const n = Math.max(1, Math.ceil(g / maxParcelGrams));
+  const each = Math.floor(g / n);
+  const extra = g - each * n;
+  return Array.from({ length: n }, (_, i) => each + (i < extra ? 1 : 0));
+}
+
+/** One parcel's price before the order is rounded and clamped (staff's simulator shows it per parcel). */
+export function parcelCents(p: ParcelPrice): number {
+  return p.baseCents + p.weightCents;
+}
+
 export interface CourierFeeInput {
-  grams: number;
+  /** One weight per warehouse in the order: each warehouse's items travel separately. */
+  shareGrams: readonly number[];
   basketCents: number;
   plan: CourierPlanValues;
 }
 
-/** The flat amount plus the weight band; no distance or window, and free only by the courier table's own amount. */
+/** Per parcel (F3): base + weight band each, summed, rounded up, clamped, free only at the plan's own amount. */
 export function courierFee(input: CourierFeeInput): FeeBreakdown {
   const { plan } = input;
-  const weight = weightBandFor(input.grams, plan.weightBands);
-  const rawCents = plan.baseCents + weight.addCents;
+  const parcels: ParcelPrice[] = [];
+  input.shareGrams.forEach((g, share) => {
+    for (const grams of splitParcels(g, plan.maxParcelGrams)) {
+      const weight = weightBandFor(grams, plan.weightBands);
+      parcels.push({
+        share, grams, baseCents: plan.baseCents, weightCents: weight.addCents,
+        weightBandUpperGrams: weight.open ? null : weight.upperGrams,
+      });
+    }
+  });
+  const baseCents = parcels.reduce((sum, p) => sum + p.baseCents, 0);
+  const weightCents = parcels.reduce((sum, p) => sum + p.weightCents, 0);
+  const rawCents = baseCents + weightCents;
   const settled = settle(rawCents, plan);
   const freeApplied = plan.freeOverCents !== null && input.basketCents >= plan.freeOverCents;
   const deliveryCents = freeApplied ? 0 : settled.clamped;
@@ -213,19 +252,18 @@ export function courierFee(input: CourierFeeInput): FeeBreakdown {
   return {
     kind: "courier",
     km: null,
-    grams: input.grams,
+    grams: input.shareGrams.reduce((sum, g) => sum + g, 0),
     basketCents: input.basketCents,
-    baseCents: plan.baseCents,
+    baseCents,
     distanceCents: 0,
     distanceBandUpperKm: null,
-    weightCents: weight.addCents,
-    weightBandUpperGrams: weight.open ? null : weight.upperGrams,
-    premiumCents: 0,
+    weightCents,
+    weightBandUpperGrams: null,
+    parcels,
     rawCents,
     roundedCents: settled.rounded,
     clamp: settled.clamp,
     clampedCents: settled.clamped,
-    clampedWithoutPremiumCents: settled.clamped,
     freeApplied,
     deliveryCents,
     smallOrderCents: 0,
@@ -233,15 +271,10 @@ export function courierFee(input: CourierFeeInput): FeeBreakdown {
   };
 }
 
-/**
- * Customer lines, always summing to `totalCents`; zero lines omitted. The surcharge line is what the
- * window actually added, not its nominal premium, so the lines add up at the cap.
- */
+/** Customer lines, always summing to `totalCents`; zero lines omitted. A courier fee is ONE `courier` line. */
 export function feeLines(b: FeeBreakdown): FeeLine[] {
   const lines: FeeLine[] = [];
-  const surcharge = b.clampedCents - b.clampedWithoutPremiumCents;
-  if (b.clampedWithoutPremiumCents > 0) lines.push({ kind: "delivery", cents: b.clampedWithoutPremiumCents });
-  if (surcharge > 0) lines.push({ kind: "window_surcharge", cents: surcharge });
+  if (b.clampedCents > 0) lines.push({ kind: b.kind === "courier" ? "courier" : "delivery", cents: b.clampedCents });
   if (b.smallOrderCents > 0) lines.push({ kind: "small_order", cents: b.smallOrderCents });
   if (b.freeApplied && b.clampedCents > 0) lines.push({ kind: "free_delivery", cents: -b.clampedCents });
   return lines;

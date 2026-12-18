@@ -7,7 +7,6 @@ import { preamble } from "@effy/edge-shared";
 
 import { authorizeShopManager } from "../staff/repository";
 import { gate, mapTodayError, todayResponse, toTodayDTO } from "../today/handler-support";
-import { nextCollectionFor, runsAheadFor, runsTodayFor } from "../collection/service";
 import { readToday } from "../today/service";
 
 export const handler = async (
@@ -22,10 +21,8 @@ export const handler = async (
     // Refund rows are filtered server-side by the refund's own manager gate.
     const snapshot = await readToday(g.actor, {
       canRefund: authorizeShopManager,
-      nextCollection: nextCollectionFor,
-      runsAhead: runsAheadFor,
-      runsToday: runsTodayFor,
       events: true,
+      board: true,
     });
     return todayResponse(toTodayDTO(snapshot), event, scope);
   } catch (err) {

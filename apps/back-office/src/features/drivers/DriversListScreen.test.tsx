@@ -4,15 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { AdminDriverListItem } from "@effy/shared-types"
 
 const listDrivers = vi.hoisted(() => vi.fn())
-const listZones = vi.hoisted(() => vi.fn())
 const getDuty = vi.hoisted(() => vi.fn())
 const roles = vi.hoisted(() => ({ current: [] as string[] }))
 
 vi.mock("./repo", () => ({
   fetchDriverPage: listDrivers,
   fetchDriverViews: async () => ({ views: { employed: 1, active: 1, suspended: 0, offboarded: 0, everyone: 1 } }),
-  getReadiness: async () => ({ blocked: [], expiring: [], zones: [] }),
-  listZones,
   getDuty,
   createDriver: vi.fn(),
   endDutySession: vi.fn(),
@@ -31,7 +28,6 @@ function driver(over: Partial<AdminDriverListItem> = {}): AdminDriverListItem {
     id: "d-1",
     name: "Sam Rivers",
     workEmail: "sam@effyshopping.com",
-    capabilitySummary: { total: 4, coversEveryZone: false, functions: ["collection", "delivery"] },
     dutyState: "off_duty",
     status: "active",
     blockedReasons: [],
@@ -46,7 +42,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   roles.current = ["admin"]
   listDrivers.mockResolvedValue(onePage([driver()]))
-  listZones.mockResolvedValue([{ id: "z-1", name: "Inner North" }])
   getDuty.mockResolvedValue({
     onDuty: [],
     unassigned: { readyToCollect: 0, readyToDeliver: 0, driversOnDuty: 0 },
@@ -54,23 +49,18 @@ beforeEach(() => {
 })
 
 describe("DriversListScreen - the register", () => {
-  it("lists drivers with their clearance, duty state and employment status", async () => {
+  it("lists drivers with their duty state and employment status - and no clearances (133)", async () => {
     renderScreen()
     expect(await screen.findByText("Sam Rivers")).toBeInTheDocument()
     expect(screen.getByText("sam@effyshopping.com")).toBeInTheDocument()
-    expect(screen.getByText(/Collect \+ deliver/)).toBeInTheDocument()
     expect(screen.getByText("Off duty")).toBeInTheDocument()
+    expect(screen.queryByText("Cleared for")).toBeNull()
   })
 
-  it("⚠ SC-009 - a driver cleared for NOTHING says so on the register, before an order is affected", async () => {
-    listDrivers.mockResolvedValue(onePage([
-      driver({
-        capabilitySummary: { total: 0, coversEveryZone: false, functions: [] },
-        blockedReasons: ["no_capabilities"],
-      }),
-    ]))
+  it("says on the register why a driver cannot be given work", async () => {
+    listDrivers.mockResolvedValue(onePage([driver({ blockedReasons: ["no_vehicle"] })]))
     renderScreen()
-    expect(await screen.findByText(/Not cleared for any work - cannot be given work/)).toBeInTheDocument()
+    expect(await screen.findByText(/No vehicle assigned - cannot be given work/)).toBeInTheDocument()
   })
 
   it("explains the empty register instead of showing a bare empty table", async () => {
@@ -112,36 +102,27 @@ describe("DriversListScreen - the register", () => {
   })
 })
 
-describe("DutyPanel - FR-036, the state that was invisible", () => {
-  it("⚠ says NOBODY IS ON DUTY when work is waiting and nobody is working", async () => {
-    getDuty.mockResolvedValue({
-      onDuty: [],
-      unassigned: { readyToCollect: 12, readyToDeliver: 0, driversOnDuty: 0 },
-    })
-    renderScreen()
-    expect(await screen.findByText(/Nobody is on duty/)).toBeInTheDocument()
-    expect(screen.getByText("12")).toBeInTheDocument()
-  })
-
-  it("⚠ shows a driver on duty and IDLE while work waits - the pair is the whole point", async () => {
+describe("DutyPanel - who is on duty", () => {
+  it("shows who is on duty, since when and when they expect to finish", async () => {
     getDuty.mockResolvedValue({
       onDuty: [
         {
           driverId: "d-1",
           driverName: "Sam Rivers",
-          zone: "Inner North",
+          zone: null,
           sessionId: "s-1",
           onDutySince: new Date(Date.now() - 3600_000).toISOString(),
+          expectedEndAt: null,
+          pastExpectedEnd: false,
           overdue: false,
         },
       ],
-      unassigned: { readyToCollect: 4, readyToDeliver: 1, driversOnDuty: 1 },
+      unassigned: { readyToCollect: 0, readyToDeliver: 0, driversOnDuty: 1 },
     })
     renderScreen()
-    expect(await screen.findByText(/waiting to be picked up/)).toBeInTheDocument()
-    expect(screen.queryByText(/Nobody is on duty/)).not.toBeInTheDocument()
+    expect(await screen.findByText("1 driver")).toBeInTheDocument()
     expect(screen.getAllByText("Sam Rivers").length).toBeGreaterThan(1)
-    expect(screen.getByText(/Idle - nothing is assigned/)).toBeInTheDocument()
+    expect(screen.getByText("Finish time unknown")).toBeInTheDocument()
   })
 
   it("says drivers go on duty from the app, so nobody looks for a control that is not there", async () => {

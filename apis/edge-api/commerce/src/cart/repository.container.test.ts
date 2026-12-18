@@ -107,7 +107,9 @@ d("070 - cart repository against the real schema", () => {
     await repo.addItem(cartId, p.Milk!, chg(3), 3, 5);
     await repo.addItem(cartId, p.Milk!, chg(4), 4, 5);
     const [line] = await repo.lines(cartId);
-    expect(line).toMatchObject({ quantity: 5, unit_price_amount: "4.50", unit_price_at_add: "4.50", stock_tracked: false, stock_on_hand: null });
+    expect(line).toMatchObject({ quantity: 5, unit_price_amount: "4.50", unit_price_at_add: "4.50", status: "active" });
+    // 133: the cart never reads the shelf.
+    expect(line).not.toHaveProperty("stock_on_hand");
     expect(typeof line!.quantity).toBe("number");
   });
 
@@ -140,7 +142,7 @@ d("070 - cart repository against the real schema", () => {
     expect(empty.revision).toBe((await repo.meta(cartId)).revision);
   });
 
-  it("the service end to end: stock cap, archived sweep, totals to the cent", async () => {
+  it("the service end to end: no stock cap (133), archived sweep, totals to the cent", async () => {
     await pool.query(
       `INSERT INTO public.cart_item (cart_id, product_id, variant_id, quantity)
        SELECT $1, v.product_id, v.id, q.n FROM (VALUES ($2::uuid, 5), ($3::uuid, 1), ($4::uuid, 1)) q (vid, n)
@@ -148,17 +150,17 @@ d("070 - cart repository against the real schema", () => {
       [cartId, p.Scarce, p.Gone, p.Milk],
     );
     const cart = await svc.get(customerId);
-    expect(cart.lines.map((l) => [l.name, l.quantity, l.lineSubtotalAmount]).sort()).toEqual([["Milk", 1, "4.50"], ["Scarce", 2, "4.00"]]);
-    expect(cart.itemSubtotalAmount).toBe("8.50");
-    expect(cart.notices.map((n) => n.kind).sort()).toEqual(["quantity_clamped", "removed"]);
+    expect(cart.lines.map((l) => [l.name, l.quantity, l.lineSubtotalAmount]).sort()).toEqual([["Milk", 1, "4.50"], ["Scarce", 5, "10.00"]]);
+    expect(cart.itemSubtotalAmount).toBe("14.50");
+    expect(cart.notices.map((n) => n.kind).sort()).toEqual(["removed"]);
     expect((await repo.lines(cartId)).map((l) => l.name)).not.toContain("Gone"); // swept
   });
 
   it("reorder is scoped to the owner in the WHERE clause", async () => {
     const orderId = (
       await pool.query<{ id: string }>(
-        `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address, delivery_type, delivery_type_reason)
-         VALUES ($1, 'CRT-0001', 'paid', 4.50, 4.50, '{}'::jsonb, 'effy', 'in_coverage') RETURNING id::text AS id`,
+        `INSERT INTO public."order" (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address, delivery_type, delivery_date, delivery_choice)
+         VALUES ($1, 'CRT-0001', 'paid', 4.50, 4.50, '{}'::jsonb, 'effy', current_date + 1, 'next') RETURNING id::text AS id`,
         [customerId],
       )
     ).rows[0]!.id;
@@ -188,9 +190,10 @@ d("070 - cart repository against the real schema", () => {
     await pool.query(`UPDATE public.product_variant SET state = 'active' WHERE id = $1`, [p["Milk 2L"]]);
   });
 
-  it("098 - a sold-out or off-sale SIZE is refused on add; the other size of the same product is not", async () => {
+  it("098 / 133 - an off-sale SIZE is refused on add (a sold-out one is not); the other size of the same product is not", async () => {
     await pool.query(`UPDATE public.product_variant SET stock_tracked = true, stock_on_hand = 0 WHERE id = $1`, [p["Milk 2L"]]);
-    await expect(svc.add(customerId, p["Milk 2L"]!, chg(30), 1)).rejects.toThrow();
+    await expect(svc.add(customerId, p["Milk 2L"]!, chg(30), 1)).resolves.toBeTruthy();
+    await svc.remove(customerId, p["Milk 2L"]!, "");
     await pool.query(`UPDATE public.product_variant SET stock_tracked = false, stock_on_hand = NULL, state = 'inactive' WHERE id = $1`, [p["Milk 2L"]]);
     await expect(svc.add(customerId, p["Milk 2L"]!, chg(31), 1)).rejects.toThrow();
     await pool.query(`UPDATE public.product_variant SET state = 'active' WHERE id = $1`, [p["Milk 2L"]]);

@@ -1,99 +1,53 @@
-/** Turns the shopper's choice into what each package gets. Pure; the clock is an input. */
-import {
-  METHOD_SAME_DAY, METHOD_STANDARD, windowKey, type CourierQuote, type PackageInput, type PricedFee, type QuoteResult,
-} from "@effy/edge-shared/delivery";
-import type { DeliveryChoiceRefusalCode, DeliveryPromise } from "@effy/shared-types";
+/**
+ * 133: turns what the client showed into what the order is sold - who delivers, and for an Effy order the day. Pure;
+ * the clock and the quote are inputs. Nothing is substituted: a day that moved is a refusal with a fresh quote, and the
+ * customer confirms again. The day's last place is taken later, under its lock (`lockDeliveryDay`).
+ */
+import { judgeDay, type CourierQuote, type EffyQuote, type PricedFee } from "@effy/edge-shared/delivery";
+import type { DeliveryChoice, DeliveryChoiceRefusalCode } from "@effy/shared-types";
 
-import type { PackageDelivery, SlotHold } from "./store";
-
-/** The chosen window is gone or none was chosen. Never substituted: the shopper chooses again. */
 export class DeliveryChoiceError extends Error {
   constructor(readonly code: DeliveryChoiceRefusalCode) {
     super(`checkout: delivery choice refused: ${code}`);
   }
 }
 
-type EffyQuote = Extract<QuoteResult, { coverage: "effy" }>;
-
-export interface ChosenWindow {
-  slotId: string;
-  /** yyyy-mm-dd, Melbourne. */
-  date: string;
+/** What the client sent about delivery, as the intent carries it. */
+export interface DeliveryChoiceInput {
+  deliveryType: "effy" | "courier";
+  deliveryDate?: string | null;
+  deliveryChoice?: DeliveryChoice | null;
+  courierAccepted?: boolean;
 }
 
-export interface EffyChoice {
-  packages: PackageDelivery[];
-  hold: SlotHold;
-  fee: PricedFee;
-  promise: DeliveryPromise;
-  /** Set exactly when `promise` is `asap`. */
-  asapEstimate: string | null;
-}
+/** What the order is written with. */
+export type SoldDelivery =
+  | { type: "effy"; date: string; choice: DeliveryChoice; fee: PricedFee; courierEstimate: null }
+  | { type: "courier"; date: null; choice: null; fee: PricedFee; courierEstimate: string };
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Binds the chosen window to every package. An "Any time" window promises the day (never today's).
- * The method is the customer's word: `same_day` for today, `standard` for a later day.
+ * `next`: the day must still be F1's next day. `chosen`: it must still be choosable - open, not full, from the next day
+ * to today + days ahead. A courier order must have been accepted.
  */
-export function resolveEffyWindow(q: EffyQuote, chosen: ChosenWindow | null, now: Date): EffyChoice {
-  if (q.effyWindows.unavailable) throw new DeliveryChoiceError("no_windows_available");
-  if (!chosen) throw new DeliveryChoiceError("slot_required");
+export function resolveDeliveryDay(q: EffyQuote | CourierQuote, input: DeliveryChoiceInput): SoldDelivery {
+  if (input.deliveryType !== q.coverage) throw new DeliveryChoiceError("delivery_type_changed");
+  if (q.coverage === "courier") {
+    if (input.courierAccepted !== true) throw new DeliveryChoiceError("courier_not_accepted");
+    return { type: "courier", date: null, choice: null, fee: q.fee, courierEstimate: q.estimate };
+  }
 
-  const day = q.effyWindows.days.find((d) => d.date === chosen.date);
-  if (!day || day.closedReason === "not_delivery_day") throw new DeliveryChoiceError("date_unavailable");
-  const timed = day.windows.find((w) => w.id === chosen.slotId);
-  const untimed = !timed && !day.isToday && day.anyTime?.id === chosen.slotId ? day.anyTime : null;
-  const slot = timed ?? untimed;
-  const fee = q.effyWindows.fees.get(windowKey(chosen.slotId, chosen.date));
-  if (!slot || !fee) throw new DeliveryChoiceError("slot_unavailable");
+  const date = typeof input.deliveryDate === "string" && DAY.test(input.deliveryDate) ? input.deliveryDate : null;
+  const choice = input.deliveryChoice === "next" || input.deliveryChoice === "chosen" ? input.deliveryChoice : null;
+  if (date === null || choice === null) throw new DeliveryChoiceError("delivery_day_changed");
 
-  return { ...bind(q, day, slot, now), fee, promise: untimed ? "day" : "window", asapEstimate: null };
-}
-
-/**
- * The first day (today first) that can take an untimed order. The customer is told the estimate,
- * never the day, and pays the one asap fee whatever day it lands on.
- */
-export function resolveAsap(q: EffyQuote, now: Date): EffyChoice {
-  const asap = q.effyWindows.asap;
-  const day = q.effyWindows.days.find((d) => d.anyTime !== null);
-  if (!asap || !day?.anyTime) throw new DeliveryChoiceError("slot_unavailable");
-  return { ...bind(q, day, day.anyTime, now), fee: asap.fee, promise: "asap", asapEstimate: asap.estimate };
-}
-
-function bind(
-  q: EffyQuote,
-  day: EffyQuote["effyWindows"]["days"][number],
-  slot: EffyQuote["effyWindows"]["days"][number]["windows"][number],
-  now: Date,
-): { packages: PackageDelivery[]; hold: SlotHold } {
-  const method = day.isToday ? METHOD_SAME_DAY : METHOD_STANDARD;
-  const packages = q.shopIds.map((shopId): PackageDelivery => ({
-    shopId, method, promisedDay: day.date, slotId: slot.id, windowStart: slot.start, windowEnd: slot.end,
-  }));
-  return { packages, hold: { slotId: slot.id, date: day.date, now } };
-}
-
-/** Exactly one of a window or asap. */
-export function resolveEffyChoice(q: EffyQuote, chosen: ChosenWindow | null, asap: boolean, now: Date): EffyChoice {
-  if (asap && chosen) throw new DeliveryChoiceError("slot_required");
-  return asap ? resolveAsap(q, now) : resolveEffyWindow(q, chosen, now);
-}
-
-/**
- * A courier order binds and holds nothing. Packages are stored `standard` with no window: routing,
- * not what the customer was sold.
- */
-export function resolveCourier(
-  q: CourierQuote,
-  pkgs: readonly PackageInput[],
-): { packages: PackageDelivery[]; hold: null; fee: PricedFee; promise: null; asapEstimate: null } {
-  return {
-    promise: null,
-    asapEstimate: null,
-    packages: pkgs.map((p): PackageDelivery => ({
-      shopId: p.shopId, method: METHOD_STANDARD, promisedDay: "", slotId: null, windowStart: null, windowEnd: null,
-    })),
-    hold: null,
-    fee: q.fee,
-  };
+  if (choice === "next") {
+    if (date !== q.nextDay) throw new DeliveryChoiceError("delivery_day_changed");
+  } else if (!q.choosableDays.includes(date)) {
+    // Inside the range but at its limit is "full"; anything else (closed, before the next day, too far) moved.
+    const inRange = date >= q.nextDay && date <= (q.choosableDays.at(-1) ?? q.nextDay);
+    throw new DeliveryChoiceError(inRange && judgeDay(date, q.dayInputs) === "full" ? "day_full" : "delivery_day_changed");
+  }
+  return { type: "effy", date, choice, fee: q.fee, courierEstimate: null };
 }

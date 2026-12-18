@@ -1,13 +1,16 @@
+/**
+ * 133: what checkout offers for a basket and an address. One coverage answer (`coverageForPostcode`), one day rule
+ * (`days.ts`), one fee engine (`engine.ts`) - this file only puts them together. A serviced address answers Effy (the
+ * next day, the choosable days, one fee) or courier (the estimate, one fee); nothing names a package or a warehouse.
+ */
+import { melbourneDate, type DeliveryRefusal } from "@effy/shared-types";
+
 import type { Queryable } from "../lib/db";
-import {
-  courierFee, effyFee, feeLines, UnpricedDistanceError, UnpricedWeightError, type FeeBreakdown, type FeeLine,
-} from "./engine";
-import { courierValues, effyValues, loadActivePlan, NoActivePlanError, windowPremiumCents, type Plan } from "./plan";
-import { collectionSchedule, melbourneDate } from "./schedule";
-import { loadSlots, loadSlotSettings, nonDeliveryDates, ownLiveHoldsByDate, slotLoadByDate } from "./slots";
-import { effyDays, openWindows, windowKey, windowsUnavailable, type EffyDay } from "./windows";
-import { courierReachesPostcode, coverageForPostcode, loadCourierSettings } from "./coverage";
 import { isReviewCustomer } from "../review/reads";
+import { coverageForPostcode } from "./coverage";
+import { choosableDays, cutoffAt, loadDayInputs, nextDeliveryDay, type DayInputs } from "./days";
+import { courierFee, effyFee, feeLines, UnpricedDistanceError, UnpricedWeightError, type FeeBreakdown, type FeeLine } from "./engine";
+import { courierValues, effyValues, loadActivePlan, NoActivePlanError, type Plan } from "./plan";
 
 /** A listed postcode the active plan cannot price. Activation prevents it; if it happens the quote fails loud (never free) and the caller alarms. */
 export class ListedPostcodeUnpricedError extends Error {
@@ -18,9 +21,8 @@ export class ListedPostcodeUnpricedError extends Error {
 }
 
 /**
- * An invariant, not a refusal: coverage said "courier" but no courier fee table or estimate exists
- * (only possible by a manual change or a race). The customer is told it cannot be delivered; the log
- * and alarm say why that is wrong.
+ * An invariant, not a refusal: coverage said "courier" but no courier plan can price it (only possible by a race).
+ * The log and alarm say why that is wrong.
  */
 export class CourierNotPurchasableError extends Error {
   constructor(postcode: string, why: string) {
@@ -29,7 +31,7 @@ export class CourierNotPurchasableError extends Error {
   }
 }
 
-/** Its fulfilling shop and total weight. */
+/** One warehouse's share of the basket: its id (for the platform only) and total weight. */
 export interface PackageInput {
   shopId: string;
   grams: number;
@@ -39,79 +41,51 @@ export interface PackageInput {
 export interface PricedFee {
   planId: string;
   planName: string;
-  /** null when none is chosen. */
-  slotId: string | null;
-  windowIsToday: boolean;
   breakdown: FeeBreakdown;
   lines: FeeLine[];
   totalCents: number;
 }
 
-/** One window for the order. `fees` is keyed `windowKey(slot, date)`: the same window costs more today. */
-export interface EffyWindowsQuote {
-  /** Today first, then the next delivery days. */
-  days: EffyDay[];
-  fees: ReadonlyMap<string, PricedFee>;
-  /** Why no day has a window; null when one can be chosen. */
-  unavailable: "no_windows" | "none_defined" | null;
-  /** "As soon as possible", when some day can take an untimed order. No day: that is decided at the intent and never told. */
-  asap: { estimate: string; fee: PricedFee } | null;
+export interface EffyQuote {
+  serviced: true;
+  coverage: "effy";
+  /** For the platform's use (the day rule, the order); a customer never sees them. */
+  shopIds: string[];
+  /** F1's next delivery day (yyyy-mm-dd, Effy's clock). */
+  nextDay: string;
+  /** The cut-off instant while `nextDay` is today; else null. */
+  cutoffAt: Date | null;
+  /** Open, not-full days from `nextDay` to today + days ahead. */
+  choosableDays: string[];
+  /** One fee whatever day is chosen (no surcharge, FR-010). */
+  fee: PricedFee;
+  /** Toward free delivery; null when unset or reached. */
+  freeDeliveryRemainingCents: number | null;
+  /** What the day was judged on, for the intent to re-judge a chosen day without another read. */
+  dayInputs: DayInputs;
 }
 
-/** The order goes by courier: nothing to choose, one fee. No packages: the intent takes shops from the cart. */
+/** The order goes by courier, accepted by the customer: nothing to choose, one fee, an estimate, never a day. */
 export interface CourierQuote {
   serviced: true;
   coverage: "courier";
-  /** `courierFee`, nothing from Effy's plan. */
   fee: PricedFee;
-  /** The default service's current timeframe; the order keeps a copy. */
+  /** The business's words ("usually 3-5 business days"); the order keeps a copy. */
   estimate: string;
-  /** Recorded on the order. */
-  serviceId: string;
-  /** The platform default now. */
-  collection: "hub" | "supplier";
-  /** `out_of_coverage`: Effy does not deliver there. `no_window`: it does, but nothing is open and the business sends such orders by courier. */
-  reason: "out_of_coverage" | "no_window";
-  /** Toward the courier table's own free delivery; null when unset or reached. */
   freeDeliveryRemainingCents: number | null;
 }
 
-export type QuoteResult =
-  | { serviced: false; coverage: "none" }
-  | CourierQuote
-  | {
-      serviced: true;
-      coverage: "effy";
-      /** null when in no group. */
-      zoneId: string | null;
-      /** For the platform's use; a customer never sees them. */
-      shopIds: string[];
-      /** On a plain later day with no surcharge: what surcharges are measured against and what an untimed order pays. */
-      baseFee: PricedFee;
-      /** Toward free delivery; null when unset or reached. */
-      freeDeliveryRemainingCents: number | null;
-      effyWindows: EffyWindowsQuote;
-    };
+export type QuoteResult = { serviced: false; coverage: "none"; refusal: DeliveryRefusal } | CourierQuote | EffyQuote;
 
 export function distinctShops(pkgs: readonly PackageInput[]): string[] {
   return [...new Set(pkgs.map((p) => p.shopId))];
 }
 
-/** One delivery choice under `plan`: whole basket weight, postcode distance, basket value, window premium. Calls the engine; adds nothing. */
-export function priceEffyOrder(
-  plan: Plan,
-  postcode: string,
-  km: number,
-  grams: number,
-  basketCents: number,
-  slotId: string | null,
-  windowIsToday: boolean,
-): PricedFee {
+/** The Effy fee under `plan`: whole-order weight, the postcode's distance, the basket value. Calls the engine; adds nothing. */
+export function priceEffyOrder(plan: Plan, postcode: string, km: number, grams: number, basketCents: number): PricedFee {
   try {
-    const breakdown = effyFee({
-      km, grams, basketCents, premiumCents: windowPremiumCents(plan, slotId, windowIsToday), plan: effyValues(plan),
-    });
-    return { planId: plan.id, planName: plan.name, slotId, windowIsToday, breakdown, lines: feeLines(breakdown), totalCents: breakdown.totalCents };
+    const breakdown = effyFee({ km, grams, basketCents, plan: effyValues(plan) });
+    return { planId: plan.id, planName: plan.name, breakdown, lines: feeLines(breakdown), totalCents: breakdown.totalCents };
   } catch (err) {
     if (err instanceof UnpricedDistanceError || err instanceof UnpricedWeightError) {
       throw new ListedPostcodeUnpricedError(plan.id, postcode, err.message);
@@ -120,48 +94,36 @@ export function priceEffyOrder(
   }
 }
 
-/** The flat amount plus the basket's weight band; calls `courierFee` and reads nothing of Effy's plan. */
-export function priceCourierOrder(plan: Plan, postcode: string, grams: number, basketCents: number): PricedFee {
+/** The courier fee under `plan`: each warehouse's share in parcels (F3). Calls `courierFee`; reads nothing of Effy's plan. */
+export function priceCourierOrder(plan: Plan, postcode: string, shareGrams: readonly number[], basketCents: number): PricedFee {
   try {
-    const breakdown = courierFee({ grams, basketCents, plan: courierValues(plan) });
-    return { planId: plan.id, planName: plan.name, slotId: null, windowIsToday: false, breakdown, lines: feeLines(breakdown), totalCents: breakdown.totalCents };
+    const breakdown = courierFee({ shareGrams, basketCents, plan: courierValues(plan) });
+    return { planId: plan.id, planName: plan.name, breakdown, lines: feeLines(breakdown), totalCents: breakdown.totalCents };
   } catch (err) {
-    // A gap in the courier table's weights is the same breach.
     if (err instanceof UnpricedWeightError) throw new CourierNotPurchasableError(postcode, err.message);
     throw err;
   }
 }
 
-/** The caller has established a courier order can be placed here now. */
-async function quoteCourier(
-  q: Queryable, postcode: string, grams: number, basketCents: number, reason: CourierQuote["reason"],
-): Promise<CourierQuote> {
-  let plan: Plan;
-  try {
-    plan = await loadActivePlan(q, "courier");
-  } catch (err) {
-    if (err instanceof NoActivePlanError) throw new CourierNotPurchasableError(postcode, "no active courier fee table");
-    throw err;
-  }
-  const { estimateText, defaultServiceId, collectionDefault } = await loadCourierSettings(q);
-  if (estimateText === null || defaultServiceId === null) throw new CourierNotPurchasableError(postcode, "no default courier service");
-  return {
-    serviced: true,
-    coverage: "courier",
-    fee: priceCourierOrder(plan, postcode, grams, basketCents),
-    estimate: estimateText,
-    serviceId: defaultServiceId,
-    collection: collectionDefault,
-    reason,
-    freeDeliveryRemainingCents:
-      plan.freeOverCents !== null && basketCents < plan.freeOverCents ? plan.freeOverCents - basketCents : null,
-  };
+/** Grams per warehouse, in first-appearance order. */
+export function shareGrams(pkgs: readonly PackageInput[]): number[] {
+  const by = new Map<string, number>();
+  for (const p of pkgs) by.set(p.shopId, (by.get(p.shopId) ?? 0) + p.grams);
+  return [...by.values()];
 }
 
+export async function loadCourierEstimate(q: Queryable): Promise<string> {
+  const row = (await q.query<{ courier_estimate: string }>(`SELECT courier_estimate FROM public.delivery_settings WHERE id = 1`)).rows[0];
+  if (!row) throw new Error("delivery: delivery_settings has no row");
+  return row.courier_estimate;
+}
+
+const remaining = (plan: Plan, basketCents: number): number | null =>
+  plan.freeOverCents !== null && basketCents < plan.freeOverCents ? plan.freeOverCents - basketCents : null;
+
 /**
- * Delivery for a postcode at `now`: one fee for the whole basket (however many packages) and one window
- * for the whole order. A serviced address answers Effy windows or a courier, nothing else.
- * `basketCents` is `basketValueCents(...)`; `customerId`'s own unpaid hold is not counted (null: none).
+ * Delivery for a postcode at `now`: one fee for the whole basket and, for Effy, the day. `basketCents` is
+ * `basketValueCents(...)`. `customerId`'s own unpaid orders do not count against a day (null: a guest).
  */
 export async function quote(
   q: Queryable,
@@ -175,56 +137,44 @@ export async function quote(
   const review = customerId !== null && (await isReviewCustomer(q, customerId));
   const coverage = await coverageForPostcode(q, postcode, { review });
   const grams = pkgs.reduce((sum, p) => sum + p.grams, 0);
-  // Outside Effy's area, where a courier order can be placed.
-  if (coverage.kind === "courier") return quoteCourier(q, postcode, grams, basketCents, "out_of_coverage");
-  if (coverage.kind !== "effy") return { serviced: false, coverage: "none" };
+
+  if (coverage.kind === "courier") {
+    let plan: Plan;
+    try {
+      plan = await loadActivePlan(q, "courier");
+    } catch (err) {
+      if (err instanceof NoActivePlanError) throw new CourierNotPurchasableError(postcode, "no active courier plan");
+      throw err;
+    }
+    return {
+      serviced: true, coverage: "courier",
+      fee: priceCourierOrder(plan, postcode, shareGrams(pkgs), basketCents),
+      estimate: await loadCourierEstimate(q),
+      freeDeliveryRemainingCents: remaining(plan, basketCents),
+    };
+  }
+  if (coverage.kind !== "effy") return { serviced: false, coverage: "none", refusal: "address_not_covered" };
 
   const plan = await loadActivePlan(q, "effy");
   // Every listed postcode has a distance; "no price" must never become "no charge".
   const km = coverage.distanceKm;
   if (km === null) throw new ListedPostcodeUnpricedError(plan.id, postcode, "no distance");
 
-  const { runs, bufferMin } = await collectionSchedule(q);
-  const settings = await loadSlotSettings(q);
-  const today = melbourneDate(now);
-  // Today is absent where the postcode does not offer it; a stale choice of today is refused at the intent.
-  const calendar = effyDays(now, settings.effyLookaheadDays, settings.noWeekdays, await nonDeliveryDates(q, today), coverage.todayOffered);
-  const dates = calendar.map((d) => d.date);
-
-  const slots = await loadSlots(q);
-  const load = await slotLoadByDate(q, dates);
-  for (const [date, held] of await ownLiveHoldsByDate(q, customerId, dates)) {
-    const day = load.get(date);
-    if (day) for (const [id, n] of held) day.set(id, (day.get(id) ?? 0) - n);
-  }
-  const days = openWindows(now, calendar, slots, load, runs, bufferMin, settings.turnaroundMin);
-
-  // No window on any day: the courier, if the business allows it and one can be booked. Only then: while a window is open the customer never chooses.
-  const unavailable = windowsUnavailable(days, slots);
-  if (unavailable !== null) {
-    const courier = await loadCourierSettings(q);
-    if (courier.whenNoWindows && (await courierReachesPostcode(q, postcode))) {
-      return quoteCourier(q, postcode, grams, basketCents, "no_window");
-    }
-  }
-
-  const baseFee = priceEffyOrder(plan, postcode, km, grams, basketCents, null, false);
-  const fees = new Map<string, PricedFee>();
-  for (const d of days) {
-    for (const w of d.windows) fees.set(windowKey(w.id, d.date), priceEffyOrder(plan, postcode, km, grams, basketCents, w.id, d.isToday));
-    // An untimed order pays the plain fee, even today: the Any-time window is never priced as a window.
-    if (d.anyTime) fees.set(windowKey(d.anyTime.id, d.date), baseFee);
-  }
-  const asap = days.some((d) => d.anyTime !== null) ? { estimate: settings.asapEstimate, fee: baseFee } : null;
+  const shopIds = distinctShops(pkgs);
+  const dayInputs = await loadDayInputs(q, shopIds, now, { excludeCustomerId: customerId });
+  const nextDay = nextDeliveryDay(now, dayInputs);
+  if (nextDay === null) return { serviced: false, coverage: "none", refusal: "no_delivery_day" };
 
   return {
     serviced: true,
     coverage: "effy",
-    zoneId: coverage.groupId,
-    shopIds: distinctShops(pkgs),
-    baseFee,
-    freeDeliveryRemainingCents:
-      plan.freeOverCents !== null && basketCents < plan.freeOverCents ? plan.freeOverCents - basketCents : null,
-    effyWindows: { days, fees, unavailable, asap },
+    shopIds,
+    nextDay,
+    // Only today is ever offered before its cut-off (F1), so "today" means the cut-off is still ahead.
+    cutoffAt: nextDay === melbourneDate(now) ? cutoffAt(nextDay, dayInputs.settings) : null,
+    choosableDays: choosableDays(now, dayInputs),
+    fee: priceEffyOrder(plan, postcode, km, grams, basketCents),
+    freeDeliveryRemainingCents: remaining(plan, basketCents),
+    dayInputs,
   };
 }

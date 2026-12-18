@@ -22,15 +22,8 @@ import {
   Label,
   RadioGroup,
   RadioGroupItem,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Switch,
 } from "@effy/design-system/ui"
-
-import { zonesQuery } from "@/features/drivers/queries"
 
 import { type MessageDraft } from "../draft"
 import { countAudience } from "../repo"
@@ -94,7 +87,6 @@ function CustomerFilters({
   filter: CustomerAudienceFilter
   onChange: (f: CustomerAudienceFilter) => void
 }) {
-  const zones = useQuery(zonesQuery())
   const [postcodes, setPostcodes] = useState((filter.postcodes ?? []).join(", "))
   const [file, setFile] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -138,30 +130,6 @@ function CustomerFilters({
         />
         <p className="text-sm text-muted-foreground">Customers with a saved address in one of these postcodes.</p>
       </div>
-      {zones.data && zones.data.length > 0 ? (
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Coverage groups</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {zones.data.map((z) => (
-              <Flag
-                key={z.id}
-                id={`aud-group-${z.id}`}
-                label={z.name}
-                checked={(filter.groups ?? []).includes(z.id)}
-                onChange={(on) =>
-                  onChange(
-                    patch(
-                      filter,
-                      "groups",
-                      on ? [...(filter.groups ?? []), z.id] : (filter.groups ?? []).filter((x) => x !== z.id),
-                    ),
-                  )
-                }
-              />
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Orders</legend>
         <RadioGroup
@@ -257,7 +225,6 @@ function DriverFilters({
   filter: DriverAudienceFilter
   onChange: (f: DriverAudienceFilter) => void
 }) {
-  const zones = useQuery(zonesQuery())
   return (
     <div className="space-y-5">
       <div className="space-y-2">
@@ -286,54 +253,6 @@ function DriverFilters({
           onChange={(on) => onChange(patch(filter, "deliveryToday", on || undefined))}
         />
       </div>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Cleared for</legend>
-        <div className="flex flex-wrap gap-3">
-          <Select
-            value={filter.clearance?.function ?? "any"}
-            onValueChange={(v) =>
-              onChange(
-                patch(
-                  filter,
-                  "clearance",
-                  v === "any"
-                    ? undefined
-                    : { function: v as "collection" | "delivery", zoneId: filter.clearance?.zoneId ?? null },
-                ),
-              )
-            }
-          >
-            <SelectTrigger aria-label="Work" className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="any">Any work</SelectItem>
-              <SelectItem value="collection">Collection</SelectItem>
-              <SelectItem value="delivery">Delivery</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select
-            value={filter.clearance?.zoneId ?? "everywhere"}
-            disabled={!filter.clearance}
-            onValueChange={(v) =>
-              filter.clearance &&
-              onChange(patch(filter, "clearance", { ...filter.clearance, zoneId: v === "everywhere" ? null : v }))
-            }
-          >
-            <SelectTrigger aria-label="Area" className="w-52">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="everywhere">Everywhere</SelectItem>
-              {(zones.data ?? []).map((z) => (
-                <SelectItem key={z.id} value={z.id}>
-                  {z.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </fieldset>
       <div className="space-y-2">
         <Label htmlFor="aud-driver-people">Chosen drivers</Label>
         <PeoplePicker

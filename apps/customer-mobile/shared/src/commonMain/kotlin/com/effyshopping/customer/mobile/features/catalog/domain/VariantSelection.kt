@@ -8,10 +8,11 @@ package com.effyshopping.customer.mobile.features.catalog.domain
  *  - picking a value keeps the other option's value when that combination is sold, else moves to the
  *  first variant carrying the picked value (an available one first);
  *  - a value is [ValueState.Available] when, with the other option as chosen, a variant with it can be
- *  bought; [ValueState.SoldOut] when it exists but cannot; values no variant carries are not offered.
- *  Sold-out values stay visible - hiding one would hide that the size exists.
+ *  bought; [ValueState.Unavailable] when it exists but cannot (marked unavailable, or its shop is not selling - 133: never the
+ *  shelf count); values no variant carries are not offered. Unavailable values stay visible - hiding one would hide that the
+ *  size exists.
  */
-enum class ValueState { Available, SoldOut, Unsold }
+enum class ValueState { Available, Unavailable, Unsold }
 
 /** One option as the selector draws it. */
 data class SelectorRow(val option: VariantOption, val slot: Int, val values: List<SelectorValue>)
@@ -34,9 +35,9 @@ object VariantSelection {
             // Not sold alongside the other choice: picking it would move the other choice too.
             val withValue = variants.filter { it.valueAt(slot) == valueId }
             if (withValue.isEmpty()) return ValueState.Unsold
-            return if (withValue.any { it.available }) ValueState.Available else ValueState.SoldOut
+            return if (withValue.any { it.available }) ValueState.Available else ValueState.Unavailable
         }
-        return if (matches.any { it.available }) ValueState.Available else ValueState.SoldOut
+        return if (matches.any { it.available }) ValueState.Available else ValueState.Unavailable
     }
 
     /** The variant selected after picking value [valueId] at [slot]. */

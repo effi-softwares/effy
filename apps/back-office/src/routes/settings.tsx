@@ -8,14 +8,7 @@ import { HousekeepingScreen } from "@/features/settings/housekeeping/Housekeepin
 import { ReviewAccessScreen } from "@/features/review-access/ReviewAccessScreen"
 import { coverageList } from "@/features/delivery/coverage/list"
 import { DeliveryDaysScreen } from "@/features/delivery/DeliveryDaysScreen"
-import {
-  DeliveryCourierScreen,
-  DeliveryCoverageScreen,
-  DeliveryPricingScreen,
-  DeliveryWindowsScreen,
-} from "@/features/delivery/DeliveryPages"
-import { DriverWorkScreen } from "@/features/delivery/DriverWorkScreen"
-import { HubScreen } from "@/features/delivery/HubScreen"
+import { DeliveryCoverageScreen, DeliveryPricingScreen } from "@/features/delivery/DeliveryPages"
 import { OrderRulesScreen } from "@/features/promotions/OrderRulesScreen"
 import { SettingsIndexScreen } from "@/features/settings/SettingsIndexScreen"
 import { TaxSettingsScreen } from "@/features/settings/tax/TaxSettingsScreen"
@@ -45,40 +38,16 @@ export const deliveryCoverageRoute = createRoute({
   component: DeliveryCoverageScreen,
 })
 
-export const deliveryCourierRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "settings/delivery/courier",
-  component: DeliveryCourierScreen,
-})
-
 export const deliveryPricingRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "settings/delivery/pricing",
   component: DeliveryPricingScreen,
 })
 
-export const deliveryWindowsRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "settings/delivery/windows",
-  component: DeliveryWindowsScreen,
-})
-
 export const deliveryDaysRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "settings/delivery/days",
   component: DeliveryDaysScreen,
-})
-
-export const hubSettingsRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "settings/hub",
-  component: HubScreen,
-})
-
-export const driverWorkRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "settings/drivers",
-  component: DriverWorkScreen,
 })
 
 export const orderRulesRoute = createRoute({
@@ -149,12 +118,8 @@ export const teamMemberRoute = createRoute({
 /** Where each old Delivery tab lives now. */
 const DELIVERY_TAB_TO = {
   coverage: "/settings/delivery/coverage",
-  courier: "/settings/delivery/courier",
   pricing: "/settings/delivery/pricing",
-  slots: "/settings/delivery/windows",
   days: "/settings/delivery/days",
-  schedule: "/settings/hub",
-  settings: "/settings/hub",
 } as const
 
 export const oldDeliveryRoute = createRoute({

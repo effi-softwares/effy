@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { STOCK_CHANGED_MESSAGE, type AddressDTO, type DeliveryQuoteDTO } from "@effy/shared-types"
+import { ITEM_UNAVAILABLE_MESSAGE, type AddressDTO, type DeliveryQuoteDTO } from "@effy/shared-types"
 
 import { capture } from "@/lib/telemetry"
 
@@ -21,12 +21,13 @@ const ADDRESS: AddressDTO = {
   city: "Melbourne", region: "VIC", postalCode: "3000", country: "AU", isDefault: true,
 }
 /**
- * A courier quote on purpose: it has one fee ($6.00) and nothing to choose, so these tests can go
- * straight to paying - they are about the points split, not about picking a delivery window.
+ * An Effy quote: one fee ($6.00) and the next day already chosen, so these tests can go straight to paying - they are
+ * about the points split, not about the delivery day.
  */
+const NEXT = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)
 const QUOTE = (usable: number): DeliveryQuoteDTO => ({
-  postcode: "3000", serviced: true, coverage: "courier", expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-  courier: { estimate: "2–4 business days", reason: "out_of_coverage", fee: { lines: [{ kind: "delivery", amount: "6.00" }], totalAmount: "6.00" } },
+  postcode: "3000", serviced: true, coverage: "effy", expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+  effy: { nextDay: NEXT, cutoffAt: null, choosableDays: [NEXT], fee: { lines: [{ kind: "delivery", amount: "6.00" }], totalAmount: "6.00" } },
   ...(usable > 0 ? { points: { usable, centsPerPoint: 1, cardMinimumAmount: "0.50" } } : {}),
 })
 const jsonRes = (body: unknown, ok = true, status = 200) => ({ ok, status, json: async () => body }) as Response
@@ -121,12 +122,12 @@ describe("074 - points at checkout (web)", () => {
     expect(screen.queryByRole("checkbox", { name: /use points/i })).not.toBeInTheDocument()
   })
 
-  // 114: the lines shown go with payment start, and a basket that changed is refused, never charged unseen.
-  it("sends the lines it shows, and on stock_changed says so, adopts the cart as it is now, and charges nothing", async () => {
+  // 133: the lines shown go with payment start, and a basket that changed is refused, never charged unseen.
+  it("sends the lines it shows, and on item_unavailable says so, adopts the cart as it is now, and charges nothing", async () => {
     intentReply = () =>
       jsonRes(
         {
-          code: "stock_changed",
+          code: "item_unavailable",
           cart: {
             revision: 999, lines: [], savedLines: [], itemSubtotalAmount: "0.00", discountAmount: "0.00", grandTotalAmount: "0.00",
             currency: "AUD", notices: [], discount: null, promotions: [],
@@ -143,8 +144,8 @@ describe("074 - points at checkout (web)", () => {
     await user.click(payButton())
     await waitFor(() => expect(intentBodies).toHaveLength(1))
     expect(intentBodies[0]?.shownLines).toEqual([{ variantId: "v1", quantity: 1 }])
-    expect(await screen.findByText(STOCK_CHANGED_MESSAGE)).toBeInTheDocument()
-    expect(capture).toHaveBeenCalledWith({ name: "checkout_stock_changed", props: {} })
+    expect(await screen.findByText(ITEM_UNAVAILABLE_MESSAGE)).toBeInTheDocument()
+    expect(capture).toHaveBeenCalledWith({ name: "checkout_refused", props: { reason: "item_unavailable" } })
     expect(screen.queryByText("Payment step")).not.toBeInTheDocument()
     expect(readCart().lines).toEqual([])
   })

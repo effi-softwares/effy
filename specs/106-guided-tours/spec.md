@@ -145,7 +145,7 @@ explained to a manager and left out for staff.
 
 ### User Story 4 - A tour fits the page as it is now (Priority: P2)
 
-The order page has sections that come and go: Courier pickup, Refund (managers only), and the pick list's
+The order page has sections that come and go: Refund (managers only) and the pick list's
 Can't supply. The tour explains only what this order, for this person, on this screen, actually shows.
 
 **Why this priority**: A step that points at nothing, or explains a button the person cannot see, damages trust
@@ -363,27 +363,25 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 |---|---|---|---|---|
 | 1 | Page heading and its line | Your day at a glance | Today's date and what you've sold so far today. |  |
 | 2 | The sentence and what comes next | How the day is going | One sentence on what matters most right now, then the next three things on the clock. A rose ground means orders missed a driver. |  |
-| 3 | Needs you | Needs you | Your work, most urgent first: what the next driver needs, then what costs sales, then what can wait. Each count opens its list. |  |
-| 4 | Today's Effy drivers | Today's Effy drivers | Every Effy collection run today on one clock. Each bar runs from its first order to the time the driver comes, split by how far each order is. |  |
-| 5 | Being picked now | Being picked now | Who is picking which order, and for which driver. |  |
-| 6 | Where today's orders are | Where today's orders are | Every order that came in today, after it leaves your hands too, in the same words as the order page. |  |
-| 7 | Orders today | Orders today | Orders, sales, average order and time to ready since midnight, against the same day last week. |  |
-| 8 | Just happened | Just happened | The latest from your team and your orders. Team activity has everything. |  |
-| 9 | Quick actions | Quick actions | Shortcuts to what you start most: a new product, receiving stock, exporting orders, or the orders that need attention. |  |
-| 10 | Print pick lists | Print pick lists | One pick list for every order waiting to be picked, in walking order. It's greyed out when nothing is waiting. |  |
-| 11 | More (⋯) | Team activity | Everything your team has done, including picks, notes, stock and refunds, in one log you can search and export. |  |
+| 3 | Needs you | Needs you | Your work, most urgent first: what to pack first, then what costs sales, then what can wait. Each count opens its list. |  |
+| 4 | Being picked now | Being picked now | Who is picking which order, and who takes it. |  |
+| 5 | Where today's orders are | Where today's orders are | Every order that came in today, after it leaves your hands too, in the same words as the order page. |  |
+| 6 | Orders today | Orders today | Orders, sales, average order and time to ready since midnight, against the same day last week. |  |
+| 7 | Just happened | Just happened | The latest from your team and your orders. Team activity has everything. |  |
+| 8 | Quick actions | Quick actions | Shortcuts to what you start most: a new product, receiving stock, exporting orders, or the orders that need attention. |  |
+| 9 | Print pick lists | Print pick lists | One pick list for every order waiting to be picked, in walking order. It's greyed out when nothing is waiting. |  |
+| 10 | More (⋯) | Team activity | Everything your team has done, including picks, notes, stock and refunds, in one log you can search and export. |  |
 
 ### OQ - Orders · Queue
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
 | 1 | Queue / Table switch | Two ways to see orders | Queue is the packing bench, with orders in lanes. Table lists every order, with search and filters. | |
-| 2 | The line under the title | Ready by collection time | When the next driver collects. Orders in the queue should be ready before then. | |
-| 3 | Awaiting pick lane | Awaiting pick | Paid orders nobody has started yet, oldest first. Open one to start picking. | |
-| 4 | Picking lane | Picking | Orders someone has started. Finish these before starting new ones. | |
-| 5 | Ready lane | Ready | Packed, labelled and waiting for the Effy driver or the courier to collect. | |
-| 6 | Left the shop | Left the shop | Today's orders that have already gone. Open it to check what was collected. | |
-| 7 | More (⋯) | Export | Download your orders as a spreadsheet. | |
+| 2 | Awaiting pick lane | Awaiting pick | Paid orders nobody has started yet, oldest first. Open one to start picking. | |
+| 3 | Picking lane | Picking | Orders someone has started. Finish these before starting new ones. | |
+| 4 | Ready lane | Ready | Packed, labelled and waiting for the Effy driver or the courier to collect. | |
+| 5 | Left the shop | Left the shop | Today's orders that have already gone. Open it to check what was collected. | |
+| 6 | More (⋯) | Export | Download your orders as a spreadsheet. | |
 
 ### OT - Orders · Table
 
@@ -405,13 +403,12 @@ the step is always shown. Text in quotes elsewhere in this spec is the console's
 | 3 | Pick list | Pick list | In walking order: shelves first, cold things last. Tick each line as it goes in the bag, or scan its barcode. | |
 | 4 | Can't supply… | When you can't find something | If an item is missing or you have fewer, record it here. Never just leave it out. Effy lets the customer know. | Shown |
 | 5 | Bags & labels | Bags & labels | One bag per temperature (frozen, chilled, room temperature), each with its own label. Print the label, stick it on, and scan each bag as you pack it. | |
-| 6 | Where it is | Who takes it | Whether an Effy driver or a courier takes this order, and when it's collected. | |
-| 7 | Courier pickup | Courier pickup | A courier collects this one from your shop. Mark it ready before they arrive. | Courier collects from the shop |
-| 8 | Your money | Your money | What you're paid for this order, after anything you couldn't supply. | |
-| 9 | Team notes | Team notes | Notes only your team sees. They can't be edited once added. | |
-| 10 | Tags | Tags | Tags help you group and find orders later. Only your shop sees them. | |
-| 11 | Refund | Refunds | Choose the lines to refund. Effy returns the money to the customer's card. | Manager, and something is refundable |
-| 12 | Activity | Order activity | Everything that has happened to this order, step by step. | |
+| 6 | Where it is | Who takes it | Whether an Effy driver or a courier takes this order. | |
+| 7 | Your money | Your money | What you're paid for this order, after anything you couldn't supply. | |
+| 8 | Team notes | Team notes | Notes only your team sees. They can't be edited once added. | |
+| 9 | Tags | Tags | Tags help you group and find orders later. Only your shop sees them. | |
+| 10 | Refund | Refunds | Choose the lines to refund. Effy returns the money to the customer's card. | Manager, and something is refundable |
+| 11 | Activity | Order activity | Everything that has happened to this order, step by step. | |
 
 ### C - Catalog · Products
 

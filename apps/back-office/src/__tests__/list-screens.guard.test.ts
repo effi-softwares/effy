@@ -9,14 +9,8 @@ import { describe, expect, it } from "vitest"
  */
 const RAW_TABLE_ALLOWED: Record<string, string> = {
   "delivery/pricing/PlanEditor.tsx": "editor: a fee plan's bands",
-  "dispatch/components/RoundTable.tsx": "board: dispatch",
-  "dispatch/components/UnassignedPanel.tsx": "board: dispatch",
-  "dispatch/components/WindowsByDay.tsx": "board: dispatch",
   "drivers/components/DutyPanel.tsx": "board: who is on duty now",
-  "exceptions/SequenceSections.tsx": "board: held packages, overdue runs, vehicle checks",
-  "hub/HubStationScreen.tsx": "board: the hub station",
   "orders/components/RefundsSection.tsx": "action list: proposed refunds (its history is a StaticTable)",
-  "overview/DayLine.tsx": "timeline: the day line's table view, its twin for reading every figure",
   "overview/OrdersToday.tsx": "timeline: the hourly chart's table view",
   "products/ImportScreens.tsx": "editor/review: an import's column map and outcome",
   "promotions/components/PerformancePanel.tsx": "matrix: metrics by window",

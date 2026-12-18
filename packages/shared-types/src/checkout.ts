@@ -7,7 +7,9 @@
 import type { WireInt } from "./cart";
 import type { BillingDetailsDTO } from "./payment";
 
+import type { DeliveryChoice } from "./delivery";
 import type { DeliveryFeeDTO } from "./delivery-fee";
+import type { OrderDeliveryDTO } from "./delivery-type";
 import type { DeliveryInstructionsDTO } from "./delivery-instructions";
 
 /** POST /v1/checkout/intent: create or locate the pending order and its PaymentIntent. */
@@ -23,20 +25,19 @@ export interface CreateCheckoutIntentRequest {
    */
   deliveryInstructions?: DeliveryInstructionsDTO | null;
   /**
-   * The window chosen, one for the whole order. Required when the quote carried `effyWindows` (else
-   * `slot_required`). The server holds a place when it accepts it (`slotHeldUntil`).
+   * The delivery type the client is showing. A mismatch with what applies now is 409 `delivery_type_changed` with a
+   * fresh quote.
    */
-  deliveryWindow?: { slotId: string; date: string } | null;
+  deliveryType: "effy" | "courier";
   /**
-   * "As soon as possible", sent instead of `deliveryWindow` when the quote carried `effyWindows.asap`;
-   * both or neither is `slot_required`. A day with no time is `deliveryWindow` naming its `anyTime`.
+   * 133, Effy: the day the client showed (yyyy-mm-dd, Effy's clock). A kept day that is no longer the next day, or a
+   * chosen day no longer choosable, is 409 `delivery_day_changed`; a day at its limit is 409 `day_full`.
    */
-  deliveryPromise?: "asap";
-  /**
-   * The delivery type the client is showing; required for a courier order. A mismatch with what applies
-   * now (or a courier quote answered without it) is 409 `delivery_type_changed` with a fresh quote.
-   */
-  deliveryType?: "effy" | "courier";
+  deliveryDate?: string | null;
+  /** 133, Effy: `next` when the customer kept the offered day, `chosen` when they picked a later one. */
+  deliveryChoice?: DeliveryChoice | null;
+  /** 133, courier: the customer accepted courier delivery. Without it a courier order is 409 `courier_not_accepted`. */
+  courierAccepted?: boolean;
   /**
    * Set by a client rendering a provider-owned payment-method list (mobile), which needs a customer
    * session; always minted for the authenticated subject. There is no `billingDetails` here: they derive
@@ -60,9 +61,9 @@ export interface CreateCheckoutIntentRequest {
    */
   expectedDiscount?: string | null;
   /**
-   * 114: the payable lines the checkout displayed (the cart's quantities, already capped where stock is short). The
-   * server compares them, as a set, with what it can sell and hold now; any difference is 409 `stock_changed` with
-   * nothing charged. Required: a client that skipped it could be charged for a basket it never showed.
+   * The payable lines the checkout displayed. The server compares them, as a set, with what can be sold now; any
+   * difference (a size marked unavailable, its warehouse paused or closed today) is 409 `item_unavailable` with nothing
+   * charged. Never the shelf count (133). Required: a client that skipped it could be charged for a basket it never showed.
    */
   shownLines: ShownLine[];
 }
@@ -73,14 +74,14 @@ export interface ShownLine {
   quantity: WireInt;
 }
 
-/** The problem `code` when the lines shown differ from what can be sold and held now (114). */
-export const STOCK_CHANGED_CODE = "stock_changed";
+/** The problem `code` when the lines shown differ from what can be sold now (133; was 114's `stock_changed`). */
+export const ITEM_UNAVAILABLE_CODE = "item_unavailable";
 
 /**
  * The one sentence a shopper reads with that refusal, on the website and the app (the app's twin is pinned to
  * checkout-words.fixtures.json). The cart, re-read after it, says which line changed in 054's existing words.
  */
-export const STOCK_CHANGED_MESSAGE = "Some items in your cart changed while you were paying. Check your order, then pay again.";
+export const ITEM_UNAVAILABLE_MESSAGE = "Some items in your cart changed while you were paying. Check your order, then pay again.";
 
 /** The problem `code` when the promotions total differs from the one shown. */
 export const PROMOTIONS_CHANGED_CODE = "promotions_changed";
@@ -98,13 +99,8 @@ export interface CreateCheckoutIntentResponse {
   currency: string;
   /** What delivery promotions took off the fee; absent or "0.00" when none. */
   deliveryDiscountAmount?: string;
-  /**
-   * Until when the window place is held. Once passed, call intent again before confirming payment: it is
-   * the last moment the server can say the place has gone.
-   */
-  slotHeldUntil?: string | null;
-  /** The delivery type the order was written with. */
-  deliveryType?: "effy" | "courier";
+  /** What was sold: who delivers, the day (Effy) or the estimate (courier). */
+  delivery: OrderDeliveryDTO;
   /**
    * Authorizes a provider-owned payment-method list for this shopper. Mobile only (the web lists cards
    * from `GET /v1/payment-methods`); null elsewhere.

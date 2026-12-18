@@ -1,6 +1,7 @@
 // Where a package is, derived from what happened to it. Pure: the repository reads the facts
-// (`PACKAGE_STATUS_FACTS`). The furthest fact wins. Not a column: check-in, drop and carrier handover
-// each have their own rows, and a stored status would be a second writer.
+// (`PACKAGE_STATUS_FACTS`). The furthest fact wins. Not a column: check-in and drop each have their own rows, and a
+// stored status would be a second writer. (133 removed the courier consignment record; "With carrier" returns with
+// spec B's "sent by courier".)
 
 import { STATUS_WORD, type PackageStatus, type PackageStatusView } from "@effy/shared-types";
 
@@ -19,10 +20,7 @@ export interface PackageFacts {
   deliveryDriver: string | null;
   /** An unresolved failed attempt newer than any proof, with its reason. */
   failedReason: string | null;
-  handedToCarrier: boolean;
   arrived: boolean;
-  /** An open courier problem (failed | lost | damaged | returned); null when none. */
-  courierProblem?: string | null;
   /** Bags declared missing and not yet decided. Staff only: 0 for the shop. */
   bagsHeld?: number;
 }
@@ -33,13 +31,6 @@ const FAILURE_WORDS: Record<string, string> = {
   customer_refused: "customer refused",
   access_blocked: "couldn't get access",
   other: "see the driver's note",
-};
-
-const COURIER_PROBLEM_WORDS: Record<string, string> = {
-  failed: "delivery failed",
-  lost: "lost",
-  damaged: "damaged",
-  returned: "returned to sender",
 };
 
 const IN_TRANSIT = new Set(["out_for_delivery", "en_route", "arrived"]);
@@ -61,13 +52,10 @@ export function packageStatus(f: PackageFacts): PackageStatusView {
   if (f.failedReason !== null) {
     return view("problem", `Delivery attempt failed — ${FAILURE_WORDS[f.failedReason] ?? f.failedReason}`, f.deliveryDriver);
   }
-  // An unresolved courier problem: after "delivered", before "with carrier".
-  if (f.courierProblem) return view("problem", `With the courier — ${COURIER_PROBLEM_WORDS[f.courierProblem] ?? f.courierProblem}`);
   // Part of the package is missing.
   if ((f.bagsHeld ?? 0) > 0) {
     return view("problem", `${f.bagsHeld} bag${f.bagsHeld === 1 ? "" : "s"} missing — see Exceptions`);
   }
-  if (f.handedToCarrier) return view("with_carrier");
   if (f.deliveryState === "assigned" && f.deliveryStopStatus !== null && IN_TRANSIT.has(f.deliveryStopStatus)) {
     return view("out_for_delivery", null, f.deliveryDriver);
   }

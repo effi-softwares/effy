@@ -31,16 +31,15 @@ export async function guard(
   return { sub };
 }
 
-/** Unknown errors become 503 with the cause logged only. */
+/** Unknown errors become 503 with the cause logged only. `code` and any `errors` ride beside the problem. */
 export function mapDeliveryError(err: unknown, scope: RequestScope): APIGatewayProxyStructuredResultV2 {
   if (err instanceof DeliveryError) {
     const status =
-      err.code === "zone_not_found" ? 404 :
-      err.code === "postcode_in_zone" || err.code === "hub_not_set" ? 409 :
-      err.code === "unknown_postcode" ? 422 : 400;
-    const title = status === 404 ? "Not found" : status === 409 ? "Conflict" : status === 422 ? "Unprocessable" : "Validation failed";
-    return problem(status, `https://effyshopping.com/problems/${err.code.replace(/_/g, "-")}`, title, err.message, scope);
+      err.code === "closed_date_exists" ? 409 :
+      err.code === "invalid_settings" || err.code === "closed_date_past" || err.code === "unknown_postcode" ? 422 : 503;
+    return refused(scope, status, err.code, err.message, { code: err.code, ...(err.detail ?? {}) });
   }
+  if (err instanceof SyntaxError) return refused(scope, 400, "invalid_request", "the request body is not JSON", { code: "invalid_request" });
   scope.log.error({ err: err instanceof Error ? err.message : String(err) }, "delivery op failed");
   return unavailable(scope);
 }

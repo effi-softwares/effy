@@ -23,11 +23,11 @@ describe("render", () => {
   });
 
   it("refuses a message that is not addressed to that audience", () => {
-    expect(() => render("order-running-late", { orderNumber: "E-1", windowLine: "Today", orderUrl: "https://x.test/o" }, "driver", identity)).toThrow(/not addressed/);
+    expect(() => render("order-running-late", { orderNumber: "E-1", orderUrl: "https://x.test/o" }, "driver", identity)).toThrow(/not addressed/);
   });
 
   it("refuses data that does not match the schema, naming the field", () => {
-    expect(() => render("order-running-late", { orderNumber: "E-1", windowLine: "Today", orderUrl: "http://plain" } as never, "customer", identity)).toThrow(/orderUrl/);
+    expect(() => render("order-running-late", { orderNumber: "E-1", orderUrl: "http://plain" } as never, "customer", identity)).toThrow(/orderUrl/);
   });
 
   it("escapes markup in a value in the HTML part", () => {

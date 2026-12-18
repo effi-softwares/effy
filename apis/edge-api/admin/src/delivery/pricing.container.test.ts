@@ -15,6 +15,7 @@ vi.mock("@effy/edge-shared", async (importOriginal) => {
     ...(await importOriginal<typeof import("@effy/edge-shared")>()),
     query,
     pooled: { query },
+    setIsFull: async () => false,
     withTransaction: async (fn: (c: unknown) => unknown) => {
       const client = await holder.pool!.connect();
       try {
@@ -40,7 +41,6 @@ import { migrationSql } from "@effy/edge-shared/testing";
 import { quote } from "@effy/edge-shared/delivery";
 
 import * as coverage from "./coverage.service";
-import * as services from "./courier-services.service";
 import * as svc from "./pricing.service";
 
 const RUN = process.env.CONTAINER_TESTS === "1";
@@ -48,8 +48,6 @@ const SUB = "manager-sub";
 
 let container: StartedPostgreSqlContainer;
 let pool: Pool;
-let slotEvening: string;
-let slotOff: string;
 
 const q = <R extends Record<string, unknown>>(sql: string, args: unknown[] = []) => pool.query<R>(sql, args).then((r) => r.rows);
 const refusal = async (p: Promise<unknown>) => {
@@ -72,15 +70,13 @@ const effy = (over: Record<string, unknown> = {}) => ({
   freeOverAmount: null,
   smallOrderUnderAmount: null,
   smallOrderFeeAmount: null,
-  todayPremiumAmount: "3.00",
-  slotPremiums: [] as { slotId: string; addAmount: string }[],
   roundingStepAmount: "0.50",
   floorAmount: "4.00",
   capAmount: "30.00",
   ...over,
 });
 const courier = (over: Record<string, unknown> = {}) =>
-  effy({ kind: "courier", baseAmount: "9.00", distanceBands: [], todayPremiumAmount: "0.00", floorAmount: "9.00", ...over });
+  effy({ kind: "courier", baseAmount: "9.00", distanceBands: [], floorAmount: "9.00", maxParcelGrams: 22000, weightBands: [{ upperGrams: 5000, addAmount: "0.00" }, { upperGrams: 22000, addAmount: "2.00" }], ...over });
 
 describe.skipIf(!RUN)("077 - the pricing console, against real PostgreSQL", () => {
   beforeAll(async () => {
@@ -89,22 +85,14 @@ describe.skipIf(!RUN)("077 - the pricing console, against real PostgreSQL", () =
     holder.pool = pool;
     await pool.query(migrationSql());
     await pool.query(`DELETE FROM public.delivery_fee_plan`);
-    await pool.query(`TRUNCATE public.delivery_slot CASCADE`);
     await pool.query(`
-      INSERT INTO public.delivery_settings (id, hub_latitude, hub_longitude, updated_by) VALUES (1, -37.8136, 144.9631, 'test')
+      INSERT INTO public.delivery_settings (id, pricing_latitude, pricing_longitude, updated_by) VALUES (1, -37.8136, 144.9631, 'test')
         ON CONFLICT (id) DO NOTHING;
       INSERT INTO public.locality (name, state, postcode) VALUES ('RICHMOND', 'VIC', '3121'), ('GEELONG', 'VIC', '3220'), ('HOBART', 'TAS', '7000')
         ON CONFLICT DO NOTHING;
-      INSERT INTO public.delivery_zone_postcode (zone_id, postcode, distance_km, distance_source, added_by) VALUES
-        (NULL, '3121', 3.40, 'manual', 'test'), (NULL, '3220', 65.00, 'manual', 'test');
+      INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by) VALUES
+        ('3121', 3.40, 'manual', 'test'), ('3220', 65.00, 'manual', 'test');
     `);
-    [slotEvening, slotOff] = (
-      await q<{ id: string }>(
-        `INSERT INTO public.delivery_slot (start_time, end_time, cutoff_time, capacity, status, updated_by) VALUES
-           ('17:00', '19:00', '15:00', 5, 'active', 'test'), ('20:00', '21:00', '18:00', 5, 'disabled', 'test')
-         RETURNING id::text AS id`,
-      )
-    ).map((r) => r.id) as [string, string];
   }, 240_000);
 
   afterAll(async () => {
@@ -156,10 +144,13 @@ describe.skipIf(!RUN)("077 - the pricing console, against real PostgreSQL", () =
     expect((await q(`SELECT count(*)::int AS n FROM public.delivery_fee_plan`))[0]).toEqual(before);
   });
 
-  it("a non-blocking gap: a surcharge on a switched-off window is shown, and does not stop activation", async () => {
-    const plan = await svc.createPlan(effy({ slotPremiums: [{ slotId: slotOff, addAmount: "2.00" }] }), SUB);
-    expect(plan.gaps).toEqual([{ code: "premium_on_disabled_slot", blocking: false, detail: { slotId: slotOff, start: "20:00", end: "21:00" } }]);
-    expect(plan.slotPremiums).toEqual([{ slotId: slotOff, label: "20:00–21:00", slotActive: false, addAmount: "2.00" }]);
+  it("a courier plan whose heaviest band stops short of the heaviest parcel is a blocking gap; an Effy plan carries no parcel limit", async () => {
+    const short = await svc.createPlan(courier({ weightBands: [{ upperGrams: 5000, addAmount: "0.00" }, { upperGrams: 10000, addAmount: "2.00" }] }), SUB);
+    expect(short.gaps.map((g) => [g.code, g.blocking])).toContainEqual(["courier_top_band_below_parcel", true]);
+    expect(await refusal(svc.activatePlan(short.id, {}, SUB))).toMatchObject({ status: 409, code: "plan_incomplete" });
+    expect(await refusal(svc.createPlan(courier({ maxParcelGrams: null }), SUB))).toMatchObject({ status: 422, extra: { fields: [{ field: "maxParcelGrams" }] } });
+    expect(await refusal(svc.createPlan(effy({ maxParcelGrams: 22000 }), SUB))).toMatchObject({ status: 422, extra: { fields: [{ field: "maxParcelGrams" }] } });
+    expect((await svc.createPlan(courier(), SUB)).maxParcelGrams).toBe(22000);
   });
 
   it("a $0 minimum needs saying out loud", async () => {
@@ -236,28 +227,27 @@ describe.skipIf(!RUN)("077 - the pricing console, against real PostgreSQL", () =
   });
 
   it("P11 - the simulator's fee for the active plan is the fee a real basket is quoted, over a table", async () => {
-    const plan = await svc.createPlan(
-      effy({ freeOverAmount: "80.00", smallOrderUnderAmount: "20.00", smallOrderFeeAmount: "3.00", slotPremiums: [{ slotId: slotEvening, addAmount: "2.00" }] }),
-      SUB,
-    );
+    const plan = await svc.createPlan(effy({ freeOverAmount: "80.00", smallOrderUnderAmount: "20.00", smallOrderFeeAmount: "3.00" }), SUB);
     await svc.activatePlan(plan.id, {}, SUB);
     const shop = (await q<{ id: string }>(`INSERT INTO public.shop (code, name) VALUES ('SIM', 'Sim') RETURNING id::text AS id`))[0]!.id;
 
     for (const postcode of ["3121", "3220"])
       for (const grams of [500, 6000, 50000])
         for (const basket of [1500, 5000, 8000]) {
-          const sim = await svc.simulate({ planId: null, postcode, grams, basketAmount: (basket / 100).toFixed(2), slotId: null, windowIsToday: false });
+          const sim = await svc.simulate({ kind: "effy", planId: null, postcode, grams, basketAmount: (basket / 100).toFixed(2) });
           const real = await quote(pool, null, postcode, [{ shopId: shop, grams }], new Date(), basket);
           if (!real.serviced || real.coverage !== "effy") throw new Error("expected serviced");
-          expect(sim.fee!.totalAmount, `${postcode} ${grams}g $${basket / 100}`).toBe((real.baseFee.totalCents / 100).toFixed(2));
+          expect(sim.fee!.totalAmount, `${postcode} ${grams}g $${basket / 100}`).toBe((real.fee.totalCents / 100).toFixed(2));
           expect(sim.plan).toMatchObject({ id: plan.id, state: "active" });
         }
 
-    // With the evening window today: the today premium and the window's own.
-    const today = await svc.simulate({ planId: null, postcode: "3121", grams: 500, basketAmount: "50.00", slotId: slotEvening, windowIsToday: true });
-    // $3 base is held up to the $4 minimum; with $5 of surcharges it is $8. The window line is the $4 it added.
-    expect(today.fee).toEqual({ lines: [{ kind: "delivery", amount: "4.00" }, { kind: "window_surcharge", amount: "4.00" }], totalAmount: "8.00" });
-    expect(today.steps.map((s) => s.label)).toEqual(["Base", "Distance", "Weight", "Window surcharge", "Total"]);
+    // No window, no surcharge: base, distance, weight, total - and the cost per drop beside it.
+    const one = await svc.simulate({ kind: "effy", planId: null, postcode: "3121", grams: 500, basketAmount: "50.00" });
+    expect(one.fee).toEqual({ lines: [{ kind: "delivery", amount: "4.00" }], totalAmount: "4.00" });
+    expect(one.steps.map((s) => s.label)).toEqual(["Base", "Distance", "Weight", "Minimum fee", "Total"]);
+    expect(one.costPerDrop).not.toBeNull();
+    // A typed distance prices the same as a listed one.
+    expect((await svc.simulate({ kind: "effy", planId: null, km: "3.4", grams: 500, basketAmount: "50.00" })).fee).toEqual(one.fee);
   });
 
   it("P12 - simulating writes nothing anywhere, and announces nothing", async () => {
@@ -267,7 +257,7 @@ describe.skipIf(!RUN)("077 - the pricing console, against real PostgreSQL", () =
     holder.announced.length = 0;
     await pool.query(`SELECT pg_stat_clear_snapshot()`);
     const before = await counts();
-    const sim = await svc.simulate({ planId: draft.id, postcode: "3121", grams: 500, basketAmount: "50.00", slotId: null, windowIsToday: false });
+    const sim = await svc.simulate({ kind: "effy", planId: draft.id, postcode: "3121", grams: 500, basketAmount: "50.00" });
     expect(sim.plan).toMatchObject({ id: draft.id, state: "draft" });
     expect(sim.fee!.totalAmount).toBe("9.00");
     await pool.query(`SELECT pg_stat_clear_snapshot()`);
@@ -275,56 +265,39 @@ describe.skipIf(!RUN)("077 - the pricing console, against real PostgreSQL", () =
     expect(holder.announced).toEqual([]);
   });
 
-  it("the simulator says plainly where Effy does not deliver, and refuses a plan of the wrong kind", async () => {
-    expect(await svc.simulate({ planId: null, postcode: "7000", grams: 500, basketAmount: "50.00", slotId: null, windowIsToday: false })).toMatchObject({
-      coverage: "none", fee: null, note: "Effy does not deliver to 7000, and no courier does either.",
-    });
-    expect(await refusal(svc.simulate({ planId: null, postcode: "9999", grams: 1, basketAmount: "1.00", slotId: null, windowIsToday: false }))).toMatchObject({ code: "unknown_postcode" });
+  it("the simulator refuses a postcode not on the list, and a plan of the wrong kind", async () => {
+    expect(await refusal(svc.simulate({ kind: "effy", planId: null, postcode: "7000", grams: 500, basketAmount: "50.00" }))).toMatchObject({ code: "unknown_postcode" });
     const c = await svc.createPlan(courier(), SUB);
-    expect(await refusal(svc.simulate({ planId: c.id, postcode: "3121", grams: 1, basketAmount: "1.00", slotId: null, windowIsToday: false }))).toMatchObject({ code: "plan_kind_mismatch" });
+    expect(await refusal(svc.simulate({ kind: "effy", planId: c.id, postcode: "3121", grams: 1, basketAmount: "1.00" }))).toMatchObject({ code: "plan_kind_mismatch" });
   });
 
-  it("courier: its own table, priced by weight alone, never free on Effy's amount - and one active per kind", async () => {
+  it("courier: one parcel per warehouse share up to the heaviest parcel, priced each, never free on Effy's amount - one active per kind", async () => {
     const effyActive = (await q<{ id: string }>(`SELECT id::text AS id FROM public.delivery_fee_plan WHERE is_active AND kind = 'effy'`))[0]!.id;
-    const c = await svc.createPlan(courier({ weightBands: [{ upperGrams: 5000, addAmount: "0.00" }, { upperGrams: 30000, addAmount: "4.25" }] }), SUB);
-    expect(c.gaps).toEqual([]);
-    await svc.activatePlan(c.id, {}, SUB);
-    // The Effy plan is untouched by a courier activation.
+    const c = await svc.createPlan(courier({ floorAmount: "0.00", capAmount: "150.00" }), SUB);
+    await svc.activatePlan(c.id, { confirmZeroFloor: true }, SUB);
     expect((await q(`SELECT id::text AS id FROM public.delivery_fee_plan WHERE is_active ORDER BY kind`)).map((r) => r.id).sort()).toEqual([c.id, effyActive].sort());
 
-    const sim = (grams: number, basket: string) =>
-      svc.simulate({ planId: null, postcode: "3121", grams, basketAmount: basket, slotId: null, windowIsToday: false, forceKind: "courier" });
-    expect((await sim(1000, "50.00")).fee!.totalAmount).toBe("9.00");
-    expect((await sim(9000, "50.00")).fee!.totalAmount).toBe("13.50");
+    const sim = (warehouseGrams: number[], basket: string) => svc.simulate({ kind: "courier", planId: null, warehouseGrams, basketAmount: basket });
+    // One warehouse, 1 kg: one parcel at base.
+    expect((await sim([1000], "50.00"))).toMatchObject({ parcels: 1, fee: { totalAmount: "9.00" }, costPerDrop: null });
+    // Two warehouses: two parcels.
+    expect((await sim([1000, 9000], "50.00"))).toMatchObject({ parcels: 2, fee: { totalAmount: "20.00" } });
+    // 30 kg from one warehouse: two parcels of 15 kg, none over 22 kg.
+    expect((await sim([30000], "50.00"))).toMatchObject({ parcels: 2, fee: { totalAmount: "22.00" } });
     // Effy's plan has free delivery over $80; a courier order of $500 is still charged.
-    expect((await sim(9000, "500.00")).fee!.totalAmount).toBe("13.50");
-    expect((await sim(9000, "50.00")).note).toBe("3121 is delivered by Effy; this is what a courier would cost.");
+    expect((await sim([9000], "500.00")).fee!.totalAmount).toBe("11.00");
+    const lines = (await sim([1000, 9000], "50.00")).fee!.lines;
+    expect(lines).toEqual([{ kind: "courier", amount: "20.00" }]);
   });
 
-  it("P19 / 080 - courier goes on only with a fee table AND a default courier service, and is offered from then", async () => {
-    await pool.query(`UPDATE public.delivery_fee_plan SET is_active = false WHERE kind = 'courier'`);
-    expect(await refusal(coverage.setCourier({ offered: true }, SUB))).toMatchObject({ status: 409, code: "courier_plan_missing" });
-    expect((await q(`SELECT courier_offered FROM public.delivery_settings WHERE id = 1`))[0]).toEqual({ courier_offered: false });
-
-    const c = await svc.createPlan(courier(), SUB);
-    await svc.activatePlan(c.id, {}, SUB);
-    // A price, and no courier service to tell the customer a timeframe from.
-    expect(await refusal(coverage.setCourier({ offered: true }, SUB))).toMatchObject({ status: 409, code: "courier_service_missing" });
-    expect((await coverage.list({})).courier).toMatchObject({ blockedBy: ["no_service"], defaultService: null });
-
-    const service = await services.create({
-      courierName: "Test Courier", serviceName: "Parcel", estimateText: "2–4 business days", maxBusinessDays: 4,
-      pickupWeekdays: [1, 2, 3, 4, 5], pickupCutoff: "14:00", collectsFromSupplier: true, isDefault: true,
-    }, SUB);
-    expect(await coverage.setCourier({ offered: true }, SUB)).toMatchObject({ offered: true });
-    // On and ready is offered: nothing waits on a switch.
-    expect((await coverage.list({})).courier).toMatchObject({
-      offered: true, blockedBy: [],
-      defaultService: { id: service.id, label: "Test Courier · Parcel", estimateText: "2–4 business days" },
-    });
+  it("courier delivery reaches an unlisted postcode only while it is on and a courier plan is active", async () => {
+    const on = async (v: boolean) => q(`UPDATE public.delivery_settings SET courier_offered = $1 WHERE id = 1`, [v]);
+    await on(true);
     expect((await coverage.check("7000")).matches[0]).toMatchObject({ coverage: "courier", reason: "courier_offered" });
-    await coverage.setCourier({ offered: false }, SUB);
-    await pool.query(`DELETE FROM public.courier_service`);
+    await pool.query(`UPDATE public.delivery_fee_plan SET is_active = false WHERE kind = 'courier'`);
+    expect((await coverage.check("7000")).matches[0]).toMatchObject({ coverage: "none", reason: "courier_not_ready" });
+    await on(false);
+    expect((await coverage.check("7000")).matches[0]).toMatchObject({ coverage: "none", reason: "courier_off" });
   });
 });
 

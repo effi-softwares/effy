@@ -21,21 +21,13 @@ locals {
       threshold   = 5
       description = "070 - a delivery quote could not be priced for an address Effy serves (no active fee plan, or a zone with no price). Shoppers at those addresses cannot check out. Check the active delivery plan in back-office."
     }
-    no-delivery-windows-defined = {
-      metric      = "EffyWindowsNoneDefined"
+    no-delivery-day = {
+      metric      = "NoDeliveryDay"
       dimensions  = {}
       statistic   = "Sum"
       period      = 900
       threshold   = 1
-      description = "078 - a customer at an address Effy delivers to was offered NO delivery window because none is switched on. Nobody in Effy's area can check out. Add or switch on a window in back-office > Delivery > Windows. (Only possible once the new delivery model is on.)"
-    }
-    stock-blocked-at-checkout = {
-      metric      = "StockBlocked"
-      dimensions  = { stage = "checkout" }
-      statistic   = "Sum"
-      period      = 900
-      threshold   = 5
-      description = "070 - checkouts are being trimmed because the cart asked for more than the shop has. Stock counts are behind what is being sold: look at the products running out in the shop consoles."
+      description = "133 - a customer at an address Effy delivers to was told there is no delivery day: within the next 60 days every day is a closed weekday, a closed date, closed for a warehouse in their basket, or at the daily order limit. Nobody in Effy's area can check out. Check back-office > Settings > Delivery days (closed weekdays, closed dates, the daily order limit) and each warehouse's pause and closed days."
     }
     card-dispute-opened = {
       metric      = "DisputesOpened"
@@ -52,14 +44,6 @@ locals {
       period      = 300
       threshold   = 1
       description = "070 - the bank REJECTED a refund the platform had told a customer was on its way. It will not retry itself. Open the order in back-office: the refund shows as failed and needs a person."
-    }
-    slot-over-capacity = {
-      metric      = "SlotBookings"
-      dimensions  = { outcome = "over_capacity" }
-      statistic   = "Sum"
-      period      = 300
-      threshold   = 1
-      description = "070 - a customer paid for a same-day window after their hold lapsed and the window had filled. The order is honoured and the window is now over its capacity: dispatch needs to know before the wave is planned."
     }
     refund-stuck = {
       metric      = "RefundsStuck"

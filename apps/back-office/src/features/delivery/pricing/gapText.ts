@@ -19,8 +19,8 @@ const GAP_TEXT: Record<PlanGapCode, (d: PlanGapDTO["detail"]) => string> = {
     `The band up to ${kg(d.upperGrams)} (${money(d.upperAmount)}) costs less than the band up to ${kg(d.lowerGrams)} (${money(d.lowerAmount)}). A heavier basket cannot cost less.`,
   floor_is_zero: () =>
     "The minimum fee is $0.00. Activating will ask you to confirm that delivery may be free without the free-delivery amount.",
-  premium_on_disabled_slot: (d) =>
-    `The ${String(d.start)}–${String(d.end)} window is switched off. Its surcharge is kept but will not apply.`,
+  courier_top_band_below_parcel: (d) =>
+    `The heaviest weight band stops at ${kg(d.topGrams)}, under the heaviest parcel (${kg(d.maxParcelGrams)}). Add a band that reaches it.`,
 }
 
 export function gapText(gap: PlanGapDTO): string {
@@ -46,7 +46,7 @@ const PLAN_COPY: Record<string, string> = {
   plan_kind_mismatch: "That plan is for the other kind of delivery.",
   unknown_postcode: "That isn't a known postcode.",
   invalid_postcode: "A postcode is four digits.",
-  invalid_request: "Check the weight and basket value.",
+  invalid_request: "Check the weights, the distance and the basket value.",
   plan_not_found: "No plan of that kind is in force.",
 }
 

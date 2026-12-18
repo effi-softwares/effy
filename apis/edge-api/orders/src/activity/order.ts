@@ -1,8 +1,7 @@
 // An order's activity in back-office (104): ONE log over every record the platform keeps about an order -
-// packing (`fulfillment_event`), each bag's hand-overs (`package_handover`), the carrier hand-off and arrival,
-// the delivery type's history, back-office moves (`delivery_override`), courier collection changes, the
-// consignment's steps, and refunds. A read-side projection: nothing here is stored as a timeline.
-import { DELIVERY_TYPE_WORDS, DISPUTE_STATUS_WORDS, disputeReasonWords, isDisputeStatus, REFUND_REASON_WORDS } from "@effy/shared-types";
+// packing (`fulfillment_event`), each bag's hand-overs (`package_handover`), the arrival, the delivery day's changes
+// (`order_delivery_day_change`, 133), and refunds. A read-side projection: nothing here is stored as a timeline.
+import { DISPUTE_STATUS_WORDS, disputeReasonWords, formatDeliveryDay, isDisputeStatus, REFUND_REASON_WORDS } from "@effy/shared-types";
 import { activityFact, activityFactNumber, actionFallback, staffNameSql, type ActivityRow, type ActivitySource } from "@effy/edge-shared";
 
 const STATE_WORDS: Record<string, string> = {
@@ -29,35 +28,6 @@ const HANDOVER_WORDS: Record<string, string> = {
 
 const METHOD_WORDS: Record<string, string> = { scan: "scanned", typed: "code typed", manual: "by hand" };
 
-const CONSIGNMENT_WORDS: Record<string, string> = {
-  booked: "Courier booked",
-  handed_over: "Handed to the courier",
-  in_transit: "In transit with the courier",
-  delivered: "Delivered by the courier",
-  failed: "Courier delivery failed",
-  lost: "Lost by the courier",
-  damaged: "Damaged in transit",
-  returned: "Returned to sender",
-  resolved: "Courier problem resolved",
-  cancelled: "Courier booking cancelled",
-};
-
-const MODE_WORDS: Record<string, string> = { hub: "Via the hub", supplier: "Pickup from the supplier" };
-
-const DELIVERY_REASON_WORDS: Record<string, string> = {
-  in_coverage: "The address is in Effy's delivery area",
-  out_of_coverage: "The address is outside Effy's delivery area",
-  no_window: "No Effy delivery window was available",
-  staff_change: "Changed by staff",
-};
-
-const COMPENSATION_WORDS: Record<string, string> = {
-  points_difference: "Points for the difference",
-  free_delivery_points: "Free delivery, as points",
-  free_delivery_refund: "Free delivery, back to the card",
-  refund_difference: "The difference, back to the card",
-};
-
 const REFUND_STATUS_WORDS: Record<string, string> = {
   submitting: "being sent",
   submitted: "sent - waiting for the bank",
@@ -75,17 +45,11 @@ const WORDS: Record<string, string> = {
   "fe.item_restored": "Item restored",
   "fe.note_added": "Shop added an internal note",
   "fe.tags_changed": "Shop changed its tags",
-  handoff: "Handed to carrier",
   "arrival.driver_proof": "Delivered by an Effy driver",
   "arrival.staff_recorded": "Arrival recorded by back-office",
   "arrival.carrier_signal": "Arrival reported by carrier",
   ...Object.fromEntries(Object.entries(HANDOVER_WORDS).map(([k, w]) => [`ph.${k}`, w])),
-  ...Object.fromEntries(Object.entries(CONSIGNMENT_WORDS).map(([k, w]) => [`ce.${k}`, w])),
-  "type.set": "Delivery type decided",
-  "type.changed": "Delivery type changed",
-  "move.courier": "Moved to courier delivery",
-  "move.effy": "Moved back to Effy delivery",
-  collection: "Courier collection changed",
+  "day.changed": "Delivery day changed",
   refund: "Refund",
   "details.corrected": "Delivery details corrected",
   "attempt.failed": "Delivery attempt failed",
@@ -105,8 +69,6 @@ const ATTEMPT_OUTCOME: Record<string, string> = {
 
 const reasonWords = (reason: string | null) =>
   reason ? ((REFUND_REASON_WORDS as Record<string, string>)[reason] ?? reason) : null;
-const money = (cents: number | null) => (cents === null ? null : `$${(cents / 100).toFixed(2)}`);
-const typeWords = (t: string | null) => (t === "effy" || t === "courier" ? DELIVERY_TYPE_WORDS[t] : t);
 
 function entry(r: ActivityRow) {
   const shop = activityFact(r, "shop");
@@ -140,11 +102,6 @@ function entry(r: ActivityRow) {
           return { title: actionFallback(sub ?? r.action), subject: shop };
       }
     }
-    case "handoff": {
-      const carrier = activityFact(r, "carrier");
-      const ref = activityFact(r, "reference");
-      return { title: carrier ? `Handed to ${carrier}` : "Handed to carrier", detail: [ref ? `Reference ${ref}` : null, note].filter(Boolean).join(" · ") || null, subject: shop, tone: "primary" as const };
-    }
     case "arrival":
       return { title: WORDS[r.action] ?? "Arrived", detail: note, subject: shop, tone: "done" as const };
     case "ph": {
@@ -157,43 +114,16 @@ function entry(r: ActivityRow) {
         tone: sub === "deliver" ? ("done" as const) : ("primary" as const),
       };
     }
-    case "ce":
-      return {
-        title: CONSIGNMENT_WORDS[sub ?? ""] ?? actionFallback(sub ?? r.action),
-        detail: note,
-        subject: shop,
-        tone: ["failed", "lost", "damaged", "returned"].includes(sub ?? "") ? ("problem" as const) : sub === "delivered" ? ("done" as const) : ("default" as const),
-      };
-    case "type": {
+    case "day": {
+      // 133: staff changed the day, or a payment completed after it (checkout).
       const from = activityFact(r, "from");
       const to = activityFact(r, "to");
-      const reason = activityFact(r, "reason");
       return {
-        title: from ? `${typeWords(from)} → ${typeWords(to)}` : `${typeWords(to)}`,
-        detail: [reason ? (DELIVERY_REASON_WORDS[reason] ?? reason) : null, note].filter(Boolean).join(" - ") || null,
+        title: `Delivery day changed${from && to ? ` from ${formatDeliveryDay(from)} to ${formatDeliveryDay(to)}` : ""}`,
+        detail: activityFact(r, "reason") ?? (r.actor === "Checkout" ? "The payment completed after the day had passed" : null),
+        tone: "primary" as const,
       };
     }
-    case "move": {
-      const comp = activityFact(r, "compensation");
-      const points = activityFactNumber(r, "points");
-      const amount = money(activityFactNumber(r, "amountCents"));
-      const lines =
-        sub === "courier"
-          ? [
-            `Paid ${money(activityFactNumber(r, "paidCents"))} · courier ${money(activityFactNumber(r, "courierCents"))} · difference ${money(activityFactNumber(r, "differenceCents"))}`,
-            comp === "none" || !comp
-              ? `Nothing given${activityFact(r, "compensationNote") ? ` - ${activityFact(r, "compensationNote")}` : ""}`
-              : `${COMPENSATION_WORDS[comp] ?? comp}: ${points !== null ? `${points} points (${amount})` : amount}${activityFact(r, "refundStatus") ? ` · refund ${REFUND_STATUS_WORDS[activityFact(r, "refundStatus")!] ?? activityFact(r, "refundStatus")}` : ""
-              }`,
-          ]
-          : ["No money moved"];
-      return { title: WORDS[r.action] ?? "Moved", detail: lines.join(" · "), tone: "problem" as const };
-    }
-    case "collection":
-      return {
-        title: "Courier collection changed",
-        detail: [`${MODE_WORDS[activityFact(r, "from") ?? ""] ?? "?"} → ${MODE_WORDS[activityFact(r, "to") ?? ""] ?? "?"}`, note].filter(Boolean).join(" - "),
-      };
     case "attempt": {
       const reason = activityFact(r, "reason");
       const outcome = activityFact(r, "outcome");
@@ -219,7 +149,7 @@ function entry(r: ActivityRow) {
     case "refund": {
       const kind = activityFact(r, "refundKind");
       const status = activityFact(r, "status") ?? "";
-      const what = kind === "cancellation" ? "Cancellation refund" : kind === "delivery" ? "Delivery refund" : "Refund";
+      const what = kind === "cancellation" ? "Cancellation refund" : "Refund";
       return {
         title: `${what} of $${activityFact(r, "amount") ?? "0.00"} ${REFUND_STATUS_WORDS[status] ?? status}`,
         detail: [reasonWords(activityFact(r, "reason")), note].filter(Boolean).join(" - ") || null,
@@ -262,12 +192,6 @@ export function orderActivitySource(orderId: string): ActivitySource {
         LEFT JOIN public.order_item oi ON oi.id = fe.order_item_id
         LEFT JOIN public.shop_staff ss ON ss.id = fe.actor_staff_id
       UNION ALL
-      SELECT 'ho:' || h.id::text, h.handed_over_at, 'courier', 'handoff',
-             ${staffNameSql("h.recorded_by_sub")},
-             concat_ws(' ', pkg.shop, h.carrier_name, h.reference, h.note),
-             jsonb_build_object('shop', pkg.shop, 'carrier', h.carrier_name, 'reference', h.reference, 'note', h.note)
-        FROM public.carrier_handoff h JOIN pkg ON pkg.id = h.shop_fulfillment_id
-      UNION ALL
       SELECT 'pa:' || pa.id::text, pa.arrived_at, 'delivery', 'arrival.' || pa.source,
              CASE pa.source WHEN 'driver_proof' THEN 'Effy driver' WHEN 'carrier_signal' THEN 'Courier'
                   ELSE ${staffNameSql("pa.recorded_by_sub")} END,
@@ -286,38 +210,11 @@ export function orderActivitySource(orderId: string): ActivitySource {
         LEFT JOIN public.shop_staff ss ON ss.id = ph.shop_staff_id
         LEFT JOIN public.package_parcel pp ON pp.id = ph.parcel_id
       UNION ALL
-      SELECT 'ce:' || ce.id::text, ce.created_at, 'courier', 'ce.' || ce.kind,
-             CASE WHEN ce.actor_kind = 'shop'
-                  THEN COALESCE((SELECT ss.name FROM public.shop_staff ss WHERE ss.cognito_sub = ce.actor_sub), 'Supplier')
-                  ELSE ${staffNameSql("ce.actor_sub")} END,
-             concat_ws(' ', pkg.shop, ce.note),
-             jsonb_build_object('shop', pkg.shop, 'note', ce.note)
-        FROM public.courier_consignment_event ce
-        JOIN public.courier_consignment cc ON cc.id = ce.consignment_id
-        JOIN pkg ON pkg.id = cc.shop_fulfillment_id
-      UNION ALL
-      SELECT 'dt:' || t.id::text, t.created_at, 'delivery', CASE WHEN t.from_type IS NULL THEN 'type.set' ELSE 'type.changed' END,
-             CASE WHEN t.actor_kind = 'checkout' THEN 'Checkout' ELSE ${staffNameSql("t.actor_sub")} END,
-             concat_ws(' ', t.note, t.reason),
-             jsonb_build_object('from', t.from_type, 'to', t.to_type, 'reason', t.reason, 'note', t.note)
-        FROM public.order_delivery_type_change t WHERE t.order_id = $1::uuid
-      UNION ALL
-      SELECT 'mv:' || m.id::text, m.created_at, 'delivery', 'move.' || m.to_type,
-             ${staffNameSql("m.actor_sub")},
-             m.compensation_note,
-             jsonb_build_object('compensation', m.compensation, 'points', m.points, 'amountCents', m.amount_cents,
-                                'paidCents', m.paid_delivery_cents, 'courierCents', m.courier_fee_cents,
-                                'differenceCents', m.difference_cents, 'compensationNote', m.compensation_note,
-                                'refundStatus', rf.status)
-        FROM public.delivery_override m
-        LEFT JOIN public.refund rf ON rf.id = m.refund_id
-       WHERE m.order_id = $1::uuid
-      UNION ALL
-      SELECT 'cc:' || c.id::text, c.created_at, 'courier', 'collection',
-             ${staffNameSql("c.actor_sub")},
-             c.note,
-             jsonb_build_object('from', c.from_mode, 'to', c.to_mode, 'note', c.note)
-        FROM public.order_courier_collection_change c WHERE c.order_id = $1::uuid
+      SELECT 'dy:' || x.id::text, x.created_at, 'delivery', 'day.changed',
+             CASE WHEN x.actor_kind = 'checkout' THEN 'Checkout' ELSE ${staffNameSql("x.actor_sub")} END,
+             concat_ws(' ', x.reason, x.from_date::text, x.to_date::text),
+             jsonb_build_object('from', x.from_date::text, 'to', x.to_date::text, 'reason', x.reason)
+        FROM public.order_delivery_day_change x WHERE x.order_id = $1::uuid
       UNION ALL
       SELECT 'rf:' || r.id::text, r.created_at, 'refund', 'refund',
              CASE r.actor_kind WHEN 'customer' THEN 'Customer' WHEN 'system' THEN 'System'

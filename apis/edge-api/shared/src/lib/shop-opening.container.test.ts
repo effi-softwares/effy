@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { productAvailableSql } from "./availability";
 import { readOpening, replaceOpening, ShopOpeningError } from "./shop-opening";
 import { migrationSql } from "../testing";
-import { OPERATING_TZ } from "./collection-deadline";
+import { OPERATING_TZ } from "./operating-time";
 
 /** Pilot fix 29: a shop that is not selling sells nothing - against the real schema. */
 const d = process.env.CONTAINER_TESTS === "1" ? describe : describe.skip;

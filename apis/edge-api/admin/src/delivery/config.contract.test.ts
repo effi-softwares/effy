@@ -17,21 +17,14 @@ const DELIVERY_FUNCTIONS: Record<string, string> = {
   deliveryPlansSimulateV1: "/admin/v1/delivery/plans/simulate",
   deliverySettingsGetV1: "/admin/v1/delivery/settings",
   deliverySettingsPutV1: "/admin/v1/delivery/settings",
-  deliveryCollectionRunsListV1: "/admin/v1/delivery/collection-runs",
-  deliveryCollectionRunsCreateV1: "/admin/v1/delivery/collection-runs",
-  deliveryCollectionRunDeleteV1: "/admin/v1/delivery/collection-runs/{runId}",
+  deliveryClosedDateAddV1: "/admin/v1/delivery/closed-dates",
+  deliveryClosedDateRemoveV1: "/admin/v1/delivery/closed-dates/{day}",
   deliveryCoverageListV1: "/admin/v1/delivery/coverage",
   deliveryCoveragePlacesV1: "/admin/v1/delivery/coverage/places",
   deliveryCoverageCheckV1: "/admin/v1/delivery/coverage/check",
   deliveryCoveragePostcodesAddV1: "/admin/v1/delivery/coverage/postcodes",
   deliveryCoveragePostcodesPatchV1: "/admin/v1/delivery/coverage/postcodes",
   deliveryCoveragePostcodeRemoveV1: "/admin/v1/delivery/coverage/postcodes/{postcode}",
-  deliveryCoverageGroupCreateV1: "/admin/v1/delivery/coverage/groups",
-  deliveryCoverageGroupPatchV1: "/admin/v1/delivery/coverage/groups/{groupId}",
-  deliveryCoverageGroupRemoveV1: "/admin/v1/delivery/coverage/groups/{groupId}",
-  deliveryCoverageCourierV1: "/admin/v1/delivery/coverage/courier",
-  deliveryCoverageCourierExclusionAddV1: "/admin/v1/delivery/coverage/courier/exclusions",
-  deliveryCoverageCourierExclusionRemoveV1: "/admin/v1/delivery/coverage/courier/exclusions/{postcode}",
 }
 
 /** Removed routes must stay removed. */

@@ -4,9 +4,7 @@
 
 import { likePattern, orderBy, packageStatuses, presignRead, query, withTransaction, type Queryable } from "@effy/edge-shared";
 
-import { collectionsFor } from "../collection/service";
-import { courierPickups, pickupOf } from "../lib/courier-pickup";
-import { STATUS_WORD, parcelCustodyOf, type PackageStatusView, type ParcelZone, type ShopLabelCommonDTO, type ShopOrderCollectionDTO, type StorageClass, OPERATING_TZ } from "@effy/shared-types";
+import { STATUS_WORD, parcelCustodyOf, type PackageStatusView, type ParcelZone, type ShopLabelCommonDTO, type StorageClass, OPERATING_TZ } from "@effy/shared-types";
 
 import { appendEvent, emptyShelfFromPick } from "../fulfillments/repository";
 import {
@@ -198,16 +196,10 @@ export async function listOrders(shopId: string, q: OrderListQuery): Promise<Ord
   }
 
   const ids = page.rows.map((r) => r.id);
-  const [statuses, pickups, collections] = await Promise.all([
-    shopStatuses(ids),
-    courierPickups(shopId, ids),
-    collectionsFor(shopId, ids),
-  ]);
+  const statuses = await shopStatuses(ids);
   return {
     items: page.rows.map((r) => ({
       ...toRow(r),
-      ...pickupOf(pickups, r.id),
-      ...collectionOf(collections, r.id),
       statusView: statuses.get(r.id) ?? fallbackView(),
     })),
     // Past the last page there are no rows for the window function, so the total falls back to the tab's count.
@@ -455,15 +447,9 @@ export async function readOrder(fulfillmentId: string, shopId: string): Promise<
   const refunded = cents(row.refunded);
 
   // Never a driver's name.
-  const [statuses, pickups, collections] = await Promise.all([
-    shopStatuses([fulfillmentId]),
-    courierPickups(shopId, [fulfillmentId]),
-    collectionsFor(shopId, [fulfillmentId]),
-  ]);
+  const statuses = await shopStatuses([fulfillmentId]);
   const statusView = statuses.get(fulfillmentId) ?? fallbackView();
   return {
-    ...pickupOf(pickups, fulfillmentId),
-    ...collectionOf(collections, fulfillmentId),
     id: row.id,
     orderId: row.order_id,
     orderNumber: row.order_number,
@@ -838,8 +824,3 @@ function money(amount: string | null): string {
 
 export const __test = { cents, fromCents, money, likePattern };
 
-/** `{ collection }` when an Effy driver will collect the package, else nothing (099). */
-function collectionOf(m: Map<string, ShopOrderCollectionDTO>, id: string): { collection?: ShopOrderCollectionDTO } {
-  const c = m.get(id);
-  return c ? { collection: c } : {};
-}

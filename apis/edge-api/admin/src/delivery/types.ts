@@ -1,11 +1,11 @@
 export type DeliveryErrorCode =
-  | "invalid_zone"
-  | "zone_not_found"
-  | "postcode_in_zone"
+  | "invalid_settings"
   | "unknown_postcode"
-  | "hub_not_set";
+  | "closed_date_exists"
+  | "closed_date_past"
+  | "settings_missing";
 
-// `code` becomes the problem type, so the console can tell refusals apart.
+// `code` becomes the problem type, so the console can tell refusals apart; `detail` rides beside it.
 export class DeliveryError extends Error {
   constructor(
     public readonly code: DeliveryErrorCode,
@@ -15,14 +15,4 @@ export class DeliveryError extends Error {
     super(message);
     this.name = "DeliveryError";
   }
-}
-
-export interface Settings {
-  hubLatitude: string;
-  hubLongitude: string;
-  /** The hub's street address, for drivers; null until staff type it. */
-  hubAddress: string | null;
-  samedayPrepBufferMin: number;
-  /** Set after a save that moved the hub. */
-  distances?: { recomputed: number; unchanged: number; manualFlagged: number };
 }

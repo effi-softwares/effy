@@ -23,7 +23,9 @@ export function PickingNow({ today, now }: { today: ShopTodayDTO | undefined; no
       tour="today.picking"
       order={3}
       title="Being picked now"
-      description={today ? (list.length ? `${plural(list.length, "order")} on the go` : "Nobody is picking right now.") : undefined}
+      description={
+        today ? (list.length ? `${plural(list.length, "order")} on the go` : "Nobody is picking right now.") : undefined
+      }
       actions={
         <Button variant="ghost" size="sm" asChild>
           <Link to="/orders" search={{ tab: "picking" } as never}>
@@ -58,17 +60,25 @@ export function PickingNow({ today, now }: { today: ShopTodayDTO | undefined; no
                   params={{ fulfillmentId: p.fulfillmentId }}
                   className="flex items-center gap-2.5 border-b py-2.5 no-underline hover:bg-row-hover"
                 >
-                  <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-8 flex-none place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+                  >
                     {initials(p.picker)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <b className="block font-mono text-[13px] font-semibold">{p.orderNumber}</b>
                     <small className="block truncate text-[12.5px] text-muted-foreground">
                       {p.picker ?? "Started on another screen"} · {plural(p.units, "item")} ·{" "}
-                      {p.runAt ? `for the ${clock(p.runAt, today.timezone)} driver` : DELIVERED_BY_WORDS[p.deliveredBy]}
+                      {DELIVERED_BY_WORDS[p.deliveredBy]}
                     </small>
                   </span>
-                  <span className={cn("text-[13px] whitespace-nowrap tabular-nums", mins > 20 ? "font-medium text-accent2" : "text-muted-foreground")}>
+                  <span
+                    className={cn(
+                      "text-[13px] whitespace-nowrap tabular-nums",
+                      mins > 20 ? "font-medium text-accent2" : "text-muted-foreground",
+                    )}
+                  >
                     {formatAge(p.startedAt, now)}
                   </span>
                 </Link>
@@ -111,7 +121,8 @@ type Who = "all" | "effy_driver" | "courier"
 export function OrdersFlow({ today }: { today: ShopTodayDTO | undefined }) {
   const [who, setWho] = useState<Who>("all")
   const p = today?.packages
-  const count = (s: PackageStatus) => (p ? (who === "courier" ? 0 : p.effy_driver[s]) + (who === "effy_driver" ? 0 : p.courier[s]) : 0)
+  const count = (s: PackageStatus) =>
+    p ? (who === "courier" ? 0 : p.effy_driver[s]) + (who === "effy_driver" ? 0 : p.courier[s]) : 0
   const total = FLOW.reduce((n, [s]) => n + count(s), 0)
   return (
     <BoardSection
@@ -138,7 +149,11 @@ export function OrdersFlow({ today }: { today: ShopTodayDTO | undefined }) {
         </Loading>
       ) : (
         <>
-          <div role="img" aria-label={FLOW.map(([s]) => `${STATUS_WORD[s]} ${count(s)}`).join(", ")} className="flex h-2.5 gap-0.5">
+          <div
+            role="img"
+            aria-label={FLOW.map(([s]) => `${STATUS_WORD[s]} ${count(s)}`).join(", ")}
+            className="flex h-2.5 gap-0.5"
+          >
             {total === 0 ? (
               <i className="block flex-1 rounded-sm bg-muted" />
             ) : (
@@ -154,7 +169,14 @@ export function OrdersFlow({ today }: { today: ShopTodayDTO | undefined }) {
           </div>
           <Columns
             render={(s) => (
-              <b className={cn("text-xl leading-[26px] font-semibold tracking-[-0.02em]", s === "problem" && count(s) > 0 && "text-destructive")}>{count(s)}</b>
+              <b
+                className={cn(
+                  "text-xl leading-[26px] font-semibold tracking-[-0.02em]",
+                  s === "problem" && count(s) > 0 && "text-destructive",
+                )}
+              >
+                {count(s)}
+              </b>
             )}
           />
           <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
@@ -162,7 +184,8 @@ export function OrdersFlow({ today }: { today: ShopTodayDTO | undefined }) {
               {count("delivered")} of {total} delivered
             </span>
             {(() => {
-              const c = (who === "courier" ? 0 : p.effy_driver.cancelled) + (who === "effy_driver" ? 0 : p.courier.cancelled)
+              const c =
+                (who === "courier" ? 0 : p.effy_driver.cancelled) + (who === "effy_driver" ? 0 : p.courier.cancelled)
               return c ? <span>· {c} cancelled</span> : null
             })()}
           </p>
@@ -176,7 +199,10 @@ function Columns({ render }: { render: (s: PackageStatus) => ReactNode }) {
   return (
     <dl className="mt-3 grid grid-cols-8 gap-px border-y bg-border @max-[640px]:grid-cols-4">
       {FLOW.map(([s, v]) => (
-        <div key={s} className="grid content-start gap-0.5 bg-background px-2.5 py-2.5 first:pl-0 @max-[640px]:[&:nth-child(5)]:pl-0">
+        <div
+          key={s}
+          className="grid content-start gap-0.5 bg-background px-2.5 py-2.5 first:pl-0 @max-[640px]:[&:nth-child(5)]:pl-0"
+        >
           <dt className="flex min-h-8 items-start gap-1.5 text-[12.5px] leading-4 text-muted-foreground">
             <i className="ef-sw mt-[3px]" style={{ background: `var(${v})` }} />
             {STATUS_WORD[s]}
@@ -196,7 +222,9 @@ export function SellingToday({ today }: { today: ShopTodayDTO | undefined }) {
     <BoardSection
       id="td-sell-t"
       title="Selling today"
-      description={today ? (list.length ? "Most sold today, with what you have left." : "Nothing sold yet today.") : undefined}
+      description={
+        today ? (list.length ? "Most sold today, with what you have left." : "Nothing sold yet today.") : undefined
+      }
       actions={
         <Button variant="ghost" size="sm" asChild>
           <Link to="/insights/products">
@@ -230,7 +258,12 @@ export function SellingToday({ today }: { today: ShopTodayDTO | undefined }) {
                 >
                   <span className="truncate font-medium">{s.name}</span>
                   <b className="font-medium whitespace-nowrap tabular-nums">{s.units} sold</b>
-                  <small className={cn("col-span-2 text-[12.5px] text-muted-foreground", out && "font-medium text-destructive")}>
+                  <small
+                    className={cn(
+                      "col-span-2 text-[12.5px] text-muted-foreground",
+                      out && "font-medium text-destructive",
+                    )}
+                  >
                     {s.stockLeft === null ? "Stock not counted" : out ? "Out of stock" : `${s.stockLeft} left`}
                   </small>
                 </Link>
@@ -324,7 +357,11 @@ export function Shortcuts({ onPrint, canPrint }: { onPrint: () => void; canPrint
         </li>
         {SHORTCUTS.map((s) => (
           <li key={s.label}>
-            <Button variant="ghost" className="-mx-2 w-[calc(100%+16px)] justify-start px-2 font-normal [&_svg]:text-muted-foreground" asChild>
+            <Button
+              variant="ghost"
+              className="-mx-2 w-[calc(100%+16px)] justify-start px-2 font-normal [&_svg]:text-muted-foreground"
+              asChild
+            >
               <Link to={s.to as never}>
                 <s.icon aria-hidden="true" />
                 {s.label}

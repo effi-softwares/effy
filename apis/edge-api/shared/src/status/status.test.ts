@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExclusionReason } from "../lib/driver-eligibility";
-import { reasonSeverity, reasonWords } from "./severity";
 import { forShop, packageStatus, type PackageFacts } from "./status";
 
 const base: PackageFacts = {
@@ -13,7 +11,6 @@ const base: PackageFacts = {
   deliveryStopStatus: null,
   deliveryDriver: null,
   failedReason: null,
-  handedToCarrier: false,
   arrived: false,
 };
 const at = (p: Partial<PackageFacts>) => packageStatus({ ...base, ...p });
@@ -53,13 +50,9 @@ describe("packageStatus — the nine words (073, S1)", () => {
     expect(v.driverName).toBe("Ben");
   });
 
-  it("handed to the carrier → With carrier", () => {
-    expect(at({ shopStatus: "collected", checkedInAtHub: true, handedToCarrier: true }).status).toBe("with_carrier");
-  });
-
   it("delivered by proof, or an arrival recorded → Delivered", () => {
     expect(at({ shopStatus: "delivered" }).status).toBe("delivered");
-    expect(at({ shopStatus: "collected", handedToCarrier: true, arrived: true }).status).toBe("delivered");
+    expect(at({ shopStatus: "collected", arrived: true }).status).toBe("delivered");
   });
 
   it("a failed attempt → Problem, saying why", () => {
@@ -96,11 +89,8 @@ describe("packageStatus — the nine words (073, S1)", () => {
   // The furthest fact wins.
   it.each<[Partial<PackageFacts>, string]>([
     [{ shopStatus: "collected", collectionState: "picked_up", checkedInAtHub: true }, "at_hub"],
-    [{ shopStatus: "collected", checkedInAtHub: true, handedToCarrier: true }, "with_carrier"],
-    [{ shopStatus: "collected", handedToCarrier: true, arrived: true }, "delivered"],
     [{ shopStatus: "collected", arrived: true }, "delivered"],
     [{ shopStatus: "delivered", failedReason: "nobody_home" }, "delivered"],
-    [{ shopStatus: "collected", checkedInAtHub: true, failedReason: "nobody_home", handedToCarrier: true }, "problem"],
     [{ shopStatus: "collected", collectionState: "picked_up", deliveryState: "assigned", deliveryStopStatus: "en_route" }, "out_for_delivery"],
   ])("precedence %#", (facts, status) => {
     expect(at(facts).status).toBe(status);
@@ -111,20 +101,6 @@ describe("packageStatus — the nine words (073, S1)", () => {
   });
 });
 
-describe("reasonSeverity / reasonWords (073)", () => {
-  const all: ExclusionReason[] = [
-    "not_on_duty", "not_employable", "licence_expired", "no_vehicle",
-    "not_cleared", "no_refrigeration", "over_capacity", "cannot_meet_deadline",
-  ];
-
-  it("has plain words for every reason", () => {
-    for (const r of all) expect(reasonWords(r)).toMatch(/^[A-Z][a-z ]+/);
-  });
-
-  it("lets a person override only the area clearance and the deadline estimate", () => {
-    expect(all.filter((r) => reasonSeverity(r) === "concern").sort()).toEqual(["cannot_meet_deadline", "not_cleared"]);
-  });
-});
 
 /**
  * A courier order keeps the same nine words, and never borrows an Effy one. `packageStatus` does not
@@ -136,8 +112,6 @@ describe("packageStatus — a courier order's journey (079)", () => {
     ["ready at the shop", { shopStatus: "ready_for_pickup" }, "ready"],
     ["collected by an Effy driver", { shopStatus: "collected", collectionState: "picked_up", collectionDriver: "Ada" }, "with_driver"],
     ["checked in at the hub", { shopStatus: "collected", collectionState: "picked_up", checkedInAtHub: true }, "at_hub"],
-    ["handed to the courier", { shopStatus: "collected", collectionState: "picked_up", checkedInAtHub: true, handedToCarrier: true }, "with_carrier"],
-    ["arrived", { shopStatus: "collected", checkedInAtHub: true, handedToCarrier: true, arrived: true }, "delivered"],
   ];
 
   it.each(journey)("%s → %s", (_what, facts, status) => {
@@ -146,11 +120,6 @@ describe("packageStatus — a courier order's journey (079)", () => {
 
   it("never reads Out for delivery at any step: it is never on a delivery round", () => {
     expect(journey.map(([, facts]) => at(facts).status)).not.toContain("out_for_delivery");
-  });
-
-  it("With carrier names no driver", () => {
-    expect(at({ shopStatus: "collected", collectionState: "picked_up", collectionDriver: "Ada", checkedInAtHub: true, handedToCarrier: true }))
-      .toEqual({ status: "with_carrier", word: "With carrier", detail: null, driverName: null });
   });
 
   it("an Effy later-day package — never handed to a carrier — never reads With carrier", () => {
@@ -162,28 +131,6 @@ describe("packageStatus — a courier order's journey (079)", () => {
       { shopStatus: "delivered", arrived: true },
     ];
     expect(steps.map((f) => at(f).status)).toEqual(["with_driver", "at_hub", "at_hub", "out_for_delivery", "delivered"]);
-  });
-});
-
-/** A courier problem is a Problem until resolved; the furthest fact still wins. */
-describe("packageStatus — a courier problem (080)", () => {
-  const handed = { shopStatus: "collected", checkedInAtHub: true, handedToCarrier: true } as const;
-
-  it.each([
-    ["lost", "With the courier — lost"],
-    ["damaged", "With the courier — damaged"],
-    ["failed", "With the courier — delivery failed"],
-    ["returned", "With the courier — returned to sender"],
-  ])("an open %s → Problem, saying so", (problem, detail) => {
-    expect(at({ ...handed, courierProblem: problem })).toEqual({ status: "problem", word: "Problem", detail, driverName: null });
-  });
-
-  it("no open problem → With carrier, as before", () => {
-    expect(at({ ...handed, courierProblem: null }).status).toBe("with_carrier");
-  });
-
-  it("delivered after all wins over a problem", () => {
-    expect(at({ ...handed, courierProblem: "lost", arrived: true }).status).toBe("delivered");
   });
 });
 

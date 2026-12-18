@@ -6,7 +6,7 @@ import { candidateOf, type FixtureCandidate, melbourneContext, pricePromotions, 
 import { type Pricing, type PricingInput, PromotionCodeRefusedError, type PromotionPort } from "../promotions/pricing";
 import type { CartLineRow, CartRepository, ReorderCandidate, VariantStatusRow } from "./repository";
 import {
-  CartFullError, checkoutState, createCartService, dedupe, InsufficientStockError, OrderNotFoundError, payableCents,
+  CartFullError, checkoutState, createCartService, dedupe, OrderNotFoundError, payableCents,
   ProductNotFoundError, ProductUnavailableError,
 } from "./service";
 
@@ -18,9 +18,9 @@ const CUSTOMER = "cust-1";
 const NOW = new Date("2026-07-30T12:00:00Z");
 
 interface Product {
-  name: string; price: string; status?: string; tracked?: boolean; onHand?: number | null; shop?: string;
-  /** 114: units other shoppers' checkouts hold. */
-  held?: number;
+  name: string; price: string; status?: string; shop?: string;
+  /** A shelf count: the cart never reads it (133). */
+  onHand?: number;
 }
 
 /** An in-memory cart repository with the same observable rules as the real one. */
@@ -43,8 +43,7 @@ function world(products: Record<string, Product>, policy: Partial<CartPolicy> = 
       id: `line-${pid}`, product_id: pid, variant_id: pid, variant_label: null, age_restricted: false, variant_state: "active",
       pack_quantity: null, pack_unit: null, unit_basis: null,
       shop_id: p.shop ?? "shop-1", quantity: e.qty, name: p.name,
-      unit_price_amount: p.price, currency: "AUD", status: p.status ?? "active", stock_tracked: p.tracked ?? false,
-      stock_on_hand: p.tracked ? (p.onHand ?? 0) : null, stock_held: p.held ?? 0, storage_key: null, image_widths: null, unit_price_at_add: e.atAdd,
+      unit_price_amount: p.price, currency: "AUD", status: p.status ?? "active", storage_key: null, image_widths: null, unit_price_at_add: e.atAdd,
     };
   };
   const guard = (changeId: string, fn: () => void): boolean => {
@@ -68,7 +67,7 @@ function world(products: Record<string, Product>, policy: Partial<CartPolicy> = 
     }),
     variantStatus: async (pid): Promise<VariantStatusRow | null> => {
       const p = products[pid];
-      return p ? { product_id: pid, status: p.status ?? "active", variant_state: "active", price_amount: p.price, stock_tracked: p.tracked ?? false, stock_on_hand: p.tracked ? (p.onHand ?? 0) : null, stock_held: p.held ?? 0 } : null;
+      return p ? { product_id: pid, status: p.status ?? "active", variant_state: "active", price_amount: p.price } : null;
     },
     variantSnapshots: async (ids) => ids.filter((i) => products[i]).map((i) => ({ ...row(i, { qty: 0, atAdd: null }), id: "" })),
     orderItemsForReorder: async (customerId, orderId) => {
@@ -186,21 +185,20 @@ describe("reading the cart", () => {
     expect(cart.notices).toContainEqual({ productId: B, variantId: B, kind: "unavailable", detail: "Sourdough is unavailable right now" });
   });
 
-  it("says OUT OF STOCK when the shelf is empty - a different sentence from 'unavailable'", async () => {
-    const w = world({ [A]: { ...milk, tracked: true, onHand: 0 } });
+  it("133: a warehouse not selling today reads as unavailable today - never out of stock, never the warehouse", async () => {
+    const w = world({ [A]: { ...milk, status: "shop_closed" } });
     w.seedAtAdd(A, "4.50", 1);
     const cart = await w.svc.get(CUSTOMER);
-    expect(cart.notices[0]?.detail).toBe("Oat Milk is out of stock");
+    expect(cart.notices[0]?.detail).toBe("Oat Milk is unavailable today");
     expect(cart.checkout).toMatchObject({ allowed: false, blockedReason: "no_payable_items" });
   });
 
-  it("caps the presented quantity at stock so the line still adds up, and tells the shopper", async () => {
-    const w = world({ [A]: { ...milk, tracked: true, onHand: 2 } });
+  it("133: the shelf never caps a line - the warehouse buys what it lacks", async () => {
+    const w = world({ [A]: { ...milk, onHand: 0 } });
     w.seedAtAdd(A, "4.50", 5);
     const cart = await w.svc.get(CUSTOMER);
-    expect(cart.lines[0]).toMatchObject({ quantity: 2, lineSubtotalAmount: "9.00", available: true });
-    expect(cart.notices).toEqual([{ productId: A, variantId: A, kind: "quantity_clamped", detail: "Only 2 of Oat Milk available" }]);
-    expect(w.cart.get(A)?.qty).toBe(5); // the stored row is untouched: if stock returns, so does the 5
+    expect(cart.lines[0]).toMatchObject({ quantity: 5, lineSubtotalAmount: "22.50", available: true });
+    expect(cart.notices).toEqual([]);
   });
 
   it("sweeps an archived line, reports it, and advances the revision by one", async () => {
@@ -246,27 +244,10 @@ describe("add", () => {
     await expect(w.svc.add(CUSTOMER, B, "c", 1)).rejects.toBeInstanceOf(ProductUnavailableError);
   });
 
-  it("checks stock against the RESULTING quantity, not the increment, and says how many there are", async () => {
-    const w = world({ [A]: { ...milk, tracked: true, onHand: 5 } });
+  it("133: any quantity up to the line limit, whatever the shelf holds", async () => {
+    const w = world({ [A]: { ...milk, onHand: 1 } });
     await w.svc.add(CUSTOMER, A, "c1", 4);
-    const err = await w.svc.add(CUSTOMER, A, "c2", 2).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(InsufficientStockError);
-    expect((err as InsufficientStockError).available).toBe(5);
-    expect(w.cart.get(A)?.qty).toBe(4);
-  });
-
-  it("114: 'only N available' counts what other shoppers' checkouts hold", async () => {
-    const w = world({ [A]: { ...milk, tracked: true, onHand: 5, held: 3 } });
-    const err = await w.svc.add(CUSTOMER, A, "c1", 3).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(InsufficientStockError);
-    expect((err as InsufficientStockError).available).toBe(2);
-    await w.svc.add(CUSTOMER, A, "c2", 2);
-    expect(w.cart.get(A)?.qty).toBe(2);
-  });
-
-  it("114: everything held reads as out of stock, never as someone else holding it", async () => {
-    const w = world({ [A]: { ...milk, tracked: true, onHand: 2, held: 2 } });
-    await expect(w.svc.add(CUSTOMER, A, "c1", 1)).rejects.toBeInstanceOf(ProductUnavailableError);
+    expect((await w.svc.add(CUSTOMER, A, "c2", 3)).lines[0]?.quantity).toBe(7);
   });
 
   it("clamps to the per-line ceiling and says so", async () => {
@@ -298,10 +279,10 @@ describe("set quantity, remove, clear", () => {
     expect((await w.svc.setQty(CUSTOMER, A, "", 0)).lines).toEqual([]);
   });
 
-  it("refuses to set more than the shop has", async () => {
-    const w = world({ [A]: { ...milk, tracked: true, onHand: 2 } });
+  it("133: sets more than the shelf holds", async () => {
+    const w = world({ [A]: { ...milk, onHand: 2 } });
     await w.svc.add(CUSTOMER, A, "c1", 1);
-    await expect(w.svc.setQty(CUSTOMER, A, "", 3)).rejects.toBeInstanceOf(InsufficientStockError);
+    expect((await w.svc.setQty(CUSTOMER, A, "", 3)).lines[0]?.quantity).toBe(3);
   });
 
   it("removing something not in the cart is a no-op, not an error", async () => {
@@ -378,7 +359,7 @@ describe("reorder", () => {
   const order = (items: Partial<ReorderCandidate>[]) =>
     items.map((i, n): ReorderCandidate => {
       const pid = i.product_id ?? id(n + 1);
-      return { product_id: pid, variant_id: pid, variant_label: null, quantity: 1, name: `Item ${n + 1}`, status: "active", variant_state: "active", stock_tracked: false, stock_on_hand: null, stock_held: 0, ...i };
+      return { product_id: pid, variant_id: pid, variant_label: null, quantity: 1, name: `Item ${n + 1}`, status: "active", variant_state: "active", ...i };
     });
 
   it("someone else's order and a missing order are the SAME not-found", async () => {
@@ -538,15 +519,12 @@ describe("dedupe / payableCents", () => {
     expect([...qty]).toEqual([[B, 5], [A, 99]]);
   });
 
-  it("payableCents counts only what can be bought, at the quantity that can be supplied", () => {
+  it("payableCents counts only what can be bought, at the quantity asked for", () => {
     const row = (over: Partial<CartLineRow>): CartLineRow => ({
       id: "l", product_id: A, variant_id: A, variant_label: null, age_restricted: false, variant_state: "active", pack_quantity: null, pack_unit: null, unit_basis: null,
       shop_id: "s", quantity: 2, name: "n", unit_price_amount: "10.00", currency: "AUD",
-      status: "active", stock_tracked: false, stock_on_hand: null, stock_held: 0, storage_key: null, image_widths: null, unit_price_at_add: null, ...over,
+      status: "active", storage_key: null, image_widths: null, unit_price_at_add: null, ...over,
     });
-    expect(payableCents([row({}), row({ status: "unavailable" }), row({ stock_tracked: true, stock_on_hand: 1, quantity: 5 })])).toBe(2000 + 1000);
-    // 114: other shoppers' live holds come off what can be supplied; all held = nothing payable.
-    expect(payableCents([row({ stock_tracked: true, stock_on_hand: 5, stock_held: 3, quantity: 4 })])).toBe(2000);
-    expect(payableCents([row({ stock_tracked: true, stock_on_hand: 2, stock_held: 2, quantity: 1 })])).toBe(0);
+    expect(payableCents([row({}), row({ status: "unavailable" }), row({ status: "shop_closed" }), row({ quantity: 5 })])).toBe(2000 + 5000);
   });
 });

@@ -4,9 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 async function colombo() {
   vi.resetModules();
   vi.stubEnv("OPERATING_TZ", "Asia/Colombo");
-  const zone = await import("./collection-deadline");
-  const { melbourneDate } = await import("../delivery/schedule");
-  const { OPERATING_CITY } = await import("@effy/shared-types");
+  const zone = await import("./operating-time");
+  const { melbourneDate, OPERATING_CITY } = await import("@effy/shared-types");
   return { ...zone, melbourneDate, OPERATING_CITY };
 }
 

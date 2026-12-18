@@ -11,7 +11,6 @@ export { factsOf } from "./facts";
 export { customerStageOf, orderStageOf, orderStages } from "./customer-stage";
 import { factsOf } from "./facts";
 export { PACKAGE_STATUS_FACTS, type PackageStatusFactsRow } from "./sql";
-export { reasonSeverity, reasonWords, type ReasonSeverity } from "./severity";
 
 
 /** The status of each package, by id, in one query. `audience: "shop"` strips driver names. */

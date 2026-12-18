@@ -39,14 +39,13 @@ export type RefundReason =
   /** Pairs with the `unplaced` kind (113). */
   | "order_abandoned"
 
-/** A refund's reason in words (the activity logs, 104). `courier_override` is the back-office move's compensation (081). */
-export const REFUND_REASON_WORDS: Readonly<Record<RefundReason | "courier_override", string>> = {
+/** A refund's reason in words (the activity logs, 104). */
+export const REFUND_REASON_WORDS: Readonly<Record<RefundReason, string>> = {
   item_not_supplied: "Item not supplied",
   item_unusable: "Item damaged, spoiled or incorrect",
   order_cancelled: "Order cancelled",
   goodwill: "Goodwill",
   external: "Refunded outside Effy",
-  courier_override: "Moved to courier delivery",
   order_abandoned: "Payment after the order closed",
 }
 

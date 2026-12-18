@@ -76,13 +76,6 @@ locals {
       threshold = 3
       stops     = "Order receipts are queuing and not being emailed. Paid orders are unaffected; customers are not getting their receipt."
     }
-    wave-planner = {
-      function  = "effy-edge-fleet-${var.env}-planWavesScheduled"
-      period    = 300
-      periods   = 3
-      threshold = 1
-      stops     = "Collection and delivery work is not being assigned to drivers. Packages that become ready stay unplanned, and the dispatch alarms cannot see it because this function is what reports them."
-    }
     attention-evaluate = {
       function  = "effy-edge-shop-${var.env}-attentionEvaluate"
       period    = 300
@@ -110,13 +103,6 @@ locals {
       periods   = 2
       threshold = 1
       stops     = "The age of the product review queue is no longer being measured, so the stale-review alarm cannot fire."
-    }
-    courier-late-sweep = {
-      function  = "effy-edge-orders-${var.env}-courierLateSweep"
-      period    = 1800
-      periods   = 2
-      threshold = 1
-      stops     = "080 - late courier parcels (at the hub, at a supplier, with the courier) are no longer being counted, so the courier-late alarms cannot fire on a real parcel (they will fire on the missing data instead)."
     }
     # 130 - the staff emails about card disputes (opened, reminders, outcome).
     dispute-mail = {

@@ -141,7 +141,7 @@ export function SavedList({ initial, listId = DEFAULT_LIST_ID }: { initial: Save
             icon={Heart}
             className="py-16"
             title="Nothing saved yet"
-            description="Tap the heart on anything you want to keep an eye on. We'll show you when the price drops or it comes back in stock. Saved before signing in? Those stay on this device until you sign in."
+            description="Tap the heart on anything you want to keep an eye on. We'll show you when the price drops or it's available again. Saved before signing in? Those stay on this device until you sign in."
             action={{ label: "Start shopping", href: "/search" }}
           />
         ) : (

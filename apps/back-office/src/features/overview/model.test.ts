@@ -1,53 +1,31 @@
 import { describe, expect, it } from "vitest"
 
-import type { DeliverySlotDTO, DispatchWindowDTO, PackageStatus } from "@effy/shared-types"
+import type { PackageStatus } from "@effy/shared-types"
 
 import {
   ageWords,
-  axisOf,
   briefOf,
   clockWords,
   comingUp,
+  cutoffToday,
+  stillToGo,
   tiersOf,
-  windowLines,
   type AttentionRow,
   type BriefInput,
-  type WindowLine,
+  type DayPackages,
 } from "./model"
 
-// 2026-11-05 is a Thursday; Melbourne is UTC+11 in November.
-const at = (hhmm: string) => new Date(`2026-11-05T${hhmm}:00+11:00`).getTime()
-const iso = (hhmm: string) => new Date(at(hhmm)).toISOString()
-
-const slot = (start: string, end: string, cutoff: string, over: Partial<DeliverySlotDTO> = {}): DeliverySlotDTO => ({
-  id: `${start}-${end}`,
-  startTime: `${start}:00`,
-  endTime: `${end}:00`,
-  cutoffTime: `${cutoff}:00`,
-  capacity: 50,
-  status: "active",
-  bookedToday: 0,
-  overCapacityToday: 0,
-  updatedAt: iso("08:00"),
+const day = (over: Partial<Record<PackageStatus, number>> = {}): DayPackages => ({
+  preparing: 0,
+  ready: 0,
+  with_driver: 0,
+  at_hub: 0,
+  out_for_delivery: 0,
+  with_carrier: 0,
+  delivered: 0,
+  problem: 0,
+  cancelled: 0,
   ...over,
-})
-
-const parcel = (status: PackageStatus) => ({
-  packageId: Math.random().toString(36),
-  orderId: "o",
-  orderNumber: "EF-1",
-  status: { status, word: status, detail: null, driverName: null },
-  collectLate: false,
-  coldOvernight: false,
-  group: null,
-})
-
-const win = (start: string, end: string, statuses: PackageStatus[], driver?: string): DispatchWindowDTO => ({
-  windowStart: iso(start),
-  windowEnd: iso(end),
-  label: "",
-  rounds: driver ? [{ roundId: "r", driver: { id: "d", name: driver }, opensAt: null, parcels: statuses.length }] : [],
-  parcels: statuses.map(parcel),
 })
 
 describe("words for time", () => {
@@ -65,186 +43,60 @@ describe("words for time", () => {
   })
 })
 
-describe("windowLines", () => {
-  const slots = [slot("09", "11", "07", { bookedToday: 40, capacity: 40 }), slot("14", "16", "12", { bookedToday: 12 })]
-
-  it("joins each window to its parcels and counts them by where they are", () => {
-    const lines = windowLines({
-      slots,
-      windows: [win("09:00", "11:00", ["delivered", "delivered", "out_for_delivery", "problem", "cancelled"], "Ann")],
-      date: "2026-11-05",
-      isToday: true,
-      now: at("10:00"),
-    })
-    expect(lines).toHaveLength(2)
-    const [first, second] = lines
-    expect(first!.counts).toEqual({ delivered: 2, out: 1, atHub: 0, earlier: 0, problem: 1 })
-    expect(first!.packages).toBe(4)
-    expect(first!.full).toBe(true)
-    expect(first!.round?.driverName).toBe("Ann")
-    expect(first!.state?.status).toBe("problem")
-    expect(first!.cutoff).toBe(7)
-    expect(second!.booked).toBe(12)
-    expect(second!.packages).toBe(0)
+describe("the delivery day (133)", () => {
+  const settings = { cutoffTime: "11:00", closedWeekdays: [7], closedDates: [{ day: "2026-12-25" }] }
+  it("reads today's cut-off, or none on a closed weekday or a closed date", () => {
+    expect(cutoffToday(settings, "2026-12-18")).toBe(11) // a Friday
+    expect(cutoffToday(settings, "2026-12-20")).toBeNull() // a Sunday
+    expect(cutoffToday(settings, "2026-12-25")).toBeNull()
   })
-
-  it("says a window is behind only once its end has passed with packages not delivered", () => {
-    const run = (now: string) =>
-      windowLines({
-        slots,
-        windows: [win("09:00", "11:00", ["delivered", "at_hub"])],
-        date: "2026-11-05",
-        isToday: true,
-        now: at(now),
-      })[0]!
-    expect(run("10:30").lateMin).toBeNull()
-    expect(run("11:42").lateMin).toBe(42)
-  })
-
-  it("reads a later day's bookings from that day's load", () => {
-    const later = windowLines({
-      slots: [slot("09", "11", "07", { load: [{ date: "2026-11-06", booked: 9, overCapacity: 0 }] })],
-      windows: [],
-      date: "2026-11-06",
-      isToday: false,
-      now: at("10:00"),
-    })
-    expect(later[0]!.booked).toBe(9)
-    expect(later[0]!.lateMin).toBeNull()
-  })
-
-  it("keeps a window that has parcels but no active slot", () => {
-    const lines = windowLines({
-      slots: [],
-      windows: [win("18:00", "20:00", ["preparing"])],
-      date: "2026-11-05",
-      isToday: true,
-      now: at("10:00"),
-    })
-    expect(lines).toHaveLength(1)
-    expect(lines[0]!.start).toBe(18)
-    expect(lines[0]!.capacity).toBeNull()
+  it("counts what is still to deliver: neither delivered nor cancelled", () => {
+    expect(stillToGo(day({ preparing: 2, out_for_delivery: 1, delivered: 5, cancelled: 1, problem: 1 }))).toBe(4)
   })
 })
-
-describe("axisOf", () => {
-  it("runs from 7 am to the last window, earlier when now is earlier", () => {
-    expect(axisOf([], 10).from).toBe(7)
-    expect(axisOf([], 5.5).from).toBe(5)
-    expect(axisOf([], 10).to).toBe(21)
-  })
-})
-
-const line = (over: Partial<WindowLine>): WindowLine => ({
-  key: "k",
-  anyTime: false,
-  start: 14,
-  end: 16,
-  cutoff: 12,
-  cutoffWords: "12 pm",
-  booked: 10,
-  capacity: 50,
-  full: false,
-  counts: { delivered: 0, out: 0, atHub: 0, earlier: 10, problem: 0 },
-  packages: 10,
-  state: null,
-  round: null,
-  lateMin: null,
-  ...over,
-})
-
-const base: BriefInput = {
-  onDuty: 3,
-  needDriver: 0,
-  unsafeDrivers: [],
-  failedOpen: 0,
-  runsWaiting: 0,
-  windows: [line({})],
-  nextRunH: 14.5,
-  firstRunH: 8.5,
-  nowH: 13.7,
-  failed: [],
-}
-const text = (b: ReturnType<typeof briefOf>) => [...b.lead, ...b.rest].map((p) => p.text).join("")
 
 describe("briefOf", () => {
-  it("keeps the old callout's words when nobody is on duty and work is waiting", () => {
-    const b = briefOf({ ...base, onDuty: 0, needDriver: 12 })
+  const base: BriefInput = { onDuty: 2, today: day(), cutoffH: 11, nowH: 14, failed: [] }
+
+  it("says nothing moves when packages are due and nobody is on duty after the cut-off", () => {
+    const b = briefOf({ ...base, onDuty: 0, today: day({ ready: 3 }) })
+    expect(b).toMatchObject({ tone: "bad", stopped: true, label: "Nothing is moving" })
+    expect(b.lead.map((p) => p.text).join("")).toBe("Nobody is on duty, and 3 packages are due today.")
+  })
+
+  it("puts problems first", () => {
+    const b = briefOf({ ...base, today: day({ problem: 1, delivered: 4 }) })
     expect(b.tone).toBe("bad")
-    expect(b.stopped).toBe(true)
-    expect(text(b)).toBe(
-      "Nobody is on duty, and 12 packages are waiting for a driver.Nothing will move until someone goes on duty in the driver app. Back-office can’t put a driver on duty.",
-    )
-    expect(b.lead[1]).toEqual({ text: "12 packages", to: "/orders/assignments" })
+    expect(b.lead.map((p) => p.text).join("")).toBe("1 package for today has a problem.")
   })
 
-  it("leads with the windows behind, then what stops work, each figure a link", () => {
-    const b = briefOf({
-      ...base,
-      needDriver: 7,
-      unsafeDrivers: ["Ben Okafor"],
-      windows: [line({ lateMin: 42 }), line({}), line({})],
-    })
-    expect(b.tone).toBe("bad")
-    expect(text(b)).toBe(
-      "One of three windows is behind.7 packages have no driver before the 2:30 pm run and Ben Okafor’s vehicle failed its check.",
-    )
-    expect(b.rest.filter((p) => p.to).map((p) => p.to)).toEqual(["/orders/assignments", "/exceptions"])
-  })
-
-  it("counts the things that need a person when no window is behind", () => {
-    expect(text(briefOf({ ...base, failedOpen: 1 }))).toBe(
-      "One thing needs you now.1 failed delivery needs a decision.",
-    )
-  })
-
-  it("is quiet before the first window with nobody on duty yet", () => {
-    const b = briefOf({ ...base, onDuty: 0, nowH: 6.8, windows: [line({ start: 9, end: 11 })] })
+  it("is quiet before the cut-off with nobody on duty", () => {
+    const b = briefOf({ ...base, onDuty: 0, nowH: 8, today: day({ preparing: 2 }) })
     expect(b.tone).toBe("quiet")
-    expect(text(b)).toBe(
-      "A quiet start.10 packages are booked for today. The first collection run is at 8:30 am. Nobody is on duty yet.",
+    expect(b.rest.map((p) => p.text).join("")).toContain("orders close at 11 am")
+  })
+
+  it("is on track otherwise, and says so on a day Effy does not deliver", () => {
+    expect(briefOf({ ...base, today: day({ delivered: 3, out_for_delivery: 1 }) }).rest.map((p) => p.text).join("")).toBe(
+      "3 of 4 packages for today delivered.",
     )
+    expect(briefOf({ ...base, cutoffH: null }).rest[0]!.text).toBe("Effy does not deliver today.")
   })
 
-  it("says the day is on track when nothing needs anyone", () => {
-    const b = briefOf({
-      ...base,
-      windows: [line({ counts: { delivered: 4, out: 0, atHub: 0, earlier: 6, problem: 0 } })],
-    })
-    expect(b.tone).toBe("good")
-    expect(text(b)).toBe("Nothing needs you right now.4 of 10 packages delivered, and every window is on track.")
-  })
-
-  it("never says all is well when a read failed: it names what could not be checked", () => {
-    const b = briefOf({ ...base, failed: ["refunds", "courier parcels"] })
+  it("names the reads that failed, and never says all is well", () => {
+    const b = briefOf({ ...base, failed: ["refunds"] })
     expect(b.tone).toBe("warn")
-    expect(b.label).toBe("Part of this page couldn’t load")
-    expect(text(b)).toContain("Refunds and courier parcels couldn’t be checked just now.")
+    expect(b.rest.at(-1)!.text).toContain("Refunds couldn’t be checked just now.")
   })
 })
 
 describe("comingUp", () => {
-  it("lists the next three things on the clock: window starts, last orders and runs", () => {
-    const items = comingUp({
-      windows: [
-        line({ start: 14, end: 16, cutoff: 12, round: { driverName: "Dev Patel", more: 0, opensAt: null } }),
-        line({ start: 16, end: 18, cutoff: 14.5, booked: 34 }),
-      ],
-      runs: [
-        { at: 8.5, next: false },
-        { at: 14.5, next: true },
-      ],
-      nextRun: { shops: 5, packages: 26 },
-      nowH: 13.7,
-    })
-    expect(items.map((i) => i.title)).toEqual([
-      "2 pm – 4 pm window starts",
-      "Last orders for 4 pm – 6 pm",
-      "Next collection run",
+  it("shows the cut-off while it is ahead, and nothing after it or on a closed day", () => {
+    expect(comingUp({ cutoffH: 11, booked: 4, nowH: 9 })).toEqual([
+      { title: "Orders close for today", detail: "4 packages booked so far", at: 11 },
     ])
-    expect(items[0]!.detail).toBe("Dev Patel has the round")
-    expect(items[1]!.detail).toBe("34 of 50 booked")
-    expect(items[2]!.detail).toBe("2:30 pm · 5 shops, 26 packages")
+    expect(comingUp({ cutoffH: 11, booked: 4, nowH: 12 })).toEqual([])
+    expect(comingUp({ cutoffH: null, booked: 0, nowH: 9 })).toEqual([])
   })
 })
 

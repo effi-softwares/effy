@@ -3,7 +3,8 @@ import {
 } from "@effy/edge-shared";
 import { CourierNotPurchasableError } from "@effy/edge-shared/delivery";
 import { InsufficientPointsError } from "@effy/edge-shared/points";
-import { COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE, REVIEW_POINTS_ONLY_SENTENCE, DELIVERY_FEE_CHANGED_CODE, PROMOTIONS_CHANGED_CODE, DELIVERY_FEE_WORDS, DELIVERY_WINDOW_WORDS, ADDRESS_PHONE_WORDS, PHONE_REQUIRED_CODE, STOCK_CHANGED_CODE, STOCK_CHANGED_MESSAGE } from "@effy/shared-types";
+import { COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE, REVIEW_POINTS_ONLY_SENTENCE, DELIVERY_FEE_CHANGED_CODE, PROMOTIONS_CHANGED_CODE, DELIVERY_FEE_WORDS, DELIVERY_DAY_WORDS, ADDRESS_PHONE_WORDS, PHONE_REQUIRED_CODE, ITEM_UNAVAILABLE_CODE, ITEM_UNAVAILABLE_MESSAGE } from "@effy/shared-types";
+import type { DeliveryChoiceRefusalCode } from "@effy/shared-types";
 import type { APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 
 import { DeliveryChoiceError } from "./delivery-choice";
@@ -12,16 +13,17 @@ import {
   PaymentMethodNotFoundError, PhoneRequiredError, PointsCardRemainderTooSmallError, PointsExceedTotalError, ReviewPointsOnlyError,
 } from "./service";
 
-const CHOICE_DETAIL = {
-  slot_required: "choose a delivery time",
-  slot_unavailable: "that delivery time is no longer available - choose another",
-  date_unavailable: "that delivery day is no longer available - choose another",
-  no_windows_available: DELIVERY_WINDOW_WORDS.noWindows,
+/** The customer's sentence for each refusal; the fresh quote in the body says what is offered now. */
+const CHOICE_DETAIL: Record<DeliveryChoiceRefusalCode, string> = {
+  delivery_day_changed: DELIVERY_DAY_WORDS.dayChanged,
+  day_full: DELIVERY_DAY_WORDS.dayFull,
+  no_delivery_day: DELIVERY_DAY_WORDS.noDeliveryDay,
+  courier_not_accepted: "accept courier delivery to continue",
   // The address's delivery type is not what the screen showed; the fresh quote says which it is.
   delivery_type_changed: "how this order is delivered has changed - check the delivery option and try again",
-} as const;
+};
 
-/** For a window or day no longer offered, with a fresh quote when one could be computed. */
+/** For a day or delivery type no longer offered, with a fresh quote when one could be computed. */
 export function deliveryChoiceRefused(scope: RequestScope, err: DeliveryChoiceError, quote: unknown | null): APIGatewayProxyStructuredResultV2 {
   return {
     statusCode: 409,
@@ -60,15 +62,15 @@ export function promotionsChanged(scope: RequestScope, cart: unknown | null): AP
   };
 }
 
-/** 114: the lines shown are not what can be sold and held now. Nothing was charged; the current cart says what changed. */
-export function stockChanged(scope: RequestScope, cart: unknown | null): APIGatewayProxyStructuredResultV2 {
+/** The lines shown are not what can be sold now. Nothing was charged; the current cart says what changed. */
+export function itemUnavailable(scope: RequestScope, cart: unknown | null): APIGatewayProxyStructuredResultV2 {
   return {
     statusCode: 409,
     headers: { "content-type": "application/problem+json", "x-request-id": scope.requestId },
     body: JSON.stringify({
       type: ProblemType.Conflict, title: "Your cart changed", status: 409,
-      detail: STOCK_CHANGED_MESSAGE,
-      instance: scope.instance, request_id: scope.requestId, code: STOCK_CHANGED_CODE,
+      detail: ITEM_UNAVAILABLE_MESSAGE,
+      instance: scope.instance, request_id: scope.requestId, code: ITEM_UNAVAILABLE_CODE,
       ...(cart ? { cart } : {}),
     }),
   };
@@ -83,8 +85,8 @@ export function checkoutError(scope: RequestScope, err: unknown, what: string): 
   if (err instanceof PhoneRequiredError) return refused(scope, 422, PHONE_REQUIRED_CODE, ADDRESS_PHONE_WORDS.needed, { code: PHONE_REQUIRED_CODE });
   // The request is well formed, nobody delivers to the address.
   if (err instanceof NotServiceableError || err instanceof CourierNotPurchasableError) {
-    // A courier-only address reaching here is an invariant breach; the log says so.
-    if (err instanceof CourierNotPurchasableError) scope.log.error({ err: err.message }, "checkout: courier coverage reached the quote before courier ordering exists");
+    // Coverage said courier but no courier plan prices it (a race with staff); the log says so.
+    if (err instanceof CourierNotPurchasableError) scope.log.error({ err: err.message }, "checkout: courier coverage with no courier plan in force");
     return refused(scope, 422, COVERAGE_REFUSAL_CODE, COVERAGE_REFUSAL_SENTENCE, { code: COVERAGE_REFUSAL_CODE });
   }
   if (err instanceof BelowMinimumError) {

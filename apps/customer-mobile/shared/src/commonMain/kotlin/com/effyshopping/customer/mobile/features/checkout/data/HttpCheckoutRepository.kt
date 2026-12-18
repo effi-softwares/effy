@@ -5,7 +5,7 @@ import com.effyshopping.customer.mobile.commerce.contract.DeliveryChoiceRefusalD
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryChoiceRefused
 import com.effyshopping.customer.mobile.features.checkout.domain.DeliveryFeeChanged
 import com.effyshopping.customer.mobile.features.checkout.domain.PromotionsChanged
-import com.effyshopping.customer.mobile.features.checkout.domain.StockChanged
+import com.effyshopping.customer.mobile.features.checkout.domain.ItemUnavailable
 import com.effyshopping.customer.mobile.features.checkout.domain.PhoneRequired
 import com.effyshopping.customer.mobile.features.addresses.domain.AddressPhone
 import com.effyshopping.customer.mobile.features.checkout.domain.PointsRefusal
@@ -42,7 +42,7 @@ class HttpCheckoutRepository(private val edge: HttpClient) : CheckoutRepository,
 
     override suspend fun createIntent(order: PlaceOrder): CheckoutIntent = request {
         val response = edge.post("commerce/v1/checkout/intent") { setBody(order.toRequest()) }
-        // A 409 carrying one of the three delivery-choice codes is a named refusal with the
+        // A 409 carrying one of the delivery codes is a named refusal with the
         // options as they stand now. Read before the generic mapping, which turns every 409 into an
         // unrelated account error; a 409 that is not one of ours still falls through to it.
         if (response.status == HttpStatusCode.Conflict || response.status == HttpStatusCode.UnprocessableEntity) {
@@ -51,8 +51,8 @@ class HttpCheckoutRepository(private val edge: HttpClient) : CheckoutRepository,
             // The delivery total is not the one shown; the body carries the fresh quote.
             if (response.status == HttpStatusCode.Conflict) feeChangedOrNull(body)?.let { throw it }
             if (response.status == HttpStatusCode.Conflict) promotionsChangedOrNull(body)?.let { throw it }
-            // 114: the cart changed while paying; nothing was held or charged.
-            if (response.status == HttpStatusCode.Conflict) stockChangedOrNull(body)?.let { throw it }
+            // A line went off sale while paying; nothing was charged.
+            if (response.status == HttpStatusCode.Conflict) itemUnavailableOrNull(body)?.let { throw it }
             // A points refusal, with the most the server would take when it said.
             pointsRefusalOrNull(body)?.let { throw it }
             // The delivery address has no phone a driver can call.
@@ -95,7 +95,7 @@ class HttpCheckoutRepository(private val edge: HttpClient) : CheckoutRepository,
             throw e
         } catch (e: PromotionsChanged) {
             throw e
-        } catch (e: StockChanged) {
+        } catch (e: ItemUnavailable) {
             throw e
         } catch (e: PhoneRequired) {
             throw e
@@ -147,11 +147,11 @@ internal fun promotionsChangedOrNull(body: String): PromotionsChanged? = runCatc
     PromotionsChanged()
 }.getOrNull()
 
-/** 114: decode a "stock changed" refusal, or null when the body is some other conflict. */
-internal fun stockChangedOrNull(body: String): StockChanged? = runCatching {
+/** 133: decode an "item unavailable" refusal, or null when the body is some other conflict. */
+internal fun itemUnavailableOrNull(body: String): ItemUnavailable? = runCatching {
     val dto = refusalJson.decodeFromString(FeeChangedBody.serializer(), body)
-    if (dto.code != "stock_changed") return@runCatching null
-    StockChanged()
+    if (dto.code != "item_unavailable") return@runCatching null
+    ItemUnavailable()
 }.getOrNull()
 
 /** Decode a "phone required" refusal, or null when the body is some other refusal. */

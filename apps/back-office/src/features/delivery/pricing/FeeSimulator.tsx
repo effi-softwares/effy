@@ -1,34 +1,33 @@
 import { useState } from "react"
 
-import { useQuery } from "@tanstack/react-query"
-
 import { DELIVERY_FEE_LINE_LABEL, type FeePlanKind, type FeePlanDTO, type FeeSimulationDTO } from "@effy/shared-types"
-import {
-  Button,
-  Checkbox,
-  Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@effy/design-system/ui"
+import { Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@effy/design-system/ui"
 
-import { slotsQuery, useSimulateFee } from "../queries"
+import { useSimulateFee } from "../queries"
 import { pricingError } from "./gapText"
 
+const signed = (amount: string) => (amount.startsWith("-") ? `−$${amount.slice(1)}` : `$${amount}`)
+
+/**
+ * Try a plan with the engine checkout uses. Effy: a listed postcode (its distance) or a distance typed in, and the whole
+ * order's weight; courier: one weight per warehouse. Beside an Effy fee, the cost per drop and the margin (F5).
+ */
 export function FeeSimulator({ plans, kind }: { plans: FeePlanDTO[]; kind: FeePlanKind }) {
-  const slots = useQuery({ ...slotsQuery(), enabled: kind === "effy" })
   const simulate = useSimulateFee()
   const [planId, setPlanId] = useState("")
-  const [postcode, setPostcode] = useState("")
+  const [where, setWhere] = useState("")
   const [kg, setKg] = useState("1")
   const [basket, setBasket] = useState("50.00")
-  const [slotId, setSlotId] = useState("")
-  const [today, setToday] = useState(true)
   const [result, setResult] = useState<FeeSimulationDTO | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const isPostcode = /^\d{4}$/.test(where.trim())
+  const weights = kg
+    .split(",")
+    .map((w) => w.trim())
+    .filter(Boolean)
+    .map((w) => Math.round(Number(w) * 1000))
+  const canRun = kind === "effy" ? where.trim() !== "" : weights.length > 0 && weights.every((g) => g > 0)
 
   async function run(e: React.FormEvent) {
     e.preventDefault()
@@ -36,15 +35,17 @@ export function FeeSimulator({ plans, kind }: { plans: FeePlanDTO[]; kind: FeePl
     setResult(null)
     try {
       setResult(
-        await simulate.mutateAsync({
-          planId: planId || null,
-          postcode: postcode.trim(),
-          grams: Math.round(Number(kg) * 1000),
-          basketAmount: Number(basket || "0").toFixed(2),
-          slotId: kind === "effy" && slotId ? slotId : null,
-          windowIsToday: kind === "effy" && slotId !== "" && today,
-          ...(kind === "courier" ? { forceKind: "courier" as const } : {}),
-        }),
+        await simulate.mutateAsync(
+          kind === "effy"
+            ? {
+                kind,
+                planId: planId || null,
+                ...(isPostcode ? { postcode: where.trim() } : { km: where.trim() }),
+                grams: weights[0] ?? 0,
+                basketAmount: Number(basket || "0").toFixed(2),
+              }
+            : { kind, planId: planId || null, warehouseGrams: weights, basketAmount: Number(basket || "0").toFixed(2) },
+        ),
       )
     } catch (err) {
       setError(pricingError(err))
@@ -77,18 +78,14 @@ export function FeeSimulator({ plans, kind }: { plans: FeePlanDTO[]; kind: FeePl
           </Select>
         </div>
         <div className="grid grid-cols-3 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="sim-postcode">Postcode</Label>
-            <Input
-              id="sim-postcode"
-              inputMode="numeric"
-              maxLength={4}
-              value={postcode}
-              onChange={(e) => setPostcode(e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="sim-kg">Weight (kg)</Label>
+          {kind === "effy" ? (
+            <div className="space-y-2">
+              <Label htmlFor="sim-where">Postcode or km</Label>
+              <Input id="sim-where" inputMode="decimal" value={where} onChange={(e) => setWhere(e.target.value)} />
+            </div>
+          ) : null}
+          <div className={kind === "effy" ? "space-y-2" : "col-span-2 space-y-2"}>
+            <Label htmlFor="sim-kg">{kind === "effy" ? "Weight (kg)" : "Each shop's weight (kg, comma separated)"}</Label>
             <Input id="sim-kg" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} />
           </div>
           <div className="space-y-2">
@@ -96,44 +93,7 @@ export function FeeSimulator({ plans, kind }: { plans: FeePlanDTO[]; kind: FeePl
             <Input id="sim-basket" inputMode="decimal" value={basket} onChange={(e) => setBasket(e.target.value)} />
           </div>
         </div>
-        {kind === "effy" ? (
-          <div className="grid grid-cols-2 items-end gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="sim-window">Window</Label>
-              <Select
-                value={slotId || "__none"}
-                onValueChange={(raw) => {
-                  const next = raw === "__none" ? "" : raw
-                  setSlotId(next)
-                }}
-              >
-                <SelectTrigger id="sim-window" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">None - a later day</SelectItem>
-                  {(slots.data ?? [])
-                    .filter((s) => !s.anyTime)
-                    .map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.startTime}–{s.endTime}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex h-9 items-center gap-2">
-              <Checkbox
-                id="sim-today"
-                checked={today}
-                disabled={!slotId}
-                onCheckedChange={(v) => setToday(v === true)}
-              />
-              <Label htmlFor="sim-today">The window is today</Label>
-            </div>
-          </div>
-        ) : null}
-        <Button type="submit" variant="outline" disabled={simulate.isPending || postcode.trim().length !== 4}>
+        <Button type="submit" variant="outline" disabled={simulate.isPending || !canRun}>
           Work it out
         </Button>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -152,7 +112,7 @@ export function FeeSimulator({ plans, kind }: { plans: FeePlanDTO[]; kind: FeePl
                       <div key={`${l.kind}-${i}`} className="flex justify-between py-2">
                         <dt>{DELIVERY_FEE_LINE_LABEL[l.kind]}</dt>
                         <dd className="tabular-nums">
-                          {l.amount.startsWith("-") ? `−$${l.amount.slice(1)}` : `$${l.amount}`}
+                          {signed(l.amount)}
                         </dd>
                       </div>
                     ))}
@@ -170,17 +130,38 @@ export function FeeSimulator({ plans, kind }: { plans: FeePlanDTO[]; kind: FeePl
                         <dt className="text-muted-foreground">{s.label}</dt>
                         <dd>{s.detail}</dd>
                         <dd className="tabular-nums">
-                          {s.amount.startsWith("-") ? `−$${s.amount.slice(1)}` : `$${s.amount}`}
+                          {signed(s.amount)}
                         </dd>
                       </div>
                     ))}
                   </dl>
                 </div>
+                {result.parcels !== null ? (
+                  <p className="text-muted-foreground">
+                    {result.parcels} {result.parcels === 1 ? "parcel" : "parcels"} - a customer sees one Courier delivery line.
+                  </p>
+                ) : null}
+                {result.costPerDrop !== null && result.margin !== null ? (
+                  <dl className="divide-y border-y">
+                    <div className="flex justify-between py-2">
+                      <dt className="text-muted-foreground">Cost per drop</dt>
+                      <dd className="tabular-nums">${result.costPerDrop}</dd>
+                    </div>
+                    <div className="flex justify-between py-2">
+                      <dt className="text-muted-foreground">Fee less the cost</dt>
+                      <dd className="tabular-nums">{signed(result.margin)}</dd>
+                    </div>
+                  </dl>
+                ) : null}
               </>
             ) : null}
           </>
         ) : (
-          <p className="text-muted-foreground">Enter a postcode to see the fee and every step that built it.</p>
+          <p className="text-muted-foreground">
+            {kind === "effy"
+              ? "Enter a listed postcode or a distance to see the fee and every step that built it."
+              : "Enter each shop's weight to see the parcels, the fee and every step."}
+          </p>
         )}
       </div>
     </div>

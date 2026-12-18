@@ -21,7 +21,7 @@ describe("074 — points vocabulary", () => {
     expect(isValidReason("staff_credit", "credited_in_error")).toBe(false);
     expect(isValidReason("staff_debit", "credited_in_error")).toBe(true);
     expect(isValidReason("staff_debit", "goodwill")).toBe(false);
-    expect(isValidReason("auto_credit", "courier_override_compensation")).toBe(true);
+    expect(isValidReason("auto_credit", "review_top_up")).toBe(true);
     expect(isValidReason("auto_credit", "goodwill")).toBe(false);
     expect(isValidReason("spent", "spent")).toBe(true);
     expect(isValidReason("returned", "goodwill")).toBe(false);
@@ -34,7 +34,7 @@ describe("074 — points vocabulary", () => {
 
   it("every kind has customer words, and a staff note never reaches them", () => {
     for (const kind of [...CREDIT_KINDS, ...DEBIT_KINDS]) {
-      const reason = kind === "staff_credit" ? "other" : kind === "auto_credit" ? "courier_override_compensation" : kind === "staff_debit" ? "correction" : kind;
+      const reason = kind === "staff_credit" ? "other" : kind === "auto_credit" ? "review_top_up" : kind === "staff_debit" ? "correction" : kind;
       expect(customerWords(kind, reason, "EFY-ABC123")).not.toBe("");
     }
     expect(customerWords("staff_credit", "late_delivery", null)).toBe("Sorry your order was late");
