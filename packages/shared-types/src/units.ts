@@ -41,8 +41,6 @@ export const UNIT_FAMILIES: Readonly<Record<UnitFamily, FamilyDef>> = {
   count: { label: "Count", base: "pieces", units: { pieces: 1, sheets: 1, rolls: 1, packs: 1 } },
 }
 
-export const UNIT_FAMILY_KEYS = Object.keys(UNIT_FAMILIES) as UnitFamily[]
-
 /** How a unit is said after a number: "12 pieces", "2 years". Symbols not listed are written as is. */
 const UNIT_WORDS: Readonly<Record<string, [singular: string, plural: string]>> = {
   pieces: ["piece", "pieces"],
@@ -58,14 +56,6 @@ const UNIT_WORDS: Readonly<Record<string, [singular: string, plural: string]>> =
 
 export function isUnitFamily(value: unknown): value is UnitFamily {
   return typeof value === "string" && value in UNIT_FAMILIES
-}
-
-export function unitsOf(family: UnitFamily): string[] {
-  return Object.keys(UNIT_FAMILIES[family].units)
-}
-
-export function unitBelongs(family: UnitFamily, unit: string): boolean {
-  return Object.hasOwn(UNIT_FAMILIES[family].units, unit)
 }
 
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6

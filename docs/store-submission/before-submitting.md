@@ -109,7 +109,7 @@ track** on Play. Both are still reviewed by the stores.
       delivery.
 - [ ] `[OP]` **The Help contacts.** The handbook is written (2026-12-08), opens inside the app (128), and Help's common questions are
       its last section (128 A) and is also on the website at
-      `https://<WEB_SITE_HOST>/driver-handbook` (no `HANDBOOK_URL` any more). `DISPATCH_PHONE` and `HUB_DESK_PHONE` still need real numbers: the local dev file has numbers
+      `https://<WEB_SITE_HOST>/driver-handbook` (no `HANDBOOK_URL` any more). `DISPATCH_PHONE` still needs a real number: the local dev file has one
       from the reserved fictional ranges. `[DECIDE]` three handbook rules, written in as placeholders that fail `legal:check --release`:
       `[UNATTENDED_DELIVERY_RULE]`, `[AGE_RESTRICTED_DELIVERY_RULE]`, `[ACCIDENT_REPORT_STEPS]`.
 - [x] `[DECIDE]` **iPad** (2026-12-09): iPhone only (`TARGETED_DEVICE_FAMILY = 1`), so no iPad testing or screenshots. Orientation is

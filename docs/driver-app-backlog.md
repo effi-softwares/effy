@@ -28,7 +28,7 @@ D2, D4, D5, F2, F3, and the M4 half of E5 (the shift timer stops on sign-out).
 **Deploy order:** run both migrations → deploy `notifications` → `driver` → `fleet` → ship the app.
 The Android app adds `ACCESS_NETWORK_STATE` and a FileProvider (`<applicationId>.proofphoto`).
 
-**A4 - built as feature 088** ([specs/088-failed-parcel-return](../specs/088-failed-parcel-return/tasks.md)),
+**A4 - built as feature 088** (specs/088-failed-parcel-return),
 2026-10-16: not yet migrated or deployed. Needs `20261016140000_parcel_return.sql`, then `fleet` + `driver`,
 back-office, and the app.
 

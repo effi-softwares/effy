@@ -1,25 +1,24 @@
-import { readdirSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
 import { searchLeaves, singular, suggestCategories, tokens, type SuggestLeaf } from "./category-suggest"
+import { insertedRows, migrationsUp, textArray } from "./migrations.testkit"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fixtures = JSON.parse(readFileSync(resolve(here, "../category-suggest.fixtures.json"), "utf8")) as { cases: { name: string; leaf: string }[] }
 
-/** The seeded tree, read from the migration that seeds it (one source): leaves by key, with paths and synonyms. */
+/** The seeded tree, read from the migrations that seed it (one source): leaves by key, with paths and synonyms. */
 function seededLeaves(): { leaves: SuggestLeaf[]; departments: string[] } {
-  const dir = resolve(here, "../../../db/migrations")
-  const file = readdirSync(dir).find((f) => f.endsWith("_catalogue_taxonomy.sql"))!
-  const sql = readFileSync(resolve(dir, file), "utf8")
-  const row = /^\s+\('([^']+)', (NULL|'[^']+'), \d, '((?:[^']|'')+)', \d+, (?:NULL|'[^']+'), (?:ARRAY\[([^\]]*)\]|'\{\}')::text\[\]/gm
-  const rows = [...sql.matchAll(row)].map((m) => ({
-    key: m[1]!,
-    parent: m[2] === "NULL" ? null : m[2]!.slice(1, -1),
-    name: m[3]!.replace(/''/g, "'"),
-    synonyms: [...(m[4] ?? "").matchAll(/'((?:[^']|'')+)'/g)].map((x) => x[1]!.replace(/''/g, "'")),
+  const inserted = insertedRows(migrationsUp(), "public.category")
+  const keyOf = new Map(inserted.map((r) => [r.id!, r.key!]))
+  const rows = inserted.map((r) => ({
+    key: r.key!,
+    parent: r.parent_id ? keyOf.get(r.parent_id)! : null,
+    name: r.name!,
+    synonyms: textArray(r.synonyms ?? null),
   }))
   const byKey = new Map(rows.map((r) => [r.key, r]))
   const parents = new Set(rows.map((r) => r.parent))

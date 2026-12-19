@@ -46,10 +46,6 @@ export const BACKOFFICE_PRODUCT_STATE_WORDS: Record<BackOfficeProductTab, string
   archived: "Archived",
 };
 
-export function isBackOfficeProductTab(v: unknown): v is BackOfficeProductTab {
-  return typeof v === "string" && (BACKOFFICE_PRODUCT_TABS as readonly string[]).includes(v);
-}
-
 /** Where a product came from. */
 export type ProductOrigin = "shop" | "effy" | "import";
 
@@ -61,22 +57,6 @@ export const PRODUCT_ORIGIN_WORDS: Record<ProductOrigin, string> = {
 
 export const BACKOFFICE_PRODUCT_SORTS = ["updated", "name", "price", "shop"] as const;
 export type BackOfficeProductSort = (typeof BACKOFFICE_PRODUCT_SORTS)[number];
-
-/** The list's query, as the URL carries it. Every field optional; absent = no filter. */
-export interface BackOfficeProductQuery {
-  q?: string;
-  shopId?: string;
-  /** A category; its descendants are included. */
-  categoryId?: string;
-  state?: BackOfficeProductTab;
-  storage?: Storage;
-  margin?: "set" | "not_set";
-  missingDetails?: boolean;
-  lowStock?: boolean;
-  sort?: BackOfficeProductSort;
-  dir?: "asc" | "desc";
-  cursor?: string;
-}
 
 export interface BackOfficeProductRowDTO {
   productId: string;
@@ -265,10 +245,6 @@ export interface ProductImportDTO extends ProductImportSummaryDTO {
 
 /** A console list page (103). */
 export type ProductImportListDTO = ListPage<ProductImportSummaryDTO>;
-
-export interface CreateProductImportRequest {
-  version: string;
-}
 
 /** The template's columns; the browser writes the file. */
 export interface ProductImportTemplateDTO {

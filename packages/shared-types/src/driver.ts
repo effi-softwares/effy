@@ -61,14 +61,6 @@ export interface DriverVehicleCheckState {
 export type VehicleCheckItem = "tyres" | "lights" | "brakes" | "mirrors" | "cold_storage" | "body";
 export type VehicleCheckAnswer = "ok" | "minor" | "unsafe";
 export const VEHICLE_CHECK_ITEMS: readonly VehicleCheckItem[] = ["tyres", "lights", "brakes", "mirrors", "cold_storage", "body"];
-export const VEHICLE_CHECK_WORDS: Record<VehicleCheckItem, string> = {
-  tyres: "Tyres",
-  lights: "Lights and indicators",
-  brakes: "Brakes",
-  mirrors: "Mirrors and windows",
-  cold_storage: "Cold storage",
-  body: "Body damage",
-};
 
 export interface VehicleCheckEntry {
   item: VehicleCheckItem;

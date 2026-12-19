@@ -8,7 +8,7 @@ Legend: ✅ built & verified · 🚧 partial (noted) · ⛔ deferred (blocked/ow
 ## §062 - Driver Zone Capability & Coverage (built 2026-09-20, NOT DEPLOYED)
 
 Slice B of the logistics rebuild. Makes Effy able to say **who is eligible for what work, where**; it
-assigns nothing. Spec: [specs/062-driver-zone-capability/](../../specs/062-driver-zone-capability/).
+assigns nothing. Spec: specs/062-driver-zone-capability/.
 
 | Capability | Where | Status | Notes |
 |---|---|---|---|
@@ -31,7 +31,7 @@ the generated Kotlin and all 45 screens are untouched.
 ## §061 - Fleet Foundations (built 2026-09-20, NOT DEPLOYED)
 
 Slice A of the logistics rebuild. Makes Effy able to **describe its fleet accurately**; it assigns
-nothing. Spec/artifacts: [specs/061-fleet-foundations/](../../specs/061-fleet-foundations/).
+nothing. Spec/artifacts: specs/061-fleet-foundations/.
 
 | Capability | Where | Status | Notes |
 |---|---|---|---|
@@ -330,7 +330,7 @@ handed the package and signs; the driver can always record what actually happene
 
 ## §069 - Delivery windows (2026-10-04)
 
-Spec: [specs/069-delivery-slots-dates/](../../specs/069-delivery-slots-dates/). Client feedback R4b + R4c.
+Spec: specs/069-delivery-slots-dates/. Client feedback R4b + R4c.
 
 | Capability | Android | iOS | Notes |
 |---|---|---|---|
@@ -354,7 +354,7 @@ such promise. It is shown now because checkout sells one.
 
 ## §072 - Work assigned early, opened on time (2026-10-07)
 
-Spec: [specs/072-immediate-driver-assignment/](../../specs/072-immediate-driver-assignment/).
+Spec: specs/072-immediate-driver-assignment/.
 
 | Capability | Android | iOS | Notes |
 |---|---|---|---|

@@ -76,8 +76,7 @@ Today each app reads **one** `secrets.properties` (dev values) and one `google-s
       Cognito pool and **mobile** app-client ids from `make output ENV=prod`, `STRIPE_PUBLISHABLE_KEY` =
       `pk_live_…`, `DEBUG_TOOLS=false`, and `WEB_SITE_HOST` = the prod storefront host. Driver:
       `WEB_SITE_HOST` = the prod storefront host (it publishes the privacy notice, terms and handbook), and
-      `DISPATCH_PHONE` and `HUB_DESK_PHONE` must be real numbers, and the
-      operator supplies them.
+      `DISPATCH_PHONE` must be a real number, and the operator supplies it.
 
 ### 0.3 The in-app update check (built: 121)
 
@@ -113,7 +112,7 @@ Both stores require working credentials for any app behind a login (Apple 2.1, P
   the code, so the driver app **will be rejected** as it is. Options:
   1. **Recommended:** a review-only driver account with a fixed code. Exactly one named account, its
      code held in SSM (not in source), every sign-in audited, the account disabled between reviews,
-     and assigned only to a demo hub with demo work so it can never see a real customer.
+     and given only demo work at a demo warehouse so it can never see a real customer.
   2. A mailbox the reviewer is given access to. Fragile; Apple reviewers rarely do this.
 - [ ] `[CODE]` build the chosen option, plus demo work (a run, parcels, a drop) so the reviewer sees
       more than an empty Today screen. Reviewers are often outside Australia.
@@ -243,7 +242,7 @@ App Information and the version page:
 ### 2.6 TestFlight → review → release `[OP]`
 
 1. TestFlight › Internal Testing: add the team (no review needed, up to 100 people). Test on a real
-   iPhone: sign-in, push, a full order (customer), a full round (driver).
+   iPhone: sign-in, push, a full order (customer), a full route (driver).
 2. Version page › choose the build › **Add for Review** › Submit.
 3. **Driver only, unlisted:** after you submit and **before** release, complete Apple's **unlisted app
    distribution request** form (developer.apple.com › Contact › unlisted app request). Give the app's

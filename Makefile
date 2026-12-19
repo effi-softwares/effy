@@ -28,7 +28,7 @@ TF_ROOTS := $(BOOTSTRAP_DIR) $(GLOBAL_DIR) $(INFRA_DIR)/envs/dev $(INFRA_DIR)/en
 .PHONY: customer-iphone driver-iphone cm-ios-version dm-ios-version app-updates app-updates-check legal-docs legal-docs-check licences gateway-usage help bootstrap-init bootstrap-apply init plan apply destroy output amplify-hooks fmt validate lint preflight \
         global-init global-plan global-apply global-output dns-verify mail-verify mail-events-verify edge-health \
         db-new db-status db-up db-up-one db-down db-shopper-role check-goose \
-        live-guards toast-guard shop-words-guard driver-words-guard purge-orders reset-dev-data seed-delivery seed-catalogue seed-products reset-shops reset-drivers seed-fleet review-ready review-check review-retire seed-banners wipe-dev create-first-admin load-localities delete-admin edge-install edge-offline edge-test edge-deploy edge-remove \
+        live-guards toast-guard delivery-words-guard purge-orders seed-delivery seed-products reset-shops reset-drivers seed-fleet review-ready review-check review-retire seed-banners wipe-dev create-first-admin load-localities delete-admin edge-install edge-offline edge-test edge-deploy edge-remove \
         verify-pool-credentials \
         bo-dev bo-build bo-lint bo-test \
         shop-dev shop-build shop-lint shop-test \
@@ -161,10 +161,6 @@ purge-orders: ## OPERATOR: delete every order + all order-derived data (ENV=dev;
 	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) \
 		bash scripts/purge-orders.sh $(if $(DRY_RUN),--dry-run,)
 
-reset-dev-data: ## OPERATOR: delete all dev data but back-office staff, shops, shop users and localities; customer + driver Cognito users too (DRY_RUN=1 to preview)
-	@ENV=$(ENV) AWS_PROFILE=$(AWS_PROFILE) AWS_REGION=$(AWS_REGION) \
-		bash scripts/reset-dev-data.sh $(if $(DRY_RUN),--dry-run,)
-
 seed-delivery: ## OPERATOR: seed the Melbourne delivery setup - day settings, pricing point, postcode list, fee plans, closed dates (ENV=dev only) - docs/runbooks/melbourne-delivery-setup.md
 	@test "$(ENV)" = "dev" || { echo "seed-delivery: refusing ENV=$(ENV) - dev only"; exit 1; }
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
@@ -174,11 +170,6 @@ seed-banners: ## OPERATOR: seed four generic Effy information banners in the Hom
 	@test "$(ENV)" = "dev" || { echo "seed-banners: refusing ENV=$(ENV) - dev only"; exit 1; }
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
 		psql "$$DSN" -v ON_ERROR_STOP=1 -q -f db/seeds/108_banners_dev.sql
-
-seed-catalogue: ## OPERATOR: seed the starting category tree + attribute library (replays migration 101's taxonomy; ENV=dev only, refuses while products exist) - db/seeds/101_catalogue_dev.sql
-	@test "$(ENV)" = "dev" || { echo "seed-catalogue: refusing ENV=$(ENV) - dev only"; exit 1; }
-	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
-		psql "$$DSN" -v ON_ERROR_STOP=1 -q -f db/seeds/101_catalogue_dev.sql
 
 review-seed: ## OPERATOR: the demo postcode both review sets deliver to (129; ENV=dev|prod POSTCODE=<4 digits>, idempotent; the demo shops are made by review-ready) - db/seeds/129_review_demo.sql
 	@test -n "$(POSTCODE)" || { echo "review-seed: POSTCODE=<four digits> is required - the demo postcode is the operator's choice (one no real address uses)"; exit 1; }
@@ -328,11 +319,6 @@ reapply-erasures: ## OPERATOR: after restoring a database backup, erase again ev
 	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
 	EFFY_ENV=$(ENV) DB_DSN="$$DSN" AWS_REGION=$(AWS_REGION) AWS_PROFILE=$(AWS_PROFILE) \
 		pnpm --filter @effy/edge-ops exec tsx src/reapply-erasures.ts reapply --env $(ENV) --since $(SINCE) $(if $(APPLY),--apply,)
-
-purge-old-labels: ## OPERATOR: once - delete every stored courier label file (133 removed labels), every version (ENV=dev [APPLY=1]) - specs/122
-	@DSN="$$($(DB_DSN_CMD))" || exit 1; \
-	EFFY_ENV=$(ENV) DB_DSN="$$DSN" AWS_REGION=$(AWS_REGION) AWS_PROFILE=$(AWS_PROFILE) \
-		pnpm --filter @effy/edge-ops exec tsx src/reapply-erasures.ts labels --env $(ENV) $(if $(APPLY),--apply,)
 
 edge-install: ## Install the JS/TS workspace dependencies (pnpm)
 	@pnpm install
@@ -583,11 +569,8 @@ live-guards: ## live updates: FAIL if any screen in the six apps refreshes its d
 toast-guard: ## toasts: FAIL if sonner, a second toast store or an app's own toast region comes back - one toast (120)
 	@bash scripts/check-one-toast.sh
 
-shop-words-guard: ## shop surfaces: FAIL if a shop screen says "same-day" or "standard" - the customer's words (079 FR-028)
-	@bash scripts/check-shop-delivery-words.sh
-
-driver-words-guard: ## driver + dispatch surfaces: FAIL if a screen says "same-day" or "standard" - the customer's words (082 FR-012)
-	@bash scripts/check-driver-delivery-words.sh
+delivery-words-guard: ## every surface: FAIL if a screen, email or notification speaks the old delivery model (windows, slots, same-day, hub, collection runs) - 136
+	@bash scripts/check-delivery-words.sh
 
 # --- expose a local backend to a physical phone via an ngrok static domain (013 quickstart § 0 Path A).
 # A phone cannot reach localhost; ngrok gives a stable public https URL to put in secrets.properties.

@@ -108,7 +108,7 @@ const SILENT: Record<string, string> = {
 /** Every admin function is configuration or administration. */
 const SILENT_SERVICES: Record<string, string> = {
   admin:
-    "back-office administration and configuration — delivery zones and plans, promotions, shops and their users, feedback, order policy. FR-029 lists orders, dispatch and drivers, slot load and the review queue; none of those is written here (they are written by `orders`, `fleet` and `catalog`).",
+    "back-office administration and configuration — coverage, delivery days, fee plans and routing settings, promotions, warehouses and their users, feedback, order policy. FR-029 lists orders, dispatch and drivers, a day's load and the review queue; none of those is written here (they are written by `orders`, `fleet` and `catalog`).",
 };
 
 function reaches(file: string, seen = new Set<string>()): boolean {
@@ -152,11 +152,11 @@ describe("071 — every change a live screen shows is announced", () => {
 
   // No check that an exempt function does not reach an announcer: reach is by import and says nothing about the exempt route.
 
-  it("no admin function writes an order, a round, a slot or a review decision", () => {
+  it("no admin function writes an order, a run, a route or a review decision", () => {
     // The whole-service exemption rests on this.
     const offenders = functions
       .filter((f) => f.service === "admin")
-      .filter((f) => /^(order-(?!policy)|dispatch-|delivery-slot|review-|fulfillment-|refund-|driver-)/.test(f.name))
+      .filter((f) => /^(order-(?!policy)|dispatch-|runs?-|routes?-|review-|fulfillment-|refund-|driver-)/.test(f.name))
       .map((f) => f.name);
     expect(offenders).toEqual([]);
   });

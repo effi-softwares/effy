@@ -20,7 +20,7 @@ function sources(dir: string): { file: string; body: string }[] {
     .map((f) => ({ file: `${dir}/${f}`, body: readFileSync(resolve(src, dir, f), "utf8") }));
 }
 
-/** A customer is never told how full a window is, nor anything that identifies a shop. */
+/** A customer is never told how full a day is, nor anything that identifies a warehouse. */
 const FORBIDDEN = [
   "capacity", "booked", "remaining", "overcapacity", "over_capacity", "load", "shopid", "shop_id", "shopname",
   // How the fee was built (distance, band, plan, weight) is the business's.

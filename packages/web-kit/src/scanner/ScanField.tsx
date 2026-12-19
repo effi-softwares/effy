@@ -20,7 +20,7 @@ export interface ScanFieldProps {
   placeholder?: string
   /** The field's accessible name. */
   label?: string
-  /** Larger type, for a station used at arm's length (the hub). */
+  /** Larger type, for a warehouse bench used at arm's length. */
   size?: "default" | "large"
   disabled?: boolean
 }

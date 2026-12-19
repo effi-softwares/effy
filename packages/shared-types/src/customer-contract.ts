@@ -10,7 +10,6 @@ import type {
   CustomerDTO,
   UpdateCustomerDTO,
   CustomerAvatarRequestDTO,
-  CredentialRoute,
   SetPasswordDTO,
   ChangePasswordDTO,
   PasswordWriteDTO,
@@ -26,12 +25,11 @@ import type {
   ClosureChallengeResultDTO,
   ClosureRequestDTO,
   ClosureResultDTO,
-  ClosureRestoreResultDTO,
 } from "./customer";
 import type { ProblemJSON } from "./problem";
 import type { CustomerPointsDTO, PointsBalanceDTO, PointsEntryKind, PointsHistoryEntryDTO, PointsHistoryPageDTO } from "./points";
 import type { NotificationReadResponseDTO } from "./notification-destinations";
-import type { InboxArchiveDTO, InboxArchiveRequest, InboxCountDTO, InboxCutoffRequest, InboxPageDTO, InboxReadAllDTO } from "./notification-inbox";
+import type { InboxArchiveRequest, InboxCountDTO, InboxCutoffRequest, InboxPageDTO, InboxReadAllDTO } from "./notification-inbox";
 import type { NotificationPreferencesChange, NotificationPreferencesDTO } from "./notification-preferences";
 
 export type {
@@ -41,7 +39,6 @@ export type {
   CustomerDTO,
   UpdateCustomerDTO,
   CustomerAvatarRequestDTO,
-  CredentialRoute,
   SetPasswordDTO,
   ChangePasswordDTO,
   PasswordWriteDTO,
@@ -57,7 +54,6 @@ export type {
   ClosureChallengeResultDTO,
   ClosureRequestDTO,
   ClosureResultDTO,
-  ClosureRestoreResultDTO,
   ProblemJSON,
   CustomerPointsDTO,
   PointsBalanceDTO,
@@ -74,7 +70,6 @@ export interface CustomerContract {
   inboxCutoff: InboxCutoffRequest;
   inboxReadAll: InboxReadAllDTO;
   inboxArchiveRequest: InboxArchiveRequest;
-  inboxArchive: InboxArchiveDTO;
   notificationPreferences: NotificationPreferencesDTO;
   notificationPreferencesChange: NotificationPreferencesChange;
   status: CustomerStatus;
@@ -82,7 +77,6 @@ export interface CustomerContract {
   customer: CustomerDTO;
   updateCustomer: UpdateCustomerDTO;
   customerAvatarRequest: CustomerAvatarRequestDTO;
-  credentialRoute: CredentialRoute;
   setPassword: SetPasswordDTO;
   changePassword: ChangePasswordDTO;
   passwordWrite: PasswordWriteDTO;
@@ -100,7 +94,6 @@ export interface CustomerContract {
   closureChallengeResult: ClosureChallengeResultDTO;
   closureRequest: ClosureRequestDTO;
   closureResult: ClosureResultDTO;
-  closureRestoreResult: ClosureRestoreResultDTO;
 
   // Points. Each needs its field here.
   pointsBalance: PointsBalanceDTO;

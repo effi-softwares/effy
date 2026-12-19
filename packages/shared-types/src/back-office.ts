@@ -27,18 +27,6 @@ export interface StaffRecord {
 
 // The team list and a person's page are `back-office-team.ts` (119).
 
-/** GET /admin/v1/admin-ping. */
-export interface BackOfficeAdminPingDTO {
-  audience: "back-office";
-  scope: "admin";
-  subject: string;
-  message: string;
-}
-
-export interface AdminPingResult {
-  subject: string;
-}
-
 /** Narrows group strings to known roles. */
 export function toBackOfficeRoles(input: readonly string[] | undefined): BackOfficeRole[] {
   if (!input) return [];

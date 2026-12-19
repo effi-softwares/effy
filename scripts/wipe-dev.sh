@@ -92,6 +92,11 @@ done
 echo "   deleted $n object version(s)"
 
 echo
-echo "Done. Next:"
-echo "  make load-localities ENV=$ENV"
+echo "Done. Next, in order:"
+echo "  make load-localities ENV=$ENV CSVREL=db/reference/au-localities-full.csv REPLACE=1"
 echo "  make create-first-admin EMAIL=<you> NAME=\"<your name>\" ENV=$ENV"
+echo "  make seed-delivery ENV=$ENV && make reset-shops ENV=$ENV && make seed-fleet ENV=$ENV && make seed-banners ENV=$ENV"
+echo "  make review-seed ENV=$ENV POSTCODE=<the demo postcode>"
+echo "  make legal-docs ENV=$ENV && make app-updates ENV=$ENV      (the media bucket was emptied)"
+echo "  make review-ready ENV=$ENV UNTIL=<yyyy-mm-dd> SET=both     (the review accounts went with Cognito)"
+echo "  back-office: Settings > Routing (quarters), Categories (upload the pictures again)"

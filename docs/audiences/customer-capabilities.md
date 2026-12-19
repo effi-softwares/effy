@@ -1360,7 +1360,7 @@ logs. It may hold a gate code.
 
 ## §069 - Delivery time slots and the standard delivery day (2026-10-04)
 
-Spec: [specs/069-delivery-slots-dates/](../../specs/069-delivery-slots-dates/). Client feedback R4b + R4c.
+Spec: specs/069-delivery-slots-dates/. Client feedback R4b + R4c.
 
 | Capability | customer-web | customer-mobile | Notes |
 |---|---|---|---|

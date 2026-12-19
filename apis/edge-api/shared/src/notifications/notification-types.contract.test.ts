@@ -20,7 +20,7 @@ function databaseTypes(): { file: string; types: string[] } {
   for (const file of files) {
     const sql = readFileSync(resolve(migrations, file), "utf8");
     const up = sql.split(/--\s*\+goose Down/)[0] ?? "";
-    const m = /CONSTRAINT\s+notification_type_check\s+CHECK\s*\(\s*type\s*=\s*ANY\s*\(\s*ARRAY\[([\s\S]*?)\]/.exec(up);
+    const m = /CONSTRAINT\s+notification_type_check\s+CHECK\s*\(+\s*type\s*=\s*ANY\s*\(\s*ARRAY\[([\s\S]*?)\]/.exec(up);
     if (m) return { file, types: [...m[1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1]!) };
   }
   throw new Error("no migration defines notification_type_check");

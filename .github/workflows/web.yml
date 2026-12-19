@@ -59,14 +59,10 @@ jobs:
       # 120 - one toast, Effy's own, for every web surface. A returned sonner import compiles and renders; only this fails.
       - name: "Gate: one toast for every web surface (120)"
         run: bash scripts/check-one-toast.sh
-      # 079 - a shop is told who takes the package away ("Effy driver" / "Courier"), never the
-      # customer's words for the delivery. A restored label compiles and renders; only this fails.
-      - name: "Gate: no customer delivery words on shop screens (079 FR-028)"
-        run: bash scripts/check-shop-delivery-words.sh
-      # 082 - drivers and dispatch read "Effy delivery" / "Delivery" / "Collection" / "Courier", never
-      # the customer's words. A restored label compiles and renders; only this fails.
-      - name: "Gate: no customer delivery words on driver or dispatch screens (082 FR-012)"
-        run: bash scripts/check-driver-delivery-words.sh
+      # 136 - delivery is a day; a package is one of eight words. No surface speaks of windows, slots,
+      # same-day, the hub or collection runs. A restored label compiles and renders; only this fails.
+      - name: "Gate: no old delivery words on any surface (136)"
+        run: bash scripts/check-delivery-words.sh
 
   # The customer storefront's own gates (011). These are the reason this workflow exists.
   storefront-gates:

@@ -342,7 +342,10 @@ code, no app coupling.
 
 - Each file is numbered with `up` / `down` sections.
 - **Two schemas:** an operational schema (customers, drivers, shops, products, inventory, images,
-  orders, payments, deliveries, …) and an admin schema (back-office accounts + audit log).
+  orders, payments, deliveries, …) and an admin schema (back-office accounts + audit log). A `shop` is the code
+  name of an Effy **warehouse** (constitution v4.8.0): tables, routes and roles keep `shop`; people read "Warehouse".
+- **One baseline, then forward**: the history is collapsed into one baseline migration when the model changes under it
+  (2026-10-23, and 136 on 2026-12-19); every later change is a new migration after it.
 - **Run out-of-band**, never inside an app binary - locally against a developer database, and in CI as
   a pre-deploy step (the DB credential is fetched from the parameter store with decryption so it never
   lands in shell history).

@@ -83,7 +83,6 @@ export const CATEGORY_NAME_MAX = 60
 export const ATTRIBUTE_NAME_MAX = 60
 export const VALUE_LABEL_MAX = 40
 export const SECTION_MAX = 40
-export const DEFAULT_SECTION = "Details"
 
 /** A category's defaults for the three product facts; null = not set here (inherit). */
 export interface FactDefaults {
@@ -151,12 +150,6 @@ export interface SetCategoryStatusRequest {
   moveProductsToSelf?: boolean
 }
 
-export interface CategoryImageUploadRequest {
-  contentType: string
-  /** Bytes; up to 10 MB. */
-  fileSize: number
-}
-
 export interface CategoryImageUploadResponse {
   uploadUrl: string
   imageKey: string
@@ -215,10 +208,6 @@ export interface AttributeInput {
 }
 
 export type UpdateAttributeRequest = Partial<AttributeInput>
-
-export interface SetAttributeStatusRequest {
-  status: TaxonomyStatus
-}
 
 // ── Attachments and the resolved form ───────────────────────────────────────────────────────────────────
 
@@ -320,10 +309,6 @@ export interface DetailInput {
 }
 
 // ── Placements and the missing-details list (back-office) ───────────────────────────────────────────────
-
-export interface SetPlacementsRequest {
-  categoryIds: string[]
-}
 
 export interface PlacementsDTO {
   categoryIds: string[]

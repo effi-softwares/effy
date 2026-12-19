@@ -4,7 +4,7 @@
 --
 -- Goes: each non-demo shop and every row that depends on it - found by following the foreign keys, not by a list, so a
 -- table a later migration adds is covered: its products (variants, options, pictures, details, placements, changes,
--- imports, stock movements and holds), its team and their roles, sections, settings, closed days and figures, and the
+-- imports and stock movements), its team and their roles, sections, settings, closed days and figures, and the
 -- customers' carts, saved items and list entries that pointed at its products. Also the departing people's shop-app
 -- phones, guided-tour state and notifications (those name a person, not a shop, so no key leads to them).
 --
@@ -92,14 +92,12 @@ BEGIN
     PERFORM pg_temp.purge('public.device_token', 'audience = ''shop'' AND subject_sub IN (SELECT sub FROM departing_sub)', 0);
     PERFORM pg_temp.purge('public.console_tour_state', 'audience = ''shop'' AND subject IN (SELECT sub FROM departing_sub)', 0);
     PERFORM pg_temp.purge('public.notification', 'audience = ''shop'' AND recipient_sub IN (SELECT sub FROM departing_sub)', 0);
-    IF to_regclass('public.notification_badge_correction') IS NOT NULL THEN
-        PERFORM pg_temp.purge('public.notification_badge_correction',
-            'audience = ''shop'' AND recipient_sub IN (SELECT sub FROM departing_sub)', 0);
-    END IF;
+    PERFORM pg_temp.purge('public.notification_badge_correction',
+        'audience = ''shop'' AND recipient_sub IN (SELECT sub FROM departing_sub)', 0);
     PERFORM pg_temp.purge('public.shop', 'NOT is_demo', 0);
 
     -- An order line is reached through a product, not a fulfilment: the same refusal, after the fact (all rolls back).
-    SELECT coalesce(sum(n), 0) INTO orders FROM purged WHERE tbl IN ('order_item', 'order_package_delivery', 'refund_line');
+    SELECT coalesce(sum(n), 0) INTO orders FROM purged WHERE tbl IN ('order_item', 'refund_line');
     IF orders > 0 THEN
         RAISE EXCEPTION 'reset-shops: % order row(s) still point at the departing products. Nothing was removed. Run `make purge-orders` first.', orders;
     END IF;

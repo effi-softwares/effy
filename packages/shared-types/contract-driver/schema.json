@@ -910,22 +910,6 @@
       ],
       "type": "string"
     },
-    "InboxArchiveDTO": {
-      "additionalProperties": false,
-      "properties": {
-        "archived": {
-          "type": "boolean"
-        },
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "archived"
-      ],
-      "type": "object"
-    },
     "InboxArchiveRequest": {
       "additionalProperties": false,
       "description": "`PATCH …/{id}`.",
@@ -1698,9 +1682,6 @@
     "historyStop": {
       "$ref": "#/definitions/DriverHistoryStopDTO"
     },
-    "inboxArchive": {
-      "$ref": "#/definitions/InboxArchiveDTO"
-    },
     "inboxArchiveRequest": {
       "$ref": "#/definitions/InboxArchiveRequest"
     },
@@ -1802,7 +1783,6 @@
     "inboxCutoff",
     "inboxReadAll",
     "inboxArchiveRequest",
-    "inboxArchive",
     "me",
     "meRoute",
     "avatarRequest",

@@ -8,8 +8,8 @@ let memo: string | undefined;
 export async function getDbPassword(): Promise<string> {
   if (memo !== undefined) return memo;
 
-  // An operator's local tool (`make seed-catalogue`), never a Lambda: the wrapper script reads the password from Secrets
-  // Manager with the operator's own profile and passes it here, as `make db-up` does for goose.
+  // An operator's local tool (`make seed-products`, `reset-shops`, the review tools), never a Lambda: the wrapper script
+  // reads the password from Secrets Manager with the operator's own profile and passes it here, as `make db-up` does.
   if (process.env.EFFY_LOCAL_TOOL === "1") {
     const local = process.env.DB_PASSWORD;
     if (!local) throw new Error("secrets: EFFY_LOCAL_TOOL is set but DB_PASSWORD is not");

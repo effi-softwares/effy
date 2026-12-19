@@ -1,5 +1,4 @@
 // make reapply-erasures ENV=<env> SINCE=<YYYY-MM-DD> [APPLY=1]   after restoring a database backup
-// make purge-old-labels ENV=<env> [APPLY=1]                      once: every courier label file (133 removed labels)
 //
 // 122. Run by the operator from a workstation; dry run unless --apply. Prints internal ids only.
 // Uses the AWS command line rather than an SDK (as publish-app-updates.ts). Runbook: docs/runbooks/restore-a-backup.md.
@@ -21,14 +20,6 @@ const ssm = (name: string) => aws(["ssm", "get-parameter", "--name", name, "--qu
 async function listKeys(bucket: string, prefix: string): Promise<string[]> {
   const text = await aws(["s3api", "list-objects-v2", "--bucket", bucket, "--prefix", prefix, "--query", "Contents[].Key", "--output", "json"]);
   return (text ? (JSON.parse(text) as string[] | null) : null) ?? [];
-}
-
-interface Version { Key: string; VersionId: string }
-async function listVersions(bucket: string, prefix: string): Promise<Version[]> {
-  const text = await aws(["s3api", "list-object-versions", "--bucket", bucket, "--prefix", prefix,
-    "--query", "[Versions[].{Key:Key,VersionId:VersionId}, DeleteMarkers[].{Key:Key,VersionId:VersionId}]", "--output", "json"]);
-  const [versions, markers] = JSON.parse(text || "[null,null]") as [Version[] | null, Version[] | null];
-  return [...(versions ?? []), ...(markers ?? [])];
 }
 
 runTool("reapply-erasures", async () => {
@@ -60,17 +51,5 @@ runTool("reapply-erasures", async () => {
     return;
   }
 
-  if (command === "labels") {
-    const bucket = await ssm(`/effy/${env}/media/bucket`);
-    const versions = await listVersions(bucket, "courier-label/");
-    // 133: courier labels and consignments are gone, so nothing points at any stored label any more.
-    const keys = new Set(versions.map((v) => v.Key));
-    log(`purge-old-labels: ${keys.size} label files stored, all unused since 133 (${versions.length} versions)`);
-    if (versions.length === 0) return;
-    if (!apply) return log("dry run - nothing deleted. Run again with APPLY=1");
-    for (const v of versions) await aws(["s3api", "delete-object", "--bucket", bucket, "--key", v.Key, "--version-id", v.VersionId]);
-    log("deleted");
-    return;
-  }
-  throw new Error("usage: reapply-erasures.ts reapply --env <env> --since <YYYY-MM-DD> [--apply] | labels --env <env> [--apply]");
+  throw new Error("usage: reapply-erasures.ts reapply --env <env> --since <YYYY-MM-DD> [--apply]");
 });

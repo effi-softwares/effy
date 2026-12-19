@@ -154,7 +154,7 @@ export interface OrderDTO {
   deliveryDiscountAmount: string;
   /** The delivery fee as charged. */
   deliveryFeeAmount: string;
-  /** The same charge as lines (delivery, window surcharge, small-order fee, free delivery), as sold and never recomputed. */
+  /** The same charge as lines (delivery, small-order fee, free delivery), as sold and never recomputed. */
   deliveryFee: DeliveryFeeDTO;
   /** The code used, kept beside the discount so the receipt can still say "SPRING20"; null when none. */
   promoCode?: string | null;

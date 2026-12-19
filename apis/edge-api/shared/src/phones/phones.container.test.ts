@@ -371,13 +371,13 @@ d("shared driver phones (124, container)", () => {
   it("lists, counts, searches and records phones and sign-ins; the activity log says what happened", async () => {
     const a = await driver("Priya Sharma");
     const p = await phone("Van 3 phone");
-    const q = await phone("Hub spare");
+    const q = await phone("Spare phone");
     await transact((tx) => startSession(tx, { phoneId: p, driverId: a.id, authTime: nowSeconds() }));
     await pool.query(`UPDATE public.shared_phone SET last_seen_at = now() - interval '8 days' WHERE id = $1`, [q]);
     const list = await listPhones(pool, parseListQuery({}, PHONE_LIST_SPEC));
-    expect(list.items.map((x) => [x.name, x.signedIn?.name ?? null, x.stale])).toEqual([["Hub spare", null, true], ["Van 3 phone", "Priya Sharma", false]]);
+    expect(list.items.map((x) => [x.name, x.signedIn?.name ?? null, x.stale])).toEqual([["Spare phone", null, true], ["Van 3 phone", "Priya Sharma", false]]);
     expect((await listPhones(pool, parseListQuery({ q: "priya" }, PHONE_LIST_SPEC))).items.map((x) => x.name)).toEqual(["Van 3 phone"]);
-    expect((await listPhones(pool, parseListQuery({ signedIn: "no_one" }, PHONE_LIST_SPEC))).items.map((x) => x.name)).toEqual(["Hub spare"]);
+    expect((await listPhones(pool, parseListQuery({ signedIn: "no_one" }, PHONE_LIST_SPEC))).items.map((x) => x.name)).toEqual(["Spare phone"]);
     expect((await listPhoneSessions(pool, p, parseListQuery({}, PHONE_SESSION_LIST_SPEC))).items).toMatchObject([{ driver: { initials: "PS" }, endedAt: null }]);
     expect(await openPhoneSession(pool, a.id)).toMatchObject({ phoneName: "Van 3 phone" });
     await transact((tx) => removePhone(tx, { phoneId: q, reason: "retired", actorSub: STAFF }));

@@ -1,5 +1,5 @@
 /**
- * Effy's clock: delivery days, windows, cutoffs, "today" and every printed date, wherever a device is.
+ * Effy's clock: delivery days, the cut-off, run times, "today" and every printed date, wherever a device is.
  * One value per environment, `operating_timezone` in `infra/envs/<env>/<env>.tfvars` (steps:
  * README.md, "Switching the time zone"). Melbourne when nothing sets it.
  *

@@ -4,143 +4,93 @@ Effy is a **single-brand, vertically-integrated grocery + e-commerce delivery pl
 it **spec-first** using **GitHub Spec Kit**. Read this before doing anything.
 
 ## What Effy is (the product model)
-⚠ **THE WAREHOUSE MODEL IS BUILT IN THE TREE (constitution v4.8.0, 2026-12-17; specs A 133, B 134, C 135).** No third-party shops:
-"shops" are Effy's own warehouses (code name `shop` kept); one daily cut-off (default 11:00) and run times replace windows and slots;
-drivers collect from the warehouses and deliver directly - no hub, no collection runs. Where an older section below still says
-windows, rounds, hubs or clearances, the notes for A, B and C here win.
-⚠ **SPEC A IS BUILT IN THE TREE (133, 2026-12-18; deployed to dev, not walked)** - delivery DAYS with one cut-off, courier = one
-estimate + one fee, no stock holds, the old fleet/dispatch/hub/courier-parcel code deleted. Where a section below says
-windows, slots, ASAP, a "Delivery today" surcharge, groups, courier services/consignments, moves or stock holds, the tree
-no longer has it: read FEATURE-HISTORY 133 and [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/) (the driver app: C, below).
-⚠ **SPEC B IS BUILT IN THE TREE (134, 2026-12-18; committed; migrated to dev 2026-12-18; not deployed or walked)** - the shop console is the
-**warehouse console** (people read "Warehouse"; the code name `shop` stays): the day's batch fixed at the cut-off, the buy
-list, pack sheets, Can't supply (the whole order cancelled and refunded, manager or staff, no back-office step), Courier to
-send, Returned bags; a warehouse has a Location (back-office › Warehouses, `/warehouses`); ONE package status of EIGHT words
-read from `shop_fulfillment.status` alone; no packed short, no refund proposals, no warehouse line refund.
-`scripts/check-warehouse-words.sh` fails "shop" on any screen, email, refusal or driver string. Read FEATURE-HISTORY 134.
-⚠ **SPEC C IS BUILT IN THE TREE (135, 2026-12-19; not committed, migrated, deployed or walked)** - runs and routes: at each run time
-the route engine (`@effy/edge-shared/routing`, ONE writer of runs, routes, stops, attempts and driver locations) plans one route per
-on-duty driver, an order only when EVERY package is Ready (never split), no two drivers the same way, deterministic. Drivers start
-from quarters (Settings › Routing), later routes from their fresh location. A failed drop adds a return stop; at the attempts limit
-the order is Could not deliver and refunded. Back-office Dispatch, a route, Exceptions; the driver app's Route / Pickup / Drop /
-Return stop. Read "Driver operations" below and FEATURE-HISTORY 135.
-- Customers buy from **one brand: "Effy."** There is no marketplace of named storefronts.
-- **Shops are hidden internal fulfillment nodes** (dark-store-like). Customers never see or pick a
-  shop - the platform decides fulfillment behind the scenes.
-- **Drivers and back-office staff are Effy employees**, working in internal apps (no public signup).
-- Four audiences, each with its own trust level: **customer, driver, shop/operator, admin/back-office.**
+Effy is **one brand, with its own warehouses and its own drivers** (constitution v4.8.0; built by specs 133-135, cleaned up
+by 136). Read [docs/prd/2026-12-warehouse-prd.md](docs/prd/2026-12-warehouse-prd.md) for the decisions (D1-D26).
+- Customers buy from **one brand: "Effy."** There is no marketplace of named storefronts, and no third-party shops.
+- **The "shops" are Effy's own warehouses** (one or more), run by Effy staff in the **warehouse console** (shop-web). People
+  read "Warehouse"; the code name `shop` stays in code, routes, tables, roles and the Cognito pool.
+  ⚠ `scripts/check-warehouse-words.sh` fails "shop" on any screen, email, refusal or driver string.
+- **Each product belongs to exactly one warehouse**; an order splits into **one package per warehouse**. Customers never see a
+  warehouse or how many fill their order.
+- **A warehouse runs its own orders end to end** - pack, mark ready, cancel and refund what it cannot supply - with no
+  back-office approval. Back-office handles exceptions.
+- **Drivers, warehouse staff and back-office staff are Effy employees**, working in internal apps (no public signup).
+- Four audiences, each with its own trust level: **customer, driver, shop (warehouse)/operator, admin/back-office.**
 
-### Delivery model (one model since 083 - who delivers, then when)
+### Delivery model (who delivers, then which day)
 Every order is one of two things, decided from the delivery address:
-- **Delivered by Effy** - the postcode is on Effy's list. The customer picks **ONE window for the whole
-  order**: today's (shown under **"Same-day delivery"**) or one on the next N delivery days
-  (`effy_lookahead_days`, 3 - shown under **"Standard delivery"**). Effy's own drivers deliver it.
-- **Courier delivery** - the postcode is not on the list and courier delivery is on (or, if the business
-  allows it, an in-area address with no window left). Nothing to choose: an **estimate** and one fee.
-- Neither → refused with the one sentence.
+- **Delivered by Effy** - the postcode is on Effy's list. The order is for a **delivery DAY**: the next one by default, or a
+  later one the customer chooses. Effy's own drivers collect it from the warehouses and bring it.
+- **Courier delivery** - the postcode is not on the list and courier delivery is on. Nothing to choose: an **estimate**
+  and one fee; the customer must accept it (409 `courier_not_accepted`).
+- Neither → refused with the one sentence. ⚠ There are no windows, slots, ASAP, "any time", Same-day/Standard sections,
+  surcharges, hub or collection runs (`scripts/check-delivery-words.sh` fails their words on every surface).
 
-⚠ **THE OLD ARRANGEMENT IS GONE (083).** Until then an order could also be sold a same-day slot or a
-"standard day" a carrier delivered, chosen per package. That checkout, its settings and its columns were
-removed; what it was, and how to read an order sold that way, is
-[docs/archive/delivery-model-v1.md](docs/archive/delivery-model-v1.md). ⚠ `same_day` / `standard` on a
-package are **not** legacy: for an Effy order they are the customer's words for *a window today* / *a
-window on a later day*.
-- ⚠ **THE GO-LIVE PAGE, SWITCH AND "OLD ORDERS STILL OPEN" ARE GONE (cleanup, 2026-10-23).** Dev was
-  wiped and the 92 migrations were collapsed into ONE baseline (`db/migrations/20261023000000_baseline.sql`).
-  A paid order always has a type (`order_paid_delivery_type_ck`); the type is set by checkout before
-  payment, so the column itself stays nullable.
+**Coverage.** Where Effy delivers is **one flat list of postcodes**; "who delivers to this address" - `effy` | `courier` |
+`none` - is decided by `public.coverage_for_postcode` **only** (read through `coverageForPostcode`): never stored against an
+address, never re-derived by a join.
+- ⚠ **`delivery_zone_postcode` IS the list** (047's name, kept). No groups; a review-only postcode (129) is Effy's only for
+  marked review customers.
+- ⚠ **"COURIER" MEANS A COURIER ORDER CAN BE PLACED THERE NOW:** the courier switch on and an active courier fee plan -
+  `public.courier_reaches_postcode` / `courier_delivery_state` are the one definition.
+- ⚠ **The refusal is ONE sentence in ONE file** - `COVERAGE_REFUSAL_SENTENCE` in `packages/shared-types/src/delivery.ts`,
+  mirrored in the customer app's `CoverageWords.kt` and held to it by a test. `coverage.guard.test.ts` fails a second
+  wording, a customer contract that carries a distance or reason, or a new reader of the list's table.
 
-**Coverage (076).** Where Effy delivers is **one flat list of postcodes**; "who delivers to this address" -
-`effy` | `courier` | `none` - is decided by `public.coverage_for_postcode` **only** (read through
-`coverageForPostcode`): never stored against an address, never re-derived by a join.
-- ⚠ **`delivery_zone_postcode` IS the list and `delivery_zone` IS an optional GROUP** (047's names, kept).
-  A group organises the list and scopes driver clearances; its `status` decides nothing about coverage,
-  and removing a group never removes its postcodes.
-- ⚠ **"COURIER" MEANS A COURIER ORDER CAN BE PLACED THERE NOW (079):** courier delivery on, a courier fee
-  table active, a default courier service - `public.courier_reaches_postcode` / `courier_delivery_state`
-  are the one definition.
-- ⚠ **DELIVERY TODAY IS OFFERED PER LISTED POSTCODE (097)** - `delivery_zone_postcode.today_offered` (default true,
-  never per group), read only through `coverage_for_postcode` (`Coverage.todayOffered`). Where it is off, the Effy
-  calendar for that address does NOT CONTAIN today (`effyDays`'s fifth, required argument): no Same-day section, no
-  today surcharge, ASAP on a later day, back-office move/re-time refuse today. Never listed as closed - that would be
-  new customer wording.
-- ⚠ **The refusal is ONE sentence in ONE file** - `COVERAGE_REFUSAL_SENTENCE` in
-  `packages/shared-types/src/delivery.ts`, mirrored in the customer app's `CoverageWords.kt` and held to it
-  by a test. `coverage.guard.test.ts` fails a second wording, a customer contract that carries a
-  group/distance/reason, or a new reader of the list's table.
+**Delivery days (133).** ONE rule, `@effy/edge-shared/delivery` `days.ts` (`judgeDay`, `nextDeliveryDay`, `choosableDays`;
+`days.guard.test.ts` fails a second place that computes a day).
+- Paid before the **cut-off** (default 11:00, on Effy's clock) → today; after → the next open day. A day is closed by
+  weekday, by date, when a warehouse of the order is closed or paused that day, or when it is **full** at the daily limit
+  (counted from `order.delivery_date` under a per-day lock - no booking table). The customer may choose a later day within
+  **days ahead** at the **same fee**.
+- The quote carries `effy {nextDay, cutoffAt, choosableDays, fee}` or `courier {estimate, fee}`. The intent sends
+  `deliveryType` (required), `deliveryDate` + `deliveryChoice` (`next` | `chosen`) or `courierAccepted`, and `shownLines`.
+  Refusals, each with the fresh quote: `delivery_day_changed`, `day_full`, `delivery_type_changed`,
+  `courier_not_accepted`, `no_delivery_day`, `item_unavailable`, `delivery_fee_changed`. ⚠ **A CLIENT SAYS WHAT IT SHOWED**:
+  a mismatch is a 409 and nothing is written. Carry rule: a chosen later day is kept while still choosable, else the order
+  is for the next day (customer-web `carryDay`, the app's `Checkout.kt` `carry`).
+- ⚠ **ONE WRITER OF A DAY after the intent** - `day-change.ts`: staff's **Change day**
+  (`POST /orders/v1/orders/{id}/delivery-day`, open days only, not the limit), a payment completed after its day passed, and
+  the retry after a failed drop. It records `order_delivery_day_change` (append-only) and tells the customer once.
+- ⚠ **ONE WORDING**: `DELIVERY_DAY_WORDS` / `arrivesLine` / `countdownLine` / `courierSentence` / `formatDeliveryDay` in
+  `packages/shared-types/src/delivery-day.ts`, Kotlin twin `DeliveryDayWords.kt` pinned to `delivery-day.fixtures.json`
+  ("Arrives today", "Arrives Fri 19 Dec", "Order within 1 h 20 m for today", "Choose another day"). A courier estimate is
+  ALWAYS said as an estimate; an order keeps the text it was sold. Settings: back-office › Settings › Delivery days.
 
-**The fee (077).** ⚠ (133: no window surcharge; courier priced per parcel; distance from the pricing point - [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/).)
-⚠ **DELIVERY IS PRICED ONCE PER ORDER, NEVER PER SHOP.** base + distance band (the
-postcode's own distance) + weight band (the whole basket) + window surcharge, rounded UP, clamped; $0 at
-the plan's free-delivery amount (surcharge included); + a small-order fee below its amount. **One sum**:
-`effyFee` / `courierFee` in `shared/src/delivery/engine.ts` (`fee.guard.test.ts`). A window today costs
-more by the plan's **fixed "Delivery today" surcharge**. The order stores its breakdown
-(`delivery_fee_breakdown`; customers get `->'lines'` only); the intent refuses a total the client did not
-show (409 `delivery_fee_changed`). A package carries no fee; a shop never sees delivery money.
+**The fee (077, 133).** ⚠ **DELIVERY IS PRICED ONCE PER ORDER, NEVER PER WAREHOUSE.** Effy: base + distance band (from the
+**pricing point** to the postcode's point) + weight band (the whole basket), rounded UP, clamped; $0 at the plan's free-over;
++ a small-order fee below its amount. Courier: **per parcel** (each warehouse's bags split at the plan's maximum parcel
+weight), summed, rounded, clamped, shown as ONE line - no parcel count. No surcharge of any kind; a chosen later day costs
+the same. **One sum**: `effyFee` / `courierFee` in `shared/src/delivery/engine.ts` (`fee.guard.test.ts`). Plans (many per
+kind, one active), the simulator and the cost model are Settings › Delivery fees. The order stores its breakdown
+(`delivery_fee_breakdown`; customers get `->'lines'` only); the intent refuses a total the client did not show (409
+`delivery_fee_changed`). A package carries no fee; a warehouse never sees delivery money.
 
-**Windows (069, 078).** ⚠ (133 deleted windows, slots, ASAP and the "any time" window: one cut-off and delivery days, `days.ts` -
-[specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/).) Back-office defines daily windows (start, end, cutoff, capacity).
-- ⚠ **ONE WINDOW RULE**: `judgeWindow(now, date, …)` in `slots.ts` - its cutoff has not passed (any day), a
-  collection run can still reach the hub before it starts (**today only**), and it has room per
-  `(window, date)`. The quote, the hold and back-office's move to Effy all call it. The calendar is
-  `effyDays` / `openWindows` (`windows.ts`).
-- A place is **held at the payment-intent call** (the client confirms payment with the provider directly,
-  so that is the last server moment before the charge) and confirmed at payment. ⚠ A window is never
-  substituted: one that has gone is a refusal (`slot_unavailable`, `slot_required`, …) and the customer chooses again.
-- ⚠ **AN ORDER WITH NO TIME IS AN ORDER IN THE "ANY TIME" WINDOW (085).** Standard delivery sells a
-  **day with no time** (the default), **"as soon as possible"**, or - opt-in - a window. ⚠ **NOT A
-  SWITCH**: THE `any_time` window is created by its migration, is always active, and no API sets the flag
-  or turns it off (staff edit its hours and limit only). A day-only order holds a place in it on its day, and an ASAP order is put in it at the
-  payment-intent call on the first day it is open (today included; `resolveAsap`) and told only the
-  business's estimate - **never the day**. ⚠ `judgeWindow`, the fee sum, the hold, `collectionRunFor`, the
-  planner and `round_opens_at` do not know the flag: it is a LABEL ("Any time", written by the server for
-  drivers and dispatch) and a filing rule (`EffyDay.anyTime`, never in `windows[]`, never on the wire for
-  today). It pays the plain fee - no window surcharge, no "Delivery today" surcharge. ⚠ What was sold is
-  `order.delivery_promise` (`window` | `day` | `asap`; NULL before 085 reads as `window`), TWO writers:
-  checkout and `override.ts` (`delivery-type.guard.test.ts`). The customer DTO carries no hours for `day`
-  and no arrival at all for `asap` (`soldArrivals`). The estimate (`delivery_settings.asap_estimate`,
-  Delivery days) is always set - reworded, never emptied. A day asks for a time only when its untimed
-  room is taken. Staff re-time an Effy order through `changeEffyWindow`.
-- ⚠ **WHAT A CLIENT IS OFFERED, THE QUOTE SAYS**: `effyWindows` → send `deliveryWindow {slotId, date}`;
-  `courier` → send `deliveryType: "courier"`. A serviced address answers exactly one. ⚠ The quote carries
-  **no package list** - nothing tells a customer how many suppliers fill the order.
-- ⚠ **THE CLIENT SAYS WHICH TYPE IT SHOWED** (`deliveryType` on the intent); a mismatch is 409
-  `delivery_type_changed`, nothing written.
-- ⚠ **ONE WORDING**: the picker's words are `effyWindowsView`'s (`packages/shared-types/src/effy-windows.ts`)
-  and its Kotlin twin, pinned to `effy-windows.fixtures.json`; the sentences are `DELIVERY_WINDOW_WORDS`;
-  `DELIVERY_TYPE_WORDS` / `courierLines` / `deliverySummary` (`delivery-type.ts`) say who delivers, Kotlin
-  twins pinned to `delivery-type.fixtures.json`. A courier estimate is ALWAYS said as an estimate; an order
-  keeps the text it was sold. An order's arrivals are said once per DISTINCT promise (`distinctArrivals`).
+**Who delivers an order.** ⚠ `order.delivery_type` (`effy` | `courier`), read directly - never re-derived;
+`delivery-type.guard.test.ts` fails a reader that decides otherwise. A paid order always has a type
+(`order_paid_delivery_type_ck`; checkout sets it before payment, so the column stays nullable) and a paid Effy order a day
+(`order_paid_effy_day_ck`). `DELIVERY_TYPE_WORDS` / `courierLines` / `deliverySummary` (`delivery-type.ts`) say who
+delivers, Kotlin twins pinned to `delivery-type.fixtures.json`.
+- ⚠ **WAREHOUSES ARE TOLD "Effy driver" / "Courier" AND NOTHING ELSE** (`deliveredBy`, `DELIVERED_BY_WORDS`).
+- ⚠ **NO COMPATIBILITY FIELDS (cleanup, 2026-10-23).** A contract field is required unless it is genuinely absent in some
+  state. There is still no forced-update for old builds beyond 121's prompt: once builds are in people's hands, a removal
+  needs a compatibility plan.
 
-**Who delivers an order (079).** ⚠ `order.delivery_type` (`effy` | `courier`), read directly - never
-re-derived from a method or window; `delivery-type.guard.test.ts` fails a reader that decides from `slot_id`. A courier package is stored `standard`, no window, no
-day - that word is ROUTING; a courier order's customer DTO carries `delivery` and **empty**
-`arrivalEstimates`. ⚠ **THE TYPE'S HISTORY HAS ONE WRITER** - `recordDeliveryType` / `changeDeliveryType`
-(`shared/src/delivery/delivery-type.ts`); `order_delivery_type_change` is append-only.
-- ⚠ **SHOPS ARE TOLD "Effy driver" / "Courier" AND NOTHING ELSE** (`deliveredBy`, `DELIVERED_BY_WORDS`);
-  `scripts/check-shop-delivery-words.sh` fails "same-day"/"standard" on a shop screen. Drivers and dispatch
-  likewise: `scripts/check-driver-delivery-words.sh`.
-- ⚠ **NO COMPATIBILITY FIELDS (cleanup, 2026-10-23).** With no installed builds, every field kept only for an
-  older app or server was removed (a driver round's kind is `delivery`; no `deliveryMethod` for shops; no
-  `home.banners`). A contract field is required unless it is genuinely absent in some state. There is
-  still no app-update mechanism: once builds are in people's hands, a removal needs a compatibility plan.
+**Courier (134).** Handled by hand. A warehouse's **Courier to send** lists its courier packages; it sends each one's bags
+separately (the whole-order rule does not apply) and marks it sent with an optional https tracking link
+(`POST /shop/v1/fulfillments/{id}/courier-sent`; the link editable later). The customer is told once, when the last courier
+part is sent ("Sent by courier", Track parcel / "Tracking will follow by email", `COURIER_TRACKING_WORDS`). There are no
+courier services, consignments, labels or collection modes.
 
-**Courier parcels (080).** ⚠ (133 deleted courier services, consignments, the hub route and the override/moves - [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/).) A courier order's parcels reach the courier **via the hub** or by **pickup from
-the supplier** (`order.courier_collection`; staff may switch one order until its first parcel leaves). The
-business keeps **courier services** (operator-entered, never seeded; ONE default - checkout tells its
-timeframe, the order keeps it and `courier_service_id`). Each parcel handed over gets a
-`courier_consignment`.
-- ⚠ **ONE WRITER** - `@effy/edge-shared/delivery` `consignment.ts` writes the consignment, its events,
-  `carrier_handoff` and the mode; "delivered" still writes `package_arrival` through it.
-  `consignment.guard.test.ts` fails a second writer, and `courier_parcel_collection(` outside its one fragment.
-- ⚠ **A supplier-pickup parcel is never driver work.** A hub parcel is **due out by its service's next
-  pickup** (`nextCourierPickup`) - the only due-out rule there is.
-- ⚠ **Customers get ONE link or "by email", never a count** (`trackingOf`). Shops see their own pickup
-  only. Labels live under `courier-label/` in the media bucket, read only through presigned URLs.
-- ⚠ **BACK-OFFICE CAN MOVE A PAID ORDER BETWEEN EFFY AND COURIER (081)** - an emergency tool, through ONE
-  function: `override.ts` (`moveToCourier` / `moveToEffy`), one transaction through the one writers.
-  `delivery_override` is append-only. Compensation is staff's choice, previewed and confirmed with the
-  expected amount (409 `compensation_changed`). Only typed orders move; a parcel out for delivery blocks it.
+**Stock (133).** On sale = the product and size are active; only a manual unavailable hides one. Stock goes down to zero and
+no further; the shortfall is `order_item.to_buy_quantity` (the warehouse's buy list). There are no stock holds.
+
+**The warehouse's day (134).** At the cut-off the day's **batch** is fixed (`GET /shop/v1/batch`; a preview marked "not
+final" before it). The **buy list** sums what to take from the shelf and what to buy; **pack sheets** are one per package,
+paged, never capped. Staff pack, label every bag and Mark ready (everything goes in - no packed short); a part waits for
+"the rest of the order" when another warehouse's is not ready. **Can't supply** (manager or staff, fixed reasons) cancels
+the WHOLE order and refunds it at once through `@effy/edge-shared/payments`; the other warehouses are told. **Returned
+bags** are scanned back in (`POST /shop/v1/returns/scan`).
 
 **Driver operations (135) - runs and routes.** Effy's drivers are employees, not per-delivery couriers, and are **not tied
 to a warehouse**. Read FEATURE-HISTORY 135 and [specs/135-runs-route-engine/](specs/135-runs-route-engine/).
@@ -150,7 +100,8 @@ to a warehouse**. Read FEATURE-HISTORY 135 and [specs/135-runs-route-engine/](sp
 - ⚠ **ONE ENGINE, ONE WRITER** - `@effy/edge-shared/routing`: the pure engine (sweep into contiguous arcs, 2-opt,
   boundary moves; property-tested: one placement per order, deterministic, routes never interleave) and the only writer
   of `delivery_run`, `delivery_run_waiting`, `route`, `route_stop`, `delivery_attempt` and `driver_location`
-  (`routes-writer.guard.test.ts`). Values are Settings › Routing (`GET/PUT /admin/v1/delivery/routing`).
+  (`routes-writer.guard.test.ts`). Values are Settings › Routing (`GET/PUT /admin/v1/delivery/routing`). Distances are
+  straight lines between postcode points (`public.postcode_point`) and warehouse locations - no geocoding, no map service.
 - **A route**: pickups at the warehouses first (drops refuse until they are done: 409 `pickups_first`), then drops in order,
   then return stops. The first route of the day starts from **quarters** (a run refuses to plan without them); a later one
   from the driver's location if fresh (`location_fresh_minutes`), else their last stop. Location is sent on duty only, the
@@ -169,7 +120,8 @@ to a warehouse**. Read FEATURE-HISTORY 135 and [specs/135-runs-route-engine/](sp
   bag, steps `pickup | deliver | return`, by driver or warehouse staff, keyed by `route_id`). `label_read`, `label_print`,
   `package_handover` and `tax_document` are append-only (`labels.guard.test.ts`).
 - ⚠ **One package status, EIGHT words (134)** - Preparing · Ready · With driver · Delivered · Returning · Could not deliver ·
-  Sent by courier · Cancelled - from `shop_fulfillment.status` alone. Driver work asks `o.delivery_type = 'effy'`, never a method.
+  Sent by courier · Cancelled - from `shop_fulfillment.status` alone (`package-status.ts` + Kotlin twins). Driver work asks
+  `o.delivery_type = 'effy'`, never a method.
 
 ### Catalogue (101 - one category tree decides each product's form)
 ⚠ **THERE ARE NO PRODUCT TYPES (101).** The only classification is ONE category tree (≤ 5 levels, staff-managed in
@@ -291,8 +243,8 @@ for `shop-web` only.
   - ⚠ **Money logic lives once** - `@effy/edge-shared/payments`. Three services move money
     (`commerce`, `orders`, `shop`); none re-implements a refund.
     ⚠ **A DISPUTED CARD PAYMENT IS THE BANK'S TO DECIDE (130)** - while a formal dispute is open, `recordRefundIn` refuses
-    staff refunds (409 `payment_disputed`) and writes a shop's refund `held` (the shop sees "submitted", the customer nothing).
-    The dispute tables have ONE writer, `payments/disputes.ts`; shops and customers never learn of a dispute.
+    staff refunds (409 `payment_disputed`), and a warehouse's Can't supply still cancels the order with its refund `held`.
+    The dispute tables have ONE writer, `payments/disputes.ts`; warehouses and customers never learn of a dispute.
   - ⚠ **Promotions live once** (094) - `@effy/edge-shared/promotions`: ONE evaluator (`engine.ts`), ONE
     reader of the promotion tables (`candidates.ts`, plus the admin service), ONE writer of `promotion_use`
     (`uses.ts`, held at the intent under a row lock, confirmed at payment). A promotion's state is never
@@ -316,11 +268,6 @@ for `shop-web` only.
     destination (`link_kind`), a schedule and groups; NULL `trigger`/`value_type`/`applies_to` (`promotion_banner_shape_ck`). The
     engine never sees one (`automaticOnly` excludes it, `toCandidate` throws). A fact a setting owns is written as a **live value**
     (`{free_delivery_amount}`, `{order_minimum}`), filled at read by `live-values.ts` only; an empty value hides the banner.
-  - ⚠ (133 deleted stock holds: on sale = active, a shortfall becomes `order_item.to_buy_quantity` - [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/).)
-    **STOCK IS HELD AT PAYMENT START (114)** - `stock_hold`, ONE writer `@effy/edge-shared/stock` `holds.ts`; a hold counts
-    only while `held_until > now()` (nothing sweeps it) and never changes `stock_on_hand`. Left to sell = shelf − OTHER
-    CUSTOMERS' live holds, written once (`stockHeldSql` in `lib/availability.ts`); "own" is the customer, never the order. The
-    intent's required `shownLines` must match what can be sold and held (409 `stock_changed`).
   - ⚠ **Points logic lives once** (074) - `@effy/edge-shared/points` is the only writer of the
     append-only points ledger; the balance is `public.points_usable`, never stored, never recomputed
     elsewhere. Points are a **way of paying**, not a discount: `order.grand_total_amount` is unchanged
@@ -328,7 +275,10 @@ for `shop-web` only.
   - **Event backbone: NOT BUILT.** The planned domain-event topic was never delivered; its unread
     outbox table was removed in the cleanup (2026-10-23). Add it back when a consumer needs it.
 - **Data:** PostgreSQL 16, **raw SQL**, Goose migrations, **no ORM.** Two schemas: `public`
-  (operational) and `admin` (back-office accounts + audit).
+  (operational) and `admin` (back-office accounts + audit). ⚠ **ONE BASELINE (136, 2026-12-19)**: the 47 migrations
+  were collapsed into `db/migrations/20261221090000_baseline.sql` (schema + reference data, proven identical to the
+  history it replaced); dev is wiped and rebuilt from it (`make wipe-dev`). Container tests load it through `migrationSql()`
+  (`@effy/edge-shared/testing`); later changes are new migrations after it - never an edit to it.
 - **Infra:** Terraform, multi-env, remote state (S3-native lockfile - ⚠ **no DynamoDB lock table**;
   the platform's only DynamoDB table is 035's OTP issuance counter). AWS-native: Cognito, RDS,
   Lambda, API Gateway, AppSync Events (071), S3, SNS/SQS, SES, Amplify Hosting. ⚠ No ECS, ECR or
@@ -734,7 +684,7 @@ three web surfaces** - `apps/back-office` (005), `apps/shop-web` (007) and **`ap
 **Both KMP mobile apps are built** (KMP + Compose, Clean Architecture + MVVM, native Amplify auth behind
 a `commonMain` `AuthDriver`; a formal `ViewModel → UseCase → Driver/Repository` domain layer):
 **`apps/customer-mobile` (013)** and **`apps/driver-mobile`** -
-049 gave it the full hub-and-spoke operation and **060 gave it its appearance** (all 45 design screens,
+135 put it on runs and routes (pickups, drops, return stops) and **060 gave it its appearance** (all 45 design screens,
 cobalt). ⚠ **MapLibre was ADOPTED AND THEN REMOVED in the same feature** - it aborted the app under
 Xcode's debug build (SIGABRT on its own render thread) and `MapLibreAbsentGuardTest` keeps it out; the
 map is a **schematic**, not cartography. This sentence said "OpenStreetMap via MapLibre + OpenFreeMap"
@@ -743,9 +693,9 @@ and had been false since that removal. Both apps share a **production navigation
 built on stable Material 3, Nav3-migration-ready).
 
 **The commerce path is built and live in dev**: catalogue, search and facets, cart and promo, saved
-items and lists, checkout and payment, orders, refunds and cancellation, delivery zones, slots and
-days, stock, the shop and back-office consoles, the driver operation. ⚠ **Delivery is ONE model since 083**
-- Delivered by Effy in a window, or Courier delivery (see "Delivery model" above). ⚠ **Since 070 all of it is
+items and lists, checkout and payment, orders, refunds and cancellation, coverage and delivery days, stock, the
+warehouse and back-office consoles, runs and routes. ⚠ **Delivery is the warehouse model (133-135)** - Delivered by Effy on
+a delivery day, or Courier delivery (see "Delivery model" above). ⚠ **Since 070 all of it is
 served by the one serverless backend** - `storefront` and `commerce` for shoppers, beside the staff,
 shop and driver services - at `edge-api.dev.effyshopping.com`, with back-office at
 `staff-api.dev.effyshopping.com` (075, moved 2026-10-08). The Go service that 040 deployed at
@@ -759,8 +709,8 @@ re-read through the routes they already use; an app that was away reads once whe
   amount - so a duplicate or late update cannot show anything wrong and a customer's update cannot
   name a shop.
 - **Backend:** after a transaction COMMITS, call `announce` / `announceMoves` / `announceOrder`
-  from `@effy/edge-shared/live`. They never throw. ⚠ A new route that changes an order, a round, a
-  slot or stock and announces nothing fails `change-map.guard.test.ts`; a customer's update may be
+  from `@effy/edge-shared/live`. They never throw. ⚠ A new route that changes an order, a route, a
+  day's load or stock and announces nothing fails `change-map.guard.test.ts`; a customer's update may be
   built only by the three shared functions (`customer-announce.guard.test.ts`).
 - **Clients:** web consoles map kinds to query keys in `features/live/routes.ts`; mobile ViewModels
   collect `LiveClient.changes(…)`. ⚠ Do not add `refetchInterval` or a `delay` loop -
@@ -784,9 +734,10 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
-- **135-runs-route-engine** - Runs, Routes and Failed Deliveries (warehouse spec C: a one-minute planner plans one route per on-duty driver at each run time, whole orders only, no two drivers the same way, deterministic; drivers start from quarters, later routes from their location; pickups, drops, return stops; attempts limit → Could not deliver, refunded; back-office Dispatch, a route, Exceptions, Settings › Routing, tours 60 → 64; driver app Route / Pickup / Drop / Return stop, Today and History on routes, location on duty only; documents driver-handbook v2, driver-privacy v3; one migration `20261220090000_runs_routes.sql`; shared 201, staff 211) - built 2026-12-19; not committed, migrated, deployed or walked
-- **134-warehouse-console** - Warehouse Console (warehouse spec B: people read "Warehouse", code keeps `shop`; the day's batch fixed at the cut-off, buy list, paged pack sheets; Can't supply cancels and refunds the whole order, manager or staff; Courier to send with tracking links, the customer told once; Returned bags scanned in; eight package words from the stored state; back-office › Warehouses with a required Location; no packed short, refund proposals or warehouse line refund; `check-warehouse-words.sh`; shop-web 24 tours; documents refunds-returns v3, driver-privacy v2, driver-terms v2; one migration `20261219090000_warehouse_console.sql`; shared 192, staff 201) - built and committed 2026-12-18; migrated to dev 2026-12-18; not deployed or walked
-- **133-delivery-days-checkout** - Delivery Days and Checkout (warehouse spec A, constitution v4.8.0: one daily cut-off and delivery days replace windows/slots/ASAP; a later day at the same fee; daily limit, closed weekdays/dates, warehouse closed/paused; courier = one estimate + one per-parcel fee + an accept box; no stock holds - shortfall becomes "to buy"; staff Change day; settings in Delivery days / Delivery fees; the planner, rounds, dispatch, hub, consignments, courier services, moves and groups deleted; back-office 60 tours; one migration `20261218090000_delivery_days.sql`) - built 2026-12-18; Terraform applied, purged, migrated, seeded and edge stacks and web apps deployed to dev 2026-12-18; customer app not built; not walked; documents carry `[GAP]`s
+- **136-warehouse-cleanup** - Warehouse Cleanup (warehouse spec D, no new behaviour: the old model's leftover words, seeds, scripts, guards, exports and DTOs deleted; one delivery-words guard for every surface; 19 superseded specs and the old delivery docs deleted; the 47 migrations collapsed into ONE baseline `20261221090000_baseline.sql`, proven identical; CLAUDE.md rewritten for the warehouse model; dev to be wiped and rebuilt) - built 2026-12-19; not committed, wiped, deployed or walked
+- **135-runs-route-engine** - Runs, Routes and Failed Deliveries (warehouse spec C: a one-minute planner plans one route per on-duty driver at each run time, whole orders only, no two drivers the same way, deterministic; drivers start from quarters, later routes from their location; pickups, drops, return stops; attempts limit → Could not deliver, refunded; back-office Dispatch, a route, Exceptions, Settings › Routing, tours 60 → 64; driver app Route / Pickup / Drop / Return stop, Today and History on routes, location on duty only; documents driver-handbook v2, driver-privacy v3; one migration `20261220090000_runs_routes.sql`; shared 201, staff 211) - built 2026-12-19; committed and pushed (`6b59f046`); dev is rebuilt from 136's baseline; not walked
+- **134-warehouse-console** - Warehouse Console (warehouse spec B: people read "Warehouse", code keeps `shop`; the day's batch fixed at the cut-off, buy list, paged pack sheets; Can't supply cancels and refunds the whole order, manager or staff; Courier to send with tracking links, the customer told once; Returned bags scanned in; eight package words from the stored state; back-office › Warehouses with a required Location; no packed short, refund proposals or warehouse line refund; `check-warehouse-words.sh`; shop-web 24 tours; documents refunds-returns v3, driver-privacy v2, driver-terms v2; one migration `20261219090000_warehouse_console.sql`; shared 192, staff 201) - built and committed 2026-12-18; dev is rebuilt from 136's baseline; not walked
+- **133-delivery-days-checkout** - Delivery Days and Checkout (warehouse spec A, constitution v4.8.0: one daily cut-off and delivery days replace windows/slots/ASAP; a later day at the same fee; daily limit, closed weekdays/dates, warehouse closed/paused; courier = one estimate + one per-parcel fee + an accept box; no stock holds - shortfall becomes "to buy"; staff Change day; settings in Delivery days / Delivery fees; the planner, rounds, dispatch, hub, consignments, courier services, moves and groups deleted; back-office 60 tours; one migration `20261218090000_delivery_days.sql`) - built 2026-12-18; deployed to dev 2026-12-18; dev is rebuilt from 136's baseline; not walked; documents carry `[GAP]`s
 - **132-google-apple-sign-in** - Sign In with Google and Apple (constitution v4.7.0: Apple as a customer federated route, a native Apple sign-in completed by 124's single-use ticket; Cognito module + dev switches, website buttons drawn only when on, `POST /customer/v1/sign-in/apple`, erasure revokes Apple; words in `sign-in-words.ts`) - backend, infra, website and the app's Google built 2026-12-16; Google applied and deployed to dev and working 2026-12-17 (sign-in pages at `auth.dev.effyshopping.com`; Google brand verified; full walk not recorded); the app's native Apple sheet not started
 - **131-driver-leaving-data** - A Driver's Data When They Leave (personal extras erased 90 days after leaving by a nightly fleet job - columns, PIN, phone sign-ins, notifications, push tokens, audit values, driver-pool user, PostHog; work record named for 7 years, then "Former driver N"; admin Erase now / Keep for now; one statement `driver-retention.ts`; privacy notice gap filled; driver app "Your account and data"; staff gateway 249/300) - built 2026-12-16; not migrated, deployed or walked
 - **130-card-disputes** - Card Disputes (Stripe's dispute events recorded by one writer `payments/disputes.ts`; staff emailed (workspace-admin@) on opening, 3 and 1 days before the deadline and at the end, plus an alarm; back-office Orders › Disputes and a dispute page with the order's evidence and Open in Stripe; while open, staff refunds are refused (409 `payment_disputed`) and a shop's refund is held, unseen by the shop; lost money in a disputes export; staff gateway 246/300) - built 2026-12-16; not migrated, deployed or walked
@@ -803,7 +754,6 @@ Features recorded:
 - **119-backoffice-team-management** - Back-Office Team Management (admins add people with one role, change role, disable/re-enable, remove (record kept), sign out everywhere, rename, repair sign-in disagreements, all from Settings › Team and access; ⚠ the staff record is the origin of a role - `/me` no longer creates records or reads the token's groups; one writer `@effy/edge-shared/team`; new stack `admin-team`, staff gateway 253/300 - a third gateway is next) - signed off 2026-11-13: applied, migrated and deployed to dev, works
 - **116-links-badges-urgency** - Reaching the Right Place (Effy links open the customer app on Android - App Links over `APP_LINK_PATHS`, one parser pinned on both sides; the icon badge corrected silently within two minutes of any inbox change, every app push tagged by its notification id; iPhone urgency from importance, never critical; the iPhone halves switched off until the paid Apple account; the notifications backlog is complete) - deployed to dev 2026-11-12; customer app walked on Android, driver app walk pending, iPhone after the paid Apple account
 - **115-messages-email-automation** - Messages That Do More (a message also by email, offers/news only after a yes in Effy's email wording; one-tap unsubscribe and undo; limits count messages, not pushes; automatic messages on a trigger or a repeat, each run an ordinary message created by the worker; `{first name}` filled at read, the lock screen always the fallback; staff gateway 240/300) - built 2026-11-12; not migrated, deployed or walked; both consent wordings are drafts
-- **114-checkout-stock-holds** - Hold Stock at Checkout (Pay holds the order's counted sizes for the hold time; left to sell = shelf − other customers' live holds, one rule in `availability.ts`; one writer `stock/holds.ts`; the intent carries `shownLines`, a difference is 409 `stock_changed`; holds expire by time, no sweep; hold time on Settings › Clean-ups; no new routes) - built 2026-11-12; not migrated, deployed or walked
 - **113-data-lifecycle** - Data Lifecycle (unpaid orders closed after the abandon time through one `abandonOrder`, payment cancelled first; a declined card no longer loses a later payment; deleted accounts erased on the promised date, whole, orders kept stripped; restore refused after the date; old phone registrations pruned; Settings › Clean-ups; staff gateway 234/300) - signed off 2026-11-12: applied, migrated and deployed to dev; walk not recorded
 - **112-backoffice-messages** - Back-Office Messages (People › Messages: announcements to drivers and shops, important notices, offers and news to customers who said yes, direct messages; fixed audience filters with a live count; previews; send now or later; stop, cancel, withdraw; a report that adds up; sent by a resumable `messages` worker through `notify()`; new stack `admin-messages`, staff gateway 231/300 past the 75% warning) - signed off 2026-11-11: applied, migrated and deployed to dev; walk not recorded
 - **111-notification-preferences** - Notification Preferences & Marketing Consent (one category policy in shared-types; customers choose push/email per category; offers and news only after a recorded yes in Effy's versioned words; `notify()` writes nothing / `skipped` / `capped` / held to 08:00; the one-time ask after an order; limits in back-office; Android channels per category) - migrated and deployed to dev, signed off with 112 (2026-11-11); not walked; consent wording live as a draft, awaits approval
@@ -820,39 +770,23 @@ Features recorded:
 - **099-shop-floor-signals** - Shop Floor Signals (next collection per shop and order, pick list in walking order, Availability, quality figures on Insights) - built 2026-10-24, spec signed off; not migrated, deployed or walked
 - **098-product-variants** - Product Variants (up to two options, per-variant price/codes/weight/stock, one margin per product, unit pricing, sizes on every surface; carts from before 098 dropped) - complete in dev (migrated, deployed, walked)
 - **096-parcel-labels-scanning** - Order Package Labels, Scanning & Printed Documents (a code and carrier-style label per bag; every hand-over per bag; scan-to-find and the hub station; hand-over report; delivery note; GST status; tax invoice on request) - complete in dev (migrated, deployed, walked)
-- **097-same-day-by-postcode** - Delivery Today, Postcode by Postcode (staff switch "today" off for far postcodes; the calendar leaves today out; no new customer wording) - complete in dev (migrated, deployed, walked)
 - **095-promotion-skins** - Promotion Skins (staff-designed skins on six layouts, any colour AA-checked on the server, chosen per group placement; pictures on promotions; `mega-nav` in the aisles menu; Classic = as before) - complete in dev, signed off; promotion routes deploy as stack `admin-promotions`
 - **094-promotions-rebuild** - Promotions Rebuilt (four kinds, automatic or by code, targeting and limits; display groups replace banner placements; uses held at the intent) - complete in dev (migrated, deployed, walked), stage C applied
-- **093-driver-work-sequence** - Driver Work in One Order (server-enforced steps; collector delivers; missing packages held; run stage; vehicle check off by default) - complete in dev (migrated, deployed, walked)
 - **092-driver-mobile-redesign** - Driver App Redesign (storefront identity; three tabs; two-tap drops; scanning screens) - complete in dev (deployed, walked)
 - **091-handover-visibility** - Scan Versus Manual Visibility (order, round and shop views of the hand-over record) - complete in dev (deployed, walked)
 - **090-scanning-foundation** - Package Scanning: Foundations (one scan rule, the camera reader, hand-over records, hub sort, load the van; no screens) - complete in dev (migrated, deployed, walked)
 - **089-package-labels** - Package Labels (a permanent code per package; shops print QR + Code 128 labels; EFFY/COURIER only) - complete in dev (migrated, deployed, walked)
-- **088-failed-parcel-return** - Return Failed Parcels to the Hub (driver backlog A4; custody now sees delivery parcels) - complete in dev (migrated, deployed, walked)
 - **087-customer-mobile-redesign** - Customer Mobile Redesign (storefront identity; five tabs with Cart; sheets not dialogs; iOS transitions) - complete (walked)
 - **086-catalogue-image-delivery** - Catalogue Pictures That Load Once (one permanent CDN address; WebP copies made at upload) - complete in dev (applied, migrated, deployed, walked)
-- **085-flexible-standard-delivery** - Flexible Standard Delivery (a day with no time, "as soon as possible", a time opt-in - all through one "Any time" window) - complete in dev (migrated, deployed, walked)
 - **084-customer-storefront-redesign** - Customer Storefront Redesign (its own identity; session re-implemented; aisles include their sub-aisles) - built, `storefront` + `commerce` deployed to dev; not walked or signed off
-- **083-delivery-model-cutover** - Delivery Model Cutover (the switch; the old same-day/standard arrangement removed) - both stages deployed to dev, marked complete; not walked
-- **082-driver-operations-realignment** - Driver Operations Realignment (Effy delivery on its own day; permissions without a method) - signed off, deployed to dev
-- **081-courier-override-compensation** - Back-Office Courier Override & Compensation - signed off, migrated and deployed to dev
-- **080-courier-fulfilment** - Courier Fulfilment: via the hub or pickup from the supplier - signed off, deployed to dev
-- **079-effy-vs-courier-checkout** - Checkout & Orders: Delivered by Effy vs Courier delivery - migrated and deployed to dev; not walked or signed off; rides 078's switch
-- **078-effy-delivery-windows** - Effy Delivery Windows: today + the next delivery days - signed off, deployed to dev, switched off until the cutover
-- **077-delivery-fee-engine-v2** - Delivery Fee Engine v2 (one fee per order; Pricing tab) - deployed to dev
-- **076-effy-delivery-coverage** - Effy Delivery Coverage (one postcode list, one answer per address)
 - **075-staff-gateway** - A Second Front Door for Back-Office (the staff gateway)
 - **074-customer-points** - Customer Points (store credit)
-- **073-order-dispatch-control** - Simple Order Status & Driver Assignment in Orders
-- **072-immediate-driver-assignment** - Immediate Driver Work Assignment (assign early, open on time)
 - **071-live-updates** - Live Updates Without Polling (all six apps)
 - **070-retire-core-api** - One Backend: Retire the Always-On Shopper Service
-- **069-delivery-slots-dates** - Delivery Time Slots & Standard Delivery Date
 - **068-customer-lists** - Customer Lists (named lists over saved items)
 - **067-product-approval-margin** - Product Approval & Effy Margin
 - **066-delivery-instructions** - Customer Delivery Instructions
 - **065-driver-item-manifest** - Driver Item Manifest & Temperature Classes
-- **063-driver-work-assignment** - Driver Work Assignment & Wave Planning
 - **059-shop-web-pwa** - Shop Console as an Installable, Notifying Production App
 - **058-shop-today-insights** - Shop Console: Today & Insights
 - **057-shop-web-redesign** - Shop Console Redesign

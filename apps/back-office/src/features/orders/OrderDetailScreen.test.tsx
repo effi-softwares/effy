@@ -6,25 +6,24 @@ import { describe, expect, it, vi } from "vitest"
 
 import { ActionBarProvider } from "@effy/web-kit/action-bar"
 
-/* An order with two shops' packages, one still being packed (the fixtures the preview drew). */
-const st: string = "packing"
+/* An order with two warehouses' packages, one still being packed (the fixtures the preview drew). */
 const svg = (c: string) => `data:image/svg+xml,${c}`
 const now = Date.now(), at = (min: number) => new Date(now - min * 60000).toISOString()
 const view = (status: string, detail: string | null = null) => ({ status, word: status, detail, driverName: null })
 const bags = (code: string, zones: string[], custody: string) => zones.map((z, i) => ({ parcelId: code + i, code: i ? "4PXN2R" : code, seq: i + 1, of: zones.length, zone: z, voided: false, printedCount: 1, custody }))
 const pkgBase = { deliveredBy: "effy", status: "picking", arrival: null }
 const p1 = { ...pkgBase, fulfillmentId: "f1", packageCode: "7K3Q9M", shopId: "s1", shopName: "Carlton Fresh Market", itemCount: 5, subtotalAmount: "49.15",
-  statusView: st === "problem" ? view("problem", "Bag 2 is missing") : st === "delivered" ? view("delivered") : view("preparing"),
-  milestones: st === "packing" ? [{ status: "preparing", at: at(120) }] : [{ status: "preparing", at: at(300) }, { status: "ready", at: at(200) }, { status: "with_driver", at: at(150) }, ...(st === "delivered" ? [{ status: "at_hub", at: at(140) }, { status: "out_for_delivery", at: at(80) }, { status: "delivered", at: at(10) }] : [])],
-  parcels: bags("7K3Q9M", ["ambient", "chilled"], st === "packing" ? "at_shop" : "with_driver") }
+  statusView: view("preparing"),
+  milestones: [{ status: "preparing", at: at(120) }],
+  parcels: bags("7K3Q9M", ["ambient", "chilled"], "at_shop") }
 const p2 = { ...pkgBase, fulfillmentId: "f2", packageCode: "WTMZHX", shopId: "s2", shopName: "Lygon Street Grocer", itemCount: 2, subtotalAmount: "18.85",
-  statusView: st === "delivered" ? view("delivered") : st === "problem" ? view("at_hub") : view("ready"),
-  milestones: [{ status: "preparing", at: at(300) }, { status: "ready", at: at(250) }, ...(st !== "packing" ? [{ status: "with_driver", at: at(150) }, { status: "at_hub", at: at(140) }] : []), ...(st === "delivered" ? [{ status: "out_for_delivery", at: at(80) }, { status: "delivered", at: at(10) }] : [])],
-  parcels: bags("WTMZHX", ["frozen"], st === "packing" ? "packed" : "with_driver") }
+  statusView: view("ready"),
+  milestones: [{ status: "preparing", at: at(300) }, { status: "ready", at: at(250) }],
+  parcels: bags("WTMZHX", ["frozen"], "packed") }
 const item = (id: string, shopId: string, name: string, label: string, qty: number, price: string, c: string) => ({ orderItemId: id, productId: "p" + id, variantId: "v" + id, productName: name, variantLabel: label, variantCode: "V" + id.toUpperCase() + "K9Q", sku: "SK-" + id, unitPriceAmount: price, quantity: qty, lineSubtotalAmount: (Number(price) * qty).toFixed(2), shopId, imageUrl: svg(c) })
 const items = [item("i1", "s1", "Hillgrove Extra Virgin Olive Oil", "750 mL", 1, "19.80", "#3d4f22"), item("i2", "s1", "Sourdough Loaf", "800 g", 1, "8.25", "#b7793f"), item("i3", "s1", "Pink Lady Apples", "1 kg", 2, "5.40", "#e0475a"), item("i4", "s1", "Jalna Greek Yoghurt Natural", "1 kg", 1, "6.85", "#2563eb"), item("i5", "s1", "Full Cream Milk", "2 L", 1, "3.45", "#1d4ed8"), item("i6", "s2", "Frozen Garden Peas", "1 kg", 2, "4.20", "#4d7c0f"), item("i7", "s2", "Pistachio Gelato", "500 mL", 1, "10.45", "#65a30d")]
 const ORDER = {
-  id: "o1", orderNumber: "EFY-10482", status: "paid", stage: st === "delivered" ? "delivered" : "packing", placedAt: at(300), createdAt: at(300),
+  id: "o1", orderNumber: "EFY-10482", status: "paid", stage: "packing", placedAt: at(300), createdAt: at(300),
   deliveryType: "effy", courierEstimate: null, deliveryDate: new Date(now + 86400e3).toISOString().slice(0, 10), deliveryChoice: "next", canChangeDay: true,
   delivery: { route: null, attempts: 0, attemptsLimit: 2, couldNotDeliverAt: null },
   customerId: "c1", customerEmail: "mia.thompson@example.com", customerName: "Mia Thompson", customerOrderCount: 7,
@@ -35,9 +34,9 @@ const ORDER = {
   paymentSplit: { pointsUsed: 1000, pointsAmount: "10.00", cardAmount: "59.90", pointsReturned: 0, cardRefunded: "0.00", pointsRefunded: "0.00" },
   deliveryAddress: { recipientName: "Mia Thompson", line1: "Unit 4, 18 Rathdowne Street", city: "Carlton", region: "VIC", postalCode: "3053", country: "AU" }, billingAddress: null,
   deliveryInstructions: { handover: "leave_at_door", note: "Leave with the concierge. Buzzer 4." },
-  finished: st === "delivered", awaiting: null, refunds: [], refundedAmount: "0.00", refundableAmount: "69.90",
+  finished: false, awaiting: null, refunds: [], refundedAmount: "0.00", refundableAmount: "69.90",
   refundableLines: items.map((i) => ({ orderItemId: i.orderItemId, productName: i.productName, variantLabel: i.variantLabel, unitPriceAmount: i.unitPriceAmount, quantity: i.quantity })),
-  disputes: [], refundRequest: st === "delivered" ? { id: "rq", message: "The yoghurt lid was split and it leaked over the bag.", status: "open", items: [{ orderItemId: "i4", productName: "Jalna Greek Yoghurt Natural", quantity: 1 }], outcomeNote: null, createdAt: at(5), decidedAt: null } : null,
+  disputes: [], refundRequest: null,
 }
 const LIST = { items: ["o0", "o1", "o2"].map((id) => ({ id })), total: 14, pageSize: 25, totalCapped: false, page: null, nextCursor: null, ignored: [] }
 

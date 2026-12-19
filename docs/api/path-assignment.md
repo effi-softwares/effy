@@ -184,6 +184,9 @@ See the numbers: `make gateway-usage ENV=<env>` (deployed) · `pnpm --filter @ef
 > `POST /fleet/v1/routes/{routeId}/end`, `POST /fleet/v1/stops/{stopId}/move`, `GET /fleet/v1/stops/{stopId}/proof` and
 > `GET /fleet/v1/exceptions`, plus the route-less one-minute `runsPlanner`. `admin` (staff) gained
 > `GET`/`PUT /admin/v1/delivery/routing` (Settings › Routing). Shared **201/300 (67%)**, staff **211/300 (70%)**, catalogue 45/300.
+>
+> **136 - warehouse cleanup.** No route added or removed (every client path was checked against a deployed route; none
+> calls a deleted one). Today: shared **201/300 (67%)**, staff **211/300 (70%)**, catalogue **45/300 (15%)**.
 | `driver` | shared | driver | driver app: duty, vehicle check, PIN and Effy phones, the route and its stop steps, location, history (135) |
 | `admin` | **staff** | back-office | staff, shops, delivery configuration (incl. run times and Settings › Routing, 135) |
 | `admin-promotions` (same source as `admin`, 095) | **staff** | back-office | promotions, display groups, skins and pictures (`/admin/v1/promotions…`, `/admin/v1/promotion-groups…`, `/admin/v1/promotion-skins…`) - split out at CloudFormation's 500-resource limit |

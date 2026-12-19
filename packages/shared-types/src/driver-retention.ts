@@ -34,16 +34,6 @@ export interface DriverRetention {
   hold: { reason: string; placedBy: string; placedAt: string } | null;
 }
 
-/** "Former driver 12" - what an anonymised driver is called everywhere. */
-export const formerDriverName = (n: number): string => `Former driver ${n}`;
-
 /** An erased field, as staff read it. Never blank, never "not set". */
 export const ERASED_WORD = "Erased";
 
-
-/** `leftOn` (yyyy-mm-dd) plus whole years; 29 February becomes 1 March. */
-export function addYears(day: string, years: number): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCFullYear(d.getUTCFullYear() + years);
-  return d.toISOString().slice(0, 10);
-}

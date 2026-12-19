@@ -825,8 +825,8 @@ data class OrderDeliveryDTO (
  *
  * The order's delivery charge, whichever day is chosen.
  *
- * The same charge as lines (delivery, window surcharge, small-order fee, free delivery), as
- * sold and never recomputed.
+ * The same charge as lines (delivery, small-order fee, free delivery), as sold and never
+ * recomputed.
  */
 @Serializable
 data class DeliveryFeeDTO (
@@ -1630,8 +1630,8 @@ data class OrderDTO (
     val deliveryDiscountAmount: String,
 
     /**
-     * The same charge as lines (delivery, window surcharge, small-order fee, free delivery), as
-     * sold and never recomputed.
+     * The same charge as lines (delivery, small-order fee, free delivery), as sold and never
+     * recomputed.
      */
     val deliveryFee: DeliveryFeeDTO,
 

@@ -136,7 +136,7 @@ d("notification purge (109)", () => {
 
   it("a message's report is frozen before its rows go, and keeps reading the same (112 R15)", async () => {
     const id = (await pool.query<{ id: string }>(
-      `INSERT INTO public.message (kind, title, body, status, send_at, sent_at, created_by) VALUES ('announcement', 'Hub', 'From Effy', 'sent', $1, $1, 's') RETURNING id::text AS id`,
+      `INSERT INTO public.message (kind, title, body, status, send_at, sent_at, created_by) VALUES ('announcement', 'Warehouse', 'From Effy', 'sent', $1, $1, 's') RETURNING id::text AS id`,
       [daysAgo(40)],
     )).rows[0]!.id;
     await pool.query(`INSERT INTO public.message_audience (message_id, audience, destination, matched_count) VALUES ($1, 'driver', '{"kind":"today"}', 2)`, [id]);
@@ -144,7 +144,7 @@ d("notification purge (109)", () => {
       await transact((tx) =>
         notify(tx, {
           type: "driver_message", recipients: [{ sub }], subject: { entityId: id }, dedupeScope: id, channels: ["push"],
-          message: { messageId: id, source: "campaign", category: "announcements", importance: "normal", title: "Hub", body: "From Effy", destination: { kind: "today" }, imageUrl: null },
+          message: { messageId: id, source: "campaign", category: "announcements", importance: "normal", title: "Warehouse", body: "From Effy", destination: { kind: "today" }, imageUrl: null },
         }),
       );
     }

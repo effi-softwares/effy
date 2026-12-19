@@ -93,9 +93,7 @@ BEGIN
     -- People first (no key leads from a driver row to these).
     PERFORM pg_temp.purge('public.device_token', 'audience = ''driver''', 0);
     PERFORM pg_temp.purge('public.notification', 'audience = ''driver''', 0);
-    IF to_regclass('public.notification_badge_correction') IS NOT NULL THEN
-        PERFORM pg_temp.purge('public.notification_badge_correction', 'audience = ''driver''', 0);
-    END IF;
+    PERFORM pg_temp.purge('public.notification_badge_correction', 'audience = ''driver''', 0);
     -- Then phones, vehicles and drivers with everything keyed to them.
     -- Phones are REMOVED, never deleted: a removed phone is told so at its next request and forgets its registration by
     -- itself; a deleted one is only "unrecognised", which the app never acts on, so it would stay an Effy phone that

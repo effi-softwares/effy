@@ -428,7 +428,7 @@ private fun ProductRows(context: ProductContext, onAddToList: () -> Unit, modifi
                     if (address.coverage != Coverage.None) append(" to ${address.label?.takeIf { it.isNotBlank() } ?: address.city}")
                 },
                 body = when (address.coverage) {
-                    Coverage.Effy -> "Choose a delivery window at checkout."
+                    Coverage.Effy -> "The delivery day is shown at checkout."
                     Coverage.Courier -> "The estimate is shown at checkout."
                     else -> null
                 },

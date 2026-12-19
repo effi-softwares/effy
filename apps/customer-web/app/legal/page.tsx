@@ -20,7 +20,7 @@ const ABOUT: Partial<Record<DocumentSlug, string>> = {
   "privacy-policy": "What personal information we collect, why, and how we look after it.",
   "terms-of-service": "The agreement between you and Effy when you use our website and place orders.",
   "refunds-returns": "How refunds work for missing, damaged or unavailable items.",
-  "delivery-policy": "Delivery windows, courier delivery, fees and what happens if we miss you.",
+  "delivery-policy": "Delivery days, courier delivery, fees and what happens if we miss you.",
   "promotions-terms": "The rules that apply to offers, promo codes and Effy points.",
   "food-safety-allergens": "How we handle food, and what to know about allergens.",
   "cookies-tracking": "The cookies and analytics we use, and how to control them.",

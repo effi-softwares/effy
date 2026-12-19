@@ -341,7 +341,7 @@ internal const val LEGAL_MARKDOWN_FIXTURE: String = """
     },
     {
       "name": "heading, paragraph and list together",
-      "input": "## Getting help\n\nCall dispatch.\n\n- **Call the hub desk** from Account.\n- *Help* in Account.",
+      "input": "## Getting help\n\nCall dispatch.\n\n- **Call your warehouse** from Account.\n- *Help* in Account.",
       "blocks": [
         {
           "kind": "heading",
@@ -366,7 +366,7 @@ internal const val LEGAL_MARKDOWN_FIXTURE: String = """
           "items": [
             [
               {
-                "text": "Call the hub desk",
+                "text": "Call your warehouse",
                 "bold": true
               },
               {

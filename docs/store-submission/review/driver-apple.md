@@ -9,14 +9,13 @@ SIGN IN
 Use the email and the six-digit code in the sign-in fields above. Enter the email, then type the code on the code screen. No email is sent to this account; the code works again in later sessions.
 
 WHAT YOU WILL SEE
-The account (driver Liam Brooks) always has work open, at any time of day: a collection run at the shop "Corner Larder" and, once the parcels are picked up, a delivery round to three addresses in Kingsmere. All of it is made up for review: none of it is a real customer or shop.
+The account (driver Liam Brooks) always has a route ready, at any time of day: a pickup at the warehouse "Corner Larder", then three drops in Kingsmere. All of it is made up for review: none of it is a real customer or warehouse.
 
 TRY THIS
-1. Home shows the run. Open it and go to the shop stop.
-2. There are no printed labels for you to scan. For each parcel, type the code the app shows beside it, or mark it collected by hand. One parcel is chilled; one comes in two bags, and both bags are asked for.
-3. Check the parcels in at the hub, then load the van.
-4. Deliver: take a photo as proof (any photo will do) for two drops. For the third, choose that you could not deliver it, then return it to the hub when the app asks.
-5. When everything is done, new demo work appears within a minute or two, so you can go through it again.
+1. Home shows the route. Open it and go to the pickup stop.
+2. There are no printed labels for you to scan. For each bag, type the code the app shows beside it, or tick it by hand. One bag is chilled; one order comes in two bags, and both are asked for.
+3. Deliver: take a photo as proof (any photo will do) for two drops. For the third, choose that you could not deliver it and photograph the door, then finish the return stop the app adds.
+4. When the route is done, a new demo route appears within a minute or two, so you can go through it again.
 
 Account shows the driver's details, their avatar, notifications, and the privacy notice, terms and driver handbook, which open inside the app.
 
@@ -28,7 +27,7 @@ Effy's company phones are shared: once a phone is set up as an "Effy phone", dri
 4. From then on, tap the name and enter the PIN. The phone locks itself after a while away, and "Switch driver" or "End shift" hand it over.
 Noah Reid is a second driver for a second reviewer: [SECOND DRIVER EMAIL], with the same code. To make the phone an ordinary one again, delete and reinstall the app.
 
-The camera is used to scan parcel labels and photograph proof of delivery. The app does not use location.
+The camera is used to scan bag labels and photograph proof of delivery. While a driver is on shift and the app is in use, it shares the phone's location with Effy so their next route can start from where they are; it never does so off shift.
 <!-- paste:end -->
 
 ## Operator

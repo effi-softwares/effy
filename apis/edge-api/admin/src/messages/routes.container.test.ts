@@ -78,8 +78,8 @@ async function customer(): Promise<{ id: string; sub: string }> {
 
 const announcementTo = (people: string[]) => ({
   kind: "announcement",
-  title: "Hub opens at 7 tomorrow",
-  body: "Effy's hub opens an hour late on Friday.",
+  title: "Warehouse opens at 7 tomorrow",
+  body: "The Northcote warehouse opens an hour late on Friday.",
   pictureKey: null,
   push: true,
   endsAt: null,
@@ -127,7 +127,7 @@ d("112 - back-office messages", () => {
       const m = await svc.createMessage(announcementTo([a.id]), MANAGER);
       expect(m).toMatchObject({ kind: "announcement", status: "draft", version: 1, total: null, pictureUrl: null });
       expect(m.audiences).toEqual([{ audience: "driver", filter: { people: [a.id] }, destination: { kind: "today" }, report: null }]);
-      expect((await svc.getMessage(m.id)).title).toBe("Hub opens at 7 tomorrow");
+      expect((await svc.getMessage(m.id)).title).toBe("Warehouse opens at 7 tomorrow");
       expect(holder.announced).toEqual([{ scope: "ops", kind: "messages" }]);
       expect(await events(m.id)).toEqual([{ event: "created", actor: "manager-sub" }]);
     });
@@ -135,8 +135,8 @@ d("112 - back-office messages", () => {
     it("edits with the current version only; a stale one is refused", async () => {
       const a = await driver();
       const m = await svc.createMessage(announcementTo([a.id]), MANAGER);
-      const edited = await svc.editMessage(m.id, { ...announcementTo([a.id]), title: "Hub opens at 8", version: 1 }, MANAGER);
-      expect(edited).toMatchObject({ title: "Hub opens at 8", version: 2 });
+      const edited = await svc.editMessage(m.id, { ...announcementTo([a.id]), title: "Warehouse opens at 8", version: 1 }, MANAGER);
+      expect(edited).toMatchObject({ title: "Warehouse opens at 8", version: 2 });
       expect(await codeOf(svc.editMessage(m.id, { ...announcementTo([a.id]), version: 1 }, MANAGER))).toBe("message_changed");
       expect(await codeOf(svc.getMessage("nope"))).toBe("message_not_found");
     });
@@ -173,7 +173,7 @@ d("112 - back-office messages", () => {
       const t = await svc.testSend(m.id, { audience: "driver", personId: a.id }, MANAGER);
       expect(t).toEqual({ inbox: "written", reason: null, push: "queued" });
       const rows = (await pool.query(`SELECT title, message_id FROM public.notification WHERE recipient_sub = $1`, [a.sub])).rows;
-      expect(rows).toEqual([{ title: "Test: Hub opens at 7 tomorrow", message_id: null }]);
+      expect(rows).toEqual([{ title: "Test: Warehouse opens at 7 tomorrow", message_id: null }]);
       // A second test arrives too.
       await svc.testSend(m.id, { audience: "driver", personId: a.id }, MANAGER);
       expect((await pool.query(`SELECT count(*)::int AS n FROM public.notification WHERE recipient_sub = $1`, [a.sub])).rows[0].n).toBe(2);

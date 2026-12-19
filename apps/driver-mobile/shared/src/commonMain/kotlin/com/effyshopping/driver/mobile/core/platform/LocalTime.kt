@@ -4,8 +4,7 @@ package com.effyshopping.driver.mobile.core.platform
  * A moment in the phone's own time zone and words: "2:35 pm", or "Mon 12 Oct, 2:35 pm" with the day.
  *
  * `expect/actual` because the time-zone database lives in the platform, not in this module. For
- * records only - when something happened. A run time is still said in the server's words
- * (`DeliveryWindow.label`), never re-worded here.
+ * records only - when something happened. A run time is said in the server's words, never re-worded here.
  */
 expect fun localTimeText(epochMillis: Long, withDay: Boolean): String
 

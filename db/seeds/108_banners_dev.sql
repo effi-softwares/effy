@@ -52,7 +52,7 @@ INSERT INTO seed_banner VALUES
      'Fresh food, household essentials, electronics and more, delivered by Effy.', 'New on Effy', 'category', 'home-and-kitchen'),
     ('55555555-0000-0000-0000-000000000002', 'Delivery promise',
      'Delivered by Effy, when it suits you',
-     'Choose a delivery window today or later in the week.', 'Delivered by Effy', 'search', NULL),
+     'Order before the cut-off for today, or choose another day.', 'Delivered by Effy', 'search', NULL),
     ('55555555-0000-0000-0000-000000000003', 'Free delivery',
      'Free delivery over {free_delivery_amount}',
      'Every order of {free_delivery_amount} or more is delivered free by Effy.', NULL, 'sale', NULL),
@@ -116,7 +116,7 @@ BEGIN
      WHERE s.aisle_key IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM public.category c WHERE c.key = s.aisle_key AND c.status = 'active');
     IF missing IS NOT NULL THEN
-        RAISE NOTICE 'seed-banners: aisle(s) % not found (run make seed-catalogue); those banners lead to search instead.', missing;
+        RAISE NOTICE 'seed-banners: aisle(s) % not found; those banners lead to search instead.', missing;
     END IF;
     -- The layouts each group size takes (LAYOUT_FITS in @effy/shared-types/promotion-skins.ts).
     SELECT string_agg(k.name || ' in ' || g.key, ', ') INTO misfit

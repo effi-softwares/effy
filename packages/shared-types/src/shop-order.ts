@@ -28,9 +28,6 @@ export type FulfillmentStatus =
   /** Set by cancellation, never by a warehouse. */
   | "withdrawn";
 
-/** Which slice of the queue to read. */
-export type FulfillmentQueueState = "active" | "completed";
-
 /** States that count as outstanding work vs finished business. */
 export const ACTIVE_STATUSES: readonly FulfillmentStatus[] = ["pending", "received", "picking"];
 export const COMPLETED_STATUSES: readonly FulfillmentStatus[] = [

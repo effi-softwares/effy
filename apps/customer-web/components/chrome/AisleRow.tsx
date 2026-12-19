@@ -245,8 +245,8 @@ const INFORMATION = [
   <Slide
     key="delivery"
     badge="Delivery"
-    title="Delivered by Effy, in a window you choose"
-    text="Pick a window for today or one of the next delivery days at checkout."
+    title="Delivered by Effy, on a day you choose"
+    text="Order before the cut-off for today, or choose another day at checkout."
     href="/help"
     action="How delivery works"
   />,

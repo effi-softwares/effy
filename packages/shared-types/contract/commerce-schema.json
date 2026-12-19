@@ -2137,7 +2137,7 @@
         },
         "deliveryFee": {
           "$ref": "#/definitions/DeliveryFeeDTO",
-          "description": "The same charge as lines (delivery, window surcharge, small-order fee, free delivery), as sold and never recomputed."
+          "description": "The same charge as lines (delivery, small-order fee, free delivery), as sold and never recomputed."
         },
         "deliveryFeeAmount": {
           "description": "The delivery fee as charged.",

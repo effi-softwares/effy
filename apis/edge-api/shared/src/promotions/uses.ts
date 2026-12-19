@@ -21,8 +21,8 @@ export class PromotionsChangedError extends Error {
 }
 
 /**
- * How long a checkout holds its promotion uses before another customer may take them (133: was the delivery-slot hold
- * setting, removed with the slots). Payment confirms a held use whatever its age.
+ * How long a checkout holds its promotion uses before another customer may take them. Payment confirms a held use
+ * whatever its age.
  */
 export const PROMOTION_HOLD_MIN = 10;
 

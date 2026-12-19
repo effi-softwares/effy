@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { PACKAGE_CODE_ALPHABET, isPackageCode, isVariantCode, packageToken, parsePackageToken } from "./package-code"
+import { migrationsUp } from "./migrations.testkit"
+import { PACKAGE_CODE_ALPHABET, isPackageCode, packageToken, parsePackageToken } from "./package-code"
 
 const FIXTURES = JSON.parse(readFileSync(resolve(__dirname, "../package-code.fixtures.json"), "utf8")) as {
   reads: Array<{ read: string; code: string | null }>
@@ -46,7 +47,7 @@ describe("package codes (089)", () => {
 
   /** The database generates codes from its own copy of the alphabet; they must match. */
   it("matches the alphabet the database generates from", () => {
-    const sql = readFileSync(resolve(__dirname, "../../../db/migrations/20261023000000_baseline.sql"), "utf8")
+    const sql = migrationsUp()
     expect(sql).toContain(`alphabet constant text := '${PACKAGE_CODE_ALPHABET}'`)
     const cls = /package_code ~ '\^\[([^\]]+)\]\{6\}\$'/.exec(sql)![1]!
     const chars = [...PACKAGE_CODE_ALPHABET].filter((c) => new RegExp(`[${cls}]`).test(c))
@@ -56,18 +57,14 @@ describe("package codes (089)", () => {
 })
 
 describe("variant codes (098)", () => {
-  const migration = readFileSync(resolve(__dirname, "../../../db/migrations/20261023000000_baseline.sql"), "utf8")
+  const migration = migrationsUp()
 
   it("the database generates them from the same alphabet, with the V", () => {
     expect(migration).toContain(`alphabet constant text := '${PACKAGE_CODE_ALPHABET}'`)
     expect(migration).toContain("candidate := 'V';")
   })
 
-  it("is V + six, and can never be mistaken for a package or bag code", () => {
-    expect(isVariantCode("V7K3Q9M")).toBe(true)
-    expect(isVariantCode("7K3Q9M")).toBe(false)
+  it("a variant code (V + six) can never be mistaken for a package or bag code", () => {
     expect(isPackageCode("V7K3Q9M")).toBe(false)
-    expect(isVariantCode("V7K3Q9O")).toBe(false) // O is a look-alike
-    expect(isVariantCode("v7k3q9m")).toBe(false)
   })
 })

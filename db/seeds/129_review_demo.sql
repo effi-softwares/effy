@@ -23,8 +23,8 @@ BEGIN
     END IF;
 END $$;
 
-INSERT INTO public.delivery_zone_postcode (postcode, zone_id, distance_km, distance_source, added_by, review_only, today_offered)
-SELECT :'postcode', NULL, 5, 'manual', 'review-seed', true, true
+INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by, review_only)
+SELECT :'postcode', 5, 'manual', 'review-seed', true
  WHERE NOT EXISTS (SELECT 1 FROM public.delivery_zone_postcode WHERE postcode = :'postcode');
 
 -- A demo shop made by the first version stays and becomes the App Store set's (the migration did that); review-ready renames it.

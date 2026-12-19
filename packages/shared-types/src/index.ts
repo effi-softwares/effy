@@ -37,7 +37,6 @@ export * from "./validation";
 export * from "./feedback";
 export * from "./delivery";
 export * from "./delivery-fee";
-export * from "./delivery-window";
 export * from "./delivery-day";
 export * from "./delivery-type";
 export * from "./package-status";

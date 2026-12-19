@@ -1,15 +1,14 @@
-import { readdirSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
 import { CATEGORY_ICON_FALLBACK, CATEGORY_ICONS } from "./category-icons"
+import { migrationsUp } from "./migrations.testkit"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fixtures = JSON.parse(readFileSync(resolve(here, "category-icons.fixtures.json"), "utf8")) as { icons: string[]; fallback: string }
-const migrations = resolve(here, "../../../db/migrations")
-const migration = readdirSync(migrations).find((f) => f.endsWith("_category_catalogue.sql"))
 
 describe("category icons (101)", () => {
   it("the fixture is the list", () => {
@@ -18,11 +17,9 @@ describe("category icons (101)", () => {
   })
 
   it("the database CHECK names exactly these keys", () => {
-    expect(migration, "no *_category_catalogue.sql migration").toBeDefined()
-    const sql = readFileSync(resolve(migrations, migration!), "utf8")
-    const check = /category_icon_check CHECK \(icon IS NULL OR icon IN \(([^)]*)\)\)/.exec(sql)
-    expect(check, "category_icon_check not found").not.toBeNull()
-    const keys = [...check![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1])
+    const defs = [...migrationsUp().matchAll(/category_icon_check CHECK \(\(*icon IS NULL\)? OR \(?icon (?:IN \(|= ANY \(ARRAY\[)([^)\]]*)/g)]
+    expect(defs.length, "category_icon_check not found").toBeGreaterThan(0)
+    const keys = [...defs.at(-1)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1])
     expect(keys).toEqual([...CATEGORY_ICONS])
   })
 

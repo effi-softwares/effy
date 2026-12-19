@@ -65,7 +65,7 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO public."order"
        (customer_id, order_number, status, item_subtotal_amount, grand_total_amount, delivery_address,
-        delivery_type, delivery_type_reason, delivery_promise, created_at)
+        delivery_type, delivery_date, delivery_choice, created_at)
 SELECT c.id,
        'SEED-' || lpad(n::text, 6, '0'),
        'paid',
@@ -73,8 +73,8 @@ SELECT c.id,
        amount,
        jsonb_build_object('line1', n || ' Seed Street', 'suburb', 'Seedville', 'state', 'NSW', 'postcode', '2000'),
        'effy',
-       'in_coverage',
-       'day',
+       (now() - (n % 365) * interval '1 day')::date,
+       'next',
        now() - (n % 365) * interval '1 day' - (n % 1440) * interval '1 minute'
   FROM generate_series(1, 100000) AS n
   CROSS JOIN LATERAL (SELECT round((10 + (n % 190))::numeric, 2) AS amount) a

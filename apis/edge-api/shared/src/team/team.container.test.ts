@@ -1,27 +1,17 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { staffNameSql } from "../lib/activity";
 import { transactorFor, type Transactor } from "../lib/db";
+import { migrationSql } from "../testing/migrations";
 import { TeamRefusalError } from "./errors";
 import { readMember } from "./read";
 import { addMember, changeRole, OPERATOR, removeMember, renameMember, setStatus } from "./writer";
 
-/** 119 - the team's one writer against the real schema: the backfill, the last-admin race, stale views, re-adding. */
+/** 119 - the team's one writer against the real schema: the last-admin race, stale views, re-adding. */
 const RUN = process.env.CONTAINER_TESTS === "1";
 const d = RUN ? describe : describe.skip;
-
-const MIGRATIONS = resolve(__dirname, "../../../../../db/migrations");
-const TEAM_MIGRATION = "20261114090000_backoffice_team.sql";
-
-function upHalf(file: string): string {
-  const sql = readFileSync(resolve(MIGRATIONS, file), "utf8");
-  return sql.slice(sql.indexOf("-- +goose Up"), sql.indexOf("-- +goose Down")).replace(/\bINDEX CONCURRENTLY\b/g, "INDEX");
-}
 
 let container: StartedPostgreSqlContainer;
 let pool: Pool;
@@ -38,45 +28,21 @@ d("119 - the back-office team against the real schema", () => {
     container = await new PostgreSqlContainer("postgres:16-alpine").start();
     pool = new Pool({ connectionString: container.getConnectionUri() });
     transact = transactorFor(pool);
-    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
-    const before = files.filter((f) => f < TEAM_MIGRATION);
-    await pool.query(before.map(upHalf).join("\n\n"));
+    await pool.query(migrationSql());
 
-    // Rows as the old token reconcile left them: several roles, none, and a username for an email.
+    // An administrator, a person with no role (disabled until given one) and a manager whose sign-in name differs.
     await pool.query(`
-      INSERT INTO admin.staff (id, cognito_sub, email, name) VALUES
-        ('00000000-0000-0000-0000-0000000000a1', 'old-a', 'Ann@Effy.test ', 'Ann'),
-        ('00000000-0000-0000-0000-0000000000a2', 'old-b', 'bo@effy.test', NULL),
-        ('00000000-0000-0000-0000-0000000000a3', 'old-c', '3f2a9c1e-uuid', NULL);
+      INSERT INTO admin.staff (id, cognito_sub, email, name, status, sign_in_issue) VALUES
+        ('00000000-0000-0000-0000-0000000000a1', 'old-a', 'ann@effy.test', 'Ann', 'active', NULL),
+        ('00000000-0000-0000-0000-0000000000a2', 'old-b', 'bo@effy.test', NULL, 'disabled', 'no_role'),
+        ('00000000-0000-0000-0000-0000000000a3', 'old-c', '3f2a9c1e-uuid', NULL, 'active', 'email_differs');
       INSERT INTO admin.staff_role (staff_id, role_key) VALUES
-        ('00000000-0000-0000-0000-0000000000a1', 'csa'), ('00000000-0000-0000-0000-0000000000a1', 'admin'),
-        ('00000000-0000-0000-0000-0000000000a3', 'manager');`);
-    await pool.query(upHalf(TEAM_MIGRATION));
-    await pool.query(files.filter((f) => f > TEAM_MIGRATION).map(upHalf).join("\n\n") || "SELECT 1");
+        ('00000000-0000-0000-0000-0000000000a1', 'admin'), ('00000000-0000-0000-0000-0000000000a3', 'manager');`);
   }, 180_000);
 
   afterAll(async () => {
     await pool?.end();
     await container?.stop();
-  });
-
-  it("the backfill: one role (the highest), no-role people disabled, a username marked, each audited by Effy", async () => {
-    const rows = (
-      await pool.query(`SELECT s.email::text AS email, s.status, s.sign_in_issue, sr.role_key
-                          FROM admin.staff s LEFT JOIN admin.staff_role sr ON sr.staff_id = s.id ORDER BY s.id`)
-    ).rows;
-    expect(rows).toEqual([
-      { email: "ann@effy.test", status: "active", sign_in_issue: null, role_key: "admin" },
-      { email: "bo@effy.test", status: "disabled", sign_in_issue: "no_role", role_key: null },
-      { email: "3f2a9c1e-uuid", status: "active", sign_in_issue: "email_differs", role_key: "manager" },
-    ]);
-    const audit = (await pool.query(`SELECT actor_sub, action, detail FROM admin.audit_log ORDER BY action`)).rows;
-    expect(audit).toEqual([
-      { actor_sub: "system:119", action: "team.disabled", detail: { reason: "no_role" } },
-      { actor_sub: "system:119", action: "team.role_changed", detail: { from: ["admin", "csa"], to: "admin", reason: "one_role" } },
-    ]);
-    const name = (await pool.query(`SELECT ${staffNameSql("'system:119'::text")} AS n`)).rows[0];
-    expect(name).toEqual({ n: "Effy" });
   });
 
   it("UNIQUE (staff_id): a second role is refused by the database itself", async () => {

@@ -21,7 +21,7 @@ describe("the folded rail's label", () => {
   });
 
   it("lets two words take two lines, and refuses a third", () => {
-    expect(railLabelProblems("Hub station")).toEqual([]);
+    expect(railLabelProblems("Review access")).toEqual([]);
     expect(railLabelProblems("Categories & attributes")).toEqual([]);
     expect(railLabelProblems("Hand over report today")).toEqual([
       '"Hand over report today" needs 3 lines (the rail shows two)',

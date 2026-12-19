@@ -6,13 +6,12 @@ approved operational mailbox.
 
 | File | Watches |
 |---|---|
-| `infra/envs/<env>/commerce-alarms.tf` | delivery quotes, stock at checkout, refunds (submission, bank rejection, stuck), same-day slots over capacity, payment-provider notifications |
-| `infra/envs/<env>/dispatch.tf` | wave planning and custody |
+| `infra/envs/<env>/commerce-alarms.tf` | delivery quotes, no delivery day to sell, card disputes opened, refunds (outcomes, stuck), points holds short |
 | `infra/envs/<env>/catalog-review.tf` | products waiting on review |
 | `infra/envs/<env>/dns.tf` | certificates and mail deliverability |
 | `infra/envs/<env>/edge-gateway.tf` | **a server error on any route of any service** — the one "a route is failing" alarm |
-| `infra/envs/<env>/background-functions.tf` | **a scheduled function that keeps failing** — refund reconciler, notification and receipt drains, wave planner, shop attention, insights reconcile, review-queue age |
-| a service's `serverless.yml` (`resources:`) | only what the gateway cannot see: a function run by a schedule, queue or topic, or a failure that is not a 5xx |
+| `infra/envs/<env>/background-functions.tf` | **a scheduled function that keeps failing** — refund reconciler, points, notification and receipt drains, the message sender, the run planner, warehouse attention, insights reconcile, review upkeep, clean-ups, driver retention, gateway usage, review-queue age |
+| a service's `serverless.yml` (`resources:`) | only what the gateway cannot see: a function run by a schedule, queue or topic, or a failure that is not a 5xx (fleet: a run that failed to plan, exceptions over the threshold) |
 
 Metrics are **CloudWatch metrics**. Backend services emit them in embedded metric format through one
 helper (`apis/edge-api/shared/src/lib/metrics.ts`); nothing is scraped and nothing runs to collect them.

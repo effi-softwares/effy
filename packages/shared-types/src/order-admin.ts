@@ -24,7 +24,6 @@ import type { CantSupplyReason } from "./warehouse-words";
 
 /** What an order waits on, for the console's work queue. Derived (an Effy package not yet delivered), never stored. */
 export type OrderAwaiting = "arrival";
-export const ORDER_AWAITING: readonly OrderAwaiting[] = ["arrival"];
 
 /** A row in the back-office order list. */
 export interface AdminOrderSummaryDTO {

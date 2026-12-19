@@ -45,7 +45,7 @@ import type { DeliveryInstructionsDTO } from "./delivery-instructions";
 import type { LabelReadDTO, ParcelDTO, ParcelHandover } from "./parcels";
 import type { ProblemJSON } from "./problem";
 import type { NotificationReadResponseDTO } from "./notification-destinations";
-import type { InboxArchiveDTO, InboxArchiveRequest, InboxCountDTO, InboxCutoffRequest, InboxPageDTO, InboxReadAllDTO } from "./notification-inbox";
+import type { InboxArchiveRequest, InboxCountDTO, InboxCutoffRequest, InboxPageDTO, InboxReadAllDTO } from "./notification-inbox";
 
 /** Codegen entry only. Every field forces a type into the schema. */
 export interface DriverContract {
@@ -55,7 +55,6 @@ export interface DriverContract {
   inboxCutoff: InboxCutoffRequest;
   inboxReadAll: InboxReadAllDTO;
   inboxArchiveRequest: InboxArchiveRequest;
-  inboxArchive: InboxArchiveDTO;
   me: DriverMeDTO;
   meRoute: DriverMeRouteDTO;
   avatarRequest: AvatarRequest;

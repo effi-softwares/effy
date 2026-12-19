@@ -1,7 +1,9 @@
 package com.effyshopping.driver.mobile.features.inbox.data
 
 import com.effyshopping.driver.mobile.contract.Importance
+import com.effyshopping.driver.mobile.contract.InboxArchiveRequest
 import com.effyshopping.driver.mobile.contract.InboxCountDTO
+import com.effyshopping.driver.mobile.contract.InboxCutoffRequest
 import com.effyshopping.driver.mobile.contract.InboxItemDTO
 import com.effyshopping.driver.mobile.contract.InboxPageDTO
 import com.effyshopping.driver.mobile.contract.InboxReadAllDTO
@@ -28,8 +30,6 @@ import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /** The inbox over the driver service (110, contracts/inbox-api.md). The DTOs never leave this file. */
 class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
@@ -60,7 +60,7 @@ class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
         try {
             request {
                 edge.patch("driver/v1/notifications/${id.encodeURLPathPart()}") {
-                    json(Json.encodeToString(buildJsonObject { put("archived", archived) }))
+                    json(Json.encodeToString(InboxArchiveRequest(archived)))
                 }.ensureSuccess()
             }
         } catch (e: AppException) {
@@ -96,7 +96,7 @@ class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
         TestResult.FAILED
     }
 
-    private fun cutoff(before: String) = Json.encodeToString(buildJsonObject { put("before", before) })
+    private fun cutoff(before: String) = Json.encodeToString(InboxCutoffRequest(before))
 
     private fun HttpRequestBuilder.json(body: String) {
         contentType(ContentType.Application.Json)

@@ -8,7 +8,7 @@ import kotlin.time.Instant
  * Dates and moments on Effy's clock (`OPERATING_TZ`, Melbourne), whatever the phone's zone: "Thu 8 Oct", "1:15 pm" /
  * "tomorrow 11:15 am", "Wed 2 Dec 2026, 4:21 pm". The Kotlin twins of `formatDeliveryDay` / `formatMoment` in
  * `packages/shared-types/src/delivery-day.ts`. `offsetAt` is a parameter so tests do not depend on the host's timezone
- * database. (133: what was `DeliveryWindowText` without its window and arrival words.)
+ * database.
  */
 object EffyClock {
     private val WEEKDAYS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")

@@ -8,8 +8,8 @@ internal val OPERATING_TZ: String = BuildKonfig.OPERATING_TZ.ifBlank { "Australi
 /**
  * How far Effy's clock is from UTC, in seconds, at an instant.
  *
- * A delivery happens on Effy's clock wherever the phone is, so a delivery window is always said in
- * that time. The Kotlin standard library has instants but no timezone database, and this
+ * A delivery happens on Effy's clock wherever the phone is, so a delivery day and the cut-off are
+ * always said in that time. The Kotlin standard library has instants but no timezone database, and this
  * app deliberately carries no date-time dependency - so the one thing that needs the database is asked
  * of the platform, which has always had it.
  *

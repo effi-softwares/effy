@@ -247,8 +247,6 @@ export interface CustomerAudienceFilter {
   automationRun?: string;
 }
 
-export type DriverFunction = "collection" | "delivery";
-
 export interface DriverAudienceFilter {
   people?: string[];
   onDuty?: true;
@@ -269,11 +267,6 @@ export interface AudienceFilterByAudience {
   customer: CustomerAudienceFilter;
   driver: DriverAudienceFilter;
   shop: ShopAudienceFilter;
-}
-
-/** True when the filter narrows nothing (everyone in the audience). */
-export function isEveryone(filter: AudienceFilter): boolean {
-  return Object.keys(filter).length === 0;
 }
 
 // ── DTOs (contracts/messages-api.md) ──────────────────────────────────────────────────────────────────────────────
@@ -411,11 +404,6 @@ export interface MessageAudienceCountDTO {
   /** The people one send would reach: consented for offers and news, else matched. */
   total: number;
   resolved?: { ids: string[]; notFound: number; repeated: number };
-}
-
-export interface MessagePictureUploadRequest {
-  contentType: string;
-  fileSize: number;
 }
 
 export interface MessagePictureUploadDTO {

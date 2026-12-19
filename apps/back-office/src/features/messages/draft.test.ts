@@ -7,7 +7,7 @@ describe("the composer - email and the first name (115)", () => {
   it("sends email only with a customer audience, and the fallback - there by default", () => {
     const offer = { ...withKind(emptyDraft(), "offer"), title: "Berries", body: "Hi {first name}, from Effy", email: true }
     expect(bodyOf(offer)).toMatchObject({ email: true, nameFallback: "there" })
-    const drivers = { ...emptyDraft("announcement"), title: "Hub", body: "Late", email: true }
+    const drivers = { ...emptyDraft("announcement"), title: "Warehouse", body: "Late", email: true }
     expect(bodyOf(drivers).email).toBe(false)
   })
 

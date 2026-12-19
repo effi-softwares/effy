@@ -83,4 +83,4 @@ past the 14:00 cutoff) — an evening collection run was added so same-day stays
   to widen zone coverage beyond the seeded suburbs; on-device (physical) mobile walk not done.
 
 Spec/artifacts: [specs/047-delivery-shipping-engine/](.); operator guide:
-[docs/delivery-console-guide.md](../../docs/delivery-console-guide.md).
+docs/delivery-console-guide.md.

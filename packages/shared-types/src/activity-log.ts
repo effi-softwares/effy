@@ -38,9 +38,6 @@ export interface ActivityExportDTO {
 export const ACTIVITY_EXPORT_CAP = 10_000;
 export const ACTIVITY_EXPORT_TOO_MANY = `More than ${ACTIVITY_EXPORT_CAP.toLocaleString("en-AU")} entries match. Narrow the dates to export.`;
 
-/** The query parameters every log understands beside 103's (`q`, `dir`, `pageSize`, `cursor`). */
-export const ACTIVITY_FILTERS = ["kind", "from", "to", "sub"] as const;
-
 /** The columns of an exported log, in order. */
 export const ACTIVITY_CSV_HEADER = ["When", "Type", "What", "Detail", "On", "Who"] as const;
 
@@ -192,7 +189,6 @@ export const ACTIVITY_LOGS = {
 } as const satisfies Record<string, { kinds: Record<string, string>; subject: string | null }>;
 
 export type ActivityLogId = keyof typeof ACTIVITY_LOGS;
-export type ActivityKind<L extends ActivityLogId> = keyof (typeof ACTIVITY_LOGS)[L]["kinds"] & string;
 
 /** A log's kinds as filter options, in the order declared. */
 export function activityKindOptions(log: ActivityLogId): { value: string; label: string }[] {

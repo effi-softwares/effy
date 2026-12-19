@@ -11,16 +11,6 @@ import type { DesignedLayout, GroupSize, SkinLayout, SkinSettings } from "./prom
 export type PromotionKind = "cart" | "item" | "bxgy" | "delivery" | "banner";
 /** The kinds that give something; a banner is never one (108). */
 export type OfferKind = Exclude<PromotionKind, "banner">;
-export const OFFER_KINDS: readonly OfferKind[] = ["cart", "item", "bxgy", "delivery"];
-
-/** What staff read for each kind, everywhere a kind is named. */
-export const PROMOTION_KIND_WORDS: Record<PromotionKind, string> = {
-  cart: "Off the cart",
-  item: "Off items",
-  bxgy: "Buy X get Y",
-  delivery: "Off delivery",
-  banner: "Information banner",
-};
 
 /** Where a tap on an information banner leads (108); stored on the banner. */
 export type BannerLinkKind = "search" | "sale" | "category" | "product";

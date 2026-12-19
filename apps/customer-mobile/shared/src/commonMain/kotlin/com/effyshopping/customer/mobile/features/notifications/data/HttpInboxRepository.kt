@@ -1,7 +1,9 @@
 package com.effyshopping.customer.mobile.features.notifications.data
 
 import com.effyshopping.customer.mobile.contract.Importance
+import com.effyshopping.customer.mobile.contract.InboxArchiveRequest
 import com.effyshopping.customer.mobile.contract.InboxCountDTO
+import com.effyshopping.customer.mobile.contract.InboxCutoffRequest
 import com.effyshopping.customer.mobile.contract.InboxItemDTO
 import com.effyshopping.customer.mobile.contract.InboxPageDTO
 import com.effyshopping.customer.mobile.contract.InboxReadAllDTO
@@ -28,8 +30,6 @@ import io.ktor.util.network.UnresolvedAddressException
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /** The inbox over the customer service (110, contracts/inbox-api.md). The DTOs never leave this file. */
 class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
@@ -66,7 +66,7 @@ class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
         try {
             request {
                 edge.patch("customer/v1/notifications/${id.encodeURLPathPart()}") {
-                    json(Json.encodeToString(buildJsonObject { put("archived", archived) }))
+                    json(Json.encodeToString(InboxArchiveRequest(archived)))
                 }.ensureSuccess()
             }
         } catch (e: ResponseException) {
@@ -87,7 +87,7 @@ class HttpInboxRepository(private val edge: HttpClient) : InboxRepository {
         }
     }
 
-    private fun cutoff(before: String) = Json.encodeToString(buildJsonObject { put("before", before) })
+    private fun cutoff(before: String) = Json.encodeToString(InboxCutoffRequest(before))
 
     private fun io.ktor.client.request.HttpRequestBuilder.json(body: String) {
         contentType(ContentType.Application.Json)

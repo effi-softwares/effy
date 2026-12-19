@@ -16,18 +16,6 @@ export const LIST_MAX_SEARCH = 100;
 
 export type SortDir = "asc" | "desc";
 
-/** The parameters every list understands, beside its own filters (flat query params on the wire). */
-export interface ListQueryParams {
-  q?: string;
-  sort?: string;
-  dir?: SortDir;
-  /** Offset lists: 1-based. */
-  page?: number;
-  /** Keyset lists: opaque, from the previous page's `nextCursor`. */
-  cursor?: string;
-  pageSize?: ListPageSize;
-}
-
 export interface ListPage<T> {
   items: T[];
   pageSize: number;

@@ -80,7 +80,7 @@ git push                       # Amplify rebuilds back-office, shop-web and cust
 Then rebuild the customer app; its Gradle build reads the same line. The driver app has no setting of its own.
 
 - Shops follow by themselves within a minute of the deploy. Their older insights figures are rebuilt overnight.
-- Delivery windows and collection runs are stored as clock times, so 09:00 stays 09:00 in the new zone. An order
+- The cut-off and run times are stored as clock times, so 11:00 stays 11:00 in the new zone. An order
   already placed keeps its exact moment and will read differently, so switch with no open orders.
 - Running a web app locally? It stays on Melbourne unless you start it with `OPERATING_TZ=Asia/Colombo pnpm dev`.
 - A customer app build for another environment must set `OPERATING_TZ` itself, or it takes dev's value.

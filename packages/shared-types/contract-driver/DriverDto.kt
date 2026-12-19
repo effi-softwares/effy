@@ -337,12 +337,6 @@ enum class StopStatus(val value: String) {
     @SerialName("removed") Removed("removed");
 }
 
-@Serializable
-data class InboxArchiveDTO (
-    val archived: Boolean,
-    val id: String
-)
-
 /**
  * `PATCH …/{id}`.
  */

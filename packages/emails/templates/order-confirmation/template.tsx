@@ -14,10 +14,8 @@ export default defineEmail({
   schema: z.object({
     orderNumber: text(),
     placedAt: text().meta(formatted("date-time")),
-    /** The headline's second half: "Today, 4 pm – 6 pm", "Fri 5 Dec", "As soon as possible", "2–4 business days". */
+    /** The headline's second half: "Arrives today", "Arrives Fri 19 Dec", or the courier sentence. */
     arrival: text(),
-    /** Said under it when the fact needs it: courier's "an estimate" sentence, "Any time during the day". */
-    arrivalNote: z.string().max(240).optional(),
     preheader: z.string().min(1).max(160),
     items: z
       .array(z.object({ name: text(), quantity: z.string().min(1).max(10), unitPrice: money(), lineTotal: money() }))
@@ -96,16 +94,6 @@ export default defineEmail({
         href={data.orderUrl}
         cta={t("view")}
       >
-        <If when={data.arrivalNote}>
-          {(note) => (
-            <>
-              <P step="bodySm" tone="status.info.onFill">
-                {note}
-              </P>
-              <Gap h={20} />
-            </>
-          )}
-        </If>
         <Photos of={data.photos} />
       </Panel>
       <Gap h={40} />

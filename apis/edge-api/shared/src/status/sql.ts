@@ -1,6 +1,6 @@
 // The facts `packageStatus` needs, for many packages in one round trip, shared by orders, shop and driver (134): the
-// package's own stored state, and - for a cancelled one - why its order was cancelled. Nothing else: no round, hub,
-// hold or arrival table decides where a package is.
+// package's own stored state, and - for a cancelled one - why its order was cancelled. Nothing else decides where a
+// package is.
 
 export const PACKAGE_STATUS_FACTS = `
   SELECT sf.id::text AS package_id,

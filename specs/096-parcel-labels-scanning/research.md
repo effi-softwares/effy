@@ -1,6 +1,6 @@
 # Research - 096 Parcel Labels, Scanning & Order Documents
 
-Industry background is in [research-08](../../docs/research/logistics/research-08-labels-scanning-documents.md).
+Industry background is in research-08.
 This file records the design decisions. Each one gives the **Decision**, the **Rationale**, and the
 **Alternatives** rejected.
 

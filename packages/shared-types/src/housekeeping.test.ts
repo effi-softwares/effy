@@ -22,14 +22,20 @@ function upDefining(needle: string): string {
 describe("113 - clean-ups, declared once", () => {
   it("the job keys are the migration's job CHECK, in order", () => {
     const up = upDefining("housekeeping_run_job_check");
-    const m = /housekeeping_run_job_check\s+CHECK\s*\(job = ANY \(ARRAY\[([^\]]*)\]/.exec(up);
+    const m = /housekeeping_run_job_check\s+CHECK\s*\(+job = ANY \(ARRAY\[([^\]]*)\]/.exec(up);
     expect([...m![1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1])).toEqual([...HOUSEKEEPING_JOB_KEYS]);
     expect(HOUSEKEEPING_JOBS.map((j) => j.job)).toEqual([...HOUSEKEEPING_JOB_KEYS]);
   });
 
   it("the abandon limits are the settings CHECK and default", () => {
     const up = upDefining("housekeeping_settings_abandon_check");
-    expect(up).toContain(`abandon_after_min BETWEEN ${ABANDON_LIMITS.min} AND ${ABANDON_LIMITS.max}`);
+    // As written (`BETWEEN`) or as the database prints it back (the baseline).
+    expect(up).toMatch(
+      new RegExp(
+        `abandon_after_min BETWEEN ${ABANDON_LIMITS.min} AND ${ABANDON_LIMITS.max}|` +
+          `\\(abandon_after_min >= ${ABANDON_LIMITS.min}\\) AND \\(abandon_after_min <= ${ABANDON_LIMITS.max}\\)`,
+      ),
+    );
     expect(up).toContain(`abandon_after_min integer DEFAULT ${ABANDON_LIMITS.default} NOT NULL`);
   });
 

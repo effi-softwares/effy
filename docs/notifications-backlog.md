@@ -51,9 +51,8 @@ P2 = expected by users, can follow · P3 = later.
 | Back-office | ❌ (it only sends) | - | - | - |
 
 ### Things that are wrong or stale now
-- `order_ready` tells customers "ready for **handoff**", which is internal wording (`next-implementation-candidates.md` #6).
+- `order_ready` tells customers "ready for **handoff**", which is internal wording.
 - `order_out_for_delivery` is dead: it has words but nothing ever sends it.
-- `next-implementation-candidates.md` #4 (a "fixture-backed" inbox) and #8 (no iOS bridge) are out of date.
 - There is **no marketing consent** anywhere: no column, no screen, no wording. A promotional push
   cannot be sent lawfully until there is one (§2.5).
 
@@ -254,7 +253,7 @@ In spec 111 ([specs/111-notification-preferences](../specs/111-notification-pref
 | F2 | (110, done) P1 | BE (fleet / driver) | M | **Wire up `order_out_for_delivery`** (decide: wire it or remove it). Proposal: send it when the delivery round the order is on **starts**, once per order, Effy delivery only. "Out for delivery" is already one of the 9 package status words. | A customer gets "Out for delivery" when the driver leaves the hub. |
 | F3 | (109, done) P1 | BE | S | **(109, done)** **Remove `deepLink` / `webPath` / `entityInLink`** after B2, plus the string parsing in `pushDestination` and `PushOpen`. | Grep finds none. |
 | F4 | (109, done) P1 | DB | S | **(109, done)** **Type list in one place.** Today the DB `CHECK`, `copy.ts` and `notification-types.ts` each list types. Keep the CHECK, add a test that the three agree, and make campaigns one type (`message`) so staff sends never need a migration. | One test fails when the three lists disagree. |
-| F5 | (114, done) P2 | docs | S | **Update stale docs**: `next-implementation-candidates.md` (#4, #6, #8), `customer-capabilities.md` (Notifications row), `observability-apple-blockers.md` (adds the time-sensitive capability step from D7). | - |
+| F5 | (114, done) P2 | docs | S | **Update stale docs**: `customer-capabilities.md` (Notifications row), `observability-apple-blockers.md` (adds the time-sensitive capability step from D7). | - |
 | F6 | (110, done) P2 | CUST-APP | S | **Remove the `NotificationsScreen` empty-state-only code** once C2 lands (Account shortcut and Home bell point at the inbox). | - |
 | F7 | (110, done) P2 | BE | S | **`points_expiring` as push too** (it's email-only today). Category `points`. | - |
 | F8 | Closed: not doing (decision 7) | CW | L | **Web push for customers** (service worker on the storefront). Low value until there are real web shoppers; iOS needs a home-screen PWA. Probably *not doing*: the inbox covers the web. | Decide; record it. |

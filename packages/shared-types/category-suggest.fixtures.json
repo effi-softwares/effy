@@ -1,5 +1,5 @@
 {
-  "_note": "101 (R11, SC-007): an everyday product name and the leaf the picker must suggest FIRST. Leaves are the seeded taxonomy (db/migrations/*_catalogue_taxonomy.sql), by key. Covers all 25 departments.",
+  "_note": "101 (R11, SC-007): an everyday product name and the leaf the picker must suggest FIRST. Leaves are the seeded taxonomy (the baseline migration's category rows), by key. Covers all 25 departments.",
   "cases": [
     {
       "name": "Pink Lady Apples 1kg",

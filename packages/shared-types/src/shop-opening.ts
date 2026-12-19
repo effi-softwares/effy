@@ -18,9 +18,6 @@ export interface ShopOpeningRequest {
   closedDays: { day: string; note: string | null }[];
 }
 
-/** Refusals by `code`. A shop cannot lift what Effy set. */
-export type ShopOpeningRefusal = "set_by_effy" | "validation_failed";
-
 export const SHOP_OPENING_WORDS = {
   sellingNow: "Open - your products are on sale.",
   paused: "Paused - your products are hidden and no driver is sent.",

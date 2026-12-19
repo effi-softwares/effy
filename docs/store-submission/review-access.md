@@ -40,10 +40,8 @@ install the companion app and don't coordinate. What follows from that:
    One shared review account means one reviewer finishes the other's work. **One review account per app per store.**
 3. **It must reset by itself.** Every update is a new review. Demo work made by hand before each submission will be
    forgotten once; it has to regenerate on its own.
-4. **Reviewers are not in Australia and not on Melbourne's clock.** A US afternoon is Melbourne's early morning: no
-   delivery window is open today, and no real round has opened (a round opens at its run time less
-   `planning_lead_min`, 45 by default; before that the driver service answers 409 `round_not_open`). Demo work must be
-   open **at any hour**.
+4. **Reviewers are not in Australia and not on Melbourne's clock.** A US afternoon is Melbourne's early morning: the day's
+   cut-off and run times may be hours away, so no real route exists. Demo work must be open **at any hour**.
 5. **The reviewer's own address is outside coverage.** Typing a US address gets the refusal sentence. The demo
    customer needs a saved address on the postcode list.
 
@@ -81,18 +79,18 @@ phone Effy registered. Google's rule asks for exactly what is missing: reusable 
   code). It works **only while back-office has review access switched on** (with an end date), only for those two
   accounts, and every use is recorded. ⚠ Principle IV says internal sign-in codes are single-use: this needs a
   **constitution amendment**, worded as narrowly as 124's.
-- **Sealed off from real work:** a review driver is cleared only for a **demo area** whose work comes from a **demo
-  shop** to **demo customers**. It never sees a real customer's name or address, and real drivers never see demo work.
+- **Sealed off from real work:** a review driver is only ever given **demo routes**, whose work comes from a **demo
+  warehouse** to **demo customers**. It never sees a real customer's name or address, and real drivers never see demo work.
   Back-office shows demo work labelled as review work, or not at all.
-- **Work that is always open:** a scheduled job keeps a **collection run and a delivery round assigned and open** to
-  each review driver at any hour, with a few parcels (one chilled, one with two bags). When the reviewer finishes,
-  a new set appears a few minutes later. The run and round are built by the same writers as real work, so the
-  reviewer sees the real app.
+- **Work that is always open:** a scheduled job keeps a **demo route** ready for each review driver at any hour - a
+  pickup at the set's demo warehouse and three drops, with a few bags (one chilled, one order in two bags). When the
+  reviewer finishes, a new route appears a few minutes later. The route is written by the same routing store as real
+  work, so the reviewer sees the real app.
 - **Scanning without labels:** the reviewer has no printed labels. The app already lets a driver type a code or tick a
   package; the notes list the demo codes.
 - **The PIN and Effy phones (124):** these only appear on a registered phone, so under 2.3.1 they must be described
   in the notes. Optionally, give the reviewer a registration code so they can see the PIN screen on their device.
-- **Help:** the handbook link, the dispatch number and the hub desk number must be real, or a reviewer reads the app as
+- **Help:** the handbook link and the dispatch number must be real, or a reviewer reads the app as
   unfinished (today they are fictional numbers and an `example.com` link).
 
 ## Distribution of the driver app

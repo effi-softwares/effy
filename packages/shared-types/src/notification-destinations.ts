@@ -243,10 +243,6 @@ export function customerWebUrlFor(siteUrl: string, d: CustomerDestination | null
   return `${siteUrl.replace(/\/+$/, "")}${customerWebPathFor(d)}`;
 }
 
-export function customerDestinationForWebPath(pathAndQuery: string): CustomerDestination | null {
-  return parseWebLink(pathAndQuery).destination;
-}
-
 // ── 116: how urgently an iPhone shows a notification (D7) ────────────────────────────────────────────────────────
 
 export type InterruptionLevel = "active" | "passive" | "time-sensitive";

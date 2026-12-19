@@ -54,7 +54,6 @@ DSN="$(bash "$ROOT/infra/scripts/db-dsn.sh" "$ENV")" || {
 
 # The dependency order: children before parents (a restrict parent needs its children gone first).
 #
-# `event_outbox` and `notification_request` are filtered, not truncated: they hold non-order rows too.
 # `stripe_event` goes whole: it is only the webhook de-duplication ledger, and left behind a re-delivered
 # webhook for a deleted order would be skipped as "already seen". The insights rollups go too (derived from
 # orders), with their `insights_dirty`/`insights_state` bookkeeping.
@@ -63,9 +62,8 @@ DSN="$(bash "$ROOT/infra/scripts/db-dsn.sh" "$ENV")" || {
 # balance drops by what those orders earned and regains what they spent; a staff grant with no order stays.
 #
 # `preflight` checks this list against the database before anything is deleted: a foreign key into a purged
-# table from a table not named here stops the run (dry run included), naming the tables. `to_regclass` skips
-# tables an environment lacks. The window/courier tables 133 drops stay listed: 133's rollout purges BEFORE its
-# migration, while they still exist (spec D's sweep removes the names). S3 is not touched (the bucket is shared with the live catalogue), so a
+# table from a table not named here stops the run (dry run included), naming the tables. A listed table the database
+# does not have stops it too. S3 is not touched (the bucket is shared with the live catalogue), so a
 # purged `delivery_proof` row leaves its image under `proof/`.
 read -r -d '' TARGETS <<'LIST' || true
 package_handover|
@@ -76,10 +74,6 @@ route_stop|
 route|
 delivery_run_waiting|
 delivery_run|
-carrier_handoff|
-courier_consignment_event|
-courier_consignment|
-delivery_override|
 points_allocation|debit_entry_id IN (SELECT id FROM public.points_entry WHERE order_id IS NOT NULL OR refund_id IS NOT NULL) OR credit_entry_id IN (SELECT id FROM public.points_entry WHERE order_id IS NOT NULL OR refund_id IS NOT NULL)
 points_entry|order_id IS NOT NULL OR refund_id IS NOT NULL
 refund_line|
@@ -87,21 +81,15 @@ tax_document|
 refund|
 refund_request_item|
 refund_request|
-refund_proposal_dismissal|
 fulfillment_event|
 fulfillment_item|
 fulfillment_note|
 fulfillment_tag|
 shop_fulfillment|
 receipt_dispatch|
-promo_redemption|
 promotion_use|
 order_promotion|
 order_business_identity|
-order_package_delivery|
-order_delivery_type_change|
-order_courier_collection_change|
-delivery_slot_booking|
 order_delivery_day_change|
 points_hold|
 payment_dispute_movement|
@@ -116,12 +104,9 @@ shop_product_sales_day|
 shop_sales_hour|
 insights_dirty|
 insights_state|
-event_outbox|aggregate_type = 'order'
-notification_request|type IN ('order_paid','order_ready','order_out_for_delivery','order_delivered','shop_new_order','run_assigned')
 LIST
 
-# Build one transaction. A DO block skips tables a given environment does not have (migrations have
-# added and withdrawn several of these), and reports what each step removed.
+# Build one transaction. A DO block reports what each step removed.
 sql_body() {
   echo "DO \$\$"
   echo "DECLARE removed bigint;"
@@ -131,41 +116,20 @@ sql_body() {
     local_where=""
     [[ -n "$where" ]] && local_where=" WHERE $where"
     cat <<EOSQL
-  IF to_regclass('public."$table"') IS NULL THEN
-    RAISE NOTICE '  (skipped) %  - table not present in this environment', '$table';
-  ELSE
-    DELETE FROM public."$table"$local_where;
-    GET DIAGNOSTICS removed = ROW_COUNT;
-    RAISE NOTICE '  % rows removed from %', lpad(removed::text, 6), '$table';
-  END IF;
+  DELETE FROM public."$table"$local_where;
+  GET DIAGNOSTICS removed = ROW_COUNT;
+  RAISE NOTICE '  % rows removed from %', lpad(removed::text, 6), '$table';
 EOSQL
   done <<< "$TARGETS"
   echo "END"
   echo "\$\$;"
 }
 
-# counted through dynamic SQL, because a plain `SELECT count(*) FROM t` fails at parse time when `t`
-# does not exist - case and COALESCE cannot rescue it. Without this the summary would break on exactly
-# the environments the purge itself is careful to tolerate (one without the driver tables, say), which
-# is a script contradicting its own promise.
 counts() {
-  psql "$DSN" -v ON_ERROR_STOP=1 -q <<'EOSQL'
-DO $$
-DECLARE
-  t text;
-  n bigint;
-  parts text[] := '{}';
-BEGIN
-  FOREACH t IN ARRAY ARRAY['order', 'order_item', 'payment', 'shop_fulfillment'] LOOP
-    IF to_regclass('public."' || t || '"') IS NULL THEN
-      CONTINUE;
-    END IF;
-    EXECUTE format('SELECT count(*) FROM public.%I', t) INTO n;
-    parts := parts || (n::text || ' ' || t);
-  END LOOP;
-  RAISE NOTICE '  %', array_to_string(parts, '  ·  ');
-END
-$$;
+  psql "$DSN" -v ON_ERROR_STOP=1 -qAt <<'EOSQL'
+SELECT format('  %s order  ·  %s order_item  ·  %s payment  ·  %s shop_fulfillment',
+              (SELECT count(*) FROM public."order"), (SELECT count(*) FROM public.order_item),
+              (SELECT count(*) FROM public.payment), (SELECT count(*) FROM public.shop_fulfillment));
 EOSQL
 }
 

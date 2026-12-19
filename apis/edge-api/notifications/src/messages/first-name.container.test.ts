@@ -24,7 +24,7 @@ let container: StartedPostgreSqlContainer;
 let pool: Pool;
 let transact: Transactor;
 
-const BODY = "Hi {first name}, the hub opens at 8 tomorrow. From Effy";
+const BODY = "Hi {first name}, the warehouse opens at 8 tomorrow. From Effy";
 
 d("115 - the first name, end to end", () => {
   let messageId: string;
@@ -42,7 +42,7 @@ d("115 - the first name, end to end", () => {
 
     messageId = (await pool.query<{ id: string }>(
       `INSERT INTO public.message (kind, title, body, email, name_fallback, status, send_at, created_by)
-       VALUES ('important', 'Hub hours', $1, true, 'there', 'scheduled', now(), 'staff-1') RETURNING id::text AS id`,
+       VALUES ('important', 'Warehouse hours', $1, true, 'there', 'scheduled', now(), 'staff-1') RETURNING id::text AS id`,
       [BODY],
     )).rows[0]!.id;
     for (const [audience, destination] of [["customer", { kind: "home" }], ["driver", { kind: "today" }], ["shop", { kind: "queue" }]] as const) {
@@ -64,7 +64,7 @@ d("115 - the first name, end to end", () => {
     const rows = (await pool.query<{ body: string; title: string }>(`SELECT title, body FROM public.notification WHERE message_id = $1`, [messageId])).rows;
     expect(rows).toHaveLength(4);
     for (const r of rows) {
-      expect(r.body).toBe("Hi {first name|there}, the hub opens at 8 tomorrow. From Effy");
+      expect(r.body).toBe("Hi {first name|there}, the warehouse opens at 8 tomorrow. From Effy");
       expect(`${r.title} ${r.body}`).not.toMatch(/Sam|Riley|Kim/);
     }
   });
@@ -74,10 +74,10 @@ d("115 - the first name, end to end", () => {
       const page = await listInbox(sub, audience, {}, pool);
       return [...page.pinned, ...page.items][0]!.body;
     };
-    expect(await first(subs.sam, "customer")).toBe("Hi Sam, the hub opens at 8 tomorrow. From Effy");
-    expect(await first(subs.nameless, "customer")).toBe("Hi there, the hub opens at 8 tomorrow. From Effy");
-    expect(await first(subs.driver, "driver")).toBe("Hi Riley, the hub opens at 8 tomorrow. From Effy");
-    expect(await first(subs.shop, "shop")).toBe("Hi Kim, the hub opens at 8 tomorrow. From Effy");
+    expect(await first(subs.sam, "customer")).toBe("Hi Sam, the warehouse opens at 8 tomorrow. From Effy");
+    expect(await first(subs.nameless, "customer")).toBe("Hi there, the warehouse opens at 8 tomorrow. From Effy");
+    expect(await first(subs.driver, "driver")).toBe("Hi Riley, the warehouse opens at 8 tomorrow. From Effy");
+    expect(await first(subs.shop, "shop")).toBe("Hi Kim, the warehouse opens at 8 tomorrow. From Effy");
   });
 
   it("the email has the name; the preheader and every push have the fallback", async () => {
@@ -97,7 +97,7 @@ d("115 - the first name, end to end", () => {
         type: "customer_message", title: row.title, body: row.body, entityId: messageId, destination: row.destination, expiresAt: null, tag: "t", group: "g" } as ClaimedDelivery,
       "token", "android",
     );
-    expect(push.body).toBe("Hi there, the hub opens at 8 tomorrow. From Effy");
+    expect(push.body).toBe("Hi there, the warehouse opens at 8 tomorrow. From Effy");
   });
 
   it("FR-026: no log or metric line on the path names a body", () => {

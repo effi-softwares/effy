@@ -6,10 +6,6 @@ import type { PreferenceChannel } from "./notification-categories";
 
 export type ConsentSurface = "app" | "web";
 export type ConsentVia = "settings" | "prompt" | "inbox";
-/** 115: consent history rows may also come from an email (the unsubscribe link, a mail program's one-click). */
-export type ConsentHistorySurface = ConsentSurface | "email";
-export type ConsentHistoryVia = ConsentVia | "email_link" | "one_click";
-export type ConsentChannel = "notifications" | "email";
 
 /** One category as the customer sees it: the effective choice per channel (theirs, else the default). */
 export interface PreferenceCategoryDTO {

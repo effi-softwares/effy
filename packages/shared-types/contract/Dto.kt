@@ -170,16 +170,6 @@ data class ClosureRequestDTO (
     val code: String
 )
 
-/**
- * Cancels a live closure during the grace window. An explicit call, never inferred from a
- * read: the gate would refuse it, and any holder of the token would un-delete the account
- * by opening the app.
- */
-@Serializable
-data class ClosureRestoreResultDTO (
-    val restoredAt: String
-)
-
 @Serializable
 data class ClosureResultDTO (
     val closedOn: String,
@@ -205,16 +195,6 @@ data class ClosureResultDTO (
 enum class ClosureState(val value: String) {
     @SerialName("closing") Closing("closing"),
     @SerialName("open") Open("open");
-}
-
-/**
- * How a customer proved who they are. Telemetry and UI only, never an authorization input.
- */
-@Serializable
-enum class CredentialRoute(val value: String) {
-    @SerialName("google") Google("google"),
-    @SerialName("otp") Otp("otp"),
-    @SerialName("password") Password("password");
 }
 
 /**
@@ -399,12 +379,6 @@ enum class PointsEntryKind(val value: String) {
 data class CustomerPointsNextExpiry (
     val date: String,
     val points: Long
-)
-
-@Serializable
-data class InboxArchiveDTO (
-    val archived: Boolean,
-    val id: String
 )
 
 /**

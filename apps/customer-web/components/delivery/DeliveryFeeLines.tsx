@@ -3,8 +3,8 @@ import { DELIVERY_FEE_LINE_LABEL, type DeliveryFeeDTO } from "@effy/shared-types
 import { formatMoney } from "@/lib/money"
 
 /**
- * What delivery costs, as the lines the customer is charged: delivery, a window
- * surcharge, a small-order fee, a free-delivery saving. They sum to the total; a zero line is
+ * What delivery costs, as the lines the customer is charged: delivery, a small-order fee, a
+ * free-delivery saving. They sum to the total; a zero line is
  * never sent, so none is drawn.
  *
  * The words come from `DELIVERY_FEE_LINE_LABEL` - the file the mobile app, the receipt and the

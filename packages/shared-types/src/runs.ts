@@ -20,9 +20,6 @@ export type WaitingReason =
   | "too_many_stops"
   | "shift_time"
   | "no_location";
-export const WAITING_REASONS: readonly WaitingReason[] = [
-  "waiting_for_rest", "no_driver", "no_van_can_carry", "too_many_stops", "shift_time", "no_location",
-];
 
 export type RouteStatus = "planned" | "started" | "finished" | "ended";
 export type RouteStartKind = "quarters" | "location" | "last_stop";

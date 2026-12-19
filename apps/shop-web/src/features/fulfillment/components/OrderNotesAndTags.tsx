@@ -146,7 +146,7 @@ export function OrderNoteDialog({
           id="order-note"
           rows={4}
           maxLength={SHOP_ORDER_NOTE_MAX_LENGTH}
-          placeholder="Customer called about the delivery window…"
+          placeholder="Customer called about the delivery day…"
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />

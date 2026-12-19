@@ -16,8 +16,6 @@ export const HOME_HERO_LIMITS = {
   query: 60,
 } as const
 
-export type HomeHeroField = keyof typeof HOME_HERO_LIMITS
-
 /** Where a slide may lead: 108's banner destinations, with search words and a promotion. */
 export type HomeHeroLinkKind = "search" | "sale" | "category" | "product" | "promotion"
 

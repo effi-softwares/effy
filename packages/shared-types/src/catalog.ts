@@ -10,7 +10,6 @@ import type { DetailInput, FactDefaults, Storage } from "./taxonomy";
 import type { UnitBasis } from "./unit-price";
 import type { OptionDTO, OptionInputDTO, ShopVariantDTO, VariantInputDTO } from "./variants";
 
-
 // Enums (mirror the SQL check sets)
 
 /** Product lifecycle: `draft` → `active` (publish) ↔ `unavailable`; any → `archived` (soft remove). */
@@ -224,23 +223,9 @@ export interface ChangeProductStatusRequest {
   status: ProductStatus;
 }
 
-/** POST /shop/v1/products/{id}/media: request a presigned direct-to-S3 upload. */
-export interface CreatePresignedUploadRequest {
-  contentType: string;
-  fileSize: number;
-}
-
 export interface CreatePresignedUploadResponse {
   uploadUrl: string;
   storageKey: string;
-}
-
-/** POST /shop/v1/products/{id}/media/register: record an uploaded object. */
-export interface RegisterMediaRequest {
-  storageKey: string;
-  isPrimary?: boolean;
-  altText?: string | null;
-  displayOrder?: number;
 }
 
 /** PATCH /shop/v1/products/{id}/media/{mediaId}: reorder, set primary, alt text. */

@@ -3,7 +3,7 @@ import { Bone, Loading } from "@/components/ui/skeletons"
 /*
  * Checkout's loading shapes: the page while the shopper and their addresses are read, and step 2 while a
  * quote is being worked out. Steps keep their numbers and the words they always have; what depends on the
- * quote (who delivers, the windows, the fee) is a bone until the quote says.
+ * quote (who delivers, the days, the fee) is a bone until the quote says.
  */
 
 const card = "rounded-lg border bg-card p-5 shadow-xs sm:p-6"

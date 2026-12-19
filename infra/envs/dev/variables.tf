@@ -14,7 +14,7 @@ variable "aws_region" {
 }
 
 variable "operating_timezone" {
-  description = "Effy's clock: delivery days, windows, cutoffs, \"today\" and printed dates. Changing it: README.md."
+  description = "Effy's clock: delivery days, the cut-off, run times, \"today\" and printed dates. Changing it: README.md."
   type        = string
 
   validation {
@@ -548,17 +548,6 @@ variable "firebase_vapid_public_key" {
     # public key is a base64url-encoded uncompressed P-256 point - 87 or 88 characters, no padding.
     condition     = can(regex("^[A-Za-z0-9_-]{80,100}$", trimspace(var.firebase_vapid_public_key)))
     error_message = "firebase_vapid_public_key must be the base64url PUBLIC key from Firebase → Cloud Messaging → Web Push certificates (~87 chars, characters A-Z a-z 0-9 _ -). ⚠ Do NOT paste the private key."
-  }
-}
-
-variable "delivery_override_daily_alarm" {
-  description = "081 - alarm when more than this many orders are moved from Effy delivery to courier in one day. Moves are emergencies; a count above this says something is wrong."
-  type        = number
-  default     = 5
-
-  validation {
-    condition     = var.delivery_override_daily_alarm >= 1 && floor(var.delivery_override_daily_alarm) == var.delivery_override_daily_alarm
-    error_message = "delivery_override_daily_alarm must be a whole number of at least 1."
   }
 }
 

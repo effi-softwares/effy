@@ -9,8 +9,8 @@ const ID2 = "22222222-2222-4222-8222-222222222222";
 
 const announcement = {
   kind: "announcement",
-  title: "Hub opens at 7 tomorrow",
-  body: "Effy's hub opens an hour late on Friday.",
+  title: "Warehouse opens at 7 tomorrow",
+  body: "The Northcote warehouse opens an hour late on Friday.",
   pictureKey: null,
   push: true,
   endsAt: null,
@@ -30,8 +30,8 @@ function refused(body: unknown, code = "invalid_message"): void {
 
 describe("parseDraft (112)", () => {
   it("accepts an announcement to drivers and trims the words", () => {
-    const w = parseDraft({ ...announcement, title: "  Hub opens at 7  " });
-    expect(w).toMatchObject({ kind: "announcement", title: "Hub opens at 7", push: true, endsAt: null });
+    const w = parseDraft({ ...announcement, title: "  Warehouse opens at 7  " });
+    expect(w).toMatchObject({ kind: "announcement", title: "Warehouse opens at 7", push: true, endsAt: null });
     expect(w.audiences).toEqual([{ audience: "driver", filter: { workToday: true }, destination: { kind: "today" } }]);
   });
 

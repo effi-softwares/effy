@@ -8,9 +8,6 @@ import type { ListPage } from "./list";
 import type { AustralianState, CoverageKind } from "./delivery";
 import type { DeliveryFeeDTO } from "./delivery-fee";
 
-/** A configured thing that is switched on or off. */
-export type ActiveStatus = "active" | "disabled";
-
 /** A weight slab within a plan (upper-bound band). */
 export interface WeightBandDTO {
   upperGrams: number;
@@ -169,12 +166,6 @@ export interface DeliverySettingsDTO {
 
 /** `PUT /admin/v1/delivery/settings`: every editable field. */
 export type DeliverySettingsInput = Omit<DeliverySettingsDTO, "closedDates" | "costPerDrop" | "distances">;
-
-/** `POST /admin/v1/delivery/closed-dates`. */
-export interface ClosedDateInput {
-  day: string;
-  note?: string | null;
-}
 
 /** What moving the pricing point did to the list's distances. */
 export interface DistanceRecomputeDTO {

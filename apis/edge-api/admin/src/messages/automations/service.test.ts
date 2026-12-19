@@ -23,13 +23,13 @@ const winBack = {
 
 const weekly = {
   ...winBack,
-  name: "Friday hub notice",
+  name: "Friday warehouse notice",
   kind: "announcement",
   audience: "driver",
   filter: {},
   destination: { kind: "today" },
-  title: "Friday at the hub",
-  body: "The hub closes at 6 on Fridays.",
+  title: "Friday at the warehouse",
+  body: "The warehouse closes at 6 on Fridays.",
   email: false,
   mode: "repeat",
   trigger: null,

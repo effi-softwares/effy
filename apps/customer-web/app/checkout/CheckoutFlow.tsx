@@ -120,7 +120,7 @@ export function CheckoutFlow({ initialAddresses }: { initialAddresses: AddressDT
   // Bumped when a refused day sends the shopper back to choose: the day chooser opens on the fresh days (US2/US3).
   const [chooseAgain, setChooseAgain] = useState(0)
   // Where the order is going, as far as delivery cares: the address and its postcode. Who
-  // delivers, the fee and the windows are all decided from the postcode, so a different one under the
+  // delivers, the fee and the days are all decided from the postcode, so a different one under the
   // same address id is a different destination and must be re-decided like any other.
   const selectedPostcode = addresses.find((a) => a.id === selectedId)?.postalCode ?? null
   useEffect(() => {

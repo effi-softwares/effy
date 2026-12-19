@@ -11,7 +11,7 @@ import { bannerHref, toGroupBanner } from "./promotion-groups"
 const banner: ShopperPromotionDTO = {
   id: "b1",
   kind: "banner",
-  headline: "Delivered by Effy in a two-hour window",
+  headline: "Delivered by Effy on the day you choose",
   supportingLine: null,
   label: null,
   code: null,

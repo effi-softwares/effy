@@ -58,13 +58,7 @@ disabled.
 - You can run the platform's operator commands (the `ef` AWS profile; the same access as
   `make db-*` / `make edge-deploy`), and your IP is on the dev DB allowlist.
 - The back-office Cognito pool (001) and the dev DB (002) are live.
-- The `admin.staff.name` migration is applied:
-  ```bash
-  make db-up ENV=dev        # applies db/migrations/*_staff_name.sql
-  make db-status ENV=dev    # confirm it shows applied
-  ```
-  > `db-up` refuses if migration files are uncommitted (the 003 commit-guard). Commit the slice
-  > first, or pass `FORCE=1` while iterating privately.
+- The database is migrated (`make db-status ENV=dev` shows the baseline applied).
 
 ---
 

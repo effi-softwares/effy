@@ -11,15 +11,6 @@ import type { ProductStockDTO } from "./inventory"
 export const AVAILABILITY_FILTERS = ["needs_look", "out_of_stock", "low_stock", "off_sale", "all"] as const
 export type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number]
 
-export interface ShopAvailabilityQuery {
-  q?: string
-  filter?: AvailabilityFilter
-  /** The previous page's `next`. */
-  after?: string
-  /** 1–100; 50 when absent. */
-  limit?: WireInt
-}
-
 /** One size of a live or unavailable product. */
 export interface ShopAvailabilityRowDTO {
   productId: string

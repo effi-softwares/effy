@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   audiencesFor,
-  isEveryone,
   MESSAGE_EVENTS,
   MESSAGE_KIND_VALUES,
   MESSAGE_KINDS,
@@ -86,8 +85,4 @@ describe("112 - helpers", () => {
     expect(peopleWords(null, 2)).toBe("2 people");
   });
 
-  it("treats an empty filter as everyone", () => {
-    expect(isEveryone({})).toBe(true);
-    expect(isEveryone({ hasPoints: true })).toBe(false);
-  });
 });

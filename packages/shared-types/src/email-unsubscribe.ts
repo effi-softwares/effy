@@ -1,13 +1,6 @@
 // 115 (backlog E11): the unsubscribe link in every marketing email. Public (no sign-in); a wrong token answers the same
 // shape and changes nothing. Contract: specs/115-messages-email-automation/contracts/routes.md.
 
-/** `POST /customer/v1/email-unsubscribe` and `/undo`. */
-export interface EmailUnsubscribeRequest {
-  token: string;
-  /** The message whose email held the link, for its report. */
-  messageId?: string | null;
-}
-
 export interface EmailUnsubscribeResponse {
   ok: boolean;
   /** Undo is offered for 7 days after an unsubscribe. */

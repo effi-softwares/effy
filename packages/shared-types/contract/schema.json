@@ -200,19 +200,6 @@
       ],
       "type": "object"
     },
-    "ClosureRestoreResultDTO": {
-      "additionalProperties": false,
-      "description": "Cancels a live closure during the grace window. An explicit call, never inferred from a read: the gate would refuse it, and any holder of the token would un-delete the account by opening the app.",
-      "properties": {
-        "restoredAt": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "restoredAt"
-      ],
-      "type": "object"
-    },
     "ClosureResultDTO": {
       "additionalProperties": false,
       "properties": {
@@ -286,15 +273,6 @@
         "settings",
         "prompt",
         "inbox"
-      ],
-      "type": "string"
-    },
-    "CredentialRoute": {
-      "description": "How a customer proved who they are. Telemetry and UI only, never an authorization input.",
-      "enum": [
-        "password",
-        "otp",
-        "google"
       ],
       "type": "string"
     },
@@ -473,22 +451,6 @@
       "required": [
         "key",
         "label"
-      ],
-      "type": "object"
-    },
-    "InboxArchiveDTO": {
-      "additionalProperties": false,
-      "properties": {
-        "archived": {
-          "type": "boolean"
-        },
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "archived"
       ],
       "type": "object"
     },
@@ -1219,17 +1181,11 @@
     "closureRequest": {
       "$ref": "#/definitions/ClosureRequestDTO"
     },
-    "closureRestoreResult": {
-      "$ref": "#/definitions/ClosureRestoreResultDTO"
-    },
     "closureResult": {
       "$ref": "#/definitions/ClosureResultDTO"
     },
     "closureState": {
       "$ref": "#/definitions/ClosureState"
-    },
-    "credentialRoute": {
-      "$ref": "#/definitions/CredentialRoute"
     },
     "customer": {
       "$ref": "#/definitions/CustomerDTO"
@@ -1242,9 +1198,6 @@
     },
     "erasedItem": {
       "$ref": "#/definitions/ErasedItemDTO"
-    },
-    "inboxArchive": {
-      "$ref": "#/definitions/InboxArchiveDTO"
     },
     "inboxArchiveRequest": {
       "$ref": "#/definitions/InboxArchiveRequest"
@@ -1317,7 +1270,6 @@
     "inboxCutoff",
     "inboxReadAll",
     "inboxArchiveRequest",
-    "inboxArchive",
     "notificationPreferences",
     "notificationPreferencesChange",
     "status",
@@ -1325,7 +1277,6 @@
     "customer",
     "updateCustomer",
     "customerAvatarRequest",
-    "credentialRoute",
     "setPassword",
     "changePassword",
     "passwordWrite",
@@ -1341,7 +1292,6 @@
     "closureChallengeResult",
     "closureRequest",
     "closureResult",
-    "closureRestoreResult",
     "pointsBalance",
     "pointsEntryKind",
     "pointsHistoryEntry",

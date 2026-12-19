@@ -25,15 +25,8 @@ export const ENDED_DISPUTE_STATUSES: readonly DisputeStatus[] = ["warning_closed
 /** A formal dispute still open: the bank decides what is returned, so refunds wait (an inquiry does not block them). */
 export const REFUND_BLOCKING_STATUSES: readonly DisputeStatus[] = ["needs_response", "under_review"];
 
-/** Statuses in which Effy still has to answer the bank. */
-export const NEEDS_ANSWER_STATUSES: readonly DisputeStatus[] = ["needs_response", "warning_needs_response"];
-
 export function isEndedDispute(status: DisputeStatus): boolean {
   return ENDED_DISPUTE_STATUSES.includes(status);
-}
-
-export function isWarning(status: DisputeStatus): boolean {
-  return status.startsWith("warning_");
 }
 
 /** Spec 130 FR-015: always said in these words. */

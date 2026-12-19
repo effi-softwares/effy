@@ -18,7 +18,7 @@ export class HousekeepingSettingsInvalid extends Error {
     super(message)
   }
 }
-/** Only an administrator may change the clean-up settings (the abandon time, 114's stock hold time). */
+/** Only an administrator may change the clean-up settings (the abandon time). */
 export class HousekeepingForbidden extends Error {}
 /** Someone else changed them since the page was read. */
 export class HousekeepingSettingsChanged extends Error {}

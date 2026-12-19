@@ -64,7 +64,7 @@ export default function AboutPage() {
 
       <section className="mb-16 grid gap-4 md:grid-cols-3">
         <Point icon={Truck} title="Delivered by Effy">
-          Choose a window for today or one of the next delivery days. Our own drivers bring it to your door.
+          Order before the cut-off for today, or choose another day. Our own drivers bring it to your door.
         </Point>
         <Point icon={Package} title="Courier where we can't reach">
           Outside our delivery area a courier partner brings your order. Its timeframe is shown at checkout, and is an

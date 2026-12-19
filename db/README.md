@@ -59,7 +59,7 @@ run in a transaction (`CREATE INDEX CONCURRENTLY`, …) must carry
 | Check state | `make db-status ENV=dev` (matches `select * from goose_db_version;`) |
 | A migration failed | Nothing was applied (transaction). If it never shipped: fix the file (your iteration loop) and re-run. If it shipped: author a NEW corrective migration. |
 | Connection hangs/fails | Your IP is not on the dev allowlist (002), or dev isn't provisioned - see the fast-fail message. |
-| Recreate dev from scratch | `make destroy ENV=dev` + `make apply ENV=dev` (002), then `make db-up ENV=dev` replays the full history. |
+| Recreate dev from scratch | `make wipe-dev ENV=dev`: drops `public` and `admin` (the goose ledger with them) and applies every migration again - today ONE baseline, `20261221090000_baseline.sql` (136), which carries the schema and its reference data. |
 
 Validation walkthrough for this slice:
 [specs/003-db-migrations/quickstart.md](../specs/003-db-migrations/quickstart.md).

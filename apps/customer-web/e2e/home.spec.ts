@@ -44,16 +44,6 @@ test.describe("hero is in the served page, not gated on the catalogue (US1, FR-0
     expect(html).toContain('href="/search?saleOnly=true"')
   })
 
-  test("the value strip's claims are in the raw HTML and none of them is a boast-count", async ({
-    request,
-  }) => {
-    const html = await (await request.get("/")).text()
-
-    expect(html).toContain("One brand")
-    expect(html).toContain("No account")
-    expect(html).toContain("Same day")
-  })
-
   /**
    * `/on sale/i` would match two links - the hero's "See what's on sale" and the header nav's "On
    * sale" - which is a strict-mode violation, not a rendering fault. The full phrase disambiguates
