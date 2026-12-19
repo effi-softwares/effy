@@ -262,7 +262,7 @@ async function moveIfDayPassed(tx: Queryable, orderId: string): Promise<boolean>
 
 /**
  * 129 (research R6): a store review customer's order, already marked paid. Its held points spent, its receipt and its "order placed" push go to the review account, and the cart is emptied - and nothing else:
- * no package (so no shop, driver, hub, label or stock reader can see it), no bags, no window booking, no stock movement,
+ * no package (so no warehouse, driver, label or stock reader can see it), no bags, no window booking, no stock movement,
  * no shop notification, no promotion use. The customer sees it as "Confirmed" until the review upkeep cancels it.
  */
 async function finalizeReviewOrder(tx: Queryable, orderId: string): Promise<FinalizeOutcome> {

@@ -1,8 +1,8 @@
 package com.effyshopping.driver.mobile.core.scan
 
 /**
- * What one read means at one step. One rule for every scanning step (shop, hub, load, door,
- * return): each screen is a view of these outcomes, never its own judgement. Pure, and decided from what
+ * What one read means at one step. One rule for every scanning step (pickup, door):
+ * each screen is a view of these outcomes, never its own judgement. Pure, and decided from what
  * the phone already holds - so it works with no signal.
  *
  * The kotlin twin of `packages/shared-types/src/scan-rule.ts`. Both are held to the same rows,

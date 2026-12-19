@@ -20,7 +20,7 @@ const NOW = new Date("2026-11-07T00:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
 
 /** A notification for `sub`, created `age` days ago, with a push delivery created `deliveryAge` days ago. */
-async function notification(sub: string, type: "order_paid" | "run_assigned" | "shop_new_order", age: number, deliveryAge = age) {
+async function notification(sub: string, type: "order_paid" | "route_assigned" | "shop_new_order", age: number, deliveryAge = age) {
   await transact((tx) => notify(tx, { type, recipients: [{ sub }], subject: { entityId: `e-${++seq}` }, dedupeScope: `s-${seq}`, channels: ["push"] }));
   const id = (await pool.query<{ id: string }>(`SELECT id FROM public.notification WHERE recipient_sub = $1 ORDER BY created_at DESC LIMIT 1`, [sub])).rows[0]!.id;
   await pool.query(`UPDATE public.notification SET created_at = $2 WHERE id = $1`, [id, daysAgo(age)]);
@@ -81,9 +81,9 @@ d("notification purge (109)", () => {
   });
 
   it("a driver's or shop's notification goes after 90 days", async () => {
-    const driver = await notification("d-1", "run_assigned", 91);
+    const driver = await notification("d-1", "route_assigned", 91);
     const shop = await notification("s-1", "shop_new_order", 91);
-    const keep = await notification("d-2", "run_assigned", 89, 10);
+    const keep = await notification("d-2", "route_assigned", 89, 10);
     await run();
     expect(await exists(driver)).toBe(false);
     expect(await exists(shop)).toBe(false);

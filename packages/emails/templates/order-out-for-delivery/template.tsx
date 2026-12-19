@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { Foot, Gap, P, Panel, Photos } from "../_shared/kit"
 
-/** Pilot fix 14: an Effy order has left the hub on a van. Never a parcel, shop or driver name. */
+/** Pilot fix 14: an Effy order has left the warehouse on a driver's route (135). Never a parcel, warehouse or driver name. */
 export default defineEmail({
   id: "order-out-for-delivery",
   purpose: "transactional",

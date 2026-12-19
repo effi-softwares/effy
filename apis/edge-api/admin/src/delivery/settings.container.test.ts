@@ -50,7 +50,7 @@ const valid = () => ({
   cutoffTime: "11:00", dailyOrderLimit: 80, daysAhead: 7, attemptsLimit: 2, closedWeekdays: [7],
   courierOffered: true, courierEstimate: "usually 3-5 business days",
   pricingPoint: { latitude: "-37.8136", longitude: "144.9631" },
-  costModel: { driverPerHour: "36.00", vanPerHour: "12.00", dropsPerHour: "6" }, vehicleCheckRequired: false,
+  costModel: { driverPerHour: "36.00", vanPerHour: "12.00", dropsPerHour: "6" }, vehicleCheckRequired: false, runTimes: ["13:00", "15:00"],
 });
 const fields = async (p: Promise<unknown>) => {
   const err = await p.then(() => null, (e: unknown) => e);
@@ -83,7 +83,19 @@ describe.skipIf(!RUN)("133 - the delivery settings, against real PostgreSQL", ()
     const saved = await putSettings({ ...valid(), cutoffTime: "10:30", dailyOrderLimit: 120, closedWeekdays: [7, 6] }, SUB);
     expect(saved).toMatchObject({ cutoffTime: "10:30", dailyOrderLimit: 120, daysAhead: 7, attemptsLimit: 2, closedWeekdays: [6, 7], costPerDrop: "8.00" });
     expect((await audits("delivery_settings.update")).at(-1)?.detail).toMatchObject({ cutoffTime: "10:30", dailyOrderLimit: 120 });
-    expect(holder.announced).toEqual([{ scope: "ops", kind: "pricing" }]);
+    expect(holder.announced).toEqual([{ scope: "ops", kind: "pricing" }, { scope: "ops", kind: "dispatch" }]);
+    expect(saved.runTimes).toEqual(["13:00", "15:00"]);
+  });
+
+  it("135: run times - kept sorted; refused empty, too many, repeated, or at or before the cut-off (whichever moved)", async () => {
+    expect((await putSettings({ ...valid(), runTimes: ["16:30", "12:00"] }, SUB)).runTimes).toEqual(["12:00", "16:30"]);
+    expect(await fields(putSettings({ ...valid(), runTimes: [] }, SUB))).toBe("run_times_invalid");
+    expect(await fields(putSettings({ ...valid(), runTimes: ["13:00", "13:00"] }, SUB))).toBe("run_times_invalid");
+    expect(await fields(putSettings({ ...valid(), runTimes: Array.from({ length: 9 }, (_, i) => `1${i}:15`) }, SUB))).toBe("run_times_invalid");
+    expect(await fields(putSettings({ ...valid(), runTimes: ["10:00", "15:00"] }, SUB))).toBe("run_time_before_cutoff");
+    // The cut-off moving past a run time is refused too.
+    expect(await fields(putSettings({ ...valid(), cutoffTime: "14:00" }, SUB))).toBe("run_time_before_cutoff");
+    expect((await getSettings()).runTimes).toEqual(["12:00", "16:30"]);
   });
 
   it("refuses every value out of range at once, naming each field, and saves nothing", async () => {

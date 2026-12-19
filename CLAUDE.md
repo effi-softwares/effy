@@ -4,20 +4,26 @@ Effy is a **single-brand, vertically-integrated grocery + e-commerce delivery pl
 it **spec-first** using **GitHub Spec Kit**. Read this before doing anything.
 
 ## What Effy is (the product model)
-⚠ **THE WAREHOUSE MODEL IS DECIDED, NOT BUILT (constitution v4.8.0, 2026-12-17).** No third-party shops: "shops" are Effy's own
-warehouses (code name `shop` kept); one daily cut-off (default 11:00) and run times replace windows and slots; drivers collect from
-the warehouses and deliver directly - no hub, no collection runs. Until its specs (A delivery model + checkout, B warehouse batch +
-stock, C driver engine) land, the delivery and driver sections below describe the code as built, not the target.
+⚠ **THE WAREHOUSE MODEL IS BUILT IN THE TREE (constitution v4.8.0, 2026-12-17; specs A 133, B 134, C 135).** No third-party shops:
+"shops" are Effy's own warehouses (code name `shop` kept); one daily cut-off (default 11:00) and run times replace windows and slots;
+drivers collect from the warehouses and deliver directly - no hub, no collection runs. Where an older section below still says
+windows, rounds, hubs or clearances, the notes for A, B and C here win.
 ⚠ **SPEC A IS BUILT IN THE TREE (133, 2026-12-18; deployed to dev, not walked)** - delivery DAYS with one cut-off, courier = one
 estimate + one fee, no stock holds, the old fleet/dispatch/hub/courier-parcel code deleted. Where a section below says
 windows, slots, ASAP, a "Delivery today" surcharge, groups, courier services/consignments, moves or stock holds, the tree
-no longer has it: read FEATURE-HISTORY 133 and [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/) (driver app untouched until C).
-⚠ **SPEC B IS BUILT IN THE TREE (134, 2026-12-18; part committed mid-build in `147a613e`, the rest not; not migrated, deployed or walked)** - the shop console is the
+no longer has it: read FEATURE-HISTORY 133 and [specs/133-delivery-days-checkout/](specs/133-delivery-days-checkout/) (the driver app: C, below).
+⚠ **SPEC B IS BUILT IN THE TREE (134, 2026-12-18; committed; migrated to dev 2026-12-18; not deployed or walked)** - the shop console is the
 **warehouse console** (people read "Warehouse"; the code name `shop` stays): the day's batch fixed at the cut-off, the buy
 list, pack sheets, Can't supply (the whole order cancelled and refunded, manager or staff, no back-office step), Courier to
 send, Returned bags; a warehouse has a Location (back-office › Warehouses, `/warehouses`); ONE package status of EIGHT words
 read from `shop_fulfillment.status` alone; no packed short, no refund proposals, no warehouse line refund.
 `scripts/check-warehouse-words.sh` fails "shop" on any screen, email, refusal or driver string. Read FEATURE-HISTORY 134.
+⚠ **SPEC C IS BUILT IN THE TREE (135, 2026-12-19; not committed, migrated, deployed or walked)** - runs and routes: at each run time
+the route engine (`@effy/edge-shared/routing`, ONE writer of runs, routes, stops, attempts and driver locations) plans one route per
+on-duty driver, an order only when EVERY package is Ready (never split), no two drivers the same way, deterministic. Drivers start
+from quarters (Settings › Routing), later routes from their fresh location. A failed drop adds a return stop; at the attempts limit
+the order is Could not deliver and refunded. Back-office Dispatch, a route, Exceptions; the driver app's Route / Pickup / Drop /
+Return stop. Read "Driver operations" below and FEATURE-HISTORY 135.
 - Customers buy from **one brand: "Effy."** There is no marketplace of named storefronts.
 - **Shops are hidden internal fulfillment nodes** (dark-store-like). Customers never see or pick a
   shop - the platform decides fulfillment behind the scenes.
@@ -136,38 +142,34 @@ timeframe, the order keeps it and `courier_service_id`). Each parcel handed over
   `delivery_override` is append-only. Compensation is staff's choice, previewed and confirmed with the
   expected amount (409 `compensation_changed`). Only typed orders move; a parcel out for delivery blocks it.
 
-**Driver operations (049, 063, 072, 082) - hub and spoke.** Effy's drivers are **not per-delivery
-couriers**. They are Effy employees working typed tasks, not roles:
-- **Collection run (shops → hub):** on the configurable collection schedule, a driver collects assigned
-  parcels from fulfilment shops and **checks them in at the one hub**. ⚠ A parcel is collected on the
-  **latest run that makes its window** - `collectionRunFor` (`shared/src/lib/collection-deadline.ts`).
-- **Hub check-in** shows what the customer already chose - `effyGroups` (by day and window, `dueToday`)
-  and `courierCount`. The driver classifies nothing.
-- **Delivery round (hub → customers):** planned **per window, on its window's day**, to the window's end; a
-  later-day parcel waits at the hub on no round. ⚠ Driver work asks `o.delivery_type = 'effy'` -
-  never a method (`fleet/src/driver-method.guard.test.ts`).
-- ⚠ **A clearance is (function, area), one row each** - collection or delivery, in a group or everywhere
-  (`zone_id` NULL, including groups created later). An ungrouped postcode is cleared by any clearance for
-  the function.
-- **Work is assigned the moment a driver can take it, and OPENS on time (072).** Every 5-minute pass gives
-  ready work to a qualifying driver. A round opens at its run time - or window start - less
-  `planning_lead_min`; before that the driver service refuses every action (409 `round_not_open`). ⚠ The
-  opening time is derived by `public.round_opens_at` only.
-- **One hub** (multi-hub is deferred).
-- ⚠ **THE BAG IS THE UNIT OF HANDLING (096).** A package (one shop's share) travels as one or more bags
+**Driver operations (135) - runs and routes.** Effy's drivers are employees, not per-delivery couriers, and are **not tied
+to a warehouse**. Read FEATURE-HISTORY 135 and [specs/135-runs-route-engine/](specs/135-runs-route-engine/).
+- **A run** is a set time on a delivery day (Delivery days › Run times, each after the cut-off). The one-minute `runsPlanner`
+  (fleet) plans it: every order that is wholly Ready (every package) goes on a route, never split; what cannot wait with a
+  reason (`delivery_run_waiting`: still packing, no driver, no van can carry it, too many stops, shift time, no location).
+- ⚠ **ONE ENGINE, ONE WRITER** - `@effy/edge-shared/routing`: the pure engine (sweep into contiguous arcs, 2-opt,
+  boundary moves; property-tested: one placement per order, deterministic, routes never interleave) and the only writer
+  of `delivery_run`, `delivery_run_waiting`, `route`, `route_stop`, `delivery_attempt` and `driver_location`
+  (`routes-writer.guard.test.ts`). Values are Settings › Routing (`GET/PUT /admin/v1/delivery/routing`).
+- **A route**: pickups at the warehouses first (drops refuse until they are done: 409 `pickups_first`), then drops in order,
+  then return stops. The first route of the day starts from **quarters** (a run refuses to plan without them); a later one
+  from the driver's location if fresh (`location_fresh_minutes`), else their last stop. Location is sent on duty only, the
+  latest kept, deleted at shift end (`endDuty`) and when a driver leaves (`forgetLocation`).
+- **Steps** (`routing/steps.ts`): arrive, pickup (every bag scanned or declared Not found / Damaged - a missing bag takes its
+  WHOLE order off; 409 `parcels_unaccounted`), deliver (proof photo / signature / left safely), fail (reason; a door photo
+  except "other", a note for "other"). A failed drop adds a **return stop** per warehouse with bags on board, finished when
+  the warehouse scans them in (`returns.ts`); the order is retried on its next day, and at the **attempts limit** it is
+  **Could not deliver** - refunded by commerce's reconciler (key `cnd:<orderId>`). Exceptions are derived, never stored.
+- **Operations** (back-office, fleet): Dispatch (runs, routes as rows, Waiting, drivers without a route; Re-plan / Plan now),
+  a route (Move drop, End route), Exceptions (Move to next delivery day, Cancel and refund). A planned route goes back to
+  waiting when its driver goes off duty; a started one refuses it (409 `route_unfinished`), and so does a phone hand-over.
+- ⚠ **THE BAG IS THE UNIT OF HANDLING (096).** A package (one warehouse's share) travels as one or more bags
   (`package_parcel`; bag 1's code is the package's 089 code, made at payment by `createFirstParcels` - no trigger).
-  Every driver step accounts for EVERY bag (`expectedParcels` + `accountFor`, 409 `parcels_unaccounted`); one bag
-  missing holds that bag, all missing hold the package. Every read is recorded by ONE writer (`recordReads` →
-  `label_read`); every hand-over by ONE writer (`recordHandovers`, per bag, by driver, shop staff or hub staff).
-  `label_read`, `label_print`, `package_handover` and `tax_document` are append-only (`labels.guard.test.ts`).
-  The hub station closes a run through the driver's own `closeRunCheckin`.
-- ⚠ (134: EIGHT words - Preparing · Ready · With driver · Delivered · Returning · Could not deliver · Sent by courier ·
-  Cancelled - from `shop_fulfillment.status` alone; no Assign/Unassign. FEATURE-HISTORY 134.)
-  **One package status, nine words, everywhere (073).** Preparing · Ready · With driver · At hub · Out for
-  delivery · With carrier · Delivered · Problem · Cancelled - derived by `packageStatus` from the dispatch
-  rows, never from `shop_fulfillment.status` alone, and shown only through `STATUS_WORD` /
-  `PackageStatusPill`. Back-office can **Assign to…** or **Unassign**; area clearance and "may run late"
-  are a person's call, the rest are refused.
+  Every read is recorded by ONE writer (`recordReads` → `label_read`); every hand-over by ONE writer (`recordHandovers`, per
+  bag, steps `pickup | deliver | return`, by driver or warehouse staff, keyed by `route_id`). `label_read`, `label_print`,
+  `package_handover` and `tax_document` are append-only (`labels.guard.test.ts`).
+- ⚠ **One package status, EIGHT words (134)** - Preparing · Ready · With driver · Delivered · Returning · Could not deliver ·
+  Sent by courier · Cancelled - from `shop_fulfillment.status` alone. Driver work asks `o.delivery_type = 'effy'`, never a method.
 
 ### Catalogue (101 - one category tree decides each product's form)
 ⚠ **THERE ARE NO PRODUCT TYPES (101).** The only classification is ONE category tree (≤ 5 levels, staff-managed in
@@ -782,7 +784,8 @@ the entries carry gotchas and deploy-ordering rules that the code does not. Slic
 
 Features recorded:
 
-- **134-warehouse-console** - Warehouse Console (warehouse spec B: people read "Warehouse", code keeps `shop`; the day's batch fixed at the cut-off, buy list, paged pack sheets; Can't supply cancels and refunds the whole order, manager or staff; Courier to send with tracking links, the customer told once; Returned bags scanned in; eight package words from the stored state; back-office › Warehouses with a required Location; no packed short, refund proposals or warehouse line refund; `check-warehouse-words.sh`; shop-web 24 tours; documents refunds-returns v3, driver-privacy v2, driver-terms v2; one migration `20261219090000_warehouse_console.sql`; shared 192, staff 201) - built 2026-12-18 (part committed mid-build in 147a613e); not migrated, deployed or walked
+- **135-runs-route-engine** - Runs, Routes and Failed Deliveries (warehouse spec C: a one-minute planner plans one route per on-duty driver at each run time, whole orders only, no two drivers the same way, deterministic; drivers start from quarters, later routes from their location; pickups, drops, return stops; attempts limit → Could not deliver, refunded; back-office Dispatch, a route, Exceptions, Settings › Routing, tours 60 → 64; driver app Route / Pickup / Drop / Return stop, Today and History on routes, location on duty only; documents driver-handbook v2, driver-privacy v3; one migration `20261220090000_runs_routes.sql`; shared 201, staff 211) - built 2026-12-19; not committed, migrated, deployed or walked
+- **134-warehouse-console** - Warehouse Console (warehouse spec B: people read "Warehouse", code keeps `shop`; the day's batch fixed at the cut-off, buy list, paged pack sheets; Can't supply cancels and refunds the whole order, manager or staff; Courier to send with tracking links, the customer told once; Returned bags scanned in; eight package words from the stored state; back-office › Warehouses with a required Location; no packed short, refund proposals or warehouse line refund; `check-warehouse-words.sh`; shop-web 24 tours; documents refunds-returns v3, driver-privacy v2, driver-terms v2; one migration `20261219090000_warehouse_console.sql`; shared 192, staff 201) - built and committed 2026-12-18; migrated to dev 2026-12-18; not deployed or walked
 - **133-delivery-days-checkout** - Delivery Days and Checkout (warehouse spec A, constitution v4.8.0: one daily cut-off and delivery days replace windows/slots/ASAP; a later day at the same fee; daily limit, closed weekdays/dates, warehouse closed/paused; courier = one estimate + one per-parcel fee + an accept box; no stock holds - shortfall becomes "to buy"; staff Change day; settings in Delivery days / Delivery fees; the planner, rounds, dispatch, hub, consignments, courier services, moves and groups deleted; back-office 60 tours; one migration `20261218090000_delivery_days.sql`) - built 2026-12-18; Terraform applied, purged, migrated, seeded and edge stacks and web apps deployed to dev 2026-12-18; customer app not built; not walked; documents carry `[GAP]`s
 - **132-google-apple-sign-in** - Sign In with Google and Apple (constitution v4.7.0: Apple as a customer federated route, a native Apple sign-in completed by 124's single-use ticket; Cognito module + dev switches, website buttons drawn only when on, `POST /customer/v1/sign-in/apple`, erasure revokes Apple; words in `sign-in-words.ts`) - backend, infra, website and the app's Google built 2026-12-16; Google applied and deployed to dev and working 2026-12-17 (sign-in pages at `auth.dev.effyshopping.com`; Google brand verified; full walk not recorded); the app's native Apple sheet not started
 - **131-driver-leaving-data** - A Driver's Data When They Leave (personal extras erased 90 days after leaving by a nightly fleet job - columns, PIN, phone sign-ins, notifications, push tokens, audit values, driver-pool user, PostHog; work record named for 7 years, then "Former driver N"; admin Erase now / Keep for now; one statement `driver-retention.ts`; privacy notice gap filled; driver app "Your account and data"; staff gateway 249/300) - built 2026-12-16; not migrated, deployed or walked
@@ -891,5 +894,5 @@ Features recorded:
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/134-warehouse-console/plan.md
+at specs/135-runs-route-engine/plan.md
 <!-- SPECKIT END -->

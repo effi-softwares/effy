@@ -4,7 +4,8 @@ import type { ChangeDeliveryDayRefusal } from "@effy/shared-types"
 /** 133: why a day could not be changed, in back-office's own words (the server's prose is never shown). */
 export const DAY_CHANGE_COPY: Record<ChangeDeliveryDayRefusal, string> = {
   day_change_not_allowed:
-    "This order's day can no longer be changed: it is with a driver, delivered, cancelled or not delivered by Effy.",
+    "This order's day can no longer be changed: it is delivered, cancelled or not delivered by Effy.",
+  order_with_driver: "A driver has this order's bags, so its day can't change now. It is retried by itself if the drop fails.",
   delivery_day_stale: "Someone changed this order's day a moment ago. The latest day is shown; check it and try again.",
   already_that_day: "That is already the order's delivery day.",
   day_closed: "Effy does not deliver that day, or a warehouse in this order is closed or paused. Choose another day.",

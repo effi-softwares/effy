@@ -56,6 +56,7 @@ import { exportsReportRoute, handoverReportRoute } from "./routes/reports"
 import {
   deliveryCoverageRoute,
   deliveryDaysRoute,
+  deliveryRoutingRoute,
   deliveryPricingRoute,
   oldAdminRoute,
   oldDeliveryRoute,
@@ -73,6 +74,7 @@ import {
 import { shopDetailRoute, shopsIndexRoute } from "./routes/warehouses"
 import { phoneRecordRoute, phonesIndexRoute } from "./routes/phones"
 import { vehicleDetailRoute, vehiclesIndexRoute } from "./routes/vehicles"
+import { dispatchRoute, dispatchRouteDetailRoute, exceptionsRoute } from "./routes/dispatch"
 
 const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
@@ -89,6 +91,9 @@ const routeTree = rootRoute.addChildren([
     driverDetailRoute,
     vehiclesIndexRoute,
     vehicleDetailRoute,
+    dispatchRoute,
+    dispatchRouteDetailRoute,
+    exceptionsRoute,
     phonesIndexRoute,
     phoneRecordRoute,
     exportsReportRoute,
@@ -97,6 +102,7 @@ const routeTree = rootRoute.addChildren([
     deliveryCoverageRoute,
     deliveryPricingRoute,
     deliveryDaysRoute,
+    deliveryRoutingRoute,
     orderRulesRoute,
     pointsSettingsRoute,
     notificationSettingsRoute,

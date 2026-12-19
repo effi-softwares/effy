@@ -15,7 +15,6 @@ type AnalyticsEvent =
   | { name: "shop_updated"; shopId: string }
   | { name: "shop_status_changed"; shopId: string }
   | { name: "shop_pack_scanning_changed"; required: boolean }
-  | { name: "hub_checkin_scanned"; outcome: string; method: "scan" | "typed" }
   // Guided tours (107): the tour key, step numbers and the person's role NAME only.
   | {
       name: "tour_started"
@@ -46,8 +45,11 @@ type AnalyticsEvent =
   | { name: "team_member_added"; role: string }
   | { name: "team_member_changed"; action: string; role?: string }
   | { name: "driver_status_changed"; driverId: string; status: string }
-  | { name: "driver_exception_resolved"; kind: string }
-  | { name: "driver_work_released"; released: number }
+  // 135: Dispatch and Exceptions - what was done, never a name or an address.
+  | { name: "dispatch_drop_moved"; toWaiting: boolean }
+  | { name: "run_replanned"; planNow: boolean }
+  | { name: "route_ended" }
+  | { name: "exception_resolved"; list: "not_delivered" | "retrying" | "could_not_deliver"; action: "move_day" | "cancel" }
   | {
       name: "product_review_decided"
       productId: string

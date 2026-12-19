@@ -17,20 +17,9 @@ beforeEach(() => {
 });
 
 describe("readDuty - FR-034…FR-036", () => {
-  it("⚠ reports waiting work even when NOBODY is on duty", async () => {
-    // Nobody on duty plus the unassigned counts reads "nobody is working and 12 packages are waiting".
+  it("lists who is on duty", async () => {
     vi.mocked(repo.listOnDuty).mockResolvedValue([]);
-    vi.mocked(repo.unassignedWork).mockResolvedValue({
-      readyToCollect: 12,
-      readyToDeliver: 3,
-      driversOnDuty: 0,
-    });
-
-    const out = await readDuty();
-
-    expect(out.onDuty).toEqual([]);
-    expect(out.unassigned.readyToCollect).toBe(12);
-    expect(out.unassigned.driversOnDuty).toBe(0);
+    expect(await readDuty()).toEqual({ onDuty: [] });
   });
 });
 

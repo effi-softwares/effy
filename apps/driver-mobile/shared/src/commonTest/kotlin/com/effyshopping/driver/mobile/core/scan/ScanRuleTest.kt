@@ -1,42 +1,37 @@
 package com.effyshopping.driver.mobile.core.scan
 
-import com.effyshopping.driver.mobile.features.collection.domain.CollectionPackage
-import com.effyshopping.driver.mobile.features.collection.domain.CollectionRun
-import com.effyshopping.driver.mobile.features.collection.domain.CollectionStop
-import com.effyshopping.driver.mobile.features.collection.domain.ShopStop
-import com.effyshopping.driver.mobile.features.collection.domain.StopStatus
-import com.effyshopping.driver.mobile.features.delivery.domain.DeliveryRun
-import com.effyshopping.driver.mobile.features.delivery.domain.Drop
-import com.effyshopping.driver.mobile.features.delivery.domain.DropPackage
-import com.effyshopping.driver.mobile.features.delivery.domain.DropStatus
-import com.effyshopping.driver.mobile.features.delivery.domain.DropSummary
-import com.effyshopping.driver.mobile.features.delivery.domain.ParcelsToReturn
-import com.effyshopping.driver.mobile.features.delivery.domain.ReturnParcel
-import com.effyshopping.driver.mobile.features.manifest.domain.ClassSummary
+import com.effyshopping.driver.mobile.features.route.domain.BagState
+import com.effyshopping.driver.mobile.features.route.domain.DropAddress
+import com.effyshopping.driver.mobile.features.route.domain.DropBag
+import com.effyshopping.driver.mobile.features.route.domain.PickupBag
+import com.effyshopping.driver.mobile.features.route.domain.Route
+import com.effyshopping.driver.mobile.features.route.domain.RouteStatus
+import com.effyshopping.driver.mobile.features.route.domain.Stop
+import com.effyshopping.driver.mobile.features.route.domain.StopKind
+import com.effyshopping.driver.mobile.features.route.domain.StopState
+import com.effyshopping.driver.mobile.features.route.domain.Storage
+import com.effyshopping.driver.mobile.features.route.presentation.dropContext
+import com.effyshopping.driver.mobile.features.route.presentation.pickupContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** One rule, every step. */
+/** One rule, every step of the route (135): pickups at the warehouses, drops at the door. */
 class ScanRuleTest {
     private fun label(code: String) = "EFY1:$code"
-    private fun bags(vararg codes: String) = codes.map { Bag(it, 1, 1, BagZone.AMBIENT) }
+    private fun pickupBag(code: String, state: BagState = BagState.TO_PICK_UP) = PickupBag("p-$code", code, "EF-1", Storage.AMBIENT, state)
+    private fun dropBag(code: String) = DropBag("p-$code", code, Storage.AMBIENT)
+    private fun address(suburb: String) = DropAddress("A", "1 St, $suburb", suburb, "3000", null)
 
-    // S1 - at a shop
-    private val run = CollectionRun(
-        runId = "r1", status = "active",
-        stops = listOf(
-            CollectionStop("s1", 1, "Green Grocer", "GG", 2, StopStatus.ASSIGNED, bags = bags("AAAAAA", "BBBBBB")),
-            CollectionStop("s2", 2, "Fish Co", "FC", 1, StopStatus.ASSIGNED, bags = bags("CCCCCC")),
-        ),
-    )
-    private fun pkg(code: String) = CollectionPackage("EFY-1", "Richmond", emptyList(), ClassSummary.Empty, goesToCourier = false, packageId = code, packageCode = code, bags = bags(code))
-    private val stop = ShopStop("s1", "Green Grocer", "GG", listOf(pkg("AAAAAA"), pkg("BBBBBB")), StopStatus.ASSIGNED)
+    private val north = Stop("s1", 1, StopKind.PICKUP, StopState.PENDING, warehouseName = "Effy Warehouse North", pickupBags = listOf(pickupBag("AAAAAA"), pickupBag("BBBBBB")))
+    private val south = Stop("s2", 2, StopKind.PICKUP, StopState.PENDING, warehouseName = "Effy Warehouse South", pickupBags = listOf(pickupBag("CCCCCC")))
+    private val carlton = Stop("s3", 3, StopKind.DROP, StopState.PENDING, address = address("Carlton"), dropBags = listOf(dropBag("DDDDDD"), dropBag("EEEEEE")))
+    private val fitzroy = Stop("s4", 4, StopKind.DROP, StopState.PENDING, address = address("Fitzroy"), dropBags = listOf(dropBag("FFFFFF")))
+    private val route = Route("r1", 1, "13:00", RouteStatus.STARTED, "ABC123", false, false, 12.0, 60, 2, listOf(north, south, carlton, fitzroy))
 
-    @Test fun at_a_shop_each_expected_package_counts_once_and_the_stop_completes() {
-        val s = ScanSession(ScanContexts.shopStop(run, stop))
+    @Test fun at_a_pickup_each_bag_counts_once_and_the_stop_completes() {
+        val s = ScanSession(pickupContext(route, north))
         assertEquals(ScanOutcome.Accepted("AAAAAA"), s.judge(label("AAAAAA")))
         assertEquals(ScanOutcome.AlreadyScanned("AAAAAA"), s.judge(label("AAAAAA")))
         assertEquals(1, s.scannedCount)
@@ -45,14 +40,19 @@ class ScanRuleTest {
         assertTrue(s.isComplete)
     }
 
-    @Test fun at_a_shop_another_stops_package_is_a_hard_stop_naming_it() {
-        val s = ScanSession(ScanContexts.shopStop(run, stop))
-        assertEquals(ScanOutcome.BelongsElsewhere("CCCCCC", "Fish Co"), s.judge(label("CCCCCC")))
+    @Test fun at_a_pickup_another_warehouses_bag_is_a_hard_stop_naming_it() {
+        val s = ScanSession(pickupContext(route, north))
+        assertEquals(ScanOutcome.BelongsElsewhere("CCCCCC", "Effy Warehouse South"), s.judge(label("CCCCCC")))
         assertEquals(0, s.scannedCount)
     }
 
-    @Test fun a_label_for_nothing_on_the_work_and_a_product_barcode() {
-        val s = ScanSession(ScanContexts.shopStop(run, stop))
+    @Test fun a_bag_already_in_the_van_is_not_expected_again() {
+        val again = north.copy(pickupBags = listOf(pickupBag("AAAAAA", BagState.WITH_DRIVER), pickupBag("BBBBBB")))
+        assertEquals(setOf("BBBBBB"), pickupContext(route, again).expected)
+    }
+
+    @Test fun a_label_for_nothing_on_the_route_and_a_product_barcode() {
+        val s = ScanSession(pickupContext(route, north))
         assertEquals(ScanOutcome.NotOnYourWork("ZZZZZZ"), s.judge(label("ZZZZZZ")))
         assertEquals(ScanOutcome.NotALabel, s.judge("9300633603345"))
         assertEquals(ScanOutcome.NotALabel, s.judge("EFY1:0000OO"))
@@ -60,38 +60,12 @@ class ScanRuleTest {
 
     /** A torn label: the code typed by hand goes through the same rule. */
     @Test fun a_typed_code_is_judged_the_same_way() {
-        val s = ScanSession(ScanContexts.shopStop(run, stop))
+        val s = ScanSession(pickupContext(route, north))
         assertEquals(ScanOutcome.Accepted("BBBBBB"), s.judge(" BBBBBB "))
     }
 
-    // S2 - at the hub
-    @Test fun at_the_hub_every_package_on_the_run_is_expected() {
-        val s = ScanSession(ScanContexts.hub(run))
-        listOf("AAAAAA", "BBBBBB", "CCCCCC").forEach { assertIs<ScanOutcome.Accepted>(s.judge(label(it))) }
-        assertTrue(s.isComplete)
-    }
-
-    // S3 / S4 - the van and the door
-    private val deliveryRun = DeliveryRun(
-        runId = "d1", status = "active",
-        drops = listOf(
-            DropSummary("p1", 1, "EFY-1", "Carlton", 2, DropStatus.STAGED, bags = bags("DDDDDD", "EEEEEE")),
-            DropSummary("p2", 2, "EFY-2", "Fitzroy", 1, DropStatus.STAGED, bags = bags("FFFFFF")),
-        ),
-    )
-    private val drop = Drop(
-        dropId = "p1", orderRef = "EFY-1", customerName = "A", addressFull = "1 St", instructions = null,
-        packages = listOf(DropPackage("EFY-1", 1, packageCode = "DDDDDD", bags = bags("DDDDDD")), DropPackage("EFY-1", 1, packageCode = "EEEEEE", bags = bags("EEEEEE"))),
-        status = DropStatus.ARRIVED,
-    )
-
-    @Test fun loading_the_van_expects_every_package_on_the_run() {
-        val s = ScanSession(ScanContexts.load(deliveryRun))
-        assertEquals(3, s.expectedCount)
-    }
-
     @Test fun at_the_door_the_wrong_customers_bag_is_a_hard_stop() {
-        val s = ScanSession(ScanContexts.drop(deliveryRun, drop))
+        val s = ScanSession(dropContext(route, carlton))
         assertEquals(ScanOutcome.BelongsElsewhere("FFFFFF", "Drop 2 · Fitzroy"), s.judge(label("FFFFFF")))
         assertEquals(ScanOutcome.Accepted("DDDDDD"), s.judge(label("DDDDDD")))
         assertFalse(s.isComplete)
@@ -99,21 +73,14 @@ class ScanRuleTest {
         assertTrue(s.isComplete)
     }
 
-    // S5 - return
-    @Test fun returning_expects_the_parcels_to_return() {
-        val s = ScanSession(ScanContexts.returnToHub(ParcelsToReturn("d1", 1, listOf("EFY-2"), listOf(ReturnParcel("EFY-2", "FFFFFF", null, null, bags("FFFFFF"))))))
-        assertEquals(ScanOutcome.Accepted("FFFFFF"), s.judge(label("FFFFFF")))
-        assertTrue(s.isComplete)
-    }
-
     @Test fun undo_forgets_a_scan() {
-        val s = ScanSession(ScanContexts.returnToHub(ParcelsToReturn("d1", 1, listOf("EFY-2"), listOf(ReturnParcel("EFY-2", "FFFFFF", null, null, bags("FFFFFF"))))))
+        val s = ScanSession(dropContext(route, fitzroy))
         s.judge(label("FFFFFF"))
         s.forget("FFFFFF")
         assertFalse(s.isComplete)
     }
 
-    /** Nothing expected (an older server sent no codes) is never "complete" - nothing auto-sends. */
+    /** Nothing expected is never "complete" - nothing auto-sends. */
     @Test fun a_step_with_no_codes_never_completes_by_itself() {
         assertFalse(ScanSession(ScanContext(emptySet())).isComplete)
     }

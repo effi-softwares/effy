@@ -10,6 +10,9 @@
 "Delivery days"), DH ("Hub and runs") and AA ("Team and access") were rewritten and their versions raised; DV (Driver
 work) and ST (Settings) were added; BW step 2 names the new Settings group. 49 → 51 tours.
 
+**Amended 2026-12-19 (135, runs and routes)**: DS (Dispatch), RT (A route), EX (Exceptions) and RO (Routing) were added;
+DY gained a run times step (version 4). 60 → 64 tours.
+
 **Amended 2026-11-05 (back-office Overview redesign)**: OV was rewritten for the new page (status sentence, tiered Needs
 attention, the day line, orders against last week) and its version raised to 2. Same seven targets.
 
@@ -283,7 +286,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): no Exceptions page or hub s
 
 ### OV - Overview
 
-Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
+Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised. 135 added the run times step (version 4).
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
@@ -326,7 +329,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 
 | # | Points at | Title | Text | Shown when |
 |---|---|---|---|---|
-| 1 | Page heading | How bags changed hands | Every bag hand-over between warehouses, drivers and the hub, and whether it was scanned. | |
+| 1 | Page heading | How bags changed hands | Every bag hand-over between warehouses and drivers, and whether it was scanned. | |
 | 2 | From | The period | Choose the dates the report covers. | |
 | 3 | Summary | Summary | How many hand-overs, how many were scanned, and the exceptions per 1,000. | |
 | 4 | By warehouse | By warehouse | Least scanned first. A warehouse low here is usually printing labels badly. | |
@@ -495,6 +498,40 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | 3 | Reply | Reply | Write a reply; it is emailed to the sender. | Admin or manager |
 | 4 | Internal note | Internal note | A note for staff only. It is never emailed or shown to the sender. | |
 
+### DS - Dispatch
+
+Added by 135 (specs/135-runs-route-engine).
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | Dispatch | Today's runs and their routes, what is waiting, and the drivers on duty without a route. |  |
+| 2 | Date | The day | Choose a day to see its runs. Past days show what happened; only today can be re-planned. |  |
+| 3 | A run | Runs | Each run time plans routes from the orders that are Ready. Re-plan a run, or plan one now if it could not plan. |  |
+| 4 | Routes | Routes | One row per driver: their van, where they start, drops done and the load. Open a route to see its stops. |  |
+| 5 | Waiting | Waiting | Orders not on a route yet, and why: still packing, no driver free, or a van too small. The next run picks them up. |  |
+| 6 | Drivers without a route | Drivers without a route | On-duty drivers with no route, and whether they share their location. |  |
+
+### RT - A route
+
+Added by 135 (specs/135-runs-route-engine).
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | This route | The driver, their van, where they started, and how far through the route they are. |  |
+| 2 | Stops | Stops | Warehouses first, then drops in the order the driver goes. Each stop shows when it was done, or why it failed. |  |
+| 3 | Move | Move a drop | Before the route starts, move a drop to another planned route in the same run. Both routes are re-ordered. | Admin or manager |
+| 4 | End route | End the route | For a route that can't finish. Bags not delivered go back to their warehouse and their orders go on a later run. | Admin or manager |
+| 5 | Activity | Activity | Everything that happened on this route, and who did it. |  |
+
+### EX - Exceptions
+
+Added by 135 (specs/135-runs-route-engine).
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | Exceptions | Orders that need someone: they missed their day, a delivery failed, or they could not be delivered at all. |  |
+| 2 | Lists | Three lists | Move an order to the next delivery day, or cancel and refund it. Could not deliver orders are refunded by themselves. |  |
+
 ### DR - Drivers
 
 Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no windows, runs, hub, clearances or courier desk; its version is raised.
@@ -527,7 +564,7 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 | 2 | Phone views | Views | Phones in use, or ones that have been removed. | |
 | 3 | Search phones | Search | Find a phone by its name, or by the driver signed in on it. | |
 | 4 | Signed in now column | Signed in now | Who is using each phone, since when, and whether they signed in with a PIN or an email code. | There are rows |
-| 5 | Last reached Effy column | Last reached Effy | A phone not seen for a week is marked. Check it is still at the hub. | There are rows |
+| 5 | Last reached Effy column | Last reached Effy | A phone not seen for a week is marked. Check it is still at quarters. | There are rows |
 | 6 | Add a phone | Add a phone | Name it, then scan the code with the phone. The code works once, for 10 minutes. | Admin or manager |
 
 ### EQ - A phone (needs a record)
@@ -842,9 +879,21 @@ Rewritten by 133 (specs/133-delivery-days-checkout): one delivery day, no window
 |---|---|---|---|---|
 | 1 | Page heading | Delivery days | The daily cut-off, how many orders a day Effy takes, how far ahead customers can choose, and the days Effy is closed. |  |
 | 2 | The delivery day | The day's rules | Paid before the cut-off arrives today; after it, the next delivery day. When a day is full, checkout offers the next one. |  |
-| 3 | No delivery on | Closed weekdays | The weekdays Effy never delivers. At least one day a week must have delivery. |  |
-| 4 | Closed days | Closed dates | Dates Effy doesn't deliver, such as public holidays. Paid orders already on a date keep it until staff change them. |  |
-| 5 | Drivers | Drivers | How many times a driver tries an address, and whether drivers check their vehicle each day. |  |
+| 3 | Run times | Run times | When routes are planned each delivery day, all after the cut-off. Each run takes the orders that are Ready by then. |  |
+| 4 | No delivery on | Closed weekdays | The weekdays Effy never delivers. At least one day a week must have delivery. |  |
+| 5 | Closed days | Closed dates | Dates Effy doesn't deliver, such as public holidays. Paid orders already on a date keep it until staff change them. |  |
+| 6 | Drivers | Drivers | How many times a driver tries an address, and whether drivers check their vehicle each day. |  |
+
+### RO - Delivery · Routing
+
+Added by 135 (specs/135-runs-route-engine).
+
+| # | Points at | Title | Text | Shown when |
+|---|---|---|---|---|
+| 1 | Page heading | Routing | Where drivers start the day and the values each run plans routes with. |  |
+| 2 | Drivers' quarters | Drivers' quarters | Where every driver's first route of the day starts. Runs don't plan until it is set. |  |
+| 3 | Routes | Routes | How many drops a route may have, how fast drivers go, and time at each stop. The next run uses what you save. |  |
+| 4 | Alerts | Alerts | How many orders may miss their day before the operator is alerted. |  |
 
 ### TS - Tax (Admin)
 

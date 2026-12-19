@@ -9,7 +9,7 @@ import { factsOf } from "./facts";
 import type { PackageFacts } from "./status";
 
 /** Track order; a failed attempt is ranked apart (it always wins). A sent courier part ranks with "On the way". */
-const RANK: Record<Exclude<OrderStage, "attempt_failed">, number> = {
+const RANK: Record<Exclude<OrderStage, "attempt_failed" | "could_not_deliver">, number> = {
   confirmed: 0,
   packing: 1,
   scheduled: 2,
@@ -41,8 +41,9 @@ export function customerStageOf(f: PackageFacts): OrderStage | null {
     case "sent_by_courier":
       return "sent_by_courier";
     case "returning":
-    case "could_not_deliver":
       return "attempt_failed";
+    case "could_not_deliver":
+      return "could_not_deliver";
     default:
       // An unrecognised state can never advance anyone's view.
       return "confirmed";
@@ -56,13 +57,14 @@ export function customerStageOf(f: PackageFacts): OrderStage | null {
 export function orderStageOf(stages: readonly (OrderStage | null)[]): OrderStage {
   const coming = stages.filter((s): s is OrderStage => s !== null);
   if (coming.length === 0) return "confirmed";
+  if (coming.includes("could_not_deliver")) return "could_not_deliver";
   if (coming.includes("attempt_failed")) return "attempt_failed";
   // Every part sent by courier (or delivered, with at least one sent): the order is with the courier.
   if (coming.every((s) => s === "sent_by_courier" || s === "delivered") && coming.includes("sent_by_courier")) {
     return "sent_by_courier";
   }
   let least = RANK.delivered;
-  for (const s of coming) least = Math.min(least, RANK[s as Exclude<OrderStage, "attempt_failed">] ?? 0);
+  for (const s of coming) least = Math.min(least, RANK[s as Exclude<OrderStage, "attempt_failed" | "could_not_deliver">] ?? 0);
   return BY_RANK[least]!;
 }
 
@@ -86,6 +88,10 @@ export async function orderStages(db: Queryable, orderIds: readonly string[]): P
     list.push(stageOfPackage.has(p.id) ? stageOfPackage.get(p.id)! : "packing");
     byOrder.set(p.order_id, list);
   }
-  for (const id of orderIds) out.set(id, orderStageOf(byOrder.get(id) ?? []));
+  // 135: an order at its attempts limit says so from that moment, even while its bags are still coming back.
+  const cnd = new Set(
+    (await db.query<{ id: string }>(`SELECT id::text FROM public."order" WHERE id = ANY($1::uuid[]) AND could_not_deliver_at IS NOT NULL`, [orderIds])).rows.map((r) => r.id),
+  );
+  for (const id of orderIds) out.set(id, cnd.has(id) ? "could_not_deliver" : orderStageOf(byOrder.get(id) ?? []));
   return out;
 }

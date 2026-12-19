@@ -236,21 +236,9 @@ function DriverFilters({
         />
         <Flag
           id="aud-driver-work"
-          label="With work today"
+          label="With a route today"
           checked={Boolean(filter.workToday)}
           onChange={(on) => onChange(patch(filter, "workToday", on || undefined))}
-        />
-        <Flag
-          id="aud-driver-collection"
-          label="On a collection run today"
-          checked={Boolean(filter.collectionToday)}
-          onChange={(on) => onChange(patch(filter, "collectionToday", on || undefined))}
-        />
-        <Flag
-          id="aud-driver-delivery"
-          label="On a delivery round today"
-          checked={Boolean(filter.deliveryToday)}
-          onChange={(on) => onChange(patch(filter, "deliveryToday", on || undefined))}
         />
       </div>
       <div className="space-y-2">
@@ -327,7 +315,7 @@ function countLine(
 
 /**
  * Who gets it (FR-008, FR-009): each audience the kind allows, on or off, with its fixed filters and a live count.
- * Filters within an audience combine: "drivers on duty AND on a delivery round today".
+ * Filters within an audience combine: "drivers on duty AND with a route today".
  */
 export function AudienceBuilder({
   draft,

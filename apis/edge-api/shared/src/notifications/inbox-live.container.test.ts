@@ -59,7 +59,7 @@ d("the inbox live update (110)", () => {
 
   it("a driver hears it on their driver channel", async () => {
     const id = (await pool.query<{ id: string }>(`INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ('d-live', 'D', 'd-live@effyshopping.com') RETURNING id::text AS id`)).rows[0]!.id;
-    await transact((tx) => notify(tx, { type: "run_assigned", recipients: [{ sub: "d-live" }], subject: { entityId: "r" }, dedupeScope: `s-${++seq}`, channels: ["push"] }));
+    await transact((tx) => notify(tx, { type: "route_assigned", recipients: [{ sub: "d-live" }], subject: { entityId: "r" }, dedupeScope: `s-${++seq}`, channels: ["push"] }));
     expect(channels()).toEqual([`/driver/${id} {"k":"inbox"}`]);
   });
 

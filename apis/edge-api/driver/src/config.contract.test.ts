@@ -88,18 +88,20 @@ describe("driver deployment contract — serverless.yml declares what the servic
     }
   });
 
-  /** 133: no proof upload here until spec C's routes; nothing in the bucket is reachable from a driver credential. */
-  it("grants no S3 access", () => {
-    expect(yaml).not.toMatch(/s3:/);
+  /** 135: the only S3 access is a proof upload's PUT, under the proof prefix; nothing can be read. */
+  it("may only put proof uploads under proof/", () => {
+    expect([...yaml.matchAll(/s3:\w+/g)].map((m) => m[0])).toEqual(["s3:PutObject"]);
+    expect(yaml).toMatch(/Resource: arn:aws:s3:::\$\{ssm:\/effy\/\$\{sls:stage\}\/media\/bucket\}\/proof\/\*/);
+    expect(yaml).toContain("S3_MEDIA_BUCKET:");
   });
 
   /**
-   * Effy does not track driver position: no location route. If it is ever wanted, consent, notice and a
-   * retention rule land in the same change.
+   * 135 (clarification 3, FR-064-FR-066): a later route starts where the driver is, so the app reports its location -
+   * one route, latest only, kept while on duty, said in driver-privacy v3.
    */
-  it("exposes no route that accepts a driver location, and stores none", () => {
-    expect(yaml).not.toMatch(/path: .*location/i);
-    expect(yaml).not.toContain("driverLocationV1");
+  it("accepts a driver location on one route only", () => {
+    expect([...yaml.matchAll(/path: (\S*location\S*)/gi)].map((m) => m[1])).toEqual(["/driver/v1/location"]);
+    expect(functionBlock("driverLocationV1")).toContain("/edge/authorizer/driver_id");
   });
 
   /** Nothing in this service runs on a timer. */

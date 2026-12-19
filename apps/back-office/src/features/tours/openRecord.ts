@@ -21,6 +21,7 @@ const KINDS: Record<string, Kind> = {
   dispute: { to: "/orders/disputes", href: /^\/orders\/disputes\/[^/]+$/, noun: "dispute" },
   customer: { to: "/customers", search: { tab: "customers" }, href: /^\/customers\/[^/]+$/, noun: "customer" },
   feedback: { to: "/feedback", href: /^\/feedback\/[^/]+$/, noun: "feedback" },
+  route: { to: "/dispatch", href: /^\/dispatch\/routes\/[^/]+$/, noun: "route" },
   driver: { to: "/drivers", href: /^\/drivers\/[^/]+$/, noun: "driver" },
   vehicle: { to: "/vehicles", href: /^\/vehicles\/[^/]+$/, noun: "vehicle" },
   phone: { to: "/phones", href: /^\/phones\/[^/]+$/, noun: "phone" },

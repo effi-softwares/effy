@@ -61,6 +61,15 @@ const SECTION = {
   },
 } as const
 
+/** "13:00, 15:00" → ["13:00", "15:00"]: "9:30" reads as 09:30; anything else is left for the server to refuse. */
+export function runTimesOf(text: string): string[] {
+  return text
+    .split(/[,\s]+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => (/^\d:\d{2}$/.test(t) ? `0${t}` : t))
+}
+
 /** Settings › Delivery › Delivery days. */
 export function DeliveryDaysScreen() {
   const canManage = canManageDelivery(useSessionRoles())
@@ -77,6 +86,8 @@ export function DeliveryDaysScreen() {
 }
 
 type Draft = {
+  /** 135: the day's run times, "13:00, 15:00". */
+  runs: string
   cutoff: string
   limit: string
   ahead: string
@@ -88,6 +99,7 @@ type Draft = {
 function DaysForm({ value, canManage }: { value: DeliverySettingsDTO; canManage: boolean }) {
   const save = usePutSettings()
   const form = useSettingsDraft<Draft>({
+    runs: value.runTimes.join(", "),
     cutoff: value.cutoffTime,
     limit: String(value.dailyOrderLimit),
     ahead: String(value.daysAhead),
@@ -112,6 +124,7 @@ function DaysForm({ value, canManage }: { value: DeliverySettingsDTO; canManage:
     try {
       await save.mutateAsync({
         ...settingsInput(value),
+        runTimes: runTimesOf(d.runs),
         cutoffTime: d.cutoff,
         dailyOrderLimit: toWhole(d.limit),
         daysAhead: toWhole(d.ahead),
@@ -128,7 +141,8 @@ function DaysForm({ value, canManage }: { value: DeliverySettingsDTO; canManage:
     }
   }
 
-  const ready = allWhole(d.limit, d.ahead, d.attempts) && /^\d{2}:\d{2}$/.test(d.cutoff) && d.closed.length < 7
+  const ready =
+    allWhole(d.limit, d.ahead, d.attempts) && /^\d{2}:\d{2}$/.test(d.cutoff) && d.closed.length < 7 && runTimesOf(d.runs).length > 0
 
   return (
     <SettingsPage>
@@ -151,6 +165,23 @@ function DaysForm({ value, canManage }: { value: DeliverySettingsDTO; canManage:
               disabled={!canManage}
               aria-invalid={errors.cutoffTime ? true : undefined}
               onChange={(e) => form.set("cutoff", e.target.value)}
+            />
+          </SettingsRow>
+          <SettingsRow
+            tour="days.runs"
+            htmlFor="days-runs"
+            label="Run times"
+            hint="When drivers leave with what is packed, on Effy's clock - each after the cut-off. Separate them with commas."
+            error={errors.runTimes}
+          >
+            <Input
+              id="days-runs"
+              className="w-56"
+              value={d.runs}
+              disabled={!canManage}
+              placeholder="13:00, 15:00"
+              aria-invalid={errors.runTimes ? true : undefined}
+              onChange={(e) => form.set("runs", e.target.value)}
             />
           </SettingsRow>
           <SettingsRow
@@ -371,6 +402,7 @@ function DaysSkeleton() {
         <SettingsSection {...SECTION.day}>
           <SettingsList>
             {row("Daily cut-off")}
+            {row("Run times")}
             {row("Orders a day")}
             {row("Customers can choose up to")}
             {row("No delivery on")}

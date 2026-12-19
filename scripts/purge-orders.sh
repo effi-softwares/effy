@@ -69,19 +69,13 @@ DSN="$(bash "$ROOT/infra/scripts/db-dsn.sh" "$ENV")" || {
 # purged `delivery_proof` row leaves its image under `proof/`.
 read -r -d '' TARGETS <<'LIST' || true
 package_handover|
-package_hold|
-round_sequence_waiver|
 delivery_proof|
-delivery_attempt_failure|
-assignment_exclusion|
-round_package|
-hub_checkin|
-round_stop|
-parcel_return|
+delivery_attempt|
 review_demo_set|
-driver_round|
-dispatch_wave|
-package_arrival|
+route_stop|
+route|
+delivery_run_waiting|
+delivery_run|
 carrier_handoff|
 courier_consignment_event|
 courier_consignment|

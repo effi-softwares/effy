@@ -27,7 +27,7 @@ class HandOverTest {
         waiting = { waiting },
         refused = { refused },
         clearRefused = { did += "clearRefused" },
-        endShift = { despite -> did += if (despite) "endShift!" else "endShift"; if (despite && shift is ShiftEnd.Holding) ShiftEnd.Ended else shift },
+        endShift = { did += "endShift"; shift },
         pushToken = { "tok" },
         unregisterPush = { did += "unregister:$it" },
         endSession = { r, t -> did += "end:$r:$t"; ended },
@@ -83,12 +83,18 @@ class HandOverTest {
         assertTrue("signOut" !in did && did.none { it.startsWith("end:") })
     }
 
-    @Test fun packages_in_the_van_are_shown_first_and_never_ended_over_in_silence() = runTest {
-        shift = ShiftEnd.Holding(listOf("EF-1 - Fitzroy store"))
-        assertEquals(HandOverResult.Holding(listOf("EF-1 - Fitzroy store")), handOver().run(HandOverReason.END_SHIFT, endsShift = true))
+    /** 135: bags on board - the route is finished first, and there is no "end it anyway". */
+    @Test fun a_route_with_bags_on_board_stops_the_shift_ending() = runTest {
+        shift = ShiftEnd.RouteUnfinished("Finish your route first - you still have bags")
+        assertEquals(HandOverResult.RouteUnfinished("Finish your route first - you still have bags"), handOver().run(HandOverReason.END_SHIFT, endsShift = true))
+        assertTrue("signOut" !in did && did.none { it.startsWith("end:") })
+    }
+
+    /** 135: switching driver on an Effy phone with bags on board is refused by the platform; the driver stays. */
+    @Test fun a_switch_with_bags_on_board_keeps_the_driver_signed_in() = runTest {
+        ended = PhoneAnswer.RouteUnfinished("Finish your route first - you still have bags")
+        assertEquals(HandOverResult.RouteUnfinished("Finish your route first - you still have bags"), handOver().run(HandOverReason.SWITCH_DRIVER))
         assertTrue("signOut" !in did)
-        assertEquals(HandOverResult.Done, handOver().run(HandOverReason.END_SHIFT, endsShift = true, despiteHolding = true))
-        assertTrue("endShift!" in did)
     }
 
     @Test fun a_personal_phone_ends_the_shift_and_stays_signed_in() = runTest {
@@ -135,7 +141,7 @@ class OwnedWorkTest {
             override fun delete(name: String) {}
         }
         val box = ProofOutbox(MapSettings(), files, owner = { me })
-        box.add(PendingProof("a", "drop", "photo", null), ByteArray(1))
+        box.add(PendingProof("a", "stop", "deliver", "photo", null), ByteArray(1))
         me = "d2"
         assertTrue(box.mine().isEmpty())
         me = "d1"

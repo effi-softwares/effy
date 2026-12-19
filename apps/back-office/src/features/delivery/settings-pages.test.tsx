@@ -5,20 +5,23 @@ import userEvent from "@testing-library/user-event"
 import type { ComponentType } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { BackOfficeRole, DeliverySettingsDTO } from "@effy/shared-types"
+import type { BackOfficeRole, DeliverySettingsDTO, RoutingSettingsDTO } from "@effy/shared-types"
 
 const repo = vi.hoisted(() => ({
   getSettings: vi.fn(),
   putSettings: vi.fn(),
   addClosedDate: vi.fn(),
   removeClosedDate: vi.fn(),
+  getRouting: vi.fn(),
+  putRouting: vi.fn(),
 }))
 vi.mock("./repo", async () => ({ ...(await vi.importActual<object>("./repo")), ...repo }))
 
 const roles = vi.hoisted(() => ({ current: ["manager"] as BackOfficeRole[] }))
 vi.mock("@/features/auth/useSessionRoles", () => ({ useSessionRoles: () => roles.current }))
 
-const { DeliveryDaysScreen } = await import("./DeliveryDaysScreen")
+const { DeliveryDaysScreen, runTimesOf } = await import("./DeliveryDaysScreen")
+const { RoutingScreen } = await import("./RoutingScreen")
 
 /** The one record Delivery days and Delivery fees share, every field set to something other than its default. */
 const SETTINGS: DeliverySettingsDTO = {
@@ -34,7 +37,20 @@ const SETTINGS: DeliverySettingsDTO = {
   costModel: { driverPerHour: "36.00", vanPerHour: "12.00", dropsPerHour: "6.00" },
   costPerDrop: "8.00",
   vehicleCheckRequired: true,
+  runTimes: ["13:00", "15:00"],
 }
+const ROUTING: RoutingSettingsDTO = {
+  quarters: { address: "Port Melbourne depot", lat: -37.826, lng: 144.925 },
+  maxStopsPerRoute: 25,
+  averageSpeedKmh: 30,
+  minutesPerPickup: 5,
+  minutesPerDrop: 3,
+  roadFactor: 1.3,
+  balanceWeight: 1,
+  exceptionsAlertThreshold: 10,
+  locationFreshMinutes: 15,
+}
+
 const SAVED = (({ closedDates: _d, costPerDrop: _c, ...rest }) => rest)(SETTINGS)
 
 function show(Screen: ComponentType, as: BackOfficeRole[] = ["manager"]) {
@@ -67,6 +83,8 @@ beforeEach(() => {
   repo.putSettings.mockResolvedValue(SETTINGS)
   repo.addClosedDate.mockResolvedValue({ day: "2026-11-03", note: null, paidOrders: 0 })
   repo.removeClosedDate.mockResolvedValue(undefined)
+  repo.getRouting.mockResolvedValue(ROUTING)
+  repo.putRouting.mockResolvedValue(ROUTING)
 })
 
 describe("Settings › Delivery days", () => {
@@ -101,6 +119,19 @@ describe("Settings › Delivery days", () => {
     await waitFor(() =>
       expect(repo.putSettings).toHaveBeenCalledWith({ ...SAVED, dailyOrderLimit: 120, daysAhead: 14, closedWeekdays: [6, 7] }),
     )
+  })
+
+  it("135: shows the run times and saves them as a list", async () => {
+    show(DeliveryDaysScreen)
+    expect(await screen.findByLabelText("Run times")).toHaveValue("13:00, 15:00")
+    await retype("Run times", "16:30, 13:00")
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(repo.putSettings).toHaveBeenCalledWith({ ...SAVED, runTimes: ["16:30", "13:00"] }))
+  })
+
+  it("135: reads run times typed with spaces", () => {
+    expect(runTimesOf(" 13:00,15:00 ")).toEqual(["13:00", "15:00"])
+    expect(runTimesOf("")).toEqual([])
   })
 
   it("puts a named refusal on its field in the console's own words", async () => {
@@ -143,5 +174,53 @@ describe("Settings › Delivery days", () => {
     expect(screen.getByRole("note")).toHaveTextContent(/only an administrator or manager/i)
     expect(screen.queryByRole("button", { name: "Close date" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument()
+  })
+})
+
+describe("Settings › Routing (135)", () => {
+  it("shows drivers' quarters and every value the engine plans with", async () => {
+    show(RoutingScreen)
+    expect(await screen.findByLabelText("Name or address")).toHaveValue("Port Melbourne depot")
+    expect(screen.getByLabelText("Latitude")).toHaveValue("-37.826")
+    expect(screen.getByLabelText("Longitude")).toHaveValue("144.925")
+    expect(screen.getByLabelText("Most drops on a route")).toHaveValue("25")
+    expect(screen.getByLabelText("Road factor")).toHaveValue("1.3")
+    expect(screen.queryByText("Drivers' quarters are not set")).not.toBeInTheDocument()
+  })
+
+  it("⚠ says runs won't plan while the quarters are unset", async () => {
+    repo.getRouting.mockResolvedValue({ ...ROUTING, quarters: null })
+    show(RoutingScreen)
+    expect(await screen.findByText("Drivers' quarters are not set")).toBeInTheDocument()
+  })
+
+  it("saves every value as a number", async () => {
+    show(RoutingScreen)
+    await retype("Most drops on a route", "30")
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(repo.putRouting).toHaveBeenCalledWith({ ...ROUTING, maxStopsPerRoute: 30 }))
+  })
+
+  it("refuses a value out of range in the form's words, sending nothing", async () => {
+    show(RoutingScreen)
+    const field = await retype("Most drops on a route", "500")
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(await screen.findByText("Between 1 and 100")).toBeInTheDocument()
+    expect(field).toHaveAttribute("aria-invalid", "true")
+    expect(repo.putRouting).not.toHaveBeenCalled()
+  })
+
+  it("refuses quarters outside Australia", async () => {
+    show(RoutingScreen)
+    await retype("Latitude", "51.5")
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(await screen.findByText("A place in Australia")).toBeInTheDocument()
+    expect(repo.putRouting).not.toHaveBeenCalled()
+  })
+
+  it("a role that cannot manage delivery can change nothing", async () => {
+    show(RoutingScreen, ["csa"])
+    expect(await screen.findByLabelText("Most drops on a route")).toBeDisabled()
+    expect(screen.getByRole("note")).toHaveTextContent(/only an administrator or manager/i)
   })
 })

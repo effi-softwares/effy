@@ -15,7 +15,7 @@ describe("customerStageOf - one package (134: from its stored state)", () => {
     ["delivered", "delivered"],
     ["sent_by_courier", "sent_by_courier"],
     ["returning", "attempt_failed"],
-    ["could_not_deliver", "attempt_failed"],
+    ["could_not_deliver", "could_not_deliver"],
     ["cant_supply", null],
     ["withdrawn", null],
   ] as const)("%s → %s", (stored, stage) => {

@@ -55,10 +55,11 @@ describe("⚠ every 059 handler is actually registered", () => {
 });
 
 describe("⚠ the notification type catalogue has one source", () => {
-  it("the eleven warehouse types and their keys agree", () => {
+  it("the twelve warehouse types and their keys agree", () => {
     // Written out, not derived from the export.
     expect([...KNOWN_SHOP_NOTIFICATION_TYPES].sort()).toEqual([
       "shop_awaiting_pick",
+      "shop_bag_missing",
       "shop_low_stock",
       "shop_new_order",
       "shop_order_cancelled",

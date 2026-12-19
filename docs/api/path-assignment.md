@@ -176,13 +176,21 @@ See the numbers: `make gateway-usage ENV=<env>` (deployed) · `pnpm --filter @ef
 > `GET /shop/v1/returns` and `POST /shop/v1/returns/scan`, and lost `POST /shop/v1/orders/{orderId}/refunds` (no warehouse
 > line refund); `GET /shop/v1/pick-lists` now answers pack sheets, paged. `orders` (staff) lost the refund-proposal dismiss
 > route. Shared **192/300 (64%)**, staff **201/300 (67%)**, catalogue 45/300. People read "warehouse"; the paths keep `shop`.
-| `driver` | shared | driver | driver app |
-| `admin` | **staff** | back-office | staff, shops, delivery configuration |
+>
+> **135 - runs and routes.** `driver` (shared) gained nine: `GET /driver/v1/route`, `POST /driver/v1/stops/{stopId}/arrive`,
+> `…/pickup`, `…/deliver`, `…/fail`, `…/proof/presign`, `POST /driver/v1/location`, `GET /driver/v1/history` and
+> `GET /driver/v1/history/{routeId}`. `fleet` (staff) gained eight for Dispatch and Exceptions: `GET /fleet/v1/runs`,
+> `POST /fleet/v1/runs/{runId}/replan`, `GET /fleet/v1/routes/{routeId}`, `GET /fleet/v1/routes/{routeId}/activity`,
+> `POST /fleet/v1/routes/{routeId}/end`, `POST /fleet/v1/stops/{stopId}/move`, `GET /fleet/v1/stops/{stopId}/proof` and
+> `GET /fleet/v1/exceptions`, plus the route-less one-minute `runsPlanner`. `admin` (staff) gained
+> `GET`/`PUT /admin/v1/delivery/routing` (Settings › Routing). Shared **201/300 (67%)**, staff **211/300 (70%)**, catalogue 45/300.
+| `driver` | shared | driver | driver app: duty, vehicle check, PIN and Effy phones, the route and its stop steps, location, history (135) |
+| `admin` | **staff** | back-office | staff, shops, delivery configuration (incl. run times and Settings › Routing, 135) |
 | `admin-promotions` (same source as `admin`, 095) | **staff** | back-office | promotions, display groups, skins and pictures (`/admin/v1/promotions…`, `/admin/v1/promotion-groups…`, `/admin/v1/promotion-skins…`) - split out at CloudFormation's 500-resource limit |
 | `admin-messages` (same source as `admin`, 112) | **staff** | back-office | back-office messages to customers, drivers and shops (`/admin/v1/messages…`) |
 | `admin-team` (same source as `admin`, 119) | **staff** | back-office | the back-office team: Settings › Team and access (`/admin/v1/staff…`, `PATCH /admin/v1/me`); the one writer of the team is `@effy/edge-shared/team` |
 | `catalog` | **catalogue** (124) | back-office | the catalogue taxonomy (categories, attribute library, attachments, `/catalog/v1/taxonomy/…`), extra placements, product review and margin (101 moved the taxonomy here from `admin`); every shop's products, holds, Effy-created products and imports (`/catalog/v1/products…`, `/catalog/v1/imports…`, 102) |
-| `fleet` | **staff** | back-office | drivers, vehicles, duty, vehicle checks (133 removed planning, dispatch, the hub, slots and days; spec C brings the driver engine) |
+| `fleet` | **staff** | back-office | drivers, vehicles, duty, vehicle checks; runs and routes (135): Dispatch, a route, Exceptions, and the one-minute run planner. The one writer of routes is `@effy/edge-shared/routing` |
 | `fleet-phones` (same source as `fleet`, 124) | **staff** | back-office | Fleet › Phones: registered shared phones, registration codes, sign-ins on a phone, a driver's PIN unlock/clear (`/fleet/v1/phones…`, `/fleet/v1/drivers/{id}/pin/…`); the hourly close of sign-ins past 03:00. The one writer is `@effy/edge-shared/phones` |
 | `fleet-review` (same source as `fleet`, 129) | **staff** | back-office | Settings › Review access: the switch with an end date, the four review accounts, review drivers' codes, code sign-ins, review orders (`/fleet/v1/review-access…`); the five-minute review upkeep. The one writer is `@effy/edge-shared/review` |
 | `orders` | **staff** | back-office | order console, refunds, cancellation, a paid order's delivery day (133); the clean-ups page (113) |

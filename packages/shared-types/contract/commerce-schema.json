@@ -1278,7 +1278,7 @@
     },
     "DeliveryFeeDTO": {
       "additionalProperties": false,
-      "description": "What a customer is charged, in lines summing exactly to `totalAmount`; zero lines are omitted. Nothing else: no distance, band, weight or plan, so nobody can work out where the hub is or how pricing works.",
+      "description": "What a customer is charged, in lines summing exactly to `totalAmount`; zero lines are omitted. Nothing else: no distance, band, weight or plan, so nobody can work out where the pricing point is or how pricing works.",
       "properties": {
         "lines": {
           "items": {
@@ -2474,6 +2474,7 @@
         "on_the_way",
         "delivered",
         "attempt_failed",
+        "could_not_deliver",
         "sent_by_courier"
       ],
       "type": "string"

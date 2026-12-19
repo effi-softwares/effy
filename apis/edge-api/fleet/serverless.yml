@@ -234,6 +234,102 @@ functions:
       - schedule:
           rate: cron(0 17 * * ? *)
 
+  runsV1:
+    handler: src/functions/runs-v1-get.handler
+    description: "135 - Dispatch's day: runs, routes, waiting orders, drivers without a route. Read = any active staff."
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/runs
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  runsReplanV1:
+    handler: src/functions/runs-replan-v1-post.handler
+    description: "135 - re-plan a run's routes not yet started, or Plan now. Write = admin/manager. Audited."
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/runs/{runId}/replan
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  routesV1Id:
+    handler: src/functions/routes-v1-id-get.handler
+    description: "135 - a route and its stops. Read = any active staff."
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/routes/{routeId}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  routesActivityV1:
+    handler: src/functions/routes-activity-v1-get.handler
+    description: "135 - a route's story in the activity drawer (104). Read = any active staff."
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/routes/{routeId}/activity
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  routesEndV1:
+    handler: src/functions/routes-end-v1-post.handler
+    description: "135 - end a route with a reason. Write = admin/manager. Audited."
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/routes/{routeId}/end
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  stopsMoveV1:
+    handler: src/functions/stops-move-v1-post.handler
+    description: "135 - move a drop to another not-started route of its run, or back to waiting. Write = admin/manager. Audited."
+    events:
+      - httpApi:
+          method: POST
+          path: /fleet/v1/stops/{stopId}/move
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  stopsProofV1:
+    handler: src/functions/stops-proof-v1-get.handler
+    description: "135 - a signed link to a drop's proof, five minutes. Read = any active staff. Audited."
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/stops/{stopId}/proof
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  exceptionsV1:
+    handler: src/functions/exceptions-v1-get.handler
+    description: "135 - the exception lists: not delivered today, retrying, could not deliver. Read = any active staff."
+    events:
+      - httpApi:
+          method: GET
+          path: /fleet/v1/exceptions
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  runsPlanner:
+    handler: src/functions/runs-planner-scheduled.handler
+    description: Every minute - today's runs planned at their times, missed runs marked, unstarted routes released after midnight, exceptions raised after the last run (135).
+    timeout: 60
+    events:
+      - schedule:
+          rate: rate(1 minute)
+
   reportsDriverHoursV1:
     handler: src/functions/reports-driver-hours-v1-get.handler
     description: Duty hours per driver per day from duty sessions, and as CSV (pilot fix 27). Admin/manager.
@@ -389,7 +485,7 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
-  # Clearances: who may do what work, where.
+  # Vehicle checks.
   vehicleCheckClearV1:
     handler: src/functions/vehicle-check-clear-v1-post.handler
     description: >-
@@ -438,4 +534,43 @@ resources:
         AlarmActions:
           - ${ssm:/effy/${sls:stage}/alerts/topic_arn}
 
-    # No alarm on outstanding exceptions: that is workload, not health.
+    # 135: a run that could not be planned - its orders wait. Dispatch shows the reason; Plan now plans it.
+    RunPlanFailedAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-${sls:stage}-run-plan-failed
+        AlarmDescription: >-
+          A delivery run could not be planned (quarters not set, settings missing, or an error). Its orders are not on
+          drivers' routes. Back-office Dispatch shows the reason; Plan now plans the run once it is fixed.
+        Namespace: Effy/Fleet
+        MetricName: RunPlanFailed
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+        AlarmActions:
+          - ${ssm:/effy/${sls:stage}/alerts/topic_arn}
+
+    # 135: more orders missed their day than the operator's threshold (Settings > Routing). The count itself is workload;
+    # going over the operator's own number is the signal.
+    ExceptionsOverThresholdAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-${sls:stage}-exceptions-over-threshold
+        AlarmDescription: >-
+          More orders than the exceptions alert threshold were not delivered on their day. Back-office Exceptions lists
+          them; move each to its next delivery day or cancel and refund it.
+        Namespace: Effy/Fleet
+        MetricName: ExceptionsOverThreshold
+        Statistic: Maximum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+        AlarmActions:
+          - ${ssm:/effy/${sls:stage}/alerts/topic_arn}
+
+    # No alarm on the plain number of outstanding exceptions: that is workload, not health.

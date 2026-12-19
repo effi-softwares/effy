@@ -1,5 +1,6 @@
 package com.effyshopping.driver.mobile
 
+import com.effyshopping.driver.mobile.core.location.IosLocationProvider
 import com.effyshopping.mobile.kit.update.IosStoreUpdater
 import androidx.compose.ui.window.ComposeUIViewController
 import com.effyshopping.driver.mobile.app.App
@@ -50,6 +51,7 @@ fun MainViewController(
         // Backlog B3 - proof photos taken with no signal, kept in Application Support until sent.
         proofFiles = DirectoryProofFiles(proofOutboxDirectory()),
         connectivity = IosConnectivity(),
+        location = IosLocationProvider(), // 135: on duty only, "while using the app"
         pushTokenProvider = IosPushTokenProvider(pushBridge),
         storeUpdater = IosStoreUpdater(), // 121: the App Store app on Effy Driver's page
         // 124: an Effy phone's key and its lock. Nothing is made until back-office sets the phone up.

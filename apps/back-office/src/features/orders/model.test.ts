@@ -21,6 +21,7 @@ const pkg = (over: Partial<OrderPackage> = {}): OrderPackage => ({
   subtotalAmount: "20.00",
   deliveredBy: "courier",
   arrival: null,
+  driverName: null,
   milestones: [],
   cantSupply: null,
   courier: null,

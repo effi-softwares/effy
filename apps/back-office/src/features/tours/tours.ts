@@ -271,7 +271,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "page-title",
         title: "How bags changed hands",
-        text: "Every bag hand-over between warehouses, drivers and the hub, and whether it was scanned.",
+        text: "Every bag hand-over between warehouses and drivers, and whether it was scanned.",
       },
       { target: "handovers.from", title: "The period", text: "Choose the dates the report covers." },
       {
@@ -752,6 +752,102 @@ export const BACK_OFFICE_TOURS = defineTours([
       },
     ],
   },
+  // DS - Dispatch
+  {
+    key: "dispatch",
+    version: 1,
+    title: "Dispatch",
+    path: "/dispatch",
+    steps: [
+      {
+        target: "page-title",
+        title: "Dispatch",
+        text: "Today's runs and their routes, what is waiting, and the drivers on duty without a route.",
+      },
+      {
+        target: "dispatch.day",
+        title: "The day",
+        text: "Choose a day to see its runs. Past days show what happened; only today can be re-planned.",
+      },
+      {
+        target: "dispatch.run",
+        title: "Runs",
+        text: "Each run time plans routes from the orders that are Ready. Re-plan a run, or plan one now if it could not plan.",
+      },
+      {
+        target: "dispatch.routes",
+        title: "Routes",
+        text: "One row per driver: their van, where they start, drops done and the load. Open a route to see its stops.",
+      },
+      {
+        target: "dispatch.waiting",
+        title: "Waiting",
+        text: "Orders not on a route yet, and why: still packing, no driver free, or a van too small. The next run picks them up.",
+      },
+      {
+        target: "dispatch.drivers",
+        title: "Drivers without a route",
+        text: "On-duty drivers with no route, and whether they share their location.",
+      },
+    ],
+  },
+  // RT - A route
+  {
+    key: "route",
+    version: 1,
+    title: "A route",
+    needsRecord: "route",
+    steps: [
+      {
+        target: "page-title",
+        title: "This route",
+        text: "The driver, their van, where they started, and how far through the route they are.",
+      },
+      {
+        target: "route.stops",
+        title: "Stops",
+        text: "Warehouses first, then drops in the order the driver goes. Each stop shows when it was done, or why it failed.",
+      },
+      {
+        target: "route.move",
+        title: "Move a drop",
+        text: "Before the route starts, move a drop to another planned route in the same run. Both routes are re-ordered.",
+        roles: ["admin", "manager"],
+        shownWhen: "Admin or manager",
+      },
+      {
+        target: "route.end",
+        title: "End the route",
+        text: "For a route that can't finish. Bags not delivered go back to their warehouse and their orders go on a later run.",
+        roles: ["admin", "manager"],
+        shownWhen: "Admin or manager",
+      },
+      {
+        target: "page-activity",
+        title: "Activity",
+        text: "Everything that happened on this route, and who did it.",
+      },
+    ],
+  },
+  // EX - Exceptions
+  {
+    key: "exceptions",
+    version: 1,
+    title: "Exceptions",
+    path: "/exceptions",
+    steps: [
+      {
+        target: "page-title",
+        title: "Exceptions",
+        text: "Orders that need someone: they missed their day, a delivery failed, or they could not be delivered at all.",
+      },
+      {
+        target: "exceptions.lists",
+        title: "Three lists",
+        text: "Move an order to the next delivery day, or cancel and refund it. Could not deliver orders are refunded by themselves.",
+      },
+    ],
+  },
   // DR - Drivers
   {
     key: "drivers",
@@ -845,7 +941,7 @@ export const BACK_OFFICE_TOURS = defineTours([
       {
         target: "phones.last-seen",
         title: "Last reached Effy",
-        text: "A phone not seen for a week is marked. Check it is still at the hub.",
+        text: "A phone not seen for a week is marked. Check it is still at quarters.",
         shownWhen: "There are rows",
       },
       {
@@ -1828,7 +1924,7 @@ export const BACK_OFFICE_TOURS = defineTours([
   // DY - Delivery · Delivery days
   {
     key: "delivery-days",
-    version: 3,
+    version: 4,
     title: "Delivery · Delivery days",
     path: "/settings/delivery/days",
     steps: [
@@ -1841,6 +1937,11 @@ export const BACK_OFFICE_TOURS = defineTours([
         target: "days.day",
         title: "The day's rules",
         text: "Paid before the cut-off arrives today; after it, the next delivery day. When a day is full, checkout offers the next one.",
+      },
+      {
+        target: "days.runs",
+        title: "Run times",
+        text: "When routes are planned each delivery day, all after the cut-off. Each run takes the orders that are Ready by then.",
       },
       {
         target: "days.weekdays",
@@ -1856,6 +1957,35 @@ export const BACK_OFFICE_TOURS = defineTours([
         target: "days.drivers",
         title: "Drivers",
         text: "How many times a driver tries an address, and whether drivers check their vehicle each day.",
+      },
+    ],
+  },
+  // RO - Delivery · Routing
+  {
+    key: "routing",
+    version: 1,
+    title: "Delivery · Routing",
+    path: "/settings/delivery/routing",
+    steps: [
+      {
+        target: "page-title",
+        title: "Routing",
+        text: "Where drivers start the day and the values each run plans routes with.",
+      },
+      {
+        target: "routing.quarters",
+        title: "Drivers' quarters",
+        text: "Where every driver's first route of the day starts. Runs don't plan until it is set.",
+      },
+      {
+        target: "routing.routes",
+        title: "Routes",
+        text: "How many drops a route may have, how fast drivers go, and time at each stop. The next run uses what you save.",
+      },
+      {
+        target: "routing.alerts",
+        title: "Alerts",
+        text: "How many orders may miss their day before the operator is alerted.",
       },
     ],
   },

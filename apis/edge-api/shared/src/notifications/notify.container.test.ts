@@ -88,12 +88,12 @@ d("notify (109)", () => {
 
   it("is kept even when no channel can deliver it (FR-006), and stores expiry and priority", async () => {
     const at = new Date("2030-01-01T10:00:00Z");
-    await transact((tx) => notify(tx, { type: "run_opens_soon", recipients: [{ sub: "d-1" }], subject: { entityId: "r-1" }, dedupeScope: scope(), channels: [], expiresAt: at }));
+    await transact((tx) => notify(tx, { type: "route_changed", recipients: [{ sub: "d-1" }], subject: { entityId: "r-1" }, dedupeScope: scope(), channels: [], expiresAt: at }));
     const [n] = await notifications("d-1");
     expect(new Date(n.expires_at).toISOString()).toBe(at.toISOString());
     expect(await deliveries("d-1")).toEqual([]);
 
-    await transact((tx) => notify(tx, { type: "run_assigned", recipients: [{ sub: "d-1" }], subject: { entityId: "r-2" }, dedupeScope: scope(), channels: ["push"], priority: 1 }));
+    await transact((tx) => notify(tx, { type: "route_assigned", recipients: [{ sub: "d-1" }], subject: { entityId: "r-2" }, dedupeScope: scope(), channels: ["push"], priority: 1 }));
     expect((await deliveries("d-1"))[0].priority).toBe(1);
   });
 
@@ -112,7 +112,7 @@ d("notify (109)", () => {
   });
 
   describe("markRead", () => {
-    async function one(sub: string, type: "order_paid" | "run_assigned" = "order_paid") {
+    async function one(sub: string, type: "order_paid" | "route_assigned" = "order_paid") {
       await transact((tx) => notify(tx, { type, recipients: [{ sub }], subject: { entityId: "x-1" }, dedupeScope: scope(), channels: ["push"] }));
       return (await notifications(sub)).at(-1)!.id as string;
     }
@@ -148,23 +148,16 @@ d("notify (109)", () => {
   it("stores a pin for an important notification and refuses one for a normal type", async () => {
     const until = new Date(Date.now() + 3_600_000);
     await transact((tx) =>
-      notify(tx, { type: "driver_runs_today", recipients: [{ sub: "d-pin" }], subject: { entityId: "2026-11-09", count: 2 }, dedupeScope: "2026-11-09", channels: [], pinnedUntil: until }),
+      notify(tx, { type: "driver_routes_today", recipients: [{ sub: "d-pin" }], subject: { entityId: "2026-11-09" }, dedupeScope: "2026-11-09", channels: [], pinnedUntil: until }),
     );
     const [n] = await notifications("d-pin");
-    expect(n).toMatchObject({ importance: "important", title: "You have 2 runs today", destination: { kind: "today" } });
+    expect(n).toMatchObject({ importance: "important", title: "You have a route today", destination: { kind: "today" } });
     expect(new Date(n.pinned_until).getTime()).toBe(until.getTime());
     expect(await deliveries("d-pin")).toEqual([]);
 
     await expect(
       transact((tx) => notify(tx, { type: "order_paid", recipients: [{ sub: "c-pin" }], subject: { entityId: "o" }, dedupeScope: scope(), channels: ["push"], pinnedUntil: until })),
     ).rejects.toThrow(/only an important notification/);
-  });
-
-  it("says 1 run, not 1 runs", async () => {
-    await transact((tx) =>
-      notify(tx, { type: "driver_runs_today", recipients: [{ sub: "d-one" }], subject: { entityId: "2026-11-09", count: 1 }, dedupeScope: "2026-11-09", channels: [] }),
-    );
-    expect((await notifications("d-one"))[0].title).toBe("You have 1 run today");
   });
 
   it("announces inbox after commit, once per person, and not for a rollback or a repeat (FR-018)", async () => {
@@ -210,10 +203,10 @@ d("notify (109)", () => {
     await transact((tx) => notify(tx, { type: "order_paid", recipients: [{ sub: "bq-1" }], subject: { entityId: "o-9" }, dedupeScope: scope(), channels: ["push"] }));
     expect(await queued("bq-1")).toEqual([]);
     // No push at all (a driver's housekeeping item): the count still rose.
-    await transact((tx) => notify(tx, { type: "run_opens_soon", recipients: [{ sub: "bq-2" }], subject: { entityId: "r-9" }, dedupeScope: scope(), channels: [] }));
+    await transact((tx) => notify(tx, { type: "route_changed", recipients: [{ sub: "bq-2" }], subject: { entityId: "r-9" }, dedupeScope: scope(), channels: [] }));
     expect(await queued("bq-2")).toEqual([{ audience: "driver" }]);
     // Twice: still one row (combined).
-    await transact((tx) => notify(tx, { type: "run_opens_soon", recipients: [{ sub: "bq-2" }], subject: { entityId: "r-10" }, dedupeScope: scope(), channels: [] }));
+    await transact((tx) => notify(tx, { type: "route_changed", recipients: [{ sub: "bq-2" }], subject: { entityId: "r-10" }, dedupeScope: scope(), channels: [] }));
     expect(await queued("bq-2")).toHaveLength(1);
     // Shop staff: never (the console's badge is live).
     await transact((tx) => notify(tx, { type: "shop_new_order", recipients: [{ sub: "bq-3" }], subject: { entityId: "f-9" }, dedupeScope: scope(), channels: [] }));

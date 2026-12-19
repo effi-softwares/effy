@@ -83,7 +83,7 @@ describe("Fleet › Phones (124)", () => {
     repo.fetchPhonePage.mockResolvedValue(
       onePage([
         row(),
-        row({ id: "p2", name: "Hub spare 2", signedIn: null, lastSeenAt: iso(16 * 86_400_000), stale: true }),
+        row({ id: "p2", name: "Spare 2", signedIn: null, lastSeenAt: iso(16 * 86_400_000), stale: true }),
       ]),
     )
     renderList(PhonesListScreen, "/phones")

@@ -25,11 +25,13 @@ function importSummary(r: AddCoveragePostcodesResult): string[] {
   const list = (codes: string[]) => (codes.length > 6 ? `${codes.slice(0, 6).join(", ")} and ${codes.length - 6} more` : codes.join(", "))
   const malformed = r.refused.filter((x) => x.why === "malformed").map((x) => x.postcode || "(blank)")
   const noDistance = r.refused.filter((x) => x.why === "no_distance").map((x) => x.postcode)
+  const noLocation = r.refused.filter((x) => x.why === "no_location").map((x) => x.postcode)
   return [
     `${r.added.length} added.`,
     ...(r.alreadyListed.length ? [`Already on the list: ${list(r.alreadyListed)}.`] : []),
     ...(malformed.length ? [`Not a known postcode: ${list(malformed)}.`] : []),
     ...(noDistance.length ? [`No known location, so add these one by one with a distance: ${list(noDistance)}.`] : []),
+    ...(noLocation.length ? [`No location for drivers' routes, so these can't be listed: ${list(noLocation)}.`] : []),
   ]
 }
 

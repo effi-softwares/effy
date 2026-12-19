@@ -6,59 +6,43 @@
 import type {
   AvatarRequest,
   DriverMeDTO,
+  DriverMeRouteDTO,
   DutyRequest,
   DutyResponse,
-  TodayDTO,
-  TodayItemRef,
-  UpcomingRound,
-  RoundOpening,
-  DriverCollectionRunDTO,
-  CollectionStopSummary,
-  CollectionStopDTO,
-  CollectionPackage,
-  ManifestLine,
-  CollectRequest,
-  CollectResponse,
-  CollectionIssueRequest,
-  HubCheckinRequest,
-  HubCheckinResponse,
-  DeliveryRunDTO,
-  DeliveryDropSummary,
-  DeliveryDropDTO,
-  DropPackageRef,
-  DropStatusRequest,
-  DropStatusResponse,
   ProofPresignRequest,
   ProofPresignResponse,
-  ProofRequest,
-  ProofResponse,
-  DropFailRequest,
-  DropFailResponse,
-  ParcelReturnRequest,
-  ParcelReturnResponse,
-  LoadRequest,
-  LoadResponse,
-  RunMapDTO,
-  RunMapPoint,
-  RunMapStop,
-  TodayProgress,
-  ReturnParcel,
-  ContactRequest,
-  ContactResponse,
-  HistoryDTO,
-  HistoryDay,
-  HistoryRunRow,
-  HistoryDropRow,
-  HistoryDetailDTO,
-  TimelineEntry,
   DriverVehicleCheckState,
   VehicleCheckEntry,
   VehicleCheckRequest,
   VehicleCheckResponse,
-  LoadStep,
   ParcelsUnaccountedProblem,
 } from "./driver";
-import type { LabelReadDTO, ParcelDTO, ParcelHandover, ParcelMissing } from "./parcels";
+import type {
+  ArriveRequest,
+  DeliverProofDTO,
+  DeliverRequest,
+  DriverHistoryDTO,
+  DriverHistoryDayDTO,
+  DriverHistoryStopDTO,
+  DriverLocationDTO,
+  DriverRouteDTO,
+  DriverRouteHistoryDTO,
+  DriverRouteSummaryDTO,
+  DriverRouteTodayDTO,
+  DriverStopDTO,
+  DropAddressDTO,
+  DropBagDTO,
+  DropOutcomeDTO,
+  FailRequest,
+  NextRunDTO,
+  PickupBagDTO,
+  PickupMissingDTO,
+  PickupRequest,
+  RouteVanDTO,
+  WarehousePlaceDTO,
+} from "./route";
+import type { DeliveryInstructionsDTO } from "./delivery-instructions";
+import type { LabelReadDTO, ParcelDTO, ParcelHandover } from "./parcels";
 import type { ProblemJSON } from "./problem";
 import type { NotificationReadResponseDTO } from "./notification-destinations";
 import type { InboxArchiveDTO, InboxArchiveRequest, InboxCountDTO, InboxCutoffRequest, InboxPageDTO, InboxReadAllDTO } from "./notification-inbox";
@@ -73,60 +57,41 @@ export interface DriverContract {
   inboxArchiveRequest: InboxArchiveRequest;
   inboxArchive: InboxArchiveDTO;
   me: DriverMeDTO;
+  meRoute: DriverMeRouteDTO;
   avatarRequest: AvatarRequest;
   dutyRequest: DutyRequest;
   dutyResponse: DutyResponse;
-  today: TodayDTO;
-  todayItem: TodayItemRef;
-  upcomingRound: UpcomingRound;
-  roundOpening: RoundOpening;
-  collectionRun: DriverCollectionRunDTO;
-  collectionStop: CollectionStopSummary;
-  collectionStopDetail: CollectionStopDTO;
-  collectionPackage: CollectionPackage;
-  manifestLine: ManifestLine;
-  collectRequest: CollectRequest;
-  collectResponse: CollectResponse;
-  collectionIssue: CollectionIssueRequest;
-  hubCheckinRequest: HubCheckinRequest;
-  hubCheckinResponse: HubCheckinResponse;
-  deliveryRun: DeliveryRunDTO;
-  deliveryDropSummary: DeliveryDropSummary;
-  deliveryDrop: DeliveryDropDTO;
-  dropPackage: DropPackageRef;
-  dropStatusRequest: DropStatusRequest;
-  dropStatusResponse: DropStatusResponse;
+  routeToday: DriverRouteTodayDTO;
+  nextRun: NextRunDTO;
+  route: DriverRouteDTO;
+  routeVan: RouteVanDTO;
+  routeSummary: DriverRouteSummaryDTO;
+  stop: DriverStopDTO;
+  warehousePlace: WarehousePlaceDTO;
+  dropAddress: DropAddressDTO;
+  deliveryInstructions: DeliveryInstructionsDTO;
+  pickupBag: PickupBagDTO;
+  dropBag: DropBagDTO;
+  dropOutcome: DropOutcomeDTO;
+  location: DriverLocationDTO;
+  arriveRequest: ArriveRequest;
+  pickupRequest: PickupRequest;
+  pickupMissing: PickupMissingDTO;
+  deliverRequest: DeliverRequest;
+  deliverProof: DeliverProofDTO;
+  failRequest: FailRequest;
   proofPresignRequest: ProofPresignRequest;
   proofPresignResponse: ProofPresignResponse;
-  proofRequest: ProofRequest;
-  proofResponse: ProofResponse;
-  dropFailRequest: DropFailRequest;
-  dropFailResponse: DropFailResponse;
-  parcelReturnRequest: ParcelReturnRequest;
-  parcelReturnResponse: ParcelReturnResponse;
-  loadRequest: LoadRequest;
-  loadResponse: LoadResponse;
-  runMap: RunMapDTO;
-  runMapPoint: RunMapPoint;
-  runMapStop: RunMapStop;
-  todayProgress: TodayProgress;
-  returnParcel: ReturnParcel;
-  contactRequest: ContactRequest;
-  contactResponse: ContactResponse;
-  history: HistoryDTO;
-  historyDay: HistoryDay;
-  historyRun: HistoryRunRow;
-  historyDrop: HistoryDropRow;
-  historyDetail: HistoryDetailDTO;
-  timelineEntry: TimelineEntry;
+  history: DriverHistoryDTO;
+  historyDay: DriverHistoryDayDTO;
+  routeHistory: DriverRouteHistoryDTO;
+  historyStop: DriverHistoryStopDTO;
   vehicleCheckState: DriverVehicleCheckState;
   vehicleCheckEntry: VehicleCheckEntry;
   vehicleCheckRequest: VehicleCheckRequest;
   vehicleCheckResponse: VehicleCheckResponse;
-  loadStep: LoadStep;
   parcel: ParcelDTO;
   parcelHandover: ParcelHandover;
-  parcelMissing: ParcelMissing;
   labelRead: LabelReadDTO;
   parcelsUnaccounted: ParcelsUnaccountedProblem;
   problem: ProblemJSON;

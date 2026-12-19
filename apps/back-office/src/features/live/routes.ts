@@ -13,14 +13,17 @@ const PRODUCTS: QueryKey = ["products"]
 const SHOP_STOCK: QueryKey = ["admin", "shop-stock"]
 
 export const LIVE_ROUTES: Partial<Record<LiveKind, readonly QueryKey[]>> = {
-  orders: [ORDERS],
-  // A driver went on or off duty, or their vehicle changed.
-  dispatch: [DRIVERS],
+  // An order moved on (135: a failed drop, a retry): the exception lists change with it.
+  orders: [ORDERS, ["exceptions"]],
+  // A driver went on or off duty, or their vehicle changed; a run was planned, a route or stop moved on, an order became
+  // complete (135): Dispatch, a route page, Exceptions and Settings › Routing re-read.
+  dispatch: [DRIVERS, ["dispatch"], ["exceptions"], ["back-office", "delivery", "routing"]],
   review: [REVIEW],
   points: [CUSTOMERS, ORDERS],
   coverage: [COVERAGE],
   // A fee plan or the delivery settings changed (133: the settings page announces `pricing`).
   pricing: [PRICING, DELIVERY_SETTINGS],
+
   // The category tree, a form or the attribute library changed (101).
   taxonomy: [TAXONOMY],
   // A hold, a release, an Effy-created product or an import's progress (102); a change also leaves review.

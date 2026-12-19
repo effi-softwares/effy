@@ -49,7 +49,7 @@ function onlyKeys(o: Record<string, unknown>, allowed: readonly string[], audien
 }
 
 const CUSTOMER_KEYS = ["people", "postcodes", "orderedWithinDays", "neverOrdered", "hasPoints", "appUsers"] as const;
-const DRIVER_KEYS = ["people", "onDuty", "workToday", "collectionToday", "deliveryToday"] as const;
+const DRIVER_KEYS = ["people", "onDuty", "workToday"] as const;
 const SHOP_KEYS = ["shops", "managersOnly"] as const;
 
 /** The closed shape (shared-types messages.ts). Throws `AudienceInvalid` on anything else. */
@@ -84,8 +84,6 @@ export function parseAudience<A extends NotificationAudience>(audience: A, json:
     if (json.people !== undefined) f.people = ids(json.people, "people", MESSAGE_LIMITS.people);
     if (json.onDuty !== undefined) f.onDuty = flag(json.onDuty, "onDuty");
     if (json.workToday !== undefined) f.workToday = flag(json.workToday, "workToday");
-    if (json.collectionToday !== undefined) f.collectionToday = flag(json.collectionToday, "collectionToday");
-    if (json.deliveryToday !== undefined) f.deliveryToday = flag(json.deliveryToday, "deliveryToday");
     return f as AudienceFilterByAudience[A];
   }
   if (audience === "shop") {
@@ -112,14 +110,14 @@ class Params {
   }
 }
 
-/** A run (any, or of one kind) still to do today on Effy's clock: the same rule as the driver's catch-up notice (110). */
-function driverRoundToday(p: Params, now: Date, kind: "collection" | "delivery" | null): string {
+/** A route today on Effy's clock (135): a live one (planned or started), or any route of today's runs. */
+function driverRouteToday(p: Params, now: Date): string {
   const tz = p.add(OPERATING_TZ);
   const day = `(${p.add(now.toISOString())}::timestamptz AT TIME ZONE ${tz})::date`;
-  return `EXISTS (SELECT 1 FROM public.driver_round r
-                   WHERE r.driver_id = d.id AND r.status IN ('planned', 'in_progress')
-                     AND (r.deadline_at AT TIME ZONE ${tz})::date = ${day}
-                     ${kind ? `AND r.kind = ${p.add(kind)}` : ""})`;
+  return `EXISTS (SELECT 1 FROM public.route r
+                    LEFT JOIN public.delivery_run dr ON dr.id = r.run_id
+                   WHERE r.driver_id = d.id
+                     AND (r.status IN ('planned', 'started') OR dr.run_date = ${day}))`;
 }
 
 /**
@@ -158,9 +156,7 @@ function peopleSql(p: Params, audience: NotificationAudience, filter: AudienceFi
     const f = filter as DriverAudienceFilter;
     if (f.people) where.push(`d.id = ANY(${p.add(f.people)}::uuid[])`);
     if (f.onDuty) where.push(ON_DUTY_EXISTS);
-    if (f.workToday) where.push(driverRoundToday(p, now, null));
-    if (f.collectionToday) where.push(driverRoundToday(p, now, "collection"));
-    if (f.deliveryToday) where.push(driverRoundToday(p, now, "delivery"));
+    if (f.workToday) where.push(driverRouteToday(p, now));
     return `SELECT d.cognito_sub AS sub, d.id
               FROM public.driver d
              WHERE d.cognito_sub IS NOT NULL AND d.status = 'active'

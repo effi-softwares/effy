@@ -65,7 +65,7 @@ const refusal = async (p: Promise<unknown>) => {
 const settings = (pricingPoint: { latitude: string; longitude: string }) => ({
   cutoffTime: "11:00", dailyOrderLimit: 80, daysAhead: 7, attemptsLimit: 2, closedWeekdays: [7],
   courierOffered: false, courierEstimate: "usually 3-5 business days",
-  pricingPoint, costModel: { driverPerHour: "36.00", vanPerHour: "12.00", dropsPerHour: "6" }, vehicleCheckRequired: false,
+  pricingPoint, costModel: { driverPerHour: "36.00", vanPerHour: "12.00", dropsPerHour: "6" }, vehicleCheckRequired: false, runTimes: ["13:00", "15:00"],
 });
 
 describe.skipIf(!RUN)("133 - the flat coverage list, against real PostgreSQL", () => {
@@ -131,12 +131,13 @@ describe.skipIf(!RUN)("133 - the flat coverage list, against real PostgreSQL", (
     const res = await svc.addPostcodes({ postcodes: [{ postcode: "3900" }, { postcode: "9999" }, { postcode: "31" }, { postcode: "3141" }] }, SUB);
     expect(res.added).toEqual(["3141"]);
     expect(res.refused).toEqual(expect.arrayContaining([
-      { postcode: "31", why: "malformed" }, { postcode: "9999", why: "malformed" }, { postcode: "3900", why: "no_distance" },
+      { postcode: "31", why: "malformed" }, { postcode: "9999", why: "malformed" }, { postcode: "3900", why: "no_location" },
     ]));
-    // A place with no location takes a person's distance.
+    // 135 (FR-053): a place with no location can't be listed at all - a driver's route could never reach it.
     expect(await refusal(svc.addPostcodes({ postcodes: [{ postcode: "3900", manualDistanceKm: "9000" }] }, SUB))).toMatchObject({ code: "distance_out_of_range" });
-    expect((await svc.addPostcodes({ postcodes: [{ postcode: "3900", manualDistanceKm: "18.5" }] }, SUB)).added).toEqual(["3900"]);
-    expect((await q(`SELECT distance_km::text AS km, distance_source FROM public.delivery_zone_postcode WHERE postcode = '3900'`))[0]).toEqual({ km: "18.50", distance_source: "manual" });
+    expect(await refusal(svc.addPostcodes({ postcodes: [{ postcode: "3900", manualDistanceKm: "18.5" }] }, SUB))).toMatchObject({ status: 422, code: "postcode_location_unknown" });
+    // One listed before the rule (dev data), with a person's distance: the cases below keep working on it.
+    await q(`INSERT INTO public.delivery_zone_postcode (postcode, distance_km, distance_source, added_by) VALUES ('3900', 18.5, 'manual', 'test')`);
     expect(await refusal(svc.addPostcodes({ postcodes: [] }, SUB))).toMatchObject({ status: 400, code: "invalid_request" });
   });
 
@@ -188,12 +189,12 @@ describe.skipIf(!RUN)("133 - the flat coverage list, against real PostgreSQL", (
     // Saved without moving: nothing recalculated, nothing reported.
     const same = await putSettings(settings({ latitude: "-37.8136", longitude: "144.9631" }), SUB);
     expect(same.distances).toBeUndefined();
-    expect(holder.announced).toEqual([{ scope: "ops", kind: "pricing" }]);
+    expect(holder.announced).toEqual([{ scope: "ops", kind: "pricing" }, { scope: "ops", kind: "dispatch" }]);
 
     holder.announced.length = 0;
     const moved = await putSettings(settings({ latitude: "-37.900000", longitude: "145.100000" }), SUB);
     expect(moved.distances).toEqual({ recomputed: 1, unchanged: 0, manualFlagged: 2 });
-    expect(holder.announced).toEqual([{ scope: "ops", kind: "pricing" }, { scope: "ops", kind: "coverage" }]);
+    expect(holder.announced).toEqual([{ scope: "ops", kind: "pricing" }, { scope: "ops", kind: "dispatch" }, { scope: "ops", kind: "coverage" }]);
 
     const after = Object.fromEntries((await q<{ postcode: string; km: string; distance_review: boolean }>(
       `SELECT postcode, distance_km::text AS km, distance_review FROM public.delivery_zone_postcode`,

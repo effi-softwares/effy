@@ -29,7 +29,11 @@
     },
     "attempt_failed": {
       "label": "Delivery attempt failed",
-      "note": "We couldn't deliver it. We'll be in touch to arrange another time."
+      "note": "We couldn't deliver it. We'll try again on the next delivery day."
+    },
+    "could_not_deliver": {
+      "label": "Couldn't be delivered",
+      "note": "We're refunding your items."
     },
     "sent_by_courier": {
       "label": "Sent by courier",
@@ -43,6 +47,7 @@
     "on_the_way": 3,
     "delivered": 4,
     "attempt_failed": 3,
+    "could_not_deliver": 3,
     "sent_by_courier": 3
   },
   "courierTracking": {

@@ -17,10 +17,12 @@ interface SettingsRow {
   cost_van_per_hour: string;
   cost_drops_per_hour: string;
   vehicle_check_required: boolean;
+  run_times: string[];
 }
 
 const SELECT_SETTINGS = `
-SELECT to_char(cutoff_time, 'HH24:MI') AS cutoff, daily_order_limit, days_ahead, attempts_limit, closed_weekdays,
+SELECT ARRAY(SELECT to_char(t, 'HH24:MI') FROM unnest(run_times) t ORDER BY t) AS run_times,
+       to_char(cutoff_time, 'HH24:MI') AS cutoff, daily_order_limit, days_ahead, attempts_limit, closed_weekdays,
        courier_offered, courier_estimate, pricing_latitude::text, pricing_longitude::text,
        cost_driver_per_hour::text, cost_van_per_hour::text, cost_drops_per_hour::text, vehicle_check_required
   FROM public.delivery_settings WHERE id = 1`;
@@ -45,6 +47,7 @@ export async function readSettings(tz: string, q: Queryable = { query: (t, v) =>
   if (!r) return null;
   const closed = (await q.query<{ day: string; note: string | null; paid_orders: number }>(SELECT_CLOSED(tz))).rows;
   return {
+    runTimes: r.run_times,
     cutoffTime: r.cutoff,
     dailyOrderLimit: r.daily_order_limit,
     daysAhead: r.days_ahead,
@@ -74,13 +77,14 @@ export async function saveSettings(input: DeliverySettingsInput, actorSub: strin
               closed_weekdays = $5::smallint[], courier_offered = $6, courier_estimate = $7,
               pricing_latitude = $8::numeric, pricing_longitude = $9::numeric,
               cost_driver_per_hour = $10::numeric, cost_van_per_hour = $11::numeric, cost_drops_per_hour = $12::numeric,
-              vehicle_check_required = $13, updated_by = $14, updated_at = now()
+              vehicle_check_required = $13, updated_by = $14, updated_at = now(),
+              run_times = $15::time[]
         WHERE id = 1`,
       [
         input.cutoffTime, input.dailyOrderLimit, input.daysAhead, input.attemptsLimit, input.closedWeekdays,
         input.courierOffered, input.courierEstimate, input.pricingPoint.latitude, input.pricingPoint.longitude,
         input.costModel.driverPerHour, input.costModel.vanPerHour, input.costModel.dropsPerHour,
-        input.vehicleCheckRequired, actorSub,
+        input.vehicleCheckRequired, actorSub, input.runTimes,
       ],
     );
     await client.query(

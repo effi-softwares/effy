@@ -1,7 +1,7 @@
 # Settings › Review access (129): the same src/ deployed as a third stack beside fleet and fleet-phones. Staff gateway,
 # back-office authorizer. Every write goes through @effy/edge-shared/review, the one writer of review access, the marks,
 # the codes, the DynamoDB grants and the demo work (review.guard.test.ts). The upkeep runs every minute (a demo set's
-# delivery round follows its pickups within a minute); its daily
+# route follows its pickups within a minute); its daily
 # part (points top-up, history) runs on the first pass after 03:00 on Effy's clock.
 service: effy-edge-fleet-review
 frameworkVersion: "3"

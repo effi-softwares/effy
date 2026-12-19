@@ -65,12 +65,10 @@ interface OrderFacts {
 
 const ORDER_FACTS = `
 SELECT o.status, o.delivery_type, o.delivery_date::text AS delivery_date,
-       EXISTS (SELECT 1 FROM public.round_package rp JOIN public.shop_fulfillment wf ON wf.id = rp.shop_fulfillment_id
-                WHERE wf.order_id = o.id) AS with_driver,
+       EXISTS (SELECT 1 FROM public.shop_fulfillment wf WHERE wf.order_id = o.id AND wf.status = 'with_driver') AS with_driver,
        (EXISTS (SELECT 1 FROM public.shop_fulfillment df WHERE df.order_id = o.id)
         AND NOT EXISTS (SELECT 1 FROM public.shop_fulfillment df
-                         WHERE df.order_id = o.id AND df.status NOT IN ('withdrawn', 'cant_supply')
-                           AND NOT EXISTS (SELECT 1 FROM public.package_arrival pa WHERE pa.shop_fulfillment_id = df.id))) AS delivered,
+                         WHERE df.order_id = o.id AND df.status NOT IN ('withdrawn', 'cant_supply', 'delivered'))) AS delivered,
        COALESCE((SELECT array_agg(DISTINCT oi.shop_id::text) FROM public.order_item oi WHERE oi.order_id = o.id), ARRAY[]::text[]) AS shop_ids
   FROM public."order" o
  WHERE o.id = $1 AND ${realOrderSql("o")}`;
@@ -99,7 +97,9 @@ export async function changeOrderDay(
     if ((locked.rowCount ?? 0) === 0) throw new DeliveryDayError("not_found", "that order does not exist");
     const o = (await tx.query<OrderFacts>(ORDER_FACTS, [orderId])).rows[0];
     if (!o) throw new DeliveryDayError("not_found", "that order does not exist");
-    if (o.status !== "paid" || o.delivery_type !== "effy" || o.delivery_date === null || o.with_driver || o.delivered) {
+    // 135: a package is with a driver - the day can't move under the driver (the retry writer is never refused).
+    if (o.with_driver) throw new DeliveryDayError("order_with_driver", "a driver has this order's bags - it can't change day now");
+    if (o.status !== "paid" || o.delivery_type !== "effy" || o.delivery_date === null || o.delivered) {
       throw new DeliveryDayError("day_change_not_allowed", "this order's day can no longer be changed");
     }
     if (o.delivery_date !== input.expectedDay) throw new DeliveryDayError("delivery_day_stale", "the order's day has changed since the page was opened");

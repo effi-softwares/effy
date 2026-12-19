@@ -19,7 +19,7 @@ class DestinationTest {
 
     private fun expected(e: JsonObject): DriverDestination? = when (e["kind"]?.jsonPrimitive?.content) {
         "today" -> DriverDestination.Today
-        "run" -> DriverDestination.Run(e["runId"]!!.jsonPrimitive.content)
+        "route" -> DriverDestination.Route(e["routeId"]!!.jsonPrimitive.content)
         "account" -> DriverDestination.Account
         else -> error("fixture kind has no Kotlin case")
     }
@@ -36,7 +36,7 @@ class DestinationTest {
 
     @Test
     fun theReadRoutesFieldsParseTheSameWay() {
-        assertEquals(DriverDestination.Run("r1"), parseDriverDestination(mapOf("kind" to "run", "runId" to "r1")))
+        assertEquals(DriverDestination.Route("r1"), parseDriverDestination(mapOf("kind" to "route", "routeId" to "r1")))
         assertEquals(null, parseDriverDestination(mapOf("kind" to "order", "orderId" to "o1")))
     }
 }

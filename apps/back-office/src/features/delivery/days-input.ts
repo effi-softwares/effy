@@ -6,6 +6,7 @@ import type { DeliverySettingsDTO, DeliverySettingsInput } from "@effy/shared-ty
  */
 export function settingsInput(v: DeliverySettingsDTO): DeliverySettingsInput {
   return {
+    runTimes: v.runTimes,
     cutoffTime: v.cutoffTime,
     dailyOrderLimit: v.dailyOrderLimit,
     daysAhead: v.daysAhead,

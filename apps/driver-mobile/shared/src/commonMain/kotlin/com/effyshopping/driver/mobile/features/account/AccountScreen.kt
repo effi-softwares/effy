@@ -106,15 +106,12 @@ fun AccountScreen(
     onSignOut: () -> Unit,
     appVersion: String?,
     dispatchPhone: String?,
-    hubDeskPhone: String?,
     onDial: (String) -> Unit,
     /** 128: opens one of the driver's documents (`driver-privacy`, `driver-terms`, `driver-handbook`,
      *  `driver-open-source-licences`) in the app. */
     onOpenDocument: (String) -> Unit,
-    /** Stops and drops still on the driver's run, for the sign-out sheet; null when not known. */
-    outstandingWork: Int? = null,
-    /** Parcels from failed drops still with the driver. */
-    parcelsToReturn: Int? = null,
+    /** The driver's current route, for the end-shift sheet: started, and how many stops are left. Null: none. */
+    route: RouteLeft? = null,
     /** Updates saved on this phone and not sent yet - lost if the driver signs out now. */
     pendingUpdates: Int = 0,
     /** Backlog F3 - whether usage analytics are on; null hides the row. */
@@ -133,7 +130,6 @@ fun AccountScreen(
     phone: PhoneActions? = null,
     onStartShift: () -> Unit = {},
     onEndShift: () -> Unit = {},
-    packagesInVan: Int = 0,
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
@@ -173,17 +169,14 @@ fun AccountScreen(
             }
             if (phone == null && !on) Quick("Start shift", Res.drawable.lucide_power, onStartShift)
             dispatchPhone?.let { Quick("Call dispatch", Res.drawable.lucide_phone) { onDial(it) } }
-            if (phone == null) hubDeskPhone?.let { Quick("Call hub desk", Res.drawable.lucide_warehouse) { onDial(it) } }
         }
 
         // A field the record does not have is left out, never filled with a stand-in.
-        val hub = driver.hub?.takeIf { it.isNotBlank() }
         val vehicle = driver.vehicleLabel()
-        if (hub != null || vehicle != null) {
+        if (vehicle != null) {
             DriverListLabel("Your work", Modifier.padding(top = 20.dp))
             DriverRows(inset = DriverEdge) {
-                hub?.let { DriverListRow(it, Res.drawable.lucide_map_pin, meta = driver.hubAddress) }
-                vehicle?.let { DriverListRow(it, Res.drawable.lucide_truck, meta = "Wrong hub or vehicle? Ask dispatch to change it.") }
+                DriverListRow(vehicle, Res.drawable.lucide_truck, meta = "Wrong vehicle? Ask dispatch to change it.")
             }
         }
 
@@ -208,7 +201,6 @@ fun AccountScreen(
         DriverListLabel("Help", Modifier.padding(top = 24.dp))
         DriverRows(inset = DriverEdge) {
             if (updateAvailable) DriverListRow(AppUpdateWords.AVAILABLE, Res.drawable.lucide_refresh_cw, meta = "A new version of Effy Driver is ready", onClick = onUpdate)
-            if (phone != null) hubDeskPhone?.let { DriverListRow("Call the hub desk", Res.drawable.lucide_warehouse, meta = hub, onClick = { onDial(it) }) }
             DriverListRow("Driver handbook", Res.drawable.lucide_file_text, onClick = { onOpenDocument("driver-handbook") })
             DriverListRow("Help and common questions", Res.drawable.lucide_circle_help, onClick = onOpenHelp)
         }
@@ -244,7 +236,7 @@ fun AccountScreen(
 
     if (confirmSignOut && on) {
         EndShiftSheet(
-            phone?.phoneName, outstandingWork, packagesInVan, parcelsToReturn, pendingUpdates,
+            phone?.phoneName, route, pendingUpdates,
             onConfirm = { confirmSignOut = false; onEndShift() }, onDismiss = { confirmSignOut = false },
         )
     } else if (confirmSignOut) {
@@ -326,9 +318,7 @@ private fun SignOutSheet(phoneName: String?, pendingUpdates: Int, onConfirm: () 
 @Composable
 internal fun EndShiftSheet(
     phoneName: String?,
-    outstandingWork: Int?,
-    packagesInVan: Int,
-    parcelsToReturn: Int?,
+    route: RouteLeft?,
     pendingUpdates: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -338,20 +328,20 @@ internal fun EndShiftSheet(
         description = if (phoneName != null) SharedPhoneWords.of("endShift.text", "phone" to phoneName) else SharedPhoneWords.of("endShift.personal"),
         onDismiss = onDismiss,
     ) {
-        if (outstandingWork != null && outstandingWork > 0) {
-            DriverAlert(
-                DriverAlertKind.Muted, Res.drawable.lucide_truck,
-                title = "You still have $outstandingWork ${if (outstandingWork == 1) "stop" else "stops"} on your run",
-                description = "Dispatch will be told, and may give ${if (outstandingWork == 1) "it" else "them"} to someone else.",
-            )
-        }
-        val held = packagesInVan + (parcelsToReturn ?: 0)
-        if (held > 0) {
-            DriverAlert(
-                DriverAlertKind.Muted, Res.drawable.lucide_package,
-                title = if (held == 1) "1 package to check in at the hub" else "$held packages to check in at the hub",
-                description = "Check ${if (held == 1) "it" else "them"} in before you finish.",
-            )
+        if (route != null && route.stopsLeft > 0) {
+            if (route.started) {
+                DriverAlert(
+                    DriverAlertKind.Problem, Res.drawable.lucide_package,
+                    title = "You still have ${route.stopsLeft} ${if (route.stopsLeft == 1) "stop" else "stops"} on your route",
+                    description = "Finish your route first: deliver the bags, or take them back to their warehouse.",
+                )
+            } else {
+                DriverAlert(
+                    DriverAlertKind.Muted, Res.drawable.lucide_truck,
+                    title = "Your route hasn't started",
+                    description = "Its orders go to the next run, for another driver.",
+                )
+            }
         }
         if (pendingUpdates > 0) {
             DriverAlert(DriverAlertKind.Muted, Res.drawable.lucide_refresh_ccw, title = SharedPhoneWords.waiting(pendingUpdates), description = SharedPhoneWords.of("endShift.sendsFirst"))
@@ -365,6 +355,9 @@ internal fun EndShiftSheet(
         DriverButton(SharedPhoneWords.of("endShift.cancel"), onClick = onDismiss, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
     }
 }
+
+/** What ending a shift leaves behind: a route started (its bags must be finished first) or only planned. */
+data class RouteLeft(val started: Boolean, val stopsLeft: Int)
 
 private fun Driver.vehicleLabel(): String? =
     listOfNotNull(vehicle.type, vehicle.plate).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }

@@ -9,7 +9,7 @@ vi.mock("@effy/edge-shared", async () => {
   return { ...actual, query: (text: string, params?: unknown[]) => holder.pool!.query(text, params as never[]) };
 });
 
-import { migrationSql } from "@effy/edge-shared/testing";
+import { migrationSql, routeFixture } from "@effy/edge-shared/testing";
 import { createFirstParcels } from "@effy/edge-shared/labels";
 
 import { handoverReport } from "./handovers";
@@ -44,15 +44,14 @@ d("096 US6 - the hand-over report", () => {
     await createFirstParcels(pool, { packageIds: [pkg.id] });
     const bag = await one<{ id: string }>(`SELECT id FROM public.package_parcel WHERE shop_fulfillment_id = $1`, [pkg.id]);
     const drv = await one<{ id: string }>(`INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ('d1', 'Ada', 'ada@effyshopping.com') RETURNING id`);
-    const wave = await one<{ id: string }>(`INSERT INTO public.dispatch_wave (kind, planned_for, trigger) VALUES ('collection', now(), 'schedule') RETURNING id`);
-    const round = await one<{ id: string }>(`INSERT INTO public.driver_round (wave_id, driver_id, kind, deadline_at) VALUES ($1, $2, 'collection', now()) RETURNING id`, [wave.id, drv.id]);
+    const { routeId } = await routeFixture(pool, drv.id);
     const staff = await one<{ id: string }>(`INSERT INTO public.shop_staff (shop_id, cognito_sub, email) VALUES ($1, 's1', 's1@effyshopping.com') RETURNING id`, [shop.id]);
 
     const driverHandover = (step: string, method: string) => pool.query(
-      `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, driver_id, round_id, step, handover_method, change_id)
-       VALUES ($1, $2, 'driver', $3, $4, $5, $6, gen_random_uuid())`, [pkg.id, bag.id, drv.id, round.id, step, method]);
-    await driverHandover("collect", "scan");
-    await driverHandover("load", "typed");
+      `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, driver_id, route_id, step, handover_method, change_id)
+       VALUES ($1, $2, 'driver', $3, $4, $5, $6, gen_random_uuid())`, [pkg.id, bag.id, drv.id, routeId, step, method]);
+    await driverHandover("pickup", "scan");
+    await driverHandover("return", "typed");
     await driverHandover("deliver", "manual");
     await pool.query(
       `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, shop_staff_id, step, handover_method, change_id)
@@ -60,15 +59,15 @@ d("096 US6 - the hand-over report", () => {
 
     const readRow = (client: string | null, server: string) => pool.query(
       `INSERT INTO public.label_read (client_read_id, actor_kind, driver_id, surface, step, raw, read_method, client_outcome, server_outcome)
-       VALUES (gen_random_uuid(), 'driver', $1, 'driver_app', 'collect', 'X', 'scan', $2, $3)`, [drv.id, client, server]);
+       VALUES (gen_random_uuid(), 'driver', $1, 'driver_app', 'pickup', 'X', 'scan', $2, $3)`, [drv.id, client, server]);
     await readRow("accepted", "accepted");
     await readRow("belongs_elsewhere", "belongs_elsewhere");
     await readRow("already_counted", "already_counted");
     await readRow("accepted", "voided");
 
+    // 135: a bag reported missing at a pickup is a `bag_missing` package event.
     await pool.query(
-      `INSERT INTO public.package_hold (shop_fulfillment_id, parcel_id, round_id, driver_id, step, reason, change_id)
-       VALUES ($1, $2, $3, $4, 'collect', 'not_at_shop', gen_random_uuid())`, [pkg.id, bag.id, round.id, drv.id]);
+      `INSERT INTO public.fulfillment_event (shop_fulfillment_id, event_type, detail) VALUES ($1, 'bag_missing', 'not_found')`, [pkg.id]);
 
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne" }).format(new Date());
     const r = await handoverReport(today, today);
@@ -80,7 +79,7 @@ d("096 US6 - the hand-over report", () => {
       { actor: "shop_staff", scan: 1, typed: 0, manual: 0 },
     ]);
     expect(r.refused.map((x) => [x.outcome, x.count]).sort()).toEqual([["already_counted", 1], ["belongs_elsewhere", 1], ["voided", 1]]);
-    expect(r.missing).toEqual([{ reason: "not_at_shop", count: 1 }]);
+    expect(r.missing).toEqual([{ reason: "not_found", count: 1 }]);
     // belongs_elsewhere + voided + the missing bag; a repeat scan is not an exception. 3 of 4 → 750.
     expect(r.exceptions).toBe(3);
     expect(r.exceptionsPer1000).toBe(750);

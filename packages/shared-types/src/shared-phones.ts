@@ -35,8 +35,7 @@ export const SHARED_PHONE_WORDS = {
   "roster.search": "Find your name",
   "roster.failed": "Couldn't get the list of drivers",
   "roster.empty": "Nobody has used this phone yet. Sign in with your work email.",
-  "line.collection": "Collection run · {time}",
-  "line.delivery": "Delivery round · {time}",
+  "line.route": "Route · {time}",
   "line.yesterday": "Here yesterday",
   "line.today": "Here today",
   "line.day": "Here on {day}",
@@ -81,10 +80,8 @@ export const SHARED_PHONE_WORDS = {
   "endShift.title": "End your shift?",
   "endShift.text": "You'll be signed out of {phone}. The next driver signs in with their own PIN.",
   "endShift.personal": "You won't be given new work until you start again.",
-  "endShift.holding.one": "You still have 1 package",
-  "endShift.holding.many": "You still have {n} packages",
-  "endShift.holdingText": "Check them in at the hub first. If you end your shift now, they stay in your name.",
-  "endShift.anyway": "End shift anyway",
+  "endShift.routeUnfinished": "Finish your route first",
+  "endShift.routeUnfinishedText": "You still have bags on board. Deliver them, or take them back to their warehouse, then end your shift.",
   "endShift.sendsFirst": "They're sent before your shift ends.",
   "endShift.failed": "Your shift hasn't ended",
   "endShift.failedText": "We couldn't end it just now. Try again, or call dispatch.",
@@ -211,7 +208,7 @@ export interface RosterPerson {
   initials: string
   /** The picture they chose (125), or null: their initials stand in. */
   avatar: string | null
-  /** Already in words: "Collection run · 08:30", "Here yesterday". */
+  /** Already in words: "Route · 13:00", "Here yesterday". */
   line: string
   hasPin: boolean
   pinLocked: boolean

@@ -18,7 +18,8 @@ function files(dir: string, out: string[] = []): string[] {
     if (SKIP.has(name)) continue;
     const path = resolve(dir, name);
     if (statSync(path).isDirectory()) files(path, out);
-    else if (name.endsWith(".ts") && !/\.(test|spec)\.ts$/.test(name)) out.push(path);
+    // Test fixtures (src/testing) write rows directly and ship in no service.
+    else if (name.endsWith(".ts") && !/\.(test|spec)\.ts$/.test(name) && !path.includes("/src/testing/")) out.push(path);
   }
   return out;
 }
@@ -54,7 +55,8 @@ describe("096 — the bag record's one writers", () => {
 
   /**
    * 134: the callers of the one read and hand-over writers are named - the warehouse's pack scan (parcels), Sent by
-   * courier (one hand-over per bag) and the returned-bags scan - plus back-office's lookup. A new caller is a decision.
+   * courier (one hand-over per bag) and the returned-bags scan - plus back-office's lookup, and (135) the driver's steps
+   * on a route. A new caller is a decision.
    */
   it("the read and hand-over writers are called from the named places only", () => {
     const callers = sources
@@ -63,6 +65,7 @@ describe("096 — the bag record's one writers", () => {
       .sort();
     expect(callers).toEqual([
       "orders/src/lookup/service.ts",
+      "shared/src/routing/steps.ts",
       "shop/src/courier/repository.ts",
       "shop/src/parcels/repository.ts",
       "shop/src/returns/repository.ts",

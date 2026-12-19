@@ -44,7 +44,7 @@ data class StartedSession(val sessionId: String, val endsAt: String, val needsPi
 private data class Registered(val phoneId: String, val name: String)
 
 @Serializable
-private data class Refusal(val type: String? = null, val triesLeft: Int? = null, val until: String? = null, val problem: String? = null)
+private data class Refusal(val type: String? = null, val detail: String? = null, val triesLeft: Int? = null, val until: String? = null, val problem: String? = null)
 
 /** Every answer a phone or PIN call has. The server's word for a refusal decides it, never its status. */
 sealed interface PhoneAnswer<out T> {
@@ -63,6 +63,8 @@ sealed interface PhoneAnswer<out T> {
     data object Unrecognised : PhoneAnswer<Nothing>
     /** The driver's sign-in is over. */
     data object SignedOut : PhoneAnswer<Nothing>
+    /** Ending a session with bags on board (135): the route is finished first. */
+    data class RouteUnfinished(val message: String) : PhoneAnswer<Nothing>
     data object Offline : PhoneAnswer<Nothing>
     data object Failed : PhoneAnswer<Nothing>
 }
@@ -162,6 +164,7 @@ internal fun phoneRefusal(status: Int, body: String): PhoneAnswer<Nothing> {
         "phone_removed" -> PhoneAnswer.Removed
         "phone_unrecognised" -> PhoneAnswer.Unrecognised
         "signed_out" -> PhoneAnswer.SignedOut
+        "route_unfinished" -> PhoneAnswer.RouteUnfinished(r.detail ?: "Finish your route first")
         else -> when (status) {
             401, 403 -> PhoneAnswer.SignedOut
             else -> PhoneAnswer.Failed

@@ -16,6 +16,8 @@ const ACTIVITY_ROUTES = [
   "/fleet/v1/phones/{phoneId}/activity",
   "/fleet/v1/review-access/activity",
   "/fleet/v1/vehicles/{vehicleId}/activity",
+  // 135: a route's story on its Dispatch page.
+  "/fleet/v1/routes/{routeId}/activity",
   "/catalog/v1/products/{productId}/activity",
   "/admin/v1/promotions/{id}/audit",
   "/admin/v1/home-hero/activity",

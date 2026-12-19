@@ -57,9 +57,23 @@ async function driver(status = "active"): Promise<{ id: string; sub: string }> {
   return { id, sub };
 }
 
-async function roundToday(driverId: string, kind: "collection" | "delivery", status = "planned"): Promise<void> {
-  const { id: wave } = await one<{ id: string }>(`INSERT INTO public.dispatch_wave (kind, planned_for, trigger) VALUES ($1, now(), 'schedule') RETURNING id`, [kind]);
-  await pool.query(`INSERT INTO public.driver_round (wave_id, driver_id, kind, status, deadline_at) VALUES ($1, $2, $3, $4, now())`, [wave, driverId, kind, status]);
+/** A route for the driver on a run `daysAgo` days back, in `status`. */
+async function routeOn(driverId: string, status = "planned", daysAgo = 0): Promise<void> {
+  const { id: run } = await one<{ id: string }>(
+    `INSERT INTO public.delivery_run (run_date, run_time) VALUES (((now() AT TIME ZONE 'Australia/Melbourne')::date - $1::int), '13:00')
+     ON CONFLICT (run_date, run_time) DO UPDATE SET run_time = EXCLUDED.run_time RETURNING id`,
+    [daysAgo],
+  );
+  const { id: van } = await one<{ id: string }>(
+    `INSERT INTO public.vehicle (registration_plate, make, model, body_type) VALUES ('A' || substr(md5(random()::text), 1, 6), 'Toyota', 'HiAce', 'van') RETURNING id`,
+  );
+  await pool.query(
+    `INSERT INTO public.route (run_id, number, driver_id, vehicle_id, status, start_kind, start_latitude, start_longitude, length_km,
+                               minutes, grams, started_at, finished_at)
+     VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM public.route WHERE run_id = $1), $2, $3, $4, 'quarters', -37.8, 144.9, 1, 1, 1,
+             CASE WHEN $4 <> 'planned' THEN now() END, CASE WHEN $4 = 'finished' THEN now() END)`,
+    [run, driverId, van, status],
+  );
 }
 
 async function shop(status = "active"): Promise<string> {
@@ -176,7 +190,7 @@ d("message audiences (112 R4)", () => {
   });
 
   describe("drivers", () => {
-    it("everyone active; on duty; work today by kind; chosen", async () => {
+    it("everyone active; on duty; work today; chosen", async () => {
       const onDuty = await driver();
       const collector = await driver();
       const deliverer = await driver();
@@ -184,16 +198,14 @@ d("message audiences (112 R4)", () => {
       const everywhere = await driver();
       const suspended = await driver("suspended");
       await pool.query(`INSERT INTO public.driver_duty_session (driver_id) VALUES ($1)`, [onDuty.id]);
-      await roundToday(collector.id, "collection");
-      await roundToday(deliverer.id, "delivery");
-      await roundToday(onDuty.id, "delivery", "completed"); // done: not "work today"
+      await routeOn(collector.id);
+      await routeOn(deliverer.id, "finished"); // finished today: still work today
+      await routeOn(onDuty.id, "finished", 2); // another day: not "work today"
       const mine = [onDuty, collector, deliverer, cleared, everywhere, suspended];
 
       expect(among(await everyone("driver", {}), mine)).toEqual(subsOf([onDuty, collector, deliverer, cleared, everywhere]));
       expect(among(await everyone("driver", { onDuty: true }), mine)).toEqual([onDuty.sub]);
       expect(among(await everyone("driver", { workToday: true }), mine)).toEqual(subsOf([collector, deliverer]));
-      expect(among(await everyone("driver", { collectionToday: true }), mine)).toEqual([collector.sub]);
-      expect(among(await everyone("driver", { deliveryToday: true }), mine)).toEqual([deliverer.sub]);
       expect(among(await everyone("driver", { people: [suspended.id, cleared.id] }), mine)).toEqual([cleared.sub]);
     });
   });

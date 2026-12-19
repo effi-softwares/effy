@@ -21,7 +21,6 @@ import com.effyshopping.driver.mobile.core.presentation.DriverHeroTone
 import com.effyshopping.driver.mobile.core.presentation.DriverPlainLine
 import com.effyshopping.driver.mobile.core.presentation.DriverStop
 import com.effyshopping.driver.mobile.resources.Res
-import com.effyshopping.driver.mobile.resources.lucide_package
 import com.effyshopping.driver.mobile.resources.lucide_refresh_cw
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -31,7 +30,6 @@ data class LeaveAsk(
     val reason: HandOverReason,
     val endsShift: Boolean = false,
     val seenRefused: Boolean = false,
-    val despiteHolding: Boolean = false,
 )
 
 /** A driver leaving - an Effy phone, or a shift on their own - and what stands in the way. */
@@ -84,22 +82,20 @@ fun LeavingWindows(leaving: Leaving) {
             null, HandOverResult.Done -> LeavingScreen(null, emptyList(), onRetry = {}, onBack = null)
             is HandOverResult.Waiting -> LeavingScreen(at.count, at.labels, onRetry = again, onBack = back)
             is HandOverResult.Refused -> RefusedWorkScreen(at.actions.map { it.label }, onContinue = { leaving.start(ask.copy(seenRefused = true)) })
-            is HandOverResult.Holding -> HoldingScreen(at.items, onBack = leaving::giveUp, onAnyway = { leaving.start(ask.copy(despiteHolding = true)) })
+            is HandOverResult.RouteUnfinished -> RouteUnfinishedScreen(onBack = leaving::giveUp)
             HandOverResult.NotEnded -> NotEndedScreen(onRetry = again, onBack = leaving::giveUp)
         }
     }
 }
 
-/** Packages are still theirs. Checked in first, or said out loud. */
+/** Bags are still on board (135): delivered, or taken back to their warehouse, before the shift ends. */
 @Composable
-fun HoldingScreen(items: List<String>, onBack: () -> Unit, onAnyway: () -> Unit) {
+fun RouteUnfinishedScreen(onBack: () -> Unit) {
     DriverStop(
-        title = SharedPhoneWords.holding(items.size), text = SharedPhoneWords.of("endShift.holdingText"),
+        title = SharedPhoneWords.of("endShift.routeUnfinished"), text = SharedPhoneWords.of("endShift.routeUnfinishedText"),
         hero = { DriverHero(DriverGlyph.Package, DriverHeroTone.Problem) },
-        more = { items.forEach { l -> DriverPlainLine(l, Res.drawable.lucide_package) } },
     ) {
         DriverButton(SharedPhoneWords.of("handover.back"), onClick = onBack, modifier = Modifier.fillMaxWidth())
-        DriverButton(SharedPhoneWords.of("endShift.anyway"), onClick = onAnyway, style = DriverButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
     }
 }
 

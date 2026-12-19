@@ -9,6 +9,9 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Effy Driver uses the camera to scan parcel labels and to photograph proof of delivery.</string>
+	<!-- 135 - while on duty only, so a later route starts from where the driver is. Never in the background. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>While you're on shift, Effy Driver uses your location so your next route starts from where you are.</string>
 	<!-- 092 - the branded launch screen, as the customer app's (024/087), declared rather than
 	     storyboarded. ⚠ Conflicts with INFOPLIST_KEY_UILaunchScreen_Generation, which is NO in
 	     project.pbxproj in the same change. The status bar is light on the dark splash; after launch the

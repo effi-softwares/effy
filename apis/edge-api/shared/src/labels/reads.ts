@@ -9,7 +9,7 @@ import type { HandoverActor } from "./handovers";
 import { validInstant } from "./handovers";
 import { resolveCode, type ResolvedOrder, type ResolvedParcel } from "./resolve";
 
-export type ReadStep = "pack" | "collect" | "checkin" | "load" | "deliver" | "return" | "lookup";
+export type ReadStep = "pack" | "pickup" | "deliver" | "return" | "lookup";
 export type ReadSurface = "driver_app" | "shop_web" | "back_office";
 
 const OUTCOMES: ReadonlySet<string> = new Set<ReadOutcome>([
@@ -21,7 +21,7 @@ export interface RecordReadsInput {
   actor: HandoverActor;
   surface: ReadSurface;
   step: ReadStep;
-  roundId?: string | null;
+  routeId?: string | null;
   reads: ReadonlyArray<Partial<LabelReadDTO>> | undefined;
   /** The step's own judgement of a live bag (expected here? counted? someone else's?); without one the client's outcome stands. */
   judge?: (bag: ResolvedParcel, method: ReadMethod) => ReadOutcome;
@@ -48,7 +48,7 @@ export async function recordReads(tx: { query: (t: string, v?: unknown[]) => Pro
     await tx.query(
       `INSERT INTO public.label_read
               (client_read_id, actor_kind, driver_id, shop_staff_id, admin_sub, surface, step, raw, read_method,
-               client_outcome, server_outcome, parcel_id, round_id, device_id, app_version, device_at)
+               client_outcome, server_outcome, parcel_id, route_id, device_id, app_version, device_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        ON CONFLICT (client_read_id) DO NOTHING`,
       [
@@ -60,7 +60,7 @@ export async function recordReads(tx: { query: (t: string, v?: unknown[]) => Pro
         typeof r.outcome === "string" && OUTCOMES.has(r.outcome) ? r.outcome : null,
         serverOutcome,
         resolved?.kind === "parcel" ? resolved.parcelId : null,
-        input.roundId ?? null,
+        input.routeId ?? null,
         typeof r.deviceId === "string" ? r.deviceId.slice(0, 64) : null,
         typeof r.appVersion === "string" ? r.appVersion.slice(0, 32) : null,
         validInstant(r.deviceAt),

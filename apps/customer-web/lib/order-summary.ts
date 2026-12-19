@@ -60,6 +60,9 @@ export function orderRowWords(o: OrderSummaryDTO, now: Date = new Date()): Order
       return { badge: ORDER_STAGE_WORDS.scheduled.label, tone: "outline", line: promise ?? ORDER_STAGE_WORDS.scheduled.note, inProgress: true }
     case "attempt_failed":
       return { badge: ORDER_STAGE_WORDS.attempt_failed.label, tone: "outline", line: ORDER_STAGE_WORDS.attempt_failed.note, inProgress: true }
+    // 135: the attempts limit - its items are being refunded.
+    case "could_not_deliver":
+      return { badge: ORDER_STAGE_WORDS.could_not_deliver.label, tone: "outline", line: ORDER_STAGE_WORDS.could_not_deliver.note, inProgress: false }
     case "packing":
       return { badge: "Being packed", tone: "outline", line: promise ?? "Your order is being packed", inProgress: true }
     case "confirmed":

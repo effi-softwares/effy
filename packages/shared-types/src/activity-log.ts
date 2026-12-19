@@ -67,7 +67,6 @@ export const ACTIVITY_LOGS = {
       profile: "Profile",
       status: "Status",
       work: "Duty and work",
-      clearance: "Clearances",
       proof: "Proof viewed",
       pin: "PIN",
     },
@@ -80,6 +79,11 @@ export const ACTIVITY_LOGS = {
   // 129: Settings › Review access.
   "bo-review-access": {
     kinds: { access: "Review access", account: "Accounts and codes", demo: "Demo work and history" },
+    subject: null,
+  },
+  // 135: a route's story on its Dispatch page.
+  "bo-route": {
+    kinds: { route: "Route", stop: "Stops", dispatch: "Dispatch's changes" },
     subject: null,
   },
   "bo-vehicle": {

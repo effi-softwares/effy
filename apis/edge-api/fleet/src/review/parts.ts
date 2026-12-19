@@ -6,6 +6,7 @@ import { REVIEW_ORDER_HOURS, type ReviewSet } from "@effy/shared-types";
 import {
   endDoneDemoSets,
   endDriverDemoSet,
+  ensureDemoRoutes,
   ensureHistory,
   reviewCustomerOf,
   reviewCustomers,
@@ -17,13 +18,19 @@ import { addUpkeepStep } from "./upkeep";
 import { useReviewHooks } from "./service";
 
 /**
- * One demo pass for the review sets whose access is on: ends finished or idle demo sets. 133: demo work was built on
- * the hub-and-spoke planner that spec A removed; spec C builds it again on routes (C-24), so none is built here.
+ * One demo pass for the review sets whose access is on (135, C-24): finished or idle demo sets end, then every review
+ * driver of a set that is on without a demo route gets a fresh one at their own set's demo warehouse. Returns how many
+ * routes were built.
  */
-export async function demoPass(): Promise<number> {
+export async function demoPass(now: Date = new Date()): Promise<number> {
   const sets = await setsOn(pooled);
   if (sets.length === 0) return 0;
-  return withTransaction(async (tx: Queryable) => endDoneDemoSets(tx));
+  return withTransaction(async (tx: Queryable) => {
+    await endDoneDemoSets(tx);
+    let built = 0;
+    for (const set of sets) built += (await ensureDemoRoutes(tx, set as ReviewSet, now)).length;
+    return built;
+  });
 }
 
 /** Review orders are cancelled through the one refund implementation (money logic lives once). */

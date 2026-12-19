@@ -18,13 +18,13 @@ class InboxMessageTest {
     @Test
     fun `a message that leads only to Today opens on its own, one that leads to a run goes there`() {
         assertFalse(item("driver_message").leadsSomewhere)
-        assertTrue(item("driver_message", destination = DriverDestination.Run("r1")).leadsSomewhere)
+        assertTrue(item("driver_message", destination = DriverDestination.Route("r1")).leadsSomewhere)
     }
 
     @Test
     fun `a work notice goes straight where it leads, Today included, unless it names nowhere`() {
-        assertTrue(item("run_assigned").leadsSomewhere)
-        assertFalse(item("run_assigned", destination = null).leadsSomewhere)
+        assertTrue(item("route_assigned").leadsSomewhere)
+        assertFalse(item("route_assigned", destination = null).leadsSomewhere)
     }
 
     @Test

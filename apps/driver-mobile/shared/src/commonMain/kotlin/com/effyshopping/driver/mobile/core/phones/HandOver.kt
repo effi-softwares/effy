@@ -20,8 +20,8 @@ sealed interface HandOverResult {
     data class Waiting(val count: Int, val labels: List<String>) : HandOverResult
     /** The platform refused something: the driver must see it before the phone is handed on. */
     data class Refused(val actions: List<PendingAction>) : HandOverResult
-    /** The shift cannot end with these in the driver's keeping, unless they say so. */
-    data class Holding(val items: List<String>) : HandOverResult
+    /** Bags are still on board (135): the route is finished first. There is no "anyway". */
+    data class RouteUnfinished(val message: String) : HandOverResult
     /** The shift could not be ended; the driver is still on it, and still signed in. */
     data object NotEnded : HandOverResult
 }
@@ -35,7 +35,7 @@ class HandOver(
     private val waiting: () -> List<String>,
     private val refused: () -> List<PendingAction>,
     private val clearRefused: () -> Unit,
-    private val endShift: suspend (despiteHolding: Boolean) -> ShiftEnd,
+    private val endShift: suspend () -> ShiftEnd,
     private val pushToken: suspend () -> String?,
     private val unregisterPush: suspend (String) -> Unit,
     private val endSession: suspend (reason: String, fcmToken: String?) -> PhoneAnswer<Unit>,
@@ -49,14 +49,16 @@ class HandOver(
 
     /**
      * [endsShift]: the driver is on a shift and is ending it. It is ended BEFORE they are signed out, and if it cannot be they
-     * stay: a shift nobody can see ending goes on being given work. [seenRefused], [despiteHolding]: they have been shown it.
+     * stay: a shift nobody can see ending goes on being given work. [seenRefused]: they have been shown it.
      */
-    suspend fun run(reason: HandOverReason, endsShift: Boolean = false, seenRefused: Boolean = false, despiteHolding: Boolean = false): HandOverResult = lock.withLock {
-        settle(endsShift, seenRefused, despiteHolding)?.let { return it }
+    suspend fun run(reason: HandOverReason, endsShift: Boolean = false, seenRefused: Boolean = false): HandOverResult = lock.withLock {
+        settle(endsShift, seenRefused)?.let { return it }
         val token = runCatching { pushToken() }.getOrNull()
         val ended = endSession(reason.wire, token)
         // Ending it is how the platform knows; without a connection the driver stays, as with unsent work.
         if (ended is PhoneAnswer.Offline) return HandOverResult.Waiting(0, emptyList())
+        // Bags on board: the phone is not handed on until the route is finished (135).
+        if (ended is PhoneAnswer.RouteUnfinished) return HandOverResult.RouteUnfinished(ended.message)
         token?.let { runCatching { unregisterPush(it) } }
         clearRefused()
         val dropped = if (isRemoved()) dropWork() else 0
@@ -66,14 +68,14 @@ class HandOver(
     }
 
     /** A personal phone's end of shift: the same steps, and the driver stays signed in on it. */
-    suspend fun endShiftHere(seenRefused: Boolean = false, despiteHolding: Boolean = false): HandOverResult = lock.withLock {
-        settle(endsShift = true, seenRefused, despiteHolding)?.let { return it }
+    suspend fun endShiftHere(seenRefused: Boolean = false): HandOverResult = lock.withLock {
+        settle(endsShift = true, seenRefused)?.let { return it }
         clearRefused()
         HandOverResult.Done
     }
 
     /** Everything the driver did is sent and answered, and their shift is ended if it is to be. Null: it is. */
-    private suspend fun settle(endsShift: Boolean, seenRefused: Boolean, despiteHolding: Boolean): HandOverResult? {
+    private suspend fun settle(endsShift: Boolean, seenRefused: Boolean): HandOverResult? {
         runCatching { flush() }
         val left = waiting()
         if (left.isNotEmpty() && !isRemoved()) {
@@ -84,9 +86,9 @@ class HandOver(
         if (no.isNotEmpty() && !seenRefused) return HandOverResult.Refused(no)
         // A removed phone's driver is already signed out by the platform; nothing may hold it.
         if (!endsShift || isRemoved()) return null
-        return when (val end = endShift(despiteHolding)) {
+        return when (val end = endShift()) {
             ShiftEnd.Ended -> null
-            is ShiftEnd.Holding -> HandOverResult.Holding(end.items)
+            is ShiftEnd.RouteUnfinished -> HandOverResult.RouteUnfinished(end.message)
             ShiftEnd.Offline -> HandOverResult.Waiting(0, emptyList())
             ShiftEnd.Failed -> HandOverResult.NotEnded
         }

@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 /** Who a driver is shown as, and when they are asked to choose (125). The crowd itself is mobile-kit's (CrowdTest). */
 class DriverAvatarTest {
-    private val ada = Driver("d1", "Ada", "ada@effyshopping.com", null, null, Vehicle(null, null), DutyStatus.OFF_DUTY)
+    private val ada = Driver("d1", "Ada", "ada@effyshopping.com", Vehicle(null, null), DutyStatus.OFF_DUTY)
 
     @Test
     fun onlyADriverWithNoAvatarIsAskedAndNeverWhileTheyWork() {

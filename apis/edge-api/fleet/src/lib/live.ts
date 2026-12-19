@@ -6,21 +6,7 @@ import { announceDispatch } from "@effy/edge-shared/live";
 // announceDispatch lives in @effy/edge-shared/live.
 export { announceDispatch };
 
-/** Read before a reassignment so the losing driver can be told. `null` if unreadable: the action still goes ahead. */
-export async function driverOfRound(roundId: string): Promise<string | null> {
-  try {
-    const { rows } = await query<{ driver_id: string }>(
-      `SELECT driver_id::text AS driver_id FROM public.driver_round WHERE id = $1`,
-      [roundId],
-    );
-    return rows[0]?.driver_id ?? null;
-  } catch (err) {
-    logger.warn({ err }, "live: could not read a round's driver");
-    return null;
-  }
-}
-
-/** Same contract as `driverOfRound`. */
+/** Read before an action so the driver can be told. `null` if unreadable: the action still goes ahead. */
 export async function driverOfDutySession(sessionId: string): Promise<string | null> {
   try {
     const { rows } = await query<{ driver_id: string }>(

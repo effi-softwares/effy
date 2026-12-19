@@ -89,7 +89,7 @@ export async function announceMoves(moves: readonly PackageMove[], options: Anno
 export interface AnnounceOrderOptions {
   /** False when no shop's screen shows it (a refund request). */
   shops?: boolean;
-  /** True when a driver holding the order's packages on an open round must see it (a cancellation). */
+  /** True when a driver whose live route has the order must see it (a cancellation, a release). */
   drivers?: boolean;
   db?: Queryable;
 }
@@ -98,13 +98,11 @@ const ORDER_AUDIENCE = `
 SELECT c.cognito_sub,
        COALESCE((SELECT array_agg(DISTINCT sf.shop_id::text)
                    FROM public.shop_fulfillment sf WHERE sf.order_id = o.id), '{}') AS shop_ids,
-       COALESCE((SELECT array_agg(DISTINCT dr.driver_id::text)
-                   FROM public.shop_fulfillment sf
-                   JOIN public.round_package rp ON rp.shop_fulfillment_id = sf.id
-                   JOIN public.round_stop rs    ON rs.id = rp.stop_id
-                   JOIN public.driver_round dr  ON dr.id = rs.round_id
-                  WHERE sf.order_id = o.id
-                    AND dr.status IN ('planned', 'in_progress')), '{}') AS driver_ids
+       COALESCE((SELECT array_agg(DISTINCT r.driver_id::text)
+                   FROM public.route_stop rs
+                   JOIN public.route r ON r.id = rs.route_id
+                  WHERE rs.order_id = o.id
+                    AND r.status IN ('planned', 'started')), '{}') AS driver_ids
   FROM public."order" o
   JOIN public.customer c ON c.id = o.customer_id
  WHERE o.id = $1`;

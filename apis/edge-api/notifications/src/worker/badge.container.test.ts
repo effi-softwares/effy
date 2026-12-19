@@ -51,7 +51,7 @@ async function item(sub: string, audience: string, over: { seen?: boolean; expir
     `INSERT INTO public.notification (recipient_sub, audience, type, category, importance, title, body, destination, dedupe_key,
                                       seen_at, expires_at, message_id, created_at)
      VALUES ($1, $2, $3, $4, 'normal', 'T', 'B', '{"kind":"home"}'::jsonb, $5, $6, $7, $8::uuid, COALESCE($9, now())) RETURNING id::text AS id`,
-    [sub, audience, audience === "driver" ? "run_opens_soon" : "order_paid", audience === "driver" ? "work" : "orders", `k-${++seq}`,
+    [sub, audience, audience === "driver" ? "route_changed" : "order_paid", audience === "driver" ? "work" : "orders", `k-${++seq}`,
      over.seen ? new Date() : null, over.expiresAt ?? null, over.messageId ?? null, over.createdAt ?? null],
   )).rows[0]!.id;
 }

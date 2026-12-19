@@ -24,30 +24,18 @@ sealed interface AppError {
     data object Conflict : AppError
 
     /**
-     * The driver acted on a round before it opened. The platform refused and wrote nothing.
-     * [opening] says when it will open, in the server's words; null only if the answer could not be
-     * read, in which case the screen still says "not yet" rather than something generic.
-     *
-     * Distinct from [Conflict] on purpose. Both are a 409, and [Conflict]'s message is "Someone
-     * else just changed this. Pull to refresh" - which would send a driver pulling to refresh at a
-     * round that is simply not open, for as long as they cared to try.
-     */
-    data class NotOpenYet(val opening: com.effyshopping.driver.mobile.core.opening.Opening?) : AppError
-
-    /**
-     * A step taken out of turn: check-in before every shop, a drop before the van is loaded, a
-     * load before the collected parcels are checked in. The platform refused and wrote nothing;
-     * [message] is its sentence saying what to do first ("Load the van first.").
+     * A step taken out of turn: a drop before the pickups, a pickup with a bag not accounted for. The platform refused
+     * and wrote nothing; [message] is its sentence saying what to do first ("Finish your pickups first").
      *
      * Not [Conflict] either: "pull to refresh" does not help a driver who has to do something first.
      */
     data class OutOfTurn(val message: String) : AppError
 
     /**
-     * The shift cannot end: packages are still in this driver's keeping. [items] names each ("EF-20481 - Brunswick store").
-     * The driver checks them in, or says they know and ends it anyway.
+     * The shift cannot end, or the phone be handed on: bags are still on board (135). [message] is the server's sentence
+     * ("Finish your route first - you still have bags"). There is no "end it anyway": the route is finished first.
      */
-    data class HoldingPackages(val items: List<String>) : AppError
+    data class RouteUnfinished(val message: String) : AppError
 
     /** Throttled. [retryAfterSeconds] is shown; explain the wait, never loop. */
     data class RateLimited(val retryAfterSeconds: Long? = null) : AppError
@@ -68,6 +56,6 @@ class AppException(val error: AppError) : Exception()
  */
 fun AppError.isFinal(): Boolean = when (this) {
     is AppError.Validation, AppError.Unauthenticated, AppError.Forbidden, AppError.NotFound, AppError.Conflict,
-    is AppError.OutOfTurn, is AppError.HoldingPackages -> true
-    is AppError.NotOpenYet, is AppError.RateLimited, AppError.Network, AppError.Unavailable, AppError.Unexpected -> false
+    is AppError.OutOfTurn, is AppError.RouteUnfinished -> true
+    is AppError.RateLimited, AppError.Network, AppError.Unavailable, AppError.Unexpected -> false
 }

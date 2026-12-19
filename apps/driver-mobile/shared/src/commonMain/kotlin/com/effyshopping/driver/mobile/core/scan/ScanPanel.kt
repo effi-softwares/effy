@@ -105,39 +105,17 @@ import com.effyshopping.driver.mobile.resources.lucide_search
 import com.effyshopping.driver.mobile.resources.lucide_truck
 import kotlinx.coroutines.delay
 
-/** Who takes a package from the hub - the coloured line under a row (Effy green, Courier blue). */
-enum class RouteTone { Effy, Courier, None }
-
-/** How a hub sort is drawn: load now (blue), shelve (dark), courier bay (outline). */
-enum class ScanSwatch { Blue, Dark, Outline }
-
-/** A group of packages counted together - a hub sort or a drop being loaded. */
-data class ScanGroup(
-    val key: String,
-    val title: String,
-    val sub: String?,
-    /** Hub sorts carry a swatch; loading drops carry their number. */
-    val swatch: ScanSwatch? = null,
-    val number: Int? = null,
-)
-
-/** The hub's big instruction after a scan (redesign S2): "PUT IT IN - LOAD NOW". */
-data class ScanSort(val word: String, val sub: String, val swatch: ScanSwatch)
-
 /** One package the step expects. */
 data class ScanItem(
     val code: String,
     /** The row's title ("EF-20481-2" in mono, or "Package 1 of 3"). */
     val title: String,
     val mono: Boolean = false,
-    /** The line under it ("Effy · Today, 4 – 6 pm" / "Courier" / "2 items · cold"). */
+    /** The line under it ("Frozen", "Room temperature"). */
     val meta: String? = null,
-    val tone: RouteTone = RouteTone.None,
     /** What the green banner says when it is scanned. */
     val bannerTitle: String = title,
     val bannerSub: String? = meta,
-    val group: ScanGroup? = null,
-    val sort: ScanSort? = null,
 )
 
 /** What the banner over the camera says about the last read. */
@@ -151,8 +129,7 @@ internal sealed interface ScanBanner {
 
 /**
  * The scanning screen every step shares (redesign `04 Scanning`): a camera box with corner
- * brackets, the count and the torch; a banner for the last read; the hub's instruction; the packages
- * (or their groups) with Type a code; the fallback at the bottom; and, once every package is in, a green
+ * brackets, the count and the torch; a banner for the last read; the bags with Type a code; the fallback at the bottom; and, once every package is in, a green
  * bar that counts three seconds with Undo, then completes.
  *
  * One rule: every read goes through [ScanSession], offline. A package for another stop or drop is
@@ -182,8 +159,6 @@ fun ScanPanel(
     listNote: String? = null,
     /** A line under the list's title ("8 of 12 packages loaded · 7 drops. Load the last drops first…"). */
     listSub: ((scanned: Int, total: Int) -> String)? = null,
-    /** Group rows instead of package rows (hub sorts, drops being loaded). */
-    grouped: Boolean = false,
     message: String? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     /**
@@ -241,7 +216,6 @@ fun ScanPanel(
     val scanned = remember(version) { session.scanned.toSet() }
     val complete = remember(version) { session.isComplete }
     val total = session.expectedCount
-    val lastSort = (banner as? ScanBanner.Counted)?.item?.sort
 
     // A paired handheld scanner reads into the same rule as the camera (it is a scan, not typing). The
     // type-a-code sheet borrows the keyboard while it is open.
@@ -264,7 +238,6 @@ fun ScanPanel(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             message?.let { DriverAlert(DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = it) }
-            lastSort?.let { SortCard(it) }
             stopped?.let { s ->
                 DriverAlert(
                     DriverAlertKind.Problem, Res.drawable.lucide_circle_alert,
@@ -285,25 +258,17 @@ fun ScanPanel(
             }
             listSub?.let { Text(it(scanned.size, total), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             DriverRows {
-                if (grouped) {
-                    val groups = items.mapNotNull { it.group }.distinctBy { it.key }
-                    groups.forEach { g ->
-                        val inGroup = items.filter { it.group?.key == g.key }
-                        GroupRow(g, inGroup.count { it.code in scanned }, inGroup.size)
-                    }
-                } else {
-                    items.forEach { item ->
-                        ItemRow(
-                            item,
-                            done = item.code in scanned,
-                            method = methods[item.code],
-                            onTick = {
-                                if (item.code in scanned) {
-                                    session.forget(item.code); methods.remove(item.code); order.remove(item.code); completed = false; version++
-                                } else read(item.code, HandMethod.MANUAL)
-                            },
-                        )
-                    }
+                items.forEach { item ->
+                    ItemRow(
+                        item,
+                        done = item.code in scanned,
+                        method = methods[item.code],
+                        onTick = {
+                            if (item.code in scanned) {
+                                session.forget(item.code); methods.remove(item.code); order.remove(item.code); completed = false; version++
+                            } else read(item.code, HandMethod.MANUAL)
+                        },
+                    )
                 }
             }
             listNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -531,25 +496,6 @@ internal fun bannerLook(b: ScanBanner?, idleSub: String?): BannerLook = when (b)
 
 // below the camera
 
-/** The hub's instruction: "PUT IT IN / LOAD NOW / Effy · Today, 4 pm – 6 pm". */
-@Composable
-private fun SortCard(sort: ScanSort) {
-    val scheme = MaterialTheme.colorScheme
-    val (bg, fg) = when (sort.swatch) {
-        ScanSwatch.Blue -> scheme.primary to scheme.onPrimary
-        ScanSwatch.Dark -> scheme.onSurface to scheme.surface
-        ScanSwatch.Outline -> scheme.surfaceVariant to scheme.onSurface
-    }
-    Column(
-        Modifier.fillMaxWidth().clip(DriverShape.card).background(bg).padding(horizontal = 20.dp, vertical = 20.dp)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
-    ) {
-        Text("PUT IT IN", color = fg.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-        Text(sort.word, color = fg, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)  // off the ladder on purpose: the sort word, read across the hub
-        Text(sort.sub, color = fg.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
 @Composable
 private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, onTick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -578,17 +524,7 @@ private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, onTick: 
                     fontSize = if (item.mono) 19.sp else 18.sp,
                     fontWeight = FontWeight.Medium,
                 )
-                item.meta?.let { meta ->
-                    val (tint, icon) = when (item.tone) {
-                        RouteTone.Effy -> EffyRoles.brand to Res.drawable.lucide_truck
-                        RouteTone.Courier -> EffyRoles.link to Res.drawable.lucide_package
-                        RouteTone.None -> scheme.onSurfaceVariant to null
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        icon?.let { DriverIcon(it, size = 14.dp, tint = tint) }
-                        Text(meta, color = tint, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+                item.meta?.let { meta -> Text(meta, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
             }
             Text(
                 when {
@@ -598,49 +534,6 @@ private fun ItemRow(item: ScanItem, done: Boolean, method: HandMethod?, onTick: 
                     else -> "Scanned"
                 },
                 style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun GroupRow(g: ScanGroup, scanned: Int, total: Int) {
-    val scheme = MaterialTheme.colorScheme
-    val full = scanned == total && total > 0
-    Column {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = DriverSize.rowTall).padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            when {
-                g.number != null -> DriverNumberCircle(
-                    g.number,
-                    if (full) EffyRoles.brandMuted else scheme.surfaceVariant,
-                    if (full) EffyRoles.brand else scheme.onSurface,
-                )
-                g.swatch != null -> {
-                    val shape = EffyStorefrontShape.small
-                    Box(
-                        Modifier.size(20.dp).clip(shape).then(
-                            when (g.swatch) {
-                                ScanSwatch.Blue -> Modifier.background(scheme.primary).border(1.5.dp, scheme.onSurface, shape)
-                                ScanSwatch.Dark -> Modifier.background(scheme.onSurface)
-                                ScanSwatch.Outline -> Modifier.border(1.5.dp, scheme.onSurface, shape)
-                            },
-                        ),
-                    )
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(g.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                g.sub?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
-            }
-            Text(
-                "$scanned of $total",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (g.number != null && !full) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (g.number != null) (if (full) EffyRoles.brand else scheme.onSurfaceVariant) else scheme.onSurface,
             )
         }
     }

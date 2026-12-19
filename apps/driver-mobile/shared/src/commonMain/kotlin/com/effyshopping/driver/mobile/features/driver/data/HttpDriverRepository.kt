@@ -58,9 +58,9 @@ class HttpDriverRepository(
     }
 
     // Nothing is re-read: an answer that the shift has ended must not be lost to a second call failing.
-    override suspend fun endShift(changeId: String, despiteHolding: Boolean): Unit = request {
+    override suspend fun endShift(changeId: String): Unit = request {
         driverApi.post("driver/v1/duty") {
-            setBody(DutyRequest(onDuty = false, changeID = changeId, acknowledgeHeldPackages = if (despiteHolding) true else null))
+            setBody(DutyRequest(onDuty = false, changeID = changeId))
         }.ensureSuccess()
     }
 

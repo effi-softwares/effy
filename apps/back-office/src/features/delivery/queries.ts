@@ -7,6 +7,7 @@ import type {
   FeePlanKind,
   FeeSimulationRequest,
   PatchCoveragePostcodesRequest,
+  RoutingSettingsDTO,
 } from "@effy/shared-types"
 
 import { coverageList } from "./coverage/list"
@@ -15,10 +16,12 @@ import {
   addClosedDate,
   addCoveragePostcodes,
   createPlan,
+  getRouting,
   getSettings,
   listCoverage,
   listPlans,
   patchCoveragePostcodes,
+  putRouting,
   putSettings,
   removeClosedDate,
   removeCoveragePostcode,
@@ -61,6 +64,14 @@ export function useActivatePlan() {
 export function useSimulateFee() {
   return useMutation({ mutationFn: (b: FeeSimulationRequest) => simulateFee(b) })
 }
+/** 135: Settings › Routing; the `dispatch` live kind re-reads it. */
+export const ROUTING_KEY = [...ROOT, "routing"] as const
+export const routingQuery = () => queryOptions({ queryKey: ROUTING_KEY, queryFn: getRouting })
+export function usePutRouting() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (b: RoutingSettingsDTO) => putRouting(b), onSuccess: () => invalidate(qc) })
+}
+
 export function usePutSettings() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (b: DeliverySettingsInput) => putSettings(b), onSuccess: () => invalidate(qc) })

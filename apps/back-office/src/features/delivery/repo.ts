@@ -1,4 +1,5 @@
 import type {
+  RoutingSettingsDTO,
   AddCoveragePostcodesRequest,
   AddCoveragePostcodesResult,
   ClosedDateDTO,
@@ -36,6 +37,14 @@ export function simulateFee(body: FeeSimulationRequest): Promise<FeeSimulationDT
 }
 
 // ---- the delivery settings (Delivery days, and the settings half of Delivery fees) ---------------------------------
+
+/** 135: Settings › Routing. */
+export function getRouting(): Promise<RoutingSettingsDTO> {
+  return api.get<RoutingSettingsDTO>("/admin/v1/delivery/routing")
+}
+export function putRouting(body: RoutingSettingsDTO): Promise<RoutingSettingsDTO> {
+  return api.put<RoutingSettingsDTO>("/admin/v1/delivery/routing", body)
+}
 
 export function getSettings(): Promise<DeliverySettingsDTO> {
   return api.get<DeliverySettingsDTO>("/admin/v1/delivery/settings")

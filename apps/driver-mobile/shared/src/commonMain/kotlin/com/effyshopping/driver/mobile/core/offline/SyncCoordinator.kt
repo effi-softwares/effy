@@ -24,7 +24,7 @@ import kotlinx.io.IOException
  * Outcomes per action:
  *  - **2xx** (applied, or a benign idempotent no-op) → remove from the queue.
  *  - **Network down again** → stop the drain; keep this and the rest for the next trigger.
- *  - **Definitive refusal** (a 4xx that is not network - e.g. the run ended, a validation error) →
+ *  - **Definitive refusal** (a 4xx that is not network - e.g. the route ended, a validation error) →
  *  stop sending it and keep it as **refused** ([OfflineQueue.refused]) so the driver is told:
  *  retrying forever cannot help, and the backend has already decided.
  *
@@ -34,7 +34,7 @@ import kotlinx.io.IOException
 class SyncCoordinator(
     private val client: HttpClient,
     private val queue: OfflineQueue,
-    /** Proofs saved with no signal (backlog B3). Sent after the queue, so a drop's "arrived" lands first. */
+    /** Pictures saved with no signal (backlog B3). Sent after the queue, so a stop's "arrived" lands first. */
     private val proofs: ProofOutbox? = null,
     private val sendProofs: suspend () -> Unit = {},
     /**
@@ -93,11 +93,6 @@ class SyncCoordinator(
                 AppError.Conflict -> Result.Applied
                 // Auth loss: stop trying (the session gate will handle re-auth); keep queued.
                 AppError.Unauthenticated -> Result.Offline
-                // Refused because its round has not opened: Early, not wrong. It can only be
-                // here if the phone's clock ran ahead of the server's when the driver acted offline.
-                // Kept, in order, and tried again on the next flush. Before 072 named this case it
-                // would have arrived as Conflict and been dropped as "already applied".
-                is AppError.NotOpenYet -> Result.Offline
                 else -> Result.Dead // NotFound / Validation / Forbidden - a definitive refusal.
             }
         } catch (e: IOException) {

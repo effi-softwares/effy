@@ -96,30 +96,37 @@ export async function tellWarehousesCancelled(db: Queryable, orderId: string, ex
   }
 }
 
-/** 21: a delivery attempt failed. Once per attempt. */
-export async function tellDeliveryFailed(db: Queryable, failureId: string): Promise<void> {
+/** 135: a drop failed (`delivery_attempt`); it is tried again on the next delivery day. Once per attempt. */
+export async function tellDeliveryFailed(db: Queryable, attemptId: string): Promise<void> {
   const r = (
     await db.query<{ order_id: string | null }>(
-      `SELECT rs.order_id::text AS order_id
-         FROM public.delivery_attempt_failure f JOIN public.round_stop rs ON rs.id = f.stop_id
-        WHERE f.id = $1`,
-      [failureId],
+      `SELECT a.order_id::text AS order_id FROM public.delivery_attempt a WHERE a.id = $1`,
+      [attemptId],
     )
   ).rows[0];
   if (!r?.order_id) return;
   const who = await customerOf(db, r.order_id);
   if (!who) return;
   await notify(db, {
-    type: "order_delivery_failed", recipients: [who], subject: { entityId: failureId, orderId: r.order_id },
-    dedupeScope: failureId, channels: BOTH,
+    type: "order_delivery_failed", recipients: [who], subject: { entityId: attemptId, orderId: r.order_id },
+    dedupeScope: attemptId, channels: BOTH,
   });
 }
 
-/** 22: the order will miss the window it was sold. Once per order: a second miss is not news. */
-export async function tellRunningLate(db: Queryable, orderId: string): Promise<void> {
+/** 135: the order reached the attempts limit - its items are being refunded, the fee kept. Once per order. */
+export async function tellCouldNotDeliver(db: Queryable, orderId: string): Promise<void> {
   const who = await customerOf(db, orderId);
   if (!who) return;
   await notify(db, {
-    type: "order_running_late", recipients: [who], subject: { entityId: orderId }, dedupeScope: orderId, channels: BOTH,
+    type: "order_not_delivered", recipients: [who], subject: { entityId: orderId }, dedupeScope: orderId, channels: BOTH,
+  });
+}
+
+/** 135: the order missed its delivery day (an exception). Once per order and day (`day` is that Effy date). */
+export async function tellRunningLate(db: Queryable, orderId: string, day: string): Promise<number> {
+  const who = await customerOf(db, orderId);
+  if (!who) return 0;
+  return notify(db, {
+    type: "order_running_late", recipients: [who], subject: { entityId: orderId }, dedupeScope: `late:${orderId}:${day}`, channels: BOTH,
   });
 }

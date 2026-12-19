@@ -819,7 +819,7 @@ data class OrderDeliveryDTO (
  *
  * What a customer is charged, in lines summing exactly to `totalAmount`; zero lines are
  * omitted. Nothing else: no distance, band, weight or plan, so nobody can work out where
- * the hub is or how pricing works.
+ * the pricing point is or how pricing works.
  *
  * One `courier` line (and `free_delivery` when its plan makes it free).
  *
@@ -1927,6 +1927,7 @@ data class OrderPromotionDTO (
 enum class OrderStage(val value: String) {
     @SerialName("attempt_failed") AttemptFailed("attempt_failed"),
     @SerialName("confirmed") Confirmed("confirmed"),
+    @SerialName("could_not_deliver") CouldNotDeliver("could_not_deliver"),
     @SerialName("delivered") Delivered("delivered"),
     @SerialName("on_the_way") OnTheWay("on_the_way"),
     @SerialName("packing") Packing("packing"),

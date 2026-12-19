@@ -17,25 +17,25 @@ class AnalyticsEventDriftTest {
         "push_permission_denied",
         "notification_opened",
         "driver_duty_toggled",
-        "collection_run_opened",
-        "shop_stop_collected",
-        "hub_checked_in",
-        "delivery_run_opened",
-        "drop_completed",
+        "route_opened",
+        "pickup_completed",
+        "drop_delivered",
+        "drop_failed",
+        "location_permission",
     )
 
     private val allEvents: List<AnalyticsEvent> = listOf(
         AnalyticsEvent.ScreenViewed("today"),
         AnalyticsEvent.DutyToggled(true),
-        AnalyticsEvent.CollectionRunOpened("r1"),
-        AnalyticsEvent.ShopStopCollected("r1"),
-        AnalyticsEvent.HubCheckedIn("r1"),
-        AnalyticsEvent.DeliveryRunOpened("r2"),
-        AnalyticsEvent.DropCompleted("delivery_code"),
+        AnalyticsEvent.RouteOpened("r1"),
+        AnalyticsEvent.PickupCompleted(1),
+        AnalyticsEvent.DropDelivered("photo"),
+        AnalyticsEvent.DropFailed("nobody_home"),
+        AnalyticsEvent.LocationPermission(true),
         AnalyticsEvent.PushPermissionPrompted,
         AnalyticsEvent.PushPermissionGranted,
         AnalyticsEvent.PushPermissionDenied,
-        AnalyticsEvent.NotificationOpened("run_assigned"),
+        AnalyticsEvent.NotificationOpened("route_assigned"),
     )
 
     @Test

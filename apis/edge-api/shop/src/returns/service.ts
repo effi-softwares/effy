@@ -1,7 +1,8 @@
-// Returned bags (134 B-12): the scan and the list. A package complete again is announced so spec C can put its order on
-// its next delivery day (C-15).
+// Returned bags (134 B-12): the scan and the list. 135 (C-15): a package complete again puts its order on its next
+// delivery day in the same transaction (afterReturnScan); after commit the customer, the warehouse, Dispatch and the
+// drivers whose return stops closed are told.
 import { emitMetric, metricNamespace } from "@effy/edge-shared";
-import { announceMoves } from "@effy/edge-shared/live";
+import { announceDispatch, announceMoves, announceOrder } from "@effy/edge-shared/live";
 import type { LabelReadDTO, ReturnScanResultDTO, ShopReturnsDTO } from "@effy/shared-types";
 
 import { FulfillmentError } from "../fulfillments/types";
@@ -19,10 +20,12 @@ export async function scan(
     throw new FulfillmentError("validation", "scan at least one bag", [{ field: "reads", message: "one to 200 reads" }]);
   }
   const changeId = typeof body.changeId === "string" && UUID.test(body.changeId) ? body.changeId : crypto.randomUUID();
-  const out = await repo.scanReturns(actor.shopId, actor.staffId, changeId, reads);
+  const { results: out, after } = await repo.scanReturns(actor.shopId, actor.staffId, changeId, reads);
   for (const r of out) emitMetric(metricNamespace(), "BagsReturned", 1, { outcome: r.outcome });
   const done = [...new Set(out.map((r) => r.completedPackageId).filter((x): x is string => x !== null))];
   if (done.length > 0) await announceMoves(done.map((fulfillmentId) => ({ fulfillmentId, from: "returning" })));
+  for (const r of after.retried) await announceOrder(r.orderId, { shops: false });
+  if (done.length > 0 || after.driverIds.length > 0) await announceDispatch(after.driverIds);
   return { reads: out.map(({ completedPackageId: _c, ...r }) => r) };
 }
 
@@ -34,7 +37,7 @@ export async function list(shopId: string): Promise<ShopReturnsDTO> {
     })),
     recent: recent.map((r) => ({
       fulfillmentId: r.fulfillment_id, orderNumber: r.order_number, attempt: r.attempt, returnedAt: r.returned_at.toISOString(),
-      next: r.status === "could_not_deliver" ? "dispose" : "retry",
+      next: r.status === "could_not_deliver" || r.could_not_deliver ? "dispose" : "retry",
     })),
   };
 }

@@ -17,7 +17,8 @@ function sourceFiles(dir: string): string[] {
     if (name === "node_modules" || name === "dist" || name.startsWith(".")) return [];
     const p = join(dir, name);
     if (statSync(p).isDirectory()) return sourceFiles(p);
-    return p.endsWith(".ts") && !p.endsWith(".test.ts") ? [p] : [];
+    // Test fixtures (src/testing) write rows directly and ship in no service.
+    return p.endsWith(".ts") && !p.endsWith(".test.ts") && !p.includes("/src/testing/") ? [p] : [];
   });
 }
 

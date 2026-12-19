@@ -10,6 +10,34 @@ import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
+ * `POST /driver/v1/stops/{stopId}/arrive`.
+ */
+@Serializable
+data class ArriveRequest (
+    @SerialName("changeId")
+    val changeID: String,
+
+    val location: DriverLocationDTO? = null
+)
+
+/**
+ * Where the phone was, as the app read it. Sent with every step and on its own while on
+ * duty (`POST /driver/v1/location`).
+ */
+@Serializable
+data class DriverLocationDTO (
+    val accuracyM: Long? = null,
+
+    /**
+     * When the phone read it (ISO).
+     */
+    val at: String,
+
+    val lat: Double,
+    val lng: Double
+)
+
+/**
  * PUT /driver/v1/avatar: answered with the fresh `DriverMeDTO`.
  */
 @Serializable
@@ -17,62 +45,42 @@ data class AvatarRequest (
     val avatar: String
 )
 
+/**
+ * The proof a drop is closed with.
+ */
 @Serializable
-data class CollectRequest (
+data class DeliverProofDTO (
+    val code: String? = null,
+    val mediaKey: String? = null,
+    val method: ProofMethod,
+    val note: String? = null
+)
+
+@Serializable
+enum class ProofMethod(val value: String) {
+    @SerialName("code") Code("code"),
+    @SerialName("contactless") Contactless("contactless"),
+    @SerialName("photo") Photo("photo"),
+    @SerialName("signature") Signature("signature");
+}
+
+/**
+ * `POST /driver/v1/stops/{stopId}/deliver`.
+ */
+@Serializable
+data class DeliverRequest (
     @SerialName("changeId")
     val changeID: String,
 
-    val missingParcels: List<ParcelMissing>? = null,
+    val location: DriverLocationDTO? = null,
 
     /**
-     * Every package the driver was shown at this stop, with its outcome, in one request. Only
-     * what is named is settled: an unnamed package stays waiting and the stop stays open
-     * (`CollectResponse.remaining`).
+     * Per bag (scan | typed | manual); a bag not named is handed over `manual`.
      */
-    val packages: List<Package>,
-
     val parcels: List<ParcelHandover>? = null,
-    val reads: List<LabelReadDTO>? = null
+
+    val proof: DeliverProofDTO
 )
-
-@Serializable
-data class ParcelMissing (
-    val note: String? = null,
-    val parcelCode: String? = null,
-
-    @SerialName("parcelId")
-    val parcelID: String? = null,
-
-    val reason: ParcelMissingReason
-)
-
-/**
- * Why a bag was not handed over at a step. `other` needs a note.
- */
-@Serializable
-enum class ParcelMissingReason(val value: String) {
-    @SerialName("damaged") Damaged("damaged"),
-    @SerialName("not_at_hub") NotAtHub("not_at_hub"),
-    @SerialName("not_at_shop") NotAtShop("not_at_shop"),
-    @SerialName("not_in_van") NotInVan("not_in_van"),
-    @SerialName("other") Other("other"),
-    @SerialName("wrong_temperature") WrongTemperature("wrong_temperature");
-}
-
-@Serializable
-data class Package (
-    val note: String? = null,
-    val outcome: Outcome,
-
-    @SerialName("packageId")
-    val packageID: String
-)
-
-@Serializable
-enum class Outcome(val value: String) {
-    @SerialName("not_available") NotAvailable("not_available"),
-    @SerialName("picked_up") PickedUp("picked_up");
-}
 
 @Serializable
 data class ParcelHandover (
@@ -94,496 +102,14 @@ enum class HandoverMethod(val value: String) {
     @SerialName("typed") Typed("typed");
 }
 
-/**
- * One read as the client made and judged it. `clientReadId` makes an offline replay record
- * once; `deviceAt` is when it happened on the device, kept however late it arrives.
- */
 @Serializable
-data class LabelReadDTO (
-    val appVersion: String? = null,
-
-    @SerialName("clientReadId")
-    val clientReadID: String,
-
-    val deviceAt: String,
-
-    @SerialName("deviceId")
-    val deviceID: String? = null,
-
-    val method: ReadMethod,
-    val outcome: ReadOutcome,
-    val parcelCode: String? = null,
-    val raw: String
-)
-
-/**
- * How a read was made. A bag ticked by hand is not a read: it is a hand-over with method
- * `manual`.
- */
-@Serializable
-enum class ReadMethod(val value: String) {
-    @SerialName("scan") Scan("scan"),
-    @SerialName("typed") Typed("typed");
-}
-
-/**
- * What a read means, everywhere. `not_found` is decided by the server only.
- */
-@Serializable
-enum class ReadOutcome(val value: String) {
-    @SerialName("accepted") Accepted("accepted"),
-    @SerialName("already_counted") AlreadyCounted("already_counted"),
-    @SerialName("belongs_elsewhere") BelongsElsewhere("belongs_elsewhere"),
-    @SerialName("cancelled") Cancelled("cancelled"),
-    @SerialName("not_a_label") NotALabel("not_a_label"),
-    @SerialName("not_found") NotFound("not_found"),
-    @SerialName("not_on_this_work") NotOnThisWork("not_on_this_work"),
-    @SerialName("voided") Voided("voided");
-}
-
-@Serializable
-data class CollectResponse (
-    /**
-     * How many were collected and declared not available by this call.
-     */
-    val collected: Long? = null,
-
-    val notAvailable: Long? = null,
-
-    /**
-     * Packages on the stop this request did not name (added meanwhile); when above 0 the stop
-     * stays open and the app re-reads it.
-     */
-    val remaining: Long? = null,
-
-    val status: CollectResponseStatus
-)
-
-@Serializable
-enum class CollectResponseStatus(val value: String) {
-    @SerialName("collected") Collected("collected");
-}
-
-/**
- * POST /driver/v1/collection/runs/{runId}/stops/{stopId}/issue: report a missing or short
- * package.
- */
-@Serializable
-data class CollectionIssueRequest (
-    @SerialName("changeId")
-    val changeID: String,
-
-    val kind: CollectionIssueKind,
-    val note: String? = null,
-
-    @SerialName("shopFulfillmentId")
-    val shopFulfillmentID: String? = null
-)
-
-@Serializable
-enum class CollectionIssueKind(val value: String) {
-    @SerialName("short") KindShort("short"),
-    @SerialName("missing") Missing("missing");
-}
-
-@Serializable
-data class CollectionPackage (
-    /**
-     * Who takes it from the hub: an Effy driver or a courier.
-     */
-    val deliveredBy: DeliveredBy,
-
-    val destinationSuburb: String,
-
-    /**
-     * This package's own lines.
-     */
-    val items: List<ManifestLine>,
-
-    /**
-     * The code on this package's label (`EFY1:<code>`): bag 1's.
-     */
-    val packageCode: String,
-
-    /**
-     * The package's own id, as `CollectRequest.packages[].packageId` names it.
-     */
-    @SerialName("packageId")
-    val packageID: String,
-
-    /**
-     * The package's live bags ("Bag n of N"); every step accounts for every bag.
-     */
-    val parcels: List<ParcelDTO>,
-
-    val ref: String,
-    val summary: ClassSummary,
-
-    /**
-     * The day and window an Effy parcel is for, in the server's words; null when none.
-     */
-    val windowLabel: String? = null
-)
-
-/**
- * Who takes it from the hub: an Effy driver or a courier.
- */
-@Serializable
-enum class DeliveredBy(val value: String) {
-    @SerialName("courier") Courier("courier"),
-    @SerialName("effy") Effy("effy");
-}
-
-@Serializable
-data class ManifestLine (
-    /**
-     * False when the shop supplied none of this line. Shown as "not included", never hidden.
-     */
-    val included: Boolean,
-
-    val name: String,
-    val orderedQty: Long,
-
-    /**
-     * The quantity in the bag: what the shop gathered (less than `orderedQty` when
-     * part-supplied, 0 when not supplied).
-     */
-    val qty: Long,
-
-    val temperatureClass: TemperatureClass
-)
-
-/**
- * How an item must be carried, in the driver's words (the catalogue's `ambient` is shown
- * "Normal").
- */
-@Serializable
-enum class TemperatureClass(val value: String) {
-    @SerialName("chilled") Chilled("chilled"),
-    @SerialName("frozen") Frozen("frozen"),
-    @SerialName("normal") Normal("normal");
-}
-
-/**
- * A live parcel as every surface sees it. `of` = this package's live bags.
- */
-@Serializable
-data class ParcelDTO (
-    val code: String,
-    val of: Long,
-
-    @SerialName("parcelId")
-    val parcelID: String,
-
-    val seq: Long,
-    val zone: ParcelZone
-)
-
-@Serializable
-enum class ParcelZone(val value: String) {
-    @SerialName("ambient") Ambient("ambient"),
-    @SerialName("chilled") Chilled("chilled"),
-    @SerialName("frozen") Frozen("frozen");
-}
-
-/**
- * Units in the bag per class, counting only supplied lines. Every field is present; clients
- * omit zeros.
- *
- * The sum of `packages[].summary`.
- *
- * The drop's total across its packages, so cold goods show in the list.
- */
-@Serializable
-data class ClassSummary (
-    val chilled: Long,
-    val frozen: Long,
-    val normal: Long
-)
-
-/**
- * GET /driver/v1/collection/runs/{runId}.
- */
-@Serializable
-data class DriverCollectionRunDTO (
-    /**
-     * When collecting must be finished.
-     */
-    val deadlineAt: String,
-
-    val dueLabel: String,
-
-    /**
-     * Where each package goes at the hub, in the platform's words, so the hub scan can say it
-     * offline.
-     */
-    val hubSort: List<HubSortInstruction>,
-
-    /**
-     * The run map.
-     */
-    val map: RunMapDTO? = null,
-
-    /**
-     * When this round opens; `null` = open.
-     */
-    val opening: RoundOpening? = null,
-
-    @SerialName("runId")
-    val runID: String,
-
-    /**
-     * The run's stage and its words.
-     */
-    val stage: String? = null,
-
-    val stageLabel: String? = null,
-    val status: String,
-    val stops: List<CollectionStopSummary>
-)
-
-/**
- * One package's hub instruction. `label` is the whole line: "LOAD NOW · Today 4–6 pm".
- */
-@Serializable
-data class HubSortInstruction (
-    /**
-     * `load_now` | `shelve` | `courier_bay` (`HubSortKind`), a string on the wire so a new kind
-     * cannot break the read; an unknown kind shows the label.
-     */
-    val kind: String,
-
-    val label: String,
-    val packageCode: String,
-
-    /**
-     * Every bag of this package: each scanned at the hub gets this instruction.
-     */
-    val parcelCodes: List<String>
-)
-
-@Serializable
-data class RunMapDTO (
-    /**
-     * The hub's point, where "Navigate to the hub" goes.
-     */
-    val hub: RunMapPoint? = null,
-
-    /**
-     * In route order: a collection run ends at the hub, a delivery run starts there.
-     */
-    val stops: List<RunMapStop>
-)
-
-/**
- * The run map, decorative: where a run's stops roughly are, for a small schematic. A stop's
- * point is its postcode's place (never a geocoded address or a device position); the hub's
- * is its own. Nothing that orders or assigns work reads it. Stops with no point are left
- * out.
- */
-@Serializable
-data class RunMapPoint (
-    val lat: Double,
-    val lng: Double
-)
-
-@Serializable
-data class RunMapStop (
-    val kind: RunMapStopKind,
-
-    /**
-     * The stop's number in the run's list; null for the hub.
-     */
-    val n: Long? = null,
-
-    val point: RunMapPoint,
-    val status: RunMapStopStatus
-)
-
-@Serializable
-enum class RunMapStopKind(val value: String) {
-    @SerialName("customer") Customer("customer"),
-    @SerialName("hub") Hub("hub"),
-    @SerialName("shop") Shop("shop");
-}
-
-@Serializable
-enum class RunMapStopStatus(val value: String) {
-    @SerialName("done") Done("done"),
-    @SerialName("next") Next("next"),
-    @SerialName("todo") Todo("todo");
-}
-
-/**
- * When a round opens. Sent only for a round not yet open (the server judges by its own
- * clock), so a wrong phone clock cannot lock an open round.
- */
-@Serializable
-data class RoundOpening (
-    /**
-     * The instant, ISO 8601, which the app's clock is compared with to unlock by itself.
-     */
-    val at: String,
-
-    /**
-     * The same moment in words, Melbourne time. The app never formats a time.
-     */
-    val label: String
-)
-
-@Serializable
-data class CollectionStopSummary (
-    /**
-     * The shop's address for the device's maps app (never a position). Null when not yet
-     * recorded, which back-office readiness reports; the driver is told it is missing.
-     */
-    val address: String? = null,
-
-    val packageCount: Long,
-
-    /**
-     * The stop's live bags, each with its own code ("Bag n of N"), for matching a scan offline.
-     */
-    val parcels: List<ParcelDTO>,
-
-    val sequence: Long,
-    val shopCode: String,
-    val shopName: String,
-    val status: CollectionStopStatus,
-
-    @SerialName("stopId")
-    val stopID: String
-)
-
-@Serializable
-enum class CollectionStopStatus(val value: String) {
-    @SerialName("assigned") Assigned("assigned"),
-    @SerialName("collected") Collected("collected"),
-    @SerialName("short") CollectionStopStatusShort("short"),
-    @SerialName("en_route") EnRoute("en_route");
-}
-
-/**
- * GET /driver/v1/collection/runs/{runId}/stops/{stopId}: a shop stop and its packages.
- */
-@Serializable
-data class CollectionStopDTO (
-    /**
-     * See `CollectionStopSummary.address`.
-     */
-    val address: String? = null,
-
-    /**
-     * When this stop's round opens; `null` = open. Collecting is refused before then.
-     */
-    val opening: RoundOpening? = null,
-
-    val packages: List<CollectionPackage>,
-    val shopCode: String,
-    val shopName: String,
-    val status: CollectionStopStatus,
-
-    @SerialName("stopId")
-    val stopID: String
-)
-
-/**
- * POST /driver/v1/delivery/drops/{dropId}/contact: masked relay (capability-flagged).
- */
-@Serializable
-data class ContactRequest (
-    @SerialName("changeId")
-    val changeID: String,
-
-    val mode: Mode
-)
-
-@Serializable
-enum class Mode(val value: String) {
-    @SerialName("call") Call("call"),
-    @SerialName("message") Message("message");
-}
-
-@Serializable
-data class ContactResponse (
-    val maskedChannel: String
-)
-
-/**
- * GET /driver/v1/delivery/drops/{dropId}.
- */
-@Serializable
-data class DeliveryDropDTO (
-    val addressFull: String,
-    val customerName: String,
-
-    /**
-     * The customer's checkout phone, for calling from the door: sent only while the drop is
-     * open and only to the round's own driver; never in history or run lists.
-     */
-    val customerPhone: String? = null,
-
-    /**
-     * The window the customer was sold. Due and late are derived by the app from the clock,
-     * never sent.
-     */
-    val deliveryWindow: DeliveryWindow? = null,
-
-    @SerialName("dropId")
-    val dropID: String,
-
-    /**
-     * How the customer asked for the order to be handed over, or null. A request, not a
-     * constraint: the app says it and leads the proof chooser with it, but never removes a way
-     * of completing the drop.
-     */
+data class DeliveryInstructionsDTO (
     val handover: HandoverPreference? = null,
 
     /**
-     * The customer's note to the driver, verbatim plain text; null when they wrote none.
+     * Plain text, already normalised; never interpreted as markup.
      */
-    val instructions: String? = null,
-
-    /**
-     * The van has been loaded with this drop; until then nothing on it can be done.
-     */
-    val loaded: Boolean? = null,
-
-    /**
-     * When this drop's round opens; `null` = open. Every action is refused before then.
-     */
-    val opening: RoundOpening? = null,
-
-    val orderRef: String,
-    val packages: List<DropPackageRef>,
-    val status: DeliveryDropStatus,
-
-    /**
-     * The sum of `packages[].summary`.
-     */
-    val summary: ClassSummary,
-
-    /**
-     * The same window as a ready-made label in Melbourne time ("5 pm – 7 pm"), so the app never
-     * formats a time.
-     */
-    val window: String? = null
-)
-
-/**
- * A delivery window, as two instants.
- */
-@Serializable
-data class DeliveryWindow (
-    /**
-     * ISO-8601 instant.
-     */
-    val endAt: String,
-
-    /**
-     * ISO-8601 instant.
-     */
-    val startAt: String
+    val note: String? = null
 )
 
 /**
@@ -600,83 +126,64 @@ enum class HandoverPreference(val value: String) {
 }
 
 /**
- * One physical package at a drop, in a stable order the app labels by position ("Package 1
- * of 2"). A package is one shop's portion, so it carries no shop id, name or code, and
- * never may.
+ * A drop's address, while the route is live; history shows the suburb only.
  */
 @Serializable
-data class DropPackageRef (
-    val fromShopCount: Long,
-    val items: List<ManifestLine>,
+data class DropAddressDTO (
+    val customerName: String,
 
     /**
-     * The code on this package's label (`EFY1:<code>`): bag 1's.
+     * One line, as the customer gave it.
      */
-    val packageCode: String,
+    val full: String,
 
     /**
-     * The package's live bags ("Bag n of N"); every step accounts for every bag.
+     * The checkout phone, for calling from the door; only on a live route.
      */
-    val parcels: List<ParcelDTO>,
+    val phone: String? = null,
 
-    val ref: String,
-    val summary: ClassSummary
+    val postcode: String,
+    val suburb: String
 )
 
 @Serializable
-enum class DeliveryDropStatus(val value: String) {
-    @SerialName("arrived") Arrived("arrived"),
-    @SerialName("delivered") Delivered("delivered"),
-    @SerialName("en_route") EnRoute("en_route"),
-    @SerialName("failed") Failed("failed"),
-    @SerialName("out_for_delivery") OutForDelivery("out_for_delivery"),
-    @SerialName("staged") Staged("staged");
-}
+data class DropBagDTO (
+    val code: String,
+
+    @SerialName("parcelId")
+    val parcelID: String,
+
+    val storage: ParcelZone
+)
 
 @Serializable
-data class DeliveryDropSummary (
-    /**
-     * When and how a finished drop was finished: the proof method or the failure reason.
-     */
-    val completedAt: String? = null,
+enum class ParcelZone(val value: String) {
+    @SerialName("ambient") Ambient("ambient"),
+    @SerialName("chilled") Chilled("chilled"),
+    @SerialName("frozen") Frozen("frozen");
+}
 
-    val customerSuburb: String,
-
-    /**
-     * The same window as instants, so the app can say Due and Late as the clock moves.
-     */
-    val deliveryWindow: DeliveryWindow? = null,
-
-    @SerialName("dropId")
-    val dropID: String,
-
-    val failureReason: DeliveryFailureReason? = null,
-    val orderRef: String,
-    val packageCount: Long,
+/**
+ * What happened at a drop: delivered (how) or failed (why). Null while it is open.
+ */
+@Serializable
+data class DropOutcomeDTO (
+    val at: String,
 
     /**
-     * The drop's live bags ("Bag n of N"), for matching a scan offline.
+     * `delivered` | `failed`.
      */
-    val parcels: List<ParcelDTO>,
-
-    val proofMethod: ProofMethod? = null,
-    val sequence: Long,
-    val status: DeliveryDropStatus,
+    val kind: String,
 
     /**
-     * The street line, for the run list ("5 Faraday St"); null when the address has none.
+     * Delivered: how.
      */
-    val street: String? = null,
+    val method: ProofMethod? = null,
 
     /**
-     * The drop's total across its packages, so cold goods show in the list.
+     * Failed: why.
      */
-    val summary: ClassSummary,
-
-    /**
-     * The window as a ready-made label, e.g. "5 pm – 7 pm" (Melbourne time).
-     */
-    val window: String? = null
+    val reason: DeliveryFailureReason? = null
 )
 
 @Serializable
@@ -688,167 +195,13 @@ enum class DeliveryFailureReason(val value: String) {
     @SerialName("wrong_address") WrongAddress("wrong_address");
 }
 
-@Serializable
-enum class ProofMethod(val value: String) {
-    @SerialName("code") Code("code"),
-    @SerialName("contactless") Contactless("contactless"),
-    @SerialName("photo") Photo("photo"),
-    @SerialName("signature") Signature("signature");
-}
-
 /**
- * GET /driver/v1/delivery/runs/{runId}.
- */
-@Serializable
-data class DeliveryRunDTO (
-    /**
-     * The end of the delivery window, or of the day where there is none.
-     */
-    val deadlineAt: String,
-
-    val drops: List<DeliveryDropSummary>,
-    val dueLabel: String,
-
-    /**
-     * The run map.
-     */
-    val map: RunMapDTO? = null,
-
-    /**
-     * When this round opens; `null` = open.
-     */
-    val opening: RoundOpening? = null,
-
-    @SerialName("runId")
-    val runID: String,
-
-    /**
-     * The run's stage and its words.
-     */
-    val stage: String? = null,
-
-    val stageLabel: String? = null,
-    val status: String,
-
-    /**
-     * Parcels from failed drops on this run, still with the driver, to be checked back in at
-     * the hub; `null` when none.
-     */
-    val toReturn: ParcelsToReturn? = null
-)
-
-/**
- * What a driver still has to bring back to the hub from a delivery run's failed drops.
- */
-@Serializable
-data class ParcelsToReturn (
-    val count: Long,
-
-    /**
-     * Order numbers only: no address, no customer.
-     */
-    val orders: List<String>,
-
-    /**
-     * Each parcel for the Return to hub screen: its ref, where it was for and why it came back.
-     */
-    val parcels: List<ReturnParcel>,
-
-    @SerialName("runId")
-    val runID: String
-)
-
-@Serializable
-data class ReturnParcel (
-    val packageCode: String,
-
-    /**
-     * The package's live bags ("Bag n of N"); every step accounts for every bag.
-     */
-    val parcels: List<ParcelDTO>,
-
-    /**
-     * "8 Scotchmer St, Fitzroy North".
-     */
-    val place: String? = null,
-
-    val reason: DeliveryFailureReason? = null,
-    val ref: String
-)
-
-/**
- * POST /driver/v1/delivery/drops/{dropId}/fail.
- */
-@Serializable
-data class DropFailRequest (
-    /**
-     * Pilot fix 26: the driver called the customer before giving up.
-     */
-    val calledCustomer: Boolean? = null,
-
-    @SerialName("changeId")
-    val changeID: String,
-
-    /**
-     * Pilot fix 26: an optional photo of the door, uploaded first through the proof presign
-     * (`proof/<dropId>/…`).
-     */
-    val mediaKey: String? = null,
-
-    val note: String? = null,
-    val reason: DeliveryFailureReason
-)
-
-@Serializable
-data class DropFailResponse (
-    val status: DropFailResponseStatus
-)
-
-@Serializable
-enum class DropFailResponseStatus(val value: String) {
-    @SerialName("failed") Failed("failed");
-}
-
-/**
- * POST /driver/v1/delivery/drops/{dropId}/status.
- */
-@Serializable
-data class DropStatusRequest (
-    @SerialName("changeId")
-    val changeID: String,
-
-    /**
-     * `out_for_delivery` is written only by loading the van.
-     */
-    val to: To
-)
-
-/**
- * `out_for_delivery` is written only by loading the van.
- */
-@Serializable
-enum class To(val value: String) {
-    @SerialName("arrived") Arrived("arrived"),
-    @SerialName("en_route") EnRoute("en_route");
-}
-
-@Serializable
-data class DropStatusResponse (
-    val status: DeliveryDropStatus
-)
-
-/**
- * POST /driver/v1/duty
+ * POST /driver/v1/duty. Going off duty is refused (409 `route_unfinished`) while the driver
+ * has bags on board or an open return stop; with a route not yet started it succeeds and
+ * the route goes back to dispatch (135).
  */
 @Serializable
 data class DutyRequest (
-    /**
-     * "I have seen what I am carrying and I am going off duty anyway." Going off duty with
-     * packages in the van is refused (409, naming every package) until this is set: a shift
-     * cannot end silently on goods.
-     */
-    val acknowledgeHeldPackages: Boolean? = null,
-
     @SerialName("changeId")
     val changeID: String,
 
@@ -880,242 +233,109 @@ enum class DriverDutyStatus(val value: String) {
 }
 
 /**
- * GET /driver/v1/history.
+ * `POST /driver/v1/stops/{stopId}/fail`.
  */
 @Serializable
-data class HistoryDTO (
-    val days: List<HistoryDay>
+data class FailRequest (
+    @SerialName("changeId")
+    val changeID: String,
+
+    val location: DriverLocationDTO? = null,
+
+    /**
+     * Required for `other`; at most 500.
+     */
+    val note: String? = null,
+
+    /**
+     * Required unless `other`: the door, from the proof presign.
+     */
+    val photoKey: String? = null,
+
+    val reason: DeliveryFailureReason
 )
 
 @Serializable
-data class HistoryDay (
+data class DriverHistoryDTO (
+    val days: List<DriverHistoryDayDTO>,
+
+    /**
+     * Pass as `before` for older days; null at the end.
+     */
+    val nextBefore: String? = null
+)
+
+/**
+ * `GET /driver/v1/history?before=`: days of routes, newest first.
+ */
+@Serializable
+data class DriverHistoryDayDTO (
     val date: String,
-    val drops: List<HistoryDropRow>,
-    val runs: List<HistoryRunRow>
-)
-
-@Serializable
-data class HistoryDropRow (
-    val completedAt: String,
-    val customerSuburb: String,
-
-    @SerialName("dropId")
-    val dropID: String,
-
-    /**
-     * Set for a drop that was not delivered (its parcels went back to the hub).
-     */
-    val failureReason: DeliveryFailureReason? = null,
-
-    val orderRef: String,
-    val proofCaptured: Boolean,
-    val proofMethod: ProofMethod? = null,
-
-    /**
-     * The street line, how it was handed over, and for a drop that came back, why.
-     */
-    val street: String? = null
-)
-
-@Serializable
-data class HistoryRunRow (
-    val completedAt: String? = null,
-
-    /**
-     * Packages on the run, and a delivery run's window in words.
-     */
-    val packageCount: Long? = null,
-
-    @SerialName("runId")
-    val runID: String,
-
-    val stopCount: Long,
-    val type: DriverRunType,
-    val window: String? = null
+    val routes: List<DriverRouteSummaryDTO>
 )
 
 /**
- * The two kinds of work a driver run can be (back-office reads it too). Work is typed
- * tasks, not roles: one driver often runs a collection round and then a delivery round in a
- * shift.
+ * A route in a list: Today's finished routes and history.
  */
 @Serializable
-enum class DriverRunType(val value: String) {
-    @SerialName("collection") Collection("collection"),
-    @SerialName("delivery") Delivery("delivery");
-}
+data class DriverRouteSummaryDTO (
+    val date: String,
+    val delivered: Long,
+    val failed: Long,
 
-/**
- * GET /driver/v1/history/{kind}/{id}.
- */
-@Serializable
-data class HistoryDetailDTO (
-    val addressFull: String? = null,
+    @SerialName("lengthKm")
+    val lengthKM: Double,
 
-    /**
-     * Why a drop came back to the hub.
-     */
-    val failureReason: DeliveryFailureReason? = null,
+    val minutes: Long,
+    val removed: Long,
 
-    /**
-     * A run's map (every stop done), and its window in words.
-     */
-    val map: RunMapDTO? = null,
+    @SerialName("routeId")
+    val routeID: String,
 
-    val orderRef: String? = null,
-
-    /**
-     * A drop's packages, and the window it was sold.
-     */
-    val packageCount: Long? = null,
-
-    val packages: List<DropPackageRef>,
-    val proof: Proof? = null,
-
-    /**
-     * For a run: its stops in order, each with how it ended. Absent for a drop.
-     */
-    val stops: List<HistoryStop>? = null,
-
-    val timeline: List<TimelineEntry>,
-    val window: String? = null
-)
-
-@Serializable
-data class Proof (
-    val capturedAt: String,
-
-    /**
-     * The file was deleted with the customer's account (122); how and when it was delivered
-     * stays.
-     */
-    val mediaRemoved: Boolean,
-
-    @SerialName("mediaUrl")
-    val mediaURL: String? = null,
-
-    val method: ProofMethod,
-    val note: String? = null
-)
-
-/**
- * One stop of a finished run, as History lists it. No money, no customer name.
- */
-@Serializable
-data class HistoryStop (
-    val completedAt: String? = null,
-
-    /**
-     * Why a drop came back to the hub.
-     */
-    val failureReason: DeliveryFailureReason? = null,
-
-    val kind: PurpleKind,
-    val proofMethod: ProofMethod? = null,
-    val sequence: Long,
-    val status: PurpleStatus,
-
-    @SerialName("stopId")
-    val stopID: String,
-
-    /**
-     * The shop's name, the drop's street and suburb, or "Hub check-in".
-     */
-    val title: String
-)
-
-@Serializable
-enum class PurpleKind(val value: String) {
-    @SerialName("drop") Drop("drop"),
-    @SerialName("hub") Hub("hub"),
-    @SerialName("shop") Shop("shop");
-}
-
-@Serializable
-enum class PurpleStatus(val value: String) {
-    @SerialName("done") Done("done"),
-    @SerialName("skipped") Skipped("skipped");
-}
-
-@Serializable
-data class TimelineEntry (
-    val at: String,
+    val runTime: String? = null,
     val status: String
 )
 
 /**
- * POST /driver/v1/hub/checkin
+ * One stop of a past route: suburb only, never a full address.
  */
 @Serializable
-data class HubCheckinRequest (
-    @SerialName("changeId")
-    val changeID: String,
-
-    val missingParcels: List<ParcelMissing>? = null,
-    val parcels: List<ParcelHandover>? = null,
-    val reads: List<LabelReadDTO>? = null,
-
-    @SerialName("runId")
-    val runID: String
-)
-
-@Serializable
-data class HubCheckinResponse (
-    /**
-     * Parcels a courier takes from the hub.
-     */
-    val courierCount: Long,
+data class DriverHistoryStopDTO (
+    val arrivedAt: String? = null,
+    val finishedAt: String? = null,
+    val kind: String,
+    val orderNumber: String? = null,
+    val outcome: DropOutcomeDTO? = null,
 
     /**
-     * Parcels Effy delivers, in all and by the day and window each waits for; the driver
-     * classifies nothing. `label` is written by the server ("Today, 4 pm – 6 pm"). A parcel
-     * sold no window has null instants.
+     * Pickup and return: the warehouse name. Drop: the suburb.
      */
-    val effyCount: Long,
-
-    val effyGroups: List<HubCheckinEffyGroup>,
+    val place: String,
 
     /**
-     * Packages declared not in the van at this check-in, now held for dispatch.
+     * A drop's proof can still be seen (180 days).
      */
-    val held: Long? = null,
+    val proofViewable: Boolean,
 
-    /**
-     * When the courier next collects from the hub, in the server's words; null when no courier
-     * parcel or no service.
-     */
-    val nextCourierPickupLabel: String? = null,
+    val seq: Long,
+    val status: StopStatus,
 
-    val scannedTotal: Long
+    @SerialName("stopId")
+    val stopID: String
 )
 
 /**
- * The Effy parcels of one check-in that wait for one day and window.
+ * `pending` → `arrived` → `done`; a drop may end `failed`; a drop or pickup taken off the
+ * route is `removed`.
  */
 @Serializable
-data class HubCheckinEffyGroup (
-    /**
-     * Sold a day with no time.
-     */
-    val anyTime: Boolean? = null,
-
-    val count: Long,
-
-    /**
-     * yyyy-mm-dd (Melbourne) of the window; null for a parcel sold no window.
-     */
-    val date: String? = null,
-
-    /**
-     * True when these go out today (loaded for a delivery round); false means shelved for a
-     * later day. Decided by the server.
-     */
-    val dueToday: Boolean,
-
-    val label: String,
-    val windowEnd: String? = null,
-    val windowStart: String? = null
-)
+enum class StopStatus(val value: String) {
+    @SerialName("arrived") Arrived("arrived"),
+    @SerialName("done") Done("done"),
+    @SerialName("failed") Failed("failed"),
+    @SerialName("pending") Pending("pending"),
+    @SerialName("removed") Removed("removed");
+}
 
 @Serializable
 data class InboxArchiveDTO (
@@ -1247,44 +467,51 @@ data class InboxReadAllDTO (
 )
 
 /**
- * POST /driver/v1/delivery/runs/{runId}/load: the van is loaded; every staged drop goes out.
+ * One read as the client made and judged it. `clientReadId` makes an offline replay record
+ * once; `deviceAt` is when it happened on the device, kept however late it arrives.
  */
 @Serializable
-data class LoadRequest (
-    @SerialName("changeId")
-    val changeID: String,
+data class LabelReadDTO (
+    val appVersion: String? = null,
 
-    val missingParcels: List<ParcelMissing>? = null,
-    val parcels: List<ParcelHandover>? = null,
-    val reads: List<LabelReadDTO>? = null
-)
+    @SerialName("clientReadId")
+    val clientReadID: String,
 
-@Serializable
-data class LoadResponse (
-    val dropsRemoved: Long? = null,
+    val deviceAt: String,
 
-    /**
-     * Packages taken off the run as not loaded, and drops removed because nothing was left.
-     */
-    val held: Long? = null,
+    @SerialName("deviceId")
+    val deviceID: String? = null,
 
-    /**
-     * How many drops this call moved to out for delivery.
-     */
-    val loaded: Long
+    val method: ReadMethod,
+    val outcome: ReadOutcome,
+    val parcelCode: String? = null,
+    val raw: String
 )
 
 /**
- * "Load the van": the run, and what goes in it.
+ * How a read was made. A bag ticked by hand is not a read: it is a hand-over with method
+ * `manual`.
  */
 @Serializable
-data class LoadStep (
-    val dropCount: Long,
-    val packageCount: Long,
+enum class ReadMethod(val value: String) {
+    @SerialName("scan") Scan("scan"),
+    @SerialName("typed") Typed("typed");
+}
 
-    @SerialName("runId")
-    val runID: String
-)
+/**
+ * What a read means, everywhere. `not_found` is decided by the server only.
+ */
+@Serializable
+enum class ReadOutcome(val value: String) {
+    @SerialName("accepted") Accepted("accepted"),
+    @SerialName("already_counted") AlreadyCounted("already_counted"),
+    @SerialName("belongs_elsewhere") BelongsElsewhere("belongs_elsewhere"),
+    @SerialName("cancelled") Cancelled("cancelled"),
+    @SerialName("not_a_label") NotALabel("not_a_label"),
+    @SerialName("not_found") NotFound("not_found"),
+    @SerialName("not_on_this_work") NotOnThisWork("not_on_this_work"),
+    @SerialName("voided") Voided("voided");
+}
 
 /**
  * GET /driver/v1/me: the record-backed identity. Display strings only.
@@ -1297,22 +524,14 @@ data class DriverMeDTO (
     val avatar: String? = null,
 
     val dutyStatus: DriverDutyStatus,
-    val hub: String? = null,
-
-    /**
-     * The hub's street address, as staff typed it (Settings › Hub and runs); null until set.
-     */
-    val hubAddress: String? = null,
-
-    /**
-     * Where "Navigate to the hub" goes: the hub's own point, whatever the run map shows (the
-     * map is left out when a run has too few known places). Null when the hub is not set; the
-     * app then navigates to `hubAddress`.
-     */
-    val hubPoint: RunMapPoint? = null,
-
     val id: String,
     val name: String,
+
+    /**
+     * Their live route today (planned or started), or null (135).
+     */
+    val route: DriverMeRouteDTO? = null,
+
     val vehicle: DriverVehicle,
 
     /**
@@ -1321,13 +540,19 @@ data class DriverMeDTO (
      */
     val vehicleCheck: DriverVehicleCheckState? = null,
 
-    val workEmail: String,
+    val workEmail: String
+)
 
+/**
+ * The driver's live route as `me` names it: its state only; the route itself is `GET
+ * /driver/v1/route`.
+ */
+@Serializable
+data class DriverMeRouteDTO (
     /**
-     * What the driver is cleared to cover, as one line (Today, Help, Account), derived from
-     * their clearances. Null when cleared for nothing, which the app renders as unavailable.
+     * `planned` | `started`.
      */
-    val zone: String? = null
+    val status: String
 )
 
 /**
@@ -1358,6 +583,14 @@ data class DriverVehicleCheckState (
 )
 
 /**
+ * The next run today; null on the wire means "No more runs today".
+ */
+@Serializable
+data class NextRunDTO (
+    val runTime: String
+)
+
+/**
  * `POST /{audience}/v1/notifications/{id}/read` (109): the caller's own notification, now
  * read. `destination` is the stored one, as a plain object, so an app parses it with the
  * same lenient parser it uses for a push.
@@ -1376,33 +609,22 @@ data class NotificationReadResponseDTO (
 )
 
 /**
- * POST /driver/v1/delivery/runs/{runId}/return.
+ * A live parcel as every surface sees it. `of` = this package's live bags.
  */
 @Serializable
-data class ParcelReturnRequest (
-    @SerialName("changeId")
-    val changeID: String,
+data class ParcelDTO (
+    val code: String,
+    val of: Long,
 
-    val missingParcels: List<ParcelMissing>? = null,
-    val parcels: List<ParcelHandover>? = null,
-    val reads: List<LabelReadDTO>? = null
-)
+    @SerialName("parcelId")
+    val parcelID: String,
 
-@Serializable
-data class ParcelReturnResponse (
-    /**
-     * How many parcels this call returned; 0 when nothing was left to return.
-     */
-    val returned: Long,
-
-    /**
-     * True when the run is now finished.
-     */
-    val roundComplete: Boolean
+    val seq: Long,
+    val zone: ParcelZone
 )
 
 /**
- * The 409 when a live bag was neither handed over nor declared missing.
+ * The 409 when a pickup leaves a live bag neither scanned nor reported missing.
  */
 @Serializable
 data class ParcelsUnaccountedProblem (
@@ -1422,6 +644,57 @@ data class Parcel (
 enum class Type(val value: String) {
     @SerialName("parcels_unaccounted") ParcelsUnaccounted("parcels_unaccounted");
 }
+
+/**
+ * A bag a pickup expects. `state` follows its hand-overs on this route.
+ */
+@Serializable
+data class PickupBagDTO (
+    val code: String,
+    val orderNumber: String,
+
+    @SerialName("parcelId")
+    val parcelID: String,
+
+    /**
+     * `to_pick_up` | `with_driver` | `missing`.
+     */
+    val state: String,
+
+    val storage: ParcelZone
+)
+
+@Serializable
+data class PickupMissingDTO (
+    @SerialName("parcelId")
+    val parcelID: String,
+
+    val reason: PickupMissingReason
+)
+
+/**
+ * Why a bag a pickup expects is not here.
+ */
+@Serializable
+enum class PickupMissingReason(val value: String) {
+    @SerialName("damaged") Damaged("damaged"),
+    @SerialName("not_found") NotFound("not_found");
+}
+
+/**
+ * `POST /driver/v1/stops/{stopId}/pickup`. Every expected bag is scanned (now or earlier at
+ * this stop) or listed missing, else 409 `parcels_unaccounted`. A missing bag takes its
+ * whole order off the route.
+ */
+@Serializable
+data class PickupRequest (
+    @SerialName("changeId")
+    val changeID: String,
+
+    val location: DriverLocationDTO? = null,
+    val missing: List<PickupMissingDTO>,
+    val reads: List<LabelReadDTO>
+)
 
 @Serializable
 data class ProblemJSON (
@@ -1459,7 +732,8 @@ data class ProblemFieldIssue (
 )
 
 /**
- * POST /driver/v1/delivery/drops/{dropId}/proof/presign.
+ * POST /driver/v1/stops/{stopId}/proof/presign: a photo or signature for a drop, or the
+ * photo of a failed one.
  */
 @Serializable
 data class ProofPresignRequest (
@@ -1479,205 +753,140 @@ data class ProofPresignResponse (
 )
 
 /**
- * POST /driver/v1/delivery/drops/{dropId}/proof.
+ * One route: its stops in order (pickups, drops, returns).
  */
 @Serializable
-data class ProofRequest (
-    @SerialName("changeId")
-    val changeID: String,
+data class DriverRouteDTO (
+    val drops: Long,
 
-    val code: String? = null,
-    val mediaKey: String? = null,
-    val method: ProofMethod,
-    val missingParcels: List<ParcelMissing>? = null,
-    val note: String? = null,
+    @SerialName("lengthKm")
+    val lengthKM: Double,
 
-    /**
-     * Every bag of the drop, handed over or declared missing (`ParcelStepFields`).
-     */
-    val parcels: List<ParcelHandover>? = null,
+    val minutes: Long,
+    val number: Long,
 
-    val reads: List<LabelReadDTO>? = null
-)
-
-@Serializable
-data class ProofResponse (
-    val status: ProofResponseStatus
-)
-
-@Serializable
-enum class ProofResponseStatus(val value: String) {
-    @SerialName("delivered") Delivered("delivered");
-}
-
-/**
- * GET /driver/v1/today
- */
-@Serializable
-data class TodayDTO (
-    val active: TodayItemRef? = null,
-
-    @SerialName("activeRunId")
-    val activeRunID: String? = null,
+    @SerialName("routeId")
+    val routeID: String,
 
     /**
-     * What dispatch changed on the current round while under way ("Added 2 drops"); null when
-     * nothing. Shown until dismissed.
+     * "15:00"; null for a demo route.
      */
-    val changedNote: String? = null,
+    val runTime: String? = null,
 
     /**
-     * The current round's deadline; `null` only with no current round.
+     * `planned` | `started` | `finished` | `ended`.
      */
-    val deadlineAt: String? = null,
-
-    /**
-     * The deadline in words, Melbourne time ("2 pm", "tomorrow 11 am").
-     */
-    val dueLabel: String? = null,
-
-    /**
-     * The current run is an open delivery run not yet loaded: loading is next, `active` is
-     * null, and no drop can be done before it.
-     */
-    val loadStep: LoadStep? = null,
-
-    val map: RunMapDTO? = null,
-
-    /**
-     * When the current round opens; `null` means open (or none). Work is assigned as soon as a
-     * driver can take it; its actions are refused until it opens (409 `round_not_open`, with
-     * `opensAt` and `opensLabel` as field issues).
-     */
-    val opening: RoundOpening? = null,
-
-    val phase: DriverPhase,
-
-    /**
-     * Progress through the current round, and its map.
-     */
-    val progress: TodayProgress? = null,
-
-    val remainingCount: Long,
-
-    /**
-     * The current run's stage (`RunStage`) and its words ("Collecting 2 of 5").
-     */
-    val stage: String? = null,
-
-    val stageLabel: String? = null,
-
-    /**
-     * The current round's parcels still to return to the hub; when that is all that is left,
-     * `active` is null and this is shown.
-     */
-    val toReturn: ParcelsToReturn? = null,
-
-    /**
-     * The driver's other unfinished rounds, soonest first.
-     */
-    val upcoming: List<UpcomingRound>,
-
-    val upNext: List<TodayItemRef>
-)
-
-/**
- * A compact reference to the active or queued work item on the home. `hub_checkin` keeps a
- * finished collection round reachable until it is checked in.
- */
-@Serializable
-data class TodayItemRef (
-    /**
-     * Packages holding chilled or frozen goods.
-     */
-    val coldCount: Long? = null,
-
-    val deliveryWindow: DeliveryWindow? = null,
-    val handover: HandoverPreference? = null,
-    val id: String,
-    val kind: TodayItemRefKind,
-    val packageCount: Long? = null,
-    val place: String? = null,
-
-    @SerialName("runId")
-    val runID: String,
-
     val status: String,
 
-    /**
-     * What the Today card and its "Up next" rows show:
-     * - `street`: a drop's street line ("12 Lygon St"), the card's title; null for a shop or
-     * the hub.
-     * - `place`: the rest in one line, a shop's full address or a drop's "Carlton VIC 3053".
-     */
-    val street: String? = null,
-
-    val subtitle: String? = null,
-    val title: String,
-
-    /**
-     * A drop's window, in the server's words, and its instants (for "Due now" / "Late").
-     */
-    val window: String? = null
-)
-
-@Serializable
-enum class TodayItemRefKind(val value: String) {
-    @SerialName("collection_stop") CollectionStop("collection_stop"),
-    @SerialName("delivery_drop") DeliveryDrop("delivery_drop"),
-    @SerialName("hub_checkin") HubCheckin("hub_checkin");
-}
-
-@Serializable
-enum class DriverPhase(val value: String) {
-    @SerialName("collection") Collection("collection"),
-    @SerialName("delivery") Delivery("delivery"),
-    @SerialName("idle") Idle("idle");
-}
-
-/**
- * How far through the current round the driver is. Counts only.
- */
-@Serializable
-data class TodayProgress (
-    val delivered: Long? = null,
-
-    /**
-     * Shops collected (collection) or drops finished (delivery).
-     */
-    val done: Long,
-
-    val notDelivered: Long? = null,
-
-    /**
-     * Collection: packages picked up so far / still to pick up.
-     */
-    val packagesInVan: Long? = null,
-
-    val packagesToLoad: Long? = null,
-    val total: Long
+    val stops: List<DriverStopDTO>,
+    val van: RouteVanDTO
 )
 
 /**
- * A round the driver holds besides the current one.
+ * One stop. `kind` says which fields are set: a pickup and a return name a warehouse; a
+ * drop names an order and its address. One shape (not a union) so the generated Kotlin
+ * stays one class.
  */
 @Serializable
-data class UpcomingRound (
-    val deadlineAt: String,
-    val dueLabel: String,
-    val kind: DriverRunType,
+data class DriverStopDTO (
+    val address: DropAddressDTO? = null,
 
     /**
-     * `null` = open now.
+     * Return: the bags to hand back at this warehouse, and how many it has scanned in.
      */
-    val opening: RoundOpening? = null,
+    val bagsExpected: Long,
 
-    val packageCount: Long,
+    val bagsIn: Long,
+    val dropBags: List<DropBagDTO>,
+    val instructions: DeliveryInstructionsDTO? = null,
 
-    @SerialName("runId")
-    val runID: String,
+    /**
+     * `pickup` | `drop` | `return`.
+     */
+    val kind: String,
 
-    val stopCount: Long
+    /**
+     * Drop.
+     */
+    val orderNumber: String? = null,
+
+    val outcome: DropOutcomeDTO? = null,
+
+    /**
+     * Pickup: every bag expected here for this route's drops.
+     */
+    val pickupBags: List<PickupBagDTO>,
+
+    /**
+     * How the customer asked for it to be handed over leads the proof chooser; never removes a
+     * way.
+     */
+    val proofLead: ProofMethod? = null,
+
+    val seq: Long,
+    val status: StopStatus,
+
+    @SerialName("stopId")
+    val stopID: String,
+
+    /**
+     * Pickup and return.
+     */
+    val warehouse: WarehousePlaceDTO? = null
+)
+
+/**
+ * The words a driver reads for a warehouse: its name and street address.
+ */
+@Serializable
+data class WarehousePlaceDTO (
+    val address: String,
+    val name: String
+)
+
+@Serializable
+data class RouteVanDTO (
+    val chilled: Boolean,
+    val frozen: Boolean,
+    val registration: String
+)
+
+/**
+ * `GET /driver/v1/history/{routeId}`.
+ */
+@Serializable
+data class DriverRouteHistoryDTO (
+    val route: DriverRouteSummaryDTO,
+    val stops: List<DriverHistoryStopDTO>
+)
+
+/**
+ * `GET /driver/v1/route`.
+ */
+@Serializable
+data class DriverRouteTodayDTO (
+    /**
+     * Planned or started; null = "No route yet".
+     */
+    val current: DriverRouteDTO? = null,
+
+    /**
+     * Effy's today.
+     */
+    val date: String,
+
+    /**
+     * Today's finished or ended routes, newest first.
+     */
+    val finished: List<DriverRouteSummaryDTO>,
+
+    /**
+     * On duty: the app reports its location.
+     */
+    val locationWanted: Boolean,
+
+    val next: NextRunDTO? = null,
+    val onDuty: Boolean
 )
 
 @Serializable

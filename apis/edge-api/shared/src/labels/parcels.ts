@@ -1,6 +1,7 @@
-// What a step still needs: every driver step and the hub station call `expectedParcels` then
-// `accountFor` (`labels.guard.test.ts`). A request leaving a live bag neither handed over nor declared
-// missing is refused (409 `parcels_unaccounted`).
+// What a pickup still needs (135): the pickup step calls `expectedParcels` then `accountFor`
+// (`labels.guard.test.ts`). A request leaving a live bag neither scanned nor reported missing is refused
+// (409 `parcels_unaccounted`). A bag reported missing takes its whole order off the route (routing/steps.ts):
+// nothing here holds a bag.
 
 import type { APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 
@@ -49,22 +50,14 @@ export async function liveParcelsByPackage(db: Db, packageIds: readonly string[]
   return out;
 }
 
-/** SQL: bag `parcelId` or its whole package `packageId` is held (open, or resolved lost). */
-export function parcelHeldSql(parcelId: string, packageId: string): string {
-  return `EXISTS (SELECT 1 FROM public.package_hold ph
-                   WHERE ph.shop_fulfillment_id = ${packageId}
-                     AND (ph.parcel_id IS NULL OR ph.parcel_id = ${parcelId})
-                     AND (ph.resolution IS NULL OR ph.resolution = 'lost'))`;
-}
-
 export interface ExpectedScope {
   step: HandoverStep;
   packageIds: readonly string[];
-  /** A bag already handed over at this step on this round is not expected again; on a later round it is. */
-  roundId: string | null;
+  /** A bag already handed over at this step on this route is not expected again; on a later route it is. */
+  routeId: string | null;
 }
 
-/** Not voided, not held, not yet handed over at this step on this round. A bag resolved found is expected again. */
+/** Not voided, not yet handed over at this step on this route. */
 export async function expectedParcels(db: Db, scope: ExpectedScope): Promise<StepParcel[]> {
   if (scope.packageIds.length === 0) return [];
   const res = await db.query(
@@ -72,23 +65,18 @@ export async function expectedParcels(db: Db, scope: ExpectedScope): Promise<Ste
        FROM (SELECT ${PARCEL_COLUMNS}
                FROM public.package_parcel p
               WHERE p.shop_fulfillment_id = ANY($1::uuid[]) AND p.voided_at IS NULL) p
-      WHERE NOT ${parcelHeldSql("p.parcel_id", "p.package_id")}
-        AND NOT EXISTS (SELECT 1 FROM public.package_handover h
+      WHERE NOT EXISTS (SELECT 1 FROM public.package_handover h
                          WHERE h.parcel_id = p.parcel_id AND h.step = $2
-                           AND ($3::uuid IS NULL OR h.round_id = $3::uuid))
+                           AND ($3::uuid IS NULL OR h.route_id = $3::uuid))
       ORDER BY p.package_id, p.seq`,
-    [scope.packageIds, scope.step, scope.roundId],
+    [scope.packageIds, scope.step, scope.routeId],
   );
   return res.rows.map(toParcel);
 }
 
-/** Where each reason may be said, as the check `package_hold_reason_step`. */
-export const MISSING_REASONS_BY_STEP: Readonly<Record<string, ReadonlySet<ParcelMissingReason>>> = {
-  collect: new Set(["not_at_shop", "damaged", "wrong_temperature", "other"]),
-  checkin: new Set(["not_in_van"]),
-  load: new Set(["not_at_hub", "damaged", "wrong_temperature", "other"]),
-  deliver: new Set(["not_in_van", "damaged", "wrong_temperature", "other"]),
-  return: new Set(["not_in_van", "damaged", "wrong_temperature", "other"]),
+/** What a driver may say about a bag that is not there, per step: only a pickup expects bags it cannot find. */
+export const MISSING_REASONS_BY_STEP: Readonly<Partial<Record<HandoverStep, ReadonlySet<ParcelMissingReason>>>> = {
+  pickup: new Set<ParcelMissingReason>(["not_found", "damaged"]),
 };
 
 export class ParcelsUnaccounted extends Error {
@@ -106,19 +94,11 @@ export class ParcelsUnaccounted extends Error {
   }
 }
 
-/** Every bag declared missing: nothing can be handed over (use "Can't deliver"). */
-export class NothingToHandOver extends Error {
-  constructor() {
-    super("Every bag is marked missing, so nothing can be handed over. Use Can't deliver instead.");
-    this.name = "NothingToHandOver";
-  }
-}
-
 export interface Accounted {
   /** By parcel id, with how. */
   handed: Array<{ parcel: StepParcel; method: ParcelHandover["method"] }>;
   /** With a reason valid at this step. */
-  missing: Array<{ parcel: StepParcel; reason: ParcelMissingReason; note: string | null }>;
+  missing: Array<{ parcel: StepParcel; reason: ParcelMissingReason }>;
 }
 
 /** Throws `ParcelsUnaccounted` (emitting `ParcelsUnaccounted{step}`) when an expected bag is unaccounted. Unexpected bags are ignored. */
@@ -147,10 +127,8 @@ export function accountFor(
   for (const m of missing ?? []) {
     const p = find(m);
     if (!p || done.has(p.parcelId) || !m.reason || !allowed.has(m.reason)) continue;
-    const note = typeof m.note === "string" && m.note.trim() !== "" ? m.note.trim().slice(0, 500) : null;
-    if (m.reason === "other" && note === null) continue;
     done.add(p.parcelId);
-    declared.push({ parcel: p, reason: m.reason, note });
+    declared.push({ parcel: p, reason: m.reason });
   }
   const unaccounted = expected.filter((p) => !done.has(p.parcelId));
   if (unaccounted.length > 0) {
@@ -158,57 +136,6 @@ export function accountFor(
     throw new ParcelsUnaccounted(step, unaccounted);
   }
   return { handed, missing: declared };
-}
-
-/** Holds per missing bag; when every expected bag of a package is missing, the package is held (parcel_id null). Returns those package ids. */
-export async function writeParcelHolds(
-  tx: Db,
-  input: {
-    step: "collect" | "checkin" | "load" | "deliver" | "return";
-    driverId: string;
-    roundId: string;
-    changeId: string;
-    missing: Accounted["missing"];
-    /** Bags of each package this step expected, to tell some from all. */
-    expectedCount: ReadonlyMap<string, number>;
-  },
-): Promise<{ parcelsHeld: number; packagesHeld: string[] }> {
-  const perPackage = new Map<string, Accounted["missing"]>();
-  for (const m of input.missing) perPackage.set(m.parcel.packageId, [...(perPackage.get(m.parcel.packageId) ?? []), m]);
-  let parcelsHeld = 0;
-  const packagesHeld: string[] = [];
-  for (const [packageId, list] of perPackage) {
-    const whole = list.length >= (input.expectedCount.get(packageId) ?? Infinity);
-    if (whole) {
-      const first = list[0]!;
-      await tx.query(
-        `INSERT INTO public.package_hold (shop_fulfillment_id, parcel_id, step, reason, note, driver_id, round_id, change_id)
-         VALUES ($1, NULL, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT DO NOTHING`,
-        [packageId, input.step, first.reason, first.note, input.driverId, input.roundId, input.changeId],
-      );
-      packagesHeld.push(packageId);
-      parcelsHeld += list.length;
-      continue;
-    }
-    for (const m of list) {
-      const ins = await tx.query(
-        `INSERT INTO public.package_hold (shop_fulfillment_id, parcel_id, step, reason, note, driver_id, round_id, change_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT DO NOTHING`,
-        [packageId, m.parcel.parcelId, input.step, m.reason, m.note, input.driverId, input.roundId, input.changeId],
-      );
-      parcelsHeld += ins.rowCount ?? 0;
-    }
-  }
-  return { parcelsHeld, packagesHeld };
-}
-
-/** Per package: "every bag this step expected". */
-export function countByPackage(parcels: readonly StepParcel[]): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const p of parcels) out.set(p.packageId, (out.get(p.packageId) ?? 0) + 1);
-  return out;
 }
 
 /**
@@ -227,7 +154,7 @@ export async function createFirstParcels(tx: Db, scope: { orderId: string } | { 
   return res.rowCount ?? 0;
 }
 
-/** The sentence as `detail` (like `round_not_open` and the sequence gates) and the bags by code. */
+/** The sentence as `detail` and the bags by code. */
 export function parcelsUnaccountedProblem(err: ParcelsUnaccounted, scope: RequestScope): APIGatewayProxyStructuredResultV2 {
   const res = problem(409, "parcels_unaccounted", "Bags not accounted for", err.message, scope);
   const body = { ...JSON.parse(String(res.body)), parcels: err.body().parcels };

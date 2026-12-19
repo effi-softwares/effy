@@ -31,6 +31,10 @@ interface Props {
   onOpenChange: (open: boolean) => void
   /** For tests: "now". */
   now?: Date
+  /** 135: Exceptions opens it with the first open day after today already chosen. */
+  presetNext?: boolean
+  /** After the day changed. */
+  onChanged?: () => void
 }
 
 /**
@@ -54,16 +58,19 @@ export function ChangeDayDialog({ open, onOpenChange, ...props }: Props) {
   )
 }
 
-function DayPicker({ orderId, currentDay, now, onClose }: Omit<Props, "open" | "onOpenChange"> & { onClose: () => void }) {
+function DayPicker({ orderId, currentDay, now, presetNext, onChanged, onClose }: Omit<Props, "open" | "onOpenChange"> & { onClose: () => void }) {
   const [from] = useState(() => melbourneDate(now ?? new Date()))
   const to = addDays(from, STAFF_DAY_RANGE)
   const options = useQuery(deliveryDayOptionsQuery(orderId, from, to))
   const change = useChangeDeliveryDay(orderId)
   const [selected, setSelected] = useState("")
+  const [touched, setTouched] = useState(false)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
   const days = (options.data?.days ?? []).filter((d) => d.open && d.day !== currentDay)
+  const next = presetNext ? (days.find((d) => d.day > from)?.day ?? "") : ""
+  if (next !== "" && selected === "" && !touched) setSelected(next)
   const canSave = selected !== "" && reason.trim() !== "" && !change.isPending
 
   async function save() {
@@ -71,6 +78,7 @@ function DayPicker({ orderId, currentDay, now, onClose }: Omit<Props, "open" | "
     try {
       await change.mutateAsync({ day: selected, reason: reason.trim(), expectedDay: currentDay })
       toast.success(`Delivery day changed to ${formatDeliveryDay(selected)}.`)
+      onChanged?.()
       onClose()
     } catch (err) {
       setError(dayChangeError(err))
@@ -103,7 +111,10 @@ function DayPicker({ orderId, currentDay, now, onClose }: Omit<Props, "open" | "
             <legend className="mb-1 text-sm font-medium">New day</legend>
             <RadioGroup
               value={selected}
-              onValueChange={setSelected}
+              onValueChange={(v) => {
+                setTouched(true)
+                setSelected(v)
+              }}
               aria-label="New day"
               className="grid max-h-64 gap-2 overflow-y-auto"
             >

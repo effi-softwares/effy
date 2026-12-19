@@ -7,8 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 
 /**
- * Android core-permission request via ActivityResult. Requests camera and - on API 33+
- * notifications, in one system dialog sequence. Priming never blocks on the outcome:
+ * Android core-permission request via ActivityResult. Requests camera, location (135: while on duty, so a later route
+ * starts from where the driver is) and - on API 33+ - notifications, in one system dialog sequence. Priming never blocks on the outcome:
  * [onDone] fires whether granted or denied (the permission-denied recovery path handles refusals later).
  */
 @Composable
@@ -19,6 +19,8 @@ actual fun rememberCorePermissionRequester(onDone: () -> Unit): () -> Unit {
 
     val permissions = buildList {
         add(Manifest.permission.CAMERA)
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(Manifest.permission.POST_NOTIFICATIONS)
         }

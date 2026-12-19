@@ -75,7 +75,7 @@ const columns: EffyColumnDef<PhoneRow>[] = [
         <span className="inline-flex items-center gap-1.5 font-medium">
           <CircleAlert aria-hidden="true" className="size-3.5" />
           {ago(row.original.lastSeenAt)}
-          <span className="sr-only">. Not seen for a week: check it is still at the hub.</span>
+          <span className="sr-only">. Not seen for a week: check it is still at quarters.</span>
         </span>
       ) : (
         ago(row.original.lastSeenAt)

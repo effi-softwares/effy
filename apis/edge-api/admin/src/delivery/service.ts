@@ -1,6 +1,6 @@
 // 133: Settings › Delivery days and the settings half of Settings › Delivery fees. Every value is checked here and all
 // errors are returned at once, so the form is fixed in one pass; nothing is saved until all of them pass.
-import { melbourneDate, OPERATING_TZ, type ClosedDateDTO, type DeliverySettingsDTO, type DeliverySettingsInput } from "@effy/shared-types";
+import { checkRunTimes, melbourneDate, OPERATING_TZ, type ClosedDateDTO, type DeliverySettingsDTO, type DeliverySettingsInput } from "@effy/shared-types";
 import { announce } from "@effy/edge-shared/live";
 
 import * as repo from "./repository";
@@ -12,9 +12,13 @@ const AMOUNT = /^\d{1,7}(\.\d{1,2})?$/;
 const MAX_ESTIMATE = 80;
 const MAX_NOTE = 200;
 
-/** After commit; never throws. Checkout re-reads its quote; the consoles re-read the settings. */
+/** After commit; never throws. Checkout re-reads its quote; the consoles re-read the settings; Dispatch its runs. */
 const changed = (coverageMoved: boolean): Promise<void> =>
-  announce([{ scope: "ops", kind: "pricing" }, ...(coverageMoved ? [{ scope: "ops" as const, kind: "coverage" as const }] : [])]);
+  announce([
+    { scope: "ops", kind: "pricing" },
+    { scope: "ops", kind: "dispatch" },
+    ...(coverageMoved ? [{ scope: "ops" as const, kind: "coverage" as const }] : []),
+  ]);
 
 export async function getSettings(): Promise<DeliverySettingsDTO> {
   const s = await repo.readSettings(OPERATING_TZ);
@@ -81,7 +85,16 @@ export function parseSettings(body: unknown): DeliverySettingsInput {
   const vanPerHour = amount(c.vanPerHour, "costModel.vanPerHour", "Van cost per hour", errors);
   const dropsPerHour = amount(c.dropsPerHour, "costModel.dropsPerHour", "Drops per hour", errors, true);
   if (errors.length > 0) throw new DeliveryError("invalid_settings", "check the delivery settings", { errors });
+  // 135: the run times, each after the cut-off - also when it is the cut-off that moved.
+  const runs = checkRunTimes(b.runTimes, cutoffTime);
+  if (!runs.ok && runs.code === "run_time_before_cutoff") {
+    throw new DeliveryError("run_time_before_cutoff", `the ${runs.time} run is not after the cut-off`, { time: runs.time });
+  }
+  if (!runs.ok) {
+    throw new DeliveryError("run_times_invalid", "check the run times", { errors: [{ field: "runTimes", message: "Add 1 to 8 different run times, like 13:00." }] });
+  }
   return {
+    runTimes: runs.value,
     cutoffTime, dailyOrderLimit, daysAhead, attemptsLimit, closedWeekdays: (closedWeekdays as number[]).sort((x, y) => x - y),
     courierOffered: b.courierOffered as boolean, courierEstimate,
     pricingPoint: { latitude, longitude },

@@ -141,8 +141,13 @@ export interface DeliverySettingsDTO {
   cutoffTime: string;
   dailyOrderLimit: number;
   daysAhead: number;
-  /** Delivery attempts before "Could not deliver" (spec C). */
+  /** Delivery attempts before "Could not deliver" (135). */
   attemptsLimit: number;
+  /**
+   * The day's run times, "HH:MM" on Effy's clock, ascending (135): drivers leave with what is packed by then. 1-8, each
+   * after the cut-off (422 `run_times_invalid`, 409 `run_time_before_cutoff`).
+   */
+  runTimes: string[];
   /** ISO weekdays, 1 = Monday … 7 = Sunday; never all seven. */
   closedWeekdays: number[];
   /** Today and later, ascending. */
@@ -237,7 +242,8 @@ export interface AddCoveragePostcodesResult {
   added: string[];
   alreadyListed: string[];
   /** Not a four-digit postcode the place data knows, or no distance could be worked out and none was entered. */
-  refused: { postcode: string; why: "malformed" | "no_distance" }[];
+  /** 135: `no_location` - the place data has no point for it, so no route can reach it (FR-053). */
+  refused: { postcode: string; why: "malformed" | "no_distance" | "no_location" }[];
 }
 
 /** `PATCH /admin/v1/delivery/coverage/postcodes`: set the named postcodes' distance (by hand, or back to computed). */

@@ -12,18 +12,23 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-/** A proof the driver captured with no signal, waiting to be sent (backlog B3). The image is a file. */
+/**
+ * A photo or signature the driver captured with no signal, waiting to be sent (backlog B3): a delivery's proof, or the
+ * photo of the door a failed drop carries (135). The image is a file.
+ */
 @Serializable
 data class PendingProof(
     val changeId: String,
-    val dropId: String,
-    /** `photo` | `signature` | `contactless` - the domain's ProofMethod name, lower case. */
+    val stopId: String,
+    /** `deliver` | `fail`. */
+    val kind: String,
+    /** Deliver: `photo` | `signature` | `contactless`. Fail: the reason (`nobody_home` …). Lower case. */
     val method: String,
     val note: String?,
     val attempts: Int = 0,
-    /** How each package was handed over at the door; empty from a proof saved before scanning. */
+    /** How each bag was handed over at the door (deliver only). */
     val handed: List<com.effyshopping.driver.mobile.core.scan.HandedOver> = emptyList(),
-    /** Whose proof this is (124): sent only while that driver is signed in. Null: kept before phones were shared. */
+    /** Whose proof this is (124): sent only while that driver is signed in. */
     val owner: String? = null,
 )
 
@@ -98,8 +103,8 @@ class ProofOutbox(
         persist(_pending.value.map { if (it.changeId == changeId) it.copy(attempts = it.attempts + 1) else it })
     }
 
-    /** True while a proof for [dropId] is waiting to be sent. */
-    fun isPending(dropId: String): Boolean = _pending.value.any { it.dropId == dropId }
+    /** True while a proof for [stopId] is waiting to be sent: the stop reads as done here meanwhile. */
+    fun isPending(stopId: String): Boolean = _pending.value.any { it.stopId == stopId }
 
     private fun persist(list: List<PendingProof>) {
         settings.putString(KEY, json.encodeToString(listSerializer, list))
@@ -112,6 +117,6 @@ class ProofOutbox(
     }
 
     private companion object {
-        const val KEY = "driver.offline.proofs.v1"
+        const val KEY = "driver.offline.proofs.v2"
     }
 }

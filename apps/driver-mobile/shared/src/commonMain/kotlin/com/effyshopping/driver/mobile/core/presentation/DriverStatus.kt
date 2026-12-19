@@ -21,50 +21,37 @@ import com.effyshopping.driver.mobile.resources.lucide_check
 import com.effyshopping.driver.mobile.resources.lucide_circle_alert
 import com.effyshopping.driver.mobile.resources.lucide_circle_check
 import com.effyshopping.driver.mobile.resources.lucide_circle_x
-import com.effyshopping.driver.mobile.resources.lucide_clock
-import com.effyshopping.driver.mobile.resources.lucide_store
 
 /**
- * Every status a driver screen says - "one word, one look" (the canvas's Foundations). Green only means
- * done; blue is the next thing to do; orange is due now; a problem is rose, with its word and glyph.
+ * Every status a route's stop says (135) - "one word, one look" (the canvas's Foundations). Green only means done; blue
+ * is the next thing to do; a problem is rose, with its word and glyph.
  */
 enum class DriverStatus(val word: String) {
     Next("Next"),
-    ToCollect("To collect"),
-    Collected("Collected"),
+    ToDo("To do"),
+    PickedUp("Picked up"),
     Delivered("Delivered"),
-    DueNow("Due now"),
-    Late("Late"),
-    Short("Short"),
     NotDelivered("Not delivered"),
-    Last("Last"),
-    CheckedIn("Checked in"),
-    OutForDelivery("Out for delivery"),
-    /** A drop whose window has not opened yet. */
-    Later("Later"),
+    TakenOff("Taken off"),
 }
 
 /** The icon each word carries (redesign Foundations: "one word, one look"). */
 private fun DriverStatus.icon(): org.jetbrains.compose.resources.DrawableResource? = when (this) {
-    DriverStatus.Next, DriverStatus.OutForDelivery -> Res.drawable.lucide_arrow_right
-    DriverStatus.ToCollect -> Res.drawable.lucide_store
-    DriverStatus.Collected, DriverStatus.CheckedIn -> Res.drawable.lucide_check
+    DriverStatus.Next -> Res.drawable.lucide_arrow_right
+    DriverStatus.ToDo -> null
+    DriverStatus.PickedUp -> Res.drawable.lucide_check
     DriverStatus.Delivered -> Res.drawable.lucide_circle_check
-    DriverStatus.DueNow, DriverStatus.Late, DriverStatus.Later -> Res.drawable.lucide_clock
-    DriverStatus.Short -> Res.drawable.lucide_circle_alert
     DriverStatus.NotDelivered -> Res.drawable.lucide_circle_x
-    DriverStatus.Last -> null
+    DriverStatus.TakenOff -> Res.drawable.lucide_circle_alert
 }
 
-private enum class Look { Blue, Green, Grey, Orange, Black, Rose }
+private enum class Look { Blue, Green, Grey, Rose }
 
 private fun DriverStatus.look(): Look = when (this) {
-    DriverStatus.Next, DriverStatus.OutForDelivery -> Look.Blue
-    DriverStatus.Collected, DriverStatus.Delivered, DriverStatus.CheckedIn -> Look.Green
-    DriverStatus.ToCollect, DriverStatus.Later -> Look.Grey
-    DriverStatus.DueNow -> Look.Orange
-    DriverStatus.Late, DriverStatus.Short, DriverStatus.NotDelivered -> Look.Rose
-    DriverStatus.Last -> Look.Black
+    DriverStatus.Next -> Look.Blue
+    DriverStatus.PickedUp, DriverStatus.Delivered -> Look.Green
+    DriverStatus.ToDo, DriverStatus.TakenOff -> Look.Grey
+    DriverStatus.NotDelivered -> Look.Rose
 }
 
 /** A status pill (always fully rounded). */
@@ -75,8 +62,6 @@ fun DriverStatusPill(status: DriverStatus, modifier: Modifier = Modifier, label:
         Look.Blue -> EffyRoles.primaryMuted to EffyRoles.link
         Look.Green -> EffyRoles.brandMuted to EffyRoles.brand
         Look.Grey -> scheme.surfaceVariant to scheme.onSurface
-        Look.Orange -> EffyRoles.attentionMuted to EffyRoles.attention
-        Look.Black -> scheme.onSurface to scheme.surface
         Look.Rose -> EffyRoles.problemMuted to EffyRoles.problem
     }
     Row(

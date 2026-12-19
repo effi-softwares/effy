@@ -120,10 +120,16 @@ export async function addPostcodes(body: AddCoveragePostcodesRequest, sub: strin
     const f = facts.get(postcode);
     if (!f?.known) refused.push({ postcode, why: "malformed" });
     else if (f.listed) alreadyListed.push(postcode);
+    // 135 (FR-053): routes need the postcode's point; a postcode with none can't be listed, whatever its distance.
+    else if (!f.located) refused.push({ postcode, why: "no_location" });
     // A person's distance wins, then the platform's; otherwise it cannot be listed.
     else if (manualKm !== null) toAdd.push({ postcode, distanceKm: manualKm, source: "manual" });
     else if (f.computedKm !== null) toAdd.push({ postcode, distanceKm: f.computedKm, source: "computed" });
     else refused.push({ postcode, why: "no_distance" });
+  }
+  // One postcode asked for and refused for having no place: said as the one refusal (422 postcode_location_unknown).
+  if (wanted.size === 1 && refused.length === 1 && refused[0]!.why === "no_location") {
+    throw new CoverageError(422, "postcode_location_unknown", "Effy has no location for that postcode, so a driver's route can't reach it");
   }
   const added = toAdd.length === 0 ? [] : await repo.addPostcodes(toAdd, sub);
   if (added.length > 0) await changed();

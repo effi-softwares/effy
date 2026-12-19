@@ -328,6 +328,7 @@ internal fun orderStageWord(order: OrderSummary): Pair<String, EffyStatusKind> =
     order.stage == OrderStage.Delivered -> OrderStageWords.of(OrderStage.Delivered)!!.label to EffyStatusKind.Done
     // Pilot fix 16: the shared words, with a failed attempt and a scheduled order.
     order.stage == OrderStage.AttemptFailed -> OrderStageWords.of(OrderStage.AttemptFailed)!!.label to EffyStatusKind.Problem
+    order.stage == OrderStage.CouldNotDeliver -> OrderStageWords.of(OrderStage.CouldNotDeliver)!!.label to EffyStatusKind.Problem
     order.stage != null && order.stage != OrderStage.Unknown -> OrderStageWords.of(order.stage)!!.label to EffyStatusKind.InProgress
     else -> statusLabel(order.status) to EffyStatusKind.InProgress
 }

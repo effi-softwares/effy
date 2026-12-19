@@ -51,7 +51,7 @@ describe("notification destinations - one closed list per audience (109 FR-010, 
   });
 
   it("an already-parsed object is accepted too", () => {
-    expect(parseDestination("driver", { kind: "run", runId: "r1" })).toEqual({ kind: "run", runId: "r1" });
+    expect(parseDestination("driver", { kind: "route", routeId: "r1" })).toEqual({ kind: "route", routeId: "r1" });
     expect(parseDestination("driver", null)).toBeNull();
   });
 

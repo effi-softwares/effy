@@ -25,7 +25,6 @@ object AppConfig {
 
     // Help contacts (optional - operator-supplied; null ⇒ the app says it is not set up)
     val dispatchPhone: String? get() = BuildKonfig.DISPATCH_PHONE.trim().ifEmpty { null }
-    val hubDeskPhone: String? get() = BuildKonfig.HUB_DESK_PHONE.trim().ifEmpty { null }
 
     /**
      * The website's host (required by the build). The driver's documents are in the app (128); this is only for a link

@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
  */
 class DriverStoresGuardTest {
     private val phones = setOf("SettingsAppUpdateStore", "SettingsLegalDocumentsStore", "AppearancePreferenceStore", "PhoneStore", "prefs")
-    private val cleared = mapOf("LastCopies" to "lastCopies.clear()", "SettingsStopDrafts" to "stopDrafts.clear()")
+    private val cleared = mapOf("LastCopies" to "lastCopies.clear()")
     /** Unsent work: kept until its driver signs in here again, sent by nobody else. */
     private val owned = setOf("OfflineQueue", "ProofOutbox")
 

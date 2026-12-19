@@ -1,6 +1,6 @@
 # Driver analytics taxonomy (050)
 
-The shared, typed event names for the driver app's hub-and-spoke workflow (Principle VII).
+The shared, typed event names for the driver app's route workflow (135, Principle VII).
 **driver-mobile** emits these; there is no driver web surface. This doc is the single source so a
 later surface (or a change to the workflow) cannot silently diverge on names - the app's
 `sealed class AnalyticsEvent` mirrors it and a `commonTest` drift check asserts the app's names ⊆ this
@@ -19,13 +19,12 @@ id** alone. `orderNumber` is deliberately **absent** (a customer-facing referenc
 | `phone_signed_in` | `{ method }` | A driver signed in on an Effy phone (124); `pin` or `email_code` |
 | `phone_handed_over` | `{ reason, dropped }` | An Effy phone was handed over (124); `dropped` counts work a removed phone could not send |
 | `phone_handover_blocked` | `{ waiting }` | A hand-over waited: work was still to be sent (124) |
-| `collection_run_opened` | `{ runId }` | A collection run is opened |
-| `shop_stop_collected` | `{ runId }` | All assigned packages at a shop stop are collected |
-| `hub_checked_in` | `{ runId }` | Collected packages are checked in at the hub (same-day/standard split shown) |
-| `delivery_run_opened` | `{ runId }` | A same-day delivery run is opened |
-| `drop_completed` | `{ proof }` | A drop is completed (`proof`: `photo` \| `signature` \| `contactless`). ⚠ 064 removed `delivery_code` - no delivery code exists on the platform to check one against (FR-003), and `contactless` now carries a photograph (FR-002). |
+| `route_opened` | `{ routeId }` | The driver opened their route (135) |
+| `pickup_completed` | `{ missing }` | A pickup at a warehouse was done; `missing` counts bags declared not found or damaged |
+| `drop_delivered` | `{ proof }` | A drop was delivered (`proof`: `photo` \| `signature` \| `contactless`) |
+| `drop_failed` | `{ reason }` | A drop was not delivered (`reason`: `nobody_home` \| `wrong_address` \| `customer_refused` \| `access_blocked` \| `other`) |
+| `location_permission` | `{ granted }` | The driver answered the location prompt (on duty only; never the location itself) |
 | `proof_upload_failed` | `{ reason }` | A proof image could not be uploaded, so the drop was NOT completed (FR-006). ⚠ Client-only by necessity: the bytes go straight to S3 against a presigned url and never reach a Lambda, so a failed upload is invisible to the backend. |
-| `driver_manifest_opened` | `{ surface, hasCold, lineCount }` | A driver opened a package's item list (065). `surface`: `pickup` \| `drop`. ⚠ No item names and no order reference. ⚠ Declared, not emitted - like the other driver-workflow events, nothing fires it until an analytics driver is wired through the ViewModels. |
 
 > Adding an event means adding it to the app's `AnalyticsEvent` sealed class **and** this table
 > **first** (typed), never inlining a string at the call site. Cross-surface events

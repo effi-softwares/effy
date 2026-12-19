@@ -19,11 +19,9 @@ export * from "./lib/order-completion";
 export * from "./validate";
 export * from "./lib/margin";
 export * from "./lib/low-stock";
-export * from "./lib/round-ordering";
 export * from "./lib/operating-time";
 // Shared with the Terraform lifecycle rule that archives proof.
 export * from "./lib/proof-prefix";
-export * from "./lib/custody";
 export * from "./lib/driver-duty";
 export * from "./lib/money";
 export * from "./lib/availability";

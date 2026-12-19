@@ -16,16 +16,17 @@ const pkgBase = { deliveredBy: "effy", status: "picking", arrival: null }
 const p1 = { ...pkgBase, fulfillmentId: "f1", packageCode: "7K3Q9M", shopId: "s1", shopName: "Carlton Fresh Market", itemCount: 5, subtotalAmount: "49.15",
   statusView: st === "problem" ? view("problem", "Bag 2 is missing") : st === "delivered" ? view("delivered") : view("preparing"),
   milestones: st === "packing" ? [{ status: "preparing", at: at(120) }] : [{ status: "preparing", at: at(300) }, { status: "ready", at: at(200) }, { status: "with_driver", at: at(150) }, ...(st === "delivered" ? [{ status: "at_hub", at: at(140) }, { status: "out_for_delivery", at: at(80) }, { status: "delivered", at: at(10) }] : [])],
-  parcels: bags("7K3Q9M", ["ambient", "chilled"], st === "packing" ? "at_shop" : "beyond") }
+  parcels: bags("7K3Q9M", ["ambient", "chilled"], st === "packing" ? "at_shop" : "with_driver") }
 const p2 = { ...pkgBase, fulfillmentId: "f2", packageCode: "WTMZHX", shopId: "s2", shopName: "Lygon Street Grocer", itemCount: 2, subtotalAmount: "18.85",
   statusView: st === "delivered" ? view("delivered") : st === "problem" ? view("at_hub") : view("ready"),
   milestones: [{ status: "preparing", at: at(300) }, { status: "ready", at: at(250) }, ...(st !== "packing" ? [{ status: "with_driver", at: at(150) }, { status: "at_hub", at: at(140) }] : []), ...(st === "delivered" ? [{ status: "out_for_delivery", at: at(80) }, { status: "delivered", at: at(10) }] : [])],
-  parcels: bags("WTMZHX", ["frozen"], st === "packing" ? "packed" : "beyond") }
+  parcels: bags("WTMZHX", ["frozen"], st === "packing" ? "packed" : "with_driver") }
 const item = (id: string, shopId: string, name: string, label: string, qty: number, price: string, c: string) => ({ orderItemId: id, productId: "p" + id, variantId: "v" + id, productName: name, variantLabel: label, variantCode: "V" + id.toUpperCase() + "K9Q", sku: "SK-" + id, unitPriceAmount: price, quantity: qty, lineSubtotalAmount: (Number(price) * qty).toFixed(2), shopId, imageUrl: svg(c) })
 const items = [item("i1", "s1", "Hillgrove Extra Virgin Olive Oil", "750 mL", 1, "19.80", "#3d4f22"), item("i2", "s1", "Sourdough Loaf", "800 g", 1, "8.25", "#b7793f"), item("i3", "s1", "Pink Lady Apples", "1 kg", 2, "5.40", "#e0475a"), item("i4", "s1", "Jalna Greek Yoghurt Natural", "1 kg", 1, "6.85", "#2563eb"), item("i5", "s1", "Full Cream Milk", "2 L", 1, "3.45", "#1d4ed8"), item("i6", "s2", "Frozen Garden Peas", "1 kg", 2, "4.20", "#4d7c0f"), item("i7", "s2", "Pistachio Gelato", "500 mL", 1, "10.45", "#65a30d")]
 const ORDER = {
   id: "o1", orderNumber: "EFY-10482", status: "paid", stage: st === "delivered" ? "delivered" : "packing", placedAt: at(300), createdAt: at(300),
   deliveryType: "effy", courierEstimate: null, deliveryDate: new Date(now + 86400e3).toISOString().slice(0, 10), deliveryChoice: "next", canChangeDay: true,
+  delivery: { route: null, attempts: 0, attemptsLimit: 2, couldNotDeliverAt: null },
   customerId: "c1", customerEmail: "mia.thompson@example.com", customerName: "Mia Thompson", customerOrderCount: 7,
   items, packages: [p1, p2], itemSubtotalAmount: "68.00", deliveryFeeAmount: "6.90",
   deliveryFeeBreakdown: { v: 2, kind: "effy", plan: { id: "pl", name: "Metro" }, inputs: { km: 3.2, grams: 6400, basketCents: 6800 }, parts: { baseCents: 550, distanceCents: 100, distanceBandUpperKm: 5, weightCents: 40, weightBandUpperGrams: 10000, parcels: null, rawCents: 690, roundedCents: 690, clamp: null, deliveryCents: 690, freeApplied: false, smallOrderCents: 0, totalCents: 690 }, lines: [] },

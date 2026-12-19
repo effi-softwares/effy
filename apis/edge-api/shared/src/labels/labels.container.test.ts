@@ -4,11 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { migrationSql } from "../testing/migrations";
 import { recordHandovers } from "./handovers";
-import { accountFor, countByPackage, createFirstParcels, expectedParcels, liveParcels, ParcelsUnaccounted, writeParcelHolds } from "./parcels";
+import { accountFor, createFirstParcels, expectedParcels, liveParcels, ParcelsUnaccounted } from "./parcels";
 import { recordReads } from "./reads";
 import { resolveCode } from "./resolve";
 
-/** Bags against real Postgres: bag 1 carries the package code, step expectations, holds, the hand-over writer and the read record. */
+/** Bags against real Postgres: bag 1 carries the package code, step expectations, the hand-over writer and the read record. */
 
 const RUN = process.env.CONTAINER_TESTS === "1";
 const d = RUN ? describe : describe.skip;
@@ -16,7 +16,7 @@ const d = RUN ? describe : describe.skip;
 let container: StartedPostgreSqlContainer;
 let pool: Pool;
 let driverId: string;
-let roundId: string;
+let routeId: string;
 let n = 0;
 
 async function pkg(): Promise<{ id: string; code: string; orderId: string; orderNumber: string }> {
@@ -63,20 +63,25 @@ d("096 — bags (shared)", () => {
   });
 
   beforeEach(async () => {
-    await pool.query(`TRUNCATE public.label_read, public.label_print, public.package_handover, public.package_hold,
-                      public.package_parcel, public.round_package, public.round_stop, public.driver_round, public.dispatch_wave,
+    await pool.query(`TRUNCATE public.label_read, public.label_print, public.package_handover,
+                      public.package_parcel, public.route_stop, public.route, public.delivery_run, public.vehicle,
                       public.shop_fulfillment, public.order_item, public."order", public.shop_staff, public.shop, public.customer, public.driver CASCADE`);
     driverId = (await pool.query<{ id: string }>(
       `INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ($1, 'Ada', ($1 || '@effyshopping.com')::citext) RETURNING id`,
       [`sub-ada-${crypto.randomUUID()}`],
     )).rows[0]!.id;
-    const wave = (await pool.query<{ id: string }>(
-      `INSERT INTO public.dispatch_wave (kind, planned_for, trigger) VALUES ('delivery', now(), 'schedule') RETURNING id`,
+    const run = (await pool.query<{ id: string }>(
+      `INSERT INTO public.delivery_run (run_date, run_time, status, planned_at) VALUES (current_date, '13:00', 'planned', now()) RETURNING id`,
     )).rows[0]!.id;
-    roundId = (await pool.query<{ id: string }>(
-      `INSERT INTO public.driver_round (wave_id, driver_id, kind, deadline_at, status)
-       VALUES ($1, $2, 'delivery', now() + interval '4 hours', 'in_progress') RETURNING id`,
-      [wave, driverId],
+    const van = (await pool.query<{ id: string }>(
+      `INSERT INTO public.vehicle (registration_plate, make, model, body_type, payload_kg) VALUES ($1, 'Toyota', 'HiAce', 'van', 800) RETURNING id`,
+      [`T${crypto.randomUUID().slice(0, 5)}`],
+    )).rows[0]!.id;
+    routeId = (await pool.query<{ id: string }>(
+      `INSERT INTO public.route (run_id, number, driver_id, vehicle_id, status, start_kind, start_latitude, start_longitude,
+                                 length_km, minutes, grams, started_at)
+       VALUES ($1, 1, $2, $3, 'started', 'quarters', -37.8, 144.9, 10, 60, 1000, now()) RETURNING id`,
+      [run, driverId, van],
     )).rows[0]!.id;
   });
 
@@ -110,62 +115,50 @@ d("096 — bags (shared)", () => {
     expect(await resolveCode(pool, "9300633603345")).toBeNull();
   });
 
-  it("a step expects every live, unheld bag not yet handed over on this round", async () => {
+  it("a step expects every live bag not yet handed over on this route", async () => {
     const p = await pkg();
     const bag2 = await addBag(p.id, 2);
     const bag3 = await addBag(p.id, 3);
     await pool.query(`UPDATE public.package_parcel SET voided_at = now() WHERE id = $1`, [bag3.id]);
-    let expected = await expectedParcels(pool, { step: "load", packageIds: [p.id], roundId });
+    let expected = await expectedParcels(pool, { step: "pickup", packageIds: [p.id], routeId });
     expect(expected.map((b) => [b.seq, b.of])).toEqual([[1, 2], [2, 2]]);
 
     await recordHandovers(pool, {
-      step: "load", actor: { kind: "driver", driverId }, roundId, changeId: crypto.randomUUID(),
+      step: "pickup", actor: { kind: "driver", driverId }, routeId, changeId: crypto.randomUUID(),
       parcels: [{ parcelCode: bag2.code, method: "scan" }], allowed: new Map(expected.map((b) => [b.parcelId, b.packageId])),
     });
-    expected = await expectedParcels(pool, { step: "load", packageIds: [p.id], roundId });
+    expected = await expectedParcels(pool, { step: "pickup", packageIds: [p.id], routeId });
     expect(expected.map((b) => b.seq)).toEqual([1]);
-    // Another round expects it afresh (a re-delivery).
-    expect((await expectedParcels(pool, { step: "load", packageIds: [p.id], roundId: crypto.randomUUID() })).map((b) => b.seq)).toEqual([1, 2]);
+    // Another route expects it afresh (a retry).
+    expect((await expectedParcels(pool, { step: "pickup", packageIds: [p.id], routeId: crypto.randomUUID() })).map((b) => b.seq)).toEqual([1, 2]);
   });
 
   it("refuses a request that leaves a bag unaccounted for, naming it", async () => {
     const p = await pkg();
     await addBag(p.id, 2);
-    const expected = await expectedParcels(pool, { step: "collect", packageIds: [p.id], roundId });
-    expect(() => accountFor("collect", expected, [{ parcelCode: p.code, method: "scan" }], [])).toThrow(ParcelsUnaccounted);
+    const expected = await expectedParcels(pool, { step: "pickup", packageIds: [p.id], routeId });
+    expect(() => accountFor("pickup", expected, [{ parcelCode: p.code, method: "scan" }], [])).toThrow(ParcelsUnaccounted);
     try {
-      accountFor("collect", expected, [{ parcelCode: p.code, method: "scan" }], []);
+      accountFor("pickup", expected, [{ parcelCode: p.code, method: "scan" }], []);
     } catch (e) {
       expect((e as ParcelsUnaccounted).body()).toMatchObject({ type: "parcels_unaccounted", parcels: [{ seq: 2, of: 2 }] });
     }
     // A reason not sayable at this step, or "other" with no note, does not account for a bag.
-    expect(() => accountFor("collect", expected, [{ parcelCode: p.code, method: "scan" }], [{ parcelId: expected[1]!.parcelId, reason: "not_in_van" }])).toThrow(ParcelsUnaccounted);
-    expect(() => accountFor("collect", expected, [{ parcelCode: p.code, method: "scan" }], [{ parcelId: expected[1]!.parcelId, reason: "other" }])).toThrow(ParcelsUnaccounted);
-    const ok = accountFor("collect", expected, [{ parcelCode: p.code, method: "scan" }], [{ parcelId: expected[1]!.parcelId, reason: "not_at_shop" }]);
+    expect(() => accountFor("pickup", expected, [{ parcelCode: p.code, method: "scan" }], [{ parcelId: expected[1]!.parcelId, reason: "lost" as never }])).toThrow(ParcelsUnaccounted);
+    const ok = accountFor("pickup", expected, [{ parcelCode: p.code, method: "scan" }], [{ parcelId: expected[1]!.parcelId, reason: "not_found" }]);
     expect(ok.handed).toHaveLength(1);
     expect(ok.missing).toHaveLength(1);
   });
 
-  it("one bag missing holds that bag and the package carries on; every bag missing holds the package", async () => {
+  it("only a pickup takes a missing bag; a deliver expects every bag", async () => {
     const a = await pkg();
     await addBag(a.id, 2);
-    const b = await pkg();
-    const expected = await expectedParcels(pool, { step: "load", packageIds: [a.id, b.id], roundId });
-    const aBag2 = expected.find((x) => x.packageId === a.id && x.seq === 2)!;
-    const bBag1 = expected.find((x) => x.packageId === b.id)!;
-    const acc = accountFor("load", expected, expected.filter((x) => x !== aBag2 && x !== bBag1).map((x) => ({ parcelId: x.parcelId, method: "scan" as const })),
-      [{ parcelId: aBag2.parcelId, reason: "damaged" }, { parcelId: bBag1.parcelId, reason: "not_at_hub" }]);
-    const changeId = crypto.randomUUID();
-    const held = await writeParcelHolds(pool, { step: "load", driverId, roundId, changeId, missing: acc.missing, expectedCount: countByPackage(expected) });
-    expect(held.packagesHeld).toEqual([b.id]);
-    const holds = (await pool.query(`SELECT shop_fulfillment_id, parcel_id FROM public.package_hold ORDER BY parcel_id NULLS LAST`)).rows;
-    expect(holds).toEqual([{ shop_fulfillment_id: a.id, parcel_id: aBag2.parcelId }, { shop_fulfillment_id: b.id, parcel_id: null }]);
-    // A held bag is not expected again; resolved found, it is.
-    expect((await expectedParcels(pool, { step: "deliver", packageIds: [a.id], roundId })).map((x) => x.seq)).toEqual([1]);
-    await pool.query(`UPDATE public.package_hold SET resolution = 'found', resolved_at = now(), resolved_by_sub = 'x' WHERE parcel_id = $1`, [aBag2.parcelId]);
-    expect((await expectedParcels(pool, { step: "deliver", packageIds: [a.id], roundId })).map((x) => x.seq)).toEqual([1, 2]);
-    await writeParcelHolds(pool, { step: "load", driverId, roundId, changeId, missing: acc.missing, expectedCount: countByPackage(expected) });
-    expect(Number((await pool.query(`SELECT count(*) FROM public.package_hold`)).rows[0].count)).toBe(2);
+    const expected = await expectedParcels(pool, { step: "deliver", packageIds: [a.id], routeId });
+    expect(() => accountFor("deliver", expected, [{ parcelId: expected[0]!.parcelId, method: "scan" }],
+      [{ parcelId: expected[1]!.parcelId, reason: "damaged" }])).toThrow(ParcelsUnaccounted);
+    const ok = accountFor("pickup", expected, [{ parcelId: expected[0]!.parcelId, method: "scan" }],
+      [{ parcelId: expected[1]!.parcelId, reason: "damaged" }]);
+    expect(ok.missing.map((m) => m.parcel.seq)).toEqual([2]);
   });
 
   it("records a hand-over per bag, by any actor, once per changeId; a foreign bag invents nothing", async () => {
@@ -180,13 +173,13 @@ d("096 — bags (shared)", () => {
       [p.id, `sub-sam-${crypto.randomUUID()}`],
     )).rows[0]!.id;
     const n1 = await recordHandovers(pool, {
-      step: "checkin", actor: { kind: "admin_staff", sub: "sub-hub" }, roundId, changeId, deviceAt: "2026-10-21T08:00:00Z",
+      step: "return", actor: { kind: "admin_staff", sub: "sub-bo" }, routeId, changeId, deviceAt: "2026-10-21T08:00:00Z",
       parcels: [{ parcelCode: p.code, method: "scan" }, { parcelCode: other.code, method: "scan" }], allowed,
     });
     expect(n1).toBe(1);
-    expect(await recordHandovers(pool, { step: "checkin", actor: { kind: "admin_staff", sub: "sub-hub" }, roundId, changeId, parcels: [{ parcelCode: p.code, method: "scan" }], allowed })).toBe(0);
+    expect(await recordHandovers(pool, { step: "return", actor: { kind: "admin_staff", sub: "sub-bo" }, routeId, changeId, parcels: [{ parcelCode: p.code, method: "scan" }], allowed })).toBe(0);
     const row = (await pool.query(`SELECT actor_kind, admin_sub, driver_id, step, device_at FROM public.package_handover`)).rows[0];
-    expect(row).toMatchObject({ actor_kind: "admin_staff", admin_sub: "sub-hub", driver_id: null, step: "checkin" });
+    expect(row).toMatchObject({ actor_kind: "admin_staff", admin_sub: "sub-bo", driver_id: null, step: "return" });
     expect(new Date(row.device_at).toISOString()).toBe("2026-10-21T08:00:00.000Z");
     expect(await recordHandovers(pool, { step: "pack", actor: { kind: "shop_staff", staffId: staff }, changeId: crypto.randomUUID(), parcels: [{ parcelId: bags[0]!.parcelId, method: "typed" }], allowed })).toBe(1);
   });
@@ -204,9 +197,9 @@ d("096 — bags (shared)", () => {
       { clientReadId: ids[3], raw: "9300633603345", method: "scan" as const, outcome: "not_a_label" as const, deviceAt: "2026-10-21T08:00:03Z" },
       { clientReadId: ids[4], raw: p.orderNumber, method: "typed" as const, outcome: "accepted" as const, deviceAt: "2026-10-21T08:00:04Z" },
     ];
-    const out = await recordReads(pool, { actor: { kind: "driver", driverId }, surface: "driver_app", step: "load", roundId, reads });
+    const out = await recordReads(pool, { actor: { kind: "driver", driverId }, surface: "driver_app", step: "pickup", routeId, reads });
     expect(out.map((r) => r.serverOutcome)).toEqual(["accepted", "voided", "not_found", "not_a_label", "not_a_label"]);
-    await recordReads(pool, { actor: { kind: "driver", driverId }, surface: "driver_app", step: "load", roundId, reads });
+    await recordReads(pool, { actor: { kind: "driver", driverId }, surface: "driver_app", step: "pickup", routeId, reads });
     const rows = (await pool.query(`SELECT client_outcome, server_outcome FROM public.label_read ORDER BY device_at`)).rows;
     expect(rows).toHaveLength(5);
     expect(rows[1]).toEqual({ client_outcome: "accepted", server_outcome: "voided" });

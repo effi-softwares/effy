@@ -17,6 +17,8 @@ import {
   Warehouse,
   Truck,
   PanelTop,
+  Route,
+  TriangleAlert,
   UserCheck,
 } from "lucide-react"
 
@@ -60,6 +62,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           { key: "disputes", label: "Disputes", to: "/orders/disputes", requiredAnyRole: ["admin", "manager"] },
         ],
       },
+      // 135: the day's runs and routes, and what missed its day.
+      { key: "dispatch", label: "Dispatch", to: "/dispatch", icon: Route },
+      { key: "exceptions", label: "Exceptions", to: "/exceptions", icon: TriangleAlert },
     ],
   },
   {
@@ -133,6 +138,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           { key: "days", label: "Delivery days", to: "/settings/delivery/days" },
           { key: "pricing", label: "Delivery fees", to: "/settings/delivery/pricing" },
           { key: "coverage", label: "Coverage", to: "/settings/delivery/coverage" },
+          // 135: drivers' quarters and the route engine's values.
+          { key: "routing", label: "Routing", to: "/settings/delivery/routing" },
         ],
       },
       {

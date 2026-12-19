@@ -17,7 +17,6 @@ function onDuty(over: Record<string, unknown> = {}) {
   return {
     driverId: "d-1",
     driverName: "Sam Rivers",
-    zone: "Inner North",
     sessionId: "s-1",
     onDutySince: new Date(Date.now() - 3600_000).toISOString(),
     expectedEndAt: null,
@@ -40,7 +39,6 @@ describe("DutyPanel - an unknown finish time is SAID, never invented", () => {
   it("⚠ renders 'unknown' when the driver did not say, and shows no time at all", async () => {
     getDuty.mockResolvedValue({
       onDuty: [onDuty({ expectedEndAt: null })],
-      unassigned: { readyToCollect: 0, readyToDeliver: 0, driversOnDuty: 1 },
     })
     renderPanel()
 
@@ -51,7 +49,6 @@ describe("DutyPanel - an unknown finish time is SAID, never invented", () => {
   it("renders the time in Melbourne when the driver did say", async () => {
     getDuty.mockResolvedValue({
       onDuty: [onDuty({ expectedEndAt: "2026-09-20T08:30:00.000Z" })],
-      unassigned: { readyToCollect: 0, readyToDeliver: 0, driversOnDuty: 1 },
     })
     renderPanel()
 
@@ -62,7 +59,6 @@ describe("DutyPanel - an unknown finish time is SAID, never invented", () => {
   it("⚠ an unstated finish time is NOT an overrun - absence is not lateness", async () => {
     getDuty.mockResolvedValue({
       onDuty: [onDuty({ expectedEndAt: null, pastExpectedEnd: false })],
-      unassigned: { readyToCollect: 0, readyToDeliver: 0, driversOnDuty: 1 },
     })
     renderPanel()
 
@@ -73,7 +69,6 @@ describe("DutyPanel - an unknown finish time is SAID, never invented", () => {
   it("shows the overrun when an expected finish has actually passed", async () => {
     getDuty.mockResolvedValue({
       onDuty: [onDuty({ expectedEndAt: "2020-01-01T00:00:00.000Z", pastExpectedEnd: true })],
-      unassigned: { readyToCollect: 0, readyToDeliver: 0, driversOnDuty: 1 },
     })
     renderPanel()
 

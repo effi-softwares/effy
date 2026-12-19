@@ -69,7 +69,7 @@ export function PackBags({ detail }: { detail: ShopOrderDetailDTO }) {
   const [removing, setRemoving] = useState<ShopParcelLabelDTO | null>(null)
 
   const left = detail.parcels.some(
-    (p) => p.custody === "with_driver" || p.custody === "with_courier" || p.custody === "beyond",
+    (p) => p.custody === "with_driver" || p.custody === "with_courier" || p.custody === "delivered" || p.custody === "returned",
   )
   const anyPrinted = detail.parcels.some((p) => p.printed.count > 0)
   const unprinted = detail.parcels.filter((p) => !p.printed.current)

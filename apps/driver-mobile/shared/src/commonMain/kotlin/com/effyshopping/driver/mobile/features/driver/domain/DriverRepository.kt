@@ -17,11 +17,8 @@ interface DriverRepository {
     /** `POST /driver/v1/duty` - the shift begins. Returns the resulting driver record (fresh duty state). */
     suspend fun startShift(changeId: String): Driver
 
-    /**
-     * The same route, ending the shift. Refused ([AppError.HoldingPackages]) while packages are in the driver's keeping, unless
-     * [despiteHolding]: they have been told which, and end it anyway.
-     */
-    suspend fun endShift(changeId: String, despiteHolding: Boolean): Unit =
+    /** The same route, ending the shift. Refused ([AppError.RouteUnfinished]) while bags are on board (135). */
+    suspend fun endShift(changeId: String): Unit =
         throw UnsupportedOperationException("ending a shift not supported by this repository")
 
     /** `PUT /driver/v1/avatar` (125): the avatar they are shown as. Answers with the fresh record. */

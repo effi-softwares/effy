@@ -19,7 +19,6 @@ export type NotificationType =
   | "order_out_for_delivery"
   | "order_delivered"
   | "shop_new_order"
-  | "run_assigned"
   | "shop_awaiting_pick"
   | "shop_out_of_stock"
   | "shop_low_stock"
@@ -45,24 +44,24 @@ export type NotificationType =
   | "order_sent_by_courier"
   // 134: another warehouse cancelled an order this warehouse holds a package of. The entity is this package.
   | "shop_order_cancelled"
+  // 135: a failed drop (retried on the next delivery day), the order missed its day, and the attempts limit (its items
+  // refunded; important, with an email). The entity is the attempt / the order.
   | "order_delivery_failed"
   | "order_running_late"
-  | "run_changed"
-  | "run_withdrawn"
-  | "run_opens_soon"
-  // A driver's catch-up notice (110): their work was assigned while no phone of theirs could be told. Inbox only,
-  // pinned until the end of that Effy day.
-  | "driver_runs_today"
+  | "order_not_delivered"
+  // 135: a bag was not at its warehouse at pickup; the order came off the route. The entity is the package.
+  | "shop_bag_missing"
+  // 135: a driver's route. The entity is the route.
+  | "route_assigned"
+  | "route_changed"
+  | "route_withdrawn"
+  // A driver's catch-up notice (110): a route was planned while no phone of theirs could be told. Inbox only,
+  // pinned until the end of that Effy day. The entity is the Effy date.
+  | "driver_routes_today"
   // 123: what else a driver is told. Push, work, one per real change.
-  | "run_open"
-  | "run_overdue"
-  | "run_go_ahead"
-  | "delivery_report_closed"
-  | "package_hold_settled"
   | "vehicle_cleared"
   | "vehicle_changed"
   | "duty_ended"
-  | "returns_due"
   // A test the driver sends themselves; it leaves the inbox after fifteen minutes.
   | "driver_test"
   // 124: a driver's PIN for Effy phones was set, changed or cleared. Email only: it tells the person, not the phone.
@@ -97,28 +96,25 @@ export type NotificationGroup = "orders" | "attention" | "customer" | "driver";
 export interface NotificationSubject {
   entityId: string;
   orderId?: string;
-  /** A number the words say (110): "You have 2 runs today". Never a money amount or anything personal. */
+  /** A number the words say (110): "3 drops now". Never a money amount or anything personal. */
   count?: number;
-  /** The run a driver's notification names (123). */
-  run?: RunFacts;
-  /** Which of a few fixed sentences to say (123): how a run changed, how a hold ended, issued or returned. */
+  /** The route a driver's notification names (135). */
+  route?: RouteFacts;
+  /** Which of a few fixed sentences to say (123): a vehicle issued or returned. */
   outcome?: DriverOutcome;
   /** A vehicle as the driver knows it: "Toyota HiAce · ABC-123" (123). */
   vehicle?: string;
 }
 
-/** A run in words a lock screen may show (123): what kind, when and how much. Never whose, where or what is in it. */
-export interface RunFacts {
-  kind: "collection" | "delivery";
-  /** "4 pm – 6 pm", "Thu 8 Oct 4 pm – 6 pm", "1 pm"; "" when the run has no time. */
-  when: string;
-  /** Shops or drops still to make. */
-  stops: number;
-  /** When it opens, in words; null when it always was. */
-  opens: string | null;
+/** A route in words a lock screen may show (135): how many drops and where it starts. Never whose or what is in it. */
+export interface RouteFacts {
+  /** Drops still to make. */
+  drops: number;
+  /** The first warehouse's name ("Effy Warehouse North"); null when it has no pickup left. */
+  firstPickup: string | null;
 }
 
-export type DriverOutcome = "added" | "removed" | "reordered" | "found" | "lost" | "issued" | "returned";
+export type DriverOutcome = "issued" | "returned";
 
 export interface NotificationEntry {
   audience: NotificationAudience;
@@ -143,7 +139,7 @@ const theOrder = (s: NotificationSubject): CustomerDestination => ({ kind: "orde
 /** The entity is not the order (a move), so the order id must be given. */
 const itsOrder = (s: NotificationSubject): CustomerDestination => ({ kind: "order", orderId: need(s.orderId, "the order id") });
 const points = (): CustomerDestination => ({ kind: "points" });
-const theRun = (s: NotificationSubject): DriverDestination => ({ kind: "run", runId: need(s.entityId, "the run id") });
+const theRoute = (s: NotificationSubject): DriverDestination => ({ kind: "route", routeId: need(s.entityId, "the route id") });
 const today = (): DriverDestination => ({ kind: "today" });
 const theQueue = (s: NotificationSubject): ShopDestination =>
   s.entityId ? { kind: "queue", fulfillmentId: s.entityId } : { kind: "queue" };
@@ -151,7 +147,7 @@ const theProduct = (s: NotificationSubject): ShopDestination => ({ kind: "produc
 const catalog = (): ShopDestination => ({ kind: "catalog" });
 
 const customerOrder = { audience: "customer", category: "orders", importance: "normal", tag: "customer-order", group: "customer" } as const;
-const driverWork = { audience: "driver", category: "work", importance: "normal", tag: "driver-run", group: "driver" } as const;
+const driverWork = { audience: "driver", category: "work", importance: "normal", tag: "driver-route", group: "driver" } as const;
 const shopAttention = { audience: "shop", importance: "normal", tag: "shop-attention", group: "attention" } as const;
 
 const account = (): DriverDestination => ({ kind: "account" });
@@ -161,23 +157,12 @@ const driverNotice = { audience: "driver", category: "work", importance: "normal
 /** 124: important, so nothing a driver chooses can stop it. */
 const driverPin = { audience: "driver", category: "important", importance: "normal", tag: "driver-pin", group: "driver" } as const;
 
-// ---- a run in words (123 R9) ----
-const runKind = (r: RunFacts) => (r.kind === "collection" ? "Collection run" : "Delivery run");
-const runStops = (r: RunFacts) =>
-  r.kind === "collection" ? (r.stops === 1 ? "1 warehouse" : `${r.stops} warehouses`) : r.stops === 1 ? "1 drop" : `${r.stops} drops`;
-const join = (...parts: string[]) => parts.filter((p) => p !== "").join(" · ");
-/** "Delivery run · 4 pm – 6 pm · 7 drops"; the count is left out when nothing is left. */
-const runLine = (r: RunFacts, withStops = true) => join(runKind(r), r.when, withStops && r.stops > 0 ? runStops(r) : "");
-/** The entry's own words when the run is not known (it was removed between the change and the read). */
-const runWords =
-  (general: { title: string; body: string }, words: (r: RunFacts, s: NotificationSubject) => { title: string; body: string }) =>
-  (s: NotificationSubject) => (s.run ? words(s.run, s) : general);
-
-const CHANGED: Partial<Record<DriverOutcome, string>> = {
-  added: "Work was added to your run",
-  removed: "Work was taken off your run",
-  reordered: "Your stops were reordered",
-};
+// ---- a route in words (135) ----
+const drops = (n: number) => (n === 1 ? "1 drop" : `${n} drops`);
+/** The entry's own words when the route is not known (it was removed between the change and the read). */
+const routeWords =
+  (general: { title: string; body: string }, words: (r: RouteFacts) => { title: string; body: string }) =>
+  (s: NotificationSubject) => (s.route ? words(s.route) : general);
 
 const home = (): CustomerDestination => ({ kind: "home" });
 
@@ -196,7 +181,7 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   order_paid: { ...customerOrder, title: "Order confirmed", body: "We've received your order.", destination: theOrder },
   // Customer words (109 FR-026): not "ready for handoff".
   order_ready: { ...customerOrder, title: "Your order is packed", body: "It will be on its way to you soon.", destination: theOrder },
-  order_out_for_delivery: { ...customerOrder, title: "Out for delivery", body: "Your order is on the way.", destination: theOrder },
+  order_out_for_delivery: { ...customerOrder, title: "On the way", body: "Your order is on the way.", destination: theOrder },
   order_delivered: { ...customerOrder, title: "Delivered", body: "Your order has been delivered.", destination: theOrder },
   // 133: staff changed the delivery day. The entity is the day change; the tap opens the order. No date on the lock
   // screen (it is public): the email and the order say the day.
@@ -220,11 +205,17 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   order_sent_by_courier: {
     ...customerOrder, category: "important", title: "Your order is on its way", body: "It was sent by courier. Tap to track it.", destination: theOrder,
   },
+  // 135: the entity is the attempt; the new day follows as `order_delivery_changed` once the bags are back.
   order_delivery_failed: {
-    ...customerOrder, title: "We couldn't deliver your order", body: "We'll be in touch to arrange another time.", destination: itsOrder,
+    ...customerOrder, title: "We couldn't deliver your order today", body: "We'll try again on the next delivery day.", destination: itsOrder,
   },
+  // 135: the order missed its day (an exception); once per order and day.
   order_running_late: {
-    ...customerOrder, title: "Your delivery is running late", body: "Sorry - it will arrive after its delivery time.", destination: theOrder,
+    ...customerOrder, title: "Your order is running late", body: "We'll be in touch.", destination: theOrder,
+  },
+  // 135: the attempts limit. The email says the attempts, the items and the amount refunded.
+  order_not_delivered: {
+    ...customerOrder, category: "important", importance: "important", title: "We couldn't deliver your order", body: "We're refunding your items.", destination: theOrder,
   },
 
   // Points: no number in the banner.
@@ -237,71 +228,21 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
     title: "Your points expire soon", body: "Some of your points are about to expire.", destination: points,
   },
 
-  // A driver's work: no stop, address or order in the banner.
-  run_assigned: {
-    ...driverWork, title: "New run assigned", body: "A new run has been assigned to you.", destination: theRun,
-    words: runWords({ title: "New run assigned", body: "A new run has been assigned to you." }, (r) => ({ title: "New run assigned", body: runLine(r) })),
-  },
-  run_changed: {
-    ...driverWork, title: "Your run changed", body: "A run you're working has changed. Tap to see it.", destination: theRun,
-    words: runWords({ title: "Your run changed", body: "A run you're working has changed. Tap to see it." }, (r, s) => ({
-      title: (s.outcome && CHANGED[s.outcome]) ?? "Your run changed",
-      body: r.stops > 0 ? `${runLine(r)} now` : runLine(r),
+  // A driver's route: no stop, address or order in the banner.
+  route_assigned: {
+    ...driverWork, title: "Your route is ready", body: "Open it to see your first pickup.", destination: theRoute,
+    words: routeWords({ title: "Your route is ready", body: "Open it to see your first pickup." }, (r) => ({
+      title: "Your route is ready",
+      body: r.firstPickup ? `${drops(r.drops)} · first pickup ${r.firstPickup}` : drops(r.drops),
     })),
+  },
+  route_changed: {
+    ...driverWork, title: "Your route changed", body: "Open it to see what's next.", destination: theRoute,
+    words: routeWords({ title: "Your route changed", body: "Open it to see what's next." }, (r) => ({ title: "Your route changed", body: `${drops(r.drops)} now` })),
   },
   // No longer theirs: Today says what is.
-  run_withdrawn: {
-    ...driverWork, title: "A run was taken off you", body: "It is no longer yours to do.", destination: today,
-    words: runWords({ title: "A run was taken off you", body: "It is no longer yours to do." }, (r) => ({ title: "A run was taken off you", body: runLine(r, false) })),
-  },
-  run_opens_soon: {
-    ...driverWork, title: "Your run opens soon", body: "Your next run opens in a few minutes.", destination: theRun,
-    words: runWords({ title: "Your run opens soon", body: "Your next run opens in a few minutes." }, (r) => ({
-      title: r.opens ? `Your ${runKind(r).toLowerCase()} opens at ${r.opens}` : "Your run opens soon",
-      body: runLine(r),
-    })),
-  },
-  run_open: {
-    ...driverWork, title: "Your run is open", body: "You can start it now.", destination: theRun,
-    words: runWords({ title: "Your run is open", body: "You can start it now." }, (r) => ({ title: `Your ${runKind(r).toLowerCase()} is open`, body: runLine(r) })),
-  },
-  // Overdue by the platform's own rule (093): a delivery run not loaded, a collection not checked in.
-  run_overdue: {
-    ...driverWork, title: "Your run is running late", body: "Open it to see what's next.", destination: theRun,
-    words: runWords({ title: "Your run is running late", body: "Open it to see what's next." }, (r) => ({
-      title: r.kind === "collection" ? "Check in at the hub" : "Load your van",
-      body: join(runKind(r), r.when, "running late"),
-    })),
-  },
-  run_go_ahead: {
-    ...driverWork, title: "You can go ahead", body: "Dispatch says you can start this run now.", destination: theRun,
-    words: runWords({ title: "You can go ahead", body: "Dispatch says you can start this run now." }, (r) => ({
-      title: "You can go ahead", body: join("Dispatch says you can start this run now", runKind(r), r.when),
-    })),
-  },
-  // Failed parcels still in the van after the last drop. The entity is the run; Today is where they are returned.
-  returns_due: {
-    ...driverWork, title: "You still have packages to return", body: "Take them back to the hub.", destination: today,
-    words: (s) => {
-      const n = s.count ?? 0;
-      return {
-        title: n === 1 ? "You still have 1 package to return" : n > 1 ? `You still have ${n} packages to return` : "You still have packages to return",
-        body: "Take them back to the hub and check them in.",
-      };
-    },
-  },
-  delivery_report_closed: {
-    ...driverNotice, title: "Dispatch closed your report", body: "The delivery you couldn't make has been dealt with.", destination: today,
-  },
-  // Missing, damaged or too warm alike (093's hold reasons), so the words name the report, not the reason.
-  package_hold_settled: {
-    ...driverNotice, title: "The package you reported is settled", body: "There is nothing more for you to do.", destination: today,
-    words: (s) =>
-      s.outcome === "lost"
-        ? { title: "The package you reported is lost", body: "Dispatch recorded it as lost. There is nothing more for you to do." }
-        : s.outcome === "found"
-          ? { title: "The package you reported is sorted", body: "It goes on a later run. There is nothing more for you to do." }
-          : { title: "The package you reported is settled", body: "There is nothing more for you to do." },
+  route_withdrawn: {
+    ...driverWork, title: "Your route was withdrawn", body: "It is no longer yours to do.", destination: today,
   },
   vehicle_cleared: {
     ...driverNotice, title: "Your vehicle is cleared to drive", body: "You can take work again.", destination: today,
@@ -325,17 +266,13 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   driver_pin_set: { ...driverPin, title: "Your Effy PIN was set", body: "If this wasn't you, call dispatch.", destination: account },
   driver_pin_changed: { ...driverPin, title: "Your Effy PIN was changed", body: "If this wasn't you, call dispatch.", destination: account },
   driver_pin_cleared: { ...driverPin, title: "Your Effy PIN was cleared", body: "Sign in with an email code to choose a new one.", destination: account },
-  // The entity is the Effy date; `count` is the runs still theirs that day.
-  driver_runs_today: {
+  // The entity is the Effy date.
+  driver_routes_today: {
     ...driverWork,
     importance: "important",
-    title: "You have runs today",
-    body: "Open Today to see what's first.",
+    title: "You have a route today",
+    body: "Open Today to see it.",
     destination: today,
-    words: (s) => {
-      const n = s.count ?? 0;
-      return { title: n === 1 ? "You have 1 run today" : `You have ${n} runs today`, body: "Open Today to see what's first." };
-    },
   },
 
   // The entity is the shop_fulfillment id.
@@ -347,6 +284,10 @@ const CATALOGUE: Record<NotificationType, NotificationEntry> = {
   shop_awaiting_pick: { ...shopAttention, category: "orders", title: "Orders waiting to be picked", body: "The pick queue needs attention.", destination: theQueue },
   shop_out_of_stock: { ...shopAttention, category: "stock", title: "None on shelf", body: "A product has none on the shelf.", destination: theProduct },
   shop_low_stock: { ...shopAttention, category: "stock", title: "Low on shelf", body: "A product is low on the shelf.", destination: theProduct },
+  // 135: the order came off its route; the warehouse finds the bag and marks the package Ready again.
+  shop_bag_missing: {
+    ...shopAttention, category: "orders", title: "A bag wasn't found at pickup", body: "Find the bag and mark the package Ready again.", destination: theQueue,
+  },
   // 134: no number or reason on a lock screen; the order page says it.
   shop_order_cancelled: {
     audience: "shop", category: "orders", importance: "normal", tag: "shop-order-cancelled", group: "orders",

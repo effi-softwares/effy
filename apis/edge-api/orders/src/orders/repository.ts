@@ -328,12 +328,10 @@ export interface PackageRow {
   item_count: number;
   subtotal_amount: string;
   delivered_by: "effy" | "courier";
+  /** 135: when it was handed over at the door (its first `deliver` hand-over). */
   arrival_at: Date | null;
-  arrival_source: string | null;
-  arrival_by: string | null;
-  arrival_note: string | null;
   /** Pilot fix 23: the latest proof at this package's door, if a driver captured one. */
-  proof_method: "photo" | "signature" | "contactless" | null;
+  proof_method: "photo" | "signature" | "code" | "contactless" | null;
   proof_media_key: string | null;
   proof_at: Date | null;
   proof_driver: string | null;
@@ -346,6 +344,8 @@ export interface PackageRow {
   /** 134: sent by courier, by hand. */
   courier_sent_at: Date | null;
   courier_tracking_url: string | null;
+  /** 135: the driver who picked it up, while it is with a driver. */
+  driver_name: string | null;
 }
 
 
@@ -354,32 +354,68 @@ export async function packages(orderId: string): Promise<PackageRow[]> {
     `SELECT sf.id AS fulfillment_id, sf.package_code, sf.shop_id, s.name AS shop_name, sf.status,
             sf.item_count, sf.subtotal_amount::text,
             o.delivery_type AS delivered_by,
-            pa.arrived_at AS arrival_at, pa.source AS arrival_source,
-            pa.recorded_by_sub AS arrival_by, pa.note AS arrival_note,
+            (SELECT min(h.recorded_at) FROM public.package_handover h
+              WHERE h.shop_fulfillment_id = sf.id AND h.step = 'deliver') AS arrival_at,
             pf.method AS proof_method, pf.media_key AS proof_media_key, pf.captured_at AS proof_at,
             pf.driver_name AS proof_driver, pf.note AS proof_note,
             sf.cant_supply_reason, sf.cant_supply_note,
             (SELECT ss.name FROM public.shop_staff ss WHERE ss.id = sf.cant_supply_by_staff_id) AS cant_supply_by,
             (SELECT max(fe.occurred_at) FROM public.fulfillment_event fe
               WHERE fe.shop_fulfillment_id = sf.id AND fe.event_type = 'cant_supply') AS cant_supply_at,
-            sf.courier_sent_at, sf.courier_tracking_url
+            sf.courier_sent_at, sf.courier_tracking_url,
+            CASE WHEN sf.status = 'with_driver' THEN
+              (SELECT d.name FROM public.package_handover h JOIN public.driver d ON d.id = h.driver_id
+                WHERE h.shop_fulfillment_id = sf.id AND h.step = 'pickup'
+                ORDER BY h.recorded_at DESC LIMIT 1) END AS driver_name
        FROM public.shop_fulfillment sf
        JOIN public."order" o ON o.id = sf.order_id
        JOIN public.shop s ON s.id = sf.shop_id
-  LEFT JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
   LEFT JOIN LATERAL (
          SELECT dp.method, dp.media_key, dp.captured_at, dp.note, d.name AS driver_name
-           FROM public.round_package rp
-           JOIN public.round_stop rs ON rs.id = rp.stop_id AND rs.kind = 'customer_drop'
+           FROM public.route_stop rs
            JOIN public.delivery_proof dp ON dp.stop_id = rs.id
       LEFT JOIN public.driver d ON d.id = dp.captured_by_driver_id
-          WHERE rp.shop_fulfillment_id = sf.id
+          WHERE rs.order_id = sf.order_id AND rs.kind = 'drop'
+            AND sf.status = 'delivered'
           ORDER BY dp.captured_at DESC LIMIT 1) pf ON true
       WHERE sf.order_id = $1
    ORDER BY s.name`,
     [orderId],
   );
   return res.rows;
+}
+
+export interface DeliveryRow {
+  route_id: string | null;
+  route_number: number | null;
+  driver_name: string | null;
+  run_time: string | null;
+  attempts: number;
+  attempts_limit: number;
+  could_not_deliver_at: Date | null;
+}
+
+/** 135: the order's live route (else its latest), its failed drops and whether it could not be delivered. */
+export async function deliveryOf(orderId: string): Promise<DeliveryRow> {
+  const res = await query<DeliveryRow>(
+    `SELECT r.id::text AS route_id, r.number AS route_number, d.name AS driver_name,
+            to_char(dr.run_time, 'HH24:MI') AS run_time,
+            (SELECT count(*)::int FROM public.delivery_attempt a WHERE a.order_id = o.id) AS attempts,
+            COALESCE((SELECT attempts_limit FROM public.delivery_settings WHERE id = 1), 3) AS attempts_limit,
+            o.could_not_deliver_at
+       FROM public."order" o
+  LEFT JOIN LATERAL (
+         SELECT rs.route_id FROM public.route_stop rs JOIN public.route rr ON rr.id = rs.route_id
+          WHERE rs.order_id = o.id AND rs.kind = 'drop'
+          ORDER BY (rs.status IN ('pending', 'arrived')) DESC, rr.created_at DESC
+          LIMIT 1) last ON TRUE
+  LEFT JOIN public.route r ON r.id = last.route_id AND r.review_set IS NULL
+  LEFT JOIN public.driver d ON d.id = r.driver_id
+  LEFT JOIN public.delivery_run dr ON dr.id = r.run_id
+      WHERE o.id = $1`,
+    [orderId],
+  );
+  return res.rows[0] ?? { route_id: null, route_number: null, driver_name: null, run_time: null, attempts: 0, attempts_limit: 3, could_not_deliver_at: null };
 }
 
 export interface MilestoneRow {

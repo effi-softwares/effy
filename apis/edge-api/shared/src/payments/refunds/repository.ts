@@ -6,6 +6,8 @@
 import { pooled, withTransaction, type Queryable, type Transactor } from "../../lib/db";
 import { returnForRefund } from "../../points/ledger";
 import { releaseUses } from "../../promotions/uses";
+import { releaseOrder } from "../../routing/release";
+import { clearWaiting } from "../../routing/store";
 import { splitRefund, type Split } from "../../points/split";
 import type { WebhookEvent } from "../gateway";
 import {
@@ -35,7 +37,8 @@ export interface InsertInput {
   note: string | null;
   idempotencyKey: string;
   actorKind: string;
-  actorSub: string;
+  /** Null for the system (an abandoned order, a could-not-deliver order). */
+  actorSub: string | null;
   lines: readonly InsertLine[];
   /**
    * 130: what to do while the payment has an open formal dispute. `refuse` (the default) throws `PaymentDisputedError`;
@@ -288,6 +291,44 @@ export function createRefundRepository(
      * Prices an item-derived refund from the order line (not the product: prices change) and refuses
      * to refund a unit twice, in one read.
      */
+    /** 135: every line's quantity not yet refunded (or being refunded), for the could-not-deliver refund. */
+    async unrefundedLines(orderId: string): Promise<LineInput[]> {
+      const rows = (
+        await db.query<{ id: string; left: number }>(
+          `SELECT oi.id::text, (oi.quantity - COALESCE((SELECT SUM(rl.quantity) FROM public.refund_line rl
+                                                         JOIN public.refund rf ON rf.id = rl.refund_id
+                                                        WHERE rl.order_item_id = oi.id
+                                                          AND rf.status IN ('submitting','submitted','succeeded','failed','held')), 0))::int AS left
+             FROM public.order_item oi WHERE oi.order_id = $1 ORDER BY oi.created_at, oi.id`,
+          [orderId],
+        )
+      ).rows;
+      return rows.filter((r) => r.left > 0).map((r) => ({ orderItemId: r.id, quantity: r.left }));
+    },
+
+    /** A refund by its idempotency key (its id and state), or null. */
+    async refundByKey(key: string): Promise<{ id: string; status: string; amount: string } | null> {
+      return (
+        (await db.query<{ id: string; status: string; amount: string }>(
+          `SELECT id::text, status, amount::text FROM public.refund WHERE idempotency_key = $1`,
+          [key],
+        )).rows[0] ?? null
+      );
+    },
+
+    /** 135: orders at the attempts limit whose items have not been refunded yet - commerce's reconciler refunds them. */
+    async couldNotDeliverDue(limit = 20): Promise<string[]> {
+      return (
+        await db.query<{ id: string }>(
+          `SELECT o.id::text FROM public."order" o
+            WHERE o.could_not_deliver_at IS NOT NULL AND o.status = 'paid'
+              AND NOT EXISTS (SELECT 1 FROM public.refund r WHERE r.order_id = o.id AND r.idempotency_key = 'cnd:' || o.id::text)
+            ORDER BY o.could_not_deliver_at LIMIT $1`,
+          [limit],
+        )
+      ).rows.map((r) => r.id);
+    },
+
     async priceLines(orderId: string, want: readonly LineInput[]): Promise<{ totalCents: number; lines: InsertLine[] }> {
       let totalCents = 0;
       const lines: InsertLine[] = [];
@@ -543,6 +584,9 @@ SELECT COALESCE(bool_or(sf.status <> 'pending'), false) AS started,
         if (portions?.departed) throw new NotCancellableError();
 
         await tx.query(`UPDATE public."order" SET status = 'canceled' WHERE id = $1`, [input.orderId]);
+        // 135 (R7): a planned drop comes off its route (no bag has left, checked above), and it waits nowhere.
+        await releaseOrder(tx, input.orderId, "cancelled");
+        await clearWaiting(tx, input.orderId);
 
         // 134: the package the warehouse could not supply says so (reason and who, written with the state so the
         // CHECK sees both), with its own event; the rest are withdrawn below.

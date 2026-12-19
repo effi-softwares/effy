@@ -46,7 +46,7 @@ export const MESSAGE_KINDS: readonly MessageKindDeclaration[] = [
   {
     kind: "announcement",
     label: "Announcement",
-    description: "News for drivers or shops, like a change to the hub's hours.",
+    description: "News for drivers or shops, like a change to a warehouse's hours.",
     marketing: false,
     filing: {
       driver: { category: "announcements", importance: "normal" },
@@ -252,9 +252,8 @@ export type DriverFunction = "collection" | "delivery";
 export interface DriverAudienceFilter {
   people?: string[];
   onDuty?: true;
+  /** A route today: live (planned or started) or one of today's runs. */
   workToday?: true;
-  collectionToday?: true;
-  deliveryToday?: true;
 }
 
 export interface ShopAudienceFilter {

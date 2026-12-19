@@ -298,7 +298,7 @@ export function DriverDetailScreen({ driverId }: { driverId: string }) {
           app="back-office"
           log="bo-driver"
           title="Driver activity"
-          description={`${d.name} - who changed what: profile, status, clearances, duty and work.`}
+          description={`${d.name} - who changed what: profile, status, duty and work.`}
           api={api}
           path={`/fleet/v1/drivers/${d.id}/audit`}
           queryKey={driverKeys.detail(d.id)}

@@ -68,7 +68,6 @@ fun HelpScreen(
     driver: Driver,
     onBack: () -> Unit,
     dispatchPhone: String?,
-    hubDeskPhone: String?,
     onDial: (String) -> Unit,
     /** 128: opens one of the driver's documents in the app. */
     onOpenDocument: (String) -> Unit,
@@ -93,13 +92,6 @@ fun HelpScreen(
                         meta = dispatchPhone?.let { "$it · anything about today's work" } ?: "Not set up yet - ask your manager",
                         onClick = dispatchPhone?.let { { onDial(it) } },
                         leading = { DriverIcon(Res.drawable.lucide_phone, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    )
-                    DriverRow(
-                        "Call the hub desk",
-                        meta = hubDeskPhone?.let { listOfNotNull(it, driver.hub?.takeIf { h -> h.isNotBlank() }).joinToString(" · ") }
-                            ?: "Not set up yet - ask your manager",
-                        onClick = hubDeskPhone?.let { { onDial(it) } },
-                        leading = { DriverIcon(Res.drawable.lucide_map_pin, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     )
                     DriverRow(
                         "Driver handbook",

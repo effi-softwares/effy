@@ -87,9 +87,12 @@ import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
 import com.effyshopping.driver.mobile.features.driver.domain.VehicleCheckAnswer
 import com.effyshopping.driver.mobile.features.driver.domain.VehicleCheckStatus
 import com.effyshopping.driver.mobile.features.phone.presentation.PhoneActions
-import com.effyshopping.driver.mobile.features.today.domain.Phase
-import com.effyshopping.driver.mobile.features.today.domain.Today
-import com.effyshopping.driver.mobile.features.today.domain.TodayItem
+import com.effyshopping.driver.mobile.features.account.RouteLeft
+import com.effyshopping.driver.mobile.features.route.domain.RouteStatus
+import com.effyshopping.driver.mobile.features.route.domain.RouteToday
+import com.effyshopping.driver.mobile.features.route.domain.StopKind
+import com.effyshopping.driver.mobile.features.route.presentation.routeLine
+import com.effyshopping.driver.mobile.features.route.presentation.stopName
 import com.effyshopping.driver.mobile.resources.Res
 import com.effyshopping.driver.mobile.resources.lucide_bell_off
 import com.effyshopping.driver.mobile.resources.lucide_chevron_right
@@ -111,7 +114,7 @@ import org.jetbrains.compose.resources.DrawableResource
 
 /**
  * Today (the canvas's "Home B"): a block whose colour says the driver's state from across the van - black off duty, green
- * waiting or done, blue working, orange due now, rose late - with the one thing to do now; under it, what comes next.
+ * waiting or done, blue on a route - with the one thing to do now; under it, the rest of the route and what was done.
  * Duty, the phone's lock and notifications are small, in the same place on every one.
  *
  * No currency, ever. Every number here is a count.
@@ -125,9 +128,10 @@ fun TodayScreen(
     onEndShift: () -> Unit,
     onRefresh: () -> Unit,
     onPull: suspend () -> Unit,
-    onOpenRun: (runId: String, phase: Phase) -> Unit,
-    onOpenItem: (item: TodayItem, scan: Boolean) -> Unit,
-    onOpenReturn: (runId: String, scan: Boolean) -> Unit,
+    /** The whole route. */
+    onOpenRoute: () -> Unit,
+    /** One stop; [scan] opens its scanner at once. */
+    onOpenStop: (stopId: String, scan: Boolean) -> Unit,
     onNavigate: (String) -> Unit,
     banners: @Composable () -> Unit = {},
     /** Answer today's vehicle check. */
@@ -140,23 +144,19 @@ fun TodayScreen(
     /** Steps saved on this phone and not sent yet. */
     pendingUpdates: Int = 0,
     /** Handed down by the shell, which marks the tab bar with it. */
-    home: HomeNow = rememberHomeNow(driver, state),
+    home: HomeNow = rememberHomeNow(state),
 ) {
     var sheet by remember { mutableStateOf<TodaySheet?>(null) }
     val today = state.today
     val onDuty = state.dutyStatus == DutyStatus.ON_DUTY
-    val (block, open, hubTo) = home
-    val working = state.isStartingShift || state.isReturning
+    val block = home.block
+    val working = state.isStartingShift
     val act: (HomeAction) -> Unit = { a ->
         when (a) {
             HomeAction.StartShift -> onStartShift()
             HomeAction.EndShift -> sheet = TodaySheet.EndShift
             HomeAction.Retry -> onRefresh()
-            is HomeAction.LookThrough -> onOpenRun(a.runId, a.phase)
-            is HomeAction.Load -> onOpenRun(a.runId, Phase.DELIVERY)
-            is HomeAction.Scan -> onOpenItem(a.item, true)
-            is HomeAction.CheckIn -> onOpenItem(a.item, false)
-            is HomeAction.Return -> onOpenReturn(a.runId, a.scan)
+            is HomeAction.OpenStop -> onOpenStop(a.stopId, a.kind != StopKind.RETURN)
         }
     }
     StatusBarOn(dark = true)
@@ -178,7 +178,7 @@ fun TodayScreen(
                     HomeBlockView(
                         block, onDuty, Modifier.weight(1f), busy = working,
                         onDutyPill = { sheet = TodaySheet.Shift }, onLock = phone?.lock, bell = bell, onAct = act, onNavigate = onNavigate,
-                        onOpen = { onOpenItem(it, false) }, onOpenRun = onOpenRun,
+                        onOpenRoute = onOpenRoute, onOpenStop = onOpenStop,
                     )
                     Column(Modifier.fillMaxWidth().heightIn(max = under).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 4.dp + bar)) {
                         Column(Modifier.padding(horizontal = DriverEdge)) {
@@ -186,13 +186,13 @@ fun TodayScreen(
                             DriverMessage(state.message?.let { DriverSaid(it) }, Modifier.padding(vertical = 4.dp), centred = false)
                         }
                         when {
-                            !onDuty -> WhereYouWork(driver, hubTo, onNavigate, onCallDispatch)
+                            !onDuty -> WhereYouWork(driver, onCallDispatch)
                             state.vehicleCheck == VehicleCheckStatus.DUE -> Column(Modifier.padding(horizontal = DriverEdge)) {
                                 VehicleCheckForm(state.isSubmittingCheck, onSubmitVehicleCheck)
                             }
-                            today == null && state.loadFailed -> WhereYouWork(driver, hubTo, onNavigate, onCallDispatch)
+                            today == null && state.loadFailed -> WhereYouWork(driver, onCallDispatch)
                             today == null -> TodaySkeleton()
-                            else -> UnderTheBlock(driver, state, today, open, onOpenRun, onOpenItem) { WhereYouWork(driver, hubTo, onNavigate, onCallDispatch) }
+                            else -> UnderTheBlock(state, today, onOpenRoute, onOpenStop) { WhereYouWork(driver, onCallDispatch) }
                         }
                     }
                 }
@@ -202,7 +202,7 @@ fun TodayScreen(
     when (sheet) {
         TodaySheet.Shift -> ShiftSheet(driver, phone, onEndShift = { sheet = TodaySheet.EndShift }, onDismiss = { sheet = null })
         TodaySheet.EndShift -> EndShiftSheet(
-            phone?.phoneName, today?.remainingCount, today?.progress?.packagesInVan ?: 0, today?.toReturn?.count, pendingUpdates,
+            phone?.phoneName, today?.current?.let { RouteLeft(it.status == RouteStatus.STARTED, it.toDo.size) }, pendingUpdates,
             onConfirm = { sheet = null; onEndShift() }, onDismiss = { sheet = null },
         )
         null -> Unit
@@ -218,7 +218,8 @@ private val Veil: Color get() = EffyRoles.blockInk.copy(alpha = 0.18f)
 @Composable
 private fun HomeBlockView(
     block: HomeBlock, onDuty: Boolean, modifier: Modifier, busy: Boolean,
-    onDutyPill: () -> Unit, onLock: (() -> Unit)?, bell: @Composable () -> Unit, onAct: (HomeAction) -> Unit, onNavigate: (String) -> Unit, onOpen: (TodayItem) -> Unit, onOpenRun: (runId: String, phase: Phase) -> Unit,
+    onDutyPill: () -> Unit, onLock: (() -> Unit)?, bell: @Composable () -> Unit, onAct: (HomeAction) -> Unit, onNavigate: (String) -> Unit,
+    onOpenRoute: () -> Unit, onOpenStop: (stopId: String, scan: Boolean) -> Unit,
 ) {
     val still = LocalReducedMotion.current
     val ground by animateColorAsState(block.tone.ground(), if (still) snap() else tween(420), label = "ground")
@@ -245,11 +246,11 @@ private fun HomeBlockView(
                 // The words scroll on a short phone or with large text; the button never leaves the block.
                 Column(
                     Modifier.weight(1f, fill = false).fillMaxWidth()
-                        .then(b.opens?.let { item -> Modifier.clickable(role = Role.Button, onClickLabel = "Open it") { onOpen(item) } } ?: Modifier)
+                        .then((b.action as? HomeAction.OpenStop)?.let { a -> Modifier.clickable(role = Role.Button, onClickLabel = "Open it") { onOpenStop(a.stopId, false) } } ?: Modifier)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    b.kicker?.let { Kicker(it, b.run?.let { run -> { onOpenRun(run.id, run.phase) } }) }
+                    b.kicker?.let { Kicker(it, if (b.opensRoute) onOpenRoute else null) }
                     BigWords(b.big)
                     if (b.lines.isNotEmpty()) {
                         Text(b.lines.joinToString("\n"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = EffyRoles.blockInk)
@@ -276,19 +277,19 @@ private fun HomeAction.words(block: HomeBlock): Pair<String, DrawableResource> =
     HomeAction.StartShift -> "Start shift" to Res.drawable.lucide_power
     HomeAction.EndShift -> SharedPhoneWords.of("endShift.button") to Res.drawable.lucide_log_out
     HomeAction.Retry -> "Try again" to Res.drawable.lucide_refresh_cw
-    is HomeAction.LookThrough -> "Look through the run" to Res.drawable.lucide_scroll_text
-    is HomeAction.Load -> "Load the van" to Res.drawable.lucide_scan_line
-    is HomeAction.Scan -> (if (block.key.startsWith("stop-")) "Scan packages" else "I'm here - scan") to Res.drawable.lucide_scan_line
-    is HomeAction.CheckIn -> "Check in" to Res.drawable.lucide_warehouse
-    is HomeAction.Return -> (if (scan) "Scan in" else "Check in") to Res.drawable.lucide_scan_line
+    is HomeAction.OpenStop -> when (kind) {
+        StopKind.PICKUP -> "Scan bags"
+        StopKind.DROP -> "I'm here - scan"
+        StopKind.RETURN -> "Hand the bags back"
+    } to if (kind == StopKind.RETURN) Res.drawable.lucide_warehouse else Res.drawable.lucide_scan_line
 }
 
-/** Where in the run this is - and the way to the whole of it, with its deadline, its map and every stop. */
+/** Where in the route this is - and the way to the whole of it, with every stop. */
 @Composable
 private fun Kicker(words: String, onOpenRun: (() -> Unit)?) {
     // A full touch target, its spare room above: the words stay close to what they introduce.
     Box(
-        onOpenRun?.let { Modifier.clip(DriverShape.compact).clickable(role = Role.Button, onClickLabel = "Open the run", onClick = it).heightIn(min = DriverSize.target) } ?: Modifier,
+        onOpenRun?.let { Modifier.clip(DriverShape.compact).clickable(role = Role.Button, onClickLabel = "Open the route", onClick = it).heightIn(min = DriverSize.target) } ?: Modifier,
         contentAlignment = Alignment.BottomStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -378,94 +379,63 @@ private fun TodaySkeleton() = DriverLoading(label = "Loading today") {
 }
 
 @Composable
-private fun WhereYouWork(driver: Driver, hubTo: String?, onNavigate: (String) -> Unit, onCallDispatch: (() -> Unit)?) {
+private fun WhereYouWork(driver: Driver, onCallDispatch: (() -> Unit)?) {
     DriverRows(inset = DriverEdge) {
-        driver.hub?.takeIf { it.isNotBlank() }?.let { hub ->
-            DriverListRow(hub, Res.drawable.lucide_map_pin, meta = driver.hubAddress, onClick = hubTo?.let { to -> { onNavigate(to) } })
-        }
         listOfNotNull(driver.vehicle.type, driver.vehicle.plate).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
             ?.let { DriverListRow(it, Res.drawable.lucide_truck) }
         onCallDispatch?.let { DriverListRow("Call dispatch", Res.drawable.lucide_phone, onClick = it) }
     }
 }
 
-/** What comes after the one thing to do now. */
+/** What comes after the one thing to do now: the rest of the route, and the routes finished today. */
 @Composable
 private fun UnderTheBlock(
-    driver: Driver, state: TodayUiState, today: Today, open: Boolean,
-    onOpenRun: (String, Phase) -> Unit, onOpenItem: (TodayItem, Boolean) -> Unit,
+    state: TodayUiState, today: RouteToday,
+    onOpenRoute: () -> Unit, onOpenStop: (String, Boolean) -> Unit,
     whereYouWork: @Composable () -> Unit,
 ) {
-    val runId = today.activeRunId ?: today.loadStep?.runId ?: today.toReturn?.runId
     Column(Modifier.padding(horizontal = DriverEdge)) {
         if (state.vehicleCheck == VehicleCheckStatus.UNSAFE) {
             DriverAlert(
                 DriverAlertKind.Problem, Res.drawable.lucide_circle_alert, title = "Your vehicle check found something unsafe",
-                description = "Dispatch has been told. You'll get work once it's fixed and cleared.",
+                description = "Dispatch has been told. You'll get a route once it's fixed and cleared.",
             )
-        }
-        today.changedNote?.let { note ->
-            var seen by rememberSaveable(runId, note) { mutableStateOf(false) }
-            if (!seen) {
-                DriverAlert(
-                    DriverAlertKind.Info, Res.drawable.lucide_info, title = "Dispatch changed this run", description = note,
-                    actions = { TextLink("Got it") { seen = true } },
-                )
-            }
         }
         if (today.stale) {
             Text("Last loaded copy - changes since then won't show.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    // Before it opens the block is the run's, not the first stop's: the first stop heads the list.
-    val stops = (if (open) emptyList() else listOfNotNull(today.active)) + today.upNext
-    if (stops.isNotEmpty()) {
-        var n = (today.progress?.done ?: 0) + 1 + (if (open && today.active != null) 1 else 0)
-        stops.forEachIndexed { i, item ->
-            val hubRow = item.kind == TodayItem.Kind.HUB_CHECKIN
-            val collection = item.kind == TodayItem.Kind.COLLECTION_STOP
+    val route = today.current
+    // The first stop is the block's; the rest of the route heads the list.
+    val after = route?.toDo?.drop(1).orEmpty()
+    if (route != null) {
+        DriverListLabel("Route ${route.number} · ${routeLine(route)}", Modifier.padding(top = 8.dp))
+        after.take(4).forEachIndexed { i, s ->
             DriverStopRow(
-                number = if (hubRow) null else n++,
-                title = if (hubRow) "Hub check-in" else (item.street ?: item.title),
-                meta = if (hubRow) "After the last warehouse" else upNextMeta(item, collection),
-                last = i == stops.lastIndex, icon = if (hubRow) Res.drawable.lucide_warehouse else null,
-                // The hub is only ever here while a shop is still to come; checking in then is refused. It opens from the block, in its turn.
-                onClick = if (hubRow) null else ({ onOpenItem(item, false) }),
+                number = if (s.kind == StopKind.RETURN) null else route.positionOf(s).first,
+                title = stopName(s),
+                meta = s.address?.let { "${it.suburb} ${it.postcode}" } ?: s.warehouseAddress,
+                last = i == after.take(4).lastIndex,
+                icon = if (s.kind == StopKind.RETURN) Res.drawable.lucide_warehouse else null,
+                onClick = { onOpenStop(s.stopId, false) },
             )
         }
-    }
-    // The first of these is the block's own when nothing else is in hand.
-    val later = if (runId == null) today.upcoming.drop(1) else today.upcoming
-    if (later.isNotEmpty()) {
-        DriverListLabel("Later today", Modifier.padding(top = 16.dp))
         DriverRows(inset = DriverEdge) {
-            later.forEach { r ->
-                val collection = r.phase == Phase.COLLECTION
-                DriverListRow(
-                    if (collection) "Collection run" else "Delivery run", if (collection) Res.drawable.lucide_store else Res.drawable.lucide_truck,
-                    meta = laterWords(r), onClick = { onOpenRun(r.runId, r.phase) },
-                )
-            }
+            DriverListRow("See the whole route", Res.drawable.lucide_map_pin, meta = "${route.toDo.size} to go · ${route.dropsDone} delivered", onClick = onOpenRoute)
         }
     }
-    val idle = runId == null && today.upcoming.isEmpty()
-    // Nothing after this: where they work, and whom to call.
-    val quiet = stops.isEmpty() && later.isEmpty() && (runId != null || state.doneToday?.runs.isNullOrEmpty())
-    if (runId == null) {
-        state.doneToday?.runs?.sortedBy { it.completedAt ?: "" }?.forEach { r ->
-            val collection = r.type == "collection"
+    if (today.finished.isNotEmpty()) {
+        DriverListLabel("Done today", Modifier.padding(top = 16.dp))
+        today.finished.forEach { r ->
             DriverStopRow(
-                null, if (collection) "Collection run" else "Delivery run",
-                listOfNotNull(
-                    if (collection) (if (r.stopCount == 1) "1 warehouse" else "${r.stopCount} warehouses") else (if (r.stopCount == 1) "1 drop" else "${r.stopCount} drops"),
-                    r.packageCount.takeIf { it > 0 }?.let { if (it == 1) "1 package" else "$it packages" }, r.completedAt?.let { "done ${timeText(it)}" },
-                ).joinToString(" · "),
+                null, "Route" + (r.runTime?.let { " · run $it" } ?: ""),
+                listOfNotNull("${r.delivered} delivered", "${r.failed} not delivered".takeIf { r.failed > 0 }, "${(r.lengthKm * 10).toLong() / 10.0} km").joinToString(" · "),
                 last = true, done = true,
             )
         }
     }
-    if (quiet) whereYouWork()
-    if (idle) NotificationsOff()
+    if (route == null) whereYouWork()
+    if (route == null && today.nextRunTime == null) NotificationsOff()
 }
 
 @Composable
@@ -481,9 +451,7 @@ private fun TextLink(label: String, onClick: () -> Unit) {
 private fun ShiftSheet(driver: Driver, phone: PhoneActions?, onEndShift: () -> Unit, onDismiss: () -> Unit) {
     DriverSheet(
         title = "You're on shift", glyph = DriverGlyph.Truck,
-        description = listOfNotNull(
-            driver.hub?.takeIf { it.isNotBlank() }, listOfNotNull(driver.vehicle.type, driver.vehicle.plate).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null },
-        ).joinToString(" · ").ifEmpty { null },
+        description = listOfNotNull(driver.vehicle.type, driver.vehicle.plate).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null },
         onDismiss = onDismiss,
     ) {
         DriverButton(SharedPhoneWords.of("endShift.button"), onClick = onEndShift, icon = Res.drawable.lucide_log_out, modifier = Modifier.fillMaxWidth())
@@ -494,21 +462,6 @@ private fun ShiftSheet(driver: Driver, phone: PhoneActions?, onEndShift: () -> U
             )
         }
     }
-}
-
-/** "High St, Northcote · 3 packages" (shop) or "Carlton · 4 pm – 6 pm · 2 packages" (drop). */
-private fun upNextMeta(item: TodayItem, collection: Boolean): String? = listOfNotNull(
-    if (collection) item.place else item.title.takeIf { item.street != null },
-    if (collection) null else item.window?.label,
-    item.packageCount.takeIf { it > 0 }?.let { if (it == 1) "1 package" else "$it packages" },
-).joinToString(" · ").ifBlank { item.subtitle }
-
-internal fun reasonWords(r: com.effyshopping.driver.mobile.features.delivery.domain.FailureReason): String = when (r) {
-    com.effyshopping.driver.mobile.features.delivery.domain.FailureReason.NOBODY_HOME -> "nobody home"
-    com.effyshopping.driver.mobile.features.delivery.domain.FailureReason.WRONG_ADDRESS -> "wrong address"
-    com.effyshopping.driver.mobile.features.delivery.domain.FailureReason.CUSTOMER_REFUSED -> "customer refused it"
-    com.effyshopping.driver.mobile.features.delivery.domain.FailureReason.ACCESS_BLOCKED -> "couldn't get in"
-    com.effyshopping.driver.mobile.features.delivery.domain.FailureReason.OTHER -> "something else"
 }
 
 @Composable

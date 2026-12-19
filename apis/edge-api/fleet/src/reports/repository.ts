@@ -75,11 +75,13 @@ export async function refused(from: string, to: string): Promise<Array<{ outcome
 
 export async function missing(from: string, to: string): Promise<Array<{ reason: string; count: number }>> {
   const r = await query<{ reason: string; count: number }>(
-    `SELECT reason, count(*)::int AS count
-       FROM public.package_hold
-      WHERE ${realPackageIdSql("shop_fulfillment_id")} AND ${IN_RANGE("created_at")}
-      GROUP BY reason
-      ORDER BY count(*) DESC, reason`,
+    // 135: a bag reported missing at a pickup is a `bag_missing` package event; its detail is the reason.
+    `SELECT detail AS reason, count(*)::int AS count
+       FROM public.fulfillment_event
+      WHERE event_type = 'bag_missing' AND detail IS NOT NULL
+        AND ${realPackageIdSql("shop_fulfillment_id")} AND ${IN_RANGE("occurred_at")}
+      GROUP BY detail
+      ORDER BY count(*) DESC, detail`,
     [from, to],
   );
   return r.rows;

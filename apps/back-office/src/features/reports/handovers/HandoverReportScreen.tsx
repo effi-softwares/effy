@@ -22,7 +22,7 @@ import { tourStatus, useTourPage } from "@effy/web-kit/tour"
 const melbourneDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: OPERATING_TZ }).format(d)
 
 const SURFACE_WORDS = { driver_app: "Driver app", shop_web: "Warehouse console", back_office: "Back-office" } as const
-const ACTOR_WORDS = { driver: "Drivers", shop_staff: "Warehouse staff", admin_staff: "Hub staff" } as const
+const ACTOR_WORDS = { driver: "Drivers", shop_staff: "Warehouse staff", admin_staff: "Effy staff" } as const
 
 const total = (m: HandoverMixDTO) => m.scan + m.typed + m.manual
 const pct = (n: number, of: number) => (of === 0 ? "-" : `${Math.round((n / of) * 100)}%`)
@@ -38,7 +38,7 @@ export function HandoverReportScreen() {
     <>
       <PageHeader
         title="Hand-over report"
-        description="Every bag hand-over between warehouses, drivers and the hub, and how it was recorded."
+        description="Every bag hand-over between warehouses and drivers, and how it was recorded."
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <label data-tour="handovers.from" className="space-y-1 text-sm">

@@ -25,6 +25,8 @@ const EMAIL_TEMPLATES = {
   order_sent_by_courier: "order-sent-by-courier",
   order_delivery_failed: "order-delivery-failed",
   order_running_late: "order-running-late",
+  // 135.
+  order_not_delivered: "order-not-delivered",
   points_credited: "points-credited",
   points_expiring: "points-expiring",
   order_delivery_changed: "order-delivery-changed",
@@ -34,7 +36,7 @@ const EMAIL_TEMPLATES = {
   driver_pin_cleared: "driver-pin",
 } as const satisfies Partial<Record<NotificationType, string>>;
 
-export { loadOutForDelivery, loadRefunded, loadCancelled, loadSentByCourier, loadDeliveryFailed, loadRunningLate };
+export { loadOutForDelivery, loadRefunded, loadCancelled, loadSentByCourier, loadDeliveryFailed, loadRunningLate, loadNotDelivered };
 
 // ---- pilot fixes 19-22 and 134: refund, cancellation (incl. could not supply), sent by courier, a failed and a late delivery ----
 
@@ -91,6 +93,36 @@ async function loadCancelled(orderId: string, db: Queryable) {
   };
 }
 
+/**
+ * 135: the attempts limit - how many attempts, what is refunded (the items; the fee is kept) and how much. Held under a
+ * dispute, the amount is left out (the customer is told nothing of a dispute).
+ */
+async function loadNotDelivered(orderId: string, db: Queryable) {
+  const r = (
+    await db.query<{ order_number: string; attempts: number; items: string | null; amount: string | null; card_amount: string | null; points_returned: number | null; status: string | null }>(
+      `SELECT o.order_number,
+              (SELECT count(*)::int FROM public.delivery_attempt a WHERE a.order_id = o.id) AS attempts,
+              (SELECT string_agg(rl.quantity || ' x ' || oi.product_name, ', ' ORDER BY oi.created_at)
+                 FROM public.refund_line rl JOIN public.order_item oi ON oi.id = rl.order_item_id WHERE rl.refund_id = x.id) AS items,
+              x.amount::text, x.card_amount::text, x.points_returned, x.status
+         FROM public."order" o
+         LEFT JOIN LATERAL (SELECT id, amount, card_amount, points_returned, status FROM public.refund
+                             WHERE order_id = o.id AND idempotency_key = 'cnd:' || o.id::text) x ON true
+        WHERE o.id = $1`,
+      [orderId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const sent = r.amount !== null && r.status !== null && r.status !== "held" && r.status !== "refused";
+  const card = r.card_amount === null ? Number(r.amount ?? 0) : Number(r.card_amount);
+  return {
+    orderNumber: r.order_number,
+    attempts: String(Math.max(1, r.attempts)),
+    items: r.items ?? "Your items",
+    ...(sent ? { refund: { amount: aud(r.amount!), whenLine: whenLineOf(card, r.points_returned ?? 0) } } : {}),
+  };
+}
+
 /** 134: every courier part was sent - the estimate it was sold with and each tracking link (never a warehouse). */
 async function loadSentByCourier(orderId: string, db: Queryable) {
   const r = (
@@ -123,15 +155,14 @@ const FAILED_BECAUSE: Record<string, string> = {
   other: "something stopped the delivery.",
 };
 
-async function loadDeliveryFailed(failureId: string, db: Queryable) {
+async function loadDeliveryFailed(attemptId: string, db: Queryable) {
   const r = (
     await db.query<{ order_id: string; order_number: string; reason: string }>(
-      `SELECT o.id::text AS order_id, o.order_number, f.reason
-         FROM public.delivery_attempt_failure f
-         JOIN public.round_stop rs ON rs.id = f.stop_id
-         JOIN public."order" o ON o.id = rs.order_id
-        WHERE f.id = $1`,
-      [failureId],
+      `SELECT o.id::text AS order_id, o.order_number, a.reason
+         FROM public.delivery_attempt a
+         JOIN public."order" o ON o.id = a.order_id
+        WHERE a.id = $1`,
+      [attemptId],
     )
   ).rows[0];
   if (!r) return null;
@@ -176,12 +207,10 @@ interface DeliveredRow {
 async function loadDelivered(orderId: string, db: Queryable): Promise<DeliveredRow | null> {
   const res = await db.query<DeliveredRow>(
     `SELECT o.order_number,
-            (SELECT MAX(pa.arrived_at)
-               FROM public.shop_fulfillment sf
-               JOIN public.package_arrival pa ON pa.shop_fulfillment_id = sf.id
-              WHERE sf.order_id = o.id) AS delivered_at,
-            EXISTS (SELECT 1 FROM public.round_stop rs JOIN public.delivery_proof dp ON dp.stop_id = rs.id
-                     WHERE rs.order_id = o.id AND rs.kind = 'customer_drop' AND dp.method IN ('photo', 'contactless')
+            (SELECT MAX(rs.finished_at) FROM public.route_stop rs
+              WHERE rs.order_id = o.id AND rs.kind = 'drop' AND rs.status = 'done') AS delivered_at,
+            EXISTS (SELECT 1 FROM public.route_stop rs JOIN public.delivery_proof dp ON dp.stop_id = rs.id
+                     WHERE rs.order_id = o.id AND rs.kind = 'drop' AND dp.method IN ('photo', 'contactless')
                        AND dp.media_key IS NOT NULL) AS has_photo
        FROM public."order" o
       WHERE o.id = $1`,
@@ -342,6 +371,10 @@ export function createEmailSender(opts: EmailSenderOptions) {
           { to, audience: "customer" },
           logger,
         );
+      } else if (type === "order_not_delivered") {
+        const loaded = await loadNotDelivered(entityId, db);
+        if (!loaded) return { ok: false, prune: false, errorClass: "order_not_found" };
+        res = await sendEmail("order-not-delivered", { ...loaded, orderUrl: customerWebUrlFor(site, { kind: "order", orderId: entityId }) }, { to, audience: "customer" }, logger);
       } else if (type === "order_cancelled" || type === "order_not_supplied" || type === "order_sent_by_courier" || type === "order_running_late") {
         const orderUrl = customerWebUrlFor(site, { kind: "order", orderId: entityId });
         const loaded = type === "order_cancelled" || type === "order_not_supplied"

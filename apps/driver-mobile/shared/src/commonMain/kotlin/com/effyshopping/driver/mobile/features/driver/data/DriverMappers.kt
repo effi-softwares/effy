@@ -1,7 +1,6 @@
 package com.effyshopping.driver.mobile.features.driver.data
 
 import com.effyshopping.driver.mobile.contract.DriverDutyStatus
-import com.effyshopping.driver.mobile.core.map.GeoPoint
 import com.effyshopping.driver.mobile.contract.DriverMeDTO
 import com.effyshopping.driver.mobile.contract.DriverVehicle
 import com.effyshopping.driver.mobile.features.driver.domain.Driver
@@ -14,8 +13,6 @@ internal fun DriverMeDTO.toDomain(): Driver = Driver(
     id = id,
     name = name,
     workEmail = workEmail,
-    zone = zone,
-    hub = hub,
     vehicle = vehicle.toDomain(),
     dutyStatus = when (dutyStatus) {
         DriverDutyStatus.OnDuty -> DutyStatus.ON_DUTY
@@ -23,8 +20,6 @@ internal fun DriverMeDTO.toDomain(): Driver = Driver(
     },
     vehicleCheck = vehicleCheckStatus(vehicleCheck?.state),
     vehicleLabel = vehicleCheck?.vehicleLabel?.takeIf { it.isNotBlank() },
-    hubAddress = hubAddress?.trim()?.takeIf { it.isNotEmpty() },
-    hubPoint = hubPoint?.let { GeoPoint(it.lat, it.lng) },
     avatar = avatar?.takeIf { it.isNotBlank() },
 )
 

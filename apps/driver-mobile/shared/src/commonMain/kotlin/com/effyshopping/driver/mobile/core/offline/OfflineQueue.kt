@@ -36,7 +36,7 @@ class OfflineQueue(
 
     /**
      * Writes the platform refused when they were finally sent, kept until the driver has been told.
-     * These were removed without a word: a collect made in a loading dock could be refused an hour
+     * These were removed without a word: a pickup made in a loading dock could be refused an hour
      * later and the driver never learned the stop was not recorded.
      */
     private val _refused = MutableStateFlow(load(REFUSED_KEY))

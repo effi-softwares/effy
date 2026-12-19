@@ -10,6 +10,7 @@ vi.mock("@effy/edge-shared", async () => {
   return {
     ...actual,
     query: (text: string, params?: unknown[]) => holder.pool!.query(text, params as never[]),
+    pooled: { query: (text: string, params?: unknown[]) => holder.pool!.query(text, params as never[]) },
     withTransaction: async (fn: (c: unknown) => unknown) => {
       const client = await holder.pool!.connect();
       try {
@@ -27,7 +28,15 @@ vi.mock("@effy/edge-shared", async () => {
   };
 });
 
+// 135: standing a driver down mirrors to Cognito and ends phone sign-ins; neither is under test here.
+vi.mock("../drivers/cognito", () => ({
+  createDriverUser: vi.fn(), disableDriverUser: vi.fn(async () => undefined), enableDriverUser: vi.fn(async () => undefined),
+  lookupDriverUser: vi.fn(), DriverUserExistsError: class extends Error {},
+}));
+vi.mock("../phones/service", async () => ({ ...(await vi.importActual<object>("../phones/service")), finishSignOut: vi.fn(async () => undefined) }));
+
 import { transactorFor } from "@effy/edge-shared";
+import { setStatus } from "../drivers/service";
 import { runRetention } from "./job";
 import * as repo from "./repository";
 import { RETENTION_PERIODS } from "./periods";
@@ -90,6 +99,17 @@ describe.skipIf(!RUN)("131 - a driver's data when they leave", () => {
     analytics: vi.fn(async () => vi.fn(async () => undefined)),
     remindHold: vi.fn(async () => undefined),
     ...over,
+  });
+
+  it("135: a driver who leaves or is suspended has their location forgotten at once", async () => {
+    const id = (await pool.query<{ id: string }>(
+      `INSERT INTO public.driver (cognito_sub, name, work_email, status) VALUES ('sub-loc', 'Lee Park', 'lee.park@effyshopping.com', 'active') RETURNING id`,
+    )).rows[0]!.id;
+    await pool.query(`INSERT INTO public.driver_location (driver_id, latitude, longitude, recorded_at) VALUES ($1, -37.8, 144.9, now())`, [id]);
+    const scope = { log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } } as never;
+    await setStatus(id, "offboarded", "Moved interstate", "staff-sub", scope);
+    const left = await pool.query(`SELECT 1 FROM public.driver_location WHERE driver_id = $1`, [id]);
+    expect(left.rowCount).toBe(0);
   });
 
   it("erases personal extras at 90 days and keeps the work record; not a day before", async () => {

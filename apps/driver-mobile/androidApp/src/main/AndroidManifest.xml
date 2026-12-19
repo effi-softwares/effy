@@ -9,6 +9,10 @@
     <!-- 049 photo proof-of-delivery. Camera is optional hardware - not required to install. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- 135 - where the driver is while on duty, so a later route starts from there. While the app is open only. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
 
     <application
         android:name=".EffyApp"

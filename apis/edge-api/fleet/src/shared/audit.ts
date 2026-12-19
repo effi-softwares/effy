@@ -8,12 +8,7 @@ export type DriverAuditAction =
   | "driver.updated"
   | "driver.status_changed"
   | "driver.duty_session_ended"
-  | "driver.work_released"
-  | "driver.exception_resolved"
   | "driver.proof.viewed"
-  /** A clearance is a fact about a person, so the target is `driver`. */
-  | "driver.capability_granted"
-  | "driver.capability_revoked"
   // 131: a departed driver's data. Recorded with no values.
   | "driver.personal_erased"
   | "driver.anonymised"
@@ -29,20 +24,14 @@ export type VehicleAuditAction =
   | "vehicle.holding_returned"
   | "vehicle.check_cleared";
 
-/** A dispatcher's manual overrides: the engine's choices are reconstructable from `dispatch_wave`, a person's are not. */
+/**
+ * A dispatcher's changes to the planner's routes (135): the plan is reconstructable from `route` / `route_stop`, a
+ * person's reasons are not. Opening a drop's proof is recorded too.
+ */
 export type DispatchAuditAction =
-  | "dispatch.reassign"
-  | "dispatch.unassign"
-  | "dispatch.reorder"
-  | "dispatch.lock"
-  | "dispatch.unlock" // No longer written; kept so earlier audit rows still type
-  | "dispatch.manual_assign"
-  | "dispatch.manual_unassign"
-  // Closing a delivery exception asserts something no query can verify.
-  | "dispatch.exception_resolve"
-  | "dispatch.parcels_returned"
-  | "dispatch.sequence_waived"
-  | "dispatch.hold_resolved";
+  | "dispatch.drop_moved"
+  | "dispatch.run_replanned"
+  | "dispatch.route_ended";
 
 /** Whether every bag must be scanned as packed. */
 export type ShopOpsAuditAction = "shop.pack_scanning_changed";
@@ -68,9 +57,9 @@ export type FleetAuditAction =
 export type AuditTargetType =
   | "driver"
   | "vehicle"
-  | "driver_round"
-  | "delivery_exception"
-  | "package_hold"
+  | "route"
+  | "route_stop"
+  | "delivery_run"
   | "vehicle_check"
   | "shop"
   | "review_access";

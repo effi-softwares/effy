@@ -9,6 +9,7 @@ import com.effyshopping.driver.mobile.core.auth.AmplifyBootstrap
 import com.effyshopping.driver.mobile.core.config.AppConfig
 import com.effyshopping.driver.mobile.core.offline.DirectoryProofFiles
 import com.effyshopping.driver.mobile.core.platform.AndroidConnectivity
+import com.effyshopping.driver.mobile.core.location.AndroidLocationProvider
 import com.effyshopping.driver.mobile.core.observability.AndroidCrashReporter
 import com.effyshopping.driver.mobile.core.observability.PostHogAnalyticsDriver
 import com.effyshopping.driver.mobile.core.phones.AndroidPhoneKey
@@ -40,6 +41,8 @@ class EffyApp : Application() {
             // Backlog B3 - proof photos taken with no signal, kept in app-private storage until sent.
             proofFiles = DirectoryProofFiles(java.io.File(filesDir, "proof-outbox").path),
             connectivity = AndroidConnectivity(applicationContext),
+            // 135: where the driver is while on duty, so a later route starts from there.
+            location = AndroidLocationProvider(applicationContext),
             // 121: Play In-App Updates. MainActivity attaches itself (the result launcher must be registered there).
             storeUpdater = AndroidStoreUpdater(applicationContext),
             // 124: an Effy phone's key and its lock. Nothing is made until back-office sets the phone up.

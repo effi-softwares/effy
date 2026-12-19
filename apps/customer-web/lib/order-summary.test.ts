@@ -28,7 +28,9 @@ describe("what an order row says", () => {
     expect(scheduled).toMatchObject({ badge: "Scheduled", inProgress: true, line: "Arrives Fri 16 Oct" })
     const failed = orderRowWords(order({ stage: "attempt_failed" }), NOW)
     expect(failed).toMatchObject({ badge: "Delivery attempt failed", inProgress: true })
-    expect(failed.line).toBe("We couldn't deliver it. We'll be in touch to arrange another time.")
+    expect(failed.line).toBe("We couldn't deliver it. We'll try again on the next delivery day.")
+    // 135: at the attempts limit.
+    expect(orderRowWords(order({ stage: "could_not_deliver" }), NOW)).toMatchObject({ badge: "Couldn't be delivered", line: "We're refunding your items.", inProgress: false })
   })
 
   it("a delivered order says when it arrived, in Melbourne time", () => {

@@ -24,7 +24,8 @@
     "./phone-ticket": "./src/phones/ticket.ts",
     "./review": "./src/review/index.ts",
     "./review-digest": "./src/review/digest.ts",
-    "./disputes": "./src/payments/disputes.ts"
+    "./disputes": "./src/payments/disputes.ts",
+    "./routing": "./src/routing/index.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

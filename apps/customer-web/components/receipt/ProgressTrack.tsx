@@ -24,11 +24,14 @@ const ICONS: Record<(typeof ORDER_STAGE_TRACK)[number], LucideIcon> = {
   delivered: House,
 }
 
-/** The five steps in the shared words (pilot fix 16). A failed attempt is drawn at "On the way", in its own words. */
+/**
+ * The five steps in the shared words (pilot fix 16). A failed attempt - and an order that couldn't be delivered (135) - is
+ * drawn at "On the way", in its own words.
+ */
 function stepsFor(stage: OrderStage) {
   return ORDER_STAGE_TRACK.map((s) =>
-    stage === "attempt_failed" && s === "on_the_way"
-      ? { stage: s, ...ORDER_STAGE_WORDS.attempt_failed, icon: CircleAlert }
+    (stage === "attempt_failed" || stage === "could_not_deliver") && s === "on_the_way"
+      ? { stage: s, ...ORDER_STAGE_WORDS[stage], icon: CircleAlert }
       : { stage: s, ...ORDER_STAGE_WORDS[s], icon: ICONS[s] },
   )
 }

@@ -1,28 +1,21 @@
 package com.effyshopping.driver.mobile.features.today.presentation
 
-import com.effyshopping.driver.mobile.features.delivery.domain.Handover
-import com.effyshopping.driver.mobile.features.delivery.domain.WindowState
-import com.effyshopping.driver.mobile.features.driver.domain.Driver
 import com.effyshopping.driver.mobile.features.driver.domain.DutyStatus
 import com.effyshopping.driver.mobile.features.driver.domain.VehicleCheckStatus
-import com.effyshopping.driver.mobile.features.history.domain.HistoryDay
-import com.effyshopping.driver.mobile.features.today.domain.Phase
-import com.effyshopping.driver.mobile.features.today.domain.Today
-import com.effyshopping.driver.mobile.features.today.domain.TodayItem
-import com.effyshopping.driver.mobile.features.today.domain.UpcomingRound
+import com.effyshopping.driver.mobile.features.route.domain.Route
+import com.effyshopping.driver.mobile.features.route.domain.RouteToday
+import com.effyshopping.driver.mobile.features.route.domain.Stop
+import com.effyshopping.driver.mobile.features.route.domain.StopKind
+import com.effyshopping.driver.mobile.features.route.presentation.bagsWord
 
 /** What the block's colour says before a word is read. */
 enum class HomeTone {
     /** No shift, or nothing to say yet. */
     Off,
-    /** On a shift and waiting, or finished. */
+    /** On a shift and waiting for a route, or finished. */
     Ready,
-    /** Work to do now. */
+    /** A route to drive now. */
     Run,
-    /** The drop's window is open. */
-    Due,
-    /** The drop's window has closed. */
-    Late,
 }
 
 /** The one thing to do now. Each is one button; there is never a second as big. */
@@ -30,11 +23,8 @@ sealed interface HomeAction {
     data object StartShift : HomeAction
     data object EndShift : HomeAction
     data object Retry : HomeAction
-    data class LookThrough(val runId: String, val phase: Phase) : HomeAction
-    data class Load(val runId: String) : HomeAction
-    data class Scan(val item: TodayItem) : HomeAction
-    data class CheckIn(val item: TodayItem) : HomeAction
-    data class Return(val runId: String, val scan: Boolean) : HomeAction
+    /** Open the stop: a pickup or a drop scans its bags; a return shows what to hand back. */
+    data class OpenStop(val stopId: String, val kind: StopKind) : HomeAction
 }
 
 /**
@@ -50,76 +40,89 @@ data class HomeBlock(
     val action: HomeAction? = null,
     /** Where Navigate goes; null for no Navigate. */
     val navigateTo: String? = null,
-    /** What a tap on the words opens. */
-    val opens: TodayItem? = null,
-    /** The run this is part of: a tap on [kicker] opens the whole of it. */
-    val run: HomeRun? = null,
+    /** A tap on [kicker] opens the whole route. */
+    val opensRoute: Boolean = false,
 )
-
-data class HomeRun(val id: String, val phase: Phase)
 
 private fun count(n: Int, one: String, many: String = "${one}s") = if (n == 1) "1 $one" else "$n $many"
 
-private fun runName(phase: Phase) = if (phase == Phase.COLLECTION) "Collection run" else "Delivery run"
-
 /**
- * @param open the current round is open now (the clock's word, see `rememberIsOpen`)
- * @param minutes until the round that is waited for opens
- * @param window where the next drop's window stands now
- * @param hubTo where Navigate goes for the hub
+ * The block for where the driver stands (135): off shift, the vehicle check, the next stop of their route, waiting for the
+ * next run ("Next run 15:00"), or done for the day.
  */
-fun homeBlock(
-    driver: Driver, state: TodayUiState, date: String, open: Boolean, minutes: Int?, window: WindowState?, hubTo: String?,
-): HomeBlock {
+fun homeBlock(state: TodayUiState, date: String): HomeBlock {
     val today = state.today
     return when {
         state.dutyStatus != DutyStatus.ON_DUTY ->
-            HomeBlock("off", HomeTone.Off, "Start your shift", date, listOf("Your runs show here once you start."), HomeAction.StartShift)
+            HomeBlock("off", HomeTone.Off, "Start your shift", date, listOf("Your routes show here once you start."), HomeAction.StartShift)
 
         state.vehicleCheck == VehicleCheckStatus.DUE ->
-            HomeBlock("check", HomeTone.Run, "Check your vehicle", null, listOfNotNull(state.vehicleLabel, "Once a day, before you take work."))
+            HomeBlock("check", HomeTone.Run, "Check your vehicle", null, listOfNotNull(state.vehicleLabel, "Once a day, before you take a route."))
 
         today == null && state.loadFailed ->
-            HomeBlock("failed", HomeTone.Off, "We couldn't load your run", null, listOf("This is on us, not you. Try again, or call dispatch if it keeps happening."), HomeAction.Retry)
+            HomeBlock("failed", HomeTone.Off, "We couldn't load your route", null, listOf("This is on us, not you. Try again, or call dispatch if it keeps happening."), HomeAction.Retry)
 
         today == null -> HomeBlock("loading", HomeTone.Off, "")
 
         else -> {
-            val runId = today.activeRunId
-            val active = today.active
-            val load = today.loadStep
-            val back = today.toReturn
+            val route = today.current
+            val next = route?.next
             when {
-                runId != null && active != null && !open -> opens(runName(today.phase), runId, today.phase, today.opening?.label, minutes, today.dueLabel)
-                runId != null && active != null -> working(today, active, driver, window, hubTo).copy(run = HomeRun(runId, today.phase))
-                load != null && !open -> opens("Delivery run", load.runId, Phase.DELIVERY, today.opening?.label, minutes, today.dueLabel)
-                load != null -> HomeBlock(
-                    "load-${load.runId}", HomeTone.Run, "Load the van", "Delivery run · first step",
-                    listOf("${count(load.packageCount, "package")} for ${count(load.dropCount, "drop")}.", "Load the last drops first, so drop 1 ends up nearest the door."),
-                    HomeAction.Load(load.runId),
+                route != null && next != null -> nextStop(route, next)
+                today.nextRunTime != null -> HomeBlock(
+                    "next-${today.nextRunTime}", HomeTone.Ready, "Next run ${today.nextRunTime}", if (today.finished.isEmpty()) "No route yet" else finishedWords(today),
+                    listOf("Routes are planned at ${today.nextRunTime}. Yours shows here, and you'll get a notification."),
                 )
-                back != null -> {
-                    val first = back.parcels.firstOrNull()
-                    HomeBlock(
-                        "return-${back.runId}", HomeTone.Run, "Return ${count(back.count, "parcel")} to the hub", "Last step",
-                        listOfNotNull(
-                            first?.place?.let { "Not delivered at $it" + (first.reason?.let { r -> " - ${reasonWords(r)}" } ?: "") + "." },
-                            "Check ${if (back.count == 1) "it" else "them"} back in and the run is done.",
-                            driver.hubAddress?.let { "The hub is at $it." },
-                        ),
-                        HomeAction.Return(back.runId, back.bagCodes.isNotEmpty()), navigateTo = hubTo, run = HomeRun(back.runId, Phase.DELIVERY),
-                    )
-                }
-                today.upcoming.isNotEmpty() -> {
-                    val next = today.upcoming.first()
-                    opens(runName(next.phase), next.runId, next.phase, next.opening?.label?.takeIf { minutes != null }, minutes, next.dueLabel)
-                }
-                else -> finished(state.doneToday) ?: HomeBlock(
-                    "none", HomeTone.Ready, "No work yet", date, listOf("When a run is assigned you'll get a notification, and it appears here by itself."),
+                today.finished.isNotEmpty() -> HomeBlock(
+                    "done-${today.dateIso}", HomeTone.Ready, "Done for today", "No more runs today",
+                    listOf(finishedWords(today)), HomeAction.EndShift,
+                )
+                else -> HomeBlock(
+                    "none", HomeTone.Ready, "No route yet", date, listOf("No more runs today. When a route is planned for you, it appears here by itself."),
                 )
             }
         }
     }
+}
+
+private fun nextStop(route: Route, stop: Stop): HomeBlock {
+    val (position, of) = route.positionOf(stop)
+    val kicker = "Route ${route.number} · " + when (stop.kind) {
+        StopKind.PICKUP -> "pickup $position of $of"
+        StopKind.DROP -> "drop $position of $of"
+        StopKind.RETURN -> "last step"
+    }
+    return when (stop.kind) {
+        StopKind.PICKUP -> HomeBlock(
+            "stop-${stop.stopId}", HomeTone.Run, stop.warehouseName ?: "Warehouse", kicker,
+            listOfNotNull(stop.warehouseAddress, listOfNotNull(bagsWord(stop.bagCount), stop.coldBags.takeIf { it > 0 }?.let { "$it cold" }).joinToString(" · ")),
+            HomeAction.OpenStop(stop.stopId, stop.kind), stop.destination, opensRoute = true,
+        )
+        StopKind.DROP -> HomeBlock(
+            "stop-${stop.stopId}", HomeTone.Run, stop.address?.street ?: "Next drop", kicker,
+            listOfNotNull(
+                stop.address?.let { "${it.suburb} ${it.postcode}" },
+                listOfNotNull(stop.handover?.driverSentence, bagsWord(stop.dropBags.size), "cold".takeIf { stop.coldBags > 0 }).joinToString(" · "),
+            ),
+            HomeAction.OpenStop(stop.stopId, stop.kind), stop.destination, opensRoute = true,
+        )
+        StopKind.RETURN -> HomeBlock(
+            "stop-${stop.stopId}", HomeTone.Run, "Return to ${stop.warehouseName ?: "the warehouse"}", kicker,
+            listOf("${count(stop.bagsExpected - stop.bagsIn, "bag")} to hand back. The warehouse scans them in and the route is done."),
+            HomeAction.OpenStop(stop.stopId, stop.kind), stop.destination, opensRoute = true,
+        )
+    }
+}
+
+/** "2 routes done · 17 delivered · 1 not delivered". */
+internal fun finishedWords(today: RouteToday): String {
+    val delivered = today.finished.sumOf { it.delivered }
+    val failed = today.finished.sumOf { it.failed }
+    return listOfNotNull(
+        count(today.finished.size, "route") + " done",
+        "$delivered delivered".takeIf { delivered > 0 },
+        "$failed not delivered".takeIf { failed > 0 },
+    ).joinToString(" · ")
 }
 
 /** The drawing that goes with it. */
@@ -128,98 +131,10 @@ internal val HomeBlock.art: HomeArt?
         key == "loading" || key == "failed" -> null
         key == "off" -> HomeArt.Power
         key == "check" -> HomeArt.Wrench
-        tone == HomeTone.Due || tone == HomeTone.Late || key.startsWith("opens-") -> HomeArt.Clock
+        key.startsWith("next-") -> HomeArt.Clock
         key.startsWith("done-") -> HomeArt.Tick
         key == "none" -> HomeArt.Truck
-        key.startsWith("load-") || key.startsWith("return-") -> HomeArt.Package
-        action is HomeAction.CheckIn -> HomeArt.Hub
-        key.startsWith("stop-") -> HomeArt.Shop
+        (action as? HomeAction.OpenStop)?.kind == StopKind.DROP -> HomeArt.Way
+        action is HomeAction.OpenStop -> HomeArt.Warehouse
         else -> HomeArt.Way
     }
-
-/** The round the countdown is for, when the block is waiting on one. */
-fun waitedFor(today: Today?): com.effyshopping.driver.mobile.core.opening.Opening? = when {
-    today == null -> null
-    today.activeRunId != null || today.loadStep != null || today.toReturn != null -> today.opening
-    else -> today.upcoming.firstOrNull()?.opening
-}
-
-private fun opens(name: String, runId: String, phase: Phase, label: String?, minutes: Int?, due: String?) = HomeBlock(
-    "opens-$runId", HomeTone.Ready, if (label != null) "Opens $label" else name, name.takeIf { label != null },
-    listOf(listOfNotNull(minutes?.let { inMinutes(it) }, due?.let { "finish by $it" }).joinToString(" · ").replaceFirstChar { it.uppercase() }).filter { it.isNotEmpty() },
-    HomeAction.LookThrough(runId, phase),
-)
-
-private fun inMinutes(m: Int): String = when {
-    m < 60 -> "in ${count(m, "minute")}"
-    m % 60 == 0 -> "in ${count(m / 60, "hour")}"
-    else -> "in ${m / 60} h ${m % 60} min"
-}
-
-private fun working(today: Today, active: TodayItem, driver: Driver, window: WindowState?, hubTo: String?): HomeBlock {
-    val collection = today.phase == Phase.COLLECTION
-    val total = today.progress?.total ?: 0
-    val position = (today.progress?.done ?: 0) + 1
-    val packages = active.packageCount.takeIf { it > 0 }?.let { count(it, "package") }
-    if (active.kind == TodayItem.Kind.HUB_CHECKIN) {
-        return HomeBlock(
-            "stop-${active.id}", HomeTone.Run, driver.hub?.takeIf { it.isNotBlank() } ?: "Hub check-in", "Last stop",
-            listOf("Hand over every package · ends the run"), HomeAction.CheckIn(active), hubTo, active,
-        )
-    }
-    val place = if (total > 0) (if (collection) "Stop" else "Drop") + " $position of $total" else "Next"
-    if (collection) {
-        return HomeBlock(
-            "stop-${active.id}", HomeTone.Run, active.title, place,
-            listOfNotNull(active.place, listOfNotNull(packages, active.coldCount.takeIf { it > 0 }?.let { "$it cold" }).joinToString(" · ").ifEmpty { null }),
-            HomeAction.Scan(active), active.place, active,
-        )
-    }
-    return HomeBlock(
-        "drop-${active.id}",
-        when (window) {
-            WindowState.Due -> HomeTone.Due
-            WindowState.Late -> HomeTone.Late
-            else -> HomeTone.Run
-        },
-        active.street ?: active.title,
-        place + (window?.word?.takeIf { it.isNotEmpty() }?.let { " · ${it.lowercase()}" } ?: ""),
-        listOfNotNull(
-            listOfNotNull(active.place, active.window?.label).joinToString(" · ").ifEmpty { null },
-            listOfNotNull(
-                when (active.handover) {
-                    Handover.LeaveAtDoor -> "Leave at the door"
-                    Handover.MeetAtDoor -> "Hand it over"
-                    null -> null
-                },
-                packages, "cold".takeIf { active.coldCount > 0 },
-            ).joinToString(" · ").ifEmpty { null },
-        ),
-        HomeAction.Scan(active), listOfNotNull(active.street, active.place).joinToString(", ").ifBlank { null }, active,
-    )
-}
-
-/** The day's finished work, from History - never guessed from work that has gone from the screen. */
-private fun finished(day: HistoryDay?): HomeBlock? {
-    val last = day?.runs?.maxByOrNull { it.completedAt ?: "" } ?: return null
-    val collection = last.type == "collection"
-    val words = if (collection) {
-        listOfNotNull(count(last.stopCount, "shop"), last.packageCount.takeIf { it > 0 }?.let { count(it, "package") }).joinToString(" · ")
-    } else {
-        doneDrops(day)
-    }
-    return HomeBlock(
-        "done-${last.runId}", HomeTone.Ready, (if (collection) "Collection run" else "Delivery run") + " done", "Nothing else for now",
-        listOf(words).filter { it.isNotEmpty() }, HomeAction.EndShift,
-    )
-}
-
-internal fun doneDrops(day: HistoryDay): String {
-    val back = day.drops.count { it.failureReason != null }
-    return listOfNotNull("${day.drops.size - back} delivered".takeIf { day.drops.size > back }, "$back returned to the hub".takeIf { back > 0 }).joinToString(" · ")
-}
-
-internal fun laterWords(r: UpcomingRound): String {
-    val collection = r.phase == Phase.COLLECTION
-    return listOfNotNull(r.opening?.sentence, "finish by ${r.dueLabel}", count(r.stopCount, if (collection) "shop" else "drop")).joinToString(" · ").replaceFirstChar { it.uppercase() }
-}

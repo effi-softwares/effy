@@ -10,6 +10,8 @@ export type ShopNotificationType =
   | "shop_out_of_stock"
   | "shop_low_stock"
   | "shop_order_cancelled"
+  // 135: a bag wasn't at the warehouse when the driver came for it.
+  | "shop_bag_missing"
   // Effy's review decision on a submitted or changed product.
   | "shop_product_approved"
   | "shop_product_sent_back"
@@ -60,6 +62,12 @@ export const SHOP_NOTIFICATION_TYPES: readonly ShopNotificationTypeInfo[] = [
     type: "shop_order_cancelled",
     label: "Orders cancelled",
     group: "orders",
+    section: "orders",
+  },
+  {
+    type: "shop_bag_missing",
+    label: "Bags not found at pickup",
+    group: "attention",
     section: "orders",
   },
   // Raised by a review decision; grouped with attention because they coalesce the same way.

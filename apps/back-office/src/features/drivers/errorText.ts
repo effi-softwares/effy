@@ -51,7 +51,6 @@ const FIELD_LABEL: Record<string, string> = {
   name: "the driver's name",
   workEmail: "the work email",
   contactPhone: "the phone number",
-  zoneId: "the delivery zone",
   licenceExpiresOn: "the licence expiry",
   vehicleRegistrationExpiresOn: "the registration expiry",
   startedOn: "the start date",

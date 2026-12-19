@@ -20,25 +20,16 @@ data object HistoryRoot : AppNavKey
 @Serializable
 data object AccountRoot : AppNavKey
 
-// Pushed within the Today tab.
+// Pushed within the Today tab (135): the route, and one of its stops - a pickup, a drop or a return.
 @Serializable
-data class CollectionRunRoute(val runId: String) : AppNavKey
+data object RouteRoute : AppNavKey
 
 @Serializable
-data class ShopStopRoute(val runId: String, val stopId: String, val scan: Boolean = false) : AppNavKey
-
-@Serializable
-data class HubCheckinRoute(val runId: String) : AppNavKey
-
-@Serializable
-data class DeliveryRunRoute(val runId: String) : AppNavKey
-
-@Serializable
-data class DropRoute(val runId: String, val dropId: String, val scan: Boolean = false) : AppNavKey
+data class StopRoute(val stopId: String, val scan: Boolean = false) : AppNavKey
 
 // Pushed within the History tab.
 @Serializable
-data class HistoryDetailRoute(val kind: String, val id: String, val title: String) : AppNavKey
+data class HistoryDetailRoute(val routeId: String, val title: String) : AppNavKey
 
 // Four destinations the design has and the app did not
 
@@ -54,10 +45,6 @@ data object HelpRoute : AppNavKey
 /** 131: Account › Privacy and terms › Your account and data - the privacy notice's own section, drawn offline. */
 @Serializable
 data object YourDataRoute : AppNavKey
-
-/** Rev 2 - the parcels from failed drops, coming back to the hub (redesign `11 Return parcels`). */
-@Serializable
-data class ReturnHubRoute(val runId: String, val scan: Boolean = false) : AppNavKey
 
 /** The driver's notifications (110), pushed on the Today tab from the bell. */
 @Serializable
@@ -80,9 +67,7 @@ data object AvatarRoute : AppNavKey
 data object PermissionDeniedRoute : AppNavKey
 
 /**
- * The driver app's three tabs: Today (the phase-aware home and every run, stop and drop pushed
- * from it), History, Account. Map and Activity were removed - the map was a schematic with no
- * cartography, and the round's changes are said on Today.
+ * The driver app's three tabs: Today (the home, with the route and its stops pushed from it), History, Account.
  */
 enum class DriverTab(val label: String, val start: AppNavKey) {
     TODAY("Today", TodayRoot),
@@ -99,17 +84,13 @@ val driverNavJson: Json = Json {
         subclass(TodayRoot::class, TodayRoot.serializer())
         subclass(HistoryRoot::class, HistoryRoot.serializer())
         subclass(AccountRoot::class, AccountRoot.serializer())
-        subclass(CollectionRunRoute::class, CollectionRunRoute.serializer())
-        subclass(ShopStopRoute::class, ShopStopRoute.serializer())
-        subclass(HubCheckinRoute::class, HubCheckinRoute.serializer())
-        subclass(DeliveryRunRoute::class, DeliveryRunRoute.serializer())
-        subclass(DropRoute::class, DropRoute.serializer())
+        subclass(RouteRoute::class, RouteRoute.serializer())
+        subclass(StopRoute::class, StopRoute.serializer())
         subclass(HistoryDetailRoute::class, HistoryDetailRoute.serializer())
         // A route absent from here is not a compile error. It fails at runtime, only after
         // process death, only on that tab. RouteSerializerGuardTest makes the omission a test failure.
         subclass(HelpRoute::class, HelpRoute.serializer())
         subclass(YourDataRoute::class, YourDataRoute.serializer())
-        subclass(ReturnHubRoute::class, ReturnHubRoute.serializer())
         subclass(PermissionDeniedRoute::class, PermissionDeniedRoute.serializer())
         subclass(InboxRoute::class, InboxRoute.serializer())
         subclass(AvatarRoute::class, AvatarRoute.serializer())

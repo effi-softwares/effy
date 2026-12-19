@@ -22,6 +22,8 @@ export interface DriverRecord {
   onDutySince: string | null;
   /** null: the driver did not say when they expect to finish. */
   expectedEndAt: string | null;
+  /** 135: their live route's state, or null with none. */
+  routeStatus: "planned" | "started" | null;
   /** The picture they chose (125). */
   avatar: string | null;
 }

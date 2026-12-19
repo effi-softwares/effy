@@ -76,8 +76,6 @@ object EffyRoles {
     val blockOff: Color get() = EffyColor.Dark.muted
     val blockReady: Color get() = EffyColor.Light.brand
     val blockRun: Color get() = EffyColor.Light.primaryFill
-    val blockDue: Color get() = EffyColor.Light.attention
-    val blockLate: Color get() = EffyColor.Light.destructive
     val blockInk: Color get() = EffyColor.Light.primaryForeground
     val blockOn: Color get() = EffyColor.Light.brandMuted
 

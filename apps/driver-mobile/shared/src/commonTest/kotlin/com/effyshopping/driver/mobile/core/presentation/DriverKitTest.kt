@@ -4,14 +4,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DriverKitTest {
-    /** The canvas's eight words, spelled once (Foundations: "one word, one look"). */
-    @Test fun the_status_words_are_the_canvas_words() {
+    /** A stop's six words (135), spelled once (Foundations: "one word, one look"). */
+    @Test fun the_status_words_are_the_route_words() {
         assertEquals(
-            listOf("Next", "To collect", "Collected", "Delivered", "Due now", "Late", "Short", "Not delivered"),
-            listOf(
-                DriverStatus.Next, DriverStatus.ToCollect, DriverStatus.Collected, DriverStatus.Delivered,
-                DriverStatus.DueNow, DriverStatus.Late, DriverStatus.Short, DriverStatus.NotDelivered,
-            ).map { it.word },
+            listOf("Next", "To do", "Picked up", "Delivered", "Not delivered", "Taken off"),
+            DriverStatus.entries.map { it.word },
         )
     }
 

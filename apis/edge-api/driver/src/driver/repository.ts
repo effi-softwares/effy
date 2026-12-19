@@ -23,6 +23,7 @@ interface DriverRow {
   review_closed: boolean;
   on_duty_since: Date | null;
   expected_end_at: Date | null;
+  route_status: "planned" | "started" | null;
 }
 
 const SELECT_BY_SUB = `
@@ -31,7 +32,6 @@ const SELECT_BY_SUB = `
          d.name,
          d.work_email,
          d.avatar,
-         -- Coverage is DERIVED from clearances, not read from a column.
          -- ⚠ what the driver drives is the vehicle behind their OPEN holding, not two
          -- free-text columns on the driver row that nobody maintained. NULL is ordinary: they hold
          -- nothing right now.
@@ -46,7 +46,9 @@ const SELECT_BY_SUB = `
          -- 129 (amendment B: per set): a store review driver while its own set's review access is off - it cannot be used at all.
          (${isReviewDriverSql("d.id")} AND NOT public.review_access_on(${reviewSetOfDriverSql("d.id")})) AS review_closed,
          s.started_at       AS on_duty_since,
-         s.expected_end_at  AS expected_end_at
+         s.expected_end_at  AS expected_end_at,
+         -- 135: their live route's state (one at most).
+         (SELECT r.status FROM public.route r WHERE r.driver_id = d.id AND r.status IN ('planned', 'started') LIMIT 1) AS route_status
     FROM public.driver d
     LEFT JOIN public.driver_duty_session s
            ON s.driver_id = d.id AND s.ended_at IS NULL
@@ -74,6 +76,7 @@ function mapRow(row: DriverRow): DriverRecord {
     onDutySince: row.on_duty_since ? row.on_duty_since.toISOString() : null,
     // Null means the driver did not say; never a defaulted shift length.
     expectedEndAt: row.expected_end_at ? row.expected_end_at.toISOString() : null,
+    routeStatus: row.route_status,
   };
 }
 
@@ -90,16 +93,6 @@ export async function goOnDuty(driverId: string, expectedEndAt: string | null): 
          VALUES ($1, now(), $2::timestamptz)
     ON CONFLICT DO NOTHING`,
     [driverId, expectedEndAt],
-  );
-}
-
-/** Idempotent. */
-export async function goOffDuty(driverId: string): Promise<void> {
-  await query(
-    `UPDATE public.driver_duty_session
-        SET ended_at = now()
-      WHERE driver_id = $1 AND ended_at IS NULL`,
-    [driverId],
   );
 }
 

@@ -37,7 +37,7 @@ export interface DeliveryFeeLineDTO {
 
 /**
  * What a customer is charged, in lines summing exactly to `totalAmount`; zero lines are omitted. Nothing
- * else: no distance, band, weight or plan, so nobody can work out where the hub is or how pricing works.
+ * else: no distance, band, weight or plan, so nobody can work out where the pricing point is or how pricing works.
  */
 export interface DeliveryFeeDTO {
   lines: DeliveryFeeLineDTO[];

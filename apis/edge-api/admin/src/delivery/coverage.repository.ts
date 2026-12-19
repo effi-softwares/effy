@@ -132,16 +132,17 @@ export async function searchPlaces(q: string, limit: number): Promise<PlaceResul
   }));
 }
 
-export async function postcodeFacts(postcodes: string[]): Promise<Map<string, { known: boolean; listed: boolean; computedKm: string | null }>> {
-  const res = await query<{ postcode: string; known: boolean; listed: boolean; km: string | null }>(
+export async function postcodeFacts(postcodes: string[]): Promise<Map<string, { known: boolean; located: boolean; listed: boolean; computedKm: string | null }>> {
+  const res = await query<{ postcode: string; known: boolean; located: boolean; listed: boolean; km: string | null }>(
     `SELECT p.postcode,
             EXISTS (SELECT 1 FROM public.locality l WHERE l.postcode = p.postcode) AS known,
+            EXISTS (SELECT 1 FROM public.postcode_point(p.postcode)) AS located,
             EXISTS (SELECT 1 FROM public.delivery_zone_postcode zp WHERE zp.postcode = p.postcode) AS listed,
             public.coverage_computed_distance_km(p.postcode)::text AS km
        FROM unnest($1::text[]) AS p (postcode)`,
     [postcodes],
   );
-  return new Map(res.rows.map((r) => [r.postcode, { known: r.known, listed: r.listed, computedKm: r.km }]));
+  return new Map(res.rows.map((r) => [r.postcode, { known: r.known, located: r.located, listed: r.listed, computedKm: r.km }]));
 }
 
 export async function placesOf(postcode: string): Promise<{ places: string[]; state: string | null }> {

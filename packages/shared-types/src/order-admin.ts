@@ -22,9 +22,7 @@ import type { DeliveryType } from "./delivery-type";
 import type { PackageStatus, PackageStatusView } from "./package-status";
 import type { CantSupplyReason } from "./warehouse-words";
 
-/** How an arrival came to be known (`public.package_arrival.source`). */
-export type ArrivalSource = "driver_proof" | "staff_recorded" | "carrier_signal";
-/** What an order waits on, for the console's work queue. Derived (from the absence of arrival rows), never stored. */
+/** What an order waits on, for the console's work queue. Derived (an Effy package not yet delivered), never stored. */
 export type OrderAwaiting = "arrival";
 export const ORDER_AWAITING: readonly OrderAwaiting[] = ["arrival"];
 
@@ -93,6 +91,8 @@ export interface AdminOrderPackageDTO {
   /** Who takes this package to the customer. */
   deliveredBy: DeliveryType;
   arrival: PackageArrivalDTO | null;
+  /** The driver who has it, while it is with a driver (135); null otherwise. */
+  driverName: string | null;
   /** The steps it has reached, oldest first, each once (the latest "ready" when picking was reopened). */
   milestones: PackageMilestoneDTO[];
   /** 134: this warehouse could not supply it - the whole order was cancelled and refunded. Null otherwise. */
@@ -101,29 +101,35 @@ export interface AdminOrderPackageDTO {
   courier: { sentAt: string; trackingUrl: string | null } | null;
 }
 
-/** A package's arrival. */
+/** A package's delivery at the door (135: the drop's deliver step). */
 export interface PackageArrivalDTO {
   arrivedAt: string;
-  source: ArrivalSource;
-  /** Null for `driver_proof`, where the driver is attributable through the delivery. */
-  recordedBySub: string | null;
-  note: string | null;
   /**
-   * Pilot fix 23: what the driver captured at the door - for support's "I never got it". Null when the arrival was not
-   * a driver's proof. `imageUrl` is a short-lived signed link (never public), null for contactless-without-photo or a
-   * photo erased with the account.
+   * What the driver captured at the door - for support's "I never got it". `imageUrl` is a short-lived signed link
+   * (never public), null for a code or contactless drop or a photo erased with the account.
    */
-  proof?: DeliveryProofDTO | null;
+  proof: DeliveryProofDTO | null;
 }
 
 /** A driver's proof of delivery, as staff see it. */
 export interface DeliveryProofDTO {
-  method: "photo" | "signature" | "contactless";
+  method: "photo" | "signature" | "code" | "contactless";
   imageUrl: string | null;
   capturedAt: string;
   driverName: string | null;
   /** The driver's own note, staff only. */
   note: string | null;
+}
+
+/** An Effy order's route and attempts (135). A courier order has no route and no attempts. */
+export interface AdminOrderDeliveryDTO {
+  /** The live or latest route it is on; null when it has never been on one. */
+  route: { routeId: string; number: WireInt; driverName: string; runTime: string | null } | null;
+  /** Failed drops so far. */
+  attempts: WireInt;
+  attemptsLimit: WireInt;
+  /** When it reached the attempts limit ("Could not deliver"); its items are refunded. */
+  couldNotDeliverAt: string | null;
 }
 
 /** The back-office order detail. */
@@ -144,6 +150,8 @@ export interface AdminOrderDetailDTO {
   deliveryChoice: DeliveryChoice | null;
   /** Staff may change the day now: a paid Effy order not with a driver, delivered or cancelled (133). */
   canChangeDay: boolean;
+  /** 135: the order's route, its failed attempts and whether it could not be delivered. */
+  delivery: AdminOrderDeliveryDTO;
   /** Why the order was cancelled (134): a warehouse couldn't supply it, the customer cancelled, or Effy did; null when not cancelled. */
   cancelCause: "cant_supply" | "customer" | "effy" | null;
   /** The warehouse that couldn't supply it (134); null otherwise. */
@@ -340,7 +348,7 @@ export interface ChangeDeliveryDayRequest {
 
 /** Why staff cannot move an order to a day, each said in one line (back-office `errorText.ts`). */
 export type ChangeDeliveryDayRefusal =
-  | "day_change_not_allowed" | "delivery_day_stale" | "already_that_day" | "day_closed" | "day_out_of_range";
+  | "day_change_not_allowed" | "order_with_driver" | "delivery_day_stale" | "already_that_day" | "day_closed" | "day_out_of_range";
 
 /** `GET /orders/v1/orders/{orderId}/delivery-day/options?from=&to=`: the staff day picker. */
 export interface DeliveryDayOptionsDTO {

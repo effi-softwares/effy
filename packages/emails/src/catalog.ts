@@ -44,6 +44,7 @@ export const CATALOG: Readonly<Record<TemplateId, SendPolicy>> = {
   "order-not-supplied": customer(),
   "order-sent-by-courier": customer(),
   "order-delivery-failed": customer(),
+  "order-not-delivered": customer(),
   "order-running-late": customer(),
   "order-out-for-delivery": customer(),
   "order-delivery-changed": customer(),

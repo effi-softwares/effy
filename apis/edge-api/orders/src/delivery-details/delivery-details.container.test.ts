@@ -68,7 +68,7 @@ d("pilot fix 25 - correcting a paid order's delivery details", () => {
   });
 
   beforeEach(async () => {
-    await pool.query(`TRUNCATE public."order", public.customer, public.shop CASCADE`);
+    await pool.query(`TRUNCATE public."order", public.customer, public.shop, public.route, public.delivery_run, public.vehicle, public.driver CASCADE`);
   });
 
   async function anOrder(status = "paid", type: "effy" | "courier" = "effy") {
@@ -81,7 +81,7 @@ d("pilot fix 25 - correcting a paid order's delivery details", () => {
     )).rows[0]!;
     const s = (await pool.query<{ id: string }>(`INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, 'Shop', -37.8136, 144.9631) RETURNING id`, [`DD${n}`])).rows[0]!;
     const f = (await pool.query<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 10, 'with_driver') RETURNING id`,
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 10, 'ready_for_pickup') RETURNING id`,
       [o.id, s.id],
     )).rows[0]!;
     return { orderId: o.id, sfId: f.id };
@@ -107,29 +107,37 @@ d("pilot fix 25 - correcting a paid order's delivery details", () => {
     expect(await refusal(changeDeliveryDetails(unpaid.orderId, body(), "s"))).toBe("not_paid");
 
     const out = await anOrder();
-    const d = (await pool.query<{ id: string }>(`INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ($1, 'Sam', $2) RETURNING id`, [`drv-${n}`, `sam${n}@effyshopping.com`])).rows[0]!;
-    const w = (await pool.query<{ id: string }>(`INSERT INTO public.dispatch_wave (kind, planned_for, trigger) VALUES ('delivery', now(), 'schedule') RETURNING id`)).rows[0]!;
-    const r = (await pool.query<{ id: string }>(`INSERT INTO public.driver_round (wave_id, driver_id, kind, deadline_at) VALUES ($1, $2, 'delivery', now() + interval '2 hours') RETURNING id`, [w.id, d.id])).rows[0]!;
-    await pool.query(`INSERT INTO public.round_stop (round_id, kind, order_id, status) VALUES ($1, 'customer_drop', $2, 'out_for_delivery')`, [r.id, out.orderId]);
+    // 135: with a driver (the package's own state) is too late.
+    await pool.query(`UPDATE public.shop_fulfillment SET status = 'with_driver' WHERE id = $1`, [out.sfId]);
     expect(await refusal(changeDeliveryDetails(out.orderId, body(), "s"))).toBe("out_for_delivery");
 
     expect((await pool.query(`SELECT count(*)::int AS n FROM public.order_delivery_details_change`)).rows[0].n).toBe(0);
   });
 
-  it("pilot fix 32 - each failed attempt, and what was decided, is in the order's activity", async () => {
+  it("135 - a route it was planned on, each failed attempt and the retry day are in the order's activity", async () => {
     const { orderId } = await anOrder();
     const drv = (await pool.query<{ id: string }>(`INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ($1, 'Ari', $2) RETURNING id`, [`af-${n}`, `ari${n}@effyshopping.com`])).rows[0]!;
-    const w = (await pool.query<{ id: string }>(`INSERT INTO public.dispatch_wave (kind, planned_for, trigger) VALUES ('delivery', now(), 'schedule') RETURNING id`)).rows[0]!;
-    const r = (await pool.query<{ id: string }>(`INSERT INTO public.driver_round (wave_id, driver_id, kind, deadline_at) VALUES ($1, $2, 'delivery', now() + interval '2 hours') RETURNING id`, [w.id, drv.id])).rows[0]!;
-    const s = (await pool.query<{ id: string }>(`INSERT INTO public.round_stop (round_id, kind, order_id, status) VALUES ($1, 'customer_drop', $2, 'skipped') RETURNING id`, [r.id, orderId])).rows[0]!;
+    const van = (await pool.query<{ id: string }>(`INSERT INTO public.vehicle (registration_plate, make, model, body_type) VALUES ($1, 'Toyota', 'HiAce', 'van') RETURNING id`, [`AF${n}`])).rows[0]!;
+    const run = (await pool.query<{ id: string }>(`INSERT INTO public.delivery_run (run_date, run_time, status, planned_at) VALUES (current_date, '13:00', 'planned', now()) ON CONFLICT (run_date, run_time) DO UPDATE SET status = 'planned' RETURNING id`)).rows[0]!;
+    const r = (await pool.query<{ id: string }>(
+      `INSERT INTO public.route (run_id, number, driver_id, vehicle_id, status, start_kind, start_latitude, start_longitude, length_km, minutes, grams, started_at)
+       VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM public.route WHERE run_id = $1), $2, $3, 'started', 'quarters', -37.8, 144.9, 5, 30, 100, now()) RETURNING id`,
+      [run.id, drv.id, van.id],
+    )).rows[0]!;
+    const s = (await pool.query<{ id: string }>(`INSERT INTO public.route_stop (route_id, seq, kind, order_id, status, finished_at) VALUES ($1, 1, 'drop', $2, 'failed', now()) RETURNING id`, [r.id, orderId])).rows[0]!;
     await pool.query(
-      `INSERT INTO public.delivery_attempt_failure (stop_id, reason, driver_id, failed_at, change_id, called_customer, resolved_at, resolution_outcome, resolution_note)
-       VALUES ($1, 'nobody_home', $2, now() - interval '1 hour', gen_random_uuid(), true, now(), 'courier', 'Sent with the courier')`,
-      [s.id, drv.id],
+      `INSERT INTO public.delivery_attempt (order_id, stop_id, reason, driver_id, failed_at, change_id, photo_key)
+       VALUES ($1, $2, 'nobody_home', $3, now() - interval '1 hour', gen_random_uuid(), 'proof/x/door.jpg')`,
+      [orderId, s.id, drv.id],
+    );
+    await pool.query(
+      `INSERT INTO public.order_delivery_day_change (order_id, from_date, to_date, actor_kind) VALUES ($1, current_date + 1, current_date + 2, 'retry')`,
+      [orderId],
     );
     const entries = await activityEntries(pool, orderActivitySource(orderId));
-    expect(entries.find((e) => e.title === "Delivery attempt 1 failed")?.detail).toBe("nobody home · the driver called the customer");
-    expect(entries.find((e) => e.title === "Failed delivery decided")?.detail).toBe("send by courier - Sent with the courier");
+    expect(entries.find((e) => e.title === "Delivery attempt 1 failed")?.detail).toBe("nobody home");
+    expect(entries.find((e) => e.title === "Planned on route 1")?.detail).toBe("run 13:00 · Ari");
+    expect(entries.find((e) => e.title.startsWith("Delivery day changed"))?.detail).toBe("Tried again on the next delivery day after a failed delivery");
   });
 
   it("re-checks coverage: an Effy order can't move off Effy's list", async () => {

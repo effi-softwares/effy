@@ -14,7 +14,7 @@ const announcement = {
   pictureKey: null,
   push: true,
   endsAt: null,
-  audiences: [{ audience: "driver", filter: { deliveryToday: true }, destination: { kind: "today" } }],
+  audiences: [{ audience: "driver", filter: { workToday: true }, destination: { kind: "today" } }],
 };
 
 function refused(body: unknown, code = "invalid_message"): void {
@@ -32,7 +32,7 @@ describe("parseDraft (112)", () => {
   it("accepts an announcement to drivers and trims the words", () => {
     const w = parseDraft({ ...announcement, title: "  Hub opens at 7  " });
     expect(w).toMatchObject({ kind: "announcement", title: "Hub opens at 7", push: true, endsAt: null });
-    expect(w.audiences).toEqual([{ audience: "driver", filter: { deliveryToday: true }, destination: { kind: "today" } }]);
+    expect(w.audiences).toEqual([{ audience: "driver", filter: { workToday: true }, destination: { kind: "today" } }]);
   });
 
   it("refuses an unknown field, a bad kind and words out of range", () => {

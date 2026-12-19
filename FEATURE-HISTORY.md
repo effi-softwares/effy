@@ -4,8 +4,75 @@ Per-feature build record: what each slice changed, the defects found while build
 verified, and the operator steps still open. Moved verbatim out of `CLAUDE.md` (2026-10-04) so it is
 read on demand rather than in every session. Newest first. Links are relative to the repo root.
 
-**134-warehouse-console** (2026-12-18, spec → plan → tasks → build; the warehouse model's spec B). **Built 2026-12-18 (the
-first half committed mid-build in `147a613e`, the rest not); not migrated, deployed or walked.** Spec, plan, tasks, contracts: [specs/134-warehouse-console/](specs/134-warehouse-console/).
+**135-runs-route-engine** (2026-12-19, spec → plan → tasks → build; the warehouse model's spec C). **Built 2026-12-19; not
+committed, migrated, deployed or walked.** Spec, plan, tasks, contracts: [specs/135-runs-route-engine/](specs/135-runs-route-engine/).
+Drivers collect from Effy's warehouses and deliver directly. At each **run time** a route engine plans one route per
+on-duty driver from the orders that are ready - an order goes on a route only when **every** package is Ready, never
+split - so **no two drivers go the same way**; the plan is deterministic. Drivers are not tied to a warehouse: the first
+route of the day starts from **quarters**, a later one from the driver's fresh location, else their last stop. Operator
+rules: no legacy, no shims; everything an operator tunes is in back-office; duty, vans, the vehicle check, PIN, Effy
+phones, proof photos, notifications, history and the review sets kept.
+- **The engine** (`@effy/edge-shared/routing`, pure): postcode blocks → route count → a sweep cut at the widest gap into
+  contiguous arcs → vans by payload and cold → nearest-next pickups then drops → 2-opt → boundary moves (no swaps: they
+  interleave routes) → over-limit work becomes leftovers with a reason. Property tests over 200 cities (each order placed
+  once, same input same plan, no two routes interleave); 500 drops in < 3 s.
+- **One writer** (`routing/`): `delivery_run`, `delivery_run_waiting`, `route`, `route_stop`, `delivery_attempt`,
+  `driver_location` (`routes-writer.guard.test.ts`). Steps `arrive | pickup | deliver | fail` (`steps.ts`); `release.ts`
+  takes an order off a route when a warehouse reopens it, it is cancelled or its day moves; `dispatch.ts` moves a drop,
+  re-plans a run, ends a route; `returns.ts` finishes a return stop when the warehouse scans the bags in. A missing bag at
+  pickup takes its whole order off. A failed drop adds a **return stop** per warehouse with bags on board; the order is
+  retried on its next day, and at the **attempts limit** it is **Could not deliver** - its items refunded through commerce's
+  reconciler (key `cnd:<orderId>`), the customer told (`order_not_delivered`). Exceptions are derived, never stored.
+- **Fleet**: `runsPlanner` every minute (claims due runs, marks missed ones, alarms `RunPlanFailed` and
+  `ExceptionsOverThreshold`); routes `GET /fleet/v1/runs`, `POST …/runs/{id}/replan`, `GET /fleet/v1/routes/{id}`
+  (+ `/activity`, `/end`), `POST /fleet/v1/stops/{id}/move`, `GET …/stops/{id}/proof`, `GET /fleet/v1/exceptions`. Duty end
+  and a driver's status change go through `endDuty` / `forgetLocation`: a planned route goes back to waiting, a started
+  one refuses with 409 `route_unfinished`.
+- **Driver service**: `GET /driver/v1/route`, the four stop steps, proof presign (`proof/<stopId>/`), `POST /driver/v1/location`
+  (on duty only, latest only), history and a route's history; phone hand-over and end of shift refuse while bags are on
+  board. Live kinds reused: `work` (driver), `dispatch` (operations).
+- **Admin**: run times on Delivery days (1-8, sorted, each after the cut-off - the admin rule; the database checks shape
+  only), **Settings › Routing** (`GET/PUT /admin/v1/delivery/routing`: quarters, most drops, speed, minutes per pickup and
+  drop, road factor, balance, alert threshold, location freshness), coverage refuses a postcode with no location
+  (`postcode_point`).
+- **Back-office**: **Dispatch** (runs, routes as rows, Waiting with why, drivers without a route; Re-plan / Plan now), **a
+  route** (stops, Move drop, End route, activity, proof), **Exceptions** (Not delivered today · Retrying · Could not deliver;
+  Move to next delivery day - the Change day sheet pre-set - and Cancel and refund), Settings › Routing, the order page's
+  route / failed drops / could-not-deliver rows. Tours `dispatch`, `route`, `exceptions`, `routing` (v1) and
+  `delivery-days` v4 (spec 107: 60 → 64).
+- **Driver app**: `features/route` (Route, Pickup with "{x} of {y} bags" and Not found / Damaged, Drop with scan at the
+  door and the proof flow, Not delivered with a required door photo except "something else", Return stop), Today and
+  History rewritten on routes, location (`core/location`: Android location manager, iOS when-in-use; sent every 2 minutes
+  on duty and with each step), the proof outbox keeps failure photos too, `route_unfinished` replaces "end shift anyway".
+  Deleted: collection, manifest, delivery, the run map, openings, the hub sort, the hub desk phone, the due/late tab mark.
+  Analytics `route_opened`, `pickup_completed`, `drop_delivered`, `drop_failed`, `location_permission`.
+- **Customers**: stage `could_not_deliver` (website, app, email `order-not-delivered`); failed-delivery and running-late
+  wording reworded. Erasure clears a failed drop's note and its door photo by the 180-day rule.
+- **Documents**: driver-handbook v2 (routes, quarters, pickups, return stops, attempts, location), driver-privacy v3
+  (location on shift only, latest only, deleted at shift end and when a driver leaves); `legal:gen` run.
+- **One migration** `db/migrations/20261220090000_runs_routes.sql`: run times and the routing settings, the six route
+  tables, `postcode_point`, `order.could_not_deliver_at`, hand-over and read steps on routes, proofs on stops, refund
+  reason `could_not_deliver`, notification types, review sets on routes; the 13 round tables and `round_opens_at` dropped.
+  Down restores them.
+- **Defects found while building**: the migration's Down recreated `round_opens_at` before the column it reads; the
+  engine named the wrong leftover reason for an order heavier than every van; a cross-column run-times CHECK refused the
+  test fixtures' 23:59 cut-off (moved to admin); a refused pickup rolled back the reads it must keep (now committed, then
+  refused); two could-not-deliver refunds could race (one key, the first answers); the exceptions query failed on
+  untyped unused parameters; the driver app's debug design gallery had not compiled since 131 (Account's new parameter).
+- **Verified (2026-12-19)**: `pnpm -r typecheck`; every package's tests (back-office 397, shared 1740); the driver and
+  commerce contracts regenerate byte for byte; every guard but the pre-existing telemetry-PII hit; container suites on a
+  local Postgres (fleet 10/10, driver 5/5, orders, commerce, customer, notifications, shop 16/17, shared 32/33, admin
+  9/10 - the three failures pre-exist); driver app host tests, iOS compile, Android debug + release; customer app host
+  tests 628/629 (`UnitPriceWordsTest`, pre-existing); back-office build. Details: `specs/135-runs-route-engine/baseline.md`.
+- **Operator steps (none run)**: commit → `make purge-orders ENV=dev` (optional) → `make db-up-one ENV=dev` →
+  `make seed-delivery ENV=dev` → `make plan/apply ENV=dev` (planner alarm) → `make edge-deploy-all ENV=dev` (every stack:
+  the round tables had readers in many) → push back-office and customer-web → `make legal-docs ENV=dev` → driver app
+  (`make dm-apk`; iPhone per the runbook) → `make gateway-usage ENV=dev` (expect shared 201, staff 211) →
+  `make review-ready` / `review-check` → set the real quarters in Settings › Routing → the walk in
+  `specs/135-runs-route-engine/quickstart.md` §3.
+
+**134-warehouse-console** (2026-12-18, spec → plan → tasks → build; the warehouse model's spec B). **Built and committed
+2026-12-18 (`147a613e`, `6d292d23`, `e56d505e`); migrated to dev 2026-12-18; not deployed or walked.** Spec, plan, tasks, contracts: [specs/134-warehouse-console/](specs/134-warehouse-console/).
 The shop console becomes the **warehouse console**: a warehouse runs its own day - the batch fixed at the cut-off, what to
 buy, one pack sheet per package, courier parcels sent by hand, bags coming back - with no back-office step. Code name
 `shop` stays in code, routes, tables, roles and the Cognito pool; people read "Warehouse". Operator rules: no legacy, no

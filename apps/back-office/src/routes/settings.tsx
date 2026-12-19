@@ -8,6 +8,7 @@ import { HousekeepingScreen } from "@/features/settings/housekeeping/Housekeepin
 import { ReviewAccessScreen } from "@/features/review-access/ReviewAccessScreen"
 import { coverageList } from "@/features/delivery/coverage/list"
 import { DeliveryDaysScreen } from "@/features/delivery/DeliveryDaysScreen"
+import { RoutingScreen } from "@/features/delivery/RoutingScreen"
 import { DeliveryCoverageScreen, DeliveryPricingScreen } from "@/features/delivery/DeliveryPages"
 import { OrderRulesScreen } from "@/features/promotions/OrderRulesScreen"
 import { SettingsIndexScreen } from "@/features/settings/SettingsIndexScreen"
@@ -48,6 +49,12 @@ export const deliveryDaysRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "settings/delivery/days",
   component: DeliveryDaysScreen,
+})
+
+export const deliveryRoutingRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "settings/delivery/routing",
+  component: RoutingScreen,
 })
 
 export const orderRulesRoute = createRoute({

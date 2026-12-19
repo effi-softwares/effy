@@ -77,7 +77,7 @@ describe("⚠ N10 — the type list is SERVED, from one catalogue", () => {
     const res = await getHandler(event("sub-1", { queryStringParameters: { token: "tok" } }), ctx);
     const dto = JSON.parse(res.body as string);
     expect(dto.availableTypes).toEqual(SHOP_NOTIFICATION_TYPES);
-    expect(dto.availableTypes).toHaveLength(11);
+    expect(dto.availableTypes).toHaveLength(12);
   });
 
   it("134: no type is manager-only any more (the refund proposal went with packed short)", () => {

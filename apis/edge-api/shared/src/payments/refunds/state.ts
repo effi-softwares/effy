@@ -17,6 +17,8 @@ export const REFUND_SUCCEEDED = "succeeded";
 export const REFUND_HELD = "held";
 export const REASON_ITEM_NOT_SUPPLIED = "item_not_supplied";
 export const REASON_ITEM_UNUSABLE = "item_unusable";
+/** 135: the order reached its attempts limit; its items are refunded by the system, the fee kept. Never an operator's. */
+export const REASON_COULD_NOT_DELIVER = "could_not_deliver";
 export const REASON_ORDER_CANCELLED = "order_cancelled";
 export const REASON_GOODWILL = "goodwill";
 

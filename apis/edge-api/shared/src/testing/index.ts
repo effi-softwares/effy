@@ -3,3 +3,5 @@ export * from "./kotlin-fixture";
 export * from "./catalog-fixture";
 export * from "./migrations";
 export * from "./activity";
+export * from "./routes";
+export * from "./routing-fixtures";

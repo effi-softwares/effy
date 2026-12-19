@@ -44,6 +44,8 @@ provider:
     OTP_TABLE_NAME: ${ssm:/effy/${sls:stage}/auth/otp/table_name}
     DRIVER_USER_POOL_ID: ${ssm:/effy/${sls:stage}/auth/driver/user_pool_id}
     METRIC_NAMESPACE: Effy/Driver
+    # 135: a drop's proof photo and a failed drop's door photo, uploaded under proof/<stopId>/ through a presigned PUT.
+    S3_MEDIA_BUCKET: ${ssm:/effy/${sls:stage}/media/bucket}
   iam:
     role:
       statements:
@@ -56,6 +58,10 @@ provider:
         - Effect: Allow
           Action: secretsmanager:GetSecretValue
           Resource: ${ssm:/effy/${sls:stage}/driver/pin_pepper_arn}
+        # 135: proof uploads go straight from the phone through a presigned PUT, under the proof prefix only.
+        - Effect: Allow
+          Action: s3:PutObject
+          Resource: arn:aws:s3:::${ssm:/effy/${sls:stage}/media/bucket}/proof/*
         # Writing a ticket only, and only under a PIN ticket's own keys: never a code's counter.
         - Effect: Allow
           Action: dynamodb:PutItem
@@ -113,6 +119,105 @@ functions:
       - httpApi:
           method: GET
           path: /driver/readyz
+
+  driverRouteV1:
+    handler: src/functions/driver-route-v1-get.handler
+    description: "135 - today's route: the next run, the live route with every stop, today's finished routes."
+    events:
+      - httpApi:
+          method: GET
+          path: /driver/v1/route
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  driverStopArriveV1:
+    handler: src/functions/driver-stop-arrive-v1-post.handler
+    description: "135 - the driver is at a stop; the first arrival starts the route."
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/stops/{stopId}/arrive
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  driverStopPickupV1:
+    handler: src/functions/driver-stop-pickup-v1-post.handler
+    description: "135 - every bag at a warehouse scanned or reported missing; a missing bag takes its order off the route."
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/stops/{stopId}/pickup
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  driverStopProofPresignV1:
+    handler: src/functions/driver-stop-proof-presign-v1-post.handler
+    description: "135 - an upload slot under proof/<stopId>/ for a drop's photo or signature, or a failed drop's door photo."
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/stops/{stopId}/proof/presign
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  driverStopDeliverV1:
+    handler: src/functions/driver-stop-deliver-v1-post.handler
+    description: "135 - a drop delivered with proof; refused until the pickups are done."
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/stops/{stopId}/deliver
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  driverStopFailV1:
+    handler: src/functions/driver-stop-fail-v1-post.handler
+    description: "135 - a drop that could not be made: an attempt, the bags back on a return stop."
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/stops/{stopId}/fail
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  driverLocationV1:
+    handler: src/functions/driver-location-v1-post.handler
+    description: "135 - the phone's latest position, kept only while on duty."
+    events:
+      - httpApi:
+          method: POST
+          path: /driver/v1/location
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  driverHistoryV1:
+    handler: src/functions/driver-history-v1-get.handler
+    description: "135 - past routes by day."
+    events:
+      - httpApi:
+          method: GET
+          path: /driver/v1/history
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
+
+  driverHistoryRouteV1:
+    handler: src/functions/driver-history-route-v1-get.handler
+    description: "135 - one past route, stops with the suburb only."
+    events:
+      - httpApi:
+          method: GET
+          path: /driver/v1/history/{routeId}
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/edge/authorizer/driver_id}
 
   driverMeV1:
     handler: src/functions/driver-me-v1-get.handler

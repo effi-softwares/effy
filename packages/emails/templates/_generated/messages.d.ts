@@ -469,16 +469,44 @@ declare module "@email-kit/core" {
       readonly "fact": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
-      /** We'll be in touch to arrange another time. Is there something we should know, like a gate code or a better time? Reply to this email. */
+      /** We'll try again on the next delivery day - we'll email you the day. Is there something we should know, like a gate code? Reply to this email. */
       readonly "next": {}
       /** Order {order} */
       readonly "order": { readonly order: MessageParam }
-      /** We'll be in touch to arrange another time. */
+      /** We'll try again on the next delivery day. */
       readonly "preheader": {}
       /** Something not right? Reply to this email or write to {email} and we'll sort it out. */
       readonly "sortIt": { readonly email: MessageParam }
-      /** We couldn't deliver your order {order} */
+      /** We couldn't deliver your order {order} today */
       readonly "subject": { readonly order: MessageParam }
+      /** View your order */
+      readonly "view": {}
+      /** You're getting this because you placed an order with {product}. */
+      readonly "why": { readonly product: MessageParam }
+    }
+    readonly "order-not-delivered": {
+      /** Sorry */
+      readonly "eyebrow": {}
+      /** Couldn't be delivered */
+      readonly "fact": {}
+      /** The delivery fee is not refunded. */
+      readonly "fee": {}
+      /** Questions? Reply to this email or write to {email}. */
+      readonly "help": { readonly email: MessageParam }
+      /** Items refunded */
+      readonly "items": {}
+      /** We tried {attempts} times and couldn't deliver your order, so we're refunding your items. */
+      readonly "line": { readonly attempts: MessageParam }
+      /** Order {order} */
+      readonly "order": { readonly order: MessageParam }
+      /** We're refunding your items. */
+      readonly "preheader": {}
+      /** We're refunding */
+      readonly "refunded": {}
+      /** Something not right? Reply to this email or write to {email} and we'll sort it out. */
+      readonly "sortIt": { readonly email: MessageParam }
+      /** We couldn't deliver your {product} order {order} */
+      readonly "subject": { readonly product: MessageParam; readonly order: MessageParam }
       /** View your order */
       readonly "view": {}
       /** You're getting this because you placed an order with {product}. */
@@ -567,13 +595,13 @@ declare module "@email-kit/core" {
       readonly "fact": {}
       /** Questions? Reply to this email or write to {email}. */
       readonly "help": { readonly email: MessageParam }
-      /** Your order is taking longer than we planned today. */
+      /** Your order didn't go out on its delivery day. */
       readonly "line": {}
-      /** We're getting it to you as soon as we can, and we'll tell you when it's on the way. */
+      /** We'll be in touch about when it will arrive, and we'll tell you when it's on the way. */
       readonly "next": {}
       /** Order {order} */
       readonly "order": { readonly order: MessageParam }
-      /** Sorry - it's taking longer than we planned. */
+      /** It missed its delivery day. We'll be in touch. */
       readonly "preheader": {}
       /** Something not right? Reply to this email or write to {email} and we'll sort it out. */
       readonly "sortIt": { readonly email: MessageParam }

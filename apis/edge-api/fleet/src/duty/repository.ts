@@ -1,14 +1,12 @@
-// Who is on duty, and how much work is waiting for nobody.
-import { query, withTransaction } from "@effy/edge-shared";
-import type { OnDutyDriver, UnassignedWorkSummary } from "@effy/shared-types";
+// Who is on duty. Work waiting for a driver is Dispatch's (135).
+import { endDuty, query, withTransaction } from "@effy/edge-shared";
+import type { OnDutyDriver } from "@effy/shared-types";
 
 import { dutyOverdueHours } from "../shared/config";
-import { READY_TO_COLLECT, READY_TO_DELIVER } from "../drivers/sql";
 
 interface OnDutyRow {
   driver_id: string;
   driver_name: string;
-  zone_name: string | null;
   session_id: string;
   on_duty_since: Date;
   expected_end_at: Date | null;
@@ -21,7 +19,6 @@ export async function listOnDuty(): Promise<OnDutyDriver[]> {
   const res = await query<OnDutyRow>(
     `SELECT d.id         AS driver_id,
             d.name       AS driver_name,
-            'All areas'::text AS zone_name,
             s.id         AS session_id,
             s.started_at AS on_duty_since,
             s.expected_end_at,
@@ -40,7 +37,6 @@ export async function listOnDuty(): Promise<OnDutyDriver[]> {
   return res.rows.map((r) => ({
     driverId: r.driver_id,
     driverName: r.driver_name,
-    zone: r.zone_name,
     sessionId: r.session_id,
     onDutySince: r.on_duty_since.toISOString(),
     // null means the driver did not say; the console renders "unknown".
@@ -48,24 +44,6 @@ export async function listOnDuty(): Promise<OnDutyDriver[]> {
     pastExpectedEnd: r.past_expected_end,
     overdue: r.overdue,
   }));
-}
-
-/** Work that is ready and has nobody to do it. */
-export async function unassignedWork(): Promise<UnassignedWorkSummary> {
-  const res = await query<{ collect: string; deliver: string; on_duty: string }>(
-    `SELECT (SELECT count(*) FROM (${READY_TO_COLLECT}) c)::text AS collect,
-            (SELECT count(*) FROM (${READY_TO_DELIVER}) v)::text AS deliver,
-            (SELECT count(*) FROM public.driver d
-              WHERE d.status = 'active'
-                AND EXISTS (SELECT 1 FROM public.driver_duty_session s
-                             WHERE s.driver_id = d.id AND s.ended_at IS NULL))::text AS on_duty`,
-  );
-  const r = res.rows[0];
-  return {
-    readyToCollect: Number(r?.collect ?? 0),
-    readyToDeliver: Number(r?.deliver ?? 0),
-    driversOnDuty: Number(r?.on_duty ?? 0),
-  };
 }
 
 export type EndSessionOutcome = "ended" | "not_found" | "already_ended";
@@ -76,14 +54,8 @@ export async function endSession(
   write: (tx: import("pg").PoolClient, driverId: string) => Promise<void>,
 ): Promise<EndSessionOutcome> {
   return withTransaction(async (tx) => {
-    const res = await tx.query<{ driver_id: string }>(
-      `UPDATE public.driver_duty_session
-          SET ended_at = now()
-        WHERE id = $1 AND ended_at IS NULL
-        RETURNING driver_id`,
-      [sessionId],
-    );
-    const driverId = res.rows[0]?.driver_id;
+    // 135: the one duty ending - refused while the driver has bags on board, a route not yet started released.
+    const driverId = await endDuty(tx, { sessionId });
     if (driverId) {
       await write(tx, driverId);
       return "ended";

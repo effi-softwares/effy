@@ -1,5 +1,5 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { migrationSql } from "@effy/edge-shared/testing";
+import { migrationSql, seedRoutingSettings } from "@effy/edge-shared/testing";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,7 +32,7 @@ vi.mock("@effy/edge-shared", async () => {
     },
   };
 });
-vi.mock("@effy/edge-shared/live", () => ({ announce: vi.fn(), announceMoves: vi.fn(), announceOrder: vi.fn() }));
+vi.mock("@effy/edge-shared/live", () => ({ announce: vi.fn(), announceMoves: vi.fn(), announceOrder: vi.fn(), announceDispatch: vi.fn() }));
 
 import { readCourier, markSent } from "./service";
 import { list as listReturns, scan } from "../returns/service";
@@ -54,6 +54,8 @@ describe.skipIf(!RUN)("134 courier and returns - real PostgreSQL, real migration
     pool = new Pool({ connectionString: container.getConnectionUri() });
     holder.pool = pool;
     await pool.query(migrationSql());
+    // 135: a bag back at its warehouse decides whether the order is tried again, against the delivery settings.
+    await seedRoutingSettings(pool);
   }, 180_000);
 
   afterAll(async () => {
@@ -191,7 +193,8 @@ describe.skipIf(!RUN)("134 courier and returns - real PostgreSQL, real migration
         [coming.parts[0]!.id],
       );
       const list = await listReturns(SHOP);
-      expect(list.coming).toEqual([{ fulfillmentId: coming.parts[0]!.id, orderNumber: expect.any(String), attempt: 1, bagsExpected: 2, bagsIn: 0 }]);
+      // 135: the attempt is the order's failed drops; none recorded here (a route that was ended brings bags back too).
+      expect(list.coming).toEqual([{ fulfillmentId: coming.parts[0]!.id, orderNumber: expect.any(String), attempt: 0, bagsExpected: 2, bagsIn: 0 }]);
     });
   });
 });

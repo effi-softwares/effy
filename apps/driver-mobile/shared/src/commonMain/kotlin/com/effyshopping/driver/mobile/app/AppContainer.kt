@@ -5,9 +5,20 @@ import com.effyshopping.driver.mobile.core.config.AppConfig
 import com.effyshopping.driver.mobile.core.http.createHttpClient
 import com.effyshopping.driver.mobile.core.http.httpEngine
 import com.effyshopping.driver.mobile.core.http.liveEngine
-import com.effyshopping.driver.mobile.core.live.SignallingCollectionRepository
-import com.effyshopping.driver.mobile.core.live.SignallingDeliveryRepository
 import com.effyshopping.driver.mobile.core.live.SignallingDriverRepository
+import com.effyshopping.driver.mobile.core.live.SignallingRouteRepository
+import com.effyshopping.driver.mobile.core.location.LocationProvider
+import com.effyshopping.driver.mobile.core.location.LocationReporter
+import com.effyshopping.driver.mobile.core.location.NoLocation
+import com.effyshopping.driver.mobile.features.route.data.HttpRouteRepository
+import com.effyshopping.driver.mobile.features.route.domain.ArriveAtStop
+import com.effyshopping.driver.mobile.features.route.domain.DeliverDrop
+import com.effyshopping.driver.mobile.features.route.domain.FailDrop
+import com.effyshopping.driver.mobile.features.route.domain.GetHistory
+import com.effyshopping.driver.mobile.features.route.domain.GetHistoryRoute
+import com.effyshopping.driver.mobile.features.route.domain.GetRouteToday
+import com.effyshopping.driver.mobile.features.route.domain.PickUpAtStop
+import com.effyshopping.driver.mobile.features.route.domain.RouteRepository
 import com.effyshopping.driver.mobile.core.live.WorkChanges
 import com.effyshopping.driver.mobile.core.observability.AnalyticsDriver
 import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
@@ -21,6 +32,8 @@ import com.effyshopping.driver.mobile.core.offline.ProofOutbox
 import com.effyshopping.driver.mobile.core.offline.SettingsAppUpdateStore
 import com.effyshopping.driver.mobile.core.offline.SyncCoordinator
 import com.effyshopping.driver.mobile.core.offline.epochMillisNow
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import com.effyshopping.driver.mobile.core.phones.HandOverResult
 import com.effyshopping.driver.mobile.core.platform.Connectivity
 import com.effyshopping.driver.mobile.core.platform.NoConnectivity
@@ -36,36 +49,12 @@ import com.effyshopping.driver.mobile.core.session.SessionState
 import com.effyshopping.driver.mobile.core.theme.AppearancePreferenceStore
 import com.effyshopping.driver.mobile.features.auth.domain.ConfirmSignIn
 import com.effyshopping.driver.mobile.features.auth.domain.RequestSignInCode
-import com.effyshopping.driver.mobile.features.collection.data.HttpCollectionRepository
-import com.effyshopping.driver.mobile.features.collection.data.SettingsStopDrafts
-import com.effyshopping.driver.mobile.features.collection.domain.CheckInHub
-import com.effyshopping.driver.mobile.features.collection.domain.CollectStop
-import com.effyshopping.driver.mobile.features.collection.domain.CollectionRepository
-import com.effyshopping.driver.mobile.features.collection.domain.GetCollectionRun
-import com.effyshopping.driver.mobile.features.collection.domain.GetShopStop
-import com.effyshopping.driver.mobile.features.collection.domain.StopDrafts
-import com.effyshopping.driver.mobile.features.delivery.data.HttpDeliveryRepository
-import com.effyshopping.driver.mobile.features.delivery.domain.AdvanceDrop
-import com.effyshopping.driver.mobile.features.delivery.domain.CompleteWithMedia
-import com.effyshopping.driver.mobile.features.delivery.domain.DeliveryRepository
-import com.effyshopping.driver.mobile.features.delivery.domain.FailDrop
-import com.effyshopping.driver.mobile.features.delivery.domain.GetDeliveryRun
-import com.effyshopping.driver.mobile.features.delivery.domain.GetDrop
-import com.effyshopping.driver.mobile.features.delivery.domain.LoadVan
-import com.effyshopping.driver.mobile.features.delivery.domain.ReturnToHub
 import com.effyshopping.driver.mobile.features.driver.data.HttpDriverRepository
 import com.effyshopping.driver.mobile.features.driver.domain.DriverRepository
 import com.effyshopping.driver.mobile.features.driver.domain.EndShift
 import com.effyshopping.driver.mobile.features.driver.domain.GetDriverIdentity
 import com.effyshopping.driver.mobile.features.driver.domain.StartShift
-import com.effyshopping.driver.mobile.features.history.data.HttpHistoryRepository
-import com.effyshopping.driver.mobile.features.history.domain.GetHistory
-import com.effyshopping.driver.mobile.features.history.domain.GetHistoryDetail
-import com.effyshopping.driver.mobile.features.history.domain.HistoryRepository
 import com.effyshopping.driver.mobile.features.phone.presentation.LeaveAsk
-import com.effyshopping.driver.mobile.features.today.data.HttpTodayRepository
-import com.effyshopping.driver.mobile.features.today.domain.GetToday
-import com.effyshopping.driver.mobile.features.today.domain.TodayRepository
 import com.effyshopping.mobile.kit.live.KtorLiveTransport
 import com.effyshopping.mobile.kit.live.LiveClient
 import com.effyshopping.mobile.kit.live.LiveKind
@@ -122,6 +111,8 @@ class AppContainer(
     private val proofFiles: ProofFiles,
     /** Backlog C6 - the connection coming back sends what is waiting, without the driver doing anything. */
     val connectivity: Connectivity = NoConnectivity,
+    /** 135: where the phone is, while on duty. */
+    private val location: LocationProvider = NoLocation,
     // 124: what makes this phone an Effy phone - its key (Android Keystore, iOS Secure Enclave) - and what lets a locked
     // app check its driver's PIN with no signal. Neither does anything until back-office sets the phone up.
     private val phoneKey: com.effyshopping.driver.mobile.core.phones.PhoneKey = com.effyshopping.driver.mobile.core.phones.NoPhoneKey,
@@ -144,7 +135,7 @@ class AppContainer(
 
     /**
      * The live-update channel: tells the app when this driver's work is assigned, reassigned, withdrawn or
-     * re-ordered, so Today and an open round re-read. Independent of push. Held only while foregrounded
+     * re-ordered, so Today and an open route re-read. Independent of push. Held only while foregrounded
      * and signed in (`LiveLifecycle` in [App]).
      */
     val live: LiveClient by lazy {
@@ -212,34 +203,43 @@ class AppContainer(
     val syncCoordinator: SyncCoordinator by lazy {
         SyncCoordinator(
             driverClient, offlineQueue, proofOutbox,
-            sendProofs = { httpDelivery.flushProofs() },
+            sendProofs = { httpRoute.flushProofs() },
             onDelivered = { work.changed() },
         )
     }
 
     /** The driver record and Today, kept so the app opens with no signal (backlog C3). */
     private val lastCopies by lazy { LastCopies(Settings()) }
-    // The three repositories that write are wrapped so each write that lands says so (092 rev 2).
+    // The repositories that write are wrapped so each write that lands says so (092 rev 2).
     private val driver: DriverRepository by lazy { SignallingDriverRepository(HttpDriverRepository(driverClient, lastCopies), work) }
-    private val today: TodayRepository by lazy { HttpTodayRepository(driverClient, lastCopies) }
-    private val collection: CollectionRepository by lazy { SignallingCollectionRepository(HttpCollectionRepository(driverClient, offlineQueue), work) }
-    private val delivery: DeliveryRepository by lazy { SignallingDeliveryRepository(httpDelivery, work) }
-    private val httpDelivery: HttpDeliveryRepository by lazy {
-        HttpDeliveryRepository(
+    private val httpRoute: HttpRouteRepository by lazy {
+        HttpRouteRepository(
             driverClient,
             offlineQueue,
             proofOutbox,
+            location = { locationReporter.fix() },
+            lastCopies = lastCopies,
             // Only the phone can see this: the image goes straight to storage, so when the upload
             // fails the platform receives nothing at all.
             onProofUploadFailed = { reason -> analyticsDriver.capture(AnalyticsEvent.ProofUploadFailed(reason)) },
         )
     }
-    private val historyRepo: HistoryRepository by lazy { HttpHistoryRepository(driverClient) }
+    private val route: RouteRepository by lazy { SignallingRouteRepository(httpRoute, work) }
+
+    /** 135: where the driver is, on duty only, at most every 2 minutes (`POST /driver/v1/location`). */
+    val locationReporter: LocationReporter by lazy {
+        LocationReporter(
+            provider = location,
+            send = { fix ->
+                driverClient.post("driver/v1/location") {
+                    setBody(com.effyshopping.driver.mobile.contract.DriverLocationDTO(accuracyM = fix.accuracyM, at = fix.atIso, lat = fix.lat, lng = fix.lng))
+                }
+            },
+            now = ::epochMillisNow,
+        )
+    }
 
     val appearance: AppearancePreferenceStore by lazy { AppearancePreferenceStore(Settings()) }
-
-    // Kept on the phone: the stop in progress.
-    val stopDrafts: StopDrafts by lazy { SettingsStopDrafts(Settings()) }
 
     // domain (use cases) - the layer ViewModels + SessionManager depend on
     val requestSignInCode by lazy { RequestSignInCode(authDriver) }
@@ -251,26 +251,15 @@ class AppContainer(
     // The daily vehicle check, and the record read that tells when a dispatcher has cleared it.
     val submitVehicleCheck by lazy { com.effyshopping.driver.mobile.features.driver.domain.SubmitVehicleCheck(driver) }
     suspend fun readMe() = driver.me()
-    val getToday by lazy { GetToday(today) }
 
-    // collection
-    val getCollectionRun by lazy { GetCollectionRun(collection) }
-    val getShopStop by lazy { GetShopStop(collection) }
-    val collectStop by lazy { CollectStop(collection) }
-    val checkInHub by lazy { CheckInHub(collection) }
-
-    // same-day delivery
-    val getDeliveryRun by lazy { GetDeliveryRun(delivery) }
-    val getDrop by lazy { GetDrop(delivery) }
-    val advanceDrop by lazy { AdvanceDrop(delivery) }
-    val completeWithMedia by lazy { CompleteWithMedia(delivery) }
-    val failDrop by lazy { FailDrop(delivery) }
-    val returnToHub by lazy { ReturnToHub(delivery) }
-    val loadVan by lazy { LoadVan(delivery) }
-
-    // history
-    val getHistory by lazy { GetHistory(historyRepo) }
-    val getHistoryDetail by lazy { GetHistoryDetail(historyRepo) }
+    // the route (135)
+    val getRouteToday by lazy { GetRouteToday(route) }
+    val arriveAtStop by lazy { ArriveAtStop(route) }
+    val pickUpAtStop by lazy { PickUpAtStop(route) }
+    val deliverDrop by lazy { DeliverDrop(route) }
+    val failDrop by lazy { FailDrop(route) }
+    val getHistory by lazy { GetHistory(route) }
+    val getHistoryRoute by lazy { GetHistoryRoute(route) }
 
     /**
      * A notification the driver tapped, waiting for the shell to act on it; null when there is none.
@@ -321,7 +310,7 @@ class AppContainer(
      */
     private fun clearDriver() {
         lastCopies.clear()
-        stopDrafts.clear()
+        locationReporter.reset()
         offlineQueue.clearRefused()
         openedNotification.value = null
         pendingOpen.value = null
@@ -356,10 +345,10 @@ class AppContainer(
     private val handOverSteps: com.effyshopping.driver.mobile.core.phones.HandOver by lazy {
         com.effyshopping.driver.mobile.core.phones.HandOver(
             flush = { syncCoordinator.flush() },
-            waiting = { offlineQueue.mine().map { it.label } + proofOutbox.mine().map { "Proof of delivery" } },
+            waiting = { offlineQueue.mine().map { it.label } + proofOutbox.mine().map { if (it.kind == "fail") "A drop not delivered" else "Proof of delivery" } },
             refused = { offlineQueue.refused.value },
             clearRefused = offlineQueue::clearRefused,
-            endShift = { despite -> endShift(newChangeId(), despite) },
+            endShift = { endShift(newChangeId()) },
             pushToken = { pushTokenProvider.currentToken() },
             unregisterPush = { devices.unregister(it) },
             endSession = phones::endSession,
@@ -372,10 +361,10 @@ class AppContainer(
 
     /** The way off an Effy phone, run on the app's own scope so it always finishes. */
     suspend fun handOver(ask: LeaveAsk): HandOverResult =
-        appScope.async { handOverSteps.run(ask.reason, ask.endsShift, ask.seenRefused, ask.despiteHolding) }.await()
+        appScope.async { handOverSteps.run(ask.reason, ask.endsShift, ask.seenRefused) }.await()
 
     /** A personal phone's end of shift, likewise. */
-    suspend fun endShiftHere(ask: LeaveAsk): HandOverResult = appScope.async { handOverSteps.endShiftHere(ask.seenRefused, ask.despiteHolding) }.await()
+    suspend fun endShiftHere(ask: LeaveAsk): HandOverResult = appScope.async { handOverSteps.endShiftHere(ask.seenRefused) }.await()
 
     /** Who is signed in decides the gate. (A remote ending, the live kind `phone`, is found out by [session]'s quiet re-read.) */
     fun startPhones() {

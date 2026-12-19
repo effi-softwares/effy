@@ -4,7 +4,8 @@
 --
 -- Sets up, on Effy's clock (Australia/Melbourne):
 --   1. the delivery settings: cut-off 11:00, 1,000 orders a day, 7 days to choose ahead, 3 delivery attempts, courier
---      delivery ON with its estimate, the pricing point distances are measured from, the simulator's cost model;
+--      delivery ON with its estimate, the pricing point distances are measured from, the simulator's cost model, the
+--      run times (13:00, 15:00) and the routing values (135) - drivers' quarters = the pricing point in dev;
 --   2. the postcode list (one flat list, no groups), each with its distance from the pricing point;
 --   3. fee plans: the active Effy plan and courier plan (per parcel), and a Christmas draft;
 --   4. the days Effy does not deliver (Christmas Day, Good Friday, Anzac Day);
@@ -37,7 +38,10 @@ INSERT INTO public.delivery_settings (
     cutoff_time, daily_order_limit, days_ahead, attempts_limit, closed_weekdays,
     courier_offered, courier_estimate,
     cost_driver_per_hour, cost_van_per_hour, cost_drops_per_hour,
-    planning_lead_min, per_stop_allowance_min, load_overdue_min, checkin_overdue_min, vehicle_check_required,
+    vehicle_check_required,
+    run_times, quarters_address, quarters_latitude, quarters_longitude,
+    max_stops_per_route, average_speed_kmh, minutes_per_pickup, minutes_per_drop, road_factor, balance_weight,
+    exceptions_alert_threshold, location_fresh_minutes,
     updated_by)
 VALUES (
     1, -37.826000, 144.925000,
@@ -48,7 +52,11 @@ VALUES (
     '{}',      -- delivers seven days a week
     true, 'usually 3-5 business days',
     36.00, 18.00, 5,   -- driver $36/h + van $18/h at 5 drops an hour ≈ $10.80 a drop (simulator only)
-    45, 10, 20, 30, false,
+    false,
+    '{13:00,15:00}',   -- run times: drivers leave with what is packed by then (each after the cut-off)
+    'Fishermans Bend, Port Melbourne (dev)', -37.826000, 144.925000,   -- drivers' quarters: dev uses the pricing point
+    25, 30, 5, 4, 1.30, 0.50,   -- max drops a route, km/h, minutes a pickup, minutes a drop, road factor, balance
+    10, 15,            -- exceptions before the operator is alerted; minutes a driver's location stays fresh
     'seed:delivery')
 ON CONFLICT (id) DO UPDATE SET
     pricing_latitude = EXCLUDED.pricing_latitude, pricing_longitude = EXCLUDED.pricing_longitude,
@@ -58,6 +66,13 @@ ON CONFLICT (id) DO UPDATE SET
     courier_offered = EXCLUDED.courier_offered, courier_estimate = EXCLUDED.courier_estimate,
     cost_driver_per_hour = EXCLUDED.cost_driver_per_hour, cost_van_per_hour = EXCLUDED.cost_van_per_hour,
     cost_drops_per_hour = EXCLUDED.cost_drops_per_hour,
+    vehicle_check_required = EXCLUDED.vehicle_check_required, run_times = EXCLUDED.run_times,
+    quarters_address = EXCLUDED.quarters_address, quarters_latitude = EXCLUDED.quarters_latitude,
+    quarters_longitude = EXCLUDED.quarters_longitude, max_stops_per_route = EXCLUDED.max_stops_per_route,
+    average_speed_kmh = EXCLUDED.average_speed_kmh, minutes_per_pickup = EXCLUDED.minutes_per_pickup,
+    minutes_per_drop = EXCLUDED.minutes_per_drop, road_factor = EXCLUDED.road_factor,
+    balance_weight = EXCLUDED.balance_weight, exceptions_alert_threshold = EXCLUDED.exceptions_alert_threshold,
+    location_fresh_minutes = EXCLUDED.location_fresh_minutes,
     updated_by = EXCLUDED.updated_by, updated_at = now();
 
 -- ── 2. The postcode list ────────────────────────────────────────────────────────────────────────────

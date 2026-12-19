@@ -1,6 +1,6 @@
 // The ONLY place these predicates are written (129 research R7; `review.guard.test.ts`). Every reader of orders as
 // business (money, sales, insights, lists, counts, audiences) asks `realOrderSql`; every reader of packages as work
-// (planner, dispatch, hub, exceptions, reports) asks `realPackageSql`. A review order has no packages; history and demo
+// (planner, dispatch, exceptions, reports) asks `realPackageSql`. A review order has no packages; history and demo
 // work have packages only at the demo shop.
 
 /** Order row `o` is a real order: not a review order, a history order or demo work. */
@@ -60,4 +60,9 @@ export function reviewSetOfDriverSql(driverId: string): string {
 /** The review set customer id expression `customerId` belongs to, or NULL for a real customer. */
 export function reviewSetOfCustomerSql(customerId: string): string {
   return `(SELECT review_rc.set_key FROM public.review_account review_rc WHERE review_rc.customer_id = ${customerId})`;
+}
+
+/** 135: route row `r` is real work - not a review set's demo route. */
+export function realRouteSql(r: string): string {
+  return `${r}.review_set IS NULL`;
 }

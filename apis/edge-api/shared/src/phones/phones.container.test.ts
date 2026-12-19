@@ -302,12 +302,20 @@ d("shared driver phones (124, container)", () => {
   });
 
   describe("who's driving", () => {
-    async function round(driverId: string, kind: "collection" | "delivery", at: string, status = "planned"): Promise<void> {
-      // Only the columns the roster reads; the wave is whatever the schema needs.
+    async function route(driverId: string, status = "planned"): Promise<void> {
+      // Only the columns the roster reads; the van is whatever the schema needs.
+      const run = (await pool.query<{ id: string }>(
+        `INSERT INTO public.delivery_run (run_date, run_time) VALUES (current_date, '13:00')
+         ON CONFLICT (run_date, run_time) DO UPDATE SET run_time = EXCLUDED.run_time RETURNING id`,
+      )).rows[0]!.id;
       await pool.query(`SET session_replication_role = replica`);
       await pool.query(
-        `INSERT INTO public.driver_round (wave_id, driver_id, kind, status, deadline_at) VALUES (gen_random_uuid(), $1, $2, $3, ${at})`,
-        [driverId, kind, status],
+        `INSERT INTO public.route (run_id, number, driver_id, vehicle_id, status, start_kind, start_latitude, start_longitude,
+                                   length_km, minutes, grams, started_at, finished_at, ended_at, ended_reason)
+         VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM public.route WHERE run_id = $1), $2, gen_random_uuid(), $3,
+                 'quarters', -37.8, 144.9, 1, 1, 1, now(),
+                 CASE WHEN $3 = 'finished' THEN now() END, CASE WHEN $3 = 'ended' THEN now() END, CASE WHEN $3 = 'ended' THEN 'x' END)`,
+        [run, driverId, status],
       );
       await pool.query(`SET session_replication_role = DEFAULT`);
     }
@@ -325,10 +333,10 @@ d("shared driver phones (124, container)", () => {
         const suspended = await driver("Ana Kovac", { status: "suspended" });
         const tomorrow = await driver("Max Tran");
         const cancelled = await driver("Kim Wu");
-        await round(today.id, "collection", "now()");
-        await round(suspended.id, "collection", "now()");
-        await round(tomorrow.id, "delivery", "now() + interval '2 days'");
-        await round(cancelled.id, "delivery", "now()", "cancelled");
+        await route(today.id);
+        await route(suspended.id);
+        await route(tomorrow.id, "finished");
+        await route(cancelled.id, "ended");
         for (const [x, ph] of [[recent, p], [elsewhere, other], [suspended, p]] as const) {
           await saved.query(`INSERT INTO public.phone_session (phone_id, driver_id, method, started_at, ends_at, ended_at, end_reason)
                              VALUES ($1, $2, 'pin', now() - interval '2 days', now(), now(), 'end_shift')`, [ph, x.id]);
@@ -339,7 +347,7 @@ d("shared driver phones (124, container)", () => {
         const r = await roster(single, { id: p, name: "P", reviewSet: null });
         expect(r.people.map((x) => x.avatar)).toEqual(["w07", null]);
         expect(r.people.map((x) => [x.shortName, x.group])).toEqual([["Priya S.", "today"], ["Sam R.", "recent"]]);
-        expect(r.people[0]!.line).toMatch(/^Collection run · \d\d:\d\d$/);
+        expect(r.people[0]!.line).toBe("Route · 13:00");
         expect(JSON.stringify(r)).not.toMatch(/example\.test|drv-/);
         expect(await offeredDriver(single, { id: p, reviewSet: null }, today.id)).toEqual({ id: today.id, sub: today.sub });
         for (const x of [elsewhere, suspended, tomorrow, cancelled]) expect(await offeredDriver(single, { id: p, reviewSet: null }, x.id)).toBeNull();

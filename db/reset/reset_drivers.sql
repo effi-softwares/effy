@@ -3,7 +3,7 @@
 -- the departing review drivers' code grants (129) in the OTP table.
 --
 -- Goes: every driver and every row keyed to one - found by following the foreign keys, so a table a later migration adds
--- is covered: clearances, duty sessions, PINs, phone sessions, vehicle checks and holdings, review marks and codes and
+-- is covered: duty sessions, locations, PINs, phone sessions, vehicle checks and holdings, review marks and codes and
 -- demo sets, scan logs. Every vehicle. Every registered phone (124) is marked removed, not deleted (it then forgets its
 -- registration at its next request); its sessions, PIN tries and grants go with the drivers, unused registration codes
 -- and the signed-request nonces go too. Also the drivers' push tokens and notifications (those name a person, not a driver
@@ -12,7 +12,7 @@
 -- Stays: shops, customers, back-office, categories, products, delivery set-up, review access's switch and its log, the
 -- review customers' marks, the PIN pepper.
 --
--- Refused, nothing removed: while any driver work (a round) is left - run `make purge-orders` first. Deleting here
+-- Refused, nothing removed: while any driver work (a route) is left - run `make purge-orders` first. Deleting here
 -- would reach into packages and orders.
 --
 -- Run with -v dry_run=true to do all of it and roll back.
@@ -72,9 +72,9 @@ DECLARE
     cnt bigint;
     tables text;
 BEGIN
-    SELECT count(*) INTO cnt FROM public.driver_round;
+    SELECT count(*) INTO cnt FROM public.route;
     IF cnt > 0 THEN
-        RAISE EXCEPTION 'reset-drivers: % driver round(s) are left. Nothing was removed. Run `make purge-orders` first.', cnt;
+        RAISE EXCEPTION 'reset-drivers: % route(s) are left. Nothing was removed. Run `make purge-orders` first.', cnt;
     END IF;
 
     RAISE NOTICE 'drivers removed:';
@@ -113,11 +113,11 @@ BEGIN
     PERFORM pg_temp.purge('public.vehicle', 'true', 0);
     PERFORM pg_temp.purge('public.driver', 'true', 0);
 
-    -- Driver rows that are order history (hand-overs, proofs, holds): the same refusal, after the fact (all rolls back).
+    -- Driver rows that are order history (hand-overs, proofs, failed drops, routes): the same refusal, after the fact.
     -- Scan logs (label_read) are not on the list: purge-orders leaves them, and with the orders gone they name nothing.
     SELECT coalesce(sum(p.n), 0), string_agg(p.tbl || ' ' || p.n, ', ') INTO cnt, tables FROM purged p
-     WHERE p.tbl IN ('package_handover', 'delivery_proof', 'delivery_attempt_failure', 'package_hold',
-                     'parcel_return', 'hub_checkin', 'round_package', 'order_package_delivery', 'order', 'order_item');
+     WHERE p.tbl IN ('package_handover', 'delivery_proof', 'delivery_attempt', 'route', 'route_stop', 'order',
+                     'order_item');
     IF cnt > 0 THEN
         RAISE EXCEPTION 'reset-drivers: order or package rows still point at the drivers (%). Nothing was removed. Run `make purge-orders` first.', tables;
     END IF;

@@ -13,19 +13,18 @@ import {
 
 // Written out, not imported, so adding a type without adding it here fails the exhaustiveness check.
 const ALL: NotificationType[] = [
-  "order_paid", "order_ready", "order_out_for_delivery", "order_delivered", "shop_new_order", "run_assigned",
+  "order_paid", "order_ready", "order_out_for_delivery", "order_delivered", "shop_new_order", "route_assigned",
   "shop_awaiting_pick", "shop_out_of_stock", "shop_low_stock", "shop_order_cancelled", "shop_product_approved",
   "shop_product_sent_back", "shop_product_held", "shop_product_released", "shop_product_added_by_effy",
   "shop_products_imported", "points_credited", "points_expiring", "order_delivery_changed",
   "order_refunded", "order_cancelled", "order_not_supplied", "order_sent_by_courier", "order_delivery_failed", "order_running_late",
-  "run_changed", "run_withdrawn", "run_opens_soon", "driver_runs_today",
-  "run_open", "run_overdue", "run_go_ahead", "delivery_report_closed", "package_hold_settled", "vehicle_cleared",
-  "vehicle_changed", "duty_ended", "returns_due", "driver_test", "driver_pin_set", "driver_pin_changed", "driver_pin_cleared",
+  "order_not_delivered", "shop_bag_missing", "route_changed", "route_withdrawn", "driver_routes_today", "vehicle_cleared",
+  "vehicle_changed", "duty_ended", "driver_test", "driver_pin_set", "driver_pin_changed", "driver_pin_cleared",
   "customer_message", "driver_message", "shop_message",
 ];
 
 /** Pinned above a person's inbox (110); every other type is normal. */
-const IMPORTANT: NotificationType[] = ["driver_runs_today"];
+const IMPORTANT: NotificationType[] = ["driver_routes_today", "order_not_delivered"];
 
 const CATEGORIES_BY_AUDIENCE: Record<"customer" | "driver" | "shop", NotificationCategory[]> = {
   customer: ["orders", "points", "offers", "news", "important", "support"],
@@ -72,50 +71,43 @@ describe("notification catalogue (109)", () => {
     expect(() => destinationFor("order_delivery_changed", { entityId: "change-1" })).toThrow(/order id/);
   });
 
-  it("points open points; runs open the run; a removed run opens Today", () => {
+  it("points open points; routes open the route; a withdrawn route opens Today", () => {
     expect(destinationFor("points_credited", { entityId: "entry-1" })).toEqual({ kind: "points" });
     expect(destinationFor("points_expiring", { entityId: "notice-1" })).toEqual({ kind: "points" });
-    for (const t of ["run_assigned", "run_changed", "run_opens_soon", "run_open", "run_overdue", "run_go_ahead"] as const) {
-      expect(destinationFor(t, { entityId: "r1" })).toEqual({ kind: "run", runId: "r1" });
+    for (const t of ["route_assigned", "route_changed"] as const) {
+      expect(destinationFor(t, { entityId: "r1" })).toEqual({ kind: "route", routeId: "r1" });
     }
-    expect(destinationFor("run_withdrawn", { entityId: "r1" })).toEqual({ kind: "today" });
-    for (const t of ["returns_due", "delivery_report_closed", "package_hold_settled", "vehicle_cleared", "duty_ended"] as const) {
+    for (const t of ["route_withdrawn", "vehicle_cleared", "duty_ended", "driver_routes_today"] as const) {
       expect(destinationFor(t, { entityId: "r1" })).toEqual({ kind: "today" });
     }
     for (const t of ["vehicle_changed", "driver_test"] as const) expect(destinationFor(t, { entityId: "x" })).toEqual({ kind: "account" });
-    expect(destinationFor("driver_runs_today", { entityId: "2026-11-09", count: 2 })).toEqual({ kind: "today" });
+    expect(destinationFor("order_not_delivered", { entityId: "o1" })).toEqual({ kind: "order", orderId: "o1" });
+    expect(destinationFor("shop_bag_missing", { entityId: "pkg-1" })).toEqual({ kind: "queue", fulfillmentId: "pkg-1" });
   });
 
-  it("the catch-up notice says how many runs, in the singular for one (110)", () => {
-    expect(wordsFor("driver_runs_today", { entityId: "d", count: 1 })).toEqual({ title: "You have 1 run today", body: "Open Today to see what's first." });
-    expect(wordsFor("driver_runs_today", { entityId: "d", count: 3 }).title).toBe("You have 3 runs today");
-    expect(wordsFor("order_paid", { entityId: "o" })).toEqual({ title: catalogueEntry("order_paid").title, body: catalogueEntry("order_paid").body });
-  });
-
-  it("drivers are told which run, when and how much (123)", () => {
-    const run = { kind: "delivery", when: "4 pm – 6 pm", stops: 7, opens: "3:20 pm" } as const;
-    const say = (t: NotificationType, extra: object = {}) => wordsFor(t, { entityId: "r1", run, ...extra });
-    expect(say("run_assigned")).toEqual({ title: "New run assigned", body: "Delivery run · 4 pm – 6 pm · 7 drops" });
-    expect(say("run_changed", { outcome: "added" })).toEqual({ title: "Work was added to your run", body: "Delivery run · 4 pm – 6 pm · 7 drops now" });
-    expect(say("run_changed", { outcome: "reordered" }).title).toBe("Your stops were reordered");
-    expect(say("run_changed").title).toBe("Your run changed");
-    expect(say("run_withdrawn")).toEqual({ title: "A run was taken off you", body: "Delivery run · 4 pm – 6 pm" });
-    expect(say("run_opens_soon").title).toBe("Your delivery run opens at 3:20 pm");
-    expect(say("run_open").title).toBe("Your delivery run is open");
-    expect(say("run_overdue")).toEqual({ title: "Load your van", body: "Delivery run · 4 pm – 6 pm · running late" });
-    expect(wordsFor("run_overdue", { entityId: "r", run: { ...run, kind: "collection" } }).title).toBe("Check in at the hub");
-    // No time, nothing left, one shop: never a blank or a dangling dot.
-    expect(wordsFor("run_assigned", { entityId: "r", run: { kind: "collection", when: "", stops: 1, opens: null } }).body).toBe("Collection run · 1 warehouse");
-    expect(wordsFor("run_changed", { entityId: "r", run: { kind: "delivery", when: "", stops: 0, opens: null } }).body).toBe("Delivery run");
-    expect(wordsFor("returns_due", { entityId: "r", count: 2 }).title).toBe("You still have 2 packages to return");
+  it("drivers are told how many drops and the first pickup (135)", () => {
+    const route = { drops: 7, firstPickup: "Effy Warehouse North" };
+    const say = (t: NotificationType) => wordsFor(t, { entityId: "r1", route });
+    expect(say("route_assigned")).toEqual({ title: "Your route is ready", body: "7 drops · first pickup Effy Warehouse North" });
+    expect(say("route_changed")).toEqual({ title: "Your route changed", body: "7 drops now" });
+    expect(say("route_withdrawn")).toEqual({ title: "Your route was withdrawn", body: "It is no longer yours to do." });
+    expect(wordsFor("route_assigned", { entityId: "r", route: { drops: 1, firstPickup: null } }).body).toBe("1 drop");
+    expect(wordsFor("route_changed", { entityId: "r" }).title).toBe("Your route changed");
+    expect(wordsFor("driver_routes_today", { entityId: "d" })).toEqual({ title: "You have a route today", body: "Open Today to see it." });
     expect(wordsFor("vehicle_changed", { entityId: "h", outcome: "issued", vehicle: "Toyota HiAce · ABC-123" })).toEqual({ title: "You have a vehicle", body: "Toyota HiAce · ABC-123" });
-    expect(wordsFor("package_hold_settled", { entityId: "h", outcome: "lost" }).title).toBe("The package you reported is lost");
+  });
+
+  it("customers are told of a failed drop, a missed day and the attempts limit in plain words (135)", () => {
+    expect(wordsFor("order_out_for_delivery", { entityId: "o" })).toEqual({ title: "On the way", body: "Your order is on the way." });
+    expect(wordsFor("order_delivery_failed", { entityId: "a", orderId: "o" })).toEqual({ title: "We couldn't deliver your order today", body: "We'll try again on the next delivery day." });
+    expect(wordsFor("order_running_late", { entityId: "o" })).toEqual({ title: "Your order is running late", body: "We'll be in touch." });
+    expect(wordsFor("order_not_delivered", { entityId: "o" })).toEqual({ title: "We couldn't deliver your order", body: "We're refunding your items." });
   });
 
   it("a driver's words fit a lock screen (123 FR-017)", () => {
-    const run = { kind: "collection", when: "Thu 8 Oct 11:15 am – 12:45 pm", stops: 120, opens: "Thu 8 Oct 11:15 am" } as const;
-    for (const t of ALL.filter((x) => catalogueEntry(x).audience === "driver")) for (const outcome of [undefined, "added", "lost", "found", "issued"] as const) {
-      const w = wordsFor(t, { entityId: "e", run, count: 12, vehicle: "Mercedes-Benz Sprinter · ABC-123", ...(outcome ? { outcome } : {}) });
+    const route = { drops: 120, firstPickup: "Effy Warehouse Port Melbourne West" };
+    for (const t of ALL.filter((x) => catalogueEntry(x).audience === "driver")) for (const outcome of [undefined, "issued", "returned"] as const) {
+      const w = wordsFor(t, { entityId: "e", route, count: 12, vehicle: "Mercedes-Benz Sprinter · ABC-123", ...(outcome ? { outcome } : {}) });
       expect(w.title.length, `${t}: ${w.title}`).toBeLessThanOrEqual(60);
       expect(w.body.length, `${t}: ${w.body}`).toBeLessThanOrEqual(120);
     }

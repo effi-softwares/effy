@@ -10,3 +10,4 @@ export * from "./activity";
 export * from "./upkeep-state";
 export * from "./demo-work";
 export * from "./vans";
+export * from "./demo-routes";

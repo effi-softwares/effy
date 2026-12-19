@@ -3,8 +3,8 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The order reads against real Postgres. The history is a union over tables different features own,
- * and every arrival must be attributable by `package_arrival.source`.
+ * The order reads against real Postgres. The history is a union over tables different features own; a package's
+ * arrival is its `deliver` hand-over and its driver is named while it is with one (135).
  */
 
 const holder = vi.hoisted(() => ({ pool: null as Pool | null }));
@@ -48,7 +48,7 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
 
   beforeEach(async () => {
     await pool.query(`
-      TRUNCATE public.package_arrival, public.fulfillment_event,
+      TRUNCATE public.package_handover, public.package_parcel, public.driver, public.fulfillment_event,
                public.order_item,
                public.shop_fulfillment, public.payment, public."order", public.customer,
                public.shop RESTART IDENTITY CASCADE`);
@@ -88,9 +88,9 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
       [fulfillmentId],
     );
     await pool.query(
-      `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub, arrived_at)
-       VALUES ($1, 'staff_recorded', 'staff-1', now() - interval '1 hour')`,
-      [fulfillmentId],
+      `INSERT INTO public.order_delivery_day_change (order_id, from_date, to_date, actor_kind, actor_sub, reason, created_at)
+       VALUES ($1, current_date + 1, current_date + 2, 'staff', 'staff-1', 'Customer away', now() - interval '1 hour')`,
+      [orderId],
     );
 
     const rows = (await activityEntries(pool, orderActivitySource(orderId))).reverse();
@@ -135,28 +135,33 @@ describe.skipIf(!RUN)("order reads - against real PostgreSQL", () => {
 
 ;
 
-  /** Every arrival is attributable, whichever route it came by. */
-  it("distinguishes a driver arrival from a back-office one", async () => {
+  /** 135: a package's arrival is its first deliver hand-over; while it is with a driver, the driver is named. */
+  it("reads a package's arrival from its deliver hand-over and its driver while it has one", async () => {
     const a = await seed("effy");
-    await pool.query(
-      `INSERT INTO public.package_arrival (shop_fulfillment_id, source)
-       VALUES ($1, 'driver_proof')`,
+    const d = await pool.query<{ id: string }>(
+      `INSERT INTO public.driver (cognito_sub, name, work_email) VALUES (gen_random_uuid()::text, 'Priya', substr(md5(random()::text), 1, 8) || '@effyshopping.com') RETURNING id`,
+    );
+    const bag = await pool.query<{ id: string }>(
+      `INSERT INTO public.package_parcel (shop_fulfillment_id, parcel_code, seq, zone) VALUES ($1, public.new_parcel_code(), 1, 'ambient') RETURNING id`,
       [a.fulfillmentId],
     );
-
-    const b = await seed("courier");
     await pool.query(
-      `INSERT INTO public.package_arrival (shop_fulfillment_id, source, recorded_by_sub)
-       VALUES ($1, 'staff_recorded', 'staff-9')`,
-      [b.fulfillmentId],
+      `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, driver_id, step, handover_method, change_id)
+       VALUES ($1, $2, 'driver', $3, 'pickup', 'scan', gen_random_uuid())`,
+      [a.fulfillmentId, bag.rows[0]!.id, d.rows[0]!.id],
     );
-
-    const [driverPkg] = await packages(a.orderId);
-    const [staffPkg] = await packages(b.orderId);
-
-    expect(driverPkg!.arrival_source).toBe("driver_proof");
-    expect(staffPkg!.arrival_source).toBe("staff_recorded");
-    expect(staffPkg!.arrival_by).toBe("staff-9");
+    let [pkg] = await packages(a.orderId);
+    expect(pkg!.driver_name).toBe("Priya");
+    expect(pkg!.arrival_at).toBeNull();
+    await pool.query(
+      `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, driver_id, step, handover_method, change_id)
+       VALUES ($1, $2, 'driver', $3, 'deliver', 'manual', gen_random_uuid())`,
+      [a.fulfillmentId, bag.rows[0]!.id, d.rows[0]!.id],
+    );
+    await pool.query(`UPDATE public.shop_fulfillment SET status = 'delivered' WHERE id = $1`, [a.fulfillmentId]);
+    [pkg] = await packages(a.orderId);
+    expect(pkg!.arrival_at).not.toBeNull();
+    expect(pkg!.driver_name).toBeNull();
   });
 
   describe("the list's views", () => {

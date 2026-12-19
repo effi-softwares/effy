@@ -1,9 +1,10 @@
 // How each bag was handed over at each step. One writer, called inside each hand-over's own
-// transaction (`labels.guard.test.ts`). By any actor: drivers, shop staff, hub staff.
+// transaction (`labels.guard.test.ts`). By any actor: drivers, warehouse staff, back-office.
 
 import type { HandoverMethod, ParcelHandover } from "@effy/shared-types";
 
-export type HandoverStep = "pack" | "collect" | "courier_handover" | "shop_pickup" | "checkin" | "load" | "deliver" | "return";
+/** pack (warehouse), pickup (warehouse → driver), courier_handover, deliver (driver → door), return (driver → warehouse). */
+export type HandoverStep = "pack" | "pickup" | "courier_handover" | "deliver" | "return";
 
 export type HandoverActor =
   | { kind: "driver"; driverId: string }
@@ -15,8 +16,8 @@ const METHODS: ReadonlySet<string> = new Set<HandoverMethod>(["scan", "typed", "
 export interface RecordHandoversInput {
   step: HandoverStep;
   actor: HandoverActor;
-  /** Every driver step and a hub check-in have one. */
-  roundId?: string | null;
+  /** Every driver step has one: the route it happened on. */
+  routeId?: string | null;
   changeId: string;
   /** Anything malformed is skipped, never an error. */
   parcels: ReadonlyArray<Partial<ParcelHandover>> | undefined;
@@ -53,13 +54,13 @@ export async function recordHandovers(tx: any, input: RecordHandoversInput): Pro
   const deviceAt = validInstant(input.deviceAt);
   const res = await tx.query(
     `INSERT INTO public.package_handover
-            (shop_fulfillment_id, parcel_id, round_id, actor_kind, driver_id, shop_staff_id, admin_sub,
+            (shop_fulfillment_id, parcel_id, route_id, actor_kind, driver_id, shop_staff_id, admin_sub,
              step, handover_method, change_id, device_at)
      SELECT p.package_id, p.parcel_id, $1, $2, $3, $4, $5, $6, p.method, $7, $8
        FROM unnest($9::uuid[], $10::uuid[], $11::text[]) AS p(parcel_id, package_id, method)
      ON CONFLICT (change_id, parcel_id) DO NOTHING`,
     [
-      input.roundId ?? null,
+      input.routeId ?? null,
       a.kind,
       a.kind === "driver" ? a.driverId : null,
       a.kind === "shop_staff" ? a.staffId : null,

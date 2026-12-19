@@ -8,6 +8,7 @@ import { notify } from "@effy/edge-shared/notifications";
 
 
 import { DELIVERED_BY_SQL, type DeliveredBy } from "../lib/delivered-by";
+import { releaseOrder } from "@effy/edge-shared/routing";
 import { assertReadyForPickup } from "../parcels/repository";
 import {
   ACTIVE_STATUSES,
@@ -311,6 +312,11 @@ export async function transition(
     if ((res.rowCount ?? 0) === 0) return false;
 
     if (to === "picking") await client.query(SEED_ITEMS, [fulfillmentId, shopId]);
+    // 135 (R7): reopening a Ready package takes its order off a route it has not been picked up on.
+    if (from === "ready_for_pickup" && to === "picking") {
+      const order = (await client.query<{ order_id: string }>(`SELECT order_id::text FROM public.shop_fulfillment WHERE id = $1`, [fulfillmentId])).rows[0];
+      if (order) await releaseOrder(client, order.order_id, "reopened");
+    }
 
     await appendEvent(client, {
       fulfillmentId,

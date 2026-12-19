@@ -23,24 +23,28 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.effyshopping.driver.mobile.core.config.AppConfig
 import com.effyshopping.driver.mobile.core.nav.AccountRoot
 import com.effyshopping.driver.mobile.core.nav.AvatarRoute
-import com.effyshopping.driver.mobile.core.nav.CollectionRunRoute
-import com.effyshopping.driver.mobile.core.nav.DeliveryRunRoute
 import com.effyshopping.driver.mobile.core.nav.DriverDocumentRoute
 import com.effyshopping.driver.mobile.core.nav.DriverTab
-import com.effyshopping.driver.mobile.core.nav.DropRoute
 import com.effyshopping.driver.mobile.core.nav.HelpRoute
 import com.effyshopping.driver.mobile.core.nav.YourDataRoute
 import com.effyshopping.driver.mobile.features.account.YourDataScreen
 import com.effyshopping.driver.mobile.core.nav.HistoryDetailRoute
 import com.effyshopping.driver.mobile.core.nav.HistoryRoot
-import com.effyshopping.driver.mobile.core.nav.HubCheckinRoute
 import com.effyshopping.driver.mobile.core.nav.InboxRoute
 import com.effyshopping.driver.mobile.features.inbox.domain.leadsSomewhere
 import com.effyshopping.driver.mobile.core.nav.NotificationSettingsRoute
 import com.effyshopping.driver.mobile.core.nav.PermissionDeniedRoute
-import com.effyshopping.driver.mobile.core.nav.ReturnHubRoute
-import com.effyshopping.driver.mobile.core.nav.ShopStopRoute
 import com.effyshopping.driver.mobile.core.nav.TodayRoot
+import com.effyshopping.driver.mobile.core.nav.RouteRoute
+import com.effyshopping.driver.mobile.core.nav.StopRoute
+import com.effyshopping.driver.mobile.features.account.RouteLeft
+import com.effyshopping.driver.mobile.features.route.domain.RouteStatus
+import com.effyshopping.driver.mobile.features.route.domain.StopKind
+import com.effyshopping.driver.mobile.features.route.presentation.DropScreen
+import com.effyshopping.driver.mobile.features.route.presentation.PickupScreen
+import com.effyshopping.driver.mobile.features.route.presentation.ReturnStopScreen
+import com.effyshopping.driver.mobile.features.route.presentation.RouteScreen
+import com.effyshopping.driver.mobile.features.route.presentation.RouteViewModel
 import com.effyshopping.driver.mobile.core.nav.driverNavJson
 import com.effyshopping.driver.mobile.core.nav.driverStartRoute
 import com.effyshopping.driver.mobile.core.observability.AnalyticsEvent
@@ -67,14 +71,6 @@ import com.effyshopping.driver.mobile.features.documents.DriverDocumentScreen
 import com.effyshopping.driver.mobile.features.avatar.presentation.avatarProblemOf
 import com.effyshopping.mobile.kit.avatar.rememberAvatarChoice
 import com.effyshopping.driver.mobile.features.avatar.presentation.ChooseAvatarScreen
-import com.effyshopping.driver.mobile.features.collection.presentation.CollectionRunScreen
-import com.effyshopping.driver.mobile.features.collection.presentation.CollectionViewModel
-import com.effyshopping.driver.mobile.features.collection.presentation.HubCheckinScreen
-import com.effyshopping.driver.mobile.features.collection.presentation.ShopStopScreen
-import com.effyshopping.driver.mobile.features.delivery.presentation.DeliveryRunScreen
-import com.effyshopping.driver.mobile.features.delivery.presentation.DeliveryViewModel
-import com.effyshopping.driver.mobile.features.delivery.presentation.DropScreen
-import com.effyshopping.driver.mobile.features.delivery.presentation.ReturnHubScreen
 import com.effyshopping.driver.mobile.features.history.presentation.HistoryDetailScreen
 import com.effyshopping.driver.mobile.features.history.presentation.HistoryScreen
 import com.effyshopping.driver.mobile.features.history.presentation.HistoryViewModel
@@ -83,14 +79,10 @@ import com.effyshopping.driver.mobile.features.inbox.presentation.InboxBell
 import com.effyshopping.driver.mobile.features.inbox.presentation.InboxScreen
 import com.effyshopping.driver.mobile.features.inbox.presentation.InboxViewModel
 import com.effyshopping.driver.mobile.features.inbox.presentation.NotificationSettingsScreen
-import com.effyshopping.driver.mobile.features.manifest.presentation.LocalManifestOpened
 import com.effyshopping.driver.mobile.features.onboarding.PermissionDeniedScreen
 import com.effyshopping.driver.mobile.features.phone.presentation.LeaveAsk
 import com.effyshopping.driver.mobile.features.phone.presentation.LeavingWindows
 import com.effyshopping.driver.mobile.features.phone.presentation.rememberLeaving
-import com.effyshopping.driver.mobile.features.today.domain.Phase
-import com.effyshopping.driver.mobile.features.today.domain.TodayItem
-import com.effyshopping.driver.mobile.features.today.presentation.mark
 import com.effyshopping.driver.mobile.features.today.presentation.rememberHomeNow
 import com.effyshopping.driver.mobile.features.today.presentation.TodayScreen
 import com.effyshopping.driver.mobile.features.today.presentation.TodayViewModel
@@ -139,8 +131,8 @@ fun DriverShell(
         if (screenName.isNotEmpty()) container.analyticsDriver.screen(screenName.lowercase())
     }
 
-    // A tapped notification opens what it is about (109): Today, the account, or a round (backlog D4) when Today still
-    // holds it, which also says its kind; otherwise Today, which says what is theirs now (the fallback). Signed in,
+    // A tapped notification opens what it is about (109): Today, the account, or the route when it is still the driver's
+    // current one; otherwise Today, which says what is theirs now (the fallback). Signed in,
     // it opens at once and the read is recorded in the background (it must work on a weak signal). A tap made while
     // signed out was held by App and is checked with the server first: only the recipient sees anything of it.
     // The work runs in `scope`, not the effects, because each effect restarts the moment it clears its value.
@@ -150,15 +142,10 @@ fun DriverShell(
         tabs.selectTab(if (destination == DriverDestination.Account) DriverTab.ACCOUNT else DriverTab.TODAY)
         while (tabs.canGoBack) tabs.pop()
         var fellBack = false
-        if (destination is DriverDestination.Run) {
-            val runId = destination.runId
-            val today = runCatching { container.getToday() }.getOrNull()
-            val phase = today?.let { t -> if (t.activeRunId == runId) t.phase else t.upcoming.firstOrNull { it.runId == runId }?.phase }
-            when (phase) {
-                Phase.COLLECTION -> tabs.push(CollectionRunRoute(runId))
-                Phase.DELIVERY -> tabs.push(DeliveryRunRoute(runId))
-                else -> fellBack = true // no longer theirs, or finished: Today says what is
-            }
+        if (destination is DriverDestination.Route) {
+            val today = runCatching { container.getRouteToday() }.getOrNull()
+            // No longer theirs, or finished: Today says what is.
+            if (today?.current?.routeId == destination.routeId) tabs.push(RouteRoute) else fellBack = true
         }
         return fellBack
     }
@@ -204,7 +191,7 @@ fun DriverShell(
     // A shift is started, and ended: there is nothing between. On an Effy phone ending it also hands the phone over.
     val shiftVm = viewModel(key = "today") { newTodayVm(container, session) }
     val shift by shiftVm.state.collectAsState()
-    val home = rememberHomeNow(session.driver, shift)
+    val home = rememberHomeNow(shift)
     val personal = rememberLeaving(container::endShiftHere, onDone = shiftVm::shiftEnded)
     val endShift: () -> Unit = {
         container.analyticsDriver.capture(AnalyticsEvent.DutyToggled(on = false))
@@ -235,24 +222,12 @@ fun DriverShell(
                     onRefresh = vm::refresh,
                     onPull = vm::refreshQuietly,
                     onSubmitVehicleCheck = vm::submitVehicleCheck,
-                    onOpenReturn = { runId, scan -> tabs.push(ReturnHubRoute(runId, scan)) },
                     onNavigate = { address -> mapLauncher.navigateTo(address) },
-                    onOpenRun = { runId, phase ->
-                        container.analyticsDriver.capture(
-                            if (phase == Phase.COLLECTION) AnalyticsEvent.CollectionRunOpened(runId)
-                            else AnalyticsEvent.DeliveryRunOpened(runId),
-                        )
-                        tabs.push(if (phase == Phase.COLLECTION) CollectionRunRoute(runId) else DeliveryRunRoute(runId))
+                    onOpenRoute = {
+                        shift.today?.current?.let { container.analyticsDriver.capture(AnalyticsEvent.RouteOpened(it.routeId)) }
+                        tabs.push(RouteRoute)
                     },
-                    onOpenItem = { item, scan ->
-                        tabs.push(
-                            when (item.kind) {
-                                TodayItem.Kind.COLLECTION_STOP -> ShopStopRoute(item.runId, item.id, scan)
-                                TodayItem.Kind.HUB_CHECKIN -> HubCheckinRoute(item.runId)
-                                TodayItem.Kind.DELIVERY_DROP -> DropRoute(item.runId, item.id, scan)
-                            },
-                        )
-                    },
+                    onOpenStop = { stopId, scan -> tabs.push(StopRoute(stopId, scan)) },
                     banners = {
                         ConnectionBanners(container, offline = shift.offline, syncedAt = shift.syncedAtEpochMillis, onRefresh = vm::refresh, onDial = mapLauncher::dial)
                     },
@@ -331,150 +306,56 @@ fun DriverShell(
                 ChooseAvatarScreen(session.driver.avatar, st, onChoose = vm::choose, onMoved = vm::clearProblem, onBack = { tabs.pop() })
             }
 
-            is CollectionRunRoute -> {
-                val vm = viewModel(key = "coll-${route.runId}") { newCollectionVm(container, route.runId) }
+            RouteRoute -> {
+                val vm = viewModel(key = "route") { newRouteVm(container) }
                 val st by vm.state.collectAsState()
-                LaunchedEffect(route.runId) { vm.showRun() }
-                CollectionRunScreen(
-                    state = st,
-                    hubName = session.driver.hub,
-                    onBack = { tabs.pop() },
-                    onOpenStop = { stopId -> tabs.push(ShopStopRoute(route.runId, stopId)) },
-                    onCheckIn = { tabs.push(HubCheckinRoute(route.runId)) },
-                    onRefresh = { vm.loadRun() },
-                    onPull = vm::reloadRunQuietly,
-                )
+                LaunchedEffect(Unit) { vm.shown() }
+                RouteScreen(st, onBack = { tabs.pop() }, onRetry = vm::load, onOpenStop = { stopId, scan -> tabs.push(StopRoute(stopId, scan)) })
             }
-            is ShopStopRoute -> {
-                val vm = viewModel(key = "coll-${route.runId}") { newCollectionVm(container, route.runId) }
+            is StopRoute -> {
+                val vm = viewModel(key = "route") { newRouteVm(container) }
                 val st by vm.state.collectAsState()
-                // The ViewModel is keyed per run, so `loadStop` is what drops one stop's ticks when
-                // a different stop opens - and keeps them when this one is come back to.
-                LaunchedEffect(route.stopId) {
-                    vm.showRun(quiet = true)
-                    vm.loadStop(route.stopId)
-                }
-                CompositionLocalProvider(LocalManifestOpened provides manifestOpened(container, "pickup")) {
-                    ShopStopScreen(
-                        state = st,
-                        position = st.run?.stops?.firstOrNull { it.stopId == route.stopId }?.sequence,
-                        stopCount = st.run?.stops?.size ?: 0,
-                        onBack = { tabs.pop() },
-                        onCollect = {
-                            vm.collect(route.stopId) {
-                                container.analyticsDriver.capture(AnalyticsEvent.ShopStopCollected(route.runId))
-                                snack = DriverSnack("Collected · ${st.stop?.shopName ?: "shop stop"}")
+                LaunchedEffect(route.stopId) { vm.shown() }
+                val current = st.route
+                val stop = current?.stop(route.stopId)
+                val back: () -> Unit = { vm.clearMessage(); tabs.pop() }
+                when {
+                    current == null || stop == null -> RouteScreen(st, onBack = back, onRetry = vm::load, onOpenStop = { id, scan -> tabs.pop(); tabs.push(StopRoute(id, scan)) })
+                    stop.kind == StopKind.PICKUP -> {
+                        // Picked up: back to where they came from, which shows the next stop.
+                        val done = st.done?.takeIf { it.stopId == stop.stopId }
+                        LaunchedEffect(done) {
+                            if (done != null) {
+                                container.analyticsDriver.capture(AnalyticsEvent.PickupCompleted(stop.pickupBags.size - stop.bagCount))
+                                vm.doneShown()
                                 tabs.pop()
                             }
-                        },
-                        onScanCollect = { methods, missing ->
-                            vm.collect(route.stopId, methods, missing) {
-                                container.analyticsDriver.capture(AnalyticsEvent.ShopStopCollected(route.runId))
-                                snack = DriverSnack("Collected · ${st.stop?.shopName ?: "shop stop"}")
-                                tabs.pop()
-                            }
-                        },
-                        onTogglePackage = vm::togglePackage,
-                        onReport = vm::reportPackage,
-                        onWithdrawReport = vm::withdrawReport,
-                        onRetry = { vm.loadStop(route.stopId) },
-                        onNavigate = { address -> mapLauncher.navigateTo(address) },
-                        onCallDispatch = AppConfig.dispatchPhone?.let { number -> { mapLauncher.dial(number) } },
-                        startScanning = route.scan,
-                    )
-                }
-            }
-            is HubCheckinRoute -> {
-                val vm = viewModel(key = "coll-${route.runId}") { newCollectionVm(container, route.runId) }
-                val st by vm.state.collectAsState()
-                // Backlog F2 - after the system reclaims the app, this screen is restored on its own,
-                // with no run screen before it to have loaded the counts.
-                LaunchedEffect(route.runId) { vm.showRun(quiet = true) }
-                val todayVm = viewModel(key = "today") { newTodayVm(container, session) }
-                val todaySt by todayVm.state.collectAsState()
-                HubCheckinScreen(
-                    state = st,
-                    hubName = session.driver.hub,
-                    nextRun = todaySt.today?.nextDeliveryRun(route.runId),
-                    hubAddress = session.driver.hubAddress,
-                    hubTo = session.driver.hubDestination,
-                    onNavigate = { address -> mapLauncher.navigateTo(address) },
-                    onBack = { tabs.pop() },
-                    onCheckIn = { handed, missing ->
-                        container.analyticsDriver.capture(AnalyticsEvent.HubCheckedIn(route.runId))
-                        vm.checkIn(handed, missing)
-                    },
-                    onDone = { while (tabs.canGoBack) tabs.pop() },
-                )
-            }
-            is DeliveryRunRoute -> {
-                val vm = viewModel(key = "del-${route.runId}") { newDeliveryVm(container, route.runId) }
-                val st by vm.state.collectAsState()
-                LaunchedEffect(route.runId) { vm.showRun() }
-                LaunchedEffect(st.notice) {
-                    st.notice?.let { snack = DriverSnack(it); vm.clearNotice() }
-                }
-                DeliveryRunScreen(
-                    state = st,
-                    hubName = session.driver.hub,
-                    onBack = { tabs.pop() },
-                    onOpenDrop = { dropId -> tabs.push(DropRoute(route.runId, dropId)) },
-                    onRefresh = { vm.loadRun() },
-                    onPull = vm::reloadRunQuietly,
-                    onLoadVan = { handed, notLoaded -> vm.loadVan(handed, notLoaded) },
-                    onOpenReturn = { scan -> tabs.push(ReturnHubRoute(route.runId, scan)) },
-                )
-            }
-            is ReturnHubRoute -> {
-                val vm = viewModel(key = "del-${route.runId}") { newDeliveryVm(container, route.runId) }
-                val st by vm.state.collectAsState()
-                LaunchedEffect(route.runId) { vm.showRun() }
-                LaunchedEffect(st.notice) {
-                    st.notice?.let { snack = DriverSnack(it); vm.clearNotice(); tabs.pop() }
-                }
-                ReturnHubScreen(
-                    state = st,
-                    hubName = session.driver.hub,
-                    backLabel = if (tabs.currentStack.size > 2) "Run" else "Today",
-                    startScanning = route.scan,
-                    onBack = { tabs.pop() },
-                    onNavigate = { address -> mapLauncher.navigateTo(address) },
-                    onReturn = { handed -> vm.returnParcels(handed) },
-                    hubAddress = session.driver.hubAddress,
-                    hubTo = session.driver.hubDestination,
-                )
-            }
-            is DropRoute -> {
-                val vm = viewModel(key = "del-${route.runId}") { newDeliveryVm(container, route.runId) }
-                val st by vm.state.collectAsState()
-                LaunchedEffect(route.dropId) {
-                    vm.showRun()
-                    vm.loadDrop(route.dropId)
-                }
-                CompositionLocalProvider(LocalManifestOpened provides manifestOpened(container, "drop")) {
-                    DropScreen(
-                        state = st,
-                        hubName = session.driver.hub,
-                        onBack = { tabs.pop() },
-                        onNavigate = { address -> mapLauncher.navigateTo(address) },
-                        onCall = { phone -> mapLauncher.dial(phone) },
+                        }
+                        PickupScreen(
+                            current, stop, st, startScanning = route.scan, onBack = back,
+                            onArrive = { vm.arrive(stop.stopId) },
+                            onPickup = { missing -> vm.pickup(stop.stopId, missing) },
+                            onNavigate = mapLauncher::navigateTo,
+                        )
+                    }
+                    stop.kind == StopKind.DROP -> DropScreen(
+                        current, stop, st, startScanning = route.scan, onBack = back,
+                        onArrive = { vm.arrive(stop.stopId) },
                         onDeliver = { method, bytes, note, handed ->
-                            container.analyticsDriver.capture(AnalyticsEvent.DropCompleted(method.name.lowercase()))
-                            vm.deliver(route.dropId, method, bytes, note, handed)
+                            container.analyticsDriver.capture(AnalyticsEvent.DropDelivered(method.name.lowercase()))
+                            vm.deliver(stop.stopId, method, bytes, note, handed)
                         },
-                        onFail = { reason, note, evidence -> vm.fail(route.dropId, reason, note, evidence) },
-                        onNext = {
-                            val next = vm.nextOpenDrop(route.dropId)
-                            tabs.pop()
-                            if (next != null) tabs.push(DropRoute(route.runId, next))
+                        onFail = { reason, note, photo ->
+                            container.analyticsDriver.capture(AnalyticsEvent.DropFailed(reason.name.lowercase()))
+                            vm.fail(stop.stopId, reason, note, photo)
                         },
-                        onBackToRun = { tabs.pop() },
-                        onRetry = { vm.loadDrop(route.dropId) },
-                        // The camera was refused: say what is lost and how to turn it back on.
-                        onCameraDenied = { tabs.push(PermissionDeniedRoute) },
+                        onNavigate = mapLauncher::navigateTo,
+                        onDial = mapLauncher::dial,
+                        onNext = { id -> tabs.pop(); tabs.push(StopRoute(id)) },
+                        onDoneShown = vm::doneShown,
                         onCallDispatch = AppConfig.dispatchPhone?.let { number -> { mapLauncher.dial(number) } },
-                        startScanning = route.scan,
                     )
+                    else -> ReturnStopScreen(current, stop, st, onBack = back, onNavigate = mapLauncher::navigateTo)
                 }
             }
 
@@ -484,20 +365,17 @@ fun DriverShell(
                 androidx.compose.runtime.LaunchedEffect(Unit) { vm.load() }
                 HistoryScreen(
                     state = st,
-                    onOpenDrop = { dropId -> tabs.push(HistoryDetailRoute("drop", dropId, "Delivery")) },
-                    onOpenRun = { runId, title -> tabs.push(HistoryDetailRoute("run", runId, title)) },
+                    onOpenRoute = { routeId, title -> tabs.push(HistoryDetailRoute(routeId, title)) },
                     onRefresh = vm::load,
                     onPull = vm::reloadQuietly,
+                    onLoadMore = vm::loadMore,
                 )
             }
             is HistoryDetailRoute -> {
                 val vm = viewModel(key = "history") { newHistoryVm(container) }
                 val st by vm.state.collectAsState()
-                androidx.compose.runtime.LaunchedEffect(route.id) { vm.loadDetail(route.kind, route.id) }
-                HistoryDetailScreen(
-                    state = st, title = route.title, kind = route.kind, onBack = { tabs.pop() }, hubName = session.driver.hub,
-                    onOpenDrop = { dropId -> tabs.push(HistoryDetailRoute("drop", dropId, "Delivery")) },
-                )
+                androidx.compose.runtime.LaunchedEffect(route.routeId) { vm.loadRoute(route.routeId) }
+                HistoryDetailScreen(state = st, title = route.title, onBack = { tabs.pop() }, onRetry = { vm.loadRoute(route.routeId) })
             }
             AccountRoot -> {
                 val todayVm = viewModel(key = "today") { newTodayVm(container, session) }
@@ -517,7 +395,6 @@ fun DriverShell(
                     // 121: the version and the build number the update check compares, from version.properties.
                     appVersion = "${AppConfig.appVersion} (${AppConfig.appBuild})",
                     dispatchPhone = AppConfig.dispatchPhone,
-                    hubDeskPhone = AppConfig.hubDeskPhone,
                     onDial = mapLauncher::dial,
                     onOpenDocument = { tabs.push(DriverDocumentRoute(it)) },
                     updateAvailable = updateAvailable && updateOffered,
@@ -527,8 +404,7 @@ fun DriverShell(
                         )
                         container.appUpdateGate.updateNow()
                     },
-                    outstandingWork = todaySt.today?.remainingCount,
-                    parcelsToReturn = todaySt.today?.toReturn?.count,
+                    route = todaySt.today?.current?.let { RouteLeft(it.status == RouteStatus.STARTED, it.toDo.size) },
                     pendingUpdates = pending.size + proofs.size,
                     analyticsOn = analyticsOn,
                     onToggleAnalytics = { container.setAnalyticsConsent(!analyticsOn) },
@@ -538,7 +414,6 @@ fun DriverShell(
                         todayVm.startShift()
                     },
                     onEndShift = endShift,
-                    packagesInVan = todaySt.today?.progress?.packagesInVan ?: 0,
                     onOpenNotifications = { tabs.push(NotificationSettingsRoute) },
                     onChangeAvatar = { tabs.push(AvatarRoute) },
                     phone = phone,
@@ -557,7 +432,6 @@ fun DriverShell(
                 driver = session.driver,
                 onBack = { tabs.pop() },
                 dispatchPhone = AppConfig.dispatchPhone,
-                hubDeskPhone = AppConfig.hubDeskPhone,
                 onDial = mapLauncher::dial,
                 onOpenDocument = { tabs.push(DriverDocumentRoute(it)) },
                 documents = container.legalDocuments.documents.collectAsState().value,
@@ -594,7 +468,7 @@ fun DriverShell(
             tab = tabs.currentTab.ordinal,
             stack = tabs.currentStack,
             onBack = { tabs.pop() },
-            bar = { DriverTabBar(selected = tabs.currentTab, onSelect = tabs::selectTab, today = home.block.tone.mark()) },
+            bar = { DriverTabBar(selected = tabs.currentTab, onSelect = tabs::selectTab) },
             screen = screen,
         )
         LeavingWindows(personal)
@@ -607,41 +481,31 @@ fun DriverShell(
 
 private fun newTodayVm(container: AppContainer, session: SessionState.SignedIn) = TodayViewModel(
     initialDuty = session.driver.dutyStatus,
-    getToday = container.getToday,
+    getToday = container.getRouteToday,
     startShift = container.startShift,
     newChangeId = container::newChangeId,
     syncFlush = { container.syncCoordinator.flush() },
     liveChanges = container.work.changes,
-    returnToHub = { runId, changeId -> container.returnToHub(runId, changeId) },
     initialVehicleCheck = session.driver.vehicleCheck,
     initialVehicleLabel = session.driver.vehicleLabel,
     submitCheck = { changeId, answers -> container.submitVehicleCheck(changeId, answers) },
     readMe = { container.readMe() },
-    getHistory = { container.getHistory() },
+    reportLocation = { wanted -> container.locationReporter.report(wanted) },
 )
 
-/**
- * The delivery run that follows a collection run, in the words the check-in screen says it:
- * "Your delivery run opens at 3:15 pm" / "finish by 6 pm · 7 drops · it's on Today".
- */
-private fun com.effyshopping.driver.mobile.features.today.domain.Today.nextDeliveryRun(collectionRunId: String): Pair<String, String>? {
-    val current = activeRunId?.takeIf { it != collectionRunId && phase == Phase.DELIVERY }
-    if (current != null) {
-        val title = opening?.let { "Your delivery run opens at ${it.label}" } ?: "Your delivery run is ready"
-        return title to listOfNotNull(dueLabel?.let { "finish by $it" }, "$remainingCount ${if (remainingCount == 1) "drop" else "drops"}", "it's on Today").joinToString(" · ")
-    }
-    val next = upcoming.firstOrNull { it.phase == Phase.DELIVERY } ?: return null
-    val title = next.opening?.let { "Your delivery run opens at ${it.label}" } ?: "Your delivery run is ready"
-    return title to "finish by ${next.dueLabel} · ${next.stopCount} ${if (next.stopCount == 1) "drop" else "drops"} · it's on Today"
-}
+private fun newRouteVm(container: AppContainer) = RouteViewModel(
+    getToday = container.getRouteToday,
+    arriveAt = container.arriveAtStop,
+    pickUp = container.pickUpAtStop,
+    deliverDrop = container.deliverDrop,
+    failDrop = container.failDrop,
+    newChangeId = container::newChangeId,
+    liveChanges = container.work.changes,
+)
 
 private fun newHistoryVm(container: AppContainer) = HistoryViewModel(
-    container.getHistory, container.getHistoryDetail, container.work.changes,
+    container.getHistory, container.getHistoryRoute, container.work.changes,
 )
-
-/** A driver opened a package's item list on [surface] (`pickup` | `drop`). No item, no order. */
-private fun manifestOpened(container: AppContainer, surface: String): (Boolean, Int) -> Unit =
-    { hasCold, lineCount -> container.analyticsDriver.capture(AnalyticsEvent.ManifestOpened(surface, hasCold, lineCount)) }
 
 /** The connection banners over Today: offline, waiting to send, refused, live updates paused. */
 @Composable
@@ -665,29 +529,3 @@ private fun ConnectionBanners(container: AppContainer, offline: Boolean, syncedA
         onCallDispatch = AppConfig.dispatchPhone?.let { number -> { onDial(number) } },
     )
 }
-
-private fun newCollectionVm(container: AppContainer, runId: String) = CollectionViewModel(
-    runId = runId,
-    getRun = container.getCollectionRun,
-    getStop = container.getShopStop,
-    collectStop = container.collectStop,
-    checkInHub = container.checkInHub,
-    newChangeId = container::newChangeId,
-    liveChanges = container.work.changes,
-    drafts = container.stopDrafts,
-    pendingChangeIds = container.offlineQueue.pending.map { list -> list.mapTo(mutableSetOf()) { it.changeId } },
-)
-
-private fun newDeliveryVm(container: AppContainer, runId: String) = DeliveryViewModel(
-    runId = runId,
-    getRun = container.getDeliveryRun,
-    getDrop = container.getDrop,
-    advanceDrop = container.advanceDrop,
-    completeWithMedia = container.completeWithMedia,
-    failDrop = container.failDrop,
-    newChangeId = container::newChangeId,
-    liveChanges = container.work.changes,
-    returnToHub = container.returnToHub,
-    loadVan = container.loadVan,
-)
-

@@ -788,4 +788,32 @@ SELECT id::text AS id FROM p`,
     expect((await refunds(o.orderId))[0]).toMatchObject({ status: "held" });
     expect(provider.created()).toBe(0);
   });
+
+  // ── 135: could not deliver ─────────────────────────────────────────────────────────────────────────────────────
+  it("135: an order at its attempts limit has its items refunded once by the system - the fee kept, no stock back (SC-008)", async () => {
+    const o = await paidOrder();
+    await pool.query(`UPDATE public."order" SET could_not_deliver_at = now() WHERE id = $1`, [o.orderId]);
+    const before = await stockOf("Tracked");
+    const passes = await Promise.all([svc.refundCouldNotDeliver(), svc.refundCouldNotDeliver(), svc.refundCouldNotDeliver()]);
+    expect(passes.reduce((t, p) => t + p.failed, 0)).toBe(0);
+    await svc.refundCouldNotDeliver();
+    const rows = await refunds(o.orderId);
+    expect(rows).toHaveLength(1);
+    // 2 x 5.00 + 1 x 10.00: the items, not the 6.00 fee.
+    expect(rows[0]).toMatchObject({ kind: "item", amount: "20.00", actor_kind: "system", actor_sub: null, status: "submitted" });
+    expect(provider.calls.filter((c) => c.idempotencyKey === `cnd:${o.orderId}`)).toHaveLength(1);
+    expect(await stockOf("Tracked")).toBe(before);
+    expect(await one<{ reason: string }>(`SELECT reason FROM public.refund WHERE order_id = $1`, [o.orderId])).toEqual({ reason: "could_not_deliver" });
+    expect(await count(`SELECT 1 FROM public.notification WHERE type = 'order_not_delivered'`)).toBeGreaterThanOrEqual(1);
+    // Nothing more is owed.
+    expect(await svc.couldNotDeliver(o.orderId)).toMatchObject({ status: "submitted" });
+  });
+
+  it("135: under an open dispute the could-not-deliver refund is held, unsent", async () => {
+    const o = await paidOrder();
+    await recordD(`evt_${o.intent}_cnd`, dispute(o.intent));
+    await pool.query(`UPDATE public."order" SET could_not_deliver_at = now() WHERE id = $1`, [o.orderId]);
+    expect(await svc.couldNotDeliver(o.orderId)).toMatchObject({ status: "held", amount: "20.00" });
+    expect(provider.calls.filter((c) => c.idempotencyKey === `cnd:${o.orderId}`)).toHaveLength(0);
+  });
 });

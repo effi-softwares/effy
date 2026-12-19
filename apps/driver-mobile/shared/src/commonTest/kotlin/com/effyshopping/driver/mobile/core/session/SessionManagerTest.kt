@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-private val ada = Driver("d1", "Ada", "ada@effyshopping.com", null, null, Vehicle(null, null), DutyStatus.ON_DUTY)
+private val ada = Driver("d1", "Ada", "ada@effyshopping.com", Vehicle(null, null), DutyStatus.ON_DUTY)
 
 private class FakeAuth(var session: Session?, var holds: Boolean) : AuthDriver {
     var signedOut = false

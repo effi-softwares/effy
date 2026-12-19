@@ -43,27 +43,16 @@ sealed class AnalyticsEvent(val name: String, val props: Map<String, String> = e
 
     // Driver workflow (driver-events.md)
     class DutyToggled(on: Boolean) : AnalyticsEvent("driver_duty_toggled", mapOf("on" to on.toString()))
-    class CollectionRunOpened(runId: String) : AnalyticsEvent("collection_run_opened", mapOf("runId" to runId))
-    class ShopStopCollected(runId: String) : AnalyticsEvent("shop_stop_collected", mapOf("runId" to runId))
-    class HubCheckedIn(runId: String) : AnalyticsEvent("hub_checked_in", mapOf("runId" to runId))
-    class DeliveryRunOpened(runId: String) : AnalyticsEvent("delivery_run_opened", mapOf("runId" to runId))
-    class DropCompleted(proof: String) : AnalyticsEvent("drop_completed", mapOf("proof" to proof))
-
-    /**
-     * A driver opened a package's item list. `surface` is `pickup` | `drop`.
-     *
-     * No item names and no order reference: what a customer bought is theirs, and three bounded
-     * values answer the only questions this event exists for - do drivers open the list, and how
-     * often are cold goods involved.
-     */
-    class ManifestOpened(surface: String, hasCold: Boolean, lineCount: Int) : AnalyticsEvent(
-        "driver_manifest_opened",
-        mapOf("surface" to surface, "hasCold" to hasCold.toString(), "lineCount" to lineCount.toString()),
-    )
+    class RouteOpened(routeId: String) : AnalyticsEvent("route_opened", mapOf("routeId" to routeId))
+    class PickupCompleted(missing: Int) : AnalyticsEvent("pickup_completed", mapOf("missing" to missing.toString()))
+    class DropDelivered(proof: String) : AnalyticsEvent("drop_delivered", mapOf("proof" to proof))
+    class DropFailed(reason: String) : AnalyticsEvent("drop_failed", mapOf("reason" to reason))
+    /** The location prompt was answered. Never the location itself. */
+    class LocationPermission(granted: Boolean) : AnalyticsEvent("location_permission", mapOf("granted" to granted.toString()))
 
     /**
      * A failed proof upload, observable only here: the image goes straight to S3 on a presigned URL, so the
-     * backend never sees the failure. A bounded reason and the drop id; never the image, address or
+     * backend never sees the failure. A bounded reason; never the image, address or
      * recipient.
      */
     class ProofUploadFailed(reason: String) :

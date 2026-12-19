@@ -32,11 +32,7 @@ const DRIVER_WORDS: Record<string, string> = {
   "driver.updated": "Profile edited",
   "driver.status_changed": "Employment status changed",
   "driver.duty_session_ended": "Duty session ended by back-office",
-  "driver.work_released": "Stranded work released",
-  "driver.exception_resolved": "Report resolved",
   "driver.proof.viewed": "Proof of delivery opened",
-  "driver.capability_granted": "Clearance given",
-  "driver.capability_revoked": "Clearance taken away",
   "driver.pin_set": "PIN set",
   "driver.pin_changed": "PIN changed",
   "driver.pin_cleared": "PIN cleared",
@@ -53,12 +49,9 @@ const DRIVER_KIND = `CASE
   WHEN a.action IN ('driver.created', 'driver.updated') THEN 'profile'
   WHEN a.action = 'driver.status_changed' THEN 'status'
   WHEN a.action IN ('driver.personal_erased', 'driver.anonymised', 'driver.erasure_held', 'driver.erasure_released') THEN 'status'
-  WHEN a.action LIKE 'driver.capability_%' THEN 'clearance'
   WHEN a.action = 'driver.proof.viewed' THEN 'proof'
   WHEN a.action LIKE 'driver.pin_%' THEN 'pin'
   ELSE 'work' END`;
-
-const FUNCTION_WORDS: Record<string, string> = { collection: "Collection", delivery: "Delivery" };
 
 function driverEntry(r: ActivityRow) {
   const title = DRIVER_WORDS[r.action] ?? actionFallback(r.action);
@@ -77,16 +70,6 @@ function driverEntry(r: ActivityRow) {
         tone: status === "active" ? ("primary" as const) : ("problem" as const),
       };
     }
-    case "driver.work_released": {
-      const n = activityFactNumber(r, "packages");
-      return { title, detail: [n !== null ? `${n} package${n === 1 ? "" : "s"}` : null, activityFact(r, "why")].filter(Boolean).join(" · ") || null };
-    }
-    case "driver.capability_granted": {
-      const fn = activityFact(r, "function");
-      const zone = activityFact(r, "zoneName") ?? (activityFact(r, "zoneId") === "every_zone" ? "Everywhere" : null);
-      return { title, detail: [fn ? (FUNCTION_WORDS[fn] ?? fn) : null, zone].filter(Boolean).join(" · ") || null, tone: "primary" as const };
-    }
-    case "driver.capability_revoked":
     case "driver.pin_locked":
       return { title, tone: "problem" as const };
     case "driver.personal_erased": {
@@ -189,5 +172,90 @@ export function vehicleActivitySource(vehicleId: string): ActivitySource {
     args: [requireId(vehicleId, "vehicle")],
     actionWords: VEHICLE_WORDS,
     entry: vehicleEntry,
+  };
+}
+
+// ---- route (135) ------------------------------------------------------------------------------------------------
+
+const ROUTE_WORDS: Record<string, string> = {
+  "route.planned": "Planned",
+  "stop.arrived": "Arrived",
+  "stop.done": "Done",
+  "stop.failed": "Drop failed",
+  "stop.removed": "Taken off the route",
+  "route.finished": "Route finished",
+  "route.ended": "Route ended",
+  "dispatch.drop_moved": "Drop moved by dispatch",
+  "dispatch.run_replanned": "Run re-planned",
+  "dispatch.route_ended": "Ended by dispatch",
+  "driver.proof.viewed": "Proof of delivery opened",
+};
+
+const STOP_REMOVED_WORDS: Record<string, string> = {
+  reopened: "the warehouse reopened a package", cancelled: "the order was cancelled", day_changed: "the delivery day changed",
+  moved: "moved by dispatch", bag_missing: "a bag was missing at pickup", route_ended: "the route was ended",
+  driver_off_duty: "the driver went off duty", day_over: "the day ended before the route started",
+};
+const FAIL_WORDS: Record<string, string> = {
+  nobody_home: "nobody home", wrong_address: "wrong address", customer_refused: "customer refused", access_blocked: "couldn't get in", other: "something else",
+};
+
+function routeEntry(r: ActivityRow) {
+  const title = ROUTE_WORDS[r.action] ?? actionFallback(r.action);
+  const place = activityFact(r, "place");
+  switch (r.action) {
+    case "stop.done":
+      return { title: place ? `Done: ${place}` : title, tone: "done" as const };
+    case "stop.arrived":
+      return { title: place ? `Arrived: ${place}` : title };
+    case "stop.failed": {
+      const why = activityFact(r, "why");
+      return { title: place ? `Drop failed: ${place}` : title, detail: why ? FAIL_WORDS[why] ?? why : null, tone: "problem" as const };
+    }
+    case "stop.removed": {
+      const why = activityFact(r, "why");
+      return { title: place ? `Taken off: ${place}` : title, detail: why ? STOP_REMOVED_WORDS[why] ?? why : null };
+    }
+    case "route.ended":
+    case "dispatch.route_ended":
+      return { title, detail: activityFact(r, "reason"), tone: "problem" as const };
+    case "dispatch.drop_moved":
+      return { title, detail: activityFact(r, "reason") };
+    default:
+      return { title };
+  }
+}
+
+/** A route's story: planned, each stop arrived / done / failed / taken off, finished or ended, and dispatch's changes. */
+export function routeActivitySource(routeId: string): ActivitySource {
+  return {
+    sql: `
+      WITH r AS (SELECT * FROM public.route WHERE id = $1::uuid AND review_set IS NULL),
+           st AS (SELECT s.*, COALESCE(sh.name, o.order_number || ' · ' || (o.delivery_address ->> 'city')) AS place
+                    FROM public.route_stop s
+                    LEFT JOIN public.shop sh ON sh.id = s.shop_id
+                    LEFT JOIN public."order" o ON o.id = s.order_id
+                   WHERE s.route_id = $1::uuid)
+      SELECT 'rp:' || r.id::text AS id, r.created_at AS at, 'route' AS kind, 'route.planned' AS action, NULL::text AS actor,
+             'planned' AS search_text, '{}'::jsonb AS facts FROM r
+      UNION ALL
+      SELECT 'sa:' || st.id::text, st.arrived_at, 'stop', 'stop.arrived', NULL, st.place, jsonb_build_object('place', st.place)
+        FROM st WHERE st.arrived_at IS NOT NULL
+      UNION ALL
+      SELECT 'sf:' || st.id::text, st.finished_at, 'stop', 'stop.' || st.status, NULL,
+             concat_ws(' ', st.place, st.removed_reason, da.reason),
+             jsonb_build_object('place', st.place, 'why', COALESCE(st.removed_reason, da.reason))
+        FROM st LEFT JOIN public.delivery_attempt da ON da.stop_id = st.id
+       WHERE st.finished_at IS NOT NULL AND st.status IN ('done', 'failed', 'removed')
+      UNION ALL
+      SELECT 'rf:' || r.id::text, r.finished_at, 'route', 'route.finished', NULL, 'finished', '{}'::jsonb FROM r WHERE r.finished_at IS NOT NULL
+      UNION ALL
+      SELECT 'au:' || a.id::text, a.created_at, 'dispatch', a.action, ${staffNameSql("a.actor_sub")}, a.detail::text, a.detail
+        FROM admin.audit_log a
+       WHERE (a.target_type = 'route' AND a.target_id = $1::uuid)
+          OR (a.target_type = 'route_stop' AND a.target_id IN (SELECT id FROM st))`,
+    args: [requireId(routeId, "route")],
+    actionWords: ROUTE_WORDS,
+    entry: routeEntry,
   };
 }

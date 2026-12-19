@@ -176,7 +176,7 @@ SELECT id FROM p`, [shop],
   it("nothing changes once a bag has left the shop", async () => {
     const fid = await order(["ambient"]);
     const d = await declare(actor, fid, { changeId: cid(), ambient: 2, chilled: 0, frozen: 0 });
-    for (const step of ["collect", "courier_handover"]) {
+    for (const step of ["pickup", "courier_handover"]) {
       await pool.query(`TRUNCATE public.package_handover`);
       await pool.query(
         `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, shop_staff_id, step, handover_method, change_id)

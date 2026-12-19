@@ -6,7 +6,7 @@ import { Previews } from "./Previews"
 
 /** 115 US5 (T034): the previews show a sample name where people will see theirs, and the fallback on every lock screen. */
 describe("115 - previews with a first name", () => {
-  const draft = { ...emptyDraft("important"), title: "Hub hours", body: "Hi {first name}, from Effy", nameFallback: "friend", email: true }
+  const draft = { ...emptyDraft("important"), title: "Warehouse hours", body: "Hi {first name}, from Effy", nameFallback: "friend", email: true }
 
   it("the lock screen uses the fallback; the inbox, the opened message and the email use a sample name", () => {
     render(<Previews draft={draft} audience="customer" />)

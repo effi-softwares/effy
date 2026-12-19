@@ -34,7 +34,7 @@ class InboxViewModelTest {
 
     private class FakeRepo : InboxRepository {
         val calls = mutableListOf<String>()
-        var items = listOf(item("r1", "2026-11-09T07:00:00.000001Z", "run_assigned", destination = DriverDestination.Run("r1")))
+        var items = listOf(item("r1", "2026-11-09T07:00:00.000001Z", "route_assigned", destination = DriverDestination.Route("r1")))
         override suspend fun page(tab: InboxTab, cursor: String?): InboxPage {
             calls += "page:${tab.name}"
             return InboxPage(
@@ -95,7 +95,7 @@ class InboxViewModelTest {
 
     @Test
     fun groups_by_day() {
-        val items = listOf("A", "B", "C", "D").map { item(it.lowercase(), it, "run_assigned", destination = null) }
+        val items = listOf("A", "B", "C", "D").map { item(it.lowercase(), it, "route_assigned", destination = null) }
         val days = mapOf("A" to "2026-11-09", "B" to "2026-11-08", "C" to "2026-11-03", "D" to "2026-11-01")
         val groups = groupByDay(foldInbox(items), today = "2026-11-09") { days[it] }
         assertEquals(listOf("Today", "Yesterday", "Last 7 days", "Earlier"), groups.map { it.heading })
@@ -105,14 +105,14 @@ class InboxViewModelTest {
 
     private fun runs() = FakeRepo().apply {
         items = listOf(
-            item("chg", "2026-11-09T07:30:00.000003Z", "run_changed", destination = DriverDestination.Run("r1"), thread = "run:r1"),
+            item("chg", "2026-11-09T07:30:00.000003Z", "route_changed", destination = DriverDestination.Route("r1"), thread = "route:r1"),
             item("veh", "2026-11-09T07:20:00.000002Z", "vehicle_cleared", destination = DriverDestination.Today),
-            item("asg", "2026-11-09T07:00:00.000001Z", "run_assigned", destination = DriverDestination.Run("r1"), thread = "run:r1", read = true),
+            item("asg", "2026-11-09T07:00:00.000001Z", "route_assigned", destination = DriverDestination.Route("r1"), thread = "route:r1", read = true),
         )
     }
 
     @Test
-    fun a_run_is_one_row_and_opening_it_reads_it_all() {
+    fun a_route_is_one_row_and_opening_it_reads_it_all() {
         val vm = vm(runs())
         assertEquals(listOf("chg" to listOf("asg"), "veh" to emptyList()), vm.state.value.rows.map { r -> r.lead.id to r.earlier.map { it.id } })
         vm.opened(vm.state.value.rows.first().lead)
@@ -121,7 +121,7 @@ class InboxViewModelTest {
     }
 
     @Test
-    fun archiving_a_run_takes_the_row_and_undo_puts_it_back() {
+    fun archiving_a_route_takes_the_row_and_undo_puts_it_back() {
         val repo = runs()
         val vm = vm(repo)
         val a = vm.archive(vm.state.value.rows.first())!!

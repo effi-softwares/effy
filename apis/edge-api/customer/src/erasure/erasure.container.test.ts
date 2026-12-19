@@ -1,7 +1,7 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql"
 import { transactorFor, type ErasureLedgerEntry, type Transactor } from "@effy/edge-shared"
 import { credit } from "@effy/edge-shared/points"
-import { migrationSql } from "@effy/edge-shared/testing"
+import { migrationSql, routeFixture } from "@effy/edge-shared/testing"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
@@ -470,11 +470,9 @@ describe.skipIf(!RUN)("113 - account erasure against real PostgreSQL", () => {
       const n = ++seq
       const driverId = await id(
         `INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ($1, 'Ada', ($1 || '@example.test')::citext) RETURNING id::text AS id`, [`drv-${n}`])
-      const waveId = await id(`INSERT INTO public.dispatch_wave (kind, planned_for, trigger) VALUES ('delivery', now(), 'schedule') RETURNING id::text AS id`)
-      const roundId = await id(
-        `INSERT INTO public.driver_round (wave_id, driver_id, kind, deadline_at) VALUES ($1, $2, 'delivery', now()) RETURNING id::text AS id`, [waveId, driverId])
+      const { routeId } = await routeFixture(pool, driverId, { status: "finished" })
       const stopId = await id(
-        `INSERT INTO public.round_stop (round_id, kind, order_id, status) VALUES ($1, 'customer_drop', $2, 'done') RETURNING id::text AS id`, [roundId, orderId])
+        `INSERT INTO public.route_stop (route_id, seq, kind, order_id, status, finished_at) VALUES ($1, 1, 'drop', $2, 'done', now()) RETURNING id::text AS id`, [routeId, orderId])
       return id(
         `INSERT INTO public.delivery_proof (stop_id, method, media_key, captured_by_driver_id, captured_at, change_id)
          VALUES ($1, $2, $3, $4, now() - make_interval(days => $5), gen_random_uuid()) RETURNING id::text AS id`,
@@ -504,6 +502,28 @@ describe.skipIf(!RUN)("113 - account erasure against real PostgreSQL", () => {
       expect(await media(old)).toEqual({ media_key: null, removed: true })
       for (const p of [recent, kept]) expect((await media(p)).media_key).toMatch(/^proof\//)
       expect(await media(contactless)).toEqual({ media_key: null, removed: false })
+    })
+
+    // 135: a failed drop carries a photo of the door and a note the driver wrote about the customer's address.
+    it("135: a failed drop's note goes with the customer, and its door photo by the same 180 days", async () => {
+      const gone = await seedCustomer()
+      const n = ++seq
+      const driverId = await id(
+        `INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ($1, 'Ada', ($1 || '@example.test')::citext) RETURNING id::text AS id`, [`drv-${n}`])
+      const { routeId } = await routeFixture(pool, driverId, { status: "finished" })
+      const stopId = await id(
+        `INSERT INTO public.route_stop (route_id, seq, kind, order_id, status, finished_at) VALUES ($1, 1, 'drop', $2, 'failed', now()) RETURNING id::text AS id`,
+        [routeId, gone.paidOrderId])
+      const attemptId = await id(
+        `INSERT INTO public.delivery_attempt (order_id, stop_id, driver_id, reason, note, photo_key, failed_at, change_id)
+         VALUES ($1, $2, $3, 'nobody_home', 'Dog in the yard, gate code 1234', $4, now() - interval '181 days', gen_random_uuid()) RETURNING id::text AS id`,
+        [gone.paidOrderId, stopId, driverId, `proof/${stopId}/door.jpg`])
+
+      await runErasure(fakes().deps)
+      expect(await one(
+        `SELECT note, note_erased_at IS NOT NULL AS note_gone, photo_key, photo_removed_at IS NOT NULL AS photo_gone FROM public.delivery_attempt WHERE id = $1`,
+        [attemptId],
+      )).toEqual({ note: null, note_gone: true, photo_key: null, photo_gone: true })
     })
   })
 

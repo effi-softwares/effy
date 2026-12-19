@@ -1,7 +1,7 @@
 // 113: erasing a customer whose deletion date has passed (FR-009 to FR-019). One account, one transaction: everything
 // below happens, or nothing does and the account is still `closing` for the next run. Safe to run twice.
 //
-// ⚠ NO ORDER IS DELETED. promotion_use, order_promotion, points_entry, refund and round_stop all hold
+// ⚠ NO ORDER IS DELETED. promotion_use, order_promotion, points_entry, refund and route_stop all hold
 // `order` with ON DELETE RESTRICT, and refunds are money records. Every order is stripped instead (FR-010a, FR-013),
 // once it is finished; an order still on its way keeps its address until a later run (`scrubFinishedOrders`).
 //
@@ -89,8 +89,10 @@ async function scrubOrders(
                OR EXISTS (SELECT 1 FROM jsonb_object_keys(COALESCE(o.billing_address, '{}'::jsonb)) k WHERE k <> ALL(${KEEP_ADDRESS_KEYS}))
                -- 133: a staff change of the delivery day keeps its reason (free text).
                OR EXISTS (SELECT 1 FROM public.order_delivery_day_change dd WHERE dd.order_id = o.id AND dd.reason IS NOT NULL)
-               OR EXISTS (SELECT 1 FROM public.round_stop s JOIN public.delivery_proof p ON p.stop_id = s.id
+               OR EXISTS (SELECT 1 FROM public.route_stop s JOIN public.delivery_proof p ON p.stop_id = s.id
                            WHERE s.order_id = o.id AND p.note IS NOT NULL)
+               -- 135: a driver's note on a failed drop may describe the home.
+               OR EXISTS (SELECT 1 FROM public.delivery_attempt a WHERE a.order_id = o.id AND a.note IS NOT NULL)
                OR EXISTS (SELECT 1 FROM public.refund_request rr WHERE rr.order_id = o.id AND rr.message <> $${args.length + 1})
                -- Pilot fix 25: a staff correction keeps the addresses it changed.
                OR EXISTS (SELECT 1 FROM public.order_delivery_details_change dc WHERE dc.order_id = o.id))
@@ -114,7 +116,11 @@ async function scrubOrders(
   await tx.query(`DELETE FROM public.order_delivery_details_change WHERE order_id = ANY($1::uuid[])`, [ids])
   await tx.query(
     `UPDATE public.delivery_proof p SET note = NULL
-       FROM public.round_stop s WHERE p.stop_id = s.id AND s.order_id = ANY($1::uuid[]) AND p.note IS NOT NULL`,
+       FROM public.route_stop s WHERE p.stop_id = s.id AND s.order_id = ANY($1::uuid[]) AND p.note IS NOT NULL`,
+    [ids],
+  )
+  await tx.query(
+    `UPDATE public.delivery_attempt SET note = NULL, note_erased_at = now() WHERE order_id = ANY($1::uuid[]) AND note IS NOT NULL`,
     [ids],
   )
   // 133: a staff change of the delivery day keeps its staff-written reason; the change stays, the words go.

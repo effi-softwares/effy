@@ -1,6 +1,5 @@
 package com.effyshopping.driver.mobile.core.http
 
-import com.effyshopping.driver.mobile.contract.ProblemFieldIssue
 import com.effyshopping.driver.mobile.contract.ProblemJSON
 import com.effyshopping.driver.mobile.core.error.AppError
 import com.effyshopping.driver.mobile.core.presentation.userMessage
@@ -22,17 +21,21 @@ class HttpErrorsTest {
         assertIs<AppError.Validation>(appErrorFor(422, null))
     }
 
-    /** Out of turn: the server's sentence, never "pull to refresh". */
-    @Test fun an_out_of_turn_refusal_says_what_to_do_first() {
-        val error = appErrorFor(409, ProblemJSON(status = 409.0, title = "Not yet", type = "run_not_loaded", detail = "Load the van first."))
+    /** Out of turn (135): the server's words for what to do first, never "pull to refresh". */
+    @Test fun a_drop_before_the_pickups_says_to_finish_them() {
+        val error = appErrorFor(409, ProblemJSON(status = 409.0, title = "Finish your pickups first", type = "pickups_first", detail = "Finish your pickups first"))
         assertIs<AppError.OutOfTurn>(error)
-        assertEquals("Load the van first.", error.userMessage())
+        assertEquals("Finish your pickups first", error.userMessage())
     }
 
-    /** Ending a shift: which packages are still theirs, so they can be shown. */
-    @Test fun holding_packages_names_them() {
-        val problem = ProblemJSON(status = 409.0, title = "Packages", type = "holding_packages", errors = listOf(ProblemFieldIssue(field = "p1", message = "EF-1 - Fitzroy store")))
-        assertEquals(AppError.HoldingPackages(listOf("EF-1 - Fitzroy store")), appErrorFor(409, problem))
+    @Test fun a_pickup_with_a_bag_unaccounted_is_out_of_turn() {
+        assertIs<AppError.OutOfTurn>(appErrorFor(409, ProblemJSON(status = 409.0, title = "Bags not accounted for", type = "parcels_unaccounted", detail = "EFY-1")))
+    }
+
+    /** Ending a shift with bags on board (135): the server's sentence, and no "end it anyway". */
+    @Test fun route_unfinished_says_finish_your_route() {
+        val problem = ProblemJSON(status = 409.0, title = "Finish your route first", type = "route_unfinished", detail = "Finish your route first - you still have bags")
+        assertEquals(AppError.RouteUnfinished("Finish your route first - you still have bags"), appErrorFor(409, problem))
     }
 
     @Test fun any_other_409_is_still_a_conflict() {

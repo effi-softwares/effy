@@ -146,10 +146,31 @@ describe.runIf(RUN)("store reviewer access (129, amendment B)", () => {
     expect((await q(`SELECT kind FROM public.coverage_for_postcode($1, true)`, [DEMO_POSTCODE])).rows[0].kind).toBe("effy");
   });
 
-  it("133: the demo pass builds no driver work (the driver engine is spec C); it only ends finished sets", async () => {
+  it("135: a review driver without a van gets no demo route; with one, a demo route at their own set's warehouse", async () => {
     expect(await demoPass()).toBe(0);
-    expect((await q(`SELECT count(*)::int AS n FROM public.driver_round`)).rows[0].n).toBe(0);
-    expect((await q(`SELECT count(*)::int AS n FROM public.review_demo_set WHERE ended_at IS NULL`)).rows[0].n).toBe(0);
+    expect((await q(`SELECT count(*)::int AS n FROM public.route`)).rows[0].n).toBe(0);
+    for (const [d, set] of [[driverId, "apple"], [googleDriverId, "google"]] as const) {
+      const van = (await q(`INSERT INTO public.vehicle (registration_plate, make, model, body_type, payload_kg, review_set) VALUES ($1, 'Toyota', 'HiAce', 'van', 800, $2) RETURNING id::text`, [`RV-${set}`, set])).rows[0].id;
+      await q(`INSERT INTO public.vehicle_holding (vehicle_id, driver_id) VALUES ($1, $2)`, [van, d]);
+    }
+    expect(await demoPass()).toBe(2);
+    const routes = (await q(
+      `SELECT r.review_set, r.run_id, d.id::text AS driver, (SELECT s.shop_id::text FROM public.route_stop s WHERE s.route_id = r.id AND s.kind = 'pickup') AS shop,
+              (SELECT count(*)::int FROM public.route_stop s WHERE s.route_id = r.id AND s.kind = 'drop') AS drops
+         FROM public.route r JOIN public.driver d ON d.id = r.driver_id ORDER BY r.review_set`,
+    )).rows;
+    expect(routes).toEqual([
+      { review_set: "apple", run_id: null, driver: driverId, shop: await shopOf("apple"), drops: 3 },
+      { review_set: "google", run_id: null, driver: googleDriverId, shop: await shopOf("google"), drops: 3 },
+    ]);
+    // Each drop is the set's own review customer's demo work; nothing reaches a real reader.
+    const owners = (await q(
+      `SELECT DISTINCT o.customer_id::text AS c, o.review FROM public.route_stop s JOIN public."order" o ON o.id = s.order_id
+        JOIN public.route r ON r.id = s.route_id WHERE r.review_set = 'apple'`,
+    )).rows;
+    expect(owners).toEqual([{ c: customerId, review: "demo_work" }]);
+    // A second pass builds nothing more while the route is live.
+    expect(await demoPass()).toBe(0);
   });
 
   it("the two sets never meet: each its own demo shop and accounts; one switched off leaves the other on", async () => {

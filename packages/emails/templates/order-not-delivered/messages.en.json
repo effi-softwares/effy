@@ -1,0 +1,15 @@
+{
+  "subject": "We couldn't deliver your {product} order {order}",
+  "preheader": "We're refunding your items.",
+  "order": "Order {order}",
+  "view": "View your order",
+  "eyebrow": "Sorry",
+  "fact": "Couldn't be delivered",
+  "line": "We tried {attempts} times and couldn't deliver your order, so we're refunding your items.",
+  "refunded": "We're refunding",
+  "items": "Items refunded",
+  "fee": "The delivery fee is not refunded.",
+  "sortIt": "Something not right? Reply to this email or write to {email} and we'll sort it out.",
+  "help": "Questions? Reply to this email or write to {email}.",
+  "why": "You're getting this because you placed an order with {product}."
+}

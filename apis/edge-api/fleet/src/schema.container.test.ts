@@ -68,7 +68,7 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
 
   beforeEach(async () => {
     await pool.query(`
-      TRUNCATE public.driver_zone_capability, public.vehicle_holding, public.vehicle, public.driver_duty_session,
+      TRUNCATE public.vehicle_holding, public.vehicle, public.driver_duty_session,
                public.driver, public.order_item,
                public.shop_fulfillment, public."order", public.customer_address, public.customer,
                public.shop, public.delivery_settings, admin.audit_log
@@ -98,41 +98,6 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
       await pool.query(`INSERT INTO public.driver_duty_session (driver_id) VALUES ($1)`, [id]);
     }
     return id;
-  }
-
-  async function seedOrderWithPackage(
-    ref: string,
-    fulfillmentStatus = "ready_for_pickup",
-  ): Promise<{ orderId: string; shopId: string; fulfillmentId: string; addressId: string }> {
-    const c = await pool.query<{ id: string }>(
-      `INSERT INTO public.customer (cognito_sub, email) VALUES ($1, $1 || '@example.test') RETURNING id`,
-      [ref],
-    );
-    const a = await pool.query<{ id: string }>(
-      `INSERT INTO public.customer_address (customer_id, recipient_name, line1, city, postal_code)
-       VALUES ($1, 'Test Person', '1 Test St', 'Carlton', '3053') RETURNING id`,
-      [c.rows[0]!.id],
-    );
-    const o = await pool.query<{ id: string }>(
-      `INSERT INTO public."order" (customer_id, order_number, status, delivery_address, item_subtotal_amount, grand_total_amount,
-                                   delivery_type, delivery_date, delivery_choice)
-       VALUES ($1, $2, 'paid', '{}', 10, 10, 'effy', current_date + 1, 'next') RETURNING id`,
-      [c.rows[0]!.id, ref],
-    );
-    const s = await pool.query<{ id: string }>(
-      `INSERT INTO public.shop (code, name, latitude, longitude) VALUES ($1, $2, -37.8136, 144.9631) RETURNING id`,
-      [ref, `Shop ${ref}`],
-    );
-    const f = await pool.query<{ id: string }>(
-      `INSERT INTO public.shop_fulfillment (order_id, shop_id, status, item_count, subtotal_amount) VALUES ($1, $2, $3, 1, 10) RETURNING id`,
-      [o.rows[0]!.id, s.rows[0]!.id, fulfillmentStatus],
-    );
-    return {
-      orderId: o.rows[0]!.id,
-      shopId: s.rows[0]!.id,
-      fulfillmentId: f.rows[0]!.id,
-      addressId: a.rows[0]!.id,
-    };
   }
 
   describe("SC-013 - the register pages 500 drivers with no duplicate and no gap", () => {
@@ -244,30 +209,17 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
     });
   });
 
-  describe("duty and unassigned work", () => {
-    it("⚠ counts waiting work when NOBODY is on duty", async () => {
-      await seedOrderWithPackage("EFY-WAIT01", "ready_for_pickup");
-      await seedOrderWithPackage("EFY-WAIT02", "ready_for_pickup");
+  describe("duty", () => {
+    it("lists nobody when nobody is on duty", async () => {
       await seedDriver("Off Duty", { onDuty: false });
-
-      const summary = await dutyRepo.unassignedWork();
-      expect(summary.readyToCollect).toBe(2);
-      expect(summary.driversOnDuty).toBe(0);
       expect(await dutyRepo.listOnDuty()).toHaveLength(0);
     });
 
-    it("shows an on-duty driver, and no work attached to them", async () => {
+    it("shows an on-duty driver", async () => {
       await seedDriver("Working", { onDuty: true });
-      await seedOrderWithPackage("EFY-STOP02", "ready_for_pickup");
-
       const [row] = await dutyRepo.listOnDuty();
       expect(row!.driverName).toBe("Working");
-      expect(row!.zone).toBe("All areas");
       expect(row!.overdue).toBe(false);
-      expect(await dutyRepo.unassignedWork()).toMatchObject({
-        readyToCollect: 1,
-        driversOnDuty: 1,
-      });
     });
 
     it("flags a duty session left open past the threshold, and closes it once", async () => {
@@ -469,8 +421,6 @@ describe.skipIf(!RUN)("fleet SQL - against real PostgreSQL", () => {
       expect(await holdingsRepo.heldByDriver(driverId)).toBeNull();
     });
   });
-
-  // Clearances and coverage.
 
   describe("FR-005 - offboarded drivers are hidden by default", () => {
     it("excludes them unless asked for, and includes them when asked", async () => {

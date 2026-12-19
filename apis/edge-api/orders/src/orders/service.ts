@@ -5,7 +5,6 @@ import type {
   AdminOrderSummaryDTO,
   AdminPaymentMethodDTO,
   PackageMilestoneDTO,
-  ArrivalSource,
   OrderAwaiting,
   OrderStatus,
   RefundDTO,
@@ -119,7 +118,6 @@ export async function listOrders(req: OrderListRequest): Promise<ListPage<AdminO
 
 export function toPackage(row: repo.PackageRow, statusView: PackageStatusView | null = null): AdminOrderPackageDTO {
   return {
-    // From the dispatch rows, not the shop's `status`, which stops at `collected`.
     statusView,
     milestones: [],
     cantSupply: row.cant_supply_reason
@@ -139,14 +137,8 @@ export function toPackage(row: repo.PackageRow, statusView: PackageStatusView | 
     itemCount: row.item_count,
     subtotalAmount: row.subtotal_amount,
     deliveredBy: row.delivered_by,
-    arrival: row.arrival_at
-      ? {
-        arrivedAt: row.arrival_at.toISOString(),
-        source: row.arrival_source as ArrivalSource,
-        recordedBySub: row.arrival_by,
-        note: row.arrival_note,
-      }
-      : null,
+    arrival: row.arrival_at ? { arrivedAt: row.arrival_at.toISOString(), proof: null } : null,
+    driverName: row.driver_name,
   };
 }
 
@@ -246,7 +238,8 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
   // 134: why it was cancelled, said once for the whole order - a warehouse's Can't supply names that warehouse.
   const notSupplied = packageRows.find((p) => p.status === "cant_supply") ?? null;
   const cancelCause = notSupplied ? ("cant_supply" as const) : order.status === "canceled" ? await cancelledBy(order.id) : null;
-  const awaitingArrival = packageRows.filter((p) => !p.arrival_at).length;
+  const awaitingArrival = packageRows.filter((p) => !["delivered", "sent_by_courier", "cant_supply", "withdrawn"].includes(p.status)).length;
+  const delivery = await repo.deliveryOf(order.id);
 
   return {
     id: order.id,
@@ -261,6 +254,14 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
     deliveryDate: order.delivery_type === "effy" ? order.delivery_date : null,
     deliveryChoice: order.delivery_type === "effy" ? order.delivery_choice : null,
     canChangeDay: canChangeDay(order),
+    delivery: {
+      route: delivery.route_id
+        ? { routeId: delivery.route_id, number: delivery.route_number!, driverName: delivery.driver_name!, runTime: delivery.run_time }
+        : null,
+      attempts: delivery.attempts,
+      attemptsLimit: delivery.attempts_limit,
+      couldNotDeliverAt: delivery.could_not_deliver_at ? delivery.could_not_deliver_at.toISOString() : null,
+    },
     cancelCause,
     cantSupplyWarehouse: notSupplied?.shop_name ?? null,
 
@@ -302,7 +303,7 @@ export async function getOrder(orderId: string): Promise<AdminOrderDetailDTO | n
 
     disputes,
 
-    // Finished only when every package has arrived.
+    // Finished only when no package is still on its way.
     finished: packageRows.length > 0 && awaitingArrival === 0,
     awaiting: awaitingFor(awaitingArrival),
 

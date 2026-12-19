@@ -16,6 +16,7 @@ const ACTIVE: DriverRecord = {
   onDutySince: null,
   expectedEndAt: null,
   avatar: null,
+  routeStatus: null,
 };
 
 describe("requireDriver — the access decision is the record, not the token (Principle IV)", () => {
@@ -65,24 +66,22 @@ describe("requireDriver - a sign-in back-office ended (124)", () => {
   });
 });
 
-describe("toMeDTO — the identity read shows no currency, no hub and no area (133)", () => {
+describe("toMeDTO — the identity read shows no currency, no hub and no area (133, 135)", () => {
   it("maps the record and never exposes an internal id path or money", () => {
     const dto = toMeDTO(ACTIVE);
     expect(dto).toEqual({
       id: "d1",
       name: "Jomo Ondiek",
       workEmail: "jomo@effyshopping.com",
-      zone: "All areas",
-      hub: null,
-      hubAddress: null,
-      hubPoint: null,
       vehicle: { type: "Van", plate: "1QZ 4KP" },
       dutyStatus: "off_duty",
       // No check state on this record: nothing to check.
       vehicleCheck: { state: "none", vehicleLabel: null },
       avatar: null,
+      route: null,
     });
     expect(JSON.stringify(dto)).not.toMatch(/\$|amount|price|fee/i);
+    expect(toMeDTO({ ...ACTIVE, routeStatus: "started" }).route).toEqual({ status: "started" });
   });
 });
 

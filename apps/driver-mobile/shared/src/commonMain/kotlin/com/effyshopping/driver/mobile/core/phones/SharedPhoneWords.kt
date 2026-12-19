@@ -35,8 +35,7 @@ object SharedPhoneWords {
         "roster.search" to "Find your name",
         "roster.failed" to "Couldn't get the list of drivers",
         "roster.empty" to "Nobody has used this phone yet. Sign in with your work email.",
-        "line.collection" to "Collection run · {time}",
-        "line.delivery" to "Delivery round · {time}",
+        "line.route" to "Route · {time}",
         "line.yesterday" to "Here yesterday",
         "line.today" to "Here today",
         "line.day" to "Here on {day}",
@@ -81,10 +80,8 @@ object SharedPhoneWords {
         "endShift.title" to "End your shift?",
         "endShift.text" to "You'll be signed out of {phone}. The next driver signs in with their own PIN.",
         "endShift.personal" to "You won't be given new work until you start again.",
-        "endShift.holding.one" to "You still have 1 package",
-        "endShift.holding.many" to "You still have {n} packages",
-        "endShift.holdingText" to "Check them in at the hub first. If you end your shift now, they stay in your name.",
-        "endShift.anyway" to "End shift anyway",
+        "endShift.routeUnfinished" to "Finish your route first",
+        "endShift.routeUnfinishedText" to "You still have bags on board. Deliver them, or take them back to their warehouse, then end your shift.",
         "endShift.sendsFirst" to "They're sent before your shift ends.",
         "endShift.failed" to "Your shift hasn't ended",
         "endShift.failedText" to "We couldn't end it just now. Try again, or call dispatch.",
@@ -116,7 +113,6 @@ object SharedPhoneWords {
     fun triesLeft(n: Int): String = if (n == 1) of("pin.wrong.one") else of("pin.wrong.many", "n" to n)
 
     /** "You still have 3 packages". */
-    fun holding(n: Int): String = if (n == 1) of("endShift.holding.one") else of("endShift.holding.many", "n" to n)
 
     fun waiting(n: Int): String = if (n == 1) of("handover.title.one") else of("handover.title.many", "n" to n)
 }

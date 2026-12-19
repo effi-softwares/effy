@@ -4,11 +4,11 @@
 # docs/observability-apple-blockers.md). The payloads mirror `dataFor` in
 # apis/edge-api/notifications/src/worker/copy.ts.
 #
-#   ./send.sh run_assigned        # (edit the .apns first: put one of your run ids in it)
-#   ./send.sh run_changed
+#   ./send.sh route_assigned      # (edit the .apns first: put your current route id in it)
+#   ./send.sh route_changed
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-sample="${1:?usage: send.sh <sample name, e.g. run_assigned>}"
+sample="${1:?usage: send.sh <sample name, e.g. route_assigned>}"
 file="$here/$sample.apns"
 [[ -f "$file" ]] || { echo "No sample $file"; ls "$here"/*.apns; exit 1; }
 config="$here/../Configuration/Config.xcconfig"

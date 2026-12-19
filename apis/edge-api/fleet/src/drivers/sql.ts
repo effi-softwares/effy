@@ -1,7 +1,6 @@
 // One definition of "can this driver receive work", shared by every repository that asks.
 
 import { OPERATING_TZ } from "@effy/shared-types"
-import { realPackageSql } from "@effy/edge-shared/review"
 
 /** An open duty session; one copy, in the shared library (112). */
 export { ON_DUTY_EXISTS } from "@effy/edge-shared";
@@ -50,18 +49,3 @@ export const BLOCKED_REASONS = `(
     -- under time pressure. Emitting a reason that can never fire would teach operators to ignore it.
   ], NULL)
 )`;
-
-/** Ready at a shop and not collected. */
-export const READY_TO_COLLECT = `
-  SELECT sf.id
-    FROM public.shop_fulfillment sf
-   WHERE sf.status = 'ready_for_pickup' AND ${realPackageSql("sf.shop_id")}`;
-
-/** An Effy package with a driver and not yet delivered (by delivery type, never the method). */
-export const READY_TO_DELIVER = `
-  SELECT sf.id
-    FROM public.shop_fulfillment sf
-    JOIN public."order" o ON o.id = sf.order_id
-   WHERE sf.status = 'with_driver'
-     AND o.delivery_type = 'effy'
-     AND ${realPackageSql("sf.shop_id")}`;

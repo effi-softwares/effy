@@ -2,6 +2,29 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "ArriveRequest": {
+      "additionalProperties": false,
+      "description": "`POST /driver/v1/stops/{stopId}/arrive`.",
+      "properties": {
+        "changeId": {
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DriverLocationDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "changeId"
+      ],
+      "type": "object"
+    },
     "AvatarRequest": {
       "additionalProperties": false,
       "description": "PUT /driver/v1/avatar: answered with the fresh `DriverMeDTO`.",
@@ -15,550 +38,75 @@
       ],
       "type": "object"
     },
-    "ClassSummary": {
+    "DeliverProofDTO": {
       "additionalProperties": false,
-      "description": "Units in the bag per class, counting only supplied lines. Every field is present; clients omit zeros.",
+      "description": "The proof a drop is closed with.",
       "properties": {
-        "chilled": {
-          "$ref": "#/definitions/WireInt"
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
-        "frozen": {
-          "$ref": "#/definitions/WireInt"
+        "mediaKey": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
-        "normal": {
-          "$ref": "#/definitions/WireInt"
+        "method": {
+          "$ref": "#/definitions/ProofMethod"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
-        "frozen",
-        "chilled",
-        "normal"
+        "method"
       ],
       "type": "object"
     },
-    "CollectRequest": {
+    "DeliverRequest": {
       "additionalProperties": false,
+      "description": "`POST /driver/v1/stops/{stopId}/deliver`.",
       "properties": {
         "changeId": {
           "type": "string"
         },
-        "missingParcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelMissing"
-          },
-          "type": "array"
-        },
-        "packages": {
-          "description": "Every package the driver was shown at this stop, with its outcome, in one request. Only what is named is settled: an unnamed package stays waiting and the stop stays open (`CollectResponse.remaining`).",
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "note": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "outcome": {
-                "enum": [
-                  "picked_up",
-                  "not_available"
-                ],
-                "type": "string"
-              },
-              "packageId": {
-                "type": "string"
-              }
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DriverLocationDTO"
             },
-            "required": [
-              "packageId",
-              "outcome"
-            ],
-            "type": "object"
-          },
-          "type": "array"
+            {
+              "type": "null"
+            }
+          ]
         },
         "parcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelHandover"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/definitions/ParcelHandover"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Per bag (scan | typed | manual); a bag not named is handed over `manual`."
         },
-        "reads": {
-          "items": {
-            "$ref": "#/definitions/LabelReadDTO"
-          },
-          "type": "array"
+        "proof": {
+          "$ref": "#/definitions/DeliverProofDTO"
         }
       },
       "required": [
         "changeId",
-        "packages"
-      ],
-      "type": "object"
-    },
-    "CollectResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "collected": {
-          "$ref": "#/definitions/WireInt",
-          "description": "How many were collected and declared not available by this call."
-        },
-        "notAvailable": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "remaining": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Packages on the stop this request did not name (added meanwhile); when above 0 the stop stays open and the app re-reads it."
-        },
-        "status": {
-          "const": "collected",
-          "type": "string"
-        }
-      },
-      "required": [
-        "status"
-      ],
-      "type": "object"
-    },
-    "CollectionIssueRequest": {
-      "additionalProperties": false,
-      "description": "POST /driver/v1/collection/runs/{runId}/stops/{stopId}/issue: report a missing or short package.",
-      "properties": {
-        "changeId": {
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "missing",
-            "short"
-          ],
-          "type": "string"
-        },
-        "note": {
-          "type": "string"
-        },
-        "shopFulfillmentId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "changeId"
-      ],
-      "type": "object"
-    },
-    "CollectionPackage": {
-      "additionalProperties": false,
-      "properties": {
-        "deliveredBy": {
-          "description": "Who takes it from the hub: an Effy driver or a courier.",
-          "enum": [
-            "effy",
-            "courier"
-          ],
-          "type": "string"
-        },
-        "destinationSuburb": {
-          "type": "string"
-        },
-        "items": {
-          "description": "This package's own lines.",
-          "items": {
-            "$ref": "#/definitions/ManifestLine"
-          },
-          "type": "array"
-        },
-        "packageCode": {
-          "description": "The code on this package's label (`EFY1:<code>`): bag 1's.",
-          "type": "string"
-        },
-        "packageId": {
-          "description": "The package's own id, as `CollectRequest.packages[].packageId` names it.",
-          "type": "string"
-        },
-        "parcels": {
-          "description": "The package's live bags (\"Bag n of N\"); every step accounts for every bag.",
-          "items": {
-            "$ref": "#/definitions/ParcelDTO"
-          },
-          "type": "array"
-        },
-        "ref": {
-          "type": "string"
-        },
-        "summary": {
-          "$ref": "#/definitions/ClassSummary"
-        },
-        "windowLabel": {
-          "description": "The day and window an Effy parcel is for, in the server's words; null when none.",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "packageId",
-        "packageCode",
-        "parcels",
-        "ref",
-        "destinationSuburb",
-        "deliveredBy",
-        "items",
-        "summary"
-      ],
-      "type": "object"
-    },
-    "CollectionStopDTO": {
-      "additionalProperties": false,
-      "description": "GET /driver/v1/collection/runs/{runId}/stops/{stopId}: a shop stop and its packages.",
-      "properties": {
-        "address": {
-          "description": "See `CollectionStopSummary.address`.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "opening": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RoundOpening"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "When this stop's round opens; `null` = open. Collecting is refused before then."
-        },
-        "packages": {
-          "items": {
-            "$ref": "#/definitions/CollectionPackage"
-          },
-          "type": "array"
-        },
-        "shopCode": {
-          "type": "string"
-        },
-        "shopName": {
-          "type": "string"
-        },
-        "status": {
-          "$ref": "#/definitions/CollectionStopStatus"
-        },
-        "stopId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "stopId",
-        "shopName",
-        "shopCode",
-        "address",
-        "packages",
-        "status",
-        "opening"
-      ],
-      "type": "object"
-    },
-    "CollectionStopStatus": {
-      "enum": [
-        "assigned",
-        "en_route",
-        "collected",
-        "short"
-      ],
-      "type": "string"
-    },
-    "CollectionStopSummary": {
-      "additionalProperties": false,
-      "properties": {
-        "address": {
-          "description": "The shop's address for the device's maps app (never a position). Null when not yet recorded, which back-office readiness reports; the driver is told it is missing.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "packageCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "parcels": {
-          "description": "The stop's live bags, each with its own code (\"Bag n of N\"), for matching a scan offline.",
-          "items": {
-            "$ref": "#/definitions/ParcelDTO"
-          },
-          "type": "array"
-        },
-        "sequence": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "shopCode": {
-          "type": "string"
-        },
-        "shopName": {
-          "type": "string"
-        },
-        "status": {
-          "$ref": "#/definitions/CollectionStopStatus"
-        },
-        "stopId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "stopId",
-        "sequence",
-        "shopName",
-        "shopCode",
-        "address",
-        "packageCount",
-        "parcels",
-        "status"
-      ],
-      "type": "object"
-    },
-    "ContactRequest": {
-      "additionalProperties": false,
-      "description": "POST /driver/v1/delivery/drops/{dropId}/contact: masked relay (capability-flagged).",
-      "properties": {
-        "changeId": {
-          "type": "string"
-        },
-        "mode": {
-          "enum": [
-            "call",
-            "message"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "mode",
-        "changeId"
-      ],
-      "type": "object"
-    },
-    "ContactResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "maskedChannel": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "maskedChannel"
-      ],
-      "type": "object"
-    },
-    "DeliveryDropDTO": {
-      "additionalProperties": false,
-      "description": "GET /driver/v1/delivery/drops/{dropId}.",
-      "properties": {
-        "addressFull": {
-          "type": "string"
-        },
-        "customerName": {
-          "type": "string"
-        },
-        "customerPhone": {
-          "description": "The customer's checkout phone, for calling from the door: sent only while the drop is open and only to the round's own driver; never in history or run lists.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "deliveryWindow": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/DeliveryWindow"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The window the customer was sold. Due and late are derived by the app from the clock, never sent."
-        },
-        "dropId": {
-          "type": "string"
-        },
-        "handover": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/HandoverPreference"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "How the customer asked for the order to be handed over, or null. A request, not a constraint: the app says it and leads the proof chooser with it, but never removes a way of completing the drop."
-        },
-        "instructions": {
-          "description": "The customer's note to the driver, verbatim plain text; null when they wrote none.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "loaded": {
-          "description": "The van has been loaded with this drop; until then nothing on it can be done.",
-          "type": "boolean"
-        },
-        "opening": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RoundOpening"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "When this drop's round opens; `null` = open. Every action is refused before then."
-        },
-        "orderRef": {
-          "type": "string"
-        },
-        "packages": {
-          "items": {
-            "$ref": "#/definitions/DropPackageRef"
-          },
-          "type": "array"
-        },
-        "status": {
-          "$ref": "#/definitions/DeliveryDropStatus"
-        },
-        "summary": {
-          "$ref": "#/definitions/ClassSummary",
-          "description": "The sum of `packages[].summary`."
-        },
-        "window": {
-          "description": "The same window as a ready-made label in Melbourne time (\"5 pm – 7 pm\"), so the app never formats a time.",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "dropId",
-        "orderRef",
-        "customerName",
-        "addressFull",
-        "instructions",
-        "packages",
-        "status",
-        "summary",
-        "opening"
-      ],
-      "type": "object"
-    },
-    "DeliveryDropStatus": {
-      "enum": [
-        "staged",
-        "out_for_delivery",
-        "en_route",
-        "arrived",
-        "delivered",
-        "failed"
-      ],
-      "type": "string"
-    },
-    "DeliveryDropSummary": {
-      "additionalProperties": false,
-      "properties": {
-        "completedAt": {
-          "description": "When and how a finished drop was finished: the proof method or the failure reason.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "customerSuburb": {
-          "type": "string"
-        },
-        "deliveryWindow": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/DeliveryWindow"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The same window as instants, so the app can say Due and Late as the clock moves."
-        },
-        "dropId": {
-          "type": "string"
-        },
-        "failureReason": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/DeliveryFailureReason"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "orderRef": {
-          "type": "string"
-        },
-        "packageCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "parcels": {
-          "description": "The drop's live bags (\"Bag n of N\"), for matching a scan offline.",
-          "items": {
-            "$ref": "#/definitions/ParcelDTO"
-          },
-          "type": "array"
-        },
-        "proofMethod": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/ProofMethod"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "sequence": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "status": {
-          "$ref": "#/definitions/DeliveryDropStatus"
-        },
-        "street": {
-          "description": "The street line, for the run list (\"5 Faraday St\"); null when the address has none.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "summary": {
-          "$ref": "#/definitions/ClassSummary",
-          "description": "The drop's total across its packages, so cold goods show in the list."
-        },
-        "window": {
-          "description": "The window as a ready-made label, e.g. \"5 pm – 7 pm\" (Melbourne time).",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "dropId",
-        "sequence",
-        "orderRef",
-        "customerSuburb",
-        "packageCount",
-        "parcels",
-        "window",
-        "status",
-        "summary"
+        "proof"
       ],
       "type": "object"
     },
@@ -572,180 +120,30 @@
       ],
       "type": "string"
     },
-    "DeliveryRunDTO": {
+    "DeliveryInstructionsDTO": {
       "additionalProperties": false,
-      "description": "GET /driver/v1/delivery/runs/{runId}.",
       "properties": {
-        "deadlineAt": {
-          "description": "The end of the delivery window, or of the day where there is none.",
-          "type": "string"
-        },
-        "drops": {
-          "items": {
-            "$ref": "#/definitions/DeliveryDropSummary"
-          },
-          "type": "array"
-        },
-        "dueLabel": {
-          "type": "string"
-        },
-        "map": {
+        "handover": {
           "anyOf": [
             {
-              "$ref": "#/definitions/RunMapDTO"
+              "$ref": "#/definitions/HandoverPreference"
             },
             {
               "type": "null"
             }
-          ],
-          "description": "The run map."
+          ]
         },
-        "opening": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RoundOpening"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "When this round opens; `null` = open."
-        },
-        "runId": {
-          "type": "string"
-        },
-        "stage": {
-          "description": "The run's stage and its words.",
+        "note": {
+          "description": "Plain text, already normalised; never interpreted as markup.",
           "type": [
             "string",
             "null"
           ]
-        },
-        "stageLabel": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "status": {
-          "type": "string"
-        },
-        "toReturn": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/ParcelsToReturn"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Parcels from failed drops on this run, still with the driver, to be checked back in at the hub; `null` when none."
         }
       },
       "required": [
-        "runId",
-        "status",
-        "drops",
-        "opening",
-        "deadlineAt",
-        "dueLabel",
-        "toReturn"
-      ],
-      "type": "object"
-    },
-    "DeliveryWindow": {
-      "additionalProperties": false,
-      "description": "A delivery window, as two instants.",
-      "properties": {
-        "endAt": {
-          "description": "ISO-8601 instant.",
-          "type": "string"
-        },
-        "startAt": {
-          "description": "ISO-8601 instant.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "startAt",
-        "endAt"
-      ],
-      "type": "object"
-    },
-    "DriverCollectionRunDTO": {
-      "additionalProperties": false,
-      "description": "GET /driver/v1/collection/runs/{runId}.",
-      "properties": {
-        "deadlineAt": {
-          "description": "When collecting must be finished.",
-          "type": "string"
-        },
-        "dueLabel": {
-          "type": "string"
-        },
-        "hubSort": {
-          "description": "Where each package goes at the hub, in the platform's words, so the hub scan can say it offline.",
-          "items": {
-            "$ref": "#/definitions/HubSortInstruction"
-          },
-          "type": "array"
-        },
-        "map": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RunMapDTO"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The run map."
-        },
-        "opening": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RoundOpening"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "When this round opens; `null` = open."
-        },
-        "runId": {
-          "type": "string"
-        },
-        "stage": {
-          "description": "The run's stage and its words.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "stageLabel": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "status": {
-          "type": "string"
-        },
-        "stops": {
-          "items": {
-            "$ref": "#/definitions/CollectionStopSummary"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "runId",
-        "status",
-        "stops",
-        "opening",
-        "deadlineAt",
-        "dueLabel",
-        "hubSort"
+        "handover",
+        "note"
       ],
       "type": "object"
     },
@@ -755,6 +153,148 @@
         "off_duty"
       ],
       "type": "string"
+    },
+    "DriverHistoryDTO": {
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "items": {
+            "$ref": "#/definitions/DriverHistoryDayDTO"
+          },
+          "type": "array"
+        },
+        "nextBefore": {
+          "description": "Pass as `before` for older days; null at the end.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "days",
+        "nextBefore"
+      ],
+      "type": "object"
+    },
+    "DriverHistoryDayDTO": {
+      "additionalProperties": false,
+      "description": "`GET /driver/v1/history?before=`: days of routes, newest first.",
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/definitions/DriverRouteSummaryDTO"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "date",
+        "routes"
+      ],
+      "type": "object"
+    },
+    "DriverHistoryStopDTO": {
+      "additionalProperties": false,
+      "description": "One stop of a past route: suburb only, never a full address.",
+      "properties": {
+        "arrivedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "finishedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "orderNumber": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DropOutcomeDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "place": {
+          "description": "Pickup and return: the warehouse name. Drop: the suburb.",
+          "type": "string"
+        },
+        "proofViewable": {
+          "description": "A drop's proof can still be seen (180 days).",
+          "type": "boolean"
+        },
+        "seq": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "status": {
+          "$ref": "#/definitions/StopStatus"
+        },
+        "stopId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "stopId",
+        "seq",
+        "kind",
+        "status",
+        "place",
+        "orderNumber",
+        "outcome",
+        "arrivedAt",
+        "finishedAt",
+        "proofViewable"
+      ],
+      "type": "object"
+    },
+    "DriverLocationDTO": {
+      "additionalProperties": false,
+      "description": "Where the phone was, as the app read it. Sent with every step and on its own while on duty (`POST /driver/v1/location`).",
+      "properties": {
+        "accuracyM": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/WireInt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "at": {
+          "description": "When the phone read it (ISO).",
+          "type": "string"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "lat",
+        "lng",
+        "at"
+      ],
+      "type": "object"
     },
     "DriverMeDTO": {
       "additionalProperties": false,
@@ -770,35 +310,22 @@
         "dutyStatus": {
           "$ref": "#/definitions/DriverDutyStatus"
         },
-        "hub": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "hubAddress": {
-          "description": "The hub's street address, as staff typed it (Settings › Hub and runs); null until set.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "hubPoint": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RunMapPoint"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Where \"Navigate to the hub\" goes: the hub's own point, whatever the run map shows (the map is left out when a run has too few known places). Null when the hub is not set; the app then navigates to `hubAddress`."
-        },
         "id": {
           "type": "string"
         },
         "name": {
           "type": "string"
+        },
+        "route": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DriverMeRouteDTO"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Their live route today (planned or started), or null (135)."
         },
         "vehicle": {
           "$ref": "#/definitions/DriverVehicle"
@@ -816,44 +343,322 @@
         },
         "workEmail": {
           "type": "string"
-        },
-        "zone": {
-          "description": "What the driver is cleared to cover, as one line (Today, Help, Account), derived from their clearances. Null when cleared for nothing, which the app renders as unavailable.",
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
       "required": [
         "id",
         "name",
         "workEmail",
-        "zone",
-        "hub",
-        "hubAddress",
-        "hubPoint",
         "vehicle",
         "dutyStatus",
-        "avatar"
+        "avatar",
+        "route"
       ],
       "type": "object"
     },
-    "DriverPhase": {
-      "enum": [
-        "collection",
-        "delivery",
-        "idle"
+    "DriverMeRouteDTO": {
+      "additionalProperties": false,
+      "description": "The driver's live route as `me` names it: its state only; the route itself is `GET /driver/v1/route`.",
+      "properties": {
+        "status": {
+          "description": "`planned` | `started`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
       ],
-      "type": "string"
+      "type": "object"
     },
-    "DriverRunType": {
-      "description": "The two kinds of work a driver run can be (back-office reads it too). Work is typed tasks, not roles: one driver often runs a collection round and then a delivery round in a shift.",
-      "enum": [
-        "collection",
-        "delivery"
+    "DriverRouteDTO": {
+      "additionalProperties": false,
+      "description": "One route: its stops in order (pickups, drops, returns).",
+      "properties": {
+        "drops": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "lengthKm": {
+          "type": "number"
+        },
+        "minutes": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "number": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "routeId": {
+          "type": "string"
+        },
+        "runTime": {
+          "description": "\"15:00\"; null for a demo route.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "`planned` | `started` | `finished` | `ended`.",
+          "type": "string"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/definitions/DriverStopDTO"
+          },
+          "type": "array"
+        },
+        "van": {
+          "$ref": "#/definitions/RouteVanDTO"
+        }
+      },
+      "required": [
+        "routeId",
+        "number",
+        "runTime",
+        "status",
+        "van",
+        "lengthKm",
+        "minutes",
+        "drops",
+        "stops"
       ],
-      "type": "string"
+      "type": "object"
+    },
+    "DriverRouteHistoryDTO": {
+      "additionalProperties": false,
+      "description": "`GET /driver/v1/history/{routeId}`.",
+      "properties": {
+        "route": {
+          "$ref": "#/definitions/DriverRouteSummaryDTO"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/definitions/DriverHistoryStopDTO"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "route",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "DriverRouteSummaryDTO": {
+      "additionalProperties": false,
+      "description": "A route in a list: Today's finished routes and history.",
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "delivered": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "failed": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "lengthKm": {
+          "type": "number"
+        },
+        "minutes": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "removed": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "routeId": {
+          "type": "string"
+        },
+        "runTime": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "routeId",
+        "date",
+        "runTime",
+        "status",
+        "delivered",
+        "failed",
+        "removed",
+        "lengthKm",
+        "minutes"
+      ],
+      "type": "object"
+    },
+    "DriverRouteTodayDTO": {
+      "additionalProperties": false,
+      "description": "`GET /driver/v1/route`.",
+      "properties": {
+        "current": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DriverRouteDTO"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Planned or started; null = \"No route yet\"."
+        },
+        "date": {
+          "description": "Effy's today.",
+          "type": "string"
+        },
+        "finished": {
+          "description": "Today's finished or ended routes, newest first.",
+          "items": {
+            "$ref": "#/definitions/DriverRouteSummaryDTO"
+          },
+          "type": "array"
+        },
+        "locationWanted": {
+          "description": "On duty: the app reports its location.",
+          "type": "boolean"
+        },
+        "next": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/NextRunDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "onDuty": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "date",
+        "onDuty",
+        "next",
+        "current",
+        "finished",
+        "locationWanted"
+      ],
+      "type": "object"
+    },
+    "DriverStopDTO": {
+      "additionalProperties": false,
+      "description": "One stop. `kind` says which fields are set: a pickup and a return name a warehouse; a drop names an order and its address. One shape (not a union) so the generated Kotlin stays one class.",
+      "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DropAddressDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bagsExpected": {
+          "$ref": "#/definitions/WireInt",
+          "description": "Return: the bags to hand back at this warehouse, and how many it has scanned in."
+        },
+        "bagsIn": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "dropBags": {
+          "items": {
+            "$ref": "#/definitions/DropBagDTO"
+          },
+          "type": "array"
+        },
+        "instructions": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DeliveryInstructionsDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "description": "`pickup` | `drop` | `return`.",
+          "type": "string"
+        },
+        "orderNumber": {
+          "description": "Drop.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DropOutcomeDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pickupBags": {
+          "description": "Pickup: every bag expected here for this route's drops.",
+          "items": {
+            "$ref": "#/definitions/PickupBagDTO"
+          },
+          "type": "array"
+        },
+        "proofLead": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ProofMethod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the customer asked for it to be handed over leads the proof chooser; never removes a way."
+        },
+        "seq": {
+          "$ref": "#/definitions/WireInt"
+        },
+        "status": {
+          "$ref": "#/definitions/StopStatus"
+        },
+        "stopId": {
+          "type": "string"
+        },
+        "warehouse": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/WarehousePlaceDTO"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Pickup and return."
+        }
+      },
+      "required": [
+        "stopId",
+        "seq",
+        "kind",
+        "status",
+        "warehouse",
+        "pickupBags",
+        "orderNumber",
+        "address",
+        "instructions",
+        "proofLead",
+        "dropBags",
+        "outcome",
+        "bagsExpected",
+        "bagsIn"
+      ],
+      "type": "object"
     },
     "DriverVehicle": {
       "additionalProperties": false,
@@ -900,133 +705,106 @@
       ],
       "type": "object"
     },
-    "DropFailRequest": {
+    "DropAddressDTO": {
       "additionalProperties": false,
-      "description": "POST /driver/v1/delivery/drops/{dropId}/fail.",
+      "description": "A drop's address, while the route is live; history shows the suburb only.",
       "properties": {
-        "calledCustomer": {
-          "description": "Pilot fix 26: the driver called the customer before giving up.",
-          "type": "boolean"
-        },
-        "changeId": {
+        "customerName": {
           "type": "string"
         },
-        "mediaKey": {
-          "description": "Pilot fix 26: an optional photo of the door, uploaded first through the proof presign (`proof/<dropId>/…`).",
+        "full": {
+          "description": "One line, as the customer gave it.",
+          "type": "string"
+        },
+        "phone": {
+          "description": "The checkout phone, for calling from the door; only on a live route.",
           "type": [
             "string",
             "null"
           ]
         },
-        "note": {
+        "postcode": {
           "type": "string"
+        },
+        "suburb": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "customerName",
+        "full",
+        "suburb",
+        "postcode",
+        "phone"
+      ],
+      "type": "object"
+    },
+    "DropBagDTO": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "parcelId": {
+          "type": "string"
+        },
+        "storage": {
+          "$ref": "#/definitions/ParcelZone"
+        }
+      },
+      "required": [
+        "parcelId",
+        "code",
+        "storage"
+      ],
+      "type": "object"
+    },
+    "DropOutcomeDTO": {
+      "additionalProperties": false,
+      "description": "What happened at a drop: delivered (how) or failed (why). Null while it is open.",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "kind": {
+          "description": "`delivered` | `failed`.",
+          "type": "string"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ProofMethod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Delivered: how."
         },
         "reason": {
-          "$ref": "#/definitions/DeliveryFailureReason"
-        }
-      },
-      "required": [
-        "reason",
-        "changeId"
-      ],
-      "type": "object"
-    },
-    "DropFailResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "status": {
-          "const": "failed",
-          "type": "string"
-        }
-      },
-      "required": [
-        "status"
-      ],
-      "type": "object"
-    },
-    "DropPackageRef": {
-      "additionalProperties": false,
-      "description": "One physical package at a drop, in a stable order the app labels by position (\"Package 1 of 2\"). A package is one shop's portion, so it carries no shop id, name or code, and never may.",
-      "properties": {
-        "fromShopCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "items": {
-          "items": {
-            "$ref": "#/definitions/ManifestLine"
-          },
-          "type": "array"
-        },
-        "packageCode": {
-          "description": "The code on this package's label (`EFY1:<code>`): bag 1's.",
-          "type": "string"
-        },
-        "parcels": {
-          "description": "The package's live bags (\"Bag n of N\"); every step accounts for every bag.",
-          "items": {
-            "$ref": "#/definitions/ParcelDTO"
-          },
-          "type": "array"
-        },
-        "ref": {
-          "type": "string"
-        },
-        "summary": {
-          "$ref": "#/definitions/ClassSummary"
-        }
-      },
-      "required": [
-        "ref",
-        "packageCode",
-        "parcels",
-        "fromShopCount",
-        "items",
-        "summary"
-      ],
-      "type": "object"
-    },
-    "DropStatusRequest": {
-      "additionalProperties": false,
-      "description": "POST /driver/v1/delivery/drops/{dropId}/status.",
-      "properties": {
-        "changeId": {
-          "type": "string"
-        },
-        "to": {
-          "description": "`out_for_delivery` is written only by loading the van.",
-          "enum": [
-            "en_route",
-            "arrived"
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DeliveryFailureReason"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "type": "string"
+          "description": "Failed: why."
         }
       },
       "required": [
-        "to",
-        "changeId"
-      ],
-      "type": "object"
-    },
-    "DropStatusResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "status": {
-          "$ref": "#/definitions/DeliveryDropStatus"
-        }
-      },
-      "required": [
-        "status"
+        "kind",
+        "method",
+        "reason",
+        "at"
       ],
       "type": "object"
     },
     "DutyRequest": {
       "additionalProperties": false,
-      "description": "POST /driver/v1/duty",
+      "description": "POST /driver/v1/duty. Going off duty is refused (409 `route_unfinished`) while the driver has bags on board or an open return stop; with a route not yet started it succeeds and the route goes back to dispatch (135).",
       "properties": {
-        "acknowledgeHeldPackages": {
-          "description": "\"I have seen what I am carrying and I am going off duty anyway.\" Going off duty with packages in the van is refused (409, naming every package) until this is set: a shift cannot end silently on goods.",
-          "type": "boolean"
-        },
         "changeId": {
           "type": "string"
         },
@@ -1074,6 +852,47 @@
       ],
       "type": "object"
     },
+    "FailRequest": {
+      "additionalProperties": false,
+      "description": "`POST /driver/v1/stops/{stopId}/fail`.",
+      "properties": {
+        "changeId": {
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DriverLocationDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "description": "Required for `other`; at most 500.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "photoKey": {
+          "description": "Required unless `other`: the door, from the proof presign.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "$ref": "#/definitions/DeliveryFailureReason"
+        }
+      },
+      "required": [
+        "changeId",
+        "reason"
+      ],
+      "type": "object"
+    },
     "HandoverMethod": {
       "description": "How a package was handed over: scanned from its label, its code typed (a torn label), or ticked by hand.",
       "enum": [
@@ -1090,481 +909,6 @@
         "meet_at_door"
       ],
       "type": "string"
-    },
-    "HistoryDTO": {
-      "additionalProperties": false,
-      "description": "GET /driver/v1/history.",
-      "properties": {
-        "days": {
-          "items": {
-            "$ref": "#/definitions/HistoryDay"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "days"
-      ],
-      "type": "object"
-    },
-    "HistoryDay": {
-      "additionalProperties": false,
-      "properties": {
-        "date": {
-          "type": "string"
-        },
-        "drops": {
-          "items": {
-            "$ref": "#/definitions/HistoryDropRow"
-          },
-          "type": "array"
-        },
-        "runs": {
-          "items": {
-            "$ref": "#/definitions/HistoryRunRow"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "date",
-        "runs",
-        "drops"
-      ],
-      "type": "object"
-    },
-    "HistoryDetailDTO": {
-      "additionalProperties": false,
-      "description": "GET /driver/v1/history/{kind}/{id}.",
-      "properties": {
-        "addressFull": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "failureReason": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/DeliveryFailureReason"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why a drop came back to the hub."
-        },
-        "map": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RunMapDTO"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "A run's map (every stop done), and its window in words."
-        },
-        "orderRef": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "packageCount": {
-          "$ref": "#/definitions/WireInt",
-          "description": "A drop's packages, and the window it was sold."
-        },
-        "packages": {
-          "items": {
-            "$ref": "#/definitions/DropPackageRef"
-          },
-          "type": "array"
-        },
-        "proof": {
-          "anyOf": [
-            {
-              "additionalProperties": false,
-              "properties": {
-                "capturedAt": {
-                  "type": "string"
-                },
-                "mediaRemoved": {
-                  "description": "The file was deleted with the customer's account (122); how and when it was delivered stays.",
-                  "type": "boolean"
-                },
-                "mediaUrl": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "method": {
-                  "$ref": "#/definitions/ProofMethod"
-                },
-                "note": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "method",
-                "mediaUrl",
-                "mediaRemoved",
-                "note",
-                "capturedAt"
-              ],
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "stops": {
-          "description": "For a run: its stops in order, each with how it ended. Absent for a drop.",
-          "items": {
-            "$ref": "#/definitions/HistoryStop"
-          },
-          "type": "array"
-        },
-        "timeline": {
-          "items": {
-            "$ref": "#/definitions/TimelineEntry"
-          },
-          "type": "array"
-        },
-        "window": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "timeline",
-        "proof",
-        "addressFull",
-        "packages"
-      ],
-      "type": "object"
-    },
-    "HistoryDropRow": {
-      "additionalProperties": false,
-      "properties": {
-        "completedAt": {
-          "type": "string"
-        },
-        "customerSuburb": {
-          "type": "string"
-        },
-        "dropId": {
-          "type": "string"
-        },
-        "failureReason": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/DeliveryFailureReason"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Set for a drop that was not delivered (its parcels went back to the hub)."
-        },
-        "orderRef": {
-          "type": "string"
-        },
-        "proofCaptured": {
-          "type": "boolean"
-        },
-        "proofMethod": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/ProofMethod"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "street": {
-          "description": "The street line, how it was handed over, and for a drop that came back, why.",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "dropId",
-        "orderRef",
-        "customerSuburb",
-        "completedAt",
-        "proofCaptured"
-      ],
-      "type": "object"
-    },
-    "HistoryRunRow": {
-      "additionalProperties": false,
-      "properties": {
-        "completedAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "packageCount": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Packages on the run, and a delivery run's window in words."
-        },
-        "runId": {
-          "type": "string"
-        },
-        "stopCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "type": {
-          "$ref": "#/definitions/DriverRunType"
-        },
-        "window": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "runId",
-        "type",
-        "completedAt",
-        "stopCount"
-      ],
-      "type": "object"
-    },
-    "HistoryStop": {
-      "additionalProperties": false,
-      "description": "One stop of a finished run, as History lists it. No money, no customer name.",
-      "properties": {
-        "completedAt": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "failureReason": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/DeliveryFailureReason"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why a drop came back to the hub."
-        },
-        "kind": {
-          "enum": [
-            "shop",
-            "drop",
-            "hub"
-          ],
-          "type": "string"
-        },
-        "proofMethod": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/ProofMethod"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "sequence": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "status": {
-          "enum": [
-            "done",
-            "skipped"
-          ],
-          "type": "string"
-        },
-        "stopId": {
-          "type": "string"
-        },
-        "title": {
-          "description": "The shop's name, the drop's street and suburb, or \"Hub check-in\".",
-          "type": "string"
-        }
-      },
-      "required": [
-        "stopId",
-        "sequence",
-        "kind",
-        "title",
-        "status",
-        "completedAt",
-        "proofMethod"
-      ],
-      "type": "object"
-    },
-    "HubCheckinEffyGroup": {
-      "additionalProperties": false,
-      "description": "The Effy parcels of one check-in that wait for one day and window.",
-      "properties": {
-        "anyTime": {
-          "const": true,
-          "description": "Sold a day with no time.",
-          "type": "boolean"
-        },
-        "count": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "date": {
-          "description": "yyyy-mm-dd (Melbourne) of the window; null for a parcel sold no window.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "dueToday": {
-          "description": "True when these go out today (loaded for a delivery round); false means shelved for a later day. Decided by the server.",
-          "type": "boolean"
-        },
-        "label": {
-          "type": "string"
-        },
-        "windowEnd": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "windowStart": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "date",
-        "windowStart",
-        "windowEnd",
-        "label",
-        "count",
-        "dueToday"
-      ],
-      "type": "object"
-    },
-    "HubCheckinRequest": {
-      "additionalProperties": false,
-      "description": "POST /driver/v1/hub/checkin",
-      "properties": {
-        "changeId": {
-          "type": "string"
-        },
-        "missingParcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelMissing"
-          },
-          "type": "array"
-        },
-        "parcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelHandover"
-          },
-          "type": "array"
-        },
-        "reads": {
-          "items": {
-            "$ref": "#/definitions/LabelReadDTO"
-          },
-          "type": "array"
-        },
-        "runId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "runId",
-        "changeId"
-      ],
-      "type": "object"
-    },
-    "HubCheckinResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "courierCount": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Parcels a courier takes from the hub."
-        },
-        "effyCount": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Parcels Effy delivers, in all and by the day and window each waits for; the driver classifies nothing. `label` is written by the server (\"Today, 4 pm – 6 pm\"). A parcel sold no window has null instants."
-        },
-        "effyGroups": {
-          "items": {
-            "$ref": "#/definitions/HubCheckinEffyGroup"
-          },
-          "type": "array"
-        },
-        "held": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Packages declared not in the van at this check-in, now held for dispatch."
-        },
-        "nextCourierPickupLabel": {
-          "description": "When the courier next collects from the hub, in the server's words; null when no courier parcel or no service.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "scannedTotal": {
-          "$ref": "#/definitions/WireInt"
-        }
-      },
-      "required": [
-        "scannedTotal",
-        "courierCount",
-        "effyCount",
-        "effyGroups"
-      ],
-      "type": "object"
-    },
-    "HubSortInstruction": {
-      "additionalProperties": false,
-      "description": "One package's hub instruction. `label` is the whole line: \"LOAD NOW · Today 4–6 pm\".",
-      "properties": {
-        "kind": {
-          "description": "`load_now` | `shelve` | `courier_bay` (`HubSortKind`), a string on the wire so a new kind cannot break the read; an unknown kind shows the label.",
-          "type": "string"
-        },
-        "label": {
-          "type": "string"
-        },
-        "packageCode": {
-          "type": "string"
-        },
-        "parcelCodes": {
-          "description": "Every bag of this package: each scanned at the hub gets this instruction.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "packageCode",
-        "parcelCodes",
-        "kind",
-        "label"
-      ],
-      "type": "object"
     },
     "InboxArchiveDTO": {
       "additionalProperties": false,
@@ -1833,105 +1177,16 @@
       ],
       "type": "object"
     },
-    "LoadRequest": {
+    "NextRunDTO": {
       "additionalProperties": false,
-      "description": "POST /driver/v1/delivery/runs/{runId}/load: the van is loaded; every staged drop goes out.",
+      "description": "The next run today; null on the wire means \"No more runs today\".",
       "properties": {
-        "changeId": {
-          "type": "string"
-        },
-        "missingParcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelMissing"
-          },
-          "type": "array"
-        },
-        "parcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelHandover"
-          },
-          "type": "array"
-        },
-        "reads": {
-          "items": {
-            "$ref": "#/definitions/LabelReadDTO"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "changeId"
-      ],
-      "type": "object"
-    },
-    "LoadResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "dropsRemoved": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "held": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Packages taken off the run as not loaded, and drops removed because nothing was left."
-        },
-        "loaded": {
-          "$ref": "#/definitions/WireInt",
-          "description": "How many drops this call moved to out for delivery."
-        }
-      },
-      "required": [
-        "loaded"
-      ],
-      "type": "object"
-    },
-    "LoadStep": {
-      "additionalProperties": false,
-      "description": "\"Load the van\": the run, and what goes in it.",
-      "properties": {
-        "dropCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "packageCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "runId": {
+        "runTime": {
           "type": "string"
         }
       },
       "required": [
-        "runId",
-        "packageCount",
-        "dropCount"
-      ],
-      "type": "object"
-    },
-    "ManifestLine": {
-      "additionalProperties": false,
-      "properties": {
-        "included": {
-          "description": "False when the shop supplied none of this line. Shown as \"not included\", never hidden.",
-          "type": "boolean"
-        },
-        "name": {
-          "type": "string"
-        },
-        "orderedQty": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "qty": {
-          "$ref": "#/definitions/WireInt",
-          "description": "The quantity in the bag: what the shop gathered (less than `orderedQty` when part-supplied, 0 when not supplied)."
-        },
-        "temperatureClass": {
-          "$ref": "#/definitions/TemperatureClass"
-        }
-      },
-      "required": [
-        "name",
-        "qty",
-        "orderedQty",
-        "included",
-        "temperatureClass"
+        "runTime"
       ],
       "type": "object"
     },
@@ -2007,91 +1262,6 @@
       ],
       "type": "object"
     },
-    "ParcelMissing": {
-      "additionalProperties": false,
-      "properties": {
-        "note": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "parcelCode": {
-          "type": "string"
-        },
-        "parcelId": {
-          "type": "string"
-        },
-        "reason": {
-          "$ref": "#/definitions/ParcelMissingReason"
-        }
-      },
-      "required": [
-        "reason"
-      ],
-      "type": "object"
-    },
-    "ParcelMissingReason": {
-      "description": "Why a bag was not handed over at a step. `other` needs a note.",
-      "enum": [
-        "not_at_shop",
-        "not_in_van",
-        "not_at_hub",
-        "damaged",
-        "wrong_temperature",
-        "other"
-      ],
-      "type": "string"
-    },
-    "ParcelReturnRequest": {
-      "additionalProperties": false,
-      "description": "POST /driver/v1/delivery/runs/{runId}/return.",
-      "properties": {
-        "changeId": {
-          "type": "string"
-        },
-        "missingParcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelMissing"
-          },
-          "type": "array"
-        },
-        "parcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelHandover"
-          },
-          "type": "array"
-        },
-        "reads": {
-          "items": {
-            "$ref": "#/definitions/LabelReadDTO"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "changeId"
-      ],
-      "type": "object"
-    },
-    "ParcelReturnResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "returned": {
-          "$ref": "#/definitions/WireInt",
-          "description": "How many parcels this call returned; 0 when nothing was left to return."
-        },
-        "roundComplete": {
-          "description": "True when the run is now finished.",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "returned",
-        "roundComplete"
-      ],
-      "type": "object"
-    },
     "ParcelZone": {
       "enum": [
         "ambient",
@@ -2100,42 +1270,9 @@
       ],
       "type": "string"
     },
-    "ParcelsToReturn": {
-      "additionalProperties": false,
-      "description": "What a driver still has to bring back to the hub from a delivery run's failed drops.",
-      "properties": {
-        "count": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "orders": {
-          "description": "Order numbers only: no address, no customer.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "parcels": {
-          "description": "Each parcel for the Return to hub screen: its ref, where it was for and why it came back.",
-          "items": {
-            "$ref": "#/definitions/ReturnParcel"
-          },
-          "type": "array"
-        },
-        "runId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "runId",
-        "count",
-        "orders",
-        "parcels"
-      ],
-      "type": "object"
-    },
     "ParcelsUnaccountedProblem": {
       "additionalProperties": false,
-      "description": "The 409 when a live bag was neither handed over nor declared missing.",
+      "description": "The 409 when a pickup leaves a live bag neither scanned nor reported missing.",
       "properties": {
         "detail": {
           "type": "string"
@@ -2172,6 +1309,97 @@
         "type",
         "detail",
         "parcels"
+      ],
+      "type": "object"
+    },
+    "PickupBagDTO": {
+      "additionalProperties": false,
+      "description": "A bag a pickup expects. `state` follows its hand-overs on this route.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "orderNumber": {
+          "type": "string"
+        },
+        "parcelId": {
+          "type": "string"
+        },
+        "state": {
+          "description": "`to_pick_up` | `with_driver` | `missing`.",
+          "type": "string"
+        },
+        "storage": {
+          "$ref": "#/definitions/ParcelZone"
+        }
+      },
+      "required": [
+        "parcelId",
+        "code",
+        "orderNumber",
+        "storage",
+        "state"
+      ],
+      "type": "object"
+    },
+    "PickupMissingDTO": {
+      "additionalProperties": false,
+      "properties": {
+        "parcelId": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/definitions/PickupMissingReason"
+        }
+      },
+      "required": [
+        "parcelId",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "PickupMissingReason": {
+      "description": "Why a bag a pickup expects is not here.",
+      "enum": [
+        "not_found",
+        "damaged"
+      ],
+      "type": "string"
+    },
+    "PickupRequest": {
+      "additionalProperties": false,
+      "description": "`POST /driver/v1/stops/{stopId}/pickup`. Every expected bag is scanned (now or earlier at this stop) or listed missing, else 409 `parcels_unaccounted`. A missing bag takes its whole order off the route.",
+      "properties": {
+        "changeId": {
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DriverLocationDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/definitions/PickupMissingDTO"
+          },
+          "type": "array"
+        },
+        "reads": {
+          "items": {
+            "$ref": "#/definitions/LabelReadDTO"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "changeId",
+        "reads",
+        "missing"
       ],
       "type": "object"
     },
@@ -2241,7 +1469,7 @@
     },
     "ProofPresignRequest": {
       "additionalProperties": false,
-      "description": "POST /driver/v1/delivery/drops/{dropId}/proof/presign.",
+      "description": "POST /driver/v1/stops/{stopId}/proof/presign: a photo or signature for a drop, or the photo of a failed one.",
       "properties": {
         "changeId": {
           "type": "string"
@@ -2276,64 +1504,6 @@
       ],
       "type": "object"
     },
-    "ProofRequest": {
-      "additionalProperties": false,
-      "description": "POST /driver/v1/delivery/drops/{dropId}/proof.",
-      "properties": {
-        "changeId": {
-          "type": "string"
-        },
-        "code": {
-          "type": "string"
-        },
-        "mediaKey": {
-          "type": "string"
-        },
-        "method": {
-          "$ref": "#/definitions/ProofMethod"
-        },
-        "missingParcels": {
-          "items": {
-            "$ref": "#/definitions/ParcelMissing"
-          },
-          "type": "array"
-        },
-        "note": {
-          "type": "string"
-        },
-        "parcels": {
-          "description": "Every bag of the drop, handed over or declared missing (`ParcelStepFields`).",
-          "items": {
-            "$ref": "#/definitions/ParcelHandover"
-          },
-          "type": "array"
-        },
-        "reads": {
-          "items": {
-            "$ref": "#/definitions/LabelReadDTO"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "method",
-        "changeId"
-      ],
-      "type": "object"
-    },
-    "ProofResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "status": {
-          "const": "delivered",
-          "type": "string"
-        }
-      },
-      "required": [
-        "status"
-      ],
-      "type": "object"
-    },
     "ReadMethod": {
       "description": "How a read was made. A bag ticked by hand is not a read: it is a hand-over with method `manual`.",
       "enum": [
@@ -2356,488 +1526,36 @@
       ],
       "type": "string"
     },
-    "ReturnParcel": {
+    "RouteVanDTO": {
       "additionalProperties": false,
       "properties": {
-        "packageCode": {
-          "type": "string"
+        "chilled": {
+          "type": "boolean"
         },
-        "parcels": {
-          "description": "The package's live bags (\"Bag n of N\"); every step accounts for every bag.",
-          "items": {
-            "$ref": "#/definitions/ParcelDTO"
-          },
-          "type": "array"
+        "frozen": {
+          "type": "boolean"
         },
-        "place": {
-          "description": "\"8 Scotchmer St, Fitzroy North\".",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "reason": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/DeliveryFailureReason"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "ref": {
+        "registration": {
           "type": "string"
         }
       },
       "required": [
-        "ref",
-        "packageCode",
-        "parcels",
-        "place",
-        "reason"
-      ],
-      "type": "object"
-    },
-    "RoundOpening": {
-      "additionalProperties": false,
-      "description": "When a round opens. Sent only for a round not yet open (the server judges by its own clock), so a wrong phone clock cannot lock an open round.",
-      "properties": {
-        "at": {
-          "description": "The instant, ISO 8601, which the app's clock is compared with to unlock by itself.",
-          "type": "string"
-        },
-        "label": {
-          "description": "The same moment in words, Melbourne time. The app never formats a time.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "at",
-        "label"
-      ],
-      "type": "object"
-    },
-    "RunMapDTO": {
-      "additionalProperties": false,
-      "properties": {
-        "hub": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RunMapPoint"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The hub's point, where \"Navigate to the hub\" goes."
-        },
-        "stops": {
-          "description": "In route order: a collection run ends at the hub, a delivery run starts there.",
-          "items": {
-            "$ref": "#/definitions/RunMapStop"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "stops",
-        "hub"
-      ],
-      "type": "object"
-    },
-    "RunMapPoint": {
-      "additionalProperties": false,
-      "description": "The run map, decorative: where a run's stops roughly are, for a small schematic. A stop's point is its postcode's place (never a geocoded address or a device position); the hub's is its own. Nothing that orders or assigns work reads it. Stops with no point are left out.",
-      "properties": {
-        "lat": {
-          "type": "number"
-        },
-        "lng": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "lat",
-        "lng"
-      ],
-      "type": "object"
-    },
-    "RunMapStop": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "enum": [
-            "shop",
-            "customer",
-            "hub"
-          ],
-          "type": "string"
-        },
-        "n": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/WireInt"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The stop's number in the run's list; null for the hub."
-        },
-        "point": {
-          "$ref": "#/definitions/RunMapPoint"
-        },
-        "status": {
-          "enum": [
-            "done",
-            "next",
-            "todo"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "n",
-        "kind",
-        "status",
-        "point"
-      ],
-      "type": "object"
-    },
-    "TemperatureClass": {
-      "description": "How an item must be carried, in the driver's words (the catalogue's `ambient` is shown \"Normal\").",
-      "enum": [
-        "frozen",
+        "registration",
         "chilled",
-        "normal"
+        "frozen"
+      ],
+      "type": "object"
+    },
+    "StopStatus": {
+      "description": "`pending` → `arrived` → `done`; a drop may end `failed`; a drop or pickup taken off the route is `removed`.",
+      "enum": [
+        "pending",
+        "arrived",
+        "done",
+        "failed",
+        "removed"
       ],
       "type": "string"
-    },
-    "TimelineEntry": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "status",
-        "at"
-      ],
-      "type": "object"
-    },
-    "TodayDTO": {
-      "additionalProperties": false,
-      "description": "GET /driver/v1/today",
-      "properties": {
-        "active": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/TodayItemRef"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "activeRunId": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "changedNote": {
-          "description": "What dispatch changed on the current round while under way (\"Added 2 drops\"); null when nothing. Shown until dismissed.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "deadlineAt": {
-          "description": "The current round's deadline; `null` only with no current round.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "dueLabel": {
-          "description": "The deadline in words, Melbourne time (\"2 pm\", \"tomorrow 11 am\").",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "loadStep": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/LoadStep"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The current run is an open delivery run not yet loaded: loading is next, `active` is null, and no drop can be done before it."
-        },
-        "map": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RunMapDTO"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "opening": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RoundOpening"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "When the current round opens; `null` means open (or none). Work is assigned as soon as a driver can take it; its actions are refused until it opens (409 `round_not_open`, with `opensAt` and `opensLabel` as field issues)."
-        },
-        "phase": {
-          "$ref": "#/definitions/DriverPhase"
-        },
-        "progress": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/TodayProgress"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Progress through the current round, and its map."
-        },
-        "remainingCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "stage": {
-          "description": "The current run's stage (`RunStage`) and its words (\"Collecting 2 of 5\").",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "stageLabel": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "toReturn": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/ParcelsToReturn"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The current round's parcels still to return to the hub; when that is all that is left, `active` is null and this is shown."
-        },
-        "upNext": {
-          "items": {
-            "$ref": "#/definitions/TodayItemRef"
-          },
-          "type": "array"
-        },
-        "upcoming": {
-          "description": "The driver's other unfinished rounds, soonest first.",
-          "items": {
-            "$ref": "#/definitions/UpcomingRound"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "phase",
-        "activeRunId",
-        "active",
-        "upNext",
-        "remainingCount",
-        "opening",
-        "deadlineAt",
-        "dueLabel",
-        "upcoming"
-      ],
-      "type": "object"
-    },
-    "TodayItemRef": {
-      "additionalProperties": false,
-      "description": "A compact reference to the active or queued work item on the home. `hub_checkin` keeps a finished collection round reachable until it is checked in.",
-      "properties": {
-        "coldCount": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Packages holding chilled or frozen goods."
-        },
-        "deliveryWindow": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/DeliveryWindow"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "handover": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/HandoverPreference"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "collection_stop",
-            "delivery_drop",
-            "hub_checkin"
-          ],
-          "type": "string"
-        },
-        "packageCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "place": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "runId": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "street": {
-          "description": "What the Today card and its \"Up next\" rows show:\n- `street`: a drop's street line (\"12 Lygon St\"), the card's title; null for a shop or the hub.\n- `place`: the rest in one line, a shop's full address or a drop's \"Carlton VIC 3053\".",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "subtitle": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "title": {
-          "type": "string"
-        },
-        "window": {
-          "description": "A drop's window, in the server's words, and its instants (for \"Due now\" / \"Late\").",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "kind",
-        "id",
-        "runId",
-        "title",
-        "subtitle",
-        "status"
-      ],
-      "type": "object"
-    },
-    "TodayProgress": {
-      "additionalProperties": false,
-      "description": "How far through the current round the driver is. Counts only.",
-      "properties": {
-        "delivered": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "done": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Shops collected (collection) or drops finished (delivery)."
-        },
-        "notDelivered": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "packagesInVan": {
-          "$ref": "#/definitions/WireInt",
-          "description": "Collection: packages picked up so far / still to pick up."
-        },
-        "packagesToLoad": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "total": {
-          "$ref": "#/definitions/WireInt"
-        }
-      },
-      "required": [
-        "done",
-        "total"
-      ],
-      "type": "object"
-    },
-    "UpcomingRound": {
-      "additionalProperties": false,
-      "description": "A round the driver holds besides the current one.",
-      "properties": {
-        "deadlineAt": {
-          "type": "string"
-        },
-        "dueLabel": {
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "collection",
-            "delivery"
-          ],
-          "type": "string"
-        },
-        "opening": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/RoundOpening"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "`null` = open now."
-        },
-        "packageCount": {
-          "$ref": "#/definitions/WireInt"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "stopCount": {
-          "$ref": "#/definitions/WireInt"
-        }
-      },
-      "required": [
-        "runId",
-        "kind",
-        "opening",
-        "deadlineAt",
-        "dueLabel",
-        "stopCount",
-        "packageCount"
-      ],
-      "type": "object"
     },
     "VehicleCheckAnswer": {
       "enum": [
@@ -2914,6 +1632,23 @@
       ],
       "type": "object"
     },
+    "WarehousePlaceDTO": {
+      "additionalProperties": false,
+      "description": "The words a driver reads for a warehouse: its name and street address.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "address"
+      ],
+      "type": "object"
+    },
     "WireInt": {
       "description": "A whole number on the wire. A plain `number` becomes a Kotlin `Double` and sends `1.0`; this makes the schema say `\"integer\"` (a Kotlin `Long`). Use it for every count, quantity, limit and revision.",
       "type": "integer"
@@ -2921,59 +1656,29 @@
   },
   "description": "Codegen entry only. Every field forces a type into the schema.",
   "properties": {
+    "arriveRequest": {
+      "$ref": "#/definitions/ArriveRequest"
+    },
     "avatarRequest": {
       "$ref": "#/definitions/AvatarRequest"
     },
-    "collectRequest": {
-      "$ref": "#/definitions/CollectRequest"
+    "deliverProof": {
+      "$ref": "#/definitions/DeliverProofDTO"
     },
-    "collectResponse": {
-      "$ref": "#/definitions/CollectResponse"
+    "deliverRequest": {
+      "$ref": "#/definitions/DeliverRequest"
     },
-    "collectionIssue": {
-      "$ref": "#/definitions/CollectionIssueRequest"
+    "deliveryInstructions": {
+      "$ref": "#/definitions/DeliveryInstructionsDTO"
     },
-    "collectionPackage": {
-      "$ref": "#/definitions/CollectionPackage"
+    "dropAddress": {
+      "$ref": "#/definitions/DropAddressDTO"
     },
-    "collectionRun": {
-      "$ref": "#/definitions/DriverCollectionRunDTO"
+    "dropBag": {
+      "$ref": "#/definitions/DropBagDTO"
     },
-    "collectionStop": {
-      "$ref": "#/definitions/CollectionStopSummary"
-    },
-    "collectionStopDetail": {
-      "$ref": "#/definitions/CollectionStopDTO"
-    },
-    "contactRequest": {
-      "$ref": "#/definitions/ContactRequest"
-    },
-    "contactResponse": {
-      "$ref": "#/definitions/ContactResponse"
-    },
-    "deliveryDrop": {
-      "$ref": "#/definitions/DeliveryDropDTO"
-    },
-    "deliveryDropSummary": {
-      "$ref": "#/definitions/DeliveryDropSummary"
-    },
-    "deliveryRun": {
-      "$ref": "#/definitions/DeliveryRunDTO"
-    },
-    "dropFailRequest": {
-      "$ref": "#/definitions/DropFailRequest"
-    },
-    "dropFailResponse": {
-      "$ref": "#/definitions/DropFailResponse"
-    },
-    "dropPackage": {
-      "$ref": "#/definitions/DropPackageRef"
-    },
-    "dropStatusRequest": {
-      "$ref": "#/definitions/DropStatusRequest"
-    },
-    "dropStatusResponse": {
-      "$ref": "#/definitions/DropStatusResponse"
+    "dropOutcome": {
+      "$ref": "#/definitions/DropOutcomeDTO"
     },
     "dutyRequest": {
       "$ref": "#/definitions/DutyRequest"
@@ -2981,26 +1686,17 @@
     "dutyResponse": {
       "$ref": "#/definitions/DutyResponse"
     },
+    "failRequest": {
+      "$ref": "#/definitions/FailRequest"
+    },
     "history": {
-      "$ref": "#/definitions/HistoryDTO"
+      "$ref": "#/definitions/DriverHistoryDTO"
     },
     "historyDay": {
-      "$ref": "#/definitions/HistoryDay"
+      "$ref": "#/definitions/DriverHistoryDayDTO"
     },
-    "historyDetail": {
-      "$ref": "#/definitions/HistoryDetailDTO"
-    },
-    "historyDrop": {
-      "$ref": "#/definitions/HistoryDropRow"
-    },
-    "historyRun": {
-      "$ref": "#/definitions/HistoryRunRow"
-    },
-    "hubCheckinRequest": {
-      "$ref": "#/definitions/HubCheckinRequest"
-    },
-    "hubCheckinResponse": {
-      "$ref": "#/definitions/HubCheckinResponse"
+    "historyStop": {
+      "$ref": "#/definitions/DriverHistoryStopDTO"
     },
     "inboxArchive": {
       "$ref": "#/definitions/InboxArchiveDTO"
@@ -3023,20 +1719,17 @@
     "labelRead": {
       "$ref": "#/definitions/LabelReadDTO"
     },
-    "loadRequest": {
-      "$ref": "#/definitions/LoadRequest"
-    },
-    "loadResponse": {
-      "$ref": "#/definitions/LoadResponse"
-    },
-    "loadStep": {
-      "$ref": "#/definitions/LoadStep"
-    },
-    "manifestLine": {
-      "$ref": "#/definitions/ManifestLine"
+    "location": {
+      "$ref": "#/definitions/DriverLocationDTO"
     },
     "me": {
       "$ref": "#/definitions/DriverMeDTO"
+    },
+    "meRoute": {
+      "$ref": "#/definitions/DriverMeRouteDTO"
+    },
+    "nextRun": {
+      "$ref": "#/definitions/NextRunDTO"
     },
     "notificationRead": {
       "$ref": "#/definitions/NotificationReadResponseDTO"
@@ -3047,17 +1740,17 @@
     "parcelHandover": {
       "$ref": "#/definitions/ParcelHandover"
     },
-    "parcelMissing": {
-      "$ref": "#/definitions/ParcelMissing"
-    },
-    "parcelReturnRequest": {
-      "$ref": "#/definitions/ParcelReturnRequest"
-    },
-    "parcelReturnResponse": {
-      "$ref": "#/definitions/ParcelReturnResponse"
-    },
     "parcelsUnaccounted": {
       "$ref": "#/definitions/ParcelsUnaccountedProblem"
+    },
+    "pickupBag": {
+      "$ref": "#/definitions/PickupBagDTO"
+    },
+    "pickupMissing": {
+      "$ref": "#/definitions/PickupMissingDTO"
+    },
+    "pickupRequest": {
+      "$ref": "#/definitions/PickupRequest"
     },
     "problem": {
       "$ref": "#/definitions/ProblemJSON"
@@ -3068,41 +1761,23 @@
     "proofPresignResponse": {
       "$ref": "#/definitions/ProofPresignResponse"
     },
-    "proofRequest": {
-      "$ref": "#/definitions/ProofRequest"
+    "route": {
+      "$ref": "#/definitions/DriverRouteDTO"
     },
-    "proofResponse": {
-      "$ref": "#/definitions/ProofResponse"
+    "routeHistory": {
+      "$ref": "#/definitions/DriverRouteHistoryDTO"
     },
-    "returnParcel": {
-      "$ref": "#/definitions/ReturnParcel"
+    "routeSummary": {
+      "$ref": "#/definitions/DriverRouteSummaryDTO"
     },
-    "roundOpening": {
-      "$ref": "#/definitions/RoundOpening"
+    "routeToday": {
+      "$ref": "#/definitions/DriverRouteTodayDTO"
     },
-    "runMap": {
-      "$ref": "#/definitions/RunMapDTO"
+    "routeVan": {
+      "$ref": "#/definitions/RouteVanDTO"
     },
-    "runMapPoint": {
-      "$ref": "#/definitions/RunMapPoint"
-    },
-    "runMapStop": {
-      "$ref": "#/definitions/RunMapStop"
-    },
-    "timelineEntry": {
-      "$ref": "#/definitions/TimelineEntry"
-    },
-    "today": {
-      "$ref": "#/definitions/TodayDTO"
-    },
-    "todayItem": {
-      "$ref": "#/definitions/TodayItemRef"
-    },
-    "todayProgress": {
-      "$ref": "#/definitions/TodayProgress"
-    },
-    "upcomingRound": {
-      "$ref": "#/definitions/UpcomingRound"
+    "stop": {
+      "$ref": "#/definitions/DriverStopDTO"
     },
     "vehicleCheckEntry": {
       "$ref": "#/definitions/VehicleCheckEntry"
@@ -3115,6 +1790,9 @@
     },
     "vehicleCheckState": {
       "$ref": "#/definitions/DriverVehicleCheckState"
+    },
+    "warehousePlace": {
+      "$ref": "#/definitions/WarehousePlaceDTO"
     }
   },
   "required": [
@@ -3126,60 +1804,41 @@
     "inboxArchiveRequest",
     "inboxArchive",
     "me",
+    "meRoute",
     "avatarRequest",
     "dutyRequest",
     "dutyResponse",
-    "today",
-    "todayItem",
-    "upcomingRound",
-    "roundOpening",
-    "collectionRun",
-    "collectionStop",
-    "collectionStopDetail",
-    "collectionPackage",
-    "manifestLine",
-    "collectRequest",
-    "collectResponse",
-    "collectionIssue",
-    "hubCheckinRequest",
-    "hubCheckinResponse",
-    "deliveryRun",
-    "deliveryDropSummary",
-    "deliveryDrop",
-    "dropPackage",
-    "dropStatusRequest",
-    "dropStatusResponse",
+    "routeToday",
+    "nextRun",
+    "route",
+    "routeVan",
+    "routeSummary",
+    "stop",
+    "warehousePlace",
+    "dropAddress",
+    "deliveryInstructions",
+    "pickupBag",
+    "dropBag",
+    "dropOutcome",
+    "location",
+    "arriveRequest",
+    "pickupRequest",
+    "pickupMissing",
+    "deliverRequest",
+    "deliverProof",
+    "failRequest",
     "proofPresignRequest",
     "proofPresignResponse",
-    "proofRequest",
-    "proofResponse",
-    "dropFailRequest",
-    "dropFailResponse",
-    "parcelReturnRequest",
-    "parcelReturnResponse",
-    "loadRequest",
-    "loadResponse",
-    "runMap",
-    "runMapPoint",
-    "runMapStop",
-    "todayProgress",
-    "returnParcel",
-    "contactRequest",
-    "contactResponse",
     "history",
     "historyDay",
-    "historyRun",
-    "historyDrop",
-    "historyDetail",
-    "timelineEntry",
+    "routeHistory",
+    "historyStop",
     "vehicleCheckState",
     "vehicleCheckEntry",
     "vehicleCheckRequest",
     "vehicleCheckResponse",
-    "loadStep",
     "parcel",
     "parcelHandover",
-    "parcelMissing",
     "labelRead",
     "parcelsUnaccounted",
     "problem"

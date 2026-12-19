@@ -112,6 +112,14 @@ locals {
       threshold = 1
       stops     = "130 - staff are no longer emailed about card disputes or reminded before a deadline (the card-dispute-opened alarm still fires). Check back-office > Orders > Disputes by hand until it is fixed."
     }
+    # 135 - the run planner (every minute).
+    runs-planner = {
+      function  = "effy-edge-fleet-${var.env}-runsPlanner"
+      period    = 300
+      periods   = 1
+      threshold = 3
+      stops     = "135 - the run planner is failing: runs are not being planned at their times, so packed orders are not put on drivers' routes. Dispatch shows each run's state; a run that could not be planned can be planned with Plan now."
+    }
     # 131 - a departed driver's data.
     driver-retention = {
       function  = "effy-edge-fleet-${var.env}-driverRetention"

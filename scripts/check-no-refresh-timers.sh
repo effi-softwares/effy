@@ -10,8 +10,7 @@
 # apps/shop-web/src/features/today/useNow.ts re-words "3 minutes ago"; reads nothing
 # apps/back-office/src/features/overview/useNow.ts moves the Overview's Now line; reads nothing
 # apps/shop-web/src/lib/pwa.ts checks for a new app version, not for data
-# …/driver/…/delivery/presentation/WindowLine.kt re-words a delivery window; reads nothing
-# …/driver/…/core/presentation/OpensLine.kt notices a round's opening time arrive; reads nothing
+# …/driver/…/today/presentation/TodayViewModel.kt sends the driver's location on duty (135); reads nothing
 # packages/mobile-kit/common/live/ the live client itself (keep-alive, backoff, epoch)
 # packages/web-kit/src/live/ likewise
 set -euo pipefail

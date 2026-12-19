@@ -14,7 +14,7 @@ import kotlinx.serialization.json.jsonObject
  */
 sealed interface DriverDestination {
     data object Today : DriverDestination
-    data class Run(val runId: String) : DriverDestination
+    data class Route(val routeId: String) : DriverDestination
     data object Account : DriverDestination
 }
 
@@ -36,7 +36,7 @@ private fun driverDestinationOf(obj: JsonObject): DriverDestination? {
         (obj[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
     return when (text("kind")) {
         "today" -> DriverDestination.Today
-        "run" -> text("runId")?.let { DriverDestination.Run(it) }
+        "route" -> text("routeId")?.let { DriverDestination.Route(it) }
         "account" -> DriverDestination.Account
         else -> null
     }

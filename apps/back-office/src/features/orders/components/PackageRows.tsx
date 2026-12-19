@@ -113,14 +113,6 @@ function PackageRow({ pkg, highlight }: { pkg: OrderPackage; highlight?: { parce
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
           <dt className="text-muted-foreground">Arrived</dt>
           <dd className="tabular-nums">{formatDate(pkg.arrival.arrivedAt)}</dd>
-          <dt className="text-muted-foreground">Recorded</dt>
-          <dd>
-            {pkg.arrival.source === "driver_proof"
-              ? "By an Effy driver, with proof"
-              : pkg.arrival.source === "staff_recorded"
-                ? "By back-office"
-                : "Reported by the carrier"}
-          </dd>
           {pkg.arrival.proof ? <ProofRows proof={pkg.arrival.proof} /> : null}
         </dl>
       ) : null}

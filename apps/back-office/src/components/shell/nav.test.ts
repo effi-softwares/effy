@@ -62,6 +62,7 @@ describe("back-office sidebar - who sees what", () => {
       "days",
       "pricing",
       "coverage",
+      "routing",
       "order-rules",
       "points",
       "notifications",

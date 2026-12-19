@@ -15,6 +15,7 @@ const pkg: OrderPackage = {
   subtotalAmount: "20.00",
   deliveredBy: "effy",
   arrival: null,
+  driverName: null,
   milestones: [],
   cantSupply: null,
   courier: null,
@@ -137,7 +138,7 @@ describe("PackageRows - pilot fix 23, the delivery proof", () => {
   const show = (proof: NonNullable<OrderPackage["arrival"]>["proof"]) =>
     render(
       <PackageRows
-        packages={[{ ...pkg, status: "delivered", arrival: { arrivedAt: "2026-11-30T05:12:00Z", source: "driver_proof", recordedBySub: null, note: null, proof } }]}
+        packages={[{ ...pkg, status: "delivered", arrival: { arrivedAt: "2026-11-30T05:12:00Z", proof } }]}
       />,
     )
 

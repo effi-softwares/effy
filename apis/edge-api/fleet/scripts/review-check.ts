@@ -3,8 +3,8 @@
 // what the reviewer will see first:
 //
 //   customer - password sign-in; /customer/v1/me; points to pay with; a saved address Effy delivers to.
-//   drivers  - each of the set's two drivers signs in with the set's ONE code; /driver/v1/me; /driver/v1/today has work,
-//              and it is open now.
+//   drivers  - each of the set's two drivers signs in with the set's ONE code; /driver/v1/me; /driver/v1/route has a demo
+//              route (135) at the set's own demo warehouse.
 //   phone    - (129 A) "Set up as an Effy phone" with the set's setup code, from a new key, as the app does; its "Who's
 //              driving?" offers exactly the set's two drivers - never the other set's, never a real driver. Then that test
 //              phone is removed again (as back-office's Remove would), so checks never fill the set's ten review phones.
@@ -24,7 +24,7 @@ import {
   type CustomerPointsDTO,
   type ReviewSet,
   type RosterResponse,
-  type TodayDTO,
+  type DriverRouteTodayDTO,
 } from "@effy/shared-types";
 
 import { view } from "../src/review/repository";
@@ -69,13 +69,12 @@ async function checkDriver(slot: string, email: string, code: string): Promise<v
   const me = await api(`/driver/v1/me`, t.accessToken);
   if (me.status !== 200) return bad(slot, `GET /driver/v1/me answered ${me.status}`);
   ok(slot, "account opens");
-  const today = await api<TodayDTO>(`/driver/v1/today`, t.accessToken);
-  if (today.status !== 200) return bad(slot, `GET /driver/v1/today answered ${today.status}`);
-  const d = today.body;
-  if (d.phase === "idle") return bad(slot, "Today has no work (the upkeep builds a demo set within a minute; try again)");
-  if (d.opening) return bad(slot, `work is there but not open until ${d.opening.label}`);
-  const what = d.stageLabel ?? d.active?.title ?? (d.loadStep ? "load the van" : "work");
-  ok(slot, `${d.phase} work open now - ${what}${d.dueLabel ? `, due ${d.dueLabel}` : ""}`);
+  const today = await api<DriverRouteTodayDTO>(`/driver/v1/route`, t.accessToken);
+  if (today.status !== 200) return bad(slot, `GET /driver/v1/route answered ${today.status}`);
+  const route = today.body.current;
+  if (!route) return bad(slot, "no demo route (the upkeep builds one within a minute once the driver holds a van - make seed-fleet; try again)");
+  const pickup = route.stops.find((s) => s.kind === "pickup");
+  ok(slot, `demo route ${route.number}: ${route.drops} drops, first pickup ${pickup?.warehouse?.name ?? "?"}`);
 }
 
 async function checkPhone(set: ReviewSet, code: string): Promise<void> {

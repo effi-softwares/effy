@@ -1,6 +1,6 @@
 // Driver notifications, written through the one writer in the same transaction as the change (109). This is the one
-// place fleet tells a driver anything (123 R9). 133: the run notices went with the hub-and-spoke rounds; spec C brings
-// route notices back.
+// place fleet tells a driver anything (123 R9). Route notices (135) are told by the route writer itself
+// (`@effy/edge-shared/routing`), in the transaction that plans, changes or ends the route.
 
 import type { Queryable } from "@effy/edge-shared";
 import { notify, type DriverOutcome, type NotificationType } from "@effy/edge-shared/notifications";

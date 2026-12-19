@@ -170,7 +170,7 @@ d("notify with a message (112)", () => {
     await expect(
       transact((tx) =>
         notify(tx, {
-          type: "run_assigned", recipients: [{ sub: "x" }], subject: { entityId: "r-1" }, dedupeScope: "s", channels: [],
+          type: "route_assigned", recipients: [{ sub: "x" }], subject: { entityId: "r-1" }, dedupeScope: "s", channels: [],
           message: messageFor("announcement", "driver", id),
         }),
       ),

@@ -151,11 +151,10 @@ private fun SkeletonGroupRows(rows: Int, numbered: Boolean) {
 }
 
 /**
- * A run (collection or delivery) before it reads: the from/finish line, the big window, progress, the map's
- * place, then [listLabel] over numbered rows - the shape both run screens draw.
+ * A route before it reads: its line, progress, then [listLabel] over numbered rows - the route screen's shape.
  */
 @Composable
-fun DriverRunSkeleton(listLabel: String, label: String = "Loading the run") {
+fun DriverRunSkeleton(listLabel: String, label: String = "Loading your route") {
     val type = MaterialTheme.typography
     DriverLoading(label = label) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

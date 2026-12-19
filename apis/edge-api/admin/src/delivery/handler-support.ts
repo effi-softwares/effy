@@ -35,8 +35,9 @@ export async function guard(
 export function mapDeliveryError(err: unknown, scope: RequestScope): APIGatewayProxyStructuredResultV2 {
   if (err instanceof DeliveryError) {
     const status =
-      err.code === "closed_date_exists" ? 409 :
-      err.code === "invalid_settings" || err.code === "closed_date_past" || err.code === "unknown_postcode" ? 422 : 503;
+      err.code === "closed_date_exists" || err.code === "run_time_before_cutoff" ? 409 :
+      err.code === "invalid_settings" || err.code === "closed_date_past" || err.code === "unknown_postcode" ||
+      err.code === "run_times_invalid" || err.code === "postcode_location_unknown" || err.code === "invalid_routing" ? 422 : 503;
     return refused(scope, status, err.code, err.message, { code: err.code, ...(err.detail ?? {}) });
   }
   if (err instanceof SyntaxError) return refused(scope, 400, "invalid_request", "the request body is not JSON", { code: "invalid_request" });

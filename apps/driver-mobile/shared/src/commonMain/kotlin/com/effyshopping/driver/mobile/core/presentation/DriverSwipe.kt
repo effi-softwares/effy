@@ -64,7 +64,7 @@ private val ThumbShape = com.effyshopping.mobile.kit.ui.EffySquircleShape(14.dp)
 
 /**
  * Swipe to confirm (canvas `SwipeConfirm`) - for the acts that commit physical facts about packages
- * (collect a stop, check in at the hub). A blue track and thumb.
+ * (end a shift, hand a phone over). A blue track and thumb.
  *
  * While [working], the thumb stays at the end with a spinner and the track says [workingLabel]; after a while
  * the note says the signal may be weak. When the work ends with the swipe still on screen it was refused, and the

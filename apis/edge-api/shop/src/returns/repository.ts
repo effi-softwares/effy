@@ -1,10 +1,13 @@
 // Returned bags (134 B-12, research R7): bags coming back to the warehouse that packed them after a failed delivery
 // (spec C puts a package in `returning`), scanned in here. Every read goes through the ONE read writer (`recordReads`,
 // surface `shop_web`, step `return`) and every accepted bag through the ONE hand-over writer (`recordHandovers`, step
-// `return`). When every live bag of a package is back, the package is `returned`, in the same transaction.
+// `return`). When every live bag of a package is back, the package is `returned`, in the same transaction - and (135)
+// spec C's one completion runs in it too (`afterReturnScan`): the order moves to its next delivery day when every
+// package is back, a could-not-deliver order's package becomes "Could not deliver", return stops close.
 
 import { query, withTransaction, type Queryable } from "@effy/edge-shared";
 import { recordHandovers, recordReads, resolveCode, type ResolvedParcel } from "@effy/edge-shared/labels";
+import { afterReturnScan, type AfterReturn } from "@effy/edge-shared/routing";
 import type { LabelReadDTO, ReadOutcome } from "@effy/shared-types";
 
 import { appendEvent } from "../fulfillments/repository";
@@ -37,12 +40,19 @@ export interface ScanResult {
   completedPackageId: string | null;
 }
 
+export interface ScanOutcome {
+  results: ScanResult[];
+  /** 135: what the completion did (retried orders, packages to dispose, drivers whose return stops closed). */
+  after: AfterReturn;
+}
+
 export async function scanReturns(
   shopId: string,
   staffId: string,
   changeId: string,
   reads: ReadonlyArray<Partial<LabelReadDTO>>,
-): Promise<ScanResult[]> {
+  now: Date = new Date(),
+): Promise<ScanOutcome> {
   return withTransaction(async (tx) => {
     // Which bags are already back since their package went out again: a repeat scan counts once.
     const alreadyBack = new Set<string>();
@@ -99,6 +109,8 @@ export async function scanReturns(
       }
     }
 
+    const after = await afterReturnScan(tx, [...completed], now);
+
     const out: ScanResult[] = [];
     for (const r of recorded) {
       const bag = r.resolved?.kind === "parcel" ? r.resolved : null;
@@ -115,7 +127,7 @@ export async function scanReturns(
         completedPackageId: bag && completed.has(bag.packageId) ? bag.packageId : null,
       });
     }
-    return out;
+    return { results: out, after };
   });
 }
 
@@ -133,11 +145,15 @@ export interface RecentRow {
   attempt: number;
   returned_at: Date;
   status: string;
+  /** 135: the order reached the attempts limit - its goods are disposed of. */
+  could_not_deliver: boolean;
 }
 
-/** How many times the package went out and came back: its moves to `returning`. */
-const ATTEMPT = `(SELECT count(*)::int FROM public.fulfillment_event fe
-                   WHERE fe.shop_fulfillment_id = sf.id AND fe.event_type = 'state_changed' AND fe.to_status = 'returning')`;
+/**
+ * 135: the order's failed drops (`delivery_attempt`) - a package also comes back without an attempt (a route ended, a
+ * bag missing elsewhere), so its moves to `returning` are not the count.
+ */
+const ATTEMPT = `(SELECT count(*)::int FROM public.delivery_attempt da WHERE da.order_id = sf.order_id)`;
 
 export async function readReturns(shopId: string): Promise<{ coming: ComingRow[]; recent: RecentRow[] }> {
   const [coming, recent] = await Promise.all([
@@ -150,6 +166,7 @@ export async function readReturns(shopId: string): Promise<{ coming: ComingRow[]
     ),
     query<RecentRow>(
       `SELECT sf.id::text AS fulfillment_id, o.order_number, ${ATTEMPT} AS attempt, sf.status,
+              o.could_not_deliver_at IS NOT NULL AS could_not_deliver,
               (SELECT max(fe.occurred_at) FROM public.fulfillment_event fe
                 WHERE fe.shop_fulfillment_id = sf.id AND fe.event_type = 'state_changed' AND fe.to_status = 'returned') AS returned_at
          FROM public.shop_fulfillment sf JOIN public."order" o ON o.id = sf.order_id

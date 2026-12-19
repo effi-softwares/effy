@@ -62,7 +62,7 @@ class ProofOutboxTest {
     @Test fun a_saved_proof_survives_a_restart_and_is_deleted_once_sent() {
         val settings = MapSettings()
         val files = MemoryProofFiles()
-        ProofOutbox(settings, files).add(PendingProof("c1", "d1", "photo", null), byteArrayOf(1, 2))
+        ProofOutbox(settings, files).add(PendingProof("c1", "d1", "deliver", "photo", null), byteArrayOf(1, 2))
 
         val reopened = ProofOutbox(settings, files) // the app was killed and opened again
         assertEquals(listOf("c1"), reopened.pending.value.map { it.changeId })
@@ -76,8 +76,8 @@ class ProofOutboxTest {
 
     @Test fun the_same_proof_is_saved_once() {
         val outbox = ProofOutbox(MapSettings(), MemoryProofFiles())
-        outbox.add(PendingProof("c1", "d1", "photo", null), byteArrayOf(1))
-        outbox.add(PendingProof("c1", "d1", "photo", null), byteArrayOf(1))
+        outbox.add(PendingProof("c1", "d1", "deliver", "photo", null), byteArrayOf(1))
+        outbox.add(PendingProof("c1", "d1", "deliver", "photo", null), byteArrayOf(1))
         assertEquals(1, outbox.pending.value.size)
     }
 }

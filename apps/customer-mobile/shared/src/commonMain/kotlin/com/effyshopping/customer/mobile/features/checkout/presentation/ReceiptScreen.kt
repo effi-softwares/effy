@@ -708,7 +708,7 @@ private fun Section(caption: String, trailing: (@Composable () -> Unit)? = null,
 /** The order's stage as a pill (Order board header). Nothing for a stage this build does not know. */
 private fun stagePill(stage: OrderStage): Pair<String, EffyStatusKind>? = when (stage) {
     OrderStage.Delivered -> OrderStageWords.of(stage)!!.label to EffyStatusKind.Done
-    OrderStage.AttemptFailed -> OrderStageWords.of(stage)!!.label to EffyStatusKind.Problem
+    OrderStage.AttemptFailed, OrderStage.CouldNotDeliver -> OrderStageWords.of(stage)!!.label to EffyStatusKind.Problem
     OrderStage.Unknown -> null
     else -> OrderStageWords.of(stage)!!.label to EffyStatusKind.InProgress
 }
@@ -725,7 +725,7 @@ private fun OrderTracker(stage: OrderStage, tracking: List<String>, modifier: Mo
     val current = OrderStageWords.step(stage)
     val words = when {
         current < 0 -> null
-        stage == OrderStage.AttemptFailed || stage == OrderStage.SentByCourier -> OrderStageWords.of(stage)
+        stage == OrderStage.AttemptFailed || stage == OrderStage.CouldNotDeliver || stage == OrderStage.SentByCourier -> OrderStageWords.of(stage)
         else -> OrderStageWords.of(steps[current])
     }
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(EffySpacing.s)) {

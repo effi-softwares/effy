@@ -78,12 +78,12 @@ configValue("WEB_SITE_HOST")?.trim()?.let { host ->
     if (host.contains("/") || host.contains(":")) throw GradleException("WEB_SITE_HOST is a host only (dev.effyshopping.com), not a URL: $host")
 }
 
-// DISPATCH_PHONE / HUB_DESK_PHONE are the Help screen's contacts. They are real-world identifiers a
-// driver will dial, so they are operator-supplied and have no default: left blank, the app says the
+// DISPATCH_PHONE is the Help screen's contact. It is a real-world identifier a
+// driver will dial, so it is operator-supplied and has no default: left blank, the app says the
 // contact is not set up rather than showing a number nobody chose. (The handbook is on the website.)
 val optionalKeys = listOf(
     "POSTHOG_KEY", "POSTHOG_HOST", "TELEMETRY_ENABLED",
-    "DISPATCH_PHONE", "HUB_DESK_PHONE",
+    "DISPATCH_PHONE",
 )
 
 // 121: the ANDROID version, from version.properties (`make cm-apk` / `dm-apk` raise it). The update check compares

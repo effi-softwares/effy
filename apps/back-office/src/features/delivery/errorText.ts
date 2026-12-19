@@ -20,6 +20,10 @@ const SETTINGS_COPY: Record<string, string> = {
   closed_date_exists: "That date is already closed.",
   closed_date_past: "A day that has passed can't be closed.",
   settings_missing: "The delivery settings are missing. Ask an engineer to seed them.",
+  // 135
+  run_times_invalid: "Add 1 to 8 different run times, like 13:00.",
+  run_time_before_cutoff: "Every run time must be after the cut-off - move the run or the cut-off.",
+  invalid_routing: "Check the routing settings - each value has its range.",
 }
 
 /** The words for each refused setting (the server's field names; its messages are never shown). */
@@ -32,6 +36,7 @@ const FIELD_COPY: Record<string, string> = {
   courierOffered: "Say whether courier delivery is on.",
   courierEstimate: 'Say what customers are told, in 1 to 80 characters, like "usually 3-5 business days".',
   vehicleCheckRequired: "Say whether the vehicle check is required.",
+  runTimes: "Add 1 to 8 different run times, like 13:00.",
   "pricingPoint.latitude": "A latitude between -90 and 90.",
   "pricingPoint.longitude": "A longitude between -180 and 180.",
   "costModel.driverPerHour": "An amount like 36.00.",
@@ -58,6 +63,7 @@ const COVERAGE_COPY: Record<string, string> = {
   invalid_request: "Choose at least one postcode.",
   unknown_postcode: "That isn't a known postcode.",
   distance_out_of_range: "Enter a distance between 0 and 5,000 km.",
+  postcode_location_unknown: "Effy has no location for that postcode, so a driver's route can't reach it. It can't be listed.",
   distance_not_computable:
     "No place in this postcode has a known location, so its distance can't be worked out. Keep the one entered by hand.",
   not_listed: "That postcode is no longer on the list.",

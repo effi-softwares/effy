@@ -7,7 +7,7 @@ import com.effyshopping.driver.mobile.core.error.AppError
  * ViewModels depend on these, not the repository directly (Principle VI).
  */
 
-/** Read the driver's platform record (identity + zone + hub + vehicle + duty). Throws on refusal. */
+/** Read the driver's platform record (identity + vehicle + duty). Throws on refusal. */
 class GetDriverIdentity(private val repository: DriverRepository) {
     suspend operator fun invoke(): Driver = repository.me()
 
@@ -28,20 +28,20 @@ class ChooseAvatar(private val repository: DriverRepository) {
 /** How ending a shift was answered. */
 sealed interface ShiftEnd {
     data object Ended : ShiftEnd
-    /** Packages are still theirs: which. */
-    data class Holding(val items: List<String>) : ShiftEnd
+    /** Bags are still on board (135): the route is finished first. [message] says so. */
+    data class RouteUnfinished(val message: String) : ShiftEnd
     data object Offline : ShiftEnd
     data object Failed : ShiftEnd
 }
 
 /** The shift ends - or does not, and says why. Never assumed: a shift left open keeps being given work. */
 class EndShift(private val repository: DriverRepository) {
-    suspend operator fun invoke(changeId: String, despiteHolding: Boolean): ShiftEnd = try {
-        repository.endShift(changeId, despiteHolding)
+    suspend operator fun invoke(changeId: String): ShiftEnd = try {
+        repository.endShift(changeId)
         ShiftEnd.Ended
     } catch (e: AppException) {
         when (val error = e.error) {
-            is AppError.HoldingPackages -> ShiftEnd.Holding(error.items)
+            is AppError.RouteUnfinished -> ShiftEnd.RouteUnfinished(error.message)
             AppError.Network -> ShiftEnd.Offline
             else -> ShiftEnd.Failed
         }

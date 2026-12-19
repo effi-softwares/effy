@@ -16,27 +16,25 @@ interface Row {
   avatar: string | null;
   has_pin: boolean;
   pin_locked: boolean;
-  /** The first round today, or null. */
-  kind: "collection" | "delivery" | null;
-  at: Date | null;
+  /** Their live route's run time today ("13:00"), "" for a demo route, or null with no live route. */
+  run_time: string | null;
   last_here: Date | null;
   days_ago: number | null;
 }
 
-// A round belongs to today by its window's start, or its deadline when it has no window (a collection run).
+// A driver has work today while they have a live route (one at most: planned or started).
 const PEOPLE = `
   WITH today AS (
-    SELECT DISTINCT ON (r.driver_id) r.driver_id, r.kind, COALESCE(r.window_start_at, r.deadline_at) AS at
-      FROM public.driver_round r
-     WHERE r.status IN ('planned', 'in_progress')
-       AND (COALESCE(r.window_start_at, r.deadline_at) AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date
-     ORDER BY r.driver_id, COALESCE(r.window_start_at, r.deadline_at)
+    SELECT r.driver_id, COALESCE(to_char(dr.run_time, 'HH24:MI'), '') AS run_time
+      FROM public.route r
+      LEFT JOIN public.delivery_run dr ON dr.id = r.run_id
+     WHERE r.status IN ('planned', 'started')
   ), here AS (
     SELECT driver_id, max(started_at) AS last_here FROM public.phone_session
      WHERE phone_id = $1 AND started_at > now() - make_interval(days => $3) GROUP BY driver_id
   )
   SELECT d.id::text AS id, d.name, d.avatar, p.pin_hash IS NOT NULL AS has_pin, p.locked_at IS NOT NULL AS pin_locked,
-         today.kind, today.at, here.last_here,
+         today.run_time, here.last_here,
          (now() AT TIME ZONE $2)::date - (here.last_here AT TIME ZONE $2)::date AS days_ago
     FROM public.driver d
     LEFT JOIN today ON today.driver_id = d.id
@@ -46,14 +44,13 @@ const PEOPLE = `
      -- 129 A, amendment B: a review phone offers its OWN set's drivers, always; any other phone never offers a review driver.
      AND (($4::text IS NOT NULL AND ${reviewSetOfDriverSql("d.id")} = $4::text)
           OR ($4::text IS NULL AND ${realDriverSql("d.id")} AND (today.driver_id IS NOT NULL OR here.driver_id IS NOT NULL)))
-   ORDER BY today.at NULLS LAST, here.last_here DESC NULLS LAST, d.name, d.id`;
+   ORDER BY today.run_time NULLS LAST, here.last_here DESC NULLS LAST, d.name, d.id`;
 
-const clock = (at: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: OPERATING_TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
 const weekday = (at: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: OPERATING_TZ, weekday: "long" }).format(at);
 const dayMonth = (at: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: OPERATING_TZ, day: "numeric", month: "short" }).format(at);
 
 function lineOf(r: Row): string {
-  if (r.kind && r.at) return phoneWords(r.kind === "collection" ? "line.collection" : "line.delivery", { time: clock(r.at) });
+  if (r.run_time !== null) return r.run_time === "" ? phoneWords("line.today") : phoneWords("line.route", { time: r.run_time });
   const days = r.days_ago ?? 0;
   if (!r.last_here || days <= 0) return phoneWords("line.today");
   if (days === 1) return phoneWords("line.yesterday");
@@ -63,8 +60,8 @@ function lineOf(r: Row): string {
 
 async function rows(db: Queryable, phone: Pick<VerifiedPhone, "id" | "reviewSet">): Promise<Row[]> {
   const res = await db.query<Row>(PEOPLE, [phone.id, OPERATING_TZ, ROSTER_RECENT_DAYS, phone.reviewSet]);
-  const today = res.rows.filter((r) => r.kind !== null);
-  const recent = res.rows.filter((r) => r.kind === null).slice(0, ROSTER_RECENT_MAX);
+  const today = res.rows.filter((r) => r.run_time !== null);
+  const recent = res.rows.filter((r) => r.run_time === null).slice(0, ROSTER_RECENT_MAX);
   return [...today, ...recent];
 }
 
@@ -83,7 +80,7 @@ export async function roster(db: Queryable, phone: VerifiedPhone): Promise<Roste
       line: lineOf(r),
       hasPin: r.has_pin,
       pinLocked: r.pin_locked,
-      group: r.kind ? "today" : "recent",
+      group: r.run_time !== null ? "today" : "recent",
     })),
   };
 }

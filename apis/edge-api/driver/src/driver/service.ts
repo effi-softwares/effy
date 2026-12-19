@@ -1,17 +1,11 @@
 // A valid driver-pool token is necessary but not sufficient: the record must exist and be active.
 
-import { CUSTODY_BY_DRIVER, query } from "@effy/edge-shared";
+import { endDuty, withTransaction } from "@effy/edge-shared";
 import { tokenIsEnded } from "@effy/edge-shared/phones";
 import { isOfferedAvatar, type DriverMeDTO, type DutyResponse } from "@effy/shared-types";
 
 import * as repo from "./repository";
 import { DriverAccessError, type DriverRecord } from "./types";
-
-/**
- * 133: there is no hub and no area clearance any more (warehouse model); the driver app keeps its contract until spec C
- * replaces it, so these say so plainly.
- */
-const ALL_AREAS = "All areas";
 
 /**
  * Absent → not_provisioned; anything but `active` → not_active. Names the permitted state, so a new
@@ -32,14 +26,11 @@ export function toMeDTO(record: DriverRecord): DriverMeDTO {
     id: record.id,
     name: record.name,
     workEmail: record.workEmail,
-    zone: ALL_AREAS,
-    hub: null,
-    hubAddress: null,
-    hubPoint: null,
     vehicle: { type: record.vehicleType, plate: record.vehiclePlate },
     dutyStatus: record.dutyStatus,
     vehicleCheck: { state: record.vehicleCheck ?? "none", vehicleLabel: record.vehicleLabel ?? null },
     avatar: record.avatar,
+    route: record.routeStatus ? { status: record.routeStatus } : null,
   };
 }
 
@@ -50,26 +41,11 @@ export async function chooseAvatar(record: DriverRecord, avatar: unknown): Promi
   return { ...record, avatar };
 }
 
-/** Carries the items, not a count, so the driver can go and find them. */
-export class HoldingPackagesError extends Error {
-  constructor(readonly held: HeldPackage[]) {
-    super("driver is still holding packages");
-    this.name = "HoldingPackagesError";
-  }
-}
-
-export interface HeldPackage {
-  packageId: string;
-  orderNumber: string;
-  shopName: string;
-}
-
-export async function setDuty(
-  record: DriverRecord,
-  onDuty: boolean,
-  expectedEndAt?: string | null,
-  acknowledgeHeld = false,
-): Promise<DutyResponse> {
+/**
+ * On duty, or off (135): off is refused while bags are on board (`RouteUnfinishedError`, 409 `route_unfinished`); a
+ * route not yet started goes back to dispatch; the location is forgotten.
+ */
+export async function setDuty(record: DriverRecord, onDuty: boolean, expectedEndAt?: string | null): Promise<DutyResponse> {
   if (onDuty) {
     // Absent or malformed is null, meaning unknown; never an assumed shift length.
     const expected = normaliseExpectedEnd(expectedEndAt);
@@ -81,25 +57,7 @@ export async function setDuty(
       expectedEndAt: fresh?.expectedEndAt ?? null,
     };
   }
-  // A shift may not end silently with goods in the van: the driver must confirm. Picked-up work is
-  // never reclaimed by a sweep, so unspoken it would sit in a parked van.
-  if (!acknowledgeHeld) {
-    const held = await query<{ package_id: string; order_number: string; shop_name: string }>(
-      CUSTODY_BY_DRIVER,
-      [record.id],
-    );
-    if (held.rows.length > 0) {
-      throw new HoldingPackagesError(
-        held.rows.map((r) => ({
-          packageId: r.package_id,
-          orderNumber: r.order_number,
-          shopName: r.shop_name,
-        })),
-      );
-    }
-  }
-
-  await repo.goOffDuty(record.id);
+  await withTransaction((tx) => endDuty(tx, { driverId: record.id }));
   return { dutyStatus: "off_duty", since: null, expectedEndAt: null };
 }
 

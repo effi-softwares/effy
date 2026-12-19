@@ -44,7 +44,6 @@ beforeEach(() => {
   listDrivers.mockResolvedValue(onePage([driver()]))
   getDuty.mockResolvedValue({
     onDuty: [],
-    unassigned: { readyToCollect: 0, readyToDeliver: 0, driversOnDuty: 0 },
   })
 })
 
@@ -109,7 +108,6 @@ describe("DutyPanel - who is on duty", () => {
         {
           driverId: "d-1",
           driverName: "Sam Rivers",
-          zone: null,
           sessionId: "s-1",
           onDutySince: new Date(Date.now() - 3600_000).toISOString(),
           expectedEndAt: null,
@@ -117,7 +115,6 @@ describe("DutyPanel - who is on duty", () => {
           overdue: false,
         },
       ],
-      unassigned: { readyToCollect: 0, readyToDeliver: 0, driversOnDuty: 1 },
     })
     renderScreen()
     expect(await screen.findByText("1 driver")).toBeInTheDocument()

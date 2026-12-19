@@ -21,7 +21,7 @@ const report: HandoverReportDTO = {
   byDriver: [{ driverId: "d1", driverName: "Ada", scan: 5, typed: 1, manual: 0 }],
   byActor: [{ actor: "admin_staff", scan: 2, typed: 0, manual: 0 }],
   refused: [{ outcome: "belongs_elsewhere", surface: "driver_app", count: 3 }],
-  missing: [{ reason: "not_in_van", count: 1 }],
+  missing: [{ reason: "not_found", count: 1 }],
   exceptions: 4,
   exceptionsPer1000: 400,
   disagreements: 1,
@@ -40,7 +40,7 @@ describe("Hand-over report (096 US6)", () => {
     expect(screen.getByText("400")).toBeInTheDocument()
     expect(screen.getByRole("table", { name: "By warehouse" })).toHaveTextContent("Green Grocer")
     expect(screen.getByRole("table", { name: "By warehouse" })).toHaveTextContent("25%")
-    expect(screen.getByRole("table", { name: "By who handed over" })).toHaveTextContent("Hub staff")
+    expect(screen.getByRole("table", { name: "By who handed over" })).toHaveTextContent("Effy staff")
     expect(screen.getByRole("table", { name: "Refused reads" })).toHaveTextContent("Not here")
     expect(screen.getByRole("table", { name: "Bags declared missing" })).toHaveTextContent("1")
   })

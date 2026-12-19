@@ -130,12 +130,12 @@ export function createOrdersRepository(db: Queryable = pooled): OrdersRepository
 
     deliveryPhotos: (orderId) =>
       rows<{ media_key: string; captured_at: Date }>(
-        `SELECT DISTINCT ON (rs.id) dp.media_key, dp.captured_at
-           FROM public.round_stop rs
+        `SELECT dp.media_key, dp.captured_at
+           FROM public.route_stop rs
            JOIN public.delivery_proof dp ON dp.stop_id = rs.id
-          WHERE rs.order_id = $1 AND rs.kind = 'customer_drop'
+          WHERE rs.order_id = $1 AND rs.kind = 'drop'
             AND dp.method IN ('photo', 'contactless') AND dp.media_key IS NOT NULL
-          ORDER BY rs.id, dp.captured_at DESC`,
+          ORDER BY dp.captured_at`,
         [orderId],
       ),
 
@@ -158,10 +158,9 @@ SELECT o.id::text AS id, o.order_number AS order_number, o.status AS status,
                  WHERE oi.order_id = o.id
                  ORDER BY oi.created_at ASC
                  LIMIT 4) x) AS image_refs,
-       (SELECT max(pa.arrived_at)
-          FROM public.package_arrival pa
-          JOIN public.shop_fulfillment sf ON sf.id = pa.shop_fulfillment_id
-         WHERE sf.order_id = o.id)::text AS delivered_at,
+       (SELECT max(rs.finished_at)
+          FROM public.route_stop rs
+         WHERE rs.order_id = o.id AND rs.kind = 'drop' AND rs.status = 'done')::text AS delivered_at,
        (SELECT json_agg(json_build_object('amount', r.amount::text, 'status', r.status, 'settled_at', r.settled_at::text))
           -- 130: a refund held for a dispute is not shown until it is sent (the customer is told nothing of the dispute).
           FROM public.refund r WHERE r.order_id = o.id AND r.status <> 'held') AS refunds

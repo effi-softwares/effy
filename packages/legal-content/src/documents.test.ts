@@ -125,8 +125,13 @@ describe("driver documents - for the driver app, never the customer's", () => {
       expect(notice).toContain("Account › Usage analytics")
     })
 
-    it("promises no location tracking (the app asks for no location permission)", () => {
-      expect(notice).toContain("does **not** track your location")
+    // 135: the app sends location on shift only (LocationReporter), the server keeps the latest (driver_location) and
+    // clears it when the shift ends (endDuty) - the notice says exactly that, and never "background".
+    it("says location is on shift only, the latest only, and deleted at shift end", () => {
+      expect(notice).toContain("While you are **on shift**, and only while the app is open")
+      expect(notice).toContain("only your latest location")
+      expect(notice).toContain("deleted when you end your")
+      expect(notice).toContain("Off shift, the app never asks for or sends your location.")
     })
 
     it("states the delivery-photo period the erasure job uses", () => {

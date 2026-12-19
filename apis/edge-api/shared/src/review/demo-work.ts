@@ -1,7 +1,6 @@
 // The review sets' demo shops and their small catalogue, a review customer's prepared history, and the end of the demo sets
 // (129). Amendment B: everything is per review set; nothing here reads or writes the other set's shop, customer or work.
-// 133: demo WORK for review drivers was committed through the hub-and-spoke planner, which spec A removed; spec C rebuilds
-// it on routes (C-24). Until then no demo set is built - open ones are only ended.
+// 135: a review driver's demo work is a demo ROUTE (demo-routes.ts); a set ends with its route.
 import { randomBytes, randomUUID } from "node:crypto";
 
 import {
@@ -20,6 +19,7 @@ import { insertProduct } from "../catalog/authoring";
 import { createFirstParcels } from "../labels/parcels";
 import { credit, hold as holdPoints, spendHeld, usable } from "../points/ledger";
 import type { Queryable } from "../lib/db";
+import { deleteRoute, markRouteEnded } from "../routing/store";
 
 const DEMO_ACTOR = "review-upkeep";
 
@@ -191,7 +191,8 @@ async function writeDemoOrder(
   tx: Queryable,
   o: {
     customerId: string;
-    kind: "history";
+    /** `history`: a review customer's prepared orders; `demo_work`: a demo route's drops (135). */
+    kind: "history" | "demo_work";
     place: DemoPlace;
     recipient: { name: string; line1: string; note: string | null };
     lines: { item: DemoItem; quantity: number }[];
@@ -273,28 +274,19 @@ export async function reviewCustomerOf(q: Queryable, set: ReviewSet): Promise<st
   return (await q.query<{ id: string }>(`SELECT customer_id::text AS id FROM public.review_account WHERE slot = $1`, [customerSlot(set)])).rows[0]?.id ?? null;
 }
 
-/** Cancels a set's unfinished rounds and frees its packages, and ends the set. */
+/** Ends a set (135: its demo route ends - a planned one is removed, a started one ended - and the set closes). */
 export async function endDemoSet(tx: Queryable, setId: string, reason: "finished" | "idle" | "reset" | "unmarked" | "access_off"): Promise<void> {
   const s = (
-    await tx.query<{ c: string | null; d: string | null }>(
-      `SELECT collection_round_id::text AS c, delivery_round_id::text AS d FROM public.review_demo_set WHERE id = $1 AND ended_at IS NULL`,
+    await tx.query<{ route_id: string | null; status: string | null }>(
+      `SELECT ds.route_id::text, r.status
+         FROM public.review_demo_set ds LEFT JOIN public.route r ON r.id = ds.route_id
+        WHERE ds.id = $1 AND ds.ended_at IS NULL`,
       [setId],
     )
   ).rows[0];
   if (!s) return;
-  const rounds = [s.c, s.d].filter((x): x is string => x !== null);
-  if (rounds.length > 0) {
-    await tx.query(
-      `DELETE FROM public.round_package rp USING public.round_stop rs
-        WHERE rs.id = rp.stop_id AND rs.round_id = ANY($1::uuid[]) AND rp.state = 'assigned'`,
-      [rounds],
-    );
-    await tx.query(
-      `UPDATE public.driver_round SET status = 'cancelled', updated_at = now()
-        WHERE id = ANY($1::uuid[]) AND status IN ('planned', 'in_progress')`,
-      [rounds],
-    );
-  }
+  if (s.route_id && s.status === "planned") await deleteRoute(tx, s.route_id);
+  else if (s.route_id && s.status === "started") await markRouteEnded(tx, s.route_id, `Review set ${reason}`, null);
   await tx.query(`UPDATE public.review_demo_set SET ended_at = now(), end_reason = $2 WHERE id = $1`, [setId, reason]);
 }
 
@@ -307,33 +299,28 @@ export async function endDriverDemoSet(tx: Queryable, driverId: string, reason: 
 }
 
 /**
- * Ends finished sets (both rounds completed) and idle ones (nothing touched for 12 hours). `last_touched_at` follows the
- * latest step on either round. Returns how many ended.
+ * Ends finished sets (the demo route finished or ended) and idle ones (nothing touched for `REVIEW_DEMO_IDLE_HOURS`).
+ * `last_touched_at` follows the latest step on the route. Returns how many ended.
  */
 export async function endDoneDemoSets(tx: Queryable): Promise<number> {
   await tx.query(
     `UPDATE public.review_demo_set s
         SET last_touched_at = GREATEST(s.last_touched_at, t.touched)
-       FROM (SELECT s2.id, max(GREATEST(dr.updated_at, COALESCE(rs.completed_at, dr.updated_at))) AS touched
+       FROM (SELECT s2.id, max(GREATEST(r.created_at, COALESCE(r.started_at, r.created_at), COALESCE(rs.finished_at, rs.arrived_at, r.created_at))) AS touched
                FROM public.review_demo_set s2
-               JOIN public.driver_round dr ON dr.id IN (s2.collection_round_id, s2.delivery_round_id)
-               LEFT JOIN public.round_stop rs ON rs.round_id = dr.id
+               JOIN public.route r ON r.id = s2.route_id
+               LEFT JOIN public.route_stop rs ON rs.route_id = r.id
               WHERE s2.ended_at IS NULL
               GROUP BY s2.id) t
       WHERE s.id = t.id`,
   );
   const due = await tx.query<{ id: string; why: "finished" | "idle" }>(
     `SELECT s.id::text AS id,
-            CASE WHEN s.delivery_round_id IS NOT NULL
-                      AND (SELECT status FROM public.driver_round WHERE id = s.delivery_round_id) = 'completed'
-                      AND (SELECT status FROM public.driver_round WHERE id = s.collection_round_id) = 'completed'
-                 THEN 'finished' ELSE 'idle' END AS why
+            CASE WHEN r.status IN ('finished', 'ended') THEN 'finished' ELSE 'idle' END AS why
        FROM public.review_demo_set s
+       LEFT JOIN public.route r ON r.id = s.route_id
       WHERE s.ended_at IS NULL
-        AND ((s.delivery_round_id IS NOT NULL
-              AND (SELECT status FROM public.driver_round WHERE id = s.delivery_round_id) IN ('completed', 'cancelled')
-              AND (SELECT status FROM public.driver_round WHERE id = s.collection_round_id) IN ('completed', 'cancelled'))
-             OR s.last_touched_at < now() - make_interval(hours => $1))`,
+        AND (r.status IN ('finished', 'ended') OR s.last_touched_at < now() - make_interval(hours => $1))`,
     [REVIEW_DEMO_IDLE_HOURS],
   );
   for (const d of due.rows) await endDemoSet(tx, d.id, d.why);

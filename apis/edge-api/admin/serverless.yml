@@ -656,6 +656,28 @@ functions:
             type: jwt
             id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
 
+  deliveryRoutingGetV1:
+    handler: src/functions/delivery-routing-v1-get.handler
+    description: "135 - Settings > Routing: drivers' quarters and the route engine's values. Read = any staff."
+    events:
+      - httpApi:
+          method: GET
+          path: /admin/v1/delivery/routing
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
+  deliveryRoutingPutV1:
+    handler: src/functions/delivery-routing-v1-put.handler
+    description: "135 - set drivers' quarters and the routing values; the next run plans with them. Mutate = admin/manager. Audited."
+    events:
+      - httpApi:
+          method: PUT
+          path: /admin/v1/delivery/routing
+          authorizer:
+            type: jwt
+            id: ${ssm:/effy/${sls:stage}/staff/authorizer/back-office_id}
+
 resources:
   Resources:
 

@@ -1,0 +1,12 @@
+{
+  "aps": {
+    "alert": {
+      "title": "Your route is ready",
+      "body": "Open it to see your first pickup."
+    },
+    "sound": "default"
+  },
+  "type": "route_assigned",
+  "notificationId": "00000000-0000-4000-8000-000000000135",
+  "destination": "{\"kind\":\"route\",\"routeId\":\"REPLACE-WITH-YOUR-CURRENT-ROUTE-ID\"}"
+}

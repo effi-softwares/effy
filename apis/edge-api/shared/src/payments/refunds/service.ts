@@ -3,7 +3,7 @@
  * customer cancellation): they differ only in how the actor is resolved and what they may ask for.
  */
 import { announceOrder } from "../../live";
-import { tellOrderCancelled, tellOrderNotSupplied, tellRefunded, tellWarehousesCancelled } from "../../notifications/customer-notices";
+import { tellCouldNotDeliver, tellOrderCancelled, tellOrderNotSupplied, tellRefunded, tellWarehousesCancelled } from "../../notifications/customer-notices";
 import { announcePointsForOrder } from "../../points/announce";
 import { createHash } from "node:crypto";
 
@@ -239,6 +239,89 @@ export function createRefundService(deps: { repo: RefundRepository; gateway: Pay
         refundId: rec.refundId, amount: formatCents(amountCents), status: REFUND_SUBMITTED,
         remainingAmount: formatCents(remaining - amountCents), ...splitFields,
       };
+    },
+
+    /**
+     * 135 (R10): an order at its attempts limit - every item line not yet refunded, refunded once (key `cnd:<orderId>`),
+     * by the system; the delivery fee is kept; no stock comes back (the goods are disposed of); held while the payment
+     * is disputed. The customer is told `order_not_delivered` instead of the refund notice. Called only by commerce's
+     * reconciler, which holds the payment secret.
+     */
+    async couldNotDeliver(orderId: string): Promise<IssueResult | { status: "nothing" }> {
+      if (!UUID.test(orderId)) throw new RefundOrderNotFoundError();
+      const key = `cnd:${orderId}`;
+      const already = async () => {
+        const r = await repo.refundByKey(key);
+        return r ? { refundId: r.id, status: r.status, amount: r.amount } : null;
+      };
+      const existing = await already();
+      if (existing) return existing;
+      const want = await repo.unrefundedLines(orderId);
+      if (want.length === 0) return { status: "nothing" };
+      let rec: Awaited<ReturnType<RefundRepository["record"]>>;
+      let totalCents: number;
+      try {
+        const priced = await repo.priceLines(orderId, want);
+        totalCents = priced.totalCents;
+        if (totalCents <= 0) return { status: "nothing" };
+        rec = await repo.record({
+          orderId, kind: "item", amountCents: totalCents, currency: "AUD", reason: "could_not_deliver", note: null,
+          idempotencyKey: key, actorKind: "system", actorSub: null, lines: priced.lines, onDispute: "hold",
+        });
+      } catch (err) {
+        // Another pass refunded it between the read and the write: that refund is this one.
+        const raced = await already();
+        if (raced) return raced;
+        throw err;
+      }
+      if (!rec.issued) return { refundId: rec.refundId, status: rec.existingStatus, amount: formatCents(totalCents) };
+      const split = rec.split;
+      const tell = () => quietly(tellCouldNotDeliver(repo.db, orderId));
+      emitMetric(ns(), "CouldNotDeliverRefunds", 1);
+      if (rec.held) {
+        emitMetric(ns(), "RefundsHeldForDispute", 1, { kind: "item" });
+        await tell();
+        await announceOrder(orderId, { db: repo.db });
+        return { refundId: rec.refundId, amount: formatCents(totalCents), status: REFUND_HELD };
+      }
+      if (split.cardCents === 0) {
+        await tell();
+        await announceOrder(orderId, { db: repo.db });
+        await announcePointsForOrder(orderId, repo.db);
+        return { refundId: rec.refundId, amount: formatCents(totalCents), status: REFUND_SUCCEEDED };
+      }
+      let provider: Refund;
+      try {
+        provider = await submit(rec.refundId, rec.paid.paymentIntentId, split.cardCents, key);
+      } catch (err) {
+        if (err instanceof RefusedError) {
+          await quietly(repo.markRefused(rec.refundId, err.reason));
+          emitMetric(ns(), "RefundSubmitFailures", 1, { failure: "refused" });
+          throw new ProviderRefusedError(err.reason, rec.refundId);
+        }
+        emitMetric(ns(), "RefundSubmitFailures", 1, { failure: "ambiguous" });
+        return { refundId: rec.refundId, status: REFUND_SUBMITTING, stalled: true, amount: formatCents(totalCents) };
+      }
+      await quietly(repo.markSubmitted(rec.refundId, provider.id));
+      if (split.points > 0) await announcePointsForOrder(orderId, repo.db);
+      await tell();
+      await announceOrder(orderId, { db: repo.db });
+      return { refundId: rec.refundId, amount: formatCents(totalCents), status: REFUND_SUBMITTED };
+    },
+
+    /** 135: every order at its attempts limit still owed its refund (commerce's reconciler, every pass). */
+    async refundCouldNotDeliver(limit = 20): Promise<{ refunded: number; failed: number }> {
+      let refunded = 0;
+      let failed = 0;
+      for (const orderId of await repo.couldNotDeliverDue(limit)) {
+        try {
+          await this.couldNotDeliver(orderId);
+          refunded += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      return { refunded, failed };
     },
 
     /**

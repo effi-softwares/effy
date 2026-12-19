@@ -21,7 +21,7 @@ export type CustomerDestination =
 
 export type DriverDestination =
   | { kind: "today" }
-  | { kind: "run"; runId: string }
+  | { kind: "route"; routeId: string }
   | { kind: "account" };
 
 export type ShopDestination =
@@ -51,7 +51,7 @@ const KINDS: Record<NotificationAudience, Record<string, { required: string[]; o
   },
   driver: {
     today: { required: [], optional: [] },
-    run: { required: ["runId"], optional: [] },
+    route: { required: ["routeId"], optional: [] },
     account: { required: [], optional: [] },
   },
   shop: {

@@ -3,7 +3,7 @@ import { addDays, melbourneDate } from "@effy/shared-types";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { activityEntries, insertTestProduct, migrationSql } from "@effy/edge-shared/testing";
+import { activityEntries, insertTestProduct, migrationSql, routeFixture } from "@effy/edge-shared/testing";
 
 import { orderActivitySource } from "../activity/order";
 import { changeOrderDay, dayOptions, DeliveryDayError, DeliveryDayInputError } from "./service";
@@ -112,6 +112,35 @@ d("133 - staff change an order's delivery day", () => {
     const unpaid = await anOrder({ status: "pending_payment" });
     expect(await refusal(move(unpaid, addDays(today(), 3), addDays(today(), 2)))).toBe("day_change_not_allowed");
     expect(await refusal(changeOrderDay("not-an-id", {}, "s", { db: pool }))).toBe("not_found");
+  });
+
+  /** 135 R7: staff can't move the day under a driver; a planned drop comes off its route when the day moves. */
+  it("refuses while a package is with a driver; releases a planned drop when the day moves", async () => {
+    // Far days, so the picker's own day counts below are untouched.
+    const held = await anOrder({ day: addDays(today(), 20) });
+    await pool.query(
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 10, 'with_driver')`,
+      [held, shopId],
+    );
+    const heldDay = (await dayOf(held))!;
+    expect(await refusal(move(held, addDays(heldDay, 1), heldDay))).toBe("order_with_driver");
+
+    const planned = await anOrder({ day: addDays(today(), 22) });
+    await pool.query(
+      `INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount, status) VALUES ($1, $2, 1, 10, 'ready_for_pickup')`,
+      [planned, shopId],
+    );
+    const driver = await one<{ id: string }>(
+      `INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ($1, 'Ari', $2) RETURNING id::text AS id`, [`dd-drv-${seq}`, `ari${seq}@effyshopping.com`],
+    );
+    const { routeId } = await routeFixture(pool, driver.id, { status: "planned" });
+    await pool.query(`INSERT INTO public.route_stop (route_id, seq, kind, shop_id) VALUES ($1, 1, 'pickup', $2)`, [routeId, shopId]);
+    await pool.query(`INSERT INTO public.route_stop (route_id, seq, kind, order_id) VALUES ($1, 2, 'drop', $2)`, [routeId, planned]);
+    const was = (await dayOf(planned))!;
+    await move(planned, addDays(was, 1), was);
+    // Its only drop gone, the not-started route is withdrawn.
+    expect((await pool.query(`SELECT 1 FROM public.route WHERE id = $1`, [routeId])).rowCount).toBe(0);
+    expect((await pool.query(`SELECT type FROM public.notification WHERE type = 'route_withdrawn'`)).rowCount).toBe(1);
   });
 
   it("the picker lists each day, whether it can be chosen, and whether it is over the limit (information only)", async () => {

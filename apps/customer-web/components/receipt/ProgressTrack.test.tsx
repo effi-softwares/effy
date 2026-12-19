@@ -17,6 +17,13 @@ describe("ProgressTrack", () => {
     expect(screen.queryByText("On the way")).toBeNull()
     const current = screen.getByText(/current step/).closest("li")!
     expect(current.textContent).toContain("Delivery attempt failed")
-    expect(current.textContent).toContain("We'll be in touch")
+    expect(current.textContent).toContain("We'll try again on the next delivery day")
+  })
+
+  it("135: an order that couldn't be delivered says its items are being refunded", () => {
+    render(<ProgressTrack stage="could_not_deliver" />)
+    const current = screen.getByText(/current step/).closest("li")!
+    expect(current.textContent).toContain("Couldn't be delivered")
+    expect(current.textContent).toContain("We're refunding your items")
   })
 })

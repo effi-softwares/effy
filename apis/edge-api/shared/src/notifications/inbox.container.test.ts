@@ -109,9 +109,9 @@ d("the inbox (110)", () => {
   });
 
   it("keeps a pinned important item apart, above the list, until it is read or its pin ends (FR-003)", async () => {
-    const plain = await note("d-1", "run_assigned", 30);
-    const pinned = await note("d-1", "driver_runs_today", 10, { pinnedForMin: 60 });
-    const ended = await note("d-1", "driver_runs_today", 5, { pinnedForMin: -1 });
+    const plain = await note("d-1", "route_assigned", 30);
+    const pinned = await note("d-1", "driver_routes_today", 10, { pinnedForMin: 60 });
+    const ended = await note("d-1", "driver_routes_today", 5, { pinnedForMin: -1 });
 
     let page = await listInbox("d-1", "driver", {}, pool);
     expect(page.pinned.map((i) => i.id)).toEqual([pinned]);
@@ -195,7 +195,7 @@ d("the inbox (110)", () => {
 
   it("says when an offer ends, and says nothing for a housekeeping expiry (R15)", async () => {
     await note("c-8", "order_paid", 1, { expiresInMin: 60, category: "offers" });
-    await note("d-8", "run_opens_soon", 1, { expiresInMin: 60 });
+    await note("d-8", "route_changed", 1, { expiresInMin: 60 });
     expect((await listInbox("c-8", "customer", {}, pool)).items[0]!.endsLabel).toMatch(/^Ends /);
     expect((await listInbox("d-8", "driver", {}, pool)).items[0]!.endsLabel).toBeNull();
   });
@@ -231,10 +231,10 @@ d("the inbox (110)", () => {
     ]);
     expect(page.items[0]!.thread).toBeNull();
 
-    await about("dr-t1", ["run_assigned", "run_withdrawn", "driver_runs_today", "vehicle_cleared"], "r-1");
+    await about("dr-t1", ["route_assigned", "route_withdrawn", "driver_routes_today", "vehicle_cleared"], "r-1");
     const driver = await listInbox("dr-t1", "driver", {}, pool);
     expect(Object.fromEntries([...driver.pinned, ...driver.items].map((i) => [i.type, i.thread]))).toEqual({
-      run_assigned: "run:r-1", run_withdrawn: "run:r-1", driver_runs_today: null, vehicle_cleared: null,
+      route_assigned: "route:r-1", route_withdrawn: "route:r-1", driver_routes_today: null, vehicle_cleared: null,
     });
     // "From Effy" is two categories.
     expect(ids(await listInbox("dr-t1", "driver", { categories: ["announcements", "important"] }, pool))).toEqual([]);

@@ -42,7 +42,7 @@ async function lockPackage(c: pg.PoolClient, fulfillmentId: string, shopId: stri
 async function assertAtShop(c: pg.PoolClient, fulfillmentId: string): Promise<void> {
   const left = await c.query(
     `SELECT 1 FROM public.package_handover
-      WHERE shop_fulfillment_id = $1 AND step IN ('collect', 'courier_handover', 'shop_pickup') LIMIT 1`,
+      WHERE shop_fulfillment_id = $1 AND step IN ('pickup', 'courier_handover') LIMIT 1`,
     [fulfillmentId],
   );
   if ((left.rowCount ?? 0) > 0) {

@@ -160,7 +160,7 @@ const REFUND_COLUMNS: EffyColumnDef<RefundDTO>[] = [
     header: "State",
     cell: ({ row }) => (
       <>
-        {STATE_WORD[row.original.status] ?? row.original.status}
+        {REFUND_STATE_WORD[row.original.status] ?? row.original.status}
         {row.original.failureReason ? (
           <span className="block text-xs text-muted-foreground">{row.original.failureReason}</span>
         ) : null}
@@ -204,7 +204,7 @@ const KIND_WORD: Record<string, string> = {
   external: "Issued outside Effy",
 }
 
-const STATE_WORD: Record<string, string> = {
+export const REFUND_STATE_WORD: Record<string, string> = {
   submitting: "No answer from the bank - needs checking",
   submitted: "On its way to the customer",
   succeeded: "Refunded",

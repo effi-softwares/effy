@@ -53,7 +53,7 @@ no Play services, so no FCM token). Dev already has the FCM service-account secr
 apps/customer-mobile/iosApp/push-samples/send.sh points_credited      # → Account › Points
 apps/customer-mobile/iosApp/push-samples/send.sh order_with_courier   # → Orders
 apps/customer-mobile/iosApp/push-samples/send.sh order_paid           # edit the .apns first: a real order id
-apps/driver-mobile/iosApp/push-samples/send.sh run_assigned           # edit the .apns first: a real run id
+apps/driver-mobile/iosApp/push-samples/send.sh route_assigned         # edit the .apns first: your current route id
 ```
 Send once with the app open (a banner should appear) and once with it in the background (tap the banner).
 Since 109 the samples carry what FCM sends: `notificationId` and `destination` (no `deepLink`). Their id is made up,

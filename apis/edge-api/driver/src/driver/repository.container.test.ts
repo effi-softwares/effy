@@ -44,7 +44,7 @@ describe.skipIf(!RUN)("driver record read against real PostgreSQL", () => {
 
   beforeEach(async () => {
     await holder.pool!.query(
-      `TRUNCATE public.driver_zone_capability, public.vehicle_holding, public.vehicle,
+      `TRUNCATE public.vehicle_holding, public.vehicle,
                 public.driver_duty_session, public.driver CASCADE`,
     );
   });

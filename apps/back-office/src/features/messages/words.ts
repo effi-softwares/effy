@@ -61,8 +61,8 @@ export function destinationWords(d: MessageDestination): string {
       return "Today"
     case "account":
       return "Account"
-    case "run":
-      return "A run"
+    case "route":
+      return "Their route"
     case "queue":
       return "The order queue"
     case "catalog":
@@ -90,9 +90,7 @@ export function filterWords(audience: NotificationAudience, filter: AudienceFilt
     const f = filter as DriverAudienceFilter
     if (f.people) parts.push(plural(f.people.length, "chosen driver", "chosen drivers"))
     if (f.onDuty) parts.push("on duty now")
-    if (f.workToday) parts.push("with work today")
-    if (f.collectionToday) parts.push("on a collection run today")
-    if (f.deliveryToday) parts.push("on a delivery round today")
+    if (f.workToday) parts.push("with a route today")
   } else {
     const f = filter as ShopAudienceFilter
     if (f.shops) parts.push(plural(f.shops.length, "chosen warehouse", "chosen warehouses"))

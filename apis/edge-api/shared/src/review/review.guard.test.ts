@@ -17,8 +17,7 @@ const READERS = [
   "orders/src/activity/points.ts",
   "orders/src/housekeeping/activity.ts",
   "orders/src/delivery-details/service.ts",
-  // fleet: the planner, dispatch, hub, exceptions, reports, overview
-  "fleet/src/drivers/sql.ts",
+  // fleet: the planner, dispatch, exceptions, reports, overview
   "fleet/src/drivers/repository.ts",
   "fleet/src/reports/repository.ts",
   "fleet/src/reports/driver-hours.ts",

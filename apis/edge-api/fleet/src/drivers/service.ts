@@ -12,6 +12,7 @@ import type {
 import type { FieldError, RequestScope } from "@effy/edge-shared";
 import { offsetListPage, pooled } from "@effy/edge-shared";
 import { endDriverSessions, openPhoneSession, pinState, type SignedOutDriver } from "@effy/edge-shared/phones";
+import { forgetLocation } from "@effy/edge-shared/routing";
 import { sendEmail } from "@effy/emails/send";
 
 import { auditDetail, recordAudit } from "../shared/audit";
@@ -267,6 +268,8 @@ export async function setStatus(
   const email = await repo.setStatus(id, status, trimmedReason, async (tx, driverId) => {
     // 124: a suspended or leaving driver is signed out of every phone, not only refused at their next request.
     if (status !== "active") signedOut = await endDriverSessions(tx, [driverId], "driver_suspended");
+    // 135: where they were is forgotten the moment they stop working (the privacy notice says so).
+    if (status !== "active") await forgetLocation(tx, driverId);
     await recordAudit(
       {
         actorSub,

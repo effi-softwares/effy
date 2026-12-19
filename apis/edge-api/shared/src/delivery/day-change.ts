@@ -1,15 +1,20 @@
 /**
  * 133: THE ONE WRITER of an order's delivery day after the intent wrote it, and of `order_delivery_day_change`
- * (append-only by grant). Used by staff's "Change day" (orders service) and by finalize when a payment completes after
- * its day has passed (research R3). The caller judges whether the day is allowed (`judgeDay` / `staffDayRange`); this
- * writes, records and tells the customer, in the caller's transaction. It does not announce: the caller does, after
- * commit (`announceOrder`).
+ * (append-only by grant). Used by staff's "Change day" (orders service), by finalize when a payment completes after
+ * its day has passed (research R3), and (135) by the retry after a failed drop once its bags are back (`retry`). The
+ * caller judges whether the day is allowed (`judgeDay` / `staffDayRange`); this writes, records and tells the customer,
+ * in the caller's transaction, and takes the order off a route it has not been picked up on (135 R7: `releaseOrder`). A
+ * plain writer: it never refuses (staff's route refuses while a driver has the bags). It does not announce the order:
+ * the caller does, after commit (`announceOrder`).
  */
 
 import type { Queryable } from "../lib/db";
 import { notify } from "../notifications/notify";
+import { releaseOrder } from "../routing/release";
+import { clearWaiting } from "../routing/store";
 
-export type DayChangeActor = { kind: "staff"; sub: string; reason: string } | { kind: "checkout" };
+/** Who moved the day: staff (with a reason), checkout (paid after the day), or the retry after a failed drop (135). */
+export type DayChangeActor = { kind: "staff"; sub: string; reason: string } | { kind: "checkout" } | { kind: "retry" };
 
 export interface DayChangeResult {
   changeId: string;
@@ -43,6 +48,9 @@ export async function changeDeliveryDay(
   if (row.delivery_date === input.toDate) return null;
 
   await tx.query(`UPDATE public."order" SET delivery_date = $2::date, updated_at = now() WHERE id = $1`, [input.orderId, input.toDate]);
+  // 135: a planned drop on the old day comes off its route; the order waits for a run on its new day.
+  await releaseOrder(tx, input.orderId, "day_changed");
+  await clearWaiting(tx, input.orderId);
   const staff = input.actor.kind === "staff" ? input.actor : null;
   const changeId = (
     await tx.query<{ id: string }>(

@@ -9,7 +9,7 @@ vi.mock("@effy/edge-shared", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@effy/edge-shared")>()), query, pooled: { query } };
 });
 
-import { migrationSql } from "@effy/edge-shared/testing";
+import { migrationSql, routeFixture } from "@effy/edge-shared/testing";
 import { createFirstParcels } from "@effy/edge-shared/labels";
 
 import { getShopDetail } from "./repository";
@@ -45,16 +45,15 @@ d("091 - label scanning per shop", () => {
     const pkg = await one<{ id: string }>(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount) VALUES ($1, $2, 1, 10) RETURNING id`, [order.id, shop.id]);
     const otherPkg = await one<{ id: string }>(`INSERT INTO public.shop_fulfillment (order_id, shop_id, item_count, subtotal_amount) VALUES ($1, $2, 1, 10) RETURNING id`, [order.id, other.id]);
     const drv = await one<{ id: string }>(`INSERT INTO public.driver (cognito_sub, name, work_email) VALUES ('d1', 'Ada', 'ada@effyshopping.com') RETURNING id`);
-    const wave = await one<{ id: string }>(`INSERT INTO public.dispatch_wave (kind, planned_for, trigger) VALUES ('collection', now(), 'schedule') RETURNING id`);
-    const round = await one<{ id: string }>(`INSERT INTO public.driver_round (wave_id, driver_id, kind, deadline_at) VALUES ($1, $2, 'collection', now()) RETURNING id`, [wave.id, drv.id]);
+    const { routeId } = await routeFixture(pool, drv.id);
     // A hand-over is per bag: each package gets its bag 1 first.
     const add = async (pkgId: string, method: string, daysAgo: number) => {
       await createFirstParcels(pool, { packageIds: [pkgId] });
       await pool.query(
-        `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, round_id, driver_id, step, handover_method, change_id, recorded_at)
-         SELECT $1, p.id, 'driver', $2, $3, 'collect', $4, gen_random_uuid(), now() - make_interval(days => $5)
+        `INSERT INTO public.package_handover (shop_fulfillment_id, parcel_id, actor_kind, route_id, driver_id, step, handover_method, change_id, recorded_at)
+         SELECT $1, p.id, 'driver', $2, $3, 'pickup', $4, gen_random_uuid(), now() - make_interval(days => $5)
            FROM public.package_parcel p WHERE p.shop_fulfillment_id = $1 AND p.seq = 1`,
-        [pkgId, round.id, drv.id, method, daysAgo]);
+        [pkgId, routeId, drv.id, method, daysAgo]);
     };
 
     expect((await getShopDetail(shop.id))!.labelScanning).toEqual({ scanned: 0, notScanned: 0, sinceDays: 30 });

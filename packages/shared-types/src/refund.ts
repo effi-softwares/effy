@@ -38,6 +38,8 @@ export type RefundReason =
   | "external"
   /** Pairs with the `unplaced` kind (113). */
   | "order_abandoned"
+  /** 135: the attempts limit was reached - the items refunded by the system, the delivery fee kept. */
+  | "could_not_deliver"
 
 /** A refund's reason in words (the activity logs, 104). */
 export const REFUND_REASON_WORDS: Readonly<Record<RefundReason, string>> = {
@@ -47,6 +49,7 @@ export const REFUND_REASON_WORDS: Readonly<Record<RefundReason, string>> = {
   goodwill: "Goodwill",
   external: "Refunded outside Effy",
   order_abandoned: "Payment after the order closed",
+  could_not_deliver: "Could not deliver - items refunded, delivery fee kept",
 }
 
 /** Five states, each a different answer to "did the money go?": `submitting`/`submitted` says whether a retry is safe, `failed`/`refused` whether retrying could help. */
